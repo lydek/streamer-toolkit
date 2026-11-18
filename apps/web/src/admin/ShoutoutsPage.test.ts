@@ -24,7 +24,7 @@ vi.mock('./home', async (original) => ({
 
 const ok = (data?: unknown, status = 200) => ({ data, response: new Response(null, { status }) })
 const fail = (code: string, status: number) => ({ error: { code }, response: new Response(null, { status }) })
-const clip = (n: number) => ({ id: `Clip${n}`, title: `<i>Clip ${n}</i>`, broadcasterName: 'Twitch', durationMs: 30_000 })
+const clip = (n: number) => ({ id: `Clip${n}`, title: `<i>Clip ${n}</i>`, broadcasterName: 'Twitch', durationMs: 30_000, labels: [] as string[] })
 const queue = (over: Partial<Schemas['ClipQueue']> = {}): Schemas['ClipQueue'] => ({
   queue: [{ entry: 'e2', ...clip(2) }],
   state: 'estimated_playing',
@@ -42,7 +42,7 @@ beforeEach(() => {
   current = queue()
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/clips') return ok(current)
-    return path === '/api/admin/clips/settings' ? ok({ bufferSecs: 2 }) : ok([])
+    return path === '/api/admin/clips/settings' ? ok({ bufferSecs: 2, skipLabeled: true }) : ok([])
   })
   client.POST.mockResolvedValue(ok(undefined, 204))
   client.PUT.mockResolvedValue(ok(undefined, 204))
@@ -113,6 +113,29 @@ describe('ShoutoutsPage', () => {
     expect((input.element as HTMLInputElement).value).toBe('GoneClip')
   })
 
+  it('keeps the player on screen when a reload fails', async () => {
+    const wrapper = await page()
+    client.GET.mockResolvedValueOnce(fail('clip.not_found', 404))
+    live.push!({ type: 'clip.state' } as Incoming)
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(t('shoutouts.loadFailed'))
+    expect(button(wrapper, t('shoutouts.stop')).attributes('disabled')).toBeUndefined()
+  })
+
+  it('keeps the address box usable and adds once while an add runs', async () => {
+    const wrapper = await page()
+    let finish!: () => void
+    client.POST.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(ok(undefined, 204)))))
+    const input = wrapper.get(`input[aria-label="${t('shoutouts.input')}"]`)
+    await input.setValue('OneClip')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form').trigger('submit')
+    expect(input.attributes('disabled')).toBeUndefined()
+    finish()
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledTimes(1)
+  })
+
   it('names the session for skip and replay, and offers only what the state allows', async () => {
     const wrapper = await page()
     expect(button(wrapper, t('shoutouts.play')).attributes('disabled')).toBeDefined()
@@ -144,5 +167,33 @@ describe('ShoutoutsPage', () => {
       ['/api/admin/clips/{entry}', { params: { path: { entry: 'e2' } } }],
       ['/api/admin/clips'],
     ])
+  })
+
+  it('hints at labelled clips and saves the skip switch', async () => {
+    current = queue({ current: { ...clip(1), labels: ['Gambling'] }, queue: [{ entry: 'e2', ...clip(2), labels: ['Gambling'] }] })
+    const wrapper = await page()
+    expect(wrapper.text().split(t('shoutouts.labeledHint')).length - 1).toBe(2)
+
+    await wrapper.get('input[role="switch"]').setValue(false)
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/clips/settings', { body: { bufferSecs: 2, skipLabeled: false } })
+  })
+
+  it('puts the switch back and says why when saving it fails', async () => {
+    const wrapper = await page()
+    client.PUT.mockResolvedValueOnce(fail('settings.save_failed', 500))
+    await wrapper.get('input[role="switch"]').setValue(false)
+    await flushPromises()
+    expect(wrapper.get('.page-error').text()).toBe(t('errors.settings.save_failed'))
+    expect((wrapper.get('input[role="switch"]').element as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('shows why a labelled channel was skipped', async () => {
+    const wrapper = await page()
+    client.POST.mockResolvedValueOnce(fail('clip.content_labels', 409))
+    await wrapper.get(`input[aria-label="${t('shoutouts.input')}"]`).setValue('LabelledClip')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(toastAdd.mock.calls.at(-1)![0].summary).toBe(t('errors.clip.content_labels'))
   })
 })
