@@ -378,7 +378,7 @@
   },
   "overlay": {
     "clip": {
-      "tooSmall": "OBS 來源至少要 400×300 才能播放 Clip"
+      "tooSmall": "OBS 來源至少要 400×372 才能播放 Clip"
     },
     "checkin": {
       "total": "累計 {n} 次",

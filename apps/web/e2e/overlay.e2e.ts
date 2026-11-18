@@ -261,3 +261,25 @@ test('Twitch emotes are images in every built-in template and a user one, and th
   await expect(page.locator('li.mine').first()).toBeVisible()
   await check()
 })
+
+test('the clip overlay keeps its caption below a player of at least 400x300', { tag: '@host' }, async ({ page }) => {
+  // CI cannot reach Twitch, and the layout does not depend on what the embed shows.
+  await page.route('https://clips.twitch.tv/**', (r) => r.fulfill({ contentType: 'text/html', body: '' }))
+  const clip = { id: 'Clip', durationMs: 30_000, title: '<b>title</b>', broadcasterName: 'channel' }
+  const event = { id: 'e1', type: 'clip.state', version: 1, seq: 1, occurredAt: '2026-11-18T10:00:00.000Z', source: 'system', payload: { sessionId: 's1', state: 'loading', clip } }
+  await page.routeWebSocket(/\/ws\/overlay/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'clip.state': [event] } })))
+  await page.setViewportSize({ width: 400, height: 372 })
+  await page.goto(`${HOST}/overlay/clip/`)
+
+  const player = (await page.locator('iframe').boundingBox())!
+  const caption = (await page.locator('.caption').boundingBox())!
+  expect(player.width).toBeGreaterThanOrEqual(400)
+  expect(player.height).toBeGreaterThanOrEqual(300)
+  expect(caption.y).toBeGreaterThanOrEqual(player.y + player.height)
+  expect(caption.y + caption.height).toBeLessThanOrEqual(372)
+  await expect(page.locator('.caption')).toContainText('<b>title</b>')
+
+  await page.setViewportSize({ width: 400, height: 371 })
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('p[data-notice]')).toBeVisible()
+})
