@@ -15369,6 +15369,7 @@
           "warnings",
           "leaderboard",
           "polls",
+          "clip",
           "other"
         ],
         "properties": {
@@ -15389,6 +15390,10 @@
             "minimum": 0
           },
           "checkin": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clip": {
             "type": "integer",
             "minimum": 0
           },

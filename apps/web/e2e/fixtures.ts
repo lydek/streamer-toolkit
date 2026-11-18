@@ -195,7 +195,7 @@ export const overlayConnections = (counts: Partial<Schemas['OverlayCounts']>, se
   seq,
   occurredAt: '2026-11-29T10:00:00.000Z',
   source: 'system',
-  payload: { ...{ chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 }, ...counts },
+  payload: { ...{ chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 }, ...counts },
 })
 
 /** A `twitch.status` event for `overview` (`eventsub_connected` defaults to whether it is signed in). */

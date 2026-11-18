@@ -209,6 +209,20 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         assert_eq!(res.headers()[header::CONTENT_SECURITY_POLICY], OVERLAY_CSP);
     }
 
+    let res = app()
+        .oneshot(
+            get_req("/overlay/clip", "127.0.0.1:47810")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        res.headers()[header::CONTENT_SECURITY_POLICY],
+        CLIP_OVERLAY_CSP
+    );
+
     let asset = Web::iter()
         .find(|p| p.starts_with("assets/"))
         .expect("built assets");
