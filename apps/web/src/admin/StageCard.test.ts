@@ -118,7 +118,7 @@ describe('StageCard checks', () => {
       })) as never)
     const wrapper = mount(Blocks, {
       // The open overlays come with the live state.
-      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, PrimeVue] },
       attachTo: document.body,
     })
@@ -140,7 +140,7 @@ describe('StageCard checks', () => {
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = mount(Blocks, {
-      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, PrimeVue] },
       attachTo: document.body,
     })

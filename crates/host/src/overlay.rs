@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS, and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
@@ -47,6 +47,7 @@ pub(crate) enum OverlayKind {
     Warnings,
     Leaderboard,
     Polls,
+    Clip,
 }
 
 impl OverlayKind {
@@ -64,6 +65,7 @@ impl OverlayKind {
             "warnings" => Some(Self::Warnings),
             "leaderboard" => Some(Self::Leaderboard),
             "polls" => Some(Self::Polls),
+            "clip" => Some(Self::Clip),
             _ => None,
         }
     }
@@ -109,6 +111,7 @@ impl OverlayKind {
             Self::Warnings => &["screen.warnings", APPEARANCE],
             Self::Leaderboard => &["leaderboard.update", APPEARANCE],
             Self::Polls => &["twitch.contest", APPEARANCE],
+            Self::Clip => &["clip.state"],
         }
     }
 }
@@ -159,6 +162,7 @@ pub(crate) struct OverlayConnections {
     warnings: AtomicUsize,
     leaderboard: AtomicUsize,
     polls: AtomicUsize,
+    clip: AtomicUsize,
     other: AtomicUsize,
     /// Ticks whenever a socket opens or closes.
     changes: watch::Sender<()>,
@@ -178,6 +182,7 @@ impl Default for OverlayConnections {
             warnings: AtomicUsize::default(),
             leaderboard: AtomicUsize::default(),
             polls: AtomicUsize::default(),
+            clip: AtomicUsize::default(),
             other: AtomicUsize::default(),
             changes: watch::channel(()).0,
         }
@@ -198,6 +203,7 @@ impl OverlayConnections {
             Some(OverlayKind::Warnings) => &self.warnings,
             Some(OverlayKind::Leaderboard) => &self.leaderboard,
             Some(OverlayKind::Polls) => &self.polls,
+            Some(OverlayKind::Clip) => &self.clip,
             None => &self.other,
         }
     }
@@ -237,6 +243,7 @@ impl OverlayConnections {
             warnings: load(&self.warnings),
             leaderboard: load(&self.leaderboard),
             polls: load(&self.polls),
+            clip: load(&self.clip),
             other: load(&self.other),
         }
     }
@@ -294,6 +301,7 @@ pub(crate) struct OverlayCounts {
     warnings: usize,
     leaderboard: usize,
     polls: usize,
+    clip: usize,
     other: usize,
 }
 
@@ -608,6 +616,7 @@ mod tests {
     fn each_overlay_gets_only_what_its_page_reads() {
         use OverlayKind::*;
         let kinds = [
+            Clip,
             Chat,
             Alerts,
             Checkin,
@@ -681,7 +690,7 @@ mod tests {
         let bgm = connections.open(OverlayKind::parse(Some("bgm")));
         // Old pages and the admin window send no kind; a kind this Host does not know counts the same.
         let old = connections.open(OverlayKind::parse(None));
-        let unknown = connections.open(OverlayKind::parse(Some("clips")));
+        let unknown = connections.open(OverlayKind::parse(Some("nope")));
         assert_eq!(
             connections.counts(),
             OverlayCounts {
@@ -696,6 +705,7 @@ mod tests {
                 warnings: 0,
                 leaderboard: 0,
                 polls: 0,
+                clip: 0,
                 other: 2
             }
         );
@@ -720,6 +730,7 @@ mod tests {
                 warnings: 0,
                 leaderboard: 0,
                 polls: 0,
+                clip: 0,
                 other: 0
             }
         );

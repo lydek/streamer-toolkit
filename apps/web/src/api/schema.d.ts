@@ -5021,6 +5021,7 @@ export interface components {
             break: number;
             chat: number;
             checkin: number;
+            clip: number;
             counter: number;
             leaderboard: number;
             marathon: number;

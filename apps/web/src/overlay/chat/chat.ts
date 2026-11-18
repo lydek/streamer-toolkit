@@ -28,6 +28,7 @@ export type Incoming =
   | components['schemas']['CheckinHiddenEvent']
   | components['schemas']['SoundPlayEvent']
   | components['schemas']['SoundStoppedEvent']
+  | components['schemas']['ClipStateEvent']
   | components['schemas']['BgmPlayerEvent']
   | components['schemas']['CounterValuesEvent']
   | components['schemas']['MarathonEvent']
