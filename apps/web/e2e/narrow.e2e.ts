@@ -16,7 +16,7 @@ async function openLive(page: Page) {
         version: 1,
         seq: 1,
         payload: {
-          'chat.message': [], 'presentation.queue': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [],
+          'chat.message': [], 'presentation.queue': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [],
           // OBS reconnecting: phones show the connection warning too.
           'obs.status': event('obs.status', 'obs', { state: 'reconnecting' }),
           'obs.state': event('obs.state', 'obs', { scene: 'Live', scenes: [], inputs: [], streaming: true, recording: true }),

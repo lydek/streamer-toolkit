@@ -113,7 +113,13 @@ pub(super) async fn set_module(
     };
     s.outbox.wake();
     match result {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(()) => {
+            // Modules has no change signal, so the clip player is told here to stop what it is playing.
+            if !body.enabled && id == modules::CLIPS {
+                s.clips.stop();
+            }
+            StatusCode::NO_CONTENT.into_response()
+        }
         Err(e @ ModuleError::Unknown) => error(StatusCode::NOT_FOUND, &e.to_string()),
         Err(e @ ModuleError::SaveFailed(_)) => {
             error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string())

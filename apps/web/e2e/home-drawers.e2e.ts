@@ -5,7 +5,7 @@ import { mockAdmin, toLiveHome, zh } from './fixtures'
 /** Home with `extra` in the live snapshot (each a list of one event of that type); `send` pushes a later live message. */
 async function openHome(page: Page, modules: string[], extra: Record<string, unknown>, homeTiles: string[] | null = null) {
   await mockAdmin(page, { modules: modules.map((id) => ({ id, enabled: true, closed: false })), homeTiles })
-  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] }
+  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] }
   for (const [type, p] of Object.entries(extra)) payload[type] = [{ id: type, type, version: 1, seq: 1, occurredAt: '', source: 'e2e', payload: p }]
   let socket: WebSocketRoute | undefined
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {

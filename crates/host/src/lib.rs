@@ -337,7 +337,6 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         }
     });
     queue::follow(&presenter, bus.clone());
-    let queue_routes = queue::routes(presenter.clone(), bus.clone());
     let rehearsal_presenter = presenter.clone();
     let overlay_test_routes = overlay_test::routes(bus.clone(), modules.clone());
     let sounds = Arc::new(sound::SoundService::new(
@@ -378,11 +377,17 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         twitch: twitch.clone(),
     });
     let viewers = Arc::new(viewers::start(config.db.clone(), profiles.clone()));
-    let clips = Arc::new(clips::ClipsService::new(Arc::new(admin::TwitchClips {
-        helix: config.twitch.helix.clone(),
-        http: http.clone(),
-        twitch: twitch.clone(),
-    })));
+    let clips = Arc::new(clips::ClipsService::new(
+        bus.clone(),
+        modules.clone(),
+        config.data_dir.clone(),
+        Arc::new(admin::TwitchClips {
+            helix: config.twitch.helix.clone(),
+            http: http.clone(),
+            twitch: twitch.clone(),
+        }),
+    ));
+    let queue_routes = queue::routes(presenter.clone(), bus.clone(), clips.clone());
     let chat_display = chat_display::routes(
         config.data_dir.clone(),
         config.db.clone(),
@@ -656,6 +661,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         Arc::new(contests::Contests::new(bus.clone())),
         chat_bot.clone(),
         song_requests.clone(),
+        clips.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());

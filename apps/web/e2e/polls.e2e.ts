@@ -37,7 +37,7 @@ test('a locked prediction has each win button in its own outcome card', async ({
   await page.route('**/api/admin/polls/templates', (r) => r.fulfill({ json: [] }))
   const contest = [{ id: 'c', type: 'twitch.contest', version: 1, seq: 1, occurredAt: '', source: 'twitch', payload: { poll: null, prediction } }]
   await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
-    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': contest, 'chat.text_size': [] } })),
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': contest, 'chat.text_size': [] } })),
   )
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/polls')

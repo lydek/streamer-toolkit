@@ -574,6 +574,9 @@ struct SnapshotPayload {
     /// At most one: the latest leaderboard.
     #[serde(rename = "leaderboard.update")]
     leaderboard_update: Vec<crate::leaderboard::LeaderboardEvent>,
+    /// At most one: the clip player's latest state, published once at start.
+    #[serde(rename = "clip.state")]
+    clip_state: Vec<clips::ClipStateEvent>,
     /// At most one: the chat overlay's text size.
     #[serde(rename = "chat.text_size")]
     chat_text_size: Vec<crate::templates::ChatTextSizeEvent>,
@@ -727,8 +730,21 @@ mod tests {
         modules::Modules,
     };
 
-    #[test]
-    fn snapshot_type_matches_the_bus() {
+    struct NoClips;
+
+    impl clips::ClipLookup for NoClips {
+        fn clip<'a>(
+            &'a self,
+            _: &'a clips::ClipId,
+        ) -> std::pin::Pin<
+            Box<dyn Future<Output = Result<clips::Clip, clips::LookupError>> + Send + 'a>,
+        > {
+            Box::pin(async { Err(clips::LookupError::NotFound) })
+        }
+    }
+
+    #[tokio::test]
+    async fn snapshot_type_matches_the_bus() {
         let dir = std::env::temp_dir().join(format!("st-overlay-snapshot-{}", std::process::id()));
         let bus = Arc::new(EventBus::default());
         let chat = ChatService::new(bus.clone(), Arc::new(Modules::load(dir.clone())));
@@ -908,6 +924,13 @@ mod tests {
             source: Source::Twitch,
             payload: serde_json::json!({"state": "live", "startedAt": "2026-11-19T10:00:00.000Z", "viewers": 42}),
         });
+        // Publishes its idle state at once.
+        let _clips = clips::ClipsService::new(
+            bus.clone(),
+            Arc::new(Modules::load(dir.clone())),
+            dir.clone(),
+            Arc::new(NoClips),
+        );
         crate::queue::retain(&bus);
         crate::queue::publish_status(
             &bus,
@@ -973,6 +996,9 @@ mod tests {
         assert_required("SnapshotPayload", &wire["payload"]);
         assert_required("ChatMessageEvent", event);
         assert_required("ChatMessagePayload", &event["payload"]);
+        let clip = &wire["payload"]["clip.state"][0];
+        assert_required("ClipStateEvent", clip);
+        assert_required("ClipStatePayload", &clip["payload"]);
         let obs = &wire["payload"]["obs.status"][0];
         assert_required("ObsStatusEvent", obs);
         assert_required("ObsStatusPayload", &obs["payload"]);

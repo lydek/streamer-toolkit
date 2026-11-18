@@ -106,6 +106,8 @@ pub struct Settings {
     /// The release the broadcaster chose to skip ("not this one"); only a newer one shows the notice again.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dismissed_version: Option<String>,
+    /// SO clip playback; the clips module checks it.
+    pub clips: ClipsSettings,
 }
 
 /// Whether the admin UI docks the chat on wide windows, how wide (CSS pixels; the Host checks the range) and on
@@ -390,6 +392,19 @@ pub struct Playlist {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct ClipsSettings {
+    /// Seconds between a clip's estimated end and the next clip, 0–30.
+    pub buffer_secs: u32,
+}
+
+impl Default for ClipsSettings {
+    fn default() -> Self {
+        Self { buffer_secs: 2 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CheckinSettings {
     /// The chat command without its `!`. Only read: it moved to `chat_commands` (key `checkin`), and the
     /// check-in module carries an older file's value over once.
@@ -483,6 +498,7 @@ impl Default for Settings {
             port: crate::DEFAULT_PORT,
             twitch_client_id: String::new(),
             twitch_scopes: Vec::new(),
+            clips: ClipsSettings::default(),
             disabled_modules: Vec::new(),
             closed_modules: Vec::new(),
             modules_split: false,
