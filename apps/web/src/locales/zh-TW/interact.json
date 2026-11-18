@@ -472,6 +472,8 @@
     "remaining": "預估剩餘 {s} 秒",
     "settings": "設定",
     "buffer": "切換緩衝",
+    "skipLabeled": "略過有分級標籤的頻道",
+    "labeledHint": "可能需要在 OBS 按開始觀看",
     "seconds": "秒",
     "loadFailed": "無法載入 Clip 佇列。",
     "state": {

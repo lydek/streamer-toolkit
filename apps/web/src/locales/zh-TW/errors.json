@@ -14,7 +14,8 @@
       "invalid_input": "請貼上 Twitch Clip 網址或 Clip ID。",
       "not_found": "Twitch 找不到這部 Clip。",
       "queue_full": "佇列已滿（最多 50 部）。",
-      "invalid_buffer": "切換緩衝是 0 到 30 秒。"
+      "invalid_buffer": "切換緩衝是 0 到 30 秒。",
+      "content_labels": "這個頻道有內容分級標籤，OBS 會先顯示警告頁，已略過。"
     },
     "settings": {
       "save_failed": "設定儲存失敗。"

@@ -3,19 +3,21 @@
   <FullPage overlay="clip">
     <div class="shoutouts">
       <form class="add" @submit.prevent="add">
-        <InputText v-model="input" :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" :disabled="busy" />
+        <InputText v-model="input" :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" />
         <Button type="submit" :label="t('shoutouts.add')" :disabled="busy || !input.trim()" />
       </form>
 
+      <!-- A failed reload keeps what was loaded, so the stop button stays. -->
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="!clips">{{ t('app.loading') }}</p>
-      <template v-else>
+      <template v-if="clips">
         <section class="tbl-wrap now" aria-labelledby="so-player">
           <h3 id="so-player" class="tbl-head">{{ t('shoutouts.player') }}</h3>
           <!-- Clip titles and channel names are Twitch text: text interpolation only. -->
           <div class="playing">
             <b v-if="clips.current">{{ clips.current.title }}</b>
             <span class="muted" data-clip-state>{{ stateLine }}</span>
+            <Tag v-if="clips.current?.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" class="hint" />
           </div>
           <div class="controls">
             <Button :label="t('shoutouts.play')" icon="pi pi-play" text :disabled="!canPlay" @click="command('play')" />
@@ -41,7 +43,7 @@
             </thead>
             <tbody>
               <tr v-for="c in clips.queue" :key="c.entry">
-                <td>{{ c.title }}</td>
+                <td>{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                 <td>{{ c.broadcasterName }}</td>
                 <td>{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                 <td class="end">
@@ -54,12 +56,15 @@
         </section>
       </template>
 
-      <FormPanel v-if="buffer !== undefined" :heading="t('shoutouts.settings')">
+      <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
         <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
           <span class="unit-field">
-            <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :use-grouping="false" @update:model-value="saveBuffer" />
+            <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
             <span>{{ t('shoutouts.seconds') }}</span>
           </span>
+        </FormRow>
+        <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
+          <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
         </FormRow>
       </FormPanel>
     </div>
@@ -70,11 +75,14 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
+import Tag from 'primevue/tag'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -88,7 +96,6 @@ const clips = ref<Schemas['ClipQueue']>()
 const failed = ref('')
 const input = ref('')
 const busy = ref(false)
-const buffer = ref<number>()
 // The remaining time counts down locally from the last load.
 const loadedAt = ref(0)
 const now = ref(Date.now())
@@ -141,6 +148,8 @@ async function change(run: () => Promise<unknown>) {
 }
 
 async function add() {
+  // The box stays enabled (disabling it drops keyboard focus), so a second Enter is ignored here.
+  if (busy.value) return
   busy.value = true
   await change(async () => {
     await api(client.POST('/api/admin/clips', { body: { input: input.value.trim() } }))
@@ -159,10 +168,23 @@ function command(name: Command) {
   })
 }
 
-async function saveBuffer(value: number | null) {
-  if (value === null) return
+// The settings as saved. PUT takes them all, so each save sends the other one as it is now; leaving the page waits
+// for a save still running and stays when it fails.
+const loaded = ref(false)
+const savedBuffer = ref(0)
+const savedSkipLabeled = ref(true)
+const save = (patch: Partial<Schemas['ClipSettings']>) =>
+  api(client.PUT('/api/admin/clips/settings', { body: { bufferSecs: savedBuffer.value, skipLabeled: savedSkipLabeled.value, ...patch } }))
+const queue = settingQueue()
+const { value: buffer, commit: commitBuffer } = useDrawerSetting(savedBuffer, (bufferSecs) => save({ bufferSecs }), queue)
+const { value: skipLabeled, commit: commitSkipLabeled } = useDrawerSetting(savedSkipLabeled, (v) => save({ skipLabeled: v }), queue)
+
+async function loadSettings() {
   try {
-    await api(client.PUT('/api/admin/clips/settings', { body: { bufferSecs: value } }))
+    const s = await api(client.GET('/api/admin/clips/settings'))
+    savedBuffer.value = s.bufferSecs
+    savedSkipLabeled.value = s.skipLabeled
+    loaded.value = true
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
@@ -171,12 +193,11 @@ async function saveBuffer(value: number | null) {
 // The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
 useLiveEvents(2000, (msg) => {
   if (msg.type === 'clip.state' || msg.type === 'snapshot') void load()
+  // A reconnect also retries settings that never loaded.
+  if (msg.type === 'snapshot' && !loaded.value) void loadSettings()
 })
 void load()
-void api(client.GET('/api/admin/clips/settings')).then(
-  (s) => (buffer.value = s.bufferSecs),
-  (e) => toast.add(errorToast(message(e))),
-)
+void loadSettings()
 </script>
 
 <style scoped>
@@ -212,6 +233,10 @@ void api(client.GET('/api/admin/clips/settings')).then(
   flex-wrap: wrap;
   gap: 0.25rem;
   padding: 0 0.75rem 0.75rem;
+}
+
+.hint {
+  justify-self: start;
 }
 
 .muted {
