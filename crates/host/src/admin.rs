@@ -50,6 +50,7 @@ use crate::TwitchEndpoints;
 pub(super) mod chat_pin;
 pub(super) mod chat_send;
 pub(super) mod checkin_admin;
+mod clip_lookup;
 pub(super) mod general_settings;
 pub(super) mod polls;
 pub(super) mod rewards;
@@ -75,6 +76,7 @@ use twitch_account::{login, logout, set_client_id, twitch_overview};
 
 pub(crate) use chat_pin::{ChatPinnedEvent, publish_chat_pin};
 pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
+pub(crate) use clip_lookup::TwitchClips;
 pub(crate) use twitch_account::{TwitchProfiles, TwitchStatusEvent, publish_twitch_status};
 
 pub(crate) struct AdminState {
@@ -444,14 +446,17 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-fn auth_error(e: AuthError) -> Response {
-    let status = match e {
+pub(crate) fn auth_status(e: &AuthError) -> StatusCode {
+    match e {
         AuthError::ClientIdRequired | AuthError::SignInRequired => StatusCode::CONFLICT,
         AuthError::Unreachable => StatusCode::BAD_GATEWAY,
         AuthError::StorageFailed => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::BAD_REQUEST,
-    };
-    error(status, &e.to_string())
+    }
+}
+
+fn auth_error(e: AuthError) -> Response {
+    error(auth_status(&e), &e.to_string())
 }
 
 /// Body of the errors admin handlers return: a stable `<area>.<reason>` code the admin UI translates.

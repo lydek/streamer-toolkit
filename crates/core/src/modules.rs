@@ -43,6 +43,8 @@ pub const POLLS: &str = "polls";
 pub const BOT: &str = "bot";
 /// 點歌: the song list, requests and their rules (docs/modules/songs.md).
 pub const SONGS: &str = "songs";
+/// SO clips: a queue of Twitch clips played on their own overlay.
+pub const CLIPS: &str = "clips";
 pub const ALL: &[&str] = &[
     CHAT,
     ALERTS,
@@ -62,6 +64,7 @@ pub const ALL: &[&str] = &[
     POLLS,
     BOT,
     SONGS,
+    CLIPS,
 ];
 
 /// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first.

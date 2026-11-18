@@ -848,6 +848,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "clips"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tower",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "cmov"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2330,6 +2344,7 @@ dependencies = [
  "bot",
  "chat",
  "checkin",
+ "clips",
  "color_quant 2.0.0",
  "counter",
  "futures-util",

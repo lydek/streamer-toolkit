@@ -17,6 +17,7 @@ crates/
     redemption/    # 兌換紀錄（複雜）
     checkin/       # 打卡簽到（複雜）：訂閱 RedemptionRecorded 與聊天指令事件
     sound/         # 音效管理（薄）
+    clips/         # SO 剪輯（薄）
     bgm/           # 背景音樂：音樂庫、歌單、播放器與場景對應（薄）
     counter/       # 計數器：全域計數、每人計數與訂閱馬拉松計時器（薄；模組 ID `counter`，馬拉松有自己的開關 `marathon`）
     overlays/      # 畫面工具：休息中／準備中卡片、警語、內建 Overlay 的外觀與兌換用的媒體庫（薄；休息卡片的模組 ID 是 `screen-tools`，警語是 `warnings`，兌換時播的影片與 GIF 是 `media`）
@@ -166,6 +167,9 @@ apps/
   - 刪除音效時，用到它的 slot 一併回到預設；`GET /api/admin/sounds` 的每個音效帶 `used_by`（用到它的 slot），管理 UI 刪除前先列出。
   - 總音量：`PUT /api/admin/sounds/volume`（`{ "volume": 0–100 }`，記在 `settings.json` 的 `sound.volume`，預設 100%；`GET /api/admin/sounds` 帶 `volume`）。sound 模組查詢 slot 時把它乘上音效自己的音量，所以兌換、特效（含內建音效）與打卡音效都套用，「在 OBS 播放」也一樣；sound 模組停用時仍套用。在背景音樂播放器調整。
 - **兌換音效 Overlay**（`/overlay/sound/`）：「頻道點數 › 兌換時播放」頁（`/admin/reward-playback`）可把頻道點數獎勵（清單同打卡設定，Helix Get Custom Reward）對應到音效庫的音效；同一頁也設定兌換時播的影片或 GIF，頁首是兌換音效 Overlay 與特效 Overlay 的 OBS 狀態，音效或影片與 GIF 任一個開著就能進入。音效頁與影片與 GIF 頁只管檔案，並列出每個檔案用在哪個獎勵。新的兌換（`RedemptionChange::Added`）由 Host 在交給 redemption 模組的同一處，也交給 sound 模組（記憶體，不經 outbox：晚播不如不播，重啟前的兌換不補播），sound 模組把它排進共用的呈現佇列（與特效、集點卡同一條），佔用的時間是音效的長度；輪到時發布 `sound.play`（`url`、`volume`），不放進快照。音效長度存在音效庫的項目（`duration_ms`）：管理視窗匯入後用 `<audio>` 讀取長度，以 `PUT /api/admin/sounds/{id}/duration` 存起來（1 毫秒到 6 小時）；管理視窗開啟時也會補量還沒有長度的音效。還沒量到長度時以 5 秒計。Overlay 依收到的順序一次播一個，播完（或播放失敗）才播下一個；等待超過 100 個時丟掉最舊的。「在 OBS 播放」（`POST /api/admin/sounds/{id}/play`）不經過佇列，立刻送到 Overlay（`source=simulation`），不寫入兌換紀錄。送出後按鈕變成「停止播放」，直到音效長度過去（還沒量到長度時，直到按下）；按下時 `POST /api/admin/sounds/stop` 發布 `sound.stopped`（不放進快照），Overlay 停掉正在播的測試音效、丟掉等待中的測試音效，兌換音效照常播放。OBS 加這個網址為瀏覽器來源，勾選「透過 OBS 控制音訊」。
+- **SO 剪輯佇列**（clips 模組）：管理 API `GET`／`POST`／`DELETE /api/admin/clips`、`DELETE /api/admin/clips/{entry}`。
+  - 加入：`POST` 的 `input` 可以是 Twitch Clip 網址（`clips.twitch.tv/<id>`、`clips.twitch.tv/embed?clip=<id>` 或 `twitch.tv/<頻道>/clip/<id>`，可省略 `https://`）或 Clip ID（英數字、`_`、`-`，最多 100 字元），其他回 400 `clip.invalid_input`。Host 以實況主的登入向 Helix Get Clips 查詢（不需要 scope，也不用 Client Secret），存下標題、頻道名稱與長度；查不到回 404 `clip.not_found`，Twitch 錯誤沿用 `GET /api/admin/checkin/rewards` 的 `twitch.*` 錯誤碼與狀態碼。
+  - 佇列只放記憶體，重新啟動就清空；最多 50 部，滿了回 409 `clip.queue_full`。同一部 Clip 可重複加入，每次有自己的 `entry`；刪除不在佇列裡的 `entry` 不做任何事。標題與頻道名稱是第三方文字，一律以文字顯示。
 - **計數器**（counter 模組，`/overlay/counter/`）：全域計數存在 `counter_counters`（名稱、目前數字、是否每場歸零、上次歸零的場次 ID），聊天指令與誰能用存在共用的聊天指令表（key `counter.<ID>`，`label` 是計數器名稱）。管理 API：`GET`／`POST /api/admin/counters`、`PUT`／`DELETE /api/admin/counters/{id}`、`POST /api/admin/counters/{id}/add`（`delta` 只能是 1 或 -1）、`POST /api/admin/counters/{id}/reset`。名稱 1–100 字；指令只能是一個詞（最多 25 字，可省略，`!` 會去掉）；最多 100 個。數字不會小於 0。
   - 聊天：訊息的第一個詞是某個計數器的 `!<指令>`（英文不分大小寫），而且傳送者能用，就加一。模擬事件（`source=simulation`）不算；模組停用時指令直接丟棄，加一、歸零按鈕與每場歸零照常。
   - 每場歸零：每次收到直播中的 `stream.status`（開播、每分鐘的檢查、重新啟動後都會再送），向 stream 模組的公開 service 取得目前場次 ID（`session_after_pending()`），每場歸零的計數器如果還沒為這一場歸零過，就歸零並記下這一場；所以每場只歸零一次，重新啟動或開播後才啟動工具（由每分鐘的檢查補上場次）都一樣。新增計數器，或把它改成每場歸零時，先記下目前的場次（直播中就是這一場），不會馬上歸零；還沒有任何場次時記成沒有，第一場開播時歸零。
