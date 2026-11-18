@@ -161,7 +161,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     type: 'snapshot',
     version: 1,
     seq: 0,
-    payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+    payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
   }
   // The Twitch status is pushed (`twitch.status`), taken from `s.overview` as each socket connects.
   const sockets: WebSocketRoute[] = []

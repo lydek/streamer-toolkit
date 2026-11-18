@@ -45,7 +45,7 @@ it('takes the boards from a reconnect snapshot', async () => {
   const update = { id: 'u', type: 'leaderboard.update', version: 1, seq: 7, occurredAt: '', source: 'system', payload: boards }
   const kinds = ['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player']
   const more = ['counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.text_size']
-  const payload = { ...Object.fromEntries([...kinds, ...more].map((k) => [k, []])), 'leaderboard.update': [update] }
+  const payload = { ...Object.fromEntries([...kinds, ...more].map((k) => [k, []])), 'clip.state': [], 'leaderboard.update': [update] }
   sockets[0]!.onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload }) })
   await flushPromises()
   expect(wrapper.text()).toContain('莓莓')

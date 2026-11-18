@@ -156,7 +156,7 @@ async fn fake_helix(fake: Fake) -> String {
             get(|| async {
                 Json(serde_json::json!({ "data": [{
                     "broadcaster_id": "42", "title": "唱歌", "game_id": "26936", "game_name": "Music",
-                    "tags": ["中文"], "broadcaster_language": "zh"
+                    "tags": ["中文"], "broadcaster_language": "zh", "content_classification_labels": []
                 }] }))
             })
             .patch(|AxumState(f): AxumState<Fake>, Json(body): Json<serde_json::Value>| async move {
@@ -247,6 +247,15 @@ async fn fake_helix(fake: Fake) -> String {
                     Json(serde_json::json!({ "data": [helix_prediction(&status, winner.as_deref())] }))
                 },
             ),
+        )
+        .route(
+            "/clips",
+            get(|| async {
+                Json(serde_json::json!({ "data": [{
+                    "id": "AwkwardHelplessSalamanderSwiftRage", "title": "clip", "broadcaster_id": "42",
+                    "broadcaster_name": "me", "duration": 30.0
+                }] }))
+            }),
         )
         .with_state(fake);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1099,4 +1108,55 @@ async fn the_bot_reads_a_viewers_follow_date() {
     assert_eq!(follow("42").await, Ok(None));
     // Only digits reach the query.
     assert!(follow("7&broadcaster_id=1").await.is_err());
+}
+
+/// The player task applies commands on its own, so the state is read until it gets there.
+async fn wait_for_clip_state(app: &Router, expected: &str) -> serde_json::Value {
+    for _ in 0..200 {
+        let res = app
+            .clone()
+            .oneshot(req(Method::GET, "/api/admin/clips", None))
+            .await
+            .unwrap();
+        let body = json(res).await;
+        if body["state"] == expected {
+            return body;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    panic!("the clip player never reached {expected}");
+}
+
+async fn send_ok(app: &Router, method: Method, uri: &str, body: Option<serde_json::Value>) {
+    let res = app.clone().oneshot(req(method, uri, body)).await.unwrap();
+    assert!(res.status().is_success(), "{uri}: {}", res.status());
+}
+
+#[tokio::test]
+async fn the_emergency_stop_and_switching_the_module_off_stop_the_clip_player() {
+    let app = signed_in_app("clips", &Fake::default()).await;
+    let input = serde_json::json!({ "input": "AwkwardHelplessSalamanderSwiftRage" });
+    send_ok(&app, Method::POST, "/api/admin/clips", Some(input)).await;
+    let mut session = wait_for_clip_state(&app, "loading").await["sessionId"].clone();
+
+    send_ok(&app, Method::POST, "/api/admin/queue/stop", None).await;
+    wait_for_clip_state(&app, "stopped").await;
+
+    let module = "/api/admin/modules/clips";
+    for close in [false, true] {
+        let replay = serde_json::json!({ "sessionId": session });
+        send_ok(&app, Method::POST, "/api/admin/clips/replay", Some(replay)).await;
+        session = wait_for_clip_state(&app, "loading").await["sessionId"].clone();
+
+        let off = serde_json::json!({ "enabled": false, "close": close });
+        send_ok(&app, Method::PUT, module, Some(off)).await;
+        wait_for_clip_state(&app, "stopped").await;
+        send_ok(
+            &app,
+            Method::PUT,
+            module,
+            Some(serde_json::json!({ "enabled": true })),
+        )
+        .await;
+    }
 }

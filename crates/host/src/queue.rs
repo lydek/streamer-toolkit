@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use axum::{Json, Router, extract::State, routing::post};
+use clips::ClipsService;
 use serde::{Deserialize, Serialize};
 use toolkit_core::time::{self, Timestamp};
 use toolkit_core::{
@@ -130,14 +131,23 @@ pub(crate) fn follow(presenter: &Presenter, bus: Arc<EventBus>) {
 pub(crate) struct QueueState {
     presenter: Arc<Presenter>,
     bus: Arc<EventBus>,
+    clips: Arc<ClipsService>,
 }
 
-pub(crate) fn routes(presenter: Arc<Presenter>, bus: Arc<EventBus>) -> Router {
+pub(crate) fn routes(
+    presenter: Arc<Presenter>,
+    bus: Arc<EventBus>,
+    clips: Arc<ClipsService>,
+) -> Router {
     Router::new()
         .route("/api/admin/queue/skip", post(skip_queue))
         .route("/api/admin/queue/clear", post(clear_queue))
         .route("/api/admin/queue/stop", post(stop_queue))
-        .with_state(QueueState { presenter, bus })
+        .with_state(QueueState {
+            presenter,
+            bus,
+            clips,
+        })
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -195,7 +205,7 @@ pub(crate) async fn clear_queue(State(s): State<QueueState>) -> Json<Cleared> {
 }
 
 /// Emergency stop: ends the item playing and cancels the waiting ones; overlays stop picture and sound at once.
-/// Records (redemptions, check-ins) are not touched.
+/// The SO clip player stops too and keeps its queue. Records (redemptions, check-ins) are not touched.
 #[utoipa::path(
     post,
     path = "/api/admin/queue/stop",
@@ -203,6 +213,8 @@ pub(crate) async fn clear_queue(State(s): State<QueueState>) -> Json<Cleared> {
     responses((status = 200, body = Stopped))
 )]
 pub(crate) async fn stop_queue(State(s): State<QueueState>) -> Json<Stopped> {
+    // Clips are timed by their own player, not the presentation queue.
+    s.clips.stop();
     Json(stop_all(&s.presenter, &s.bus))
 }
 

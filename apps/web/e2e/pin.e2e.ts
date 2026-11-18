@@ -33,7 +33,7 @@ async function mock(page: Page, { scopes = ['moderator:manage:chat_messages'], r
         type: 'snapshot',
         version: 1,
         seq: 3,
-        payload: { 'chat.message': [chat(1, 'hello everyone'), chat(2, 'just a test', 'simulation')], 'chat.pinned': pin ? [JSON.parse(pinnedEvent(3, pin))] : [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], 'twitch.status': [twitchStatus(admin.overview)] },
+        payload: { 'chat.message': [chat(1, 'hello everyone'), chat(2, 'just a test', 'simulation')], 'chat.pinned': pin ? [JSON.parse(pinnedEvent(3, pin))] : [], 'clip.state': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], 'twitch.status': [twitchStatus(admin.overview)] },
       }),
     )
   })

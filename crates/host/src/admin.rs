@@ -17,6 +17,7 @@ use axum::{
 };
 use chat::ChatService;
 use checkin::CheckinService;
+use clips::ClipsService;
 use integrations::{
     secrets::SecretStore,
     tls::{ClientConfig, HttpsClient},
@@ -117,6 +118,7 @@ pub(crate) struct AdminState {
     songs: Arc<songs::Requests>,
     /// 置頂訊息: who is watching, and when to read it again.
     pub(crate) pins: chat_pin::Pins,
+    clips: Arc<ClipsService>,
 }
 
 impl AdminState {
@@ -145,6 +147,7 @@ impl AdminState {
         contests: Arc<crate::contests::Contests>,
         bot: Arc<bot::BotService>,
         songs: Arc<songs::Requests>,
+        clips: Arc<ClipsService>,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -175,6 +178,7 @@ impl AdminState {
             bot,
             songs,
             pins: Default::default(),
+            clips,
         };
         state.start_eventsub(current);
         state
