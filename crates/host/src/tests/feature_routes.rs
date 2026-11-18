@@ -290,6 +290,28 @@ async fn checkin_rewards_need_a_sign_in() {
 }
 
 #[tokio::test]
+async fn adding_a_clip_needs_a_sign_in() {
+    let req = get_req("/api/admin/clips", "127.0.0.1:47810")
+        .method(Method::POST)
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            r#"{"input":"https://clips.twitch.tv/AwkwardHelplessSalamanderSwiftRage"}"#,
+        ))
+        .unwrap();
+    let res = app().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"],
+        "twitch.sign_in_required"
+    );
+}
+
+#[tokio::test]
 async fn recent_alerts_list_a_simulated_one_and_replay_it_with_the_token() {
     let app = router(test_config()).unwrap();
     let req = |method: Method, path: &str, body: Option<&'static str>, token: bool| {

@@ -378,6 +378,11 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         twitch: twitch.clone(),
     });
     let viewers = Arc::new(viewers::start(config.db.clone(), profiles.clone()));
+    let clips = Arc::new(clips::ClipsService::new(Arc::new(admin::TwitchClips {
+        helix: config.twitch.helix.clone(),
+        http: http.clone(),
+        twitch: twitch.clone(),
+    })));
     let chat_display = chat_display::routes(
         config.data_dir.clone(),
         config.db.clone(),
@@ -722,6 +727,10 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
                 )),
             )
             .merge(sound::file_routes(sounds))
+            .merge(clips::routes(clips).layer(middleware::from_fn_with_state(
+                admin.clone(),
+                admin::require_token,
+            )))
             .merge(bgm::routes(music.clone(), player, bus.clone()).layer(
                 middleware::from_fn_with_state(admin.clone(), admin::require_token),
             ))
