@@ -28,7 +28,7 @@
       </FormRow>
       <FormRow :label="t('songRules.blocked')" label-id="sr-blocked">
         <span class="unit-field">
-          <span class="muted">{{ t('songRules.noneBlocked') }}</span>
+          <span class="muted">{{ preview ? t('songRules.blockedCount', { n: preview.blockedViewers }) : t('songRules.noneBlocked') }}</span>
           <Button :label="t('songRules.change')" text size="small" disabled />
         </span>
       </FormRow>
@@ -44,7 +44,7 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -54,6 +54,9 @@ const { t } = useI18n()
 const randomDays = ref(7)
 const perViewer = ref(2)
 const sameDays = ref(3)
+const preview = shallowRef<typeof import('./preview/songs')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
 </script>
 
 <style scoped>

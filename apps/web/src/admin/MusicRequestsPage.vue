@@ -16,7 +16,37 @@
         </span>
       </div>
       <div class="tbl-wrap">
-        <p class="empty-cell">{{ t('musicRequests.empty') }}</p>
+        <table v-if="preview" class="table">
+          <thead>
+            <tr>
+              <th scope="col" class="num">#</th>
+              <th scope="col">{{ t('musicRequests.video') }}</th>
+              <th scope="col">{{ t('musicRequests.viewer') }}</th>
+              <th scope="col" class="num">{{ t('musicRequests.length') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('musicRequests.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(r, i) in preview.musicRequests" :key="r.title">
+              <td class="num">
+                <i v-if="r.playing" class="pi pi-play" :aria-label="t('musicRequests.playing')"></i>
+                <template v-else>{{ i + 1 }}</template>
+              </td>
+              <td>
+                {{ r.title }}
+                <Tag v-if="r.playing" :value="t('musicRequests.playing')" severity="success" />
+                <Tag v-if="r.tooLong" :value="t('musicRequests.tooLong', { n: preview.maxMinutes })" severity="warn" />
+              </td>
+              <td>@{{ r.viewer }}</td>
+              <td class="num">{{ r.length }}</td>
+              <td class="acts">
+                <Button v-if="r.playing" :label="t('musicRequests.skip')" text size="small" disabled />
+                <Button v-if="r.tooLong" :label="t('musicRequests.addAnyway')" text size="small" disabled />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty-cell">{{ t('musicRequests.empty') }}</p>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
           <Button :label="t('musicRequests.settings')" severity="secondary" disabled />
@@ -30,7 +60,8 @@
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import SelectButton from 'primevue/selectbutton'
-import { ref } from 'vue'
+import Tag from 'primevue/tag'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
 
@@ -38,6 +69,9 @@ const MODES = ['audio', 'video']
 
 const { t } = useI18n()
 const mode = ref('audio')
+const preview = shallowRef<typeof import('./preview/songs')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
 </script>
 
 <style scoped>
@@ -50,6 +84,10 @@ const mode = ref('audio')
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.5rem;
+}
+
+.acts {
+  text-align: end;
 }
 
 .check {
