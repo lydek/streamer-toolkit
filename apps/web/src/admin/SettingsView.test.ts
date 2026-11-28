@@ -9,6 +9,7 @@ import FeatureList from './FeatureList.vue'
 import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 import { useServices } from './services'
+import { pendingGrant, picking, signIn } from './scopes'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))
@@ -255,6 +256,11 @@ describe('SettingsView', () => {
     GETS['/api/admin/twitch'] = signedIn([])
     try {
       wrapper.findComponent(FeatureList).vm.$emit('scopes', ['channel:manage:broadcast'], [{ id: 'stream-info', enabled: true }])
+      // The permission list opens with the scope ticked; confirming it signs in for what was ticked.
+      await vi.waitFor(() => expect(picking.value?.pre).toEqual(['channel:manage:broadcast']))
+      // The Host shows the code from now on.
+      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate' } }
+      picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: [] })
       await vi.waitFor(() =>
         expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['channel:manage:broadcast'] } }),
       )
@@ -273,6 +279,38 @@ describe('SettingsView', () => {
       )
     } finally {
       GETS['/api/admin/twitch'] = { client_id: '', status: { state: 'signed_out' } }
+      wrapper.unmount()
+    }
+  })
+
+  it('turns nothing on from the sign-in before, nor from one that is cancelled', { timeout: 15000 }, async () => {
+    client.PUT.mockResolvedValue(ok())
+    client.POST.mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
+    // Stream info's scope was granted before, but the feature is off.
+    GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: ['channel:manage:broadcast'], status: { state: 'signed_in', user_id: '1', login: 'me' } }
+    GETS['/api/admin/modules'] = [{ id: 'stream-info', enabled: false, closed: false }]
+    const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
+    await router.push('/settings/connections')
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
+    const poll = () => new Promise((r) => setTimeout(r, 2200))
+    try {
+      const done = signIn()
+      picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: ['stream-info'] })
+      await done
+      // The overview read before the new sign-in already has the scope: not its outcome.
+      await poll()
+      expect(client.PUT).not.toHaveBeenCalled()
+      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate' } }
+      await vi.waitFor(() => expect(pendingGrant.value?.seen).toBe(true), { timeout: 5000 })
+      // Declined or expired: it ends without turning anything on.
+      GETS['/api/admin/twitch'] = { client_id: 'cid', status: { state: 'signed_out' } }
+      await vi.waitFor(() => expect(pendingGrant.value).toBeUndefined(), { timeout: 5000 })
+      expect(client.PUT).not.toHaveBeenCalled()
+    } finally {
+      GETS['/api/admin/twitch'] = { client_id: '', status: { state: 'signed_out' } }
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+      pendingGrant.value = undefined
       wrapper.unmount()
     }
   })

@@ -45,7 +45,7 @@
 | Commit 身分 | GitHub noreply email，只對本 repo 設定 |
 | Twitch OAuth | Device Code Flow（public client，不需要 client secret） |
 | Twitch app | 每位使用者自己在 Twitch Console 註冊 app（Public client；表單要求的 Redirect URL 填 `http://localhost`），首次設定時引導並填入 Client ID，存在設定；不內建共用 Client ID |
-| Twitch scope | 第一次登入申請基礎權限：`user:read:chat`、`moderator:read:followers`、`channel:read:subscriptions`、`channel:read:redemptions`、`bits:read`；其他功能需要的權限，在使用者第一次開啟該功能時才申請（先說明要同意哪些權限，再重新登入授權；登入完成、Twitch 確實授權後才記在 `settings.json`，之後每次登入都一起申請；需要這類權限的功能預設關閉，授權後才開啟，Host 只接受功能清單裡的權限）；已存的登入缺少任何一項基礎權限時，管理 UI 提示重新登入一次，重新登入前聊天室照常運作，缺少權限的事件不訂閱 |
+| Twitch scope | 基礎權限一律申請：`user:read:chat`、`moderator:read:followers`、`channel:read:subscriptions`、`channel:read:redemptions`、`bits:read`；其他功能需要的權限，在登入前的權限清單裡勾選（Twitch 的授權頁不能個別取消）：第一次登入、開啟需要權限的功能、缺權限的頁面都打開同一份清單，已授權的、這次要求的、已開啟但還沒授權的功能預先勾好，登入一次就全部授權；登入完成後 `settings.json` 記的是 Twitch 這次確實授權的權限，取消勾選的會被拿掉，之後每次登入都一起申請；勾選但關閉的功能在授權後自動開啟，取消勾選的功能維持開啟，頁面提示需要權限；Host 一律併入基礎權限，只接受功能清單裡的權限；已存的登入缺少任何一項基礎權限時，管理 UI 提示重新登入一次，重新登入前聊天室照常運作，缺少權限的事件不訂閱 |
 | Token 刷新 | 同時只允許一個 refresh；新 refresh token 先寫進 keyring 再使用新 access token，寫入失敗時新 token 留在記憶體並重試寫入（若程式在重試成功前關閉，下次需重新登入）；refresh 失敗（400／401）就重新走 Device Code Flow，UI 顯示「需重新登入」。Public client 的 refresh token 30 天後過期，長時間沒使用需重新登入 |
 | 管理視窗 | 載入 Host 網址 `http://127.0.0.1:<port>/admin`（與 API 同源，不開 CORS）；只能導向 `/admin` 路徑，開新視窗一律拒絕；`/admin` 送嚴格 CSP；Twitch 驗證頁由 Rust 指令用系統瀏覽器開啟；開啟縮放快速鍵（`zoom_hotkeys_enabled(true)`：`Ctrl` 加 `+`／`-`、`Ctrl` 加滾輪）；視窗內容區最小 360×480（寬×高） |
 | Tauri IPC 權限 | app 指令以 `AppManifest` 宣告；三組 capability：port 修改小頁面（限 `port` 視窗）、管理視窗 dev 版（本機，限 `admin` 視窗）、管理視窗正式版（遠端，啟動時依實際 port 建立，URL 限 Host origin，路徑由 `on_navigation` 限制）；「dev」＝沒有開啟 `tauri/custom-protocol` feature（`cfg(dev)`）：`tauri build` 會開啟，是唯一可散布的建置；`tauri dev` 與一般 cargo 指令都是 dev；由 `apps/desktop` 判斷後以執行期設定告知 Host |
@@ -145,3 +145,4 @@
 | 2026-11-25 | 開發模式下還沒做的頁面可以點，後端完成前先照原型做出前端畫面 | 用真的元件補齊畫面，能提早發現共用元件與樣式的落差；正式版仍是灰色，使用者看不到不能用的頁面 |
 | 2026-11-26 | dev 建置只開自己建立的資料夾（`dev-folder` 標記），新資料夾預設 port `47811` | 開發中的 migration 套到正式版的資料庫後，正式版會拒絕開啟；dev 建置佔用 `47810` 時，OBS 會顯示開發中的畫面 |
 | 2026-11-26 | 新增測試用假服務 `crates/fakes`，不連 OBS 與 Twitch 也能跑完整流程 | 模擬事件（`source=simulation`）不寫入正式紀錄，測不到連線、兌換紀錄與去重；假服務走真的連線流程 |
+| 2026-11-29 | Twitch 權限改成登入前在一份清單裡勾選，登入一次就授權全部 | 原本每開一個缺權限的頁面就要重新登入一次，無法一次開通；Twitch 的授權頁不能個別取消，所以清單做在工具裡 |

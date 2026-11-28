@@ -139,7 +139,7 @@ describe('FeatureList group switches', () => {
     wrapper.unmount()
   })
 
-  it('turning on a feature without its Twitch scopes says which, then asks to sign in again for them', async () => {
+  it('turning on a feature without its Twitch scopes hands them to the permission list, and leaves it off', async () => {
     twitchOverview.value = { client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } }
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'stream-info', enabled: false, closed: false }], busy: false, loadText: '' },
@@ -147,12 +147,9 @@ describe('FeatureList group switches', () => {
       attachTo: document.body,
     })
     await wrapper.get('#module-stream-info').trigger('change')
-    expect(document.querySelector('.confirm h2')?.textContent).toBe(t('features.scopes.title', { name: name('streamInfo') }))
-    expect([...document.querySelectorAll('.confirm li')].map((li) => li.textContent)).toEqual(['channel:manage:broadcast'])
-    expect(wrapper.emitted('toggle')).toBeUndefined()
-    ;[...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.includes(t('features.scopes.ok')))!.click()
-    await nextTick()
-    // Not turned on yet: the page does that once the sign-in grants the scope.
+    // No confirmation of its own: the page opens the permission list with the scope ticked, and the feature turns on
+    // once the sign-in grants it.
+    expect(document.querySelector('.confirm[open]')).toBeNull()
     expect(wrapper.emitted('toggle')).toBeUndefined()
     expect(wrapper.emitted('scopes')![0]).toEqual([['channel:manage:broadcast'], [{ id: 'stream-info', enabled: true }]])
     // Already granted: it just turns on.

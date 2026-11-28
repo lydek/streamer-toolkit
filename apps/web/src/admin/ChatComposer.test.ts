@@ -6,6 +6,7 @@ import { i18n } from '../i18n'
 import { client } from './api'
 import ChatComposer from './ChatComposer.vue'
 import { twitchOverview } from './home'
+import { picking } from './scopes'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -49,7 +50,11 @@ it('waits for a sign-in, and offers to grant the chat scope when it is missing',
   expect(w.find('input').exists()).toBe(false)
   await w.get('button').trigger('click')
   await flushPromises()
-  expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:read:chat', 'user:write:chat'] } })
+  // The permission list opens with the chat scope ticked; the sign-in sends what was ticked there.
+  expect(picking.value?.pre).toEqual(['user:write:chat'])
+  picking.value!.done({ scopes: ['user:write:chat'], enable: [] })
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:write:chat'] } })
   expect(router.currentRoute.value.fullPath).toBe('/settings/connections#twitch')
 })
 

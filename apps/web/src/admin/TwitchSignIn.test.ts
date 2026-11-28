@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
+import { picking } from './scopes'
 import TwitchSignIn from './TwitchSignIn.vue'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
@@ -65,6 +66,11 @@ describe('TwitchSignIn focus', () => {
     client.POST.mockResolvedValue(ok())
     const wrapper = mountSignIn(signedOut, pending)
     await press(wrapper, t('twitch.login'))
+    // The permission list comes first; nothing is sent until it is confirmed.
+    expect(client.POST).not.toHaveBeenCalled()
+    picking.value!.done({ scopes: ['user:write:chat'], enable: [] })
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:write:chat'] } })
     expect(document.activeElement?.textContent).toBe(t('twitch.openActivate'))
   })
 
