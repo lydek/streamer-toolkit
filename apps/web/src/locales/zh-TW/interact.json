@@ -457,7 +457,15 @@
     "seconds": "秒",
     "recent": "從最近幾天的 Clip 挑",
     "days": "天",
-    "commands": "管理員指令：!so 帳號、!replay、!stop"
+    "commands": "管理員指令：!so 帳號、!replay、!stop",
+    "clipOf": "{channel} 的 Clip「{clip}」",
+    "playingNote": "SO 自動播放 · 排隊中 {n} 部",
+    "time": "時間",
+    "channel": "頻道",
+    "clip": "Clip",
+    "auto": "揪團自動",
+    "noClip": "沒有 Clip，只送 SO",
+    "replay": "再播一次"
   },
   "raids": {
     "summary": "直接從工具發起揪團",
@@ -474,6 +482,8 @@
     "random": "隨機挑一台",
     "pick": "抽一台",
     "randomHint": "從你追隨的頻道裡正在直播的挑；可以排除最近揪過的。",
-    "scopes": "需要 Twitch 權限 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。"
+    "scopes": "需要 Twitch 權限 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。",
+    "liveLine": "{category} · {n} 人",
+    "choose": "選這台"
   }
 }

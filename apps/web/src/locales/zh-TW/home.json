@@ -302,7 +302,8 @@
     },
     "none": "這場還沒有。",
     "backgrounds": "背景圖：放幾張圖片，每次隨機挑一張。",
-    "manageBackgrounds": "管理背景圖"
+    "manageBackgrounds": "管理背景圖",
+    "total": "本場 {n} 位要感謝"
   },
   "viewers": {
     "history": "異動紀錄",
@@ -319,10 +320,21 @@
     },
     "searchButton": "搜尋",
     "empty": "還沒有觀眾資料；從 Twitch 同步後會列在這裡。",
+    "checkins": "累計打卡",
+    "guessed": "死亡次數猜中",
+    "lastSeen": "最後出現",
+    "details": "詳細",
+    "page": "第 1 / {n} 頁 · 測試帳號不計入統計與抽樣",
+    "previous": "上一頁",
+    "next": "下一頁",
     "groups": {
       "empty": "還沒有自訂身分組。",
       "note": "在觀眾詳細資料裡加入或移除",
-      "add": "新增身分組"
+      "add": "新增身分組",
+      "name": "身分組",
+      "color": "顏色",
+      "count": "人數",
+      "inChat": "顯示在聊天室"
     }
   },
   "goals": {
