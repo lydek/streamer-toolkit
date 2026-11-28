@@ -3,7 +3,13 @@
     <div class="settings">
       <!-- One section at a time (route /settings/:section); every section stays mounted, so loading and saving
            work as on one page and switching is a route change (which submits a field still being edited). -->
-      <nav class="settings-menu" :aria-label="t('settings.sections')">
+      <nav
+        ref="menuEl"
+        class="settings-menu"
+        :class="{ 'at-end': menuAtEnd }"
+        :aria-label="t('settings.sections')"
+        @scroll.passive="checkMenuEnd"
+      >
         <template v-for="s in SECTIONS" :key="s">
           <RouterLink :to="`/settings/${s}`" replace :aria-current="s === section ? 'page' : undefined">
             <i :class="SECTION_ICONS[s]" aria-hidden="true"></i>
@@ -694,7 +700,20 @@ const removePassword = () =>
     passwordSet.value = false
   })
 
+// On a narrow page the menu is one row that scrolls sideways; a fade at its right edge says there is more until the
+// end is reached (as the sub-tabs).
+const menuEl = ref<HTMLElement>()
+const menuAtEnd = ref(true)
+function checkMenuEnd() {
+  const el = menuEl.value
+  menuAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+}
+const menuObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(checkMenuEnd)
+// The feature groups arrive after the first load and widen the row.
+watch(featureGroups, () => void nextTick(checkMenuEnd), { flush: 'post' })
+
 onMounted(async () => {
+  if (menuEl.value) menuObserver?.observe(menuEl.value)
   window.addEventListener('focus', reloadGeneral)
   document.addEventListener('visibilitychange', reloadGeneral)
   // Polled so a sign-in finished in the browser shows up, and so groups that failed to load retry. Started before
@@ -703,6 +722,7 @@ onMounted(async () => {
   await load().catch(report)
 })
 onBeforeUnmount(() => {
+  menuObserver?.disconnect()
   window.clearInterval(timer)
   window.removeEventListener('focus', reloadGeneral)
   document.removeEventListener('visibilitychange', reloadGeneral)
@@ -778,6 +798,11 @@ onBeforeUnmount(() => {
     display: flex;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  }
+
+  .settings-menu.at-end {
+    mask-image: none;
   }
 
   .settings-menu a {

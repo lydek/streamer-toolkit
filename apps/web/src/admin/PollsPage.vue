@@ -38,19 +38,18 @@
               <div v-for="o in prediction.outcomes" :key="o.id" class="outcome" :class="{ won: o.id === prediction.winningOutcomeId }" :data-outcome="o.id">
                 <b>{{ o.title }}</b>
                 <span class="sub">{{ t('polls.stake', { points: n(o.points), users: o.users }) }}</span>
-              </div>
-            </div>
-            <div v-if="prediction.status === 'active' || prediction.status === 'locked'" class="actions">
-              <template v-if="prediction.status === 'locked'">
+                <!-- In the outcome's own card, so the two win buttons can't be swapped by a slip. -->
                 <Button
-                  v-for="o in prediction.outcomes"
-                  :key="o.id"
+                  v-if="prediction.status === 'locked'"
+                  class="win"
                   :label="t('polls.wins', { name: o.title })"
                   severity="secondary"
                   :disabled="busy"
                   @click="ask(t('polls.resolveTitle', { name: o.title }), t('polls.resolveText'), t('polls.wins', { name: o.title }), { action: 'resolve', winning_outcome_id: o.id })"
                 />
-              </template>
+              </div>
+            </div>
+            <div v-if="prediction.status === 'active' || prediction.status === 'locked'" class="actions">
               <Button
                 :label="t('polls.cancel')"
                 text
@@ -427,6 +426,10 @@ void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.val
 
 .outcome.won {
   border-color: var(--p-primary-color);
+}
+
+.outcome .win {
+  margin-top: 0.375rem;
 }
 
 .actions {

@@ -160,3 +160,14 @@ test('the settings sections never scroll sideways at 1280px, 820px and 390px', a
     }
   }
 })
+
+test('on a narrow window the settings menu fades at its right edge until scrolled to the end', async ({ page }) => {
+  await openAdmin(page)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/admin/settings/general')
+  const menu = page.getByRole('navigation', { name: zh.settings.sections })
+  const mask = () => menu.evaluate((el) => getComputedStyle(el).maskImage)
+  await expect.poll(mask).toContain('gradient')
+  await menu.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
+  await expect.poll(mask).toBe('none')
+})
