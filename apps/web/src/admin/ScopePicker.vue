@@ -5,7 +5,7 @@
     <h2 id="scope-picker-title">{{ t('features.scopes.pickTitle') }}</h2>
     <p>{{ t('features.scopes.pickText') }}</p>
     <!-- Drawn only while open, so its labels never add to the page's own. -->
-    <ul v-if="open" class="pick">
+    <ul v-if="open" ref="list" class="pick" :class="{ 'at-end': listAtEnd }" @scroll.passive="checkListEnd">
       <li>
         <Checkbox :model-value="true" binary disabled input-id="scope-base" />
         <label for="scope-base">{{ t('features.scopes.base') }}</label>
@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { FEATURES, isOn, useModules } from './features'
 import { twitchOverview } from './home'
@@ -45,6 +45,17 @@ const open = ref(false)
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
 let confirmed = false
 
+// The list scrolls in a short window; a fade at its bottom says there is more until the end is reached. A closed
+// dialog measures nothing, so it is checked once open (and on scroll and resize).
+const list = ref<HTMLElement>()
+const listAtEnd = ref(true)
+function checkListEnd() {
+  const el = list.value
+  listAtEnd.value = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+}
+window.addEventListener('resize', checkListEnd)
+onBeforeUnmount(() => window.removeEventListener('resize', checkListEnd))
+
 // Ticked: what is granted, what the opener asks for, and features already on that still wait for their scope.
 watch(picking, (p) => {
   if (!p) return
@@ -55,6 +66,7 @@ watch(picking, (p) => {
   confirmed = false
   open.value = true
   dialog.value?.showModal()
+  void nextTick(checkListEnd)
 })
 
 function confirm() {
@@ -109,6 +121,16 @@ p {
   padding: 0;
   overflow-y: auto;
   list-style: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+}
+
+.pick.at-end {
+  mask-image: none;
+}
+
+.scope-picker .sheet-actions {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--p-content-border-color);
 }
 
 .pick li {
