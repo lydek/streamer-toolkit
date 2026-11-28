@@ -244,3 +244,38 @@ test('badge images, shared chat with 只看本頻道, and display settings that 
   await expect(log.getByRole('img', { name: 'Moderator' })).toHaveCount(0)
   await expect.poll(() => saved.at(-1)).toEqual({ style: 'standard', avatars: true, badges: false, time: true, textSize: 100 })
 })
+
+test('with chat docked at 1280px the home drawer floats over the tiles instead of squeezing them; wider, it sits beside them', async ({ page }) => {
+  await mockAdmin(page, {
+    overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
+    modules: [{ id: 'chat', enabled: true, closed: false }, { id: 'alerts', enabled: true, closed: false }, { id: 'sound', enabled: true, closed: false }],
+  })
+  let docked = true
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: docked, width: 340 } }))
+  const main = page.locator('.layout > main')
+  const aside = page.locator('aside.drawer-aside:not([hidden])')
+  const openDrawer = async () => {
+    await page.goto('/admin/')
+    await expect(page.locator('[data-drawer-tile]').first()).toBeVisible()
+    const before = (await main.boundingBox())!
+    await page.locator('[data-drawer-tile]').first().click()
+    await expect(aside).toBeVisible()
+    return before
+  }
+
+  await page.setViewportSize({ width: 1280, height: 600 })
+  const before = await openDrawer()
+  const [m, a] = await Promise.all([main.boundingBox(), aside.boundingBox()])
+  expect(m!.width).toBeCloseTo(before.width, 0)
+  expect(a!.x).toBeLessThan(m!.x + m!.width - 100)
+  // Still sticky under the app bar.
+  await page.mouse.wheel(0, 300)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+  await expect.poll(async () => Math.round((await aside.boundingBox())!.y)).toBe(Math.round(a!.y))
+
+  docked = false
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openDrawer()
+  const [m2, a2] = await Promise.all([main.boundingBox(), aside.boundingBox()])
+  expect(a2!.x).toBeGreaterThanOrEqual(m2!.x + m2!.width - 1)
+})

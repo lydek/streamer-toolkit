@@ -853,8 +853,22 @@ onBeforeUnmount(() => {
 
 /* Wider than 1000px the drawer is an aside beside the page. */
 .layout {
+  container: home / inline-size;
   display: flex;
   align-items: flex-start;
+}
+
+/* A narrower home (1280px with chat docked leaves 58.75rem): the drawer floats over the tiles' right side instead of
+   squeezing them to 35rem. The negative margin cancels its width, so it stays sticky in the row. Not on a modal or
+   bottom sheet (≤ 1000px). */
+@media not (max-width: 1000px) {
+  @container home (max-width: 60rem) {
+    .layout > :deep(.drawer-aside) {
+      z-index: 3;
+      margin-left: -380px;
+      box-shadow: -1rem 0 2rem rgb(0 0 0 / 0.65);
+    }
+  }
 }
 
 .layout > main {
