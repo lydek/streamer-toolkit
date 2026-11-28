@@ -59,8 +59,22 @@
   "settings": {
     "streamingSoftware": "直播軟體",
     "twitch": {
-      "scopes": "權限",
       "bot": "機器人帳號"
+    },
+    "permissions": {
+      "heading": "Twitch 權限",
+      "waiting": "{n} 個功能需要重新登入才能用",
+      "allGranted": "開啟的功能都已授權",
+      "choose": "選擇權限",
+      "feature": "功能",
+      "scopes": "權限",
+      "status": "狀態",
+      "states": {
+        "granted": "已授權",
+        "waiting": "需要重新登入",
+        "off": "功能沒開"
+      },
+      "help": "Twitch 的授權頁不能個別取消，所以在這裡勾選；勾了的功能授權後會自動開啟。取消勾選不會關掉功能，要撤銷到 Twitch 的「連結」。"
     },
     "title": "設定",
     "textSize": "文字大小",

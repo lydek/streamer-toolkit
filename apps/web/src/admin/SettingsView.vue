@@ -77,18 +77,48 @@
           </div>
           <div class="card-body">
             <TwitchSignIn :overview="overview" :busy="busy" :run="run" />
-            <!-- What the sign-in granted: the base scopes and those features asked for. -->
-            <div v-if="overview?.scopes?.length" class="granted">
-              <span id="twitch-scopes" class="label">{{ t('settings.twitch.scopes') }}</span>
-              <ul aria-labelledby="twitch-scopes">
-                <li v-for="s in overview.scopes" :key="s"><code>{{ s }}</code></li>
-              </ul>
-            </div>
             <!-- Not built yet: grey. -->
             <p class="off">
               {{ t('settings.twitch.bot') }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
             </p>
           </div>
+        </section>
+
+        <!-- What each feature's Twitch scopes are and whether this sign-in granted them; the button opens the
+             permission list (docs/decisions.md Twitch scope). -->
+        <section
+          v-if="overview?.status.state === 'signed_in'"
+          v-show="section === 'connections'"
+          class="card conn-card"
+          aria-labelledby="twitch-perm"
+        >
+          <div class="card-head">
+            <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-key"></i></span>
+            <div class="card-title">
+              <h2 id="twitch-perm">{{ t('settings.permissions.heading') }}</h2>
+              <span class="sub">
+                {{ scopeRows.waiting ? t('settings.permissions.waiting', { n: scopeRows.waiting }) : t('settings.permissions.allGranted') }}
+              </span>
+            </div>
+            <Button class="push" :label="t('settings.permissions.choose')" icon="pi pi-sign-in" :disabled="busy" @click="run(() => signIn())" />
+          </div>
+          <table class="table perm-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('settings.permissions.feature') }}</th>
+                <th scope="col">{{ t('settings.permissions.scopes') }}</th>
+                <th scope="col">{{ t('settings.permissions.status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in scopeRows.rows" :key="r.id" :data-feature="r.id">
+                <td>{{ r.name }}</td>
+                <td class="scopes">{{ r.scopes.join('、') }}</td>
+                <td><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state]" /></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="card-body perm-help">{{ t('settings.permissions.help') }}</p>
         </section>
 
         <section v-show="section === 'connections'" class="card conn-card" aria-labelledby="obs">
@@ -248,6 +278,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -271,7 +302,7 @@ import { FEATURES, type Service, isOn, shareModules, unusedBy } from './features
 import { saveServices, useServices } from './services'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
-import { pendingGrant, requestScopes } from './scopes'
+import { pendingGrant, requestScopes, signIn } from './scopes'
 import { GROUPS, showUnbuilt } from './tabs'
 import { errorToast, useLiveEvents } from './home'
 import TwitchSignIn from './TwitchSignIn.vue'
@@ -644,6 +675,22 @@ const pendingBulk = ref<{ id: string; enabled: boolean }[]>()
 // A feature that needs Twitch scopes (FeatureList) opens the permission list with them ticked. Features ticked while
 // off, from here or any other page's list (scopes.ts pendingGrant), turn on once a sign-in grants their scopes; a
 // sign-in that is declined or never finished leaves them off.
+// The permission card: the base scopes, then each feature with its own: granted, waiting for a sign-in (on but not
+// granted), or off.
+const STATE_LOOK = { granted: 'success', waiting: 'warn', off: 'secondary' } as const
+const scopeRows = computed(() => {
+  const granted = new Set(overview.value?.scopes ?? [])
+  const scoped = FEATURES.filter((f) => f.scopes?.length)
+  const featureScopes = new Set(scoped.flatMap((f) => f.scopes!))
+  const rows = scoped.map((f) => ({
+    id: f.id,
+    name: t(`features.${f.id}.name`),
+    scopes: f.scopes!,
+    state: f.scopes!.every((s) => granted.has(s)) ? ('granted' as const) : isOn(f, modules.value ?? []) ? ('waiting' as const) : ('off' as const),
+  }))
+  const base = { id: 'base', name: t('features.scopes.base'), scopes: [...granted].filter((s) => !featureScopes.has(s)), state: 'granted' as const }
+  return { rows: [base, ...rows], waiting: rows.filter((r) => r.state === 'waiting').length }
+})
 const grantThenEnable = (scopes: string[], changes: { id: string; enabled: boolean }[]) =>
   run(() => requestScopes(scopes, router, changes))
 // Read on each fresh overview only, never on the grant changing, so it always compares the latest read.
@@ -994,26 +1041,33 @@ p + .form-panel {
   color: var(--p-text-muted-color);
 }
 
-.granted {
-  display: grid;
-  gap: 0.375rem;
-}
-
-.granted .label {
+.perm-table .scopes {
   color: var(--p-text-muted-color);
-  font-size: 0.875rem;
-}
-
-.granted ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.granted code {
+  font-family: monospace;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
+}
+
+.perm-table :is(th, td):first-child {
+  padding-inline-start: 1.25rem;
+}
+
+/* A narrow page lays each row out in two lines: the row, not its first cell, keeps the card's edge. */
+@container view (max-width: 45rem) {
+  .perm-table tbody tr {
+    padding-inline: 1.25rem;
+  }
+
+  .perm-table :is(th, td),
+  .perm-table :is(th, td):first-child {
+    padding-inline: 0;
+  }
+}
+
+.perm-help {
+  margin: 0;
+  padding-top: 0.75rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 </style>
