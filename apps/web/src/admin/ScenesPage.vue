@@ -1304,9 +1304,32 @@ tr.moved > * {
   align-items: center;
 }
 
-.editor-grid > span:nth-child(odd) {
+/* The labels (spans without a class; the empty ones only push a note into the second column). */
+.editor-grid > span:not([class]) {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+/* A message instead of the position fields takes the whole row, so the pairs after it stay in their columns. */
+.editor-grid > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* A narrow page: each label over its fields, and the fields and notes take the whole width. */
+@container view (max-width: 45rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .editor-grid > span:empty {
+    display: none;
+  }
+
+  .editor-grid > span:not([class]):not(:first-child) {
+    margin-top: 0.5rem;
+  }
 }
 
 .fields {

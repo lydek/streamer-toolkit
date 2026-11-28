@@ -114,3 +114,59 @@ test('on a phone each item is two lines, its switches and more beside the name; 
     await expect(page.locator('tbody .num').first()).toBeVisible()
   }
 })
+
+test('the editor row keeps each label beside its fields when wide, and over them on a phone', async ({ page }) => {
+  await mockAdmin(page)
+  let placed = false
+  await page.route('**/api/admin/obs/placements**', (r) =>
+    placed
+      ? r.fulfill({ json: { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 1500, y: 100, width: 400, height: 600, align: 'top_left' }] } })
+      : r.fulfill({ status: 404, json: { code: 'e2e.unmocked' } }),
+  )
+  const items = [
+    { id: 1, source: 'Starting Background', kind: 'image_source', enabled: true, locked: false },
+    { id: 2, source: 'Chat overlay', kind: 'browser_source', enabled: true, locked: true },
+  ]
+  const state = { scene: 'Game', scenes: [{ name: 'Game', items }], inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } })),
+  )
+  const openEditor = async () => {
+    await page.goto('/admin/scenes')
+    await page.getByRole('button', { name: 'Chat overlay', exact: true }).click()
+    await expect(page.locator('tr.editor .locked-note')).toBeVisible()
+  }
+  /** Each label in the layout tab and the box of the cell after it. */
+  const pairs = () =>
+    page.locator('tr.editor .editor-grid').first().evaluate((grid) =>
+      [...grid.querySelectorAll(':scope > span:not([class]):not(:empty)')].map((label) => {
+        const [l, f] = [label, label.nextElementSibling!].map((e) => e.getBoundingClientRect())
+        return { text: label.textContent, label: { top: l.top, bottom: l.bottom, mid: l.top + l.height / 2, right: l.right }, field: { top: f.top, mid: f.top + f.height / 2, left: f.left, right: f.right } }
+      }),
+    )
+
+  // Position not read: the message takes its own row, and the order label stays beside its fields.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openEditor()
+  await expect(page.locator('tr.editor').getByText(zh.scene.noPlacement)).toBeVisible()
+  for (const p of await pairs()) {
+    expect(Math.abs(p.field.mid - p.label.mid), p.text!).toBeLessThan(24)
+    expect(p.field.left, p.text!).toBeGreaterThan(p.label.right)
+  }
+
+  placed = true
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    await openEditor()
+    await expect(page.locator('tr.editor .coord').first()).toBeVisible()
+    const [editor, note] = await Promise.all([page.locator('tr.editor > td').boundingBox(), page.locator('tr.editor .locked-note').first().boundingBox()])
+    expect(note!.width, `${width}px`).toBeGreaterThan(editor!.width / 2)
+    const all = await pairs()
+    expect(all.length, `${width}px`).toBeGreaterThan(2)
+    for (const p of all) {
+      expect(p.field.top, `${width}px ${p.text}`).toBeGreaterThanOrEqual(p.label.bottom - 1)
+      expect(p.field.right, `${width}px ${p.text}`).toBeLessThanOrEqual(width)
+    }
+  }
+})
