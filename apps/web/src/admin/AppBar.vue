@@ -585,8 +585,9 @@ onBeforeUnmount(() => {
   background: var(--p-surface-500);
 }
 
-/* Narrower bars (chat docked at 1280px, phones) keep only 「直播中」. */
-@container top (max-width: 60rem) {
+/* Narrower bars (chat docked at 1366px and 1280px, phones) keep only 「直播中」. 1366px with chat docked leaves a
+   62.1rem bar, which the meta does not fit beside two status lights. */
+@container top (max-width: 63rem) {
   .live-meta {
     display: none;
   }
