@@ -15,8 +15,8 @@
             <i :class="SECTION_ICONS[s]" aria-hidden="true"></i>
             <span>{{ t(`settings.menu.${s}`) }}</span>
           </RouterLink>
-          <!-- Under 功能: each group, to jump straight to it, with how many of its features are on. -->
-          <template v-if="s === 'features' && modules">
+          <!-- Under 功能, while it is open: each group, to jump straight to it, with how many of its features are on. -->
+          <template v-if="s === 'features' && section === 'features' && modules">
             <a v-for="g in featureGroups" :key="g.id" :href="`#fg-${g.id}`" class="sub" @click.prevent="jumpToGroup(g.id)">
               {{ t(`nav.groups.${g.id}`) }}<span class="sub-count">{{ g.on }}/{{ g.all }}</span>
             </a>
@@ -764,8 +764,8 @@ function checkMenuEnd() {
   menuAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
 }
 const menuObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(checkMenuEnd)
-// The feature groups arrive after the first load and widen the row.
-watch(featureGroups, () => void nextTick(checkMenuEnd), { flush: 'post' })
+// The feature groups arrive after the first load, and show only under 功能, so the row's width changes.
+watch([featureGroups, section], () => void nextTick(checkMenuEnd), { flush: 'post' })
 
 onMounted(async () => {
   if (menuEl.value) menuObserver?.observe(menuEl.value)
@@ -863,6 +863,11 @@ onBeforeUnmount(() => {
   .settings-menu a {
     flex: none;
     white-space: nowrap;
+  }
+
+  /* The row keeps to the main sections; 功能 has its own search. */
+  .settings-menu a.sub {
+    display: none;
   }
 }
 
