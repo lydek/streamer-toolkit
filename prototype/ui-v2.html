@@ -1172,6 +1172,13 @@ details.adv > summary { padding-left: 0; }
 #view-ws .layout > .main { display: block; }
 /* Tile columns follow the space the home actually has: an open drawer or chat dock narrows it, not only the window. */
 #view-ws .layout > .main { container: wsmain / inline-size; min-width: 0; flex: 1 1 auto; }
+/* Home narrower than 58rem (1280 with chat docked): the drawer floats over the tiles' right side instead of squeezing them;
+   the negative margin cancels its width and the gap, so it stays sticky. Below 901px it is the bottom sheet. */
+@media (min-width: 901px) {
+  @container view (max-width: 58rem) {
+    #view-ws .layout > .drawer { margin-left: calc(-24rem - 1.5rem); z-index: 3; box-shadow: -1rem 0 2rem #000a; }
+  }
+}
 @container wsmain (max-width: 56rem) { .wg[data-size="s"] { grid-column: span 4; } .wg[data-size="m"] { grid-column: span 6; } .wg[data-size="l"] { grid-column: 1 / -1; } }
 @container wsmain (max-width: 40rem) { .wg[data-size="s"] { grid-column: span 6; } .wg[data-size="m"], .wg[data-size="l"] { grid-column: 1 / -1; } }
 /* ---------- editable tabs, bottom position, tablet and phone ---------- */
