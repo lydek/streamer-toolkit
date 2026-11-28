@@ -1672,6 +1672,18 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .modlist li.soon .mod { opacity: 0.7; }
 .feat-open { white-space: nowrap; }
 .fdep-list { margin: 0; padding-left: 1.25rem; }
+/* Twitch permission picker: one row per feature that needs its own scope */
+.scope-pick { display: grid; gap: 0.125rem; margin: 0; padding: 0; list-style: none; }
+.scope-pick label { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.5rem 0.625rem; border-radius: var(--radius); cursor: pointer; }
+.scope-pick label:hover { background: var(--s800); }
+.scope-pick label.fixed { cursor: default; }
+.scope-pick label.fixed:hover { background: none; }
+.scope-pick input { flex: none; width: 1rem; height: 1rem; margin-top: 0.1875rem; accent-color: var(--primary); }
+.scope-pick span { display: grid; gap: 0.125rem; min-width: 0; }
+.scope-pick small { color: var(--s400); }
+.scope-pick code { font-size: 0.75rem; color: var(--s400); overflow-wrap: anywhere; }
+.ob-sub { display: grid; gap: 1.125rem; }
+.ob-sub[hidden] { display: none; }
 @media (max-width: 600px) { .modlist .mod { flex-wrap: wrap; } .feat-tags { order: 5; width: 100%; justify-content: flex-start; padding-left: 3.125rem; } .feat-proto { margin-left: 0; } }
 /* Density: a little tighter everywhere so controls keep the room; tighter again on short windows. */
 .fp-head, .page-head { margin-bottom: 0.75rem; }
@@ -2193,15 +2205,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
         </section>
 
         <section class="card" aria-labelledby="h-perm">
-          <div class="card-head"><span class="badge-icon tint-yellow"><i class="pi pi-key"></i></span><div><h2 id="h-perm">Twitch 權限</h2><span class="sub">3 個功能需要重新登入才能用</span></div><button class="btn btn-primary push" type="button" data-toast="info:正在開啟 Twitch 授權頁（新增 3 項權限）。"><i class="pi pi-sign-in"></i>重新登入並授權</button></div>
-          <div class="tbl-wrap" style="background:none;border-radius:0"><table class="tbl"><thead><tr><th>功能</th><th>權限</th><th>狀態</th></tr></thead><tbody>
-            <tr><td>聊天室、特效、兌換、打卡</td><td class="when">user:read:chat、channel:read:redemptions…</td><td><span class="chip fulfilled"><i class="pi pi-check"></i>已授權</span></td></tr>
-            <tr><td>聊天機器人、自動感謝</td><td class="when">user:write:chat</td><td><span class="chip unfulfilled"><i class="pi pi-key"></i>需要重新登入</span></td></tr>
-            <tr><td>投票與預測</td><td class="when">channel:manage:polls、channel:manage:predictions</td><td><span class="chip unfulfilled"><i class="pi pi-key"></i>需要重新登入</span></td></tr>
-            <tr><td>聊天過濾</td><td class="when">moderator:manage:chat_messages…</td><td><span class="chip unfulfilled"><i class="pi pi-key"></i>需要重新登入</span></td></tr>
-            <tr><td>直播資訊</td><td class="when">channel:manage:broadcast</td><td><span class="chip canceled"><i class="pi pi-minus"></i>功能沒開</span></td></tr>
-          </tbody></table></div>
-          <p class="help" style="margin:.75rem 1.25rem 1.25rem">只要求已開啟功能需要的權限；關掉功能不會自動收回，可以在 Twitch 的「連結」裡撤銷。</p>
+          <div class="card-head"><span class="badge-icon tint-yellow"><i class="pi pi-key"></i></span><div><h2 id="h-perm">Twitch 權限</h2><span class="sub" id="perm-sub"></span></div><button class="btn btn-primary push" type="button" id="perm-btn"><i class="pi pi-sign-in"></i>選擇權限</button></div>
+          <div class="tbl-wrap" style="background:none;border-radius:0"><table class="tbl"><thead><tr><th>功能</th><th>權限</th><th>狀態</th></tr></thead><tbody id="perm-rows"></tbody></table></div>
+          <p class="help" style="margin:.75rem 1.25rem 1.25rem">Twitch 的授權頁不能個別取消，所以在這裡勾選；勾了的功能授權後會自動開啟。取消勾選不會關掉功能，要撤銷到 Twitch 的「連結」。</p>
         </section>
 
         <section class="card" aria-labelledby="h-bot">
@@ -4082,10 +4088,17 @@ primevue 4 — MIT
 
     <div class="ob-card" data-step="3" hidden>
       <h1>登入 Twitch</h1>
+      <div id="ob-pick-wrap" class="ob-sub">
+        <p style="margin:0">勾選要用的功能，Twitch 只會問一次；之後可以在「設定 › 連線」改。</p>
+        <ul class="scope-pick" id="ob-pick"></ul>
+        <div><button class="btn btn-primary" type="button" id="ob-getcode"><i class="pi pi-sign-in"></i>取得登入代碼</button></div>
+      </div>
+      <div id="ob-code" class="ob-sub" hidden>
       <p style="margin:0">請在 Twitch 驗證頁輸入以下代碼：</p>
       <p class="code-big" aria-live="polite">WDJB-MJHT</p>
       <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn btn-primary" type="button"><i class="pi pi-external-link"></i>開啟 Twitch 驗證頁</button><button class="btn btn-secondary" type="button" data-toast="success:已複製代碼。"><i class="pi pi-copy"></i>複製代碼</button></div>
       <p class="waiting"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i>等待你在 Twitch 完成授權…</p>
+      </div>
     </div>
 
     <div class="ob-card" data-step="4" hidden>
@@ -4399,12 +4412,13 @@ primevue 4 — MIT
   </div>
   <div class="dlg-foot"><button class="btn btn-text" type="button" data-close="cancel" autofocus>取消</button><button class="btn btn-primary" type="button" data-close="ok" id="fdep-ok"></button></div>
 </dialog>
-<dialog class="dlg" id="dlg-scope" aria-labelledby="scope-h">
+<dialog class="dlg" id="dlg-scopes" aria-labelledby="scopes-h">
   <div class="dlg-body">
-    <h2 id="scope-h">聊天機器人需要新的 Twitch 權限</h2>
-    <p id="scope-p">要用你的帳號在聊天室發言，Twitch 需要你同意 <code>user:write:chat</code>。會開啟 Twitch 授權頁，同意後就能用；其他設定不受影響。</p>
+    <h2 id="scopes-h">選擇 Twitch 權限</h2>
+    <p>勾選要用的功能，重新登入一次就全部授權。</p>
+    <ul class="scope-pick" id="scope-pick"></ul>
   </div>
-  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>先不要</button><button class="btn btn-primary" type="button" data-close="ok" data-toast="info:正在開啟 Twitch 授權頁。"><i class="pi pi-sign-in"></i>重新登入並授權</button></div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" data-close="ok"><i class="pi pi-sign-in"></i>重新登入並授權</button></div>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
@@ -4651,7 +4665,16 @@ function renderOb() {
   document.getElementById('ob-back').style.visibility = obStep === 1 ? 'hidden' : 'visible'
   document.getElementById('ob-skip').hidden = obStep !== 4
   document.getElementById('ob-next').textContent = obStep === 5 ? '完成' : '下一步'
+  // Coming back to 登入 starts from the list again, ticked as things are now.
+  if (obStep === 3 && window.scopePick) {
+    scopePick.fillPick(document.getElementById('ob-pick'))
+    document.getElementById('ob-pick-wrap').hidden = false; document.getElementById('ob-code').hidden = true
+  }
 }
+document.getElementById('ob-getcode').addEventListener('click', () => {
+  scopePick.commitPick(document.getElementById('ob-pick'))
+  document.getElementById('ob-pick-wrap').hidden = true; document.getElementById('ob-code').hidden = false
+})
 document.getElementById('ob-back').addEventListener('click', () => { obStep = Math.max(1, obStep - 1); renderOb() })
 document.getElementById('ob-skip').addEventListener('click', () => { obStep = 5; renderOb() })
 document.getElementById('ob-next').addEventListener('click', () => { if (obStep === 5) { obStep = 1; show('home') } else obStep++; renderOb() })
@@ -6276,7 +6299,8 @@ document.addEventListener('click', (e) => {
   const sw = (li) => li.querySelector('input[role="switch"]')
   const name = (li) => li.querySelector('.mname').firstChild.textContent.trim()
   const isOn = (li) => !sw(li) || sw(li).checked
-  const granted = new Set(rows.filter((li) => li.dataset.scope && isOn(li)).map((li) => li.dataset.feat))
+  // Granted at the last sign-in; 揪團 was turned on after it, so it waits for a new one (the 「需要重新登入」 state).
+  const granted = new Set(rows.filter((li) => li.dataset.scope && isOn(li) && li.dataset.feat !== 'raid').map((li) => li.dataset.feat))
   let phase0 = false
   const hide = document.createElement('style'); hide.id = 'feat-hide'; document.head.append(hide)
   const dependents = (id) => rows.filter((li) => (li.dataset.deps || '').split(' ').includes(id) && isOn(li))
@@ -6317,6 +6341,7 @@ document.addEventListener('click', (e) => {
       }
     })
     renderConn()
+    renderPerm()
     if (typeof fitTabs === 'function') fitTabs()
   }
 
@@ -6419,9 +6444,11 @@ document.addEventListener('click', (e) => {
       }
       const withScopes = () => {
         if (!scopes.length) return turnOn()
-        document.getElementById('scope-h').textContent = `「${gname}」需要新的 Twitch 權限`
-        document.getElementById('scope-p').innerHTML = `Twitch 需要你同意 <code>${[...new Set(scopes.flatMap((li) => li.dataset.scope.split(' ')))].join('</code>、<code>')}</code> 才能用${scopes.map(name).join('、')}。會開啟 Twitch 授權頁，同意一次就好；其他設定不受影響。`
-        openDialog('scope', (v) => { if (v !== 'ok') return apply(); scopes.forEach((li) => granted.add(li.dataset.feat)); turnOn() })
+        pickScopes(scopes, (ok) => {
+          if (!ok) return apply()
+          const left = scopes.filter((li) => !granted.has(li.dataset.feat))
+          targets.splice(0, targets.length, ...targets.filter((li) => !left.includes(li))); turnOn()
+        })
       }
       if (!outside.length) return withScopes()
       ask(`「${gname}」需要先開啟其他功能`, '要一起開啟這些功能嗎？', outside.map(name), '一起開啟', (ok) => (ok ? withScopes() : apply()))
@@ -6437,9 +6464,58 @@ document.addEventListener('click', (e) => {
   }
   function needScope(li, done) {
     if (!li.dataset.scope || granted.has(li.dataset.feat)) return done(true)
-    document.getElementById('scope-h').textContent = `${name(li)}需要新的 Twitch 權限`
-    document.getElementById('scope-p').innerHTML = `Twitch 需要你同意 <code>${li.dataset.scope.split(' ').join('</code>、<code>')}</code> 才能用${name(li)}。會開啟 Twitch 授權頁，同意後就能用；其他設定不受影響。`
-    openDialog('scope', (v) => { if (v === 'ok') granted.add(li.dataset.feat); done(v === 'ok') })
+    pickScopes([li], (ok) => done(ok && granted.has(li.dataset.feat)))
+  }
+
+  // ---- Twitch permissions: one picker for the first sign-in, the 權限 card, a feature switch and a page that lacks one.
+  // Twitch's own consent page cannot untick a scope, so the choice is made here, before the sign-in. ----
+  const scoped = rows.filter((li) => li.dataset.scope)
+  const BASIC = 'user:read:chat、moderator:read:followers、channel:read:subscriptions、channel:read:redemptions、bits:read'
+  const scopeText = (li) => li.dataset.scope.split(' ').join('、')
+  /** Ticks what is granted, what `pre` asks for, and features that are on but still wait for their scope. */
+  function fillPick(ul, pre = []) {
+    const want = (li) => granted.has(li.dataset.feat) || pre.includes(li) || isOn(li)
+    ul.innerHTML = `<li><label class="fixed"><input type="checkbox" checked disabled><span>聊天室、特效、兌換、打卡<code>${BASIC}</code></span></label></li>` +
+      scoped.map((li) => `<li><label><input type="checkbox" value="${li.dataset.feat}"${want(li) ? ' checked' : ''}${sw(li).disabled ? ' disabled' : ''}><span>${name(li)}<small>${li.querySelector('.mname small').textContent}</small><code>${scopeText(li)}</code></span></label></li>`).join('')
+  }
+  /** The sign-in grants exactly what is ticked; a ticked feature that is off turns on (with what it needs), an unticked one stays as it was. */
+  function commitPick(ul) {
+    const picked = new Set([...ul.querySelectorAll('input[value]:checked')].map((i) => i.value))
+    granted.clear(); picked.forEach((f) => granted.add(f))
+    // A switch that is disabled (not built yet, or its service is not in use) stays as it is.
+    scoped.filter((li) => picked.has(li.dataset.feat) && !isOn(li) && !sw(li).disabled).forEach((li) => {
+      ;(li.dataset.deps || '').split(' ').filter(Boolean).map((id) => byId[id]).forEach((d) => { if (d && sw(d) && !sw(d).disabled) sw(d).checked = true })
+      sw(li).checked = true
+    })
+    apply()
+  }
+  function pickScopes(pre, done) {
+    const ul = document.getElementById('scope-pick'); fillPick(ul, pre)
+    openDialog('scopes', (v) => {
+      if (v !== 'ok') { apply(); return done?.(false) }
+      commitPick(ul); toast('info', `正在開啟 Twitch 授權頁（${granted.size} 個功能的權限）。`); done?.(true)
+    })
+  }
+  window.scopePick = { fillPick, commitPick }
+  document.getElementById('perm-btn').addEventListener('click', () => pickScopes([]))
+
+  function renderPerm() {
+    const state = (li) => (granted.has(li.dataset.feat) ? ['fulfilled', 'pi-check', '已授權'] : isOn(li) ? ['unfulfilled', 'pi-key', '需要重新登入'] : ['canceled', 'pi-minus', '功能沒開'])
+    const waiting = scoped.filter((li) => isOn(li) && !granted.has(li.dataset.feat))
+    document.getElementById('perm-sub').textContent = waiting.length ? `${waiting.length} 個功能需要重新登入才能用` : '開啟的功能都已授權'
+    document.getElementById('perm-rows').innerHTML = `<tr><td>聊天室、特效、兌換、打卡</td><td class="note when">${BASIC}</td><td><span class="chip fulfilled"><i class="pi pi-check"></i>已授權</span></td></tr>` +
+      scoped.map((li) => { const [c, i, t] = state(li); return `<tr><td>${name(li)}</td><td class="note when">${scopeText(li)}</td><td><span class="chip ${c}"><i class="pi ${i}"></i>${t}</span></td></tr>` }).join('')
+    // A page whose feature is on without its scope says so under its title and opens the picker with it ticked.
+    scoped.forEach((li) => (li.dataset.pages || '').split(' ').forEach((p) => {
+      const head = document.querySelector(`#view-${p} > .fp-head`); if (!head) return
+      let note = head.nextElementSibling?.classList.contains('need-scope') ? head.nextElementSibling : null
+      if (!isOn(li) || granted.has(li.dataset.feat)) return note?.remove()
+      if (!note) {
+        head.insertAdjacentHTML('afterend', '<div class="notice need-scope"><i class="pi pi-key" aria-hidden="true"></i><p></p><button class="btn btn-primary" type="button">選擇權限</button></div>')
+        note = head.nextElementSibling; note.querySelector('button').addEventListener('click', () => pickScopes([li]))
+      }
+      note.querySelector('p').textContent = `${name(li)}需要新的 Twitch 權限才能用。`
+    }))
   }
 
   // required features that are off because their service (Twitch / OBS) is not in use
