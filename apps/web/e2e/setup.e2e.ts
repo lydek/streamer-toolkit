@@ -62,3 +62,29 @@ test('setup is a page of its own: no app bar or chat panel until it is done', as
   await expect(page).toHaveURL(/\/admin\/$/)
   await expect(page.locator('header.app-bar')).toBeVisible()
 })
+
+test('the Client ID step saves with 下一步: a refused one shows why under the field and stays', async ({ page }) => {
+  await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
+  const state = await mockAdmin(page)
+  await page.route('**/api/admin/twitch/client-id', (r) => {
+    const { client_id } = r.request().postDataJSON()
+    if (client_id !== 'good') return r.fulfill({ status: 400, json: { code: 'twitch.unknown_client_id' } })
+    state.overview = { ...state.overview, client_id }
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/admin/setup')
+  await page.getByRole('button', { name: zh.setup.next }).click()
+  await expect(heading(page, 'clientId')).toBeVisible()
+  await expect(page.getByRole('button', { name: zh.twitch.save })).toHaveCount(0)
+
+  const field = page.getByLabel(zh.twitch.clientId, { exact: true })
+  await field.fill('wrong')
+  await field.press('Enter')
+  await expect(page.locator('#setup-client-id-error')).toHaveText(zh.errors.twitch.unknown_client_id)
+  await expect(heading(page, 'clientId')).toBeVisible()
+  await expect(page.locator('.p-toast-message')).toHaveCount(0)
+
+  await field.fill('good')
+  await page.getByRole('button', { name: zh.setup.next }).click()
+  await expect(heading(page, 'signIn')).toBeVisible()
+})
