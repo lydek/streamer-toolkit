@@ -1465,6 +1465,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .settings { grid-template-columns: 1fr; }
   .toc { position: static; display: flex; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); } /* faded edge: more sections to the right */
   .toc.at-end { mask-image: none; }
+  .toc .toc-sub { display: none; } /* the row keeps to the main sections; 功能 has its own search */
   .toc button { white-space: nowrap; }
   .row { grid-template-columns: 1fr; }
   .row .hint { grid-column: 1; }

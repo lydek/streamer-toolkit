@@ -161,6 +161,19 @@ test('the settings sections never scroll sideways at 1280px, 820px and 390px', a
   }
 })
 
+test('the settings menu lists the feature groups only under 功能, and never in the narrow row', async ({ page }) => {
+  await openAdmin(page)
+  const menu = page.getByRole('navigation', { name: zh.settings.sections })
+  const groups = menu.locator('a.sub')
+  await page.goto('/admin/settings/connections')
+  await expect(menu.getByRole('link', { name: zh.settings.menu.connections })).toHaveAttribute('aria-current', 'page')
+  await expect(groups).toHaveCount(0)
+  await page.goto('/admin/settings/features')
+  await expect(groups.first()).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 800 })
+  await expect(groups.first()).toBeHidden()
+})
+
 test('on a narrow window the settings menu fades at its right edge until scrolled to the end', async ({ page }) => {
   await openAdmin(page)
   await page.setViewportSize({ width: 390, height: 800 })
