@@ -58,7 +58,7 @@
           <p v-if="clientIdError" id="setup-client-id-error" class="error" role="alert">{{ clientIdError }}</p>
         </form>
         <template v-else-if="STEPS[step] === 'signIn'">
-          <TwitchSignIn v-if="overview?.client_id" :overview="overview" :busy="busy" :run="run" />
+          <TwitchSignIn v-if="overview?.client_id" :overview="overview" :busy="busy" :run="run" place="setup" />
           <p v-else class="muted">{{ t('setup.clientIdFirst') }}</p>
         </template>
 

@@ -88,3 +88,17 @@ test('the Client ID step saves with 下一步: a refused one shows why under the
   await page.getByRole('button', { name: zh.setup.next }).click()
   await expect(heading(page, 'signIn')).toBeVisible()
 })
+
+test('signing in from setup: the code can be copied, and the Client ID is changed on its own step', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
+  const expires = Date.now() + 600_000
+  await mockAdmin(page, {
+    overview: { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'WDJB-MJHT', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: expires } },
+  })
+  await page.goto('/admin/setup')
+  await expect(heading(page, 'signIn')).toBeVisible()
+  await expect(page.getByRole('button', { name: zh.twitch.changeClientId })).toHaveCount(0)
+  await page.getByRole('button', { name: zh.twitch.copyCode }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('WDJB-MJHT')
+})
