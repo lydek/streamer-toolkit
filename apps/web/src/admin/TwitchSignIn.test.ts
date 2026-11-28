@@ -136,6 +136,24 @@ describe('TwitchSignIn code and place', () => {
     vi.unstubAllGlobals()
   })
 
+  it('in Settings, puts focus back on the folded Client ID after saving it while signed in', async () => {
+    client.PUT.mockResolvedValue(ok())
+    const wrapper = mount(TwitchSignIn, {
+      props: { overview: signedIn, busy: false, run: async (action: () => Promise<unknown>) => void (await action()), place: 'settings' },
+      global: { plugins: [i18n, PrimeVue] },
+      attachTo: document.body,
+    })
+    const box = wrapper.get('details.client-id').element as HTMLDetailsElement
+    box.open = true
+    await wrapper.get('details.client-id').trigger('toggle')
+    expect((wrapper.get('#client-id').element as HTMLInputElement).value).toBe('cid')
+    ;(wrapper.get('details button[type="submit"]').element as HTMLButtonElement).focus()
+    await wrapper.get('details form').trigger('submit')
+    await flushPromises()
+    expect(box.open).toBe(false)
+    expect(document.activeElement?.tagName).toBe('SUMMARY')
+  })
+
   it('leaves out 變更 Client ID in first-run setup, which has a step for it', async () => {
     const label = (w: ReturnType<typeof mount>) => w.findAll('button').some((b) => b.text() === t('twitch.changeClientId'))
     expect(label(mountSignIn(signedOut, signedOut))).toBe(true)

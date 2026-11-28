@@ -109,8 +109,12 @@ test('在 Twitch 開啟 hands only the login to the desktop', async ({ page }) =
 
 test('settings say where 第一次聊天 comes from', async ({ page }) => {
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
-  await page.goto('/admin/settings/connections')
-  await expect(page.getByText(zh.twitch.firstChat.fallback)).toBeVisible()
+  await page.route('**/api/admin/diagnostics/connections', (r) =>
+    r.fulfill({ json: { twitch_signed_in: true, twitch_latency_ms: 80, eventsub_connected: true, eventsub_subscriptions: null, obs_connected: false } }),
+  )
+  // In troubleshooting's connections, with the other connection facts (the Twitch card keeps to the account).
+  await page.goto('/admin/settings/debug')
+  await expect(page.getByText(zh.troubleshoot.firstChatFallback, { exact: true })).toBeVisible()
 })
 
 test('reconnect refreshes a selected closed stream after moderation while disconnected', async ({ page }) => {

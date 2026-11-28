@@ -74,9 +74,19 @@
                 {{ twitchSummary }}
               </span>
             </div>
+            <!-- Signed in: the account is in the line above, signing out beside it. -->
+            <Button
+              v-if="overview?.status.state === 'signed_in'"
+              class="push"
+              :label="t('twitch.logout')"
+              icon="pi pi-sign-out"
+              outlined
+              :disabled="busy"
+              @click="logout"
+            />
           </div>
-          <div class="card-body">
-            <TwitchSignIn :overview="overview" :busy="busy" :run="run" />
+          <div ref="twitchBody" class="card-body">
+            <TwitchSignIn :overview="overview" :busy="busy" :run="run" place="settings" />
             <!-- Not built yet: grey. -->
             <p class="off">
               {{ t('settings.twitch.bot') }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -298,6 +308,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import FeatureList from './FeatureList.vue'
+import { keepFocus } from './page'
 import { FEATURES, type Service, isOn, shareModules, unusedBy } from './features'
 import { saveServices, useServices } from './services'
 import SettingsHotkeys from './SettingsHotkeys.vue'
@@ -482,6 +493,13 @@ async function loadLicenses(e: Event) {
 }
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+
+// Signing out from the card head: the sign-in button that replaces it takes focus.
+const twitchBody = ref<HTMLElement>()
+async function logout() {
+  await run(() => api(client.POST('/api/admin/twitch/logout')))
+  await keepFocus(() => twitchBody.value?.querySelector<HTMLElement>('button'))
+}
 
 async function run(action: () => Promise<unknown>) {
   busy.value = true
@@ -1055,6 +1073,11 @@ p + .form-panel {
 
 .perm-table :is(th, td):first-child {
   padding-inline-start: 1.25rem;
+}
+
+/* A feature name stays on one line (兌換 never splits into 兌／換). */
+.perm-table td:first-child {
+  white-space: nowrap;
 }
 
 /* A narrow page lays each row out in two lines: the row, not its first cell, keeps the card's edge. */
