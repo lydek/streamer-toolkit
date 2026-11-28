@@ -3,12 +3,13 @@
   <div id="skip-links"></div>
   <div class="app-shell">
     <div class="app-main">
-      <AppBar />
+      <!-- First-run setup is a page of its own: no app bar or chat panel around it. -->
+      <AppBar v-if="!bare" />
       <RouterView />
       <!-- The group tabs move here when the user puts them at the bottom. -->
       <div id="bottom-tabs"></div>
     </div>
-    <ChatDock />
+    <ChatDock v-if="!bare" />
   </div>
   <CloseHint />
   <!-- Fits the window below 600px instead of the default 25rem width. -->
@@ -23,8 +24,12 @@ import ChatDock from './ChatDock.vue'
 import { applyTextSize, useTextSize } from './textsize'
 import CloseHint from './CloseHint.vue'
 import ScopePicker from './ScopePicker.vue'
-import { watchEffect } from 'vue'
+import { computed, watchEffect } from 'vue'
+import { useRoute } from 'vue-router'
 import { measureUnmeasured } from './sounds'
+
+const route = useRoute()
+const bare = computed(() => route.path === '/setup')
 
 // The saved text size applies to the whole window.
 const textSize = useTextSize()

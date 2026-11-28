@@ -41,3 +41,24 @@ test('left halfway, it starts where it was left: signing in, then OBS, then addi
   await page.reload()
   await expect(heading(page, 'overlays')).toBeVisible()
 })
+
+test('setup is a page of its own: no app bar or chat panel until it is done', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  let done = false
+  await page.route('**/api/admin/first-run', (r) => {
+    if (r.request().method() === 'PUT') done = true
+    return r.fulfill(r.request().method() === 'PUT' ? { status: 204 } : { json: { done } })
+  })
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/admin/setup')
+    await expect(heading(page, 'register')).toBeVisible()
+    await expect(page.locator('header.app-bar')).toHaveCount(0)
+    await expect(page.locator('#chat-dock')).toHaveCount(0)
+    expect(await scrollsSideways(page), `${width}px`).toBe(false)
+  }
+  await page.getByRole('button', { name: zh.setup.skip }).click()
+  await expect(page).toHaveURL(/\/admin\/$/)
+  await expect(page.locator('header.app-bar')).toBeVisible()
+})
