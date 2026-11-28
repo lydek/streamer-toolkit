@@ -13,8 +13,25 @@ export const viewerQuery = (search: string, page = 0, pageSize = PAGE_SIZE) => (
  *  disconnected are not replayed). */
 export const changesCheckins = (msg: Incoming) => msg.type === 'checkin.changed' || msg.type === 'snapshot'
 
-/** The local date (`YYYY-MM-DD`), the most a back-fill can pick; the Host checks the business day itself. */
+/** The local date (`YYYY-MM-DD`): the most a back-fill can pick until the check-in settings are read. */
 export function localDate(d = new Date()) {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** The business day (`YYYY-MM-DD`) at `at`, as the Host judges it (docs/modules/checkin.md): the date in `timeZone`,
+ *  counted from `resetHour` instead of midnight. The Host still rejects a future day itself. */
+export function businessDay(timeZone: string, resetHour: number, at = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(at)
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  // Before the reset hour it is still the day before; Date.UTC rolls day 0 back into the previous month.
+  const day = new Date(Date.UTC(part('year'), part('month') - 1, part('day') - (part('hour') < resetHour ? 1 : 0)))
+  return day.toISOString().slice(0, 10)
 }
