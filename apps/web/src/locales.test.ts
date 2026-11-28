@@ -10,3 +10,24 @@ it('gives each top-level zh-TW key to exactly one file', () => {
   expect([...owners].filter(([, paths]) => paths.length > 1)).toEqual([])
   expect(owners.has('errors')).toBe(true)
 })
+
+// JSON.parse keeps the last of two same-named keys in one object, so the first message would vanish without a sound.
+it('has no key twice in the same object of a zh-TW file', () => {
+  const files = import.meta.glob<string>('./locales/zh-TW/*.json', { eager: true, query: '?raw', import: 'default' })
+  const twice: string[] = []
+  for (const [file, text] of Object.entries(files)) {
+    const tokens = [...text.matchAll(/"(?:[^"\\]|\\.)*"|[{}:]/g)]
+    const levels = [new Set<string>()]
+    tokens.forEach((tok, i) => {
+      const v = tok[0]
+      if (v === '{') levels.push(new Set())
+      else if (v === '}') levels.pop()
+      else if (v.startsWith('"') && tokens[i + 1]?.[0] === ':') {
+        const level = levels.at(-1)!
+        if (level.has(v)) twice.push(`${file} ${v}`)
+        level.add(v)
+      }
+    })
+  }
+  expect(twice).toEqual([])
+})
