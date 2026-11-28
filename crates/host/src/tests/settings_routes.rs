@@ -296,13 +296,17 @@ async fn ask_before_close_is_the_inverse_of_skip_close_hint() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Fake id.twitch.tv: the device code is approved at the first poll and the sign-in grants `granted`.
-async fn fake_oauth(granted: &'static [&'static str]) -> String {
-    use axum::{Json, routing::post};
+/// Fake id.twitch.tv: the device code is approved at the first poll and the sign-in grants `granted`. The scopes
+/// the device request asked for are kept in the returned cell.
+async fn fake_oauth(granted: &'static [&'static str]) -> (String, Arc<std::sync::Mutex<String>>) {
+    use axum::{Form, Json, routing::post};
+    let asked = Arc::new(std::sync::Mutex::new(String::new()));
+    let seen = asked.clone();
     let app = Router::new()
         .route(
             "/device",
-            post(|| async {
+            post(move |Form(form): Form<std::collections::HashMap<String, String>>| async move {
+                *seen.lock().unwrap() = form.get("scopes").cloned().unwrap_or_default();
                 Json(serde_json::json!({"device_code":"dev","user_code":"ABCD-EFGH",
                     "verification_uri":"https://www.twitch.tv/activate","expires_in":30,"interval":0}))
             }),
@@ -321,7 +325,7 @@ async fn fake_oauth(granted: &'static [&'static str]) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    url
+    (url, asked)
 }
 
 fn login_req(body: &'static str) -> Request {
@@ -349,7 +353,7 @@ async fn feature_scopes_are_kept_only_once_granted_and_unknown_ones_refused() {
     // Not a feature scope: refused before anything is saved or sent.
     let res = app
         .clone()
-        .oneshot(login_req(r#"{"add_scopes":["channel:manage:everything"]}"#))
+        .oneshot(login_req(r#"{"scopes":["channel:manage:everything"]}"#))
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
@@ -358,7 +362,7 @@ async fn feature_scopes_are_kept_only_once_granted_and_unknown_ones_refused() {
     // A feature scope asked for but never granted (no Twitch here) is not kept.
     let res = app
         .clone()
-        .oneshot(login_req(r#"{"add_scopes":["channel:manage:broadcast"]}"#))
+        .oneshot(login_req(r#"{"scopes":["channel:manage:broadcast"]}"#))
         .await
         .unwrap();
     assert_ne!(code(res).await, "twitch.unknown_scope");
@@ -387,11 +391,11 @@ async fn a_finished_sign_in_keeps_the_feature_scopes_it_granted() {
     let mut config = test_config();
     config.data_dir = dir.clone();
     // Twitch grants one of the two asked for.
-    config.twitch.oauth = fake_oauth(&["channel:manage:broadcast"]).await;
+    config.twitch.oauth = fake_oauth(&["channel:manage:broadcast"]).await.0;
     let app = router(config).unwrap();
     let res = app
         .oneshot(login_req(
-            r#"{"add_scopes":["channel:manage:broadcast","user:write:chat"]}"#,
+            r#"{"scopes":["channel:manage:broadcast","user:write:chat"]}"#,
         ))
         .await
         .unwrap();
@@ -408,6 +412,98 @@ async fn a_finished_sign_in_keeps_the_feature_scopes_it_granted() {
         settings::load(&dir).twitch_scopes,
         ["channel:manage:broadcast"]
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_sign_in_grants_exactly_the_picked_scopes_and_always_the_base_ones() {
+    let dir = std::env::temp_dir().join(format!("st-host-scopes-picked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    settings::update(&dir, |s| {
+        s.twitch_client_id = "cid".into();
+        s.twitch_scopes = vec!["channel:manage:broadcast".into(), "user:write:chat".into()];
+    })
+    .unwrap();
+    let mut config = test_config();
+    config.data_dir = dir.clone();
+    let (oauth, asked) = fake_oauth(&["user:write:chat"]).await;
+    config.twitch.oauth = oauth;
+    let app = router(config).unwrap();
+    // Only the bot is picked, and no base scope is listed.
+    let res = app
+        .oneshot(login_req(r#"{"scopes":["user:write:chat"]}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let asked: Vec<String> = asked
+        .lock()
+        .unwrap()
+        .split(' ')
+        .map(str::to_owned)
+        .collect();
+    for base in integrations::twitch::MVP_SCOPES {
+        assert!(asked.iter().any(|a| a == base), "{base} was not asked for");
+    }
+    assert!(asked.iter().any(|a| a == "user:write:chat"));
+    assert!(!asked.iter().any(|a| a == "channel:manage:broadcast"));
+    // The scope left out is dropped once the sign-in finishes.
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+    while settings::load(&dir).twitch_scopes != ["user:write:chat"] {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the unpicked scope was not dropped"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_logout_during_a_sign_in_keeps_the_saved_scopes() {
+    use axum::{Json, routing::post};
+    let dir = std::env::temp_dir().join(format!("st-host-scopes-logout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    settings::update(&dir, |s| {
+        s.twitch_client_id = "cid".into();
+        s.twitch_scopes = vec!["user:write:chat".into()];
+    })
+    .unwrap();
+    // Twitch shows the code but the streamer never approves it.
+    let oauth = Router::new()
+        .route(
+            "/device",
+            post(|| async {
+                Json(serde_json::json!({"device_code":"dev","user_code":"ABCD-EFGH",
+                    "verification_uri":"https://www.twitch.tv/activate","expires_in":30,"interval":0}))
+            }),
+        )
+        .route(
+            "/token",
+            post(|| async {
+                (StatusCode::BAD_REQUEST, Json(serde_json::json!({"message":"authorization_pending"})))
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = test_config();
+    config.data_dir = dir.clone();
+    config.twitch.oauth = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, oauth).await.unwrap() });
+    let app = router(config).unwrap();
+    let res = app
+        .clone()
+        .oneshot(login_req(r#"{"scopes":["channel:manage:broadcast"]}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let logout = get_req("/api/admin/twitch/logout", "127.0.0.1:47810")
+        .method(Method::POST)
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    assert!(app.oneshot(logout).await.unwrap().status().is_success());
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(settings::load(&dir).twitch_scopes, ["user:write:chat"]);
     let _ = std::fs::remove_dir_all(dir);
 }
 

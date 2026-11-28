@@ -85,16 +85,18 @@ pub(super) async fn set_client_id(
 
 #[derive(Deserialize, ToSchema)]
 pub(crate) struct LoginBody {
-    /// Scopes a feature needs, kept for every later sign-in too; each must be in `FEATURE_SCOPES`.
+    /// Every scope the streamer picked, which replaces the saved feature scopes once Twitch grants them. The base
+    /// scopes are always asked for, listed here or not; each entry must be a base scope or in `FEATURE_SCOPES`.
+    /// Absent: the saved feature scopes.
     #[serde(default)]
-    add_scopes: Vec<String>,
+    scopes: Option<Vec<String>>,
 }
 
 #[utoipa::path(
     post,
     path = "/api/admin/twitch/login",
     tag = "admin",
-    request_body(content = Option<LoginBody>, description = "Absent: sign in with the base and the saved feature scopes."),
+    request_body(content = Option<LoginBody>, description = "Absent, or without `scopes`: sign in with the base and the saved feature scopes."),
     responses(
         (status = 200, body = DeviceLogin),
         (status = 400, description = "`twitch.unknown_scope`, or a sign-in error", body = ErrorBody),
@@ -107,14 +109,16 @@ pub(super) async fn login(
     State(s): State<Arc<AdminState>>,
     body: Option<Json<LoginBody>>,
 ) -> Response {
-    let add = body.map(|Json(b)| b.add_scopes).unwrap_or_default();
-    if add.iter().any(|a| !FEATURE_SCOPES.contains(&a.as_str())) {
+    let picked = body.and_then(|Json(b)| b.scopes);
+    let known = |x: &str| MVP_SCOPES.contains(&x) || FEATURE_SCOPES.contains(&x);
+    if picked.iter().flatten().any(|x| !known(x)) {
         return error(StatusCode::BAD_REQUEST, "twitch.unknown_scope");
     }
-    let saved = settings::load(&s.data_dir).twitch_scopes;
-    // Saved scopes outside the list (an edited settings.json) are left out rather than sent to Twitch.
+    let wanted = picked.unwrap_or_else(|| settings::load(&s.data_dir).twitch_scopes);
+    // The base scopes cannot be left out; saved scopes outside the list (an edited settings.json) are left out
+    // rather than sent to Twitch.
     let mut scopes: Vec<&str> = MVP_SCOPES.to_vec();
-    for x in saved.iter().chain(&add).map(String::as_str) {
+    for x in wanted.iter().map(String::as_str) {
         if FEATURE_SCOPES.contains(&x) && !scopes.contains(&x) {
             scopes.push(x);
         }
@@ -137,8 +141,9 @@ pub(super) async fn login(
     }
 }
 
-/// Once the sign-in finishes, keeps the feature scopes Twitch granted for every later sign-in; a sign-in that is
-/// declined or expires keeps nothing, so a feature never counts as granted before it is.
+/// Once the sign-in finishes, saves the feature scopes Twitch granted, in place of the old ones, for every later
+/// sign-in: one that left a scope out drops it. A sign-in that is declined or expires changes nothing, so a feature
+/// never counts as granted before it is.
 async fn keep_granted_scopes(
     data_dir: PathBuf,
     twitch: TwitchAuth,
@@ -151,26 +156,23 @@ async fn keep_granted_scopes(
     ) {
         return;
     }
-    let granted: Vec<String> = twitch
-        .token()
-        .map(|t| t.scopes)
-        .unwrap_or_default()
+    // A logout (or a new Client ID) meanwhile also changes the account, but leaves no sign-in: nothing to keep.
+    let Some(token) = twitch.token() else {
+        return;
+    };
+    let granted: Vec<String> = token
+        .scopes
         .into_iter()
         .filter(|x| FEATURE_SCOPES.contains(&x.as_str()))
         .collect();
-    if granted
-        .iter()
-        .all(|g| settings::load(&data_dir).twitch_scopes.contains(g))
-    {
+    let mut kept = settings::load(&data_dir).twitch_scopes;
+    kept.sort();
+    let mut now = granted.clone();
+    now.sort();
+    if kept == now {
         return;
     }
-    let saved = settings::update(&data_dir, |set| {
-        for g in granted {
-            if !set.twitch_scopes.contains(&g) {
-                set.twitch_scopes.push(g);
-            }
-        }
-    });
+    let saved = settings::update(&data_dir, |set| set.twitch_scopes = granted);
     if let Err(e) = saved {
         tracing::warn!(error = %e, "could not keep the granted Twitch scopes");
     }

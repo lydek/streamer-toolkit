@@ -49,7 +49,7 @@ it('waits for a sign-in, and offers to grant the chat scope when it is missing',
   expect(w.find('input').exists()).toBe(false)
   await w.get('button').trigger('click')
   await flushPromises()
-  expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { add_scopes: ['user:write:chat'] } })
+  expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:read:chat', 'user:write:chat'] } })
   expect(router.currentRoute.value.fullPath).toBe('/settings/connections#twitch')
 })
 

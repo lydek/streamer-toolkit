@@ -14,8 +14,10 @@ export const missingScopes = (f: Feature) => {
   return (f.scopes ?? []).filter((s) => !granted.has(s))
 }
 
-/** Signs in again asking for `scopes` too, then opens Settings → Connections, where the code to enter waits. */
+/** Signs in again asking for `scopes` on top of those granted, then opens Settings → Connections, where the code to
+ *  enter waits. The sign-in grants exactly the list it sends. */
 export async function requestScopes(scopes: string[], router: Router) {
-  await api(client.POST('/api/admin/twitch/login', { body: { add_scopes: scopes } }))
+  const keep = twitchOverview.value?.scopes ?? []
+  await api(client.POST('/api/admin/twitch/login', { body: { scopes: [...new Set([...keep, ...scopes])] } }))
   await router.push({ path: '/settings/connections', hash: '#twitch' })
 }

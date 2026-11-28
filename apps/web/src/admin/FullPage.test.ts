@@ -205,7 +205,7 @@ describe('Twitch scopes a page needs', () => {
     expect(banner.text()).toContain(t('features.scopes.missing', { scopes: 'channel:manage:broadcast' }))
     await banner.get('button').trigger('click')
     await flushPromises()
-    expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { add_scopes: ['channel:manage:broadcast'] } })
+    expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:read:chat', 'channel:manage:broadcast'] } })
     expect(router.currentRoute.value.fullPath).toBe('/settings/connections#twitch')
   })
 
