@@ -3,12 +3,13 @@
   <FullPage>
     <section class="embed" :aria-label="t('pages.singingBooth.name')">
       <div class="embed-bar">
-        <span>{{ t('singingBooth.off') }}</span>
+        <span>{{ preview ? t('singingBooth.connected', { address: preview.singingBooth.address }) : t('singingBooth.off') }}</span>
         <Button :label="t('singingBooth.openOwn')" icon="pi pi-external-link" text disabled />
       </div>
       <div class="embed-body">
         <i class="pi pi-microphone" aria-hidden="true"></i>
-        <span>{{ t('singingBooth.body') }}</span>
+        <b v-if="preview">{{ t('singingBooth.singing', { song: preview.singingBooth.song, key: preview.singingBooth.key }) }}</b>
+        <span v-else>{{ t('singingBooth.body') }}</span>
       </div>
     </section>
   </FullPage>
@@ -16,10 +17,14 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
+import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
 
 const { t } = useI18n()
+const preview = shallowRef<typeof import('./preview/songs')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
 </script>
 
 <style scoped>

@@ -233,7 +233,9 @@
   "singingBooth": {
     "off": "練唱台還沒連線",
     "openOwn": "在自己的視窗開啟",
-    "body": "連上練唱台後，伴奏與歌詞會顯示在這裡。"
+    "body": "連上練唱台後，伴奏與歌詞會顯示在這裡。",
+    "connected": "{address} · 練唱台",
+    "singing": "{song} · KEY {key}"
   },
   "musicRequests": {
     "summary": "!play 網址 · 播 YouTube 時背景音樂自動暫停，播完再繼續",
@@ -245,7 +247,15 @@
     "open": "開放點播",
     "empty": "還沒有人點播。",
     "rules": "誰能點、每首多長、每人同時幾首，在點播設定裡改",
-    "settings": "點播設定"
+    "settings": "點播設定",
+    "video": "影片",
+    "viewer": "點播者",
+    "length": "長度",
+    "actions": "操作",
+    "playing": "播放中",
+    "tooLong": "超過 {n} 分鐘",
+    "skip": "略過",
+    "addAnyway": "仍要加入"
   },
   "songRules": {
     "summary": "誰能點、多久能點一次、怎麼比對歌名",
@@ -261,6 +271,7 @@
     "noneBlocked": "還沒有",
     "change": "修改",
     "hint": "聊天提到歌名時，畫面顯示上次唱的時間",
-    "hintPreview": "例如：「歌名」3 天前唱過 · 換一首吧"
+    "hintPreview": "例如：「歌名」3 天前唱過 · 換一首吧",
+    "blockedCount": "{n} 位"
   }
 }
