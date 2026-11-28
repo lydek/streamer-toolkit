@@ -19,7 +19,38 @@
       </div>
     </form>
     <div class="tbl-wrap">
-      <p class="empty-cell">{{ t('viewers.empty') }}</p>
+      <table v-if="preview" class="table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('viewers.viewer') }}</th>
+            <th scope="col">{{ t('viewers.role') }}</th>
+            <th scope="col" class="num">{{ t('viewers.checkins') }}</th>
+            <th scope="col" class="num">{{ t('viewers.guessed') }}</th>
+            <th scope="col">{{ t('viewers.lastSeen') }}</th>
+            <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="v in preview.viewers" :key="v.login">
+            <td>
+              <b>{{ v.name }}</b> <span v-if="v.login !== v.name" class="muted">{{ v.login }}</span>
+            </td>
+            <td><Tag v-for="r in v.roles" :key="r" :value="r" severity="secondary" class="role" /></td>
+            <td class="num">{{ v.checkins }}</td>
+            <td class="num">{{ v.guessed }}</td>
+            <td class="muted">{{ v.lastSeen }}</td>
+            <td class="end"><Button :label="t('viewers.details')" text size="small" disabled /></td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="empty-cell">{{ t('viewers.empty') }}</p>
+      <div v-if="preview" class="tbl-foot">
+        <span class="note">{{ t('viewers.page', { n: preview.viewerPages }) }}</span>
+        <span>
+          <Button :label="t('viewers.previous')" text size="small" disabled />
+          <Button :label="t('viewers.next')" text size="small" disabled />
+        </span>
+      </div>
     </div>
   </FullPage>
 </template>
@@ -28,7 +59,8 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
-import { ref } from 'vue'
+import Tag from 'primevue/tag'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
 
@@ -36,4 +68,21 @@ const ROLES = ['all', 'subscriber', 'moderator', 'vip']
 
 const { t } = useI18n()
 const role = ref('all')
+const preview = shallowRef<typeof import('./preview/viewers')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
 </script>
+
+<style scoped>
+.end {
+  text-align: end;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.role + .role {
+  margin-inline-start: 0.25rem;
+}
+</style>
