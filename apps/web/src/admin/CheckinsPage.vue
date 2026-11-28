@@ -145,7 +145,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import CheckinDeductions from './CheckinDeductions.vue'
 import CheckinImport from './CheckinImport.vue'
-import { changesCheckins, localDate, viewerQuery } from './checkins'
+import { businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
 import FullPage from './FullPage.vue'
 import { errorToast, successToast, useLiveEvents } from './home'
 import { pageCount } from './redemptions'
@@ -216,9 +216,21 @@ function go(step: -1 | 1) {
   void load()
 }
 
-/** The page may stay open past midnight: a date left on today moves on with it. */
+/** The check-in time zone and reset hour, so "today" is the business day; the local date until they are read. */
+const zone = ref<{ time_zone: string; reset_hour: number }>()
+function currentDay() {
+  if (!zone.value) return localDate()
+  try {
+    return businessDay(zone.value.time_zone, zone.value.reset_hour)
+  } catch {
+    // A zone this browser does not know: the Host still judges the day.
+    return localDate()
+  }
+}
+
+/** The page may stay open past the day's end: a date left on today moves on with it. */
 function refreshToday() {
-  const now = localDate()
+  const now = currentDay()
   if (now === today.value) return
   if (date.value === today.value) date.value = now
   today.value = now
@@ -296,6 +308,13 @@ async function deduct(v: Schemas['CheckinViewer']) {
 
 // Loaded right away, and again on every check-in and reconnect.
 void load()
+// The date picker's cap is the business day from the start, not only once a button is pressed.
+api(client.GET('/api/admin/checkin/settings'))
+  .then((s) => {
+    zone.value = s
+    refreshToday()
+  })
+  .catch(() => {})
 window.addEventListener('focus', refreshToday)
 document.addEventListener('visibilitychange', refreshToday)
 onBeforeUnmount(() => {

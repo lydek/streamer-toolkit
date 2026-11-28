@@ -43,6 +43,23 @@ describe('CheckinsPage', () => {
     expect(wrapper.findAll('.viewers .name').map((n) => n.text())).toEqual(['Akai', '阿凱 akai_tw'])
   })
 
+  it('caps the date at the business day in the check-in time zone as soon as the page opens', async () => {
+    // 12:00 UTC is already 11-29 02:00 at UTC+14, while it is 11-28 in UTC and in Taipei.
+    vi.setSystemTime(new Date('2026-11-28T12:00:00Z'))
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/checkin/settings'
+        ? ok({ time_zone: 'Pacific/Kiritimati', reset_hour: 0, command: '!checkin', allowed: 'everyone', card_slots: 10 })
+        : ok({ items: [viewer], total: 1 }),
+    )
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    const input = wrapper.get('#cf-date').element as HTMLInputElement
+    expect(input.max).toBe('2026-11-29')
+    expect(input.value).toBe('2026-11-29')
+  })
+
   it('registers the day it is when clicked, even if the page opened before midnight', async () => {
     vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
