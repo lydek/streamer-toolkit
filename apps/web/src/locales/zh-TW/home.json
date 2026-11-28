@@ -327,6 +327,7 @@
   },
   "goals": {
     "summary": "用 Twitch 的目標，或自己設定",
-    "empty": "還沒有目標。"
+    "empty": "還沒有目標。",
+    "progress": "{name}：{shown}"
   }
 }

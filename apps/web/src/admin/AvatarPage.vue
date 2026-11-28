@@ -8,7 +8,7 @@
             <h3 :id="`av-${a}`" class="tbl-head">{{ t(`avatar.apps.${a}`) }}</h3>
             <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />
           </div>
-          <p class="empty-cell">{{ t('avatar.notConnected') }}</p>
+          <p class="empty-cell">{{ preview?.avatarApps[a] ?? t('avatar.notConnected') }}</p>
         </section>
       </div>
 
@@ -21,7 +21,27 @@
 
       <section class="tbl-wrap" aria-labelledby="av-items">
         <h3 id="av-items" class="tbl-head">{{ t('avatar.items') }}</h3>
-        <p class="empty-cell">{{ t('avatar.noItems') }}</p>
+        <table v-if="preview" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('avatar.itemName') }}</th>
+              <th scope="col">{{ t('avatar.itemAction') }}</th>
+              <th scope="col">{{ t('avatar.itemObject') }}</th>
+              <th scope="col" class="num">{{ t('avatar.itemCount') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="i in preview.avatarItems" :key="i.name">
+              <td>{{ i.name }}</td>
+              <td><code>{{ i.action }}</code></td>
+              <td>{{ i.item }}</td>
+              <td class="num">{{ i.count }}</td>
+              <td class="end"><Button :label="t('avatar.test')" text size="small" disabled /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty-cell">{{ t('avatar.noItems') }}</p>
         <div class="tbl-foot">
           <span class="note">{{ t('avatar.itemsNote') }}</span>
           <Button :label="t('avatar.addItem')" icon="pi pi-plus" disabled />
@@ -33,6 +53,7 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
+import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
 
@@ -40,9 +61,16 @@ const APPS = ['vtuberPlus', 'vseeface']
 const FACES = ['joy', 'angry', 'sorrow', 'fun', 'surprised', 'neutral']
 
 const { t } = useI18n()
+const preview = shallowRef<typeof import('./preview/scene')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.value = m))
 </script>
 
 <style scoped>
+.end {
+  text-align: end;
+}
+
 .avatar {
   display: grid;
   gap: 1rem;

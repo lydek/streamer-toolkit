@@ -427,6 +427,11 @@
     "noItems": "還沒有互動。",
     "itemsNote": "之後可以綁到頻道點數獎勵",
     "addItem": "新增互動",
+    "itemName": "名稱",
+    "itemAction": "動作",
+    "itemObject": "物品",
+    "itemCount": "數量",
+    "test": "測試",
     "mic": {
       "summary": "麥克風形象 · 講話、待機、AFK 自動換圖",
       "device": "麥克風",
@@ -444,6 +449,9 @@
     "sets": "圖片組合",
     "addSet": "新增組合",
     "noSets": "還沒有圖片組合；每組有講話、待機、AFK 三張圖。",
+    "inUse": "使用中",
+    "use": "使用",
+    "images": "講話、待機、AFK",
     "outfits": {
       "summary": "veadotube mini · 觀眾兌換後選衣服",
       "list": "衣服",
