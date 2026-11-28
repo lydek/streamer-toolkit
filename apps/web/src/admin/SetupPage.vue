@@ -1,8 +1,9 @@
 <template>
   <!-- 首次設定: five steps on a data folder that never finished or skipped them (setup.ts); Settings → Connections
        can change all of it later. -->
-  <FullPage :title="t('setup.title')">
+  <main class="setup-page">
     <div class="setup">
+      <h1 class="title">{{ t('setup.title') }}</h1>
       <ol class="steps" :aria-label="t('setup.steps')">
         <li v-for="(s, i) in STEPS" :key="s" :aria-current="i === step ? 'step' : undefined" :class="{ done: i < step }">
           {{ t(`setup.step.${s}`) }}
@@ -79,7 +80,7 @@
         <Button :label="step === STEPS.length - 1 ? t('setup.finish') : t('setup.next')" :disabled="busy" @click="next" />
       </div>
     </div>
-  </FullPage>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -92,7 +93,6 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './home'
 import { OVERLAYS } from './obsSources'
 import { finishSetup } from './setup'
@@ -213,10 +213,22 @@ onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 
 <style scoped>
+/* Centred on its own, as the prototype's first-run page: no app bar or chat panel (App.vue). */
+.setup-page {
+  display: grid;
+  justify-items: center;
+  padding: 8vh 1.25rem 1.5rem;
+}
+
 .setup {
   display: grid;
   gap: 1rem;
-  max-width: 48rem;
+  width: min(40rem, 100%);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
 }
 
 .steps {
