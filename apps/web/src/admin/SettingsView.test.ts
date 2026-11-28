@@ -256,7 +256,7 @@ describe('SettingsView', () => {
     try {
       wrapper.findComponent(FeatureList).vm.$emit('scopes', ['channel:manage:broadcast'], [{ id: 'stream-info', enabled: true }])
       await vi.waitFor(() =>
-        expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { add_scopes: ['channel:manage:broadcast'] } }),
+        expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['channel:manage:broadcast'] } }),
       )
       await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/settings/connections'))
       await flushPromises()

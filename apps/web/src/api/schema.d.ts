@@ -4291,8 +4291,12 @@ export interface components {
             message: string;
         };
         LoginBody: {
-            /** @description Scopes a feature needs, kept for every later sign-in too; each must be in `FEATURE_SCOPES`. */
-            add_scopes?: string[];
+            /**
+             * @description Every scope the streamer picked, which replaces the saved feature scopes once Twitch grants them. The base
+             *     scopes are always asked for, listed here or not; each entry must be a base scope or in `FEATURE_SCOPES`.
+             *     Absent: the saved feature scopes.
+             */
+            scopes?: string[] | null;
         };
         ManualCheck: {
             result: components["schemas"]["CheckResult"];
@@ -13618,7 +13622,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description Absent: sign in with the base and the saved feature scopes. */
+        /** @description Absent, or without `scopes`: sign in with the base and the saved feature scopes. */
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["LoginBody"] | null;

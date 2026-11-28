@@ -9157,7 +9157,7 @@
         ],
         "operationId": "login",
         "requestBody": {
-          "description": "Absent: sign in with the base and the saved feature scopes.",
+          "description": "Absent, or without `scopes`: sign in with the base and the saved feature scopes.",
           "content": {
             "application/json": {
               "schema": {
@@ -13407,12 +13407,15 @@
       "LoginBody": {
         "type": "object",
         "properties": {
-          "add_scopes": {
-            "type": "array",
+          "scopes": {
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             },
-            "description": "Scopes a feature needs, kept for every later sign-in too; each must be in `FEATURE_SCOPES`."
+            "description": "Every scope the streamer picked, which replaces the saved feature scopes once Twitch grants them. The base\nscopes are always asked for, listed here or not; each entry must be a base scope or in `FEATURE_SCOPES`.\nAbsent: the saved feature scopes."
           }
         }
       },
