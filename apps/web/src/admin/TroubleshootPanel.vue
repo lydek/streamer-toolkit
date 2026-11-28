@@ -21,6 +21,11 @@
             {{ t('troubleshoot.fix') }}
           </RouterLink>
         </dd>
+        <!-- How a first-time chatter is told (Twitch's tag over IRC, else this app's own record); signed in only. -->
+        <template v-if="conn.twitch_signed_in && twitch">
+          <dt>{{ t('troubleshoot.firstChat') }}</dt>
+          <dd>{{ t(twitch.irc_connected ? 'troubleshoot.firstChatIrc' : 'troubleshoot.firstChatFallback') }}</dd>
+        </template>
         <dt>EventSub</dt>
         <dd>
           {{ t(conn.eventsub_connected ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
@@ -83,6 +88,7 @@ const LEVELS: Level[] = ['error', 'warn', 'info']
 
 const { t, locale } = useI18n()
 const conn = shallowRef<Schemas['Connections']>()
+const twitch = shallowRef<Schemas['Overview']>()
 const checking = ref(false)
 const level = ref<Level>('warn')
 const lines = shallowRef<Schemas['LogLine'][]>()
@@ -92,7 +98,11 @@ const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value, {
 async function check() {
   checking.value = true
   try {
-    conn.value = await api(client.GET('/api/admin/diagnostics/connections'))
+    // The first-chat source is part of the Twitch overview, not of the connection checks.
+    ;[conn.value, twitch.value] = await Promise.all([
+      api(client.GET('/api/admin/diagnostics/connections')),
+      api(client.GET('/api/admin/twitch')).catch(() => undefined),
+    ])
   } catch {
     // The checks stay as they were; the next one tries again.
   } finally {

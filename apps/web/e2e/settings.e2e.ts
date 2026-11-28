@@ -1,6 +1,6 @@
 // The settings page, a full page (page.ts, FullPage.vue), with the admin API and IPC mocked.
 import { type Page, expect, test } from '@playwright/test'
-import { openAdmin, scrollsSideways, zh } from './fixtures'
+import { mockAdmin, openAdmin, scrollsSideways, zh } from './fixtures'
 
 const gear = (page: Page) => page.getByRole('button', { name: zh.settings.title, exact: true })
 const homeTab = (page: Page) =>
@@ -183,4 +183,38 @@ test('on a narrow window the settings menu fades at its right edge until scrolle
   await expect.poll(mask).toContain('gradient')
   await menu.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
   await expect.poll(mask).toBe('none')
+})
+
+test('the Twitch card names the account once, signs out from its head, and folds the Client ID away', async ({ page }) => {
+  const signedIn = { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in' as const, user_id: '42', login: 'streamer_demo' } }
+  const state = await mockAdmin(page, { overview: signedIn })
+  await page.route('**/api/admin/twitch/logout', (r) => {
+    state.overview = { client_id: 'cid', scopes: [], status: { state: 'signed_out' } }
+    return r.fulfill({ status: 204 })
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/admin/settings/connections')
+  const card = page.locator('section.conn-card', { has: page.locator('h2#twitch') })
+  await expect(card.getByText('streamer_demo')).toHaveCount(1)
+  // Before: about 350px tall, so the permissions card below showed little.
+  expect((await card.boundingBox())!.height).toBeLessThan(250)
+  await expect(card.locator('details > summary')).toHaveText(zh.twitch.clientId)
+  await expect(card.getByLabel(zh.twitch.clientId, { exact: true })).toBeHidden()
+
+  await card.locator('.card-head').getByRole('button', { name: zh.twitch.logout }).click()
+  await expect(card.getByRole('button', { name: zh.twitch.login })).toBeFocused()
+})
+
+test("troubleshooting says how a first-time chatter is told, only while signed in", async ({ page }) => {
+  const conn = (signedIn: boolean) => ({ twitch_signed_in: signedIn, twitch_latency_ms: signedIn ? 80 : null, eventsub_connected: signedIn, eventsub_subscriptions: null, obs_connected: false })
+  let signedIn = true
+  await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/diagnostics/connections', (r) => r.fulfill({ json: conn(signedIn) }))
+  await page.goto('/admin/settings/debug')
+  await expect(page.getByRole('term').filter({ hasText: zh.troubleshoot.firstChat })).toBeVisible()
+  await expect(page.getByText(zh.troubleshoot.firstChatIrc, { exact: true })).toBeVisible()
+
+  signedIn = false
+  await page.getByRole('button', { name: zh.troubleshoot.check }).click()
+  await expect(page.getByRole('term').filter({ hasText: zh.troubleshoot.firstChat })).toHaveCount(0)
 })
