@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { twitchOverview } from './home'
 import { forgetSetup, needsSetup } from './setup'
 import SetupPage from './SetupPage.vue'
 import { testRouter } from './testRouter'
@@ -19,6 +20,7 @@ let put: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   forgetSetup()
+  twitchOverview.value = undefined
   toastAdd.mockReset()
   put = vi.fn(() => ok())
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
@@ -114,11 +116,15 @@ describe('首次設定', () => {
     expect(router.currentRoute.value.path).toBe('/')
   })
 
-  it('shows the Client ID form, moves on to signing in once it is saved, and asks for it first when missing', async () => {
+  it('saves the Client ID with 下一步, and asks for it first when missing', async () => {
     const { w } = await open()
     await button(w, t('setup.next')).trigger('click')
+    // One field and the step buttons: no separate 儲存.
+    expect(button(w, t('twitch.save'))).toBeUndefined()
     await button(w, t('setup.next')).trigger('click')
-    // No Client ID yet: the sign-in step sends back.
+    await flushPromises()
+    // Left empty, nothing is saved; the sign-in step sends back.
+    expect(put).not.toHaveBeenCalled()
     expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
     expect(w.text()).toContain(t('setup.clientIdFirst'))
     await button(w, t('setup.back')).trigger('click')
@@ -126,10 +132,60 @@ describe('首次設定', () => {
       if (path === '/api/admin/twitch/client-id') overview = { ...overview, client_id: 'abc' }
       return ok()
     })
-    await w.get('#client-id').setValue('abc')
-    await w.get('form').trigger('submit')
+    await w.get('#setup-client-id').setValue(' abc ')
+    await w.get('form.client-id').trigger('submit')
     await flushPromises()
+    expect(put).toHaveBeenCalledWith('/api/admin/twitch/client-id', { body: { client_id: 'abc' } })
     expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
+  })
+
+  it('saves the Client ID once and moves one step when Enter is pressed twice', async () => {
+    const { w } = await open()
+    await button(w, t('setup.next')).trigger('click')
+    let answer!: () => void
+    put.mockImplementation((path: string) => {
+      if (path === '/api/admin/twitch/client-id') overview = { ...overview, client_id: 'abc' }
+      return new Promise((r) => (answer = () => r({ data: undefined, response: new Response(null, { status: 204 }) })))
+    })
+    await w.get('#setup-client-id').setValue('abc')
+    await w.get('form.client-id').trigger('submit')
+    await w.get('form.client-id').trigger('submit')
+    answer()
+    await flushPromises()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
+  })
+
+  it('keeps a refused Client ID on its step with the reason under the field, and moves on unchanged without saving', async () => {
+    overview = { ...overview, client_id: 'saved' }
+    const { w } = await open()
+    // Signed out with a Client ID: it starts at signing in; back to the Client ID, which shows what is saved.
+    await button(w, t('setup.back')).trigger('click')
+    expect((w.get('#setup-client-id').element as HTMLInputElement).value).toBe('saved')
+    put.mockImplementation(() => Promise.resolve({ error: { code: 'twitch.unknown_client_id' }, response: new Response(null, { status: 400 }) }))
+    await w.get('#setup-client-id').setValue('wrong')
+    await button(w, t('setup.next')).trigger('click')
+    await flushPromises()
+    expect(w.get('h2').text()).toBe(t('setup.heading.clientId'))
+    expect(w.get('#setup-client-id-error').text()).toBe(t('errors.twitch.unknown_client_id'))
+    expect(w.get('#setup-client-id').attributes('aria-describedby')).toBe('setup-client-id-error')
+    expect(toastAdd).not.toHaveBeenCalled()
+
+    // Another step clears the error; back again, the saved value goes on without a save.
+    await button(w, t('setup.back')).trigger('click')
+    await button(w, t('setup.next')).trigger('click')
+    expect(w.find('#setup-client-id-error').exists()).toBe(false)
+    put.mockClear()
+    await button(w, t('setup.next')).trigger('click')
+    await flushPromises()
+    expect(put).not.toHaveBeenCalled()
+    expect(w.get('h2').text()).toBe(t('setup.heading.signIn'))
+  })
+
+  it('keeps the shared Twitch state current, which the permission list reads', async () => {
+    overview = { ...overview, client_id: 'abc' }
+    await open()
+    expect(twitchOverview.value).toEqual(overview)
   })
 
   it('says so when copying fails', async () => {

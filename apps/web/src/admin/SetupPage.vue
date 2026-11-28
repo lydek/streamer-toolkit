@@ -44,11 +44,19 @@
           </ol>
         </template>
 
-        <!-- One TwitchSignIn shows the Client ID form until one is saved, then the sign-in: each step shows its half. -->
-        <template v-else-if="STEPS[step] === 'clientId'">
-          <p v-if="overview?.client_id" class="muted">{{ t('setup.clientIdSaved') }}</p>
-          <TwitchSignIn v-else :overview="overview" :busy="busy" :run="run" />
-        </template>
+        <!-- The step's own field: 下一步 (or Enter) checks and saves it, and an error stays under the field. -->
+        <form v-else-if="STEPS[step] === 'clientId'" class="client-id" @submit.prevent="next">
+          <p class="muted">{{ t('setup.clientIdHint') }}</p>
+          <label for="setup-client-id">{{ t('twitch.clientId') }}</label>
+          <InputText
+            id="setup-client-id"
+            v-model="clientId"
+            autocomplete="off"
+            :invalid="!!clientIdError"
+            :aria-describedby="clientIdError ? 'setup-client-id-error' : undefined"
+          />
+          <p v-if="clientIdError" id="setup-client-id-error" class="error" role="alert">{{ clientIdError }}</p>
+        </form>
         <template v-else-if="STEPS[step] === 'signIn'">
           <TwitchSignIn v-if="overview?.client_id" :overview="overview" :busy="busy" :run="run" />
           <p v-else class="muted">{{ t('setup.clientIdFirst') }}</p>
@@ -88,12 +96,12 @@ import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
-import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './home'
+import { ApiError, api, client } from './api'
+import { errorToast, successToast, twitchOverview } from './home'
 import { OVERLAYS } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
@@ -109,8 +117,11 @@ const router = useRouter()
 const step = ref(0)
 const heading = ref<HTMLElement>()
 const busy = ref(false)
-const overview = ref<Schemas['Overview']>()
+// The shared state, as the app bar keeps it outside setup: the permission list reads what is granted from it.
+const overview = twitchOverview
 const obs = reactive({ host: '127.0.0.1', port: '4455', password: '' })
+const clientId = ref('')
+const clientIdError = ref('')
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 const overlayUrl = (id: string) => `${location.origin}${OVERLAYS.find((o) => o.id === id)!.path}`
@@ -146,6 +157,9 @@ async function run(action: () => Promise<unknown>) {
 
 async function go(to: number) {
   step.value = to
+  clientIdError.value = ''
+  // The Client ID step starts from what is saved, so it can be changed there.
+  if (STEPS[to] === 'clientId') clientId.value = overview.value?.client_id ?? ''
   await nextTick()
   heading.value?.focus()
 }
@@ -157,8 +171,28 @@ async function saveObs() {
   await api(client.PUT('/api/admin/obs', { body: { host: obs.host, port, ...(obs.password ? { password: obs.password } : {}) } }))
 }
 
+// A changed Client ID is saved before moving on (the Host checks it with Twitch); an unchanged one just moves on.
+async function saveClientId(): Promise<boolean> {
+  const value = clientId.value.trim()
+  if (value === (overview.value?.client_id ?? '')) return true
+  busy.value = true
+  try {
+    await api(client.PUT('/api/admin/twitch/client-id', { body: { client_id: value } }))
+    await refreshTwitch()
+    return true
+  } catch (e) {
+    clientIdError.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
 async function next() {
+  // A second Enter while a save is out would move on twice, past the next step.
+  if (busy.value) return
   if (step.value < STEPS.length - 1) {
+    if (STEPS[step.value] === 'clientId' && !(await saveClientId())) return
     if (STEPS[step.value] === 'obs') {
       busy.value = true
       try {
@@ -185,14 +219,6 @@ async function finish() {
     busy.value = false
   }
 }
-
-// Saving the Client ID on its step moves on to signing in.
-watch(
-  () => overview.value?.client_id,
-  (id, before) => {
-    if (id && !before && STEPS[step.value] === 'clientId') void go(step.value + 1)
-  },
-)
 
 // Polled so a sign-in finished in the browser shows up, as in Settings.
 let timer = 0
@@ -302,6 +328,17 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 .obs .muted {
   grid-column: 1 / -1;
+}
+
+.client-id {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+.error {
+  margin: 0;
+  color: var(--p-red-300);
 }
 
 .muted {

@@ -564,7 +564,7 @@
       "overlay": "複製{name}網址"
     },
     "copied": "已複製。",
-    "clientIdSaved": "Client ID 已儲存，下一步登入。之後可以在「設定 › 連線」修改。",
+    "clientIdHint": "貼上剛剛在 Manage 頁複製的 Client ID，按「下一步」會先向 Twitch 確認再儲存。之後可以在「設定 › 連線」修改。",
     "clientIdFirst": "還沒有 Client ID，請回上一步貼上。",
     "obs": {
       "where": "OBS 的「工具 › WebSocket 伺服器設定」裡可以找到這些值。"
