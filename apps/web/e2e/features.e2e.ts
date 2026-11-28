@@ -71,3 +71,23 @@ test('search finds features by name or description', async ({ page }) => {
   await search.fill('沒有這個功能')
   await expect(page.getByText(zh.features.empty)).toBeVisible()
 })
+
+test("on a phone each feature's switch stays on its name's line, at the row's right", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openAdmin(page, { modules: structuredClone(ALL_ON) })
+  await page.goto('/admin/settings/features')
+  const rows = page.locator('li.feat').filter({ has: page.getByRole('switch') })
+  await expect(rows.first()).toBeVisible()
+  const off = await rows.evaluateAll((lis) =>
+    lis
+      .map((li) => {
+        const row = li.getBoundingClientRect()
+        const name = li.querySelector('.name')!.getBoundingClientRect()
+        const sw = li.querySelector('[role="switch"]')!.closest('.p-toggleswitch')!.getBoundingClientRect()
+        const sameLine = sw.top < name.bottom && sw.bottom > name.top
+        return sameLine && row.right - sw.right < 2 ? null : li.querySelector('.name')!.textContent
+      })
+      .filter(Boolean),
+  )
+  expect(off).toEqual([])
+})
