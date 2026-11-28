@@ -76,12 +76,14 @@ function cancelEdit() {
   editingClientId.value = false
   void refocus()
 }
-// The command rejects with an error code, reported like an API error.
+// Opens Twitch with this sign-in's code filled in; the command rejects with an error code, reported like an API error.
 const openActivate = () =>
   props.run(() =>
-    invoke('open_twitch_activate').catch((code) => {
-      throw new ApiError(String(code))
-    }),
+    invoke('open_twitch_activate', { code: props.overview?.status.state === 'pending' ? props.overview.status.user_code : '' }).catch(
+      (code) => {
+        throw new ApiError(String(code))
+      },
+    ),
   )
 
 function startEditClientId() {

@@ -446,11 +446,21 @@ fn get_admin_token(state: State<'_, AppState>) -> String {
     state.admin_token.expose_secret().to_owned()
 }
 
-/// Opens Twitch's fixed activation page in the system browser; the URL is not caller-controlled.
+/// Twitch's activation page with `code` filled in; `None` unless `code` looks like a device code (letters, digits and
+/// `-`, up to 32), so the URL never leaves this fixed form.
+fn twitch_activate_url(code: &str) -> Option<String> {
+    let valid = (1..=32).contains(&code.len())
+        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    valid.then(|| format!("{TWITCH_ACTIVATE_URL}?device-code={code}"))
+}
+
+/// Opens Twitch's activation page in the system browser with the sign-in's code filled in; takes only the code,
+/// never a URL.
 #[tauri::command]
-fn open_twitch_activate(app: AppHandle) -> Result<(), &'static str> {
+fn open_twitch_activate(app: AppHandle, code: String) -> Result<(), &'static str> {
+    let url = twitch_activate_url(&code).ok_or("admin.invalid_code")?;
     app.opener()
-        .open_url(TWITCH_ACTIVATE_URL, None::<&str>)
+        .open_url(url, None::<&str>)
         .map_err(|_| "admin.open_failed")
 }
 
@@ -740,6 +750,19 @@ fn show_main_window(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_activation_page_takes_only_a_device_code() {
+        use super::twitch_activate_url;
+        assert_eq!(
+            twitch_activate_url("ABCD-EFGH").as_deref(),
+            Some("https://www.twitch.tv/activate?device-code=ABCD-EFGH")
+        );
+        assert!(twitch_activate_url("").is_none());
+        assert!(twitch_activate_url(&"A".repeat(33)).is_none());
+        assert!(twitch_activate_url("ABCD&redirect=https://evil.example").is_none());
+        assert!(twitch_activate_url("ABCD EFGH").is_none());
+    }
+
     #[test]
     fn fake_services_need_a_dev_build() {
         use super::fake_services;
