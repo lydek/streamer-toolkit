@@ -193,7 +193,7 @@
   },
   "rehearsal": {
     "summary": "照劇本送一串測試事件，不寫任何紀錄",
-    "banner": "演練中的事件都標成測試（source=simulation），不會進兌換、打卡等正式紀錄，也不算進統計與計數器。",
+    "banner": "演練中的事件都是測試，不會進兌換、打卡等正式紀錄，也不算進統計與計數器。",
     "speed": "速度",
     "speeds": {
       "normal": "正常",
@@ -253,7 +253,7 @@
       "featureOff": "功能已關閉"
     },
     "heading": "事件模擬器",
-    "hint": "送出的事件標記為模擬（source=simulation），只顯示在 Overlay，不寫入任何正式紀錄。",
+    "hint": "送出的事件是模擬的，只顯示在 Overlay，不寫入任何正式紀錄。",
     "userName": "名稱",
     "text": "聊天訊息",
     "send": "送出模擬聊天",
