@@ -6,6 +6,7 @@ import { i18n } from '../i18n'
 import type { Schemas } from './api'
 import { picking } from './scopes'
 import TwitchSignIn from './TwitchSignIn.vue'
+import { invoke } from '@tauri-apps/api/core'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { client } = vi.hoisted(() => ({ client: { PUT: vi.fn(), POST: vi.fn() } }))
@@ -72,6 +73,13 @@ describe('TwitchSignIn focus', () => {
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:write:chat'] } })
     expect(document.activeElement?.textContent).toBe(t('twitch.openActivate'))
+  })
+
+  it('opens the activation page with the code of this sign-in filled in', async () => {
+    vi.mocked(invoke).mockResolvedValue(undefined)
+    const wrapper = mountSignIn(pending, pending)
+    await press(wrapper, t('twitch.openActivate'))
+    expect(invoke).toHaveBeenCalledWith('open_twitch_activate', { code: 'ABCD' })
   })
 
   it('after saving the Client ID, is on sign in', async () => {

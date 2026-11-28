@@ -7,7 +7,8 @@
     "admin": {
       "invalid_client_id": "Client ID 格式不正確（只能是英文字母與數字）。",
       "open_failed": "無法開啟瀏覽器。",
-      "invalid_login": "Twitch 帳號名稱不正確。"
+      "invalid_login": "Twitch 帳號名稱不正確。",
+      "invalid_code": "登入代碼不正確，請重新登入 Twitch。"
     },
     "settings": {
       "save_failed": "設定儲存失敗。"
