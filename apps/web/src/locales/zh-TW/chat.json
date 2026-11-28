@@ -266,6 +266,14 @@
     "urlNote": "網域底下的網址都算，例如 youtube.com 也包含 m.youtube.com。",
     "recent": "最近處理的",
     "noRecent": "還沒有處理過的訊息。",
+    "moreTerms": "還有 {n} 個",
+    "time": "時間",
+    "viewer": "觀眾",
+    "message": "訊息",
+    "ruleColumn": "規則",
+    "actionColumn": "處理",
+    "timeoutFor": "{action} {n} {unit}",
+    "revoke": "撤銷",
     "scopes": "需要 Twitch 權限 moderator:manage:chat_messages、moderator:manage:banned_users、moderator:manage:blocked_terms。"
   },
   "captions": {

@@ -65,11 +65,18 @@
               <h3 id="cf-terms" class="tbl-head">{{ t('chatFilter.terms') }}</h3>
               <Button :label="t('chatFilter.add')" icon="pi pi-plus" severity="secondary" disabled />
             </div>
-            <p class="empty-cell">{{ t('chatFilter.noTerms') }}</p>
+            <p v-if="preview" class="chips">
+              <Tag v-for="w in preview.terms" :key="w" :value="w" severity="secondary" />
+              <span class="muted">{{ t('chatFilter.moreTerms', { n: preview.moreTerms }) }}</span>
+            </p>
+            <p v-else class="empty-cell">{{ t('chatFilter.noTerms') }}</p>
           </section>
           <section class="tbl-wrap" aria-labelledby="cf-urls">
             <h3 id="cf-urls" class="tbl-head">{{ t('chatFilter.urls') }}</h3>
-            <p class="empty-cell">{{ t('chatFilter.noUrls') }}</p>
+            <p v-if="preview" class="chips">
+              <Tag v-for="u in preview.allowedUrls" :key="u" :value="u" severity="secondary" />
+            </p>
+            <p v-else class="empty-cell">{{ t('chatFilter.noUrls') }}</p>
             <div class="tbl-foot">
               <InputText :placeholder="t('chatFilter.urlHint')" :aria-label="t('chatFilter.addUrl')" />
               <Button :label="t('chatFilter.addUrlButton')" severity="secondary" disabled />
@@ -81,7 +88,35 @@
 
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <h3 id="cf-recent" class="tbl-head">{{ t('chatFilter.recent') }}</h3>
-        <p class="empty-cell">{{ t('chatFilter.noRecent') }}</p>
+        <table v-if="preview" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('chatFilter.time') }}</th>
+              <th scope="col">{{ t('chatFilter.viewer') }}</th>
+              <th scope="col">{{ t('chatFilter.message') }}</th>
+              <th scope="col">{{ t('chatFilter.ruleColumn') }}</th>
+              <th scope="col">{{ t('chatFilter.actionColumn') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('chatFilter.revoke') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in preview.recent" :key="r.at + r.viewer">
+              <td class="muted">{{ r.at }}</td>
+              <td>{{ r.viewer }}</td>
+              <td>{{ r.message }}</td>
+              <td>{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
+              <td>
+                {{
+                  r.action === 'timeout'
+                    ? t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: r.duration, unit: t(`chatFilter.units.${r.unit}`) })
+                    : t(`chatFilter.actions.${r.action}`)
+                }}
+              </td>
+              <td class="end"><Button :label="t('chatFilter.revoke')" text size="small" disabled /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty-cell">{{ t('chatFilter.noRecent') }}</p>
       </section>
       <p class="note">{{ t('chatFilter.scopes') }}</p>
     </div>
@@ -93,8 +128,9 @@ import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
+import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { reactive } from 'vue'
+import { reactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -105,6 +141,9 @@ const ACTIONS = ['delete', 'timeout', 'ban']
 const UNITS = ['s', 'm', 'h', 'd']
 
 const { t } = useI18n()
+const preview = shallowRef<typeof import('./preview/chat')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/chat').then((m) => (preview.value = m))
 // The prototype's defaults: repeats and repeated characters are timed out, the rest deleted.
 const rule = (action: string, duration: number, unit: string, limits: Record<string, number> = {}) => ({ action, duration, unit, limits })
 const rules = reactive({
@@ -122,6 +161,23 @@ const rules = reactive({
   display: grid;
   gap: 1rem;
   max-width: 90rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.chat-filter .muted {
+  color: var(--p-text-muted-color);
+}
+
+.chat-filter .end {
+  text-align: end;
 }
 
 .chat-filter .tbl-wrap {
