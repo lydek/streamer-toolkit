@@ -271,16 +271,18 @@ function toggle(f: Feature) {
   lastSwitched.value = f.module
   if (!on(f)) {
     const { requires } = turnOnPlan(f, on, new Set())
-    // Scopes it still needs: say which, then sign in again for them (docs/decisions.md Twitch scope).
-    // It turns on only once they are granted.
+    // Scopes it still needs: the permission list opens with them ticked, and it turns on only once a sign-in grants
+    // them (docs/decisions.md Twitch scope). What it requires is confirmed first.
     const scopes = scopesFor(f)
+    const grant = () => emit('scopes', scopes, changes([...requires, f].filter((x) => x.module), true))
+    if (scopes.length && !requires.length) return grant()
     if (scopes.length)
       return ask({
         title: t('features.scopes.title', { name: name(f) }),
         text: t('features.scopes.text'),
         lines: [...requires.map(name), ...scopes],
         ok: t('features.scopes.ok'),
-        then: () => emit('scopes', scopes, changes([...requires, f].filter((x) => x.module), true)),
+        then: grant,
       })
     if (!requires.length) return flip([f])
     return ask({

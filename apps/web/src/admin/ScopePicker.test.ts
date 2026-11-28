@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '../i18n'
+import { shareModules } from './features'
+import { twitchOverview } from './home'
+import ScopePicker from './ScopePicker.vue'
+import { pendingGrant, picking, signIn } from './scopes'
+
+const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn() } }))
+vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
+
+const t = i18n.global.t
+const ok = (data?: unknown) => ({ data, response: new Response(null, { status: 200 }) })
+
+beforeEach(() => {
+  client.POST.mockReset().mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
+  // jsdom has no modal dialogs; the real behavior is checked by hand (docs/dev.md).
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  // The bot is granted; polls is on but waits for its scopes; stream info and rewards are off.
+  const modules = ['bot', 'polls', 'stream-info', 'rewards'].map((id) => ({ id, enabled: id === 'bot' || id === 'polls', closed: false }))
+  client.GET.mockResolvedValue(ok(modules))
+  shareModules(modules)
+  twitchOverview.value = {
+    client_id: 'cid',
+    eventsub_connected: true,
+    irc_connected: false,
+    scopes: ['user:read:chat', 'user:write:chat'],
+    status: { state: 'signed_in', user_id: '1', login: 'me' },
+  } as never
+})
+afterEach(() => {
+  twitchOverview.value = undefined
+  pendingGrant.value = undefined
+  document.body.innerHTML = ''
+})
+
+const open = () => mount(ScopePicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+const box = (w: ReturnType<typeof open>, feature: string) => w.get(`[data-feature="${feature}"] input`).element as HTMLInputElement
+const press = (w: ReturnType<typeof open>, label: string) => w.findAll('button').find((b) => b.text() === label)!.trigger('click')
+
+describe('ScopePicker', () => {
+  it('ticks what is granted, what was asked for and what is on, and keeps features not built yet out of reach', async () => {
+    const w = open()
+    const done = signIn(['channel:manage:broadcast'], [])
+    await flushPromises()
+    expect((w.get('dialog').element as HTMLDialogElement).open).toBe(true)
+    expect(box(w, 'bot').checked).toBe(true)
+    expect(box(w, 'polls').checked).toBe(true)
+    expect(box(w, 'streamInfo').checked).toBe(true)
+    expect(box(w, 'rewards').checked).toBe(false)
+    expect(box(w, 'chatFilter').disabled).toBe(true)
+    expect(client.POST).not.toHaveBeenCalled()
+
+    // Untick polls, tick rewards: the sign-in asks for exactly what is ticked, and the features ticked while off
+    // turn on once it is granted. Polls stays on (it just waits for a new sign-in).
+    await w.get('[data-feature="polls"] input').trigger('click')
+    await w.get('[data-feature="rewards"] input').trigger('click')
+    await press(w, t('features.scopes.grant'))
+    expect(await done).toBe(true)
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', {
+      body: { scopes: ['channel:manage:broadcast', 'user:write:chat', 'channel:manage:redemptions'] },
+    })
+    expect(pendingGrant.value).toEqual({
+      scopes: ['channel:manage:broadcast', 'user:write:chat', 'channel:manage:redemptions'],
+      changes: [
+        { id: 'stream-info', enabled: true },
+        { id: 'rewards', enabled: true },
+      ],
+      seen: false,
+    })
+    w.unmount()
+  })
+
+  it('a feature the opener asked for but unticked in the list stays off', async () => {
+    const w = open()
+    const done = signIn(['channel:manage:broadcast'], [{ id: 'stream-info', enabled: true }])
+    await flushPromises()
+    await w.get('[data-feature="streamInfo"] input').trigger('click')
+    await press(w, t('features.scopes.grant'))
+    expect(await done).toBe(true)
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:write:chat', 'channel:manage:polls', 'channel:manage:predictions'] } })
+    expect(pendingGrant.value).toBeUndefined()
+    w.unmount()
+  })
+
+  it('a cancelled list sends nothing and turns nothing on', async () => {
+    const w = open()
+    const done = signIn([], [{ id: 'stream-info', enabled: true }])
+    await flushPromises()
+    await press(w, t('twitch.cancel'))
+    expect(await done).toBe(false)
+    expect(client.POST).not.toHaveBeenCalled()
+    expect(pendingGrant.value).toBeUndefined()
+    expect(picking.value).toBeUndefined()
+    w.unmount()
+  })
+
+  it('signed out, it says sign in rather than sign in again', async () => {
+    twitchOverview.value = { client_id: 'cid', eventsub_connected: false, irc_connected: false, scopes: [], status: { state: 'signed_out' } } as never
+    const w = open()
+    void signIn()
+    await flushPromises()
+    expect(w.findAll('button').some((b) => b.text() === t('features.scopes.signIn'))).toBe(true)
+    await press(w, t('twitch.cancel'))
+    w.unmount()
+  })
+})

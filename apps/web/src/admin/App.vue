@@ -13,6 +13,7 @@
   <CloseHint />
   <!-- Fits the window below 600px instead of the default 25rem width. -->
   <Toast :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }" />
+  <ScopePicker />
 </template>
 
 <script setup lang="ts">
@@ -21,6 +22,7 @@ import AppBar from './AppBar.vue'
 import ChatDock from './ChatDock.vue'
 import { applyTextSize, useTextSize } from './textsize'
 import CloseHint from './CloseHint.vue'
+import ScopePicker from './ScopePicker.vue'
 import { watchEffect } from 'vue'
 import { measureUnmeasured } from './sounds'
 

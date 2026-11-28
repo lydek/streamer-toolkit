@@ -271,7 +271,7 @@ import { FEATURES, type Service, isOn, shareModules, unusedBy } from './features
 import { saveServices, useServices } from './services'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
-import { requestScopes } from './scopes'
+import { pendingGrant, requestScopes } from './scopes'
 import { GROUPS, showUnbuilt } from './tabs'
 import { errorToast, useLiveEvents } from './home'
 import TwitchSignIn from './TwitchSignIn.vue'
@@ -641,20 +641,28 @@ const restoreService = (service: Service) =>
 // A whole group at once (FeatureList, already confirmed): check-in going off asks pause or close first, and nothing
 // is sent if that is cancelled. Applied one by one; a failure shows its reason and the real state is read again.
 const pendingBulk = ref<{ id: string; enabled: boolean }[]>()
-// A feature that needs Twitch scopes (FeatureList, already confirmed) turns on once a sign-in grants them; a sign-in
-// that is declined or never finished leaves it off.
-const pendingGrant = ref<{ scopes: string[]; changes: { id: string; enabled: boolean }[] }>()
+// A feature that needs Twitch scopes (FeatureList) opens the permission list with them ticked. Features ticked while
+// off, from here or any other page's list (scopes.ts pendingGrant), turn on once a sign-in grants their scopes; a
+// sign-in that is declined or never finished leaves them off.
 const grantThenEnable = (scopes: string[], changes: { id: string; enabled: boolean }[]) =>
-  run(async () => {
-    await requestScopes(scopes, router)
-    pendingGrant.value = { scopes, changes }
-  })
-watch(overview, (o) => {
-  const p = pendingGrant.value
-  if (!p || !p.scopes.every((s) => o?.scopes?.includes(s))) return
-  pendingGrant.value = undefined
-  void applyBulk(p.changes, false)
-})
+  run(() => requestScopes(scopes, router, changes))
+// Read on each fresh overview only, never on the grant changing, so it always compares the latest read.
+watch(
+  overview,
+  (o) => {
+    const p = pendingGrant.value
+    if (!p || !o) return
+    // Until the new sign-in shows its code, a signed-in overview is still the one from before it.
+    if (o.status.state === 'pending') {
+      if (!p.seen) pendingGrant.value = { ...p, seen: true }
+      return
+    }
+    if (!p.seen) return
+    pendingGrant.value = undefined
+    if (o.status.state === 'signed_in' && p.scopes.every((s) => o.scopes?.includes(s))) void applyBulk(p.changes, false)
+  },
+  { immediate: true },
+)
 
 function bulkModules(changes: { id: string; enabled: boolean }[]) {
   const offCheckin = changes.some((c) => c.id === 'checkin' && !c.enabled) && checkinState.value?.enabled

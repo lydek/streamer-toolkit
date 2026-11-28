@@ -43,6 +43,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { keepFocus } from './page'
+import { signIn } from './scopes'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
 const props = defineProps<{
@@ -68,7 +69,8 @@ const saveClientId = () =>
     await api(client.PUT('/api/admin/twitch/client-id', { body: { client_id: clientIdInput.value } }))
     editingClientId.value = false
   })
-const login = () => act(() => api(client.POST('/api/admin/twitch/login')))
+// The permission list comes first; the sign-in grants what is ticked there.
+const login = () => act(() => signIn())
 const logout = () => act(() => api(client.POST('/api/admin/twitch/logout')))
 function cancelEdit() {
   editingClientId.value = false

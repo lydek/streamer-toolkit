@@ -82,7 +82,11 @@
       "ok": "重新登入",
       "skipped": "{name}（需要 Twitch 權限，請單獨開啟）",
       "missing": "這一頁需要 Twitch 權限：{scopes}",
-      "grant": "重新登入並授權"
+      "grant": "重新登入並授權",
+      "pickTitle": "選擇 Twitch 權限",
+      "pickText": "勾選要用的功能，登入一次就全部授權。Twitch 的授權頁不能個別取消，所以在這裡勾選。",
+      "base": "聊天室、特效、兌換、打卡",
+      "signIn": "登入並授權"
     },
     "rules": "規則",
     "open": "頁面",

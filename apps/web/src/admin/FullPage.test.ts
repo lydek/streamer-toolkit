@@ -7,6 +7,7 @@ import { i18n } from '../i18n'
 import FullPage from './FullPage.vue'
 import { client } from './api'
 import { servicesDown, twitchOverview } from './home'
+import { picking } from './scopes'
 import { navOpened } from './page'
 import { testRouter } from './testRouter'
 
@@ -205,7 +206,10 @@ describe('Twitch scopes a page needs', () => {
     expect(banner.text()).toContain(t('features.scopes.missing', { scopes: 'channel:manage:broadcast' }))
     await banner.get('button').trigger('click')
     await flushPromises()
-    expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['user:read:chat', 'channel:manage:broadcast'] } })
+    expect(picking.value?.pre).toEqual(['channel:manage:broadcast'])
+    picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: [] })
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['channel:manage:broadcast'] } })
     expect(router.currentRoute.value.fullPath).toBe('/settings/connections#twitch')
   })
 
