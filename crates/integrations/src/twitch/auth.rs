@@ -253,6 +253,22 @@ impl TwitchAuth {
         }
     }
 
+    /// Whether Twitch knows `client_id`: a device-code request is the cheapest call it refuses for an unknown client
+    /// (400); the code is thrown away and this sign-in is left as it is. Not reaching Twitch is an error, not a no.
+    pub async fn client_id_known(&self, client_id: &str) -> Result<bool, AuthError> {
+        let (status, _) = self
+            .form(
+                "device",
+                &[("client_id", client_id), ("scopes", "user:read:chat")],
+            )
+            .await?;
+        match status {
+            200..=299 => Ok(true),
+            400 => Ok(false),
+            _ => Err(AuthError::InvalidResponse),
+        }
+    }
+
     /// Starts the Device Code Flow and polls in the background until the user approves or the code expires.
     pub async fn start_login(&self, scopes: &[&str]) -> Result<DeviceLogin, AuthError> {
         if self.0.client_id.is_empty() {

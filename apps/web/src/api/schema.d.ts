@@ -13597,6 +13597,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description `admin.invalid_client_id`, or `twitch.unknown_client_id` when Twitch does not know it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13606,6 +13607,15 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Twitch could not be reached to check it */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

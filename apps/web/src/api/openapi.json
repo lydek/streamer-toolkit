@@ -9130,6 +9130,7 @@
         "responses": {
           "204": {},
           "400": {
+            "description": "`admin.invalid_client_id`, or `twitch.unknown_client_id` when Twitch does not know it",
             "content": {
               "application/json": {
                 "schema": {
@@ -9139,6 +9140,16 @@
             }
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Twitch could not be reached to check it",
             "content": {
               "application/json": {
                 "schema": {

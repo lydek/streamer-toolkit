@@ -181,6 +181,7 @@
     "twitch": {
       "scope_required": "目前的 Twitch 登入沒有這個功能需要的權限，請重新登入並授權。",
       "client_id_required": "請先設定 Client ID。",
+      "unknown_client_id": "Twitch 找不到這個 Client ID。回到 app 的「Manage」頁重新複製，前後不要多空白，並確認 Client Type 選的是 Public。",
       "sign_in_required": "請重新登入 Twitch。",
       "sign_in_expired": "驗證碼已過期，請重新登入。",
       "sign_in_refused": "Twitch 拒絕了登入，請確認 Client ID 與 app 類別（Public）。",
