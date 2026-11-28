@@ -7,7 +7,7 @@
         <template #hint>{{ t('captions.onHint') }}</template>
       </FormRow>
       <FormRow :label="t('captions.mic')" input-id="cap-mic">
-        <Select input-id="cap-mic" :options="[]" :placeholder="t('captions.noMic')" disabled />
+        <Select input-id="cap-mic" :model-value="preview?.mic" :options="preview ? [preview.mic] : []" :placeholder="t('captions.noMic')" disabled />
       </FormRow>
       <FormRow :label="t('captions.language')" input-id="cap-language">
         <Select v-model="language" input-id="cap-language" :options="LANGUAGES" />
@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -32,6 +32,9 @@ const LANGUAGES = ['中文（台灣）', 'English', '日本語']
 
 const { t } = useI18n()
 const language = ref(LANGUAGES[0])
+const preview = shallowRef<typeof import('./preview/chat')>()
+// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
+if (import.meta.env.DEV) void import('./preview/chat').then((m) => (preview.value = m))
 </script>
 
 <style scoped>
