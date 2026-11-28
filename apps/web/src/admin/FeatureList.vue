@@ -431,6 +431,43 @@ const tintOf = (f: Feature) =>
   gap: 0.25rem;
 }
 
+/* A narrow settings panel: the switch (or 一定開著) stays on the name's line at the right; tags and links go under
+   the name. */
+@container panel (max-width: 36rem) {
+  .feat {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .feat > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .feat > .feat-icon {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .feat > .fixed,
+  .feat > .p-toggleswitch {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .feat > .feat-settings {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .tags:empty {
+    display: none;
+  }
+}
+
 .tag {
   padding: 0 0.5rem;
   border-radius: 999px;
