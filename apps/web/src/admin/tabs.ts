@@ -266,3 +266,14 @@ export function fittingTabs(widths: number[], gap: number, available: number, mo
   while (n > 0 && total(n) + gap + moreWidth > available) n--
   return n
 }
+
+/** Scrolls a sideways tab row (never the page) so its current tab shows, clear of the row's 2rem edge fade. */
+export function revealCurrentTab(row: HTMLElement | null | undefined) {
+  const tab = row?.querySelector<HTMLElement>('[aria-current]')
+  if (!row || !tab) return
+  const fade = 32
+  const r = row.getBoundingClientRect()
+  const c = tab.getBoundingClientRect()
+  if (c.left < r.left) row.scrollLeft -= r.left - c.left
+  else if (c.right > r.right - fade) row.scrollLeft += Math.min(c.right - (r.right - fade), c.left - r.left)
+}
