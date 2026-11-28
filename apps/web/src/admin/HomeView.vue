@@ -697,6 +697,18 @@ onBeforeUnmount(() => {
   gap: 0.375rem;
 }
 
+/* A short window: a slimmer stage row, so the tiles start higher. */
+@media (min-width: 601px) and (min-height: 560px) and (max-height: 800px) {
+  .top {
+    padding-block: 0.25rem 0.5rem;
+  }
+
+  .top :deep(.p-button),
+  .stage-switch :deep(.p-togglebutton) {
+    padding-block: 0.3125rem;
+  }
+}
+
 .stage-switch :deep(.stage-live) {
   color: var(--p-red-400);
   font-size: 0.5rem;

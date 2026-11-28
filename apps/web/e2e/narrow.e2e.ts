@@ -62,6 +62,7 @@ test.describe('on a phone', () => {
 
 for (const [width, height, lines] of [
   [1440, 900, 1],
+  [1366, 768, 1],
   [1280, 720, 1],
   [1024, 768, 2],
   [800, 800, 2],
@@ -111,4 +112,20 @@ test('the update banner keeps its icon, text and buttons in one row when wide an
   expect(Math.max(...wide) - Math.min(...wide)).toBeLessThan(12)
   await page.setViewportSize({ width: 320, height: 800 })
   expect(await scrollsSideways(page)).toBe(false)
+})
+
+test('on a short window the update notice is one line, so the tiles start higher; taller windows keep two', async ({ page }) => {
+  await mockAdmin(page, { update: { current: '0.1.0', available: '0.2.0', check: true, can_check: true } })
+  await page.goto('/admin/')
+  const heading = page.getByRole('heading', { name: zh.update.available.replace('{version}', '0.2.0') })
+  const version = page.getByText(zh.update.current.replace('{version}', '0.1.0'))
+  const offset = async () => {
+    const [h, v] = await Promise.all([heading.boundingBox(), version.boundingBox()])
+    return v!.y - h!.y
+  }
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await expect(heading).toBeVisible()
+  expect(await offset()).toBeLessThan(12)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await offset()).toBeGreaterThan(12)
 })

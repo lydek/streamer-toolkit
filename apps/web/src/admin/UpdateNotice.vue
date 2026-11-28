@@ -108,4 +108,24 @@ onBeforeUnmount(() => window.clearInterval(timer))
   gap: 0.5rem;
   margin-left: auto;
 }
+
+/* A short window (1366×768, 1280×720 at 150%): one line, so the tiles start higher. */
+@media (max-height: 800px) {
+  .update {
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.625rem;
+    padding: 0.375rem 0.75rem;
+  }
+
+  .text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+  }
+
+  .actions :deep(.p-button) {
+    padding-block: 0.3125rem;
+  }
+}
 </style>
