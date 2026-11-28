@@ -9876,9 +9876,16 @@
             "required": [
               "user_code",
               "verification_uri",
+              "expires_at_ms",
               "state"
             ],
             "properties": {
+              "expires_at_ms": {
+                "type": "integer",
+                "format": "int64",
+                "description": "When the code stops working (Unix time, ms), for the countdown beside it.",
+                "minimum": 0
+              },
               "state": {
                 "type": "string",
                 "enum": [

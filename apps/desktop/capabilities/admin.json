@@ -6,6 +6,7 @@
   "permissions": [
     "allow-get-admin-token",
     "allow-open-twitch-activate",
+    "allow-open-twitch-page",
     "allow-open-twitch-chat",
     "allow-open-logs-folder",
     "allow-close-hint",

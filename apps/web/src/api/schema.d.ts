@@ -2993,6 +2993,11 @@ export interface components {
             /** @enum {string} */
             state: "signed_out";
         } | {
+            /**
+             * Format: int64
+             * @description When the code stops working (Unix time, ms), for the countdown beside it.
+             */
+            expires_at_ms: number;
             /** @enum {string} */
             state: "pending";
             user_code: string;

@@ -79,7 +79,7 @@ describe('twitchLight', () => {
     expect(twitchLight(overview({ state: 'signed_in', user_id: '1', login: 'me' }), true).state).toBe('error')
     expect(twitchLight(overview({ state: 'signed_out' }, ''), false).key).toBe('home.status.twitch.setup')
     expect(twitchLight(overview({ state: 'signed_in', user_id: '1', login: 'me' }), false).state).toBe('connected')
-    expect(twitchLight(overview({ state: 'pending', user_code: 'X', verification_uri: 'u' }), false).state).toBe(
+    expect(twitchLight(overview({ state: 'pending', user_code: 'X', verification_uri: 'u', expires_at_ms: 0 }), false).state).toBe(
       'reconnecting',
     )
     expect(twitchLight(overview({ state: 'failed', code: 'twitch.unreachable' }), false).state).toBe('error')
@@ -93,7 +93,7 @@ describe('twitchLight', () => {
   it('has a translation for every key', () => {
     const states: Schemas['AuthStatus'][] = [
       { state: 'signed_in', user_id: '1', login: 'me' },
-      { state: 'pending', user_code: 'X', verification_uri: 'u' },
+      { state: 'pending', user_code: 'X', verification_uri: 'u', expires_at_ms: 0 },
       { state: 'failed', code: 'x' },
       { state: 'failed', code: 'twitch.scopes_missing' },
       { state: 'signed_out' },

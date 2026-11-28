@@ -22,6 +22,7 @@
     <div v-else-if="overview.status.state === 'pending'" class="stack">
       <p>{{ t('twitch.enterCode') }}</p>
       <p class="user-code" aria-live="polite">{{ overview.status.user_code }}</p>
+      <p class="muted">{{ codeLeft(overview.status.expires_at_ms) }}</p>
       <Button ref="primary" :label="t('twitch.openActivate')" icon="pi pi-external-link" @click="openActivate" />
     </div>
 
@@ -38,7 +39,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import { ref } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -76,6 +77,25 @@ function cancelEdit() {
   editingClientId.value = false
   void refocus()
 }
+// The code's countdown, read off a clock that ticks each second only while a code shows.
+const now = ref(Date.now())
+let clock = 0
+watch(
+  () => props.overview?.status.state === 'pending',
+  (pending) => {
+    window.clearInterval(clock)
+    if (!pending) return
+    now.value = Date.now()
+    clock = window.setInterval(() => (now.value = Date.now()), 1000)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => window.clearInterval(clock))
+function codeLeft(expiresAt: number) {
+  const s = Math.max(0, Math.ceil((expiresAt - now.value) / 1000))
+  return s ? t('twitch.expiresIn', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }) : t('twitch.expired')
+}
+
 // Opens Twitch with this sign-in's code filled in; the command rejects with an error code, reported like an API error.
 const openActivate = () =>
   props.run(() =>

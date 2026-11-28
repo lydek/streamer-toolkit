@@ -37,6 +37,12 @@ const PORT_PAGE: &str = "port";
 /// Sent to the admin window: `true` shows the close hint, `false` closes it.
 const CLOSE_HINT_EVENT: &str = "close-hint";
 const TWITCH_ACTIVATE_URL: &str = "https://www.twitch.tv/activate";
+/// The pages the first-run setup sends a new streamer to: two-factor settings (Twitch requires it to register an app)
+/// and the Developer Console's app list.
+const TWITCH_PAGES: &[(&str, &str)] = &[
+    ("security", "https://www.twitch.tv/settings/security"),
+    ("console", "https://dev.twitch.tv/console/apps"),
+];
 /// The new-version notice's download page; never a URL from the release API's response.
 const RELEASES_URL: &str = "https://github.com/lydek/streamer-toolkit/releases/latest";
 const WEBVIEW2_DOWNLOAD_URL: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
@@ -201,6 +207,7 @@ fn main() {
             retry_with_port,
             get_admin_token,
             open_twitch_activate,
+            open_twitch_page,
             open_download_page,
             open_twitch_chat,
             open_logs_folder,
@@ -472,6 +479,19 @@ fn open_download_page(app: AppHandle) -> Result<(), &'static str> {
         .map_err(|_| "admin.open_failed")
 }
 
+/// Opens one of the fixed Twitch pages the first-run setup links to; takes only its name, never a URL.
+#[tauri::command]
+fn open_twitch_page(app: AppHandle, page: String) -> Result<(), &'static str> {
+    let url = TWITCH_PAGES
+        .iter()
+        .find(|(name, _)| *name == page)
+        .map(|(_, url)| *url)
+        .ok_or("admin.invalid_page")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| "admin.open_failed")
+}
+
 /// Twitch's pop-out chat of `login`; `None` unless `login` is a Twitch login (letters, digits, `_`, up to 25), so
 /// the URL never leaves this fixed form.
 fn twitch_chat_url(login: &str) -> Option<String> {
@@ -645,6 +665,7 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .window(ADMIN)
                 .permission("allow-get-admin-token")
                 .permission("allow-open-twitch-activate")
+                .permission("allow-open-twitch-page")
                 .permission("allow-open-download-page")
                 .permission("allow-open-twitch-chat")
                 .permission("allow-open-logs-folder")
