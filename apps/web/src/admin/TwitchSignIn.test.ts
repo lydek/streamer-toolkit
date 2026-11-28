@@ -9,6 +9,8 @@ import TwitchSignIn from './TwitchSignIn.vue'
 import { invoke } from '@tauri-apps/api/core'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
+const toastAdd = vi.hoisted(() => vi.fn())
+vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { PUT: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
@@ -120,5 +122,24 @@ describe('TwitchSignIn focus', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(document.activeElement?.textContent).toBe(t('twitch.login'))
+  })
+})
+
+describe('TwitchSignIn code and place', () => {
+  it('copies the sign-in code, and says so', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const wrapper = mountSignIn(pending, pending)
+    await press(wrapper, t('twitch.copyCode'))
+    expect(writeText).toHaveBeenCalledWith('ABCD')
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('twitch.codeCopied') }))
+    vi.unstubAllGlobals()
+  })
+
+  it('leaves out 變更 Client ID in first-run setup, which has a step for it', async () => {
+    const label = (w: ReturnType<typeof mount>) => w.findAll('button').some((b) => b.text() === t('twitch.changeClientId'))
+    expect(label(mountSignIn(signedOut, signedOut))).toBe(true)
+    const setup = mount(TwitchSignIn, { props: { overview: signedOut, busy: false, run: async () => {}, place: 'setup' }, global: { plugins: [i18n, PrimeVue] } })
+    expect(label(setup)).toBe(false)
   })
 })

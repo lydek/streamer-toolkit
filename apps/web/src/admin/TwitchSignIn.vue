@@ -1,5 +1,5 @@
 <template>
-  <!-- Twitch Client ID and sign-in, in the connections drawer and in Settings → Twitch. -->
+  <!-- Twitch Client ID and sign-in, in the connections drawer, in Settings → Twitch and in first-run setup (`place`). -->
   <p v-if="!overview">{{ t('app.loading') }}</p>
 
   <form v-else-if="!overview.client_id || editingClientId" @submit.prevent="saveClientId">
@@ -23,7 +23,11 @@
       <p>{{ t('twitch.enterCode') }}</p>
       <p class="user-code" aria-live="polite">{{ overview.status.user_code }}</p>
       <p class="muted">{{ codeLeft(overview.status.expires_at_ms) }}</p>
-      <Button ref="primary" :label="t('twitch.openActivate')" icon="pi pi-external-link" @click="openActivate" />
+      <div class="row">
+        <Button ref="primary" :label="t('twitch.openActivate')" icon="pi pi-external-link" @click="openActivate" />
+        <!-- The default browser may not be the one signed in to the stream's account: the code can be pasted there. -->
+        <Button :label="t('twitch.copyCode')" icon="pi pi-copy" severity="secondary" @click="copyCode(overview.status.user_code)" />
+      </div>
     </div>
 
     <div v-else class="stack">
@@ -31,7 +35,8 @@
       <Button ref="primary" :label="t('twitch.login')" icon="pi pi-sign-in" :disabled="busy" @click="login" />
     </div>
 
-    <Button :label="t('twitch.changeClientId')" text @click="startEditClientId" />
+    <!-- Setup changes the Client ID on its own step (上一步). -->
+    <Button v-if="place !== 'setup'" :label="t('twitch.changeClientId')" text @click="startEditClientId" />
   </template>
 </template>
 
@@ -40,20 +45,28 @@ import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { useToast } from 'primevue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { errorToast, successToast } from './home'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
-const props = defineProps<{
-  overview?: Schemas['Overview']
-  busy: boolean
-  run: (action: () => Promise<unknown>) => Promise<void>
-}>()
+const props = withDefaults(
+  defineProps<{
+    overview?: Schemas['Overview']
+    busy: boolean
+    run: (action: () => Promise<unknown>) => Promise<void>
+    /** Where it sits: first-run setup has the Client ID on a step of its own. */
+    place?: 'drawer' | 'settings' | 'setup'
+  }>(),
+  { place: 'drawer' },
+)
 
 const { t } = useI18n()
+const toast = useToast()
 const clientIdInput = ref('')
 const editingClientId = ref(false)
 /** The main control of whichever state shows; it takes focus when the one used went away. */
@@ -106,6 +119,15 @@ const openActivate = () =>
     ),
   )
 
+async function copyCode(code: string) {
+  try {
+    await navigator.clipboard.writeText(code)
+    toast.add(successToast(t('twitch.codeCopied')))
+  } catch {
+    toast.add(errorToast(t('chat.copyFailed')))
+  }
+}
+
 function startEditClientId() {
   clientIdInput.value = props.overview?.client_id ?? ''
   editingClientId.value = true
@@ -116,6 +138,12 @@ function startEditClientId() {
 <style scoped>
 .muted {
   color: var(--p-text-muted-color);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .user-code {
