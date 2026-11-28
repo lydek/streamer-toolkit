@@ -12,14 +12,35 @@
       <section class="panel" :aria-labelledby="`setup-${STEPS[step]}`">
         <h2 :id="`setup-${STEPS[step]}`" ref="heading" tabindex="-1">{{ t(`setup.heading.${STEPS[step]}`) }}</h2>
 
+        <!-- Every field of Twitch's register form, two-factor first (Twitch refuses to register an app without it). -->
         <template v-if="STEPS[step] === 'register'">
+          <p class="muted">{{ t('setup.register.intro') }}</p>
           <ol class="guide">
-            <li v-for="n in 3" :key="n">{{ t(`setup.register.${n}`) }}</li>
+            <li>
+              {{ t('setup.register.twoFactor') }}
+              <div><Button :label="t('setup.register.openSecurity')" icon="pi pi-external-link" text size="small" @click="openPage('security')" /></div>
+            </li>
+            <li>
+              {{ t('setup.register.console') }}
+              <div>
+                <Button :label="t('setup.register.openConsole')" icon="pi pi-external-link" severity="secondary" size="small" @click="openPage('console')" />
+              </div>
+              <p class="copy">
+                <code>{{ COPY.console }}</code>
+                <Button icon="pi pi-copy" text :aria-label="t('setup.copy.console')" @click="copy(COPY.console)" />
+              </p>
+            </li>
+            <li>{{ t('setup.register.name') }}</li>
+            <li>
+              {{ t('setup.register.redirect') }}
+              <p class="copy">
+                <code>{{ COPY.redirect }}</code>
+                <Button icon="pi pi-copy" text :aria-label="t('setup.copy.redirect')" @click="copy(COPY.redirect)" />
+              </p>
+            </li>
+            <li>{{ t('setup.register.type') }}</li>
+            <li>{{ t('setup.register.manage') }}</li>
           </ol>
-          <p v-for="c in COPY" :key="c.id" class="copy">
-            <code>{{ c.text }}</code>
-            <Button icon="pi pi-copy" text :aria-label="t(`setup.copy.${c.id}`)" @click="copy(c.text)" />
-          </p>
         </template>
 
         <!-- One TwitchSignIn shows the Client ID form until one is saved, then the sign-in: each step shows its half. -->
@@ -62,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
@@ -78,10 +100,7 @@ import TwitchSignIn from './TwitchSignIn.vue'
 
 const STEPS = ['register', 'clientId', 'signIn', 'obs', 'overlays'] as const
 // The Redirect URL the Twitch app form asks for, and where to register it (docs/decisions.md Twitch app).
-const COPY = [
-  { id: 'redirect', text: 'http://localhost' },
-  { id: 'console', text: 'https://dev.twitch.tv/console/apps' },
-]
+const COPY = { redirect: 'http://localhost', console: 'https://dev.twitch.tv/console/apps' }
 const OVERLAY_IDS = ['chat', 'alerts', 'checkin', 'sound']
 
 const { t } = useI18n()
@@ -104,6 +123,10 @@ async function copy(text: string) {
     toast.add(errorToast(t('chat.copyFailed')))
   }
 }
+
+// Twitch's two-factor settings or Developer Console, opened by the desktop app (it takes the page's name, not a URL).
+const openPage = (page: 'security' | 'console') =>
+  invoke('open_twitch_page', { page }).catch((code) => report(new ApiError(String(code))))
 
 async function refreshTwitch() {
   overview.value = await api(client.GET('/api/admin/twitch'))
@@ -178,6 +201,13 @@ onMounted(async () => {
   await refreshTwitch().catch(report)
   const saved = await api(client.GET('/api/admin/obs')).catch(() => undefined)
   if (saved) Object.assign(obs, { host: saved.host, port: String(saved.port) })
+  // Left halfway: it starts at the first step not done yet, read from how things are (nothing is saved for it). Not
+  // when the streamer already moved on while this was read.
+  const o = overview.value
+  if (step.value !== 0) return
+  step.value = STEPS.indexOf(
+    !o?.client_id ? 'register' : o.status.state !== 'signed_in' ? 'signIn' : saved?.status.state !== 'connected' ? 'obs' : 'overlays',
+  )
 })
 onBeforeUnmount(() => window.clearInterval(timer))
 </script>

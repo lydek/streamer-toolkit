@@ -74,6 +74,28 @@ describe('首次設定', () => {
     expect(await needsSetup()).toBe(false)
   })
 
+  it('stays on the step the streamer moved to while the first read was still out', async () => {
+    let answer!: () => void
+    const slow = new Promise<void>((r) => (answer = r))
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      path === '/api/admin/twitch'
+        ? slow.then(() => ok({ client_id: '', irc_connected: false, status: { state: 'signed_out' } }))
+        : path === '/api/admin/obs'
+          ? ok({ host: '127.0.0.1', port: 4455, status: { state: 'reconnecting', reason: null } })
+          : ok()) as never)
+    const router = testRouter([{ path: '/setup', component: SetupPage }])
+    await router.push('/setup')
+    const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    await flushPromises()
+    await button(w, t('setup.next')).trigger('click')
+    await flushPromises()
+    expect(w.get('h2').text()).toBe(t('setup.heading.clientId'))
+    // The read says to start at registering the app, but the streamer has already moved past it.
+    answer()
+    await flushPromises()
+    expect(w.get('h2').text()).toBe(t('setup.heading.clientId'))
+  })
+
   it('keeps the OBS step on a port out of range', async () => {
     const { w } = await open()
     for (let i = 0; i < 3; i++) await button(w, t('setup.next')).trigger('click')

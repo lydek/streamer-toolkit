@@ -51,6 +51,8 @@
     "cancel": "取消",
     "signedIn": "已登入：",
     "logout": "登出",
+    "expiresIn": "代碼 {time} 後過期",
+    "expired": "代碼過期了，請重新登入。",
     "enterCode": "按「開啟 Twitch 驗證頁」，代碼會自動帶入，再按「授權」就好。瀏覽器要登入你開台的 Twitch 帳號；沒有帶入時，輸入下面的代碼：",
     "openActivate": "開啟 Twitch 驗證頁",
     "login": "登入 Twitch",

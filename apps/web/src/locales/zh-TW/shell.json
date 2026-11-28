@@ -548,9 +548,15 @@
       "overlays": "加到 OBS"
     },
     "register": {
-      "1": "開啟 Twitch Developer Console（下面的網址），按「Register Your Application」。",
-      "2": "類別選「Public」，OAuth Redirect URL 填 http://localhost。",
-      "3": "建立後複製 Client ID，下一步貼上。"
+      "intro": "只要做一次。Twitch 要知道是哪個程式在連線，所以每個人註冊一個自己的 app，不用寫程式。",
+      "twoFactor": "Twitch 帳號要先開啟雙重驗證，才能註冊 app。已經開了就跳過。",
+      "openSecurity": "開啟安全性設定",
+      "console": "開啟 Developer Console，按「Register Your Application」。",
+      "openConsole": "開啟 Developer Console",
+      "name": "Name 要是 Twitch 上沒人用過的名字，例如加上你的頻道名稱：「頻道名稱-toolkit」。",
+      "redirect": "OAuth Redirect URLs 貼上這個網址，再按旁邊的「Add」：",
+      "type": "Category 選「Other」，Client Type 選「Public」，再按「Create」。",
+      "manage": "回到清單，在你的 app 按「Manage」，複製最上方的 Client ID，下一步貼上。"
     },
     "copy": {
       "redirect": "複製 Redirect URL",

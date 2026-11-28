@@ -259,7 +259,7 @@ describe('SettingsView', () => {
       // The permission list opens with the scope ticked; confirming it signs in for what was ticked.
       await vi.waitFor(() => expect(picking.value?.pre).toEqual(['channel:manage:broadcast']))
       // The Host shows the code from now on.
-      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate' } }
+      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 } }
       picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: [] })
       await vi.waitFor(() =>
         expect(client.POST).toHaveBeenCalledWith('/api/admin/twitch/login', { body: { scopes: ['channel:manage:broadcast'] } }),
@@ -301,7 +301,7 @@ describe('SettingsView', () => {
       // The overview read before the new sign-in already has the scope: not its outcome.
       await poll()
       expect(client.PUT).not.toHaveBeenCalled()
-      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate' } }
+      GETS['/api/admin/twitch'] = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 } }
       await vi.waitFor(() => expect(pendingGrant.value?.seen).toBe(true), { timeout: 5000 })
       // Declined or expired: it ends without turning anything on.
       GETS['/api/admin/twitch'] = { client_id: 'cid', status: { state: 'signed_out' } }

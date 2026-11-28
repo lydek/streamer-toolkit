@@ -25,7 +25,7 @@ const pending: Schemas['Overview'] = {
   client_id: 'cid',
   eventsub_connected: false,
   irc_connected: false, scopes: [],
-  status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate' },
+  status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 },
 }
 
 /** Mounted like its parents do: `run` performs the action, then the overview changes to `after`. */
@@ -80,6 +80,34 @@ describe('TwitchSignIn focus', () => {
     const wrapper = mountSignIn(pending, pending)
     await press(wrapper, t('twitch.openActivate'))
     expect(invoke).toHaveBeenCalledWith('open_twitch_activate', { code: 'ABCD' })
+  })
+
+  it('keeps no clock running while no code shows', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      mountSignIn(signedIn, signedIn)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('counts the code down, and says when it has expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(1_000_000)
+    try {
+      const soon = { ...pending, status: { ...pending.status, expires_at_ms: 1_000_000 + 90_000 } } as Schemas['Overview']
+      const wrapper = mountSignIn(soon, soon)
+      expect(wrapper.text()).toContain(t('twitch.expiresIn', { time: '1:30' }))
+      vi.advanceTimersByTime(85_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain(t('twitch.expiresIn', { time: '0:05' }))
+      vi.advanceTimersByTime(5_000)
+      await flushPromises()
+      expect(wrapper.text()).toContain(t('twitch.expired'))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('after saving the Client ID, is on sign in', async () => {

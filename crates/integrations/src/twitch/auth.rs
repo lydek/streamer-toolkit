@@ -61,6 +61,8 @@ pub enum AuthStatus {
     Pending {
         user_code: String,
         verification_uri: String,
+        /// When the code stops working (Unix time, ms), for the countdown beside it.
+        expires_at_ms: u64,
     },
     SignedIn {
         user_id: String,
@@ -305,9 +307,13 @@ impl TwitchAuth {
                 // Superseded while Twitch answered: nothing shows this code or asks for its token.
                 return Err(AuthError::SignInExpired);
             }
+            let expires_at = std::time::SystemTime::now() + code_lifetime(device.expires_in);
             state.status_override = Some(AuthStatus::Pending {
                 user_code: device.user_code,
                 verification_uri: device.verification_uri,
+                expires_at_ms: expires_at
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis() as u64),
             });
         }
         let auth = self.clone();
