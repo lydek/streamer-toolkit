@@ -54,7 +54,8 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
         data_dir: dir.clone(),
         twitch_secrets: secrets.clone(),
         twitch: TwitchEndpoints {
-            oauth: "http://127.0.0.1:1".into(),
+            // Knows any Client ID, so the new one below is accepted.
+            oauth: fake_oauth(&[]).await.0,
             helix: "http://127.0.0.1:1".into(),
             eventsub: "ws://127.0.0.1:1".into(),
             irc: "ws://127.0.0.1:1".into(),
@@ -81,6 +82,55 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     assert!(secrets.0.lock().unwrap().is_none(), "a new ID signs out");
     assert_eq!(settings::load(&dir).twitch_client_id, "xyz");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_client_id_twitch_does_not_know_or_cannot_check_is_not_saved() {
+    use axum::{Json, routing::post};
+    let dir = std::env::temp_dir().join(format!("st-host-unknown-id-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    settings::update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
+    let code = |res: axum::response::Response| async {
+        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default()["code"].clone()
+    };
+    // Twitch answers an unknown client with 400.
+    let oauth = Router::new().route(
+        "/device",
+        post(|| async {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({"status":400,"message":"invalid client"})),
+            )
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut config = test_config();
+    config.data_dir = dir.clone();
+    config.twitch.oauth = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, oauth).await.unwrap() });
+    let res = router(config)
+        .unwrap()
+        .oneshot(put_client_id("mistyped"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(code(res).await, "twitch.unknown_client_id");
+    assert_eq!(settings::load(&dir).twitch_client_id, "abc");
+
+    // Twitch cannot be reached: said so, and not taken for an unknown ID.
+    let mut config = test_config();
+    config.data_dir = dir.clone();
+    config.twitch.oauth = "http://127.0.0.1:1".into();
+    let res = router(config)
+        .unwrap()
+        .oneshot(put_client_id("other"))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
+    assert_eq!(code(res).await, "twitch.unreachable");
+    assert_eq!(settings::load(&dir).twitch_client_id, "abc");
     let _ = std::fs::remove_dir_all(dir);
 }
 

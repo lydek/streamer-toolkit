@@ -51,8 +51,9 @@ fn valid_client_id(id: &str) -> bool {
     request_body = ClientIdBody,
     responses(
         (status = 204),
-        (status = 400, body = ErrorBody),
+        (status = 400, description = "`admin.invalid_client_id`, or `twitch.unknown_client_id` when Twitch does not know it", body = ErrorBody),
         (status = 500, body = ErrorBody),
+        (status = 502, description = "Twitch could not be reached to check it", body = ErrorBody),
     )
 )]
 pub(super) async fn set_client_id(
@@ -63,7 +64,17 @@ pub(super) async fn set_client_id(
     if !valid_client_id(&client_id) {
         return error(StatusCode::BAD_REQUEST, "admin.invalid_client_id");
     }
-    // Write lock first so two saves cannot interleave; an unchanged ID keeps the current sign-in.
+    if s.twitch.read().await.client_id() == client_id {
+        return StatusCode::NO_CONTENT.into_response();
+    }
+    // Asked before saving, so a mistyped ID is turned down with a reason; no lock is held while Twitch answers.
+    let check = s.twitch.read().await.clone();
+    match check.client_id_known(&client_id).await {
+        Ok(true) => {}
+        Ok(false) => return error(StatusCode::BAD_REQUEST, "twitch.unknown_client_id"),
+        Err(e) => return auth_error(e),
+    }
+    // Write lock now so two saves cannot interleave; an unchanged ID keeps the current sign-in.
     let mut twitch = s.twitch.write().await;
     if twitch.client_id() == client_id {
         return StatusCode::NO_CONTENT.into_response();
