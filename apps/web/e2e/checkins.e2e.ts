@@ -299,3 +299,32 @@ test('home 待處理 says nothing about check-ins while the check-in module is o
   await expect(page.getByText(zh.home.pendingCheckin.replace('{n}', '1'))).toHaveCount(0)
   expect(reads).toEqual([])
 })
+
+test('the actions fit the card at 1280px with chat docked, and at 390px each viewer is a labelled card', async ({ page }) => {
+  await mockAdmin(page, { modules: [{ id: 'chat', enabled: true, closed: false }, ...modules] })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  await page.route('**/api/admin/checkin/viewers?*', (r) => r.fulfill({ json: { items: [viewer(1), viewer(2, { card_slots: 100, stamps: 13 })], total: 2 } }))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/admin/checkin')
+  const card = page.locator('.tbl-wrap.card')
+  await expect(card.locator('tbody tr')).toHaveCount(2)
+  const fits = () => card.evaluate((el) => el.scrollWidth <= el.clientWidth)
+  expect(await fits()).toBe(true)
+  await expect(card.getByRole('button', { name: fill(zh.checkin.deduct.for, { name: 'Viewer1' }) })).toBeInViewport()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => card.locator('thead').evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(1)
+  // The chat panel turns into its narrow form a frame or two after the resize, so wait for the card's settled width.
+  await expect.poll(() => card.evaluate((el) => el.clientWidth > 300 && el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect.poll(() => scrollsSideways(page)).toBe(false)
+  await expect(card.locator('tbody tr').first().locator('td[data-label]').first()).toHaveAttribute('data-label', zh.checkin.page.cols.total)
+  // A 100-slot card's bar stays inside its own cell, clear of the last check-in date.
+  const overlaps = await card.locator('tbody tr').nth(1).evaluate((tr) => {
+    const bar = tr.querySelector('.card-progress')!.getBoundingClientRect()
+    return [...tr.querySelectorAll('td')].filter((td) => !td.contains(tr.querySelector('.card-progress'))).some((td) => {
+      const r = td.getBoundingClientRect()
+      return r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top
+    })
+  })
+  expect(overlaps).toBe(false)
+})

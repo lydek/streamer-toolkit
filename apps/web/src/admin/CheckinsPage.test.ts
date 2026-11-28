@@ -60,6 +60,20 @@ describe('CheckinsPage', () => {
     expect(input.value).toBe('2026-11-29')
   })
 
+  it('keeps today open when the last check-in date is today, since an imported date never blocks the day', async () => {
+    vi.setSystemTime(new Date(2026, 10, 17, 12, 0, 0))
+    client.GET.mockResolvedValue(ok({ items: [{ ...viewer, last_check_in: '2026-11-17' }], total: 1 }))
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    const today = wrapper.findAll('button').find((b) => b.text() === t('checkin.page.registerToday'))!
+    expect(today.attributes('disabled')).toBeUndefined()
+    await today.trigger('click')
+    await flushPromises()
+    expect(client.POST.mock.calls[0][1].body).toEqual({ date: null })
+  })
+
   it('registers the day it is when clicked, even if the page opened before midnight', async () => {
     vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
@@ -86,7 +100,7 @@ describe('CheckinsPage', () => {
     await router.push('/checkins')
     const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
     await flushPromises()
-    await wrapper.findAll('button').find((b) => b.text() === t('checkin.push.show'))!.trigger('click')
+    await wrapper.get(`button[aria-label='${t('checkin.push.showFor', { name: 'Ann' })}']`).trigger('click')
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/checkin/viewers/{id}/card', { params: { path: { id: 'v1' } } })
     await wrapper.findAll('button').find((b) => b.text() === t('checkin.push.hide'))!.trigger('click')
@@ -118,7 +132,7 @@ describe('CheckinsPage', () => {
     expect(wrapper.text()).toContain(t('checkin.deduct.logLine', { name: 'Ann', n: 2 }))
 
     const open = async () => {
-      await wrapper.findAll('button').find((b) => b.text() === t('checkin.deduct.open'))!.trigger('click')
+      await wrapper.get(`button[aria-label='${t('checkin.deduct.for', { name: 'Ann' })}']`).trigger('click')
       await flushPromises()
     }
     // Esc cancels: nothing is sent, and the next opening starts empty.
