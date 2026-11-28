@@ -18,7 +18,7 @@
       </div>
     </header>
     <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" class="page-tabs" :aria-label="t(`nav.categories.${category!.id}`)">
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs" :aria-label="t(`nav.categories.${category!.id}`)">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -59,7 +59,7 @@ import { TILES, servicesDown, twitchOverview } from './home'
 import { missingScopes, requestScopes } from './scopes'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { navOpened } from './page'
-import { categoryOf, isGrey, tabPage } from './tabs'
+import { categoryOf, isGrey, revealCurrentTab, tabPage } from './tabs'
 
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
@@ -116,7 +116,12 @@ const setTopHeight = () => {
   document.documentElement.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
 }
 const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(setTopHeight)
+// A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
+// when one page component serves several tabs (/music, /music-playlists, /music-library) and is not mounted again.
+const pageTabsEl = ref<HTMLElement>()
+watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post' })
 onMounted(() => {
+  revealCurrentTab(pageTabsEl.value)
   setTopHeight()
   if (top.value) observer?.observe(top.value)
   addEventListener('resize', setTopHeight)

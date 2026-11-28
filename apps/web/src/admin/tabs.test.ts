@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FEATURES, shareModules } from './features'
 import { UNBUILT_TILES } from './home'
-import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, closedPageTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey } from './tabs'
+import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, closedPageTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
 import { DRAWN, router } from './router'
 
 // The alerts feature's pages: turning it off hides all of them.
@@ -172,5 +172,37 @@ describe('second-row icons', () => {
         expect(icon, `${g.id}: ${'id' in item ? item.id : item.path}`).toMatch(/^pi pi-/)
       }
     }
+  })
+})
+
+describe('revealCurrentTab', () => {
+  // A 300px row starting at x=0 whose current tab sits at [left, right] before scrolling.
+  const row = (left: number, right: number) => {
+    const el = document.createElement('nav')
+    const tab = document.createElement('a')
+    tab.setAttribute('aria-current', 'page')
+    el.append(tab)
+    el.getBoundingClientRect = () => ({ left: 0, right: 300 }) as DOMRect
+    tab.getBoundingClientRect = () => ({ left: left - el.scrollLeft, right: right - el.scrollLeft }) as DOMRect
+    return el
+  }
+
+  it('scrolls a tab past the right edge in, clear of the fade', () => {
+    const el = row(400, 480)
+    revealCurrentTab(el)
+    expect(el.scrollLeft).toBe(212)
+  })
+
+  it('never scrolls a wide tab past its own left edge', () => {
+    const el = row(100, 500)
+    revealCurrentTab(el)
+    expect(el.scrollLeft).toBe(100)
+  })
+
+  it('leaves a tab already in view, and a row with no current tab', () => {
+    const el = row(20, 120)
+    revealCurrentTab(el)
+    expect(el.scrollLeft).toBe(0)
+    expect(() => revealCurrentTab(document.createElement('nav'))).not.toThrow()
   })
 })

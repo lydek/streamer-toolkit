@@ -129,3 +129,42 @@ test('on a short window the update notice is one line, so the tiles start higher
   await page.setViewportSize({ width: 1440, height: 900 })
   expect(await offset()).toBeGreaterThan(12)
 })
+
+test('on a phone the current sub-tab and page tab scroll into their rows, and the page does not move', async ({ page }) => {
+  const modules = ['chat', 'scene', 'bgm', 'sound', 'screen-tools', 'warnings'].map((id) => ({ id, enabled: true, closed: false }))
+  await mockAdmin(page, { modules })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/overlay-look')
+  for (const row of [page.locator('.sub-tabs'), page.locator('.page-tabs')]) {
+    await expect(row.locator('[aria-current]')).toBeVisible()
+    const shows = () =>
+      row.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const c = el.querySelector('[aria-current]')!.getBoundingClientRect()
+        return { scrolled: el.scrollLeft > 0, inside: c.left >= r.left - 1 && c.right <= r.right + 1 }
+      })
+    await expect.poll(shows).toEqual({ scrolled: true, inside: true })
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('on a phone the page tab row follows a tab switch inside one page (music player, playlists, library)', async ({ page }) => {
+  await mockAdmin(page, { modules: ['chat', 'bgm'].map((id) => ({ id, enabled: true, closed: false })) })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/admin/music-library')
+  const row = page.locator('.page-tabs')
+  const player = row.getByRole('link', { name: zh.nav.pageTabs.musicPlayer })
+  const inside = () =>
+    row.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const c = el.querySelector('[aria-current]')!.getBoundingClientRect()
+      return c.left >= r.left - 1 && c.right <= r.right + 1
+    })
+  // Scrolled to the far end, the first tab (播放) is out of view on the left.
+  await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }))
+  expect(await player.evaluate((a) => a.getBoundingClientRect().left < a.parentElement!.getBoundingClientRect().left)).toBe(true)
+  // The same page component stays mounted for the switch; a click without focus keeps the browser from scrolling.
+  await player.evaluate((a: HTMLElement) => a.click())
+  await expect(page).toHaveURL(/\/admin\/music$/)
+  await expect.poll(inside).toBe(true)
+})

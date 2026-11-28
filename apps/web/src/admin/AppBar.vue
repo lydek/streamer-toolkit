@@ -185,7 +185,7 @@ import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
 import SimulateDialog from './SimulateDialog.vue'
 import { navOpened } from './page'
-import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey } from './tabs'
+import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -420,6 +420,12 @@ function checkSubEnd() {
   subAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
 }
 watch(group, () => void nextTick(checkSubEnd), { flush: 'post' })
+// The current sub-tab may sit past the row's right edge on a narrow window: scroll the row (not the page) to it.
+const revealSubTab = () => {
+  revealCurrentTab(subTabsEl.value)
+  checkSubEnd()
+}
+watch(() => route.path, () => void nextTick(revealSubTab), { flush: 'post' })
 // A count appearing widens its tab, so the tabs that fit are measured again.
 watch([pinned, () => tabBar.position, pending.counts], () => void fit())
 
@@ -445,6 +451,7 @@ onMounted(() => {
     checkSubEnd()
   })
   if (tabsEl.value) tabsObserver.observe(tabsEl.value)
+  void nextTick(revealSubTab)
 })
 onBeforeUnmount(() => {
   window.clearInterval(clock)
