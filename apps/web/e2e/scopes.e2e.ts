@@ -76,3 +76,18 @@ test('the Twitch permissions card says what each feature has, and opens the list
   await card.getByRole('button', { name: zh.settings.permissions.choose }).click()
   await expect(page.getByRole('dialog', { name: zh.features.scopes.pickTitle })).toBeVisible()
 })
+
+test('the permission list fades at its bottom as soon as it opens, until scrolled to the end', async ({ page }) => {
+  await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], status: { state: 'signed_out' } } })
+  for (const [width, height] of [[1280, 720], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/admin/settings/connections')
+    await page.getByRole('button', { name: zh.twitch.login }).click()
+    const list = page.getByRole('dialog', { name: zh.features.scopes.pickTitle }).getByRole('list')
+    const mask = () => list.evaluate((el) => getComputedStyle(el).maskImage)
+    await expect.poll(mask, `${width}px`).toContain('gradient')
+    await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await expect.poll(mask, `${width}px`).toBe('none')
+    await page.keyboard.press('Escape')
+  }
+})
