@@ -49,3 +49,30 @@ test('cancelling the permission list signs nothing in', async ({ page }) => {
   await expect(list).toBeHidden()
   expect(sent).toBe(0)
 })
+
+test('the Twitch permissions card says what each feature has, and opens the list', async ({ page }) => {
+  await mockAdmin(page, {
+    overview: { client_id: 'cid', scopes: ['user:read:chat', 'user:write:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } },
+    modules: [
+      { id: 'chat', enabled: true, closed: false },
+      { id: 'bot', enabled: true, closed: false },
+      { id: 'polls', enabled: true, closed: false },
+      { id: 'stream-info', enabled: false, closed: false },
+    ],
+  })
+  await page.goto('/admin/settings/connections')
+  const card = page.getByRole('region', { name: zh.settings.permissions.heading })
+  await expect(card).toContainText(zh.settings.permissions.waiting.replace('{n}', '1'))
+  const state = (feature: string) => card.locator(`[data-feature="${feature}"] td`).last()
+  await expect(state('base')).toHaveText(zh.settings.permissions.states.granted)
+  await expect(card.locator('[data-feature="base"] td').nth(1)).toHaveText('user:read:chat')
+  await expect(state('bot')).toHaveText(zh.settings.permissions.states.granted)
+  await expect(state('polls')).toHaveText(zh.settings.permissions.states.waiting)
+  await expect(state('streamInfo')).toHaveText(zh.settings.permissions.states.off)
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await scrollsSideways(page), `${width}px`).toBe(false)
+  }
+  await card.getByRole('button', { name: zh.settings.permissions.choose }).click()
+  await expect(page.getByRole('dialog', { name: zh.features.scopes.pickTitle })).toBeVisible()
+})
