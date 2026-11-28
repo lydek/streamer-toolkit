@@ -45,9 +45,9 @@
             {{ v.user_name }} <span v-if="v.user_name.toLowerCase() !== v.user_login.toLowerCase()" class="login">{{ v.user_login }}</span>
           </span>
         </th>
-        <td class="num">{{ t('checkin.page.times', { n: v.total }) }}</td>
-        <td class="num">{{ v.available }}</td>
-        <td>
+        <td class="num" :data-label="t('checkin.page.cols.total')">{{ t('checkin.page.times', { n: v.total }) }}</td>
+        <td class="num" :data-label="t('checkin.page.cols.available')">{{ v.available }}</td>
+        <td class="stamps" :data-label="t('checkin.page.cols.card')">
           <!-- The card from the lifetime count (docs/modules/checkin.md): dots up to 20 slots, a bar above. -->
           <span class="card-progress">
             <span v-if="v.card_slots <= DOT_LIMIT" class="dots" :style="{ '--per-row': Math.min(v.card_slots, 10) }" aria-hidden="true">
@@ -57,8 +57,10 @@
             {{ v.stamps }}/{{ v.card_slots }}
           </span>
         </td>
-        <td>{{ v.last_check_in ?? t('checkin.page.never') }}</td>
+        <td :data-label="t('checkin.page.cols.last')">{{ v.last_check_in ?? t('checkin.page.never') }}</td>
         <td class="end">
+        <!-- Always open: the last check-in date may be an imported one, which never blocks the day (docs/modules/checkin.md);
+             the Host answers a repeat with 已經打過卡. -->
         <Button
           :label="date === today ? t('checkin.page.registerToday') : t('checkin.page.registerDay', { date })"
           size="small"
@@ -66,12 +68,20 @@
           :disabled="busy || !date"
           @click="register(v)"
         />
-        <Button :label="t('checkin.push.show')" size="small" text @click="pushCard(v)" />
         <Button
-          :label="t('checkin.deduct.open')"
+          icon="pi pi-desktop"
+          size="small"
+          text
+          :title="t('checkin.push.show')"
+          :aria-label="t('checkin.push.showFor', { name: v.user_name })"
+          @click="pushCard(v)"
+        />
+        <Button
+          icon="pi pi-minus-circle"
           size="small"
           text
           :disabled="!v.available"
+          :title="t('checkin.deduct.open')"
           :aria-label="t('checkin.deduct.for', { name: v.user_name })"
           @click="openDeduct(v)"
         />
@@ -446,6 +456,74 @@ useLiveEvents(2000, (msg) => {
 .login {
   font-weight: 400;
   color: var(--p-text-muted-color);
+}
+
+/* A narrow page: each viewer is a card, every value under its column's name, the actions on the last line. */
+@container view (max-width: 40rem) {
+  .card {
+    overflow-x: visible;
+  }
+
+  .viewers,
+  .viewers tbody,
+  .viewers th,
+  .viewers td {
+    display: block;
+  }
+
+  .viewers thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .viewers tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+
+  .viewers tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .viewers th,
+  .viewers td,
+  .viewers .num {
+    padding: 0;
+    border: 0;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .viewers .who {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+
+  /* A card of up to 100 slots draws a bar wider than one column. */
+  .viewers .stamps {
+    grid-column: 1 / -1;
+  }
+
+  .viewers td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+  }
+
+  .viewers .end {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
 }
 
 .deduct :deep(.p-inputnumber-input) {
