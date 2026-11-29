@@ -3,9 +3,13 @@
        Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
   <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted }]">
     <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
-    <img v-if="display.avatars && avatar" class="avatar" :src="avatar" alt="" />
+    <ViewerAvatar v-if="display.avatars" class="avatar" :name="p.userName" :url="avatar" :color="nameColor" />
+    <!-- Twitch's badge images; one that fails to load (no network) shows its name instead. -->
     <template v-if="display.badges">
-      <img v-for="b in badges" :key="`${b.setId}/${b.id}`" class="badge-img" :src="b.url" :alt="b.title" :title="b.title" />
+      <template v-for="b in badges" :key="`${b.setId}/${b.id}`">
+        <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
+        <img v-else class="badge-img" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
+      </template>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
@@ -18,16 +22,29 @@
       v-if="message.deleted"
       class="deleted"
       >{{ t('chat.deleted') }}</span
-    ><template v-else>{{ p.text }}</template>
+    ><template v-else
+      ><!-- Emotes as Twitch's images (the name on hover); one that fails to load shows its name. --><template
+        v-for="(part, i) in parts"
+        :key="i"
+        ><img
+          v-if="part.image && !brokenEmotes.has(part.image)"
+          class="emote"
+          :src="part.image"
+          :alt="part.text"
+          :title="part.text"
+          @error="brokenEmotes = new Set([...brokenEmotes, part.image])" /><template v-else>{{ part.text }}</template></template
+    ></template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { avatars, badgeImages, chatDisplay as display } from './chatDisplay'
 import type { LoggedChat } from './chatLog'
 import { clockText } from './chatLogView'
+import ViewerAvatar from './ViewerAvatar.vue'
+import { emoteUrl } from './viewerAvatar'
 
 const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string }>()
 const { t } = useI18n()
@@ -40,6 +57,14 @@ const badges = computed(() =>
     const image = badgeImages.value.get(`${b.setId}/${b.id}`)
     return image ? [image] : []
   }),
+)
+const brokenBadges = shallowRef(new Set<string>())
+const brokenEmotes = shallowRef(new Set<string>())
+// The text in parts, each emote with its image; a message without parts is its text.
+const parts = computed(() =>
+  p.value.fragments?.length
+    ? p.value.fragments.map((f) => ({ text: f.text, image: f.type === 'emote' ? emoteUrl(f.emoteId) : undefined }))
+    : [{ text: p.value.text, image: undefined }],
 )
 // The broadcaster's own lines are marked in words when no badge image says so.
 const ownBadge = computed(
@@ -82,10 +107,18 @@ time {
 }
 
 .avatar {
-  border-radius: 50%;
+  --avatar-size: 1.125em;
+}
+
+/* An emote is as tall as the text around it, so lines never jump as images load. */
+.emote {
+  height: 1.5em;
+  margin-block: -0.25em;
+  vertical-align: middle;
 }
 
 .style-comfortable .avatar {
+  --avatar-size: 1.5em;
   width: 1.5em;
   height: 1.5em;
   vertical-align: -0.4em;
