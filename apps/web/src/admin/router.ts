@@ -33,7 +33,7 @@ export const router = createRouter({
     { path: '/', component: HomeView },
     { path: '/setup', component: () => import('./SetupPage.vue') },
     { path: '/settings', redirect: '/settings/general' },
-    { path: '/settings/:section(general|connections|features|profiles|hotkeys|debug|backup|about)', component: () => import('./SettingsView.vue') },
+    { path: '/settings/:section(general|connections|console|features|profiles|hotkeys|debug|backup|about)', component: () => import('./SettingsView.vue') },
     { path: '/chat-log', component: () => import('./ChatLogPage.vue') },
     { path: '/chat', component: () => import('./ChatPage.vue') },
     { path: '/alerts', component: () => import('./AlertsPage.vue') },

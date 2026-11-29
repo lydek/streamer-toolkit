@@ -189,6 +189,8 @@ export interface LiveState {
   template?: Schemas['TemplateStatus']
   /** The clip player's latest state. */
   clip?: Schemas['ClipStatePayload']
+  /** The paired remote console devices. */
+  consoleDevices?: Schemas['Device'][]
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -211,6 +213,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       twitch: msg.payload['twitch.status']?.at(-1)?.payload,
       overlays: msg.payload['overlay.connections']?.at(-1)?.payload,
       template: msg.payload['template.status']?.at(-1)?.payload,
+      consoleDevices: msg.payload['console.devices']?.at(-1)?.payload.devices,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -233,6 +236,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'twitch.status') next.twitch = msg.payload
   if (msg.type === 'overlay.connections') next.overlays = msg.payload
   if (msg.type === 'template.status') next.template = msg.payload
+  if (msg.type === 'console.devices') next.consoleDevices = msg.payload.devices
   return next
 }
 
