@@ -259,3 +259,14 @@ test("troubleshooting says how a first-time chatter is told, only while signed i
   await page.getByRole('button', { name: zh.troubleshoot.check }).click()
   await expect(page.getByRole('term').filter({ hasText: zh.troubleshoot.firstChat })).toHaveCount(0)
 })
+
+test('troubleshooting is three cards: connections, performance, then the log', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/diagnostics/connections', (r) => r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, obs_connected: false } }))
+  await page.goto('/admin/settings/debug')
+  const cards = page.locator('.cards > .card')
+  await expect(cards).toHaveCount(3)
+  await expect(cards.locator('h3')).toHaveText([zh.troubleshoot.connections, zh.performance.heading, zh.troubleshoot.log])
+  const looks = await cards.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' && el.getBoundingClientRect().width > 300))
+  expect(looks).toEqual([true, true, true])
+})
