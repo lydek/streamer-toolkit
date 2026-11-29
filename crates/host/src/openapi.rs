@@ -136,6 +136,7 @@ use crate::{
         chat::ChatMessageEvent,
         alerts::AlertEvent,
         alerts::AlertReceivedEvent,
+        alerts::AlertOutcomeEvent,
         obs::ObsStatusEvent,
         obs::ObsStateEvent,
         queue::PresentationQueueEvent,

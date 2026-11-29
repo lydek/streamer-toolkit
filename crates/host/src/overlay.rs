@@ -127,9 +127,9 @@ fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
     }
 }
 
-/// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), the alert list with viewer names and
+/// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), what became of recent alerts and
 /// overlay connection counts. Overlays with a kind never list them; this keeps them from pages without one too.
-const ADMIN_ONLY: &[&str] = &["twitch.status", "alert.recent", "overlay.connections"];
+const ADMIN_ONLY: &[&str] = &["twitch.status", "alert.outcome", "overlay.connections"];
 
 impl From<Stage> for OverlayKind {
     fn from(stage: Stage) -> Self {
@@ -465,7 +465,7 @@ mod tests {
         for kind in kinds {
             for private in [
                 "twitch.status",
-                "alert.recent",
+                "alert.outcome",
                 "overlay.connections",
                 "chat.first",
                 "checkin.changed",
@@ -496,7 +496,7 @@ mod tests {
         }
         for dropped in [
             "twitch.status",
-            "alert.recent",
+            "alert.outcome",
             "overlay.connections",
             "chat.message",
             "chat.removed",

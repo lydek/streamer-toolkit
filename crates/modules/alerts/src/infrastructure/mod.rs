@@ -11,7 +11,7 @@ use toolkit_core::{
     bus::{Event, EventBus},
     events::{Alert, AlertKind, Source},
     modules::Modules,
-    presentation::{Presenter, Shown},
+    presentation::{Outcome, Presenter, Shown},
 };
 use utoipa::ToSchema;
 
@@ -20,6 +20,7 @@ use crate::application::{AlertsService, Timing};
 const ALERT: &str = "alert";
 const ALERT_VERSION: u32 = 1;
 const RECEIVED: &str = "alert.received";
+const OUTCOME: &str = "alert.outcome";
 
 impl AlertsService {
     /// Announces each alert on `bus` as `alert.received` when it arrives, and publishes it as `alert` as `presenter`
@@ -32,6 +33,7 @@ impl AlertsService {
         sounds: Arc<SoundService>,
     ) -> Self {
         let (announce_bus, announce_sounds) = (bus.clone(), sounds.clone());
+        let outcome_bus = bus.clone();
         Self::with_publisher(
             modules,
             timing,
@@ -66,7 +68,58 @@ impl AlertsService {
                 }
             },
         )
+        .reporting(move |id, play, outcome| {
+            let step = if outcome.is_some() {
+                "ended"
+            } else {
+                "waiting"
+            };
+            outcome_bus.publish(Event {
+                id: format!("{id}.{play}.{step}"),
+                event_type: OUTCOME,
+                version: ALERT_VERSION,
+                occurred_at: toolkit_core::time::millis(toolkit_core::time::Timestamp::now()),
+                source: Source::System,
+                payload: serde_json::to_value(AlertOutcomePayload {
+                    id: id.to_owned(),
+                    outcome,
+                })
+                .expect("alert outcome serializes"),
+            });
+        })
     }
+}
+
+/// What became of an alert in 最近事件.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct AlertOutcomePayload {
+    /// The alert's ID, as in `RecentAlertBody.id`.
+    pub id: String,
+    /// `null`: waiting to play again (it was replayed).
+    #[schema(required)]
+    pub outcome: Option<Outcome>,
+}
+
+/// An `alert.outcome` event exactly as `/ws/admin` sends it: an alert in 最近事件 played, was skipped or is waiting
+/// again after a replay. Admin only (overlay sockets never get it); not kept in snapshots, so the admin UI reads
+/// `GET /api/admin/alerts/recent` again after each snapshot.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertOutcomeEvent {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub event_type: AlertOutcomeType,
+    pub version: u32,
+    pub seq: u64,
+    pub occurred_at: String,
+    pub source: Source,
+    pub payload: AlertOutcomePayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub enum AlertOutcomeType {
+    #[serde(rename = "alert.outcome")]
+    AlertOutcome,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

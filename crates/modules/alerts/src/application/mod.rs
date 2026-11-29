@@ -49,6 +49,10 @@ impl Default for Timing {
 /// Tells the admin window an alert arrived; `infrastructure` publishes it on the bus.
 type Announce = Box<dyn Fn(&Alert, Source, Duration) + Send + Sync>;
 
+/// Tells the admin window what became of an alert in 最近事件 (`None`: waiting again, after a replay), with its play
+/// count; `infrastructure` publishes it on the bus.
+type Report = Arc<dyn Fn(&str, u32, Option<Outcome>) + Send + Sync>;
+
 /// Shows an alert on the overlays for the given time; `infrastructure` publishes it on the bus and says whether its
 /// sound file is missing.
 type Publish = Arc<dyn Fn(Alert, Source, Duration) -> Shown + Send + Sync>;
@@ -59,6 +63,7 @@ pub struct AlertsService {
     presenter: Arc<Presenter>,
     announce: Announce,
     publish: Publish,
+    report: Report,
     /// Newest first.
     recent: Arc<Mutex<VecDeque<RecentAlert>>>,
 }
@@ -79,8 +84,18 @@ impl AlertsService {
             presenter,
             announce: Box::new(announce),
             publish: Arc::new(publish),
+            report: Arc::new(|_, _, _| {}),
             recent: Arc::default(),
         }
+    }
+
+    /// Also tells the admin window each change of an outcome in 最近事件.
+    pub(crate) fn reporting(
+        mut self,
+        report: impl Fn(&str, u32, Option<Outcome>) + Send + Sync + 'static,
+    ) -> Self {
+        self.report = Arc::new(report);
+        self
     }
 
     /// Announces `alert` and queues it. A gifted sub is covered by its gift's alert, so one gift of N plays once.
@@ -131,16 +146,18 @@ impl AlertsService {
         let Some((alert, source, show, play)) = found else {
             return false;
         };
+        (self.report)(id, play, None);
         self.queue(alert, source, show, play);
         true
     }
 
     /// `play` is the alert's play count when queued: a play replaced by a later replay reports nothing.
     fn queue(&self, alert: Alert, source: Source, show: Duration, play: u32) {
-        let (modules, publish, recent) = (
+        let (modules, publish, recent, report) = (
             self.modules.clone(),
             self.publish.clone(),
             self.recent.clone(),
+            self.report.clone(),
         );
         let id = alert.id.clone();
         self.presenter.push(Item {
@@ -159,13 +176,16 @@ impl AlertsService {
                 publish(alert, source, show)
             }),
             done: Some(Box::new(move |outcome| {
-                if let Some(r) = recent
+                let kept = recent
                     .lock()
                     .unwrap()
                     .iter_mut()
                     .find(|r| r.alert.id == id && r.plays == play)
-                {
-                    r.outcome = Some(outcome);
+                    .map(|r| r.outcome = Some(outcome))
+                    .is_some();
+                // Said outside the lock; a play a replay replaced says nothing.
+                if kept {
+                    report(&id, play, Some(outcome));
                 }
             })),
         });
@@ -243,6 +263,8 @@ mod tests {
             Arc::new(Mutex::new(Vec::new())),
         );
         let (a, p) = (announced.clone(), published.clone());
+        let reported = Arc::new(Mutex::new(Vec::new()));
+        let r = reported.clone();
         let alerts = AlertsService::with_publisher(
             modules,
             Timing::default(),
@@ -252,7 +274,8 @@ mod tests {
                 p.lock().unwrap().push(alert.id);
                 Shown::Yes
             },
-        );
+        )
+        .reporting(move |id, play, outcome| r.lock().unwrap().push((id.to_owned(), play, outcome)));
         alerts.receive(alert("a1", Some("Fan"), AlertKind::Follow), Source::Twitch);
         alerts.receive(alert("a2", Some("Kai"), AlertKind::Follow), Source::Twitch);
         let outcomes = |alerts: &AlertsService| -> Vec<(String, Option<Outcome>)> {
@@ -289,6 +312,17 @@ mod tests {
             "a replay is not announced"
         );
         assert!(!alerts.replay("gone"));
+        // Each change of an outcome is told as it happens: a2 cleared while a1 still played, then a2 waiting again
+        // after the replay and ended again.
+        assert_eq!(
+            *reported.lock().unwrap(),
+            [
+                ("a2".to_owned(), 0, Some(Outcome::Cleared)),
+                ("a1".to_owned(), 0, Some(Outcome::Played)),
+                ("a2".to_owned(), 1, None),
+                ("a2".to_owned(), 1, Some(Outcome::Played)),
+            ]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -403,8 +437,9 @@ mod tests {
             event,
             "the schema type matches the bus"
         );
+        // Its outcome is told (`alert.outcome`), but no `alert` ever goes out.
         assert!(
-            tokio::time::timeout(Duration::from_millis(200), rx.recv())
+            tokio::time::timeout(Duration::from_millis(200), next(&mut rx))
                 .await
                 .is_err(),
             "and it never plays"
@@ -490,7 +525,7 @@ mod tests {
         assert_eq!(played[2].2["payload"]["durationMs"], 9000);
         assert_eq!(played[3].2["source"], "simulation");
         assert!(
-            tokio::time::timeout(Duration::from_secs(60), rx.recv())
+            tokio::time::timeout(Duration::from_secs(60), next(&mut rx))
                 .await
                 .is_err(),
             "nothing else plays"
