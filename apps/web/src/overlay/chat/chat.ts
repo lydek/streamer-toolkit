@@ -5,6 +5,7 @@ export type Incoming =
   | components['schemas']['Snapshot']
   | ChatEvent
   | components['schemas']['TwitchStatusEvent']
+  | components['schemas']['OverlayConnectionsEvent']
   | components['schemas']['AlertEvent']
   | components['schemas']['AlertReceivedEvent']
   | components['schemas']['AlertOutcomeEvent']

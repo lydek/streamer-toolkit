@@ -194,6 +194,21 @@ describe('applyLive', () => {
     expect(s.stream).toEqual({ state: 'live', startedAt: '2026-11-19T10:00:00.000Z', viewers: 42 })
   })
 
+  it('takes the Twitch status and the open overlays from the snapshot, then from newer events', () => {
+    const signedOut: Schemas['Overview'] = { client_id: 'cid', status: { state: 'signed_out' }, eventsub_connected: false, irc_connected: false, scopes: [] }
+    const signedIn: Schemas['Overview'] = { ...signedOut, status: { state: 'signed_in', user_id: '1', login: 'me' }, eventsub_connected: true }
+    const counts = (chat: number): Schemas['OverlayCounts'] => ({ chat, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 })
+    const envelope = { version: 1, occurredAt: '', source: 'system' as const }
+    let s = applyLive(start, snapshot(2, {
+      'twitch.status': [{ id: 'a', type: 'twitch.status', seq: 1, payload: signedOut, ...envelope }],
+      'overlay.connections': [{ id: 'b', type: 'overlay.connections', seq: 2, payload: counts(0), ...envelope }],
+    }))
+    expect([s.twitch, s.overlays]).toEqual([signedOut, counts(0)])
+    s = applyLive(s, { id: 'c', type: 'twitch.status', seq: 3, payload: signedIn, ...envelope })
+    s = applyLive(s, { id: 'd', type: 'overlay.connections', seq: 4, payload: counts(1), ...envelope })
+    expect([s.twitch, s.overlays]).toEqual([signedIn, counts(1)])
+  })
+
   it('keeps the latest alert until a new snapshot, which never holds alerts', () => {
     const alert = (seq: number): Schemas['AlertEvent'] => ({
       id: `a${seq}`,

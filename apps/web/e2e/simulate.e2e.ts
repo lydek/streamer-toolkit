@@ -1,7 +1,7 @@
 // 模擬事件 (SimulateDialog.vue) with the admin API mocked: each row sends its test event, a feature turned off cannot
 // send, a failure is reported, and Esc gives focus back to the top bar button.
 import { expect, test } from '@playwright/test'
-import { openAdmin, zh } from './fixtures'
+import { openAdmin, zh, overlayConnections, pushAdmin } from './fixtures'
 
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), text)
@@ -16,7 +16,7 @@ test('each row sends its test event, a feature turned off cannot, and Esc return
     sent.push({ path: new URL(r.request().url()).pathname, body: r.request().postDataJSON() })
     return r.fulfill({ status: 204 })
   })
-  await page.route('**/api/admin/overlays', (r) => r.fulfill({ json: { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }))
+  await pushAdmin(page, overlayConnections({ chat: 1, checkin: 1 }))
   await page.route('**/api/admin/sounds', (r) =>
     r.fulfill({ json: { sounds: [{ id: 's1', label: '叮咚' }, { id: 's2', label: '鈴聲' }], slots: {}, volume: 100 } }),
   )
@@ -78,7 +78,7 @@ test('連送 10 則 asks the Host for a burst of chat from several viewers', asy
     sent.push(r.request().postDataJSON())
     return r.fulfill({ status: 204 })
   })
-  await page.route('**/api/admin/overlays', (r) => r.fulfill({ json: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }))
+  await pushAdmin(page, overlayConnections({ chat: 1 }))
   await page.getByRole('banner').getByRole('button', { name: zh.simulate.dialog.title }).click()
   const dialog = page.getByRole('dialog', { name: zh.simulate.dialog.title })
   await dialog.locator('[data-row="chat"]').getByRole('button', { name: zh.simulate.dialog.sendBurst }).click()

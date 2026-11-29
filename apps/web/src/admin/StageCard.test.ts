@@ -111,15 +111,14 @@ describe('StageCard checks', () => {
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
       Promise.resolve({
         data:
-          path === '/api/admin/overlays'
-            ? { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 }
-            : path === '/api/admin/obs/sources'
+          path === '/api/admin/obs/sources'
               ? { connected: true, local: true, live_scene: 'Live', scenes: ['Live'], sources: [] }
               : null,
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = mount(Blocks, {
-      props: { live: { status: 'open', lastSeq: 1 }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      // The open overlays come with the live state.
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, PrimeVue] },
       attachTo: document.body,
     })
@@ -135,16 +134,13 @@ describe('StageCard checks', () => {
   })
 
   it('starts with every check, folds to none even with checks not ready, keeps the count, and unfolds again', async () => {
-    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    vi.spyOn(client, 'GET').mockImplementation((() =>
       Promise.resolve({
-        data:
-          path === '/api/admin/overlays'
-            ? { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 }
-            : null,
+        data: null,
         response: new Response(null, { status: 200 }),
       })) as never)
     const wrapper = mount(Blocks, {
-      props: { live: { status: 'open', lastSeq: 1 }, modules: [{ id: 'chat', enabled: true, closed: false }] },
+      props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
       global: { plugins: [testRouter(), i18n, PrimeVue] },
       attachTo: document.body,
     })

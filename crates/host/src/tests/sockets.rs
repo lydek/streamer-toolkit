@@ -221,6 +221,31 @@ async fn the_twitch_status_goes_to_the_admin_window_only() {
 }
 
 #[tokio::test]
+async fn overlay_connections_reach_the_admin_window_as_they_change() {
+    let port = serve().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    let first = snapshot(&mut admin).await;
+    assert_eq!(
+        latest(&mut admin, &first, "overlay.connections").await["payload"]["chat"],
+        0
+    );
+    let mut chat = connect(port, "/ws/overlay?kind=chat").await;
+    // Its own snapshot carries no counts: they are admin only.
+    let own = snapshot(&mut chat).await;
+    assert!(
+        own["payload"]["overlay.connections"]
+            .as_array()
+            .is_none_or(Vec::is_empty)
+    );
+    let opened = latest(&mut admin, &serde_json::Value::Null, "overlay.connections").await;
+    assert_eq!(opened["payload"]["chat"], 1);
+    drop(chat);
+    let closed = latest(&mut admin, &serde_json::Value::Null, "overlay.connections").await;
+    assert_eq!(closed["payload"]["chat"], 0);
+}
+
+#[tokio::test]
 async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer() {
     let port = serve().await;
     let mut admin = connect(port, "/ws/admin").await;

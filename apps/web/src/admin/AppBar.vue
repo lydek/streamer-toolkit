@@ -136,7 +136,7 @@
     </nav>
     </Teleport>
     <TabBarEditor ref="editor" :groups="groups.map((g) => g.id)" />
-    <SimulateDialog ref="simulate" :bgm="live.bgm" @closed="simulateButton?.$el.focus()" />
+    <SimulateDialog ref="simulate" :bgm="live.bgm" :overlays="live.overlays" @closed="simulateButton?.$el.focus()" />
     <!-- Second row: the group's categories, or its pages when it has none. With the tabs at the bottom it goes
          there too, right above them. -->
     <Teleport to="#bottom-tabs" defer :disabled="tabBar.position !== 'bottom'">

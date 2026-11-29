@@ -63,7 +63,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
@@ -71,12 +71,11 @@ import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, isOn, useModules } from './features'
 import { ALERT_AMOUNTS, BURST, simulateAlert, simulateChat, simulateCheckin, testMusic, testOverlay, testSound } from './simulate'
 
-// How often the dialog asks which overlays are open in OBS, while it is open.
-const OVERLAYS_MS = 3000
-
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */
   bgm?: Schemas['BgmPlayerEvent']
+  /** Open overlay sockets per kind, from the live connection; `undefined` until it has them. */
+  overlays?: Schemas['OverlayCounts']
 }>()
 const emit = defineEmits<{ closed: [] }>()
 const { t } = useI18n()
@@ -90,9 +89,10 @@ const soundId = ref<string>()
 // `undefined` until the card's slot count is read: 集滿 waits for it.
 const cardSlots = ref<number>()
 const music = shallowRef<Schemas['MusicLibrary']>()
-// Overlay connections from `GET /api/admin/overlays`; a kind is `undefined` while that could not be read.
-const connected = ref<Partial<Record<string, boolean>>>({})
-let timer: number | undefined
+// Whether each overlay is open in OBS; a kind is `undefined` until the live connection has the counts.
+const connected = computed<Partial<Record<string, boolean>>>(() =>
+  Object.fromEntries(Object.entries(props.overlays ?? {}).map(([kind, n]) => [kind, (n as number) > 0])),
+)
 
 type Row = {
   id: string
@@ -186,15 +186,6 @@ async function send(row: string, button: string, run: () => Promise<unknown>) {
   }
 }
 
-async function loadConnections() {
-  try {
-    const counts = await api(client.GET('/api/admin/overlays'))
-    connected.value = Object.fromEntries(Object.entries(counts).map(([kind, n]) => [kind, (n as number) > 0]))
-  } catch {
-    connected.value = {}
-  }
-}
-
 async function loadChoices() {
   try {
     const library: Schemas['SoundLibrary'] = await api(client.GET('/api/admin/sounds'))
@@ -218,22 +209,18 @@ async function loadChoices() {
   }
 }
 
-/** Opens the dialog with focus on 關閉, and keeps the connections current while it is open. */
+/** Opens the dialog with focus on 關閉. */
 async function open() {
   result.value = undefined
   dialog.value?.showModal()
   await nextTick()
   closeButton.value?.$el.focus()
   void loadChoices()
-  void loadConnections()
-  timer = window.setInterval(() => void loadConnections(), OVERLAYS_MS)
 }
 
 function onClose() {
-  window.clearInterval(timer)
   emit('closed')
 }
-onBeforeUnmount(() => window.clearInterval(timer))
 
 defineExpose({ open })
 </script>

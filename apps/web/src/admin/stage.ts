@@ -8,8 +8,6 @@ import { exportRecord } from './streamRecord'
 export const STAGES: Stage[] = ['before', 'live', 'after']
 // Follows, subs and the rest arrive between status events; read them again this often while live.
 const REFRESH_MS = 30_000
-// How often 開播前 asks which overlays are open in OBS.
-const OVERLAYS_MS = 3000
 
 /**
  * The stream stage on home, shared by its blocks (開播前檢查, 本場直播, 本場摘要): before, live or after, following
@@ -45,21 +43,15 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
     if (source.live().stream?.state === 'live') void load()
   }, REFRESH_MS)
 
-  // The app bar keeps the Twitch status current; OBS comes with the live events; overlays are asked for here.
-  const overlays = shallowRef<Schemas['OverlayCounts']>()
-  async function loadOverlays() {
-    if (shown.value !== 'before') return
-    overlays.value = await api(client.GET('/api/admin/overlays')).catch(() => undefined)
-  }
-  watch(shown, () => void loadOverlays(), { immediate: true })
-  const overlayTimer = window.setInterval(() => void loadOverlays(), OVERLAYS_MS)
+  // The app bar keeps the Twitch status current; OBS and the open overlays come with the live events.
   const services = useServices()
-  const checks = computed(() => preStreamChecks(twitchOverview.value, source.live(), source.modules(), overlays.value, services.unused))
+  const checks = computed(() =>
+    preStreamChecks(twitchOverview.value, source.live(), source.modules(), source.live().overlays, services.unused),
+  )
 
   onScopeDispose(() => {
     window.clearInterval(clock)
     window.clearInterval(refresh)
-    window.clearInterval(overlayTimer)
   })
 
   // 直播中 shows the live session; 下播後 the last ended one (a live session has no summary yet).
