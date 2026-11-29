@@ -328,3 +328,49 @@ test('the actions fit the card at 1280px with chat docked, and at 390px each vie
   })
   expect(overlaps).toBe(false)
 })
+
+test('on a phone the header keeps to one line: 隱藏畫面卡片 stays, the rest is in the ⋮ menu', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/checkin/viewers?*', (r) => r.fulfill({ json: { items: [viewer(1)], total: 1 } }))
+  await page.route('**/api/admin/checkin/deductions*', (r) => r.fulfill({ json: [] }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/checkin')
+  const header = page.locator('.page-header .page-end')
+  const hide = header.getByRole('button', { name: zh.checkin.push.hide })
+  // Opening the page focuses the first button shown, not one hidden away.
+  await expect(hide).toBeFocused()
+  await expect(header.getByRole('button', { name: zh.checkin.deduct.log })).toBeHidden()
+  await expect(header.getByRole('button', { name: zh.checkin.import.heading })).toBeHidden()
+  const tops = await header.evaluate((el) =>
+    [...el.querySelectorAll<HTMLElement>('button, a')].filter((b) => b.offsetParent).map((b) => Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2)),
+  )
+  expect(tops.length).toBeGreaterThanOrEqual(3)
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4)
+
+  // From the keyboard: open the menu, pick 異動紀錄, close it, and focus is back on ⋮.
+  const more = header.getByRole('button', { name: zh.checkin.page.more })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  const menu = page.locator('#checkin-more')
+  await expect(menu.getByRole('menuitem')).toHaveText([zh.checkin.deduct.log, zh.checkin.import.heading])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  const history = page.locator('dialog.history')
+  await expect(history).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(history).toBeHidden()
+  await expect(more).toBeFocused()
+
+  // With the mouse too: the menu is gone once the dialog opens, so focus must still come back to ⋮.
+  await more.click()
+  await menu.getByRole('menuitem', { name: zh.checkin.import.heading }).click()
+  const importDialog = page.locator('dialog.import')
+  await expect(importDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(importDialog).toBeHidden()
+  await expect(more).toBeFocused()
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(header.getByRole('button', { name: zh.checkin.deduct.log })).toBeVisible()
+  await expect(more).toBeHidden()
+})

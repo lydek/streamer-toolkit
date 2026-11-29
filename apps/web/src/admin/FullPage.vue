@@ -141,7 +141,9 @@ onMounted(() => {
   const kept = fromNav && document.activeElement !== document.body && document.activeElement?.isConnected
   if (kept && !target) return
   const tab = fromNav ? root.value?.querySelector<HTMLElement>('.page-tabs [aria-current="page"]') : null
-  const action = root.value?.querySelector<HTMLElement>('.page-header .actions button:not(:disabled)')
+  // The first one shown: a narrow layout may hide some (CheckinsPage moves them into a menu).
+  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-header .actions button:not(:disabled)') ?? [])]
+  const action = actions.find((b) => b.offsetParent) ?? actions[0]
   ;(target ?? tab ?? action ?? titleEl.value)?.focus()
 })
 </script>
