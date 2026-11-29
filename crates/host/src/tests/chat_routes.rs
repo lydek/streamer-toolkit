@@ -196,6 +196,30 @@ async fn the_chat_log_keeps_exact_bounds_and_says_when_anything_was_left_out() {
         );
     }
 
+    // A stretch with nothing stored but something missing is listed too.
+    let (app, pool) = setup().await;
+    streams(pool.clone(), 1).await;
+    sqlx::query(
+        "INSERT INTO chat_gaps (started_at, ended_at, estimated) \
+         VALUES ('2026-11-02T00:00:00.000000Z', '2026-11-02T00:05:00.000000Z', 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let periods = fetch(app, "/api/admin/chat/periods".into()).await;
+    assert_eq!(
+        (
+            &periods[0]["kind"],
+            &periods[0]["messages"],
+            &periods[0]["from"]
+        ),
+        (
+            &serde_json::json!("offline"),
+            &serde_json::json!(0),
+            &serde_json::json!("2026-11-01T01:01:00.000000Z")
+        )
+    );
+
     // A message in the same millisecond as the stream's end, but before it.
     let (app, pool) = setup().await;
     sqlx::query(

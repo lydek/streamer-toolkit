@@ -987,6 +987,10 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .pinned { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: var(--t-primary); font-size: 0.875rem; }
 .pinned span { margin-right: auto; }
 .pinned .pi { color: var(--primary); }
+/* 缺漏的聊天：可能沒存到的時間範圍，多筆時在框內捲動 */
+.chat-gaps { max-height: 6rem; overflow-y: auto; list-style: none; margin: 0; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: var(--t-yellow); font-size: 0.875rem; }
+.chat-gaps li { display: flex; align-items: baseline; gap: 0.5rem; }
+.chat-gaps .pi { color: var(--yellow); }
 .clog li { position: relative; }
 .msg-act { position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); display: flex; opacity: 0; pointer-events: none; gap: 0.125rem; padding: 0.125rem; border-radius: var(--radius); background: var(--s700); }
 .msg-act .icon-btn { width: 1.75rem; height: 1.75rem; font-size: 0.8125rem; }
@@ -2505,6 +2509,10 @@ primevue 4 — MIT
       <button type="button" class="chipf" aria-pressed="false"><i class="pi pi-gift"></i>兌換</button>
       <button type="button" class="chipf" aria-pressed="false"><i class="pi pi-heart"></i>訂閱、揪團和追隨</button>
     </div>
+    <ul class="chat-gaps" aria-label="缺漏的聊天" tabindex="0">
+      <li><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>11/16 21:02 – 21:05 缺了 12 則訊息、1 筆刪除狀態</span></li>
+      <li><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>11/16 22:40 – 23:10（估算）聊天可能不完整</span></li>
+    </ul>
     <div class="shared-bar"><i class="pi pi-link" aria-hidden="true"></i><span><b>共享聊天中</b>：和 <span class="from"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="from"><span class="cav" style="--av:#3a3d52" aria-hidden="true">梟</span>nightowl_tw</span></span><label class="check"><input type="checkbox">只看本頻道</label></div>
     <div class="pinned"><i class="pi pi-thumbtack" aria-hidden="true"></i><span><b>置頂</b>：今天唱歌回！點歌用頻道點數「點歌」</span><button class="btn btn-text" type="button">取消置頂</button></div>
     <ol class="clog" role="log" aria-label="聊天紀錄" tabindex="0">

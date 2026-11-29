@@ -77,6 +77,26 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   expect(queries).toEqual(['?from=2026-11-16T12%3A00%3A00.000Z&to=2026-11-16T15%3A00%3A00.000Z'])
 })
 
+test('what chat may be missing is listed with its time range, in the period it belongs to', async ({ page }) => {
+  await open(page)
+  // Registered after `mockAdmin`, so it answers instead of its empty list.
+  const gap = { messages: 0, removals: 0, firstMarks: 0, estimated: false }
+  await page.route('**/api/admin/chat/gaps', (r) => r.fulfill({ json: [
+    { ...gap, from: '2026-11-16T13:00:00.000Z', to: '2026-11-16T13:02:00.000Z', messages: 3, removals: 1 },
+    { ...gap, from: '2026-11-19T12:00:00.000Z', to: '2026-11-19T12:30:00.000Z', estimated: true },
+  ] }))
+  await page.reload()
+  const missing = page.getByRole('list', { name: zh.chat.gaps }).getByRole('listitem')
+  // 即時 reaches back to its oldest message, so only the later gap.
+  await expect(missing).toHaveCount(1)
+  await expect(missing).toContainText('（估算）聊天可能不完整')
+
+  await page.getByRole('combobox').click()
+  await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
+  await expect(missing).toHaveCount(1)
+  await expect(missing).toContainText('缺了 3 則訊息、1 筆刪除狀態')
+})
+
 test('filters, search and hiding bots narrow the lines together', async ({ page }) => {
   await open(page)
   await page.getByRole('combobox').click()

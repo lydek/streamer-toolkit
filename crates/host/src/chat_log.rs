@@ -70,8 +70,8 @@ fn keep_latest<T>(rows: &mut Vec<T>, limit: u32) -> bool {
     over > 0
 }
 
-/// The latest streams, newest first, with the chat between them; stretches between streams with no chat are left
-/// out.
+/// The latest streams, newest first, with the chat between them; stretches between streams with no chat and nothing
+/// missing are left out.
 #[utoipa::path(
     get,
     path = "/api/admin/chat/periods",
@@ -93,10 +93,15 @@ async fn list_periods(pool: &SqlitePool) -> Result<Vec<ChatPeriod>, sqlx::Error>
     let mut streams = stream::sessions(pool, STREAMS + 1).await?;
     let older_left_out = streams.len() > STREAMS as usize;
     streams.truncate(STREAMS as usize);
+    // A stretch where chat may be missing is listed even when none of it was stored, so the gap can be seen.
+    let gaps = &chat::gaps(pool).await?;
     let mut periods = Vec::new();
     let offline = |from: Option<Timestamp>, to: Option<Timestamp>| async move {
         let (messages, first) = chat::count_between(pool, from, to).await?;
-        Ok::<_, sqlx::Error>((messages > 0).then(|| ChatPeriod {
+        let missing = gaps
+            .iter()
+            .any(|g| from.is_none_or(|from| g.to >= from) && to.is_none_or(|to| g.from < to));
+        Ok::<_, sqlx::Error>((messages > 0 || missing).then(|| ChatPeriod {
             kind: PeriodKind::Offline,
             from: from.map(time_text),
             to: to.map(time_text),

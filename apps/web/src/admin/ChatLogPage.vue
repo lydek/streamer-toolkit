@@ -1,7 +1,7 @@
 <template>
   <FullPage tile="chat">
-    <p v-if="twitchOverview?.chat_missed_writes" role="alert">{{ t('chat.missedWrites', { n: twitchOverview.chat_missed_writes }) }}</p>
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
+    <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <section class="chatpage">
@@ -38,6 +38,12 @@
           @click="filter = f"
         />
       </div>
+      <ul v-if="shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
+        <li v-for="(g, i) in shownGaps" :key="i">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>{{ gapText(g) }}</span>
+        </li>
+      </ul>
       <p v-if="partners.length" class="shared">
         {{ t('chat.shared', { channels: partners.join('、') }) }}
         <Button :label="t('chat.ownOnly')" size="small" text :aria-pressed="ownOnly" @click="ownOnly = !ownOnly" />
@@ -202,7 +208,7 @@ const periodOptions = computed(() => [
     label:
       p.kind === 'stream'
         ? t('chatLog.stream', { day: dayClock(p.from!) })
-        : t('chatLog.offline', { day: dayClock(p.firstAt ?? p.from ?? new Date().toISOString()) }),
+        : t('chatLog.offline', { day: dayClock(p.firstAt ?? p.from ?? p.to ?? new Date().toISOString()) }),
   })),
 ])
 
@@ -258,6 +264,50 @@ const shown = computed(() =>
     (e) => !(ownOnly.value && e.kind === 'message' && e.message.payload.sharedFrom),
   ),
 )
+
+// What may be missing from the stored chat. Fetched again as the Host reports misses, at most once a second.
+const gaps = shallowRef<Schemas['ChatGap'][]>([])
+const gapsFailed = ref(false)
+let gapTimer: ReturnType<typeof setTimeout> | undefined
+async function refreshGaps() {
+  try {
+    gaps.value = await api(client.GET('/api/admin/chat/gaps'))
+    gapsFailed.value = false
+  } catch {
+    gapsFailed.value = true
+  }
+}
+void refreshGaps()
+watch([snapshot, () => twitchOverview.value?.chat_missed_writes, () => twitchOverview.value?.chat_write_delayed], () => {
+  gapTimer ??= setTimeout(() => {
+    gapTimer = undefined
+    void refreshGaps()
+  }, 1000)
+})
+onScopeDispose(() => clearTimeout(gapTimer))
+// The gaps in the period shown; 即時 reaches back to its oldest message.
+const shownGaps = computed(() => {
+  const isLive = periodKey.value === LIVE
+  const from = isLive ? live.value.messages[0]?.occurredAt : selected.value?.from
+  const to = isLive ? undefined : selected.value?.to
+  return gaps.value.filter((g) => (!from || Date.parse(g.to) >= Date.parse(from)) && (!to || Date.parse(g.from) <= Date.parse(to)))
+})
+function gapText(g: Schemas['ChatGap']): string {
+  const end = dayText(g.from) === dayText(g.to) ? clockText(g.to) : dayClock(g.to)
+  const range = { from: dayClock(g.from), to: end }
+  if (g.estimated) return t('chat.gapEstimated', range)
+  const what = (
+    [
+      ['chat.gapMessages', g.messages],
+      ['chat.gapRemovals', g.removals],
+      ['chat.gapFirstMarks', g.firstMarks],
+    ] as const
+  )
+    .filter(([, n]) => n)
+    .map(([key, n]) => t(key, { n }))
+    .join('、')
+  return t('chat.gap', { ...range, what })
+}
 
 function eventText(e: LogEvent): string {
   return t(`chatLog.event.${e.kind}`, {
@@ -321,6 +371,28 @@ async function openTwitch() {
 .note {
   margin: 0;
   padding: 0.75rem 1rem;
+}
+
+/* What chat may be missing; many scroll instead of pushing the log away. */
+.gaps {
+  max-height: 6rem;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--p-surface-800);
+  background: color-mix(in srgb, var(--p-yellow-400) 12%, transparent);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.gaps li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.gaps .pi {
+  color: var(--p-yellow-400);
 }
 
 .check {
