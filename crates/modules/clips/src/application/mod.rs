@@ -12,13 +12,11 @@ use std::{
     time::Duration,
 };
 
-use tokio::{
-    sync::mpsc,
-    time::{Instant, sleep_until},
-};
+use tokio::time::{Instant, sleep_until};
 use toolkit_core::{
     modules::{self, Modules},
     settings,
+    writes::{self, QueueReceiver, QueueSender},
 };
 
 use crate::domain::{Clip, ClipId, QUEUE_MAX, parse_clip_id};
@@ -162,7 +160,7 @@ struct Inner {
     data_dir: PathBuf,
     publish: Publish,
     shared: Mutex<Shared>,
-    commands: mpsc::UnboundedSender<Command>,
+    commands: QueueSender<Command>,
 }
 
 impl Inner {
@@ -208,7 +206,7 @@ impl ClipsService {
         data_dir: PathBuf,
         publish: impl Fn(&Playback) + Send + Sync + 'static,
     ) -> Self {
-        let (commands, receiver) = mpsc::unbounded_channel();
+        let (commands, receiver) = writes::queue("clips");
         let inner = Arc::new(Inner {
             lookup,
             modules,
@@ -330,7 +328,7 @@ struct Player {
 }
 
 impl Player {
-    async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
+    async fn run(mut self, mut commands: QueueReceiver<Command>) {
         loop {
             let deadline = self.deadline;
             tokio::select! {

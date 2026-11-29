@@ -9,12 +9,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tokio::sync::mpsc;
 use toolkit_core::{
     commands::{Allowed, CommandEntry, CommandError, CommandTable},
     events::{Alert, ChatMessage, Source},
     modules::{self, Modules},
-    writes::{FailedWrites, retrying},
+    writes::{self, FailedWrites, QueueReceiver, QueueSender, retrying},
 };
 use uuid::Uuid;
 
@@ -189,7 +188,7 @@ pub struct CounterService<R> {
     pub(crate) writes: tokio::sync::Mutex<()>,
     seen_alerts: Mutex<VecDeque<String>>,
     /// The counters each counting chat message adds one to, stored one message at a time.
-    chat_counts: mpsc::UnboundedSender<Vec<String>>,
+    chat_counts: QueueSender<Vec<String>>,
     failed: FailedWrites,
 }
 
@@ -203,7 +202,7 @@ impl<R: CounterRepository> CounterService<R> {
         announce: Announce,
         announce_marathon: AnnounceMarathon,
     ) -> Arc<Self> {
-        let (chat_counts, counts) = mpsc::unbounded_channel();
+        let (chat_counts, counts) = writes::queue("counter.chat");
         let service = Arc::new(Self {
             repo,
             commands,
@@ -659,7 +658,7 @@ const ANNOUNCE_EVERY: Duration = Duration::from_secs(1);
 /// is empty, or every [`ANNOUNCE_EVERY`] while it is not; stops with the service.
 async fn count_chat<R: CounterRepository>(
     service: Weak<CounterService<R>>,
-    mut counts: mpsc::UnboundedReceiver<Vec<String>>,
+    mut counts: QueueReceiver<Vec<String>>,
 ) {
     let mut announced = Instant::now();
     while let Some(ids) = counts.recv().await {

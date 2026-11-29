@@ -11,10 +11,10 @@ use std::{
     time::Duration,
 };
 
-use tokio::sync::mpsc;
 use toolkit_core::{
     events::{ChannelPointsRedemption, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
+    writes::{self, QueueSender},
 };
 
 use crate::domain::{Redemption, Reward, Status, TwitchRedemptionId, Viewer};
@@ -69,7 +69,7 @@ pub type Settle =
     Arc<dyn Fn(SettleRequest) -> Pin<Box<dyn Future<Output = SettleOutcome> + Send>> + Send + Sync>;
 
 pub struct RedemptionService {
-    tx: mpsc::UnboundedSender<(ChannelPointsRedemption, u8)>,
+    tx: QueueSender<(ChannelPointsRedemption, u8)>,
     modules: Arc<Modules>,
     failed: Arc<AtomicU64>,
 }
@@ -82,7 +82,7 @@ impl RedemptionService {
         R: RedemptionRepository,
         F: Fn(&Redemption, u8) + Send + 'static,
     {
-        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (tx, mut rx) = writes::queue("redemption");
         let failed = Arc::new(AtomicU64::new(0));
         let failures = failed.clone();
         tokio::spawn(async move {
