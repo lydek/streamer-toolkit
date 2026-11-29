@@ -279,6 +279,14 @@ pub(crate) struct TwitchProfiles {
     pub(crate) helix: String,
     pub(crate) http: HttpsClient,
     pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
+    pub(crate) data_dir: PathBuf,
+}
+
+impl TwitchProfiles {
+    /// The broadcaster chose not to use Twitch: nothing is asked of it.
+    fn unused(&self) -> bool {
+        settings::load(&self.data_dir).unused(ExternalService::Twitch)
+    }
 }
 
 impl checkin::ProfileImages for TwitchProfiles {
@@ -287,7 +295,10 @@ impl checkin::ProfileImages for TwitchProfiles {
         twitch_user_id: &'a str,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send + 'a>> {
         Box::pin(async move {
-            if twitch_user_id.is_empty() || !twitch_user_id.bytes().all(|b| b.is_ascii_digit()) {
+            if self.unused()
+                || twitch_user_id.is_empty()
+                || !twitch_user_id.bytes().all(|b| b.is_ascii_digit())
+            {
                 return None;
             }
             let auth = self.twitch.read().await.clone();
@@ -310,6 +321,10 @@ impl checkin::ProfileImages for TwitchProfiles {
         Box::pin(async move {
             use std::time::Duration;
 
+            if self.unused() {
+                // Asked again later, in case the service is turned on.
+                return Err(Duration::from_secs(60));
+            }
             let query = ids
                 .iter()
                 .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
@@ -353,5 +368,34 @@ mod tests {
         assert!(!valid_client_id("has space"));
         assert!(!valid_client_id("<script>"));
         assert!(!valid_client_id(&"a".repeat(65)));
+    }
+
+    #[tokio::test]
+    async fn nothing_is_looked_up_while_twitch_is_not_used() {
+        let dir = std::env::temp_dir().join(format!("profiles-unused-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"services":{"unused":["twitch"],"parked":[]}}"#,
+        )
+        .unwrap();
+        let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
+        let auth = TwitchAuth::new(
+            "cid".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            Arc::new(integrations::secrets::InMemory::default()),
+        );
+        let profiles = TwitchProfiles {
+            helix: "http://127.0.0.1:1".into(),
+            http,
+            twitch: Arc::new(RwLock::new(auth)),
+            data_dir: dir.clone(),
+        };
+        let ids = ["7".to_owned()];
+        // A failed request would ask to wait 30 seconds; this one was never made.
+        let batch = checkin::ProfileImages::profile_images(&profiles, &ids).await;
+        assert_eq!(batch, Err(Duration::from_secs(60)));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
