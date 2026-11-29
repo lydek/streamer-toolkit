@@ -6,7 +6,7 @@ use std::{
     collections::BTreeMap,
     io,
     path::PathBuf,
-    sync::{RwLock, RwLockWriteGuard},
+    sync::{Mutex, MutexGuard, RwLock, RwLockWriteGuard},
 };
 
 use serde::{Deserialize, Serialize};
@@ -124,6 +124,9 @@ pub struct CommandTable {
     declared: Vec<Declared>,
     /// What `settings.json` holds, so chat never waits on the file.
     saved: RwLock<BTreeMap<String, CommandEntry>>,
+    /// One change at a time, held across the name check and the file write; `saved` is locked only to read it and to
+    /// apply a change once written, so chat reads it while the file is written.
+    writer: Mutex<()>,
 }
 
 impl CommandTable {
@@ -140,11 +143,16 @@ impl CommandTable {
             data_dir,
             declared,
             saved: RwLock::new(saved),
+            writer: Mutex::new(()),
         }
     }
 
     fn write(&self) -> RwLockWriteGuard<'_, BTreeMap<String, CommandEntry>> {
         self.saved.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn one_writer(&self) -> MutexGuard<'_, ()> {
+        self.writer.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// The command saved for `key`, if any was ever saved.
@@ -177,8 +185,20 @@ impl CommandTable {
         entry: CommandEntry,
         also: impl FnOnce(&mut Settings),
     ) -> Result<(), CommandError> {
-        let mut saved = self.write();
-        let name = entry.name.to_lowercase();
+        let _writer = self.one_writer();
+        self.check_free(key, &entry.name)?;
+        settings::update(&self.data_dir, |s| {
+            s.chat_commands.insert(key.to_owned(), entry.clone());
+            also(s);
+        })?;
+        self.write().insert(key.to_owned(), entry);
+        Ok(())
+    }
+
+    /// `Taken` when another command than `key`'s (saved, or declared and never saved) has `name`, ignoring case.
+    fn check_free(&self, key: &str, name: &str) -> Result<(), CommandError> {
+        let saved = self.saved.read().unwrap_or_else(|e| e.into_inner());
+        let name = name.to_lowercase();
         let unsaved = self
             .declared
             .iter()
@@ -200,21 +220,16 @@ impl CommandTable {
                 label: other.shown(),
             });
         }
-        settings::update(&self.data_dir, |s| {
-            s.chat_commands.insert(key.to_owned(), entry.clone());
-            also(s);
-        })?;
-        saved.insert(key.to_owned(), entry);
         Ok(())
     }
 
     /// Removes the command for `key` (e.g. a deleted counter's).
     pub fn remove(&self, key: &str) -> Result<(), CommandError> {
-        let mut saved = self.write();
+        let _writer = self.one_writer();
         settings::update(&self.data_dir, |s| {
             s.chat_commands.remove(key);
         })?;
-        saved.remove(key);
+        self.write().remove(key);
         Ok(())
     }
 }
@@ -350,6 +365,109 @@ mod tests {
         assert_eq!(
             CommandTable::load(dir.clone(), DECLARED.to_vec()).get("checkin"),
             checkin("死亡")
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn chat_reads_the_table_while_a_change_is_written() {
+        let dir = std::env::temp_dir().join(format!("st-commands-read-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let table = std::sync::Arc::new(CommandTable::load(dir.clone(), DECLARED.to_vec()));
+        let entry = CommandEntry {
+            name: "簽到".into(),
+            allowed: Allowed::Everyone,
+            module: "checkin".into(),
+            label: None,
+        };
+        // `also` runs inside the file write: a read from another thread answers at once, with the old command.
+        table
+            .set("checkin", entry.clone(), |_| {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let reader = table.clone();
+                std::thread::spawn(move || tx.send(reader.get("checkin").name));
+                assert_eq!(
+                    rx.recv_timeout(std::time::Duration::from_secs(5))
+                        .as_deref(),
+                    Ok("打卡")
+                );
+            })
+            .unwrap();
+        assert_eq!(table.get("checkin"), entry);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn of_two_commands_added_with_one_name_at_once_only_one_is_saved() {
+        let dir = std::env::temp_dir().join(format!("st-commands-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
+        let start = std::sync::Barrier::new(8);
+        let saved = std::thread::scope(|s| {
+            let tries: Vec<_> = (0..8)
+                .map(|i| {
+                    let (table, start) = (&table, &start);
+                    s.spawn(move || {
+                        let entry = CommandEntry {
+                            name: "Same".into(),
+                            allowed: Allowed::Everyone,
+                            module: "counter".into(),
+                            label: None,
+                        };
+                        start.wait();
+                        table.set(&format!("counter.c{i}"), entry, |_| {})
+                    })
+                })
+                .collect();
+            tries
+                .into_iter()
+                .map(|t| t.join().unwrap())
+                .filter(Result::is_ok)
+                .count()
+        });
+        assert_eq!(saved, 1);
+        let in_file = settings::load(&dir).chat_commands;
+        let same: Vec<_> = in_file.iter().filter(|(_, e)| e.name == "Same").collect();
+        assert_eq!(same.len(), 1);
+        assert_eq!(
+            &table.get(same[0].0),
+            same[0].1,
+            "the table matches the file"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_failed_save_changes_neither_the_table_nor_the_file() {
+        let dir = std::env::temp_dir().join(format!("st-commands-fail-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
+        let entry = |name: &str| CommandEntry {
+            name: name.into(),
+            allowed: Allowed::Everyone,
+            module: "checkin".into(),
+            label: None,
+        };
+        table.set("checkin", entry("簽到"), |_| {}).unwrap();
+        // A folder where the file goes: reading it fails, so the change is never written.
+        let file = dir.join("settings.json");
+        let before = std::fs::read(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(matches!(
+            table.set("checkin", entry("報到"), |_| {}),
+            Err(CommandError::SaveFailed(_))
+        ));
+        assert!(matches!(
+            table.remove("checkin"),
+            Err(CommandError::SaveFailed(_))
+        ));
+        assert_eq!(table.get("checkin"), entry("簽到"));
+        std::fs::remove_dir(&file).unwrap();
+        std::fs::write(&file, before).unwrap();
+        assert_eq!(
+            settings::load(&dir).chat_commands["checkin"],
+            table.get("checkin")
         );
         let _ = std::fs::remove_dir_all(dir);
     }
