@@ -140,6 +140,8 @@ pub struct CheckinViewerPage {
     pub items: Vec<CheckinViewer>,
     /// Viewers matching the search, across all pages.
     pub total: u64,
+    /// Chat check-ins that could not be stored since the app started, even after retries; they are not counted.
+    pub failed_writes: u64,
 }
 
 /// Empty values mean no filter.
@@ -425,6 +427,7 @@ pub(crate) async fn list_viewers(
                 })
                 .collect(),
             total,
+            failed_writes: s.service.failed_writes(),
         })
         .into_response(),
         Err(e) => storage_error(e),

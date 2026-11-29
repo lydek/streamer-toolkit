@@ -4191,6 +4191,11 @@ export interface components {
         };
         /** @description `GET /api/admin/checkin/viewers`: latest check-in first. */
         CheckinViewerPage: {
+            /**
+             * Format: int64
+             * @description Chat check-ins that could not be stored since the app started, even after retries; they are not counted.
+             */
+            failed_writes: number;
             items: components["schemas"]["CheckinViewer"][];
             /**
              * Format: int64

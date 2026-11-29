@@ -6,6 +6,7 @@ use tower::ServiceExt;
 
 mod admin_routes;
 mod card_overlay;
+mod failed_writes;
 mod redemption_checkins;
 
 /// Knows no profile images.

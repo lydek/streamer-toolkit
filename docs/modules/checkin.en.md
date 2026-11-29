@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: aa802e10201975576b26f00fa69cae8bc3266e95c3d4f3a811d3f20a43afe91f -->
+<!-- source: docs/modules/checkin.md source-sha256: b747a8dd5279f8cb38949d9d61fec17d31afce80c786e2a5747d7c6a3d1c45dc -->
 [繁體中文](checkin.md) | **English**
 
 # Daily check-in
@@ -14,6 +14,7 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 - Simulated events (`source=simulation`) are never written to check-in records.
 - Redemptions made while the program is closed never arrive (a Twitch limitation); redemptions received while it runs but not yet handled are applied after a restart, counted for the business day of the redemption.
 - While the module is disabled, chat check-in commands are dropped, like other in-memory events; existing records are kept.
+- When a chat check-in fails to write (for example, the database is briefly busy), it is retried after 1, 2 and 4 seconds while later check-ins wait in order; if it still fails, it is logged, the number of such failures since this start is returned as `failed_writes` with the viewer list, and the check-in page shows a notice.
 - Disabling offers "pause" or "off" ([architecture.en.md](../architecture.en.md) §4):
   - Pause: redemptions stay in the outbox and retries are not counted; the settings page shows how many are waiting and when the oldest was redeemed; after re-enabling they check in in order, on the business day of each redemption.
   - Off: a warning comes first; redemptions from the disabled period (including those kept while paused) are marked skipped and never applied after re-enabling. Switching from pause to off skips the kept ones too.

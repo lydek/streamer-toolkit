@@ -459,6 +459,93 @@ pub(crate) mod tests {
         assert_eq!(repo.count_before(cutoff).await.unwrap(), 0);
     }
 
+    /// Makes every insert into the activity table fail until `DROP TRIGGER failing`.
+    async fn fail_writes(pool: &SqlitePool) {
+        sqlx::query(
+            "CREATE TRIGGER failing BEFORE INSERT ON activity_events \
+             BEGIN SELECT RAISE(ABORT, 'database is locked'); END",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    async fn stored(pool: &SqlitePool) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM activity_events")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    fn service(pool: &SqlitePool, name: &str) -> crate::application::ActivityService {
+        let dir =
+            std::env::temp_dir().join(format!("activity-retry-{name}-{}", std::process::id()));
+        let ask: crate::application::SessionAsk = Arc::new(|| Box::pin(async { None }));
+        crate::application::ActivityService::start(
+            SqliteActivity::new(pool.clone(), Vec::new()),
+            dir,
+            ask,
+        )
+    }
+
+    fn follow() -> toolkit_core::events::Alert {
+        toolkit_core::events::Alert {
+            id: "m1".into(),
+            user_id: Some("7".into()),
+            user_login: Some("kai".into()),
+            user_name: Some("Kai".into()),
+            kind: toolkit_core::events::AlertKind::Follow,
+            occurred_at: "2026-11-19T10:00:00Z".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_write_is_retried_and_stored_once() {
+        let pool = pool().await;
+        fail_writes(&pool).await;
+        let service = service(&pool, "once");
+        service.receive(follow(), toolkit_core::events::Source::Twitch);
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        assert_eq!(stored(&pool).await, 0, "the first try failed");
+        sqlx::query("DROP TRIGGER failing")
+            .execute(&pool)
+            .await
+            .unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while stored(&pool).await == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(stored(&pool).await, 1);
+        assert_eq!(service.failed_writes(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_write_still_failing_after_the_retries_is_counted() {
+        let pool = pool().await;
+        fail_writes(&pool).await;
+        // Paused once the pool is open (opening it would time out): skips the retry delays, while the database still
+        // works in real time.
+        tokio::time::pause();
+        let service = service(&pool, "gave-up");
+        service.receive(follow(), toolkit_core::events::Source::Twitch);
+        service.receive(
+            toolkit_core::events::Alert {
+                id: "m2".into(),
+                ..follow()
+            },
+            toolkit_core::events::Source::Twitch,
+        );
+        let real = std::time::Instant::now();
+        while service.failed_writes() < 2 && real.elapsed() < std::time::Duration::from_secs(5) {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(service.failed_writes(), 2);
+        assert_eq!(stored(&pool).await, 0);
+    }
+
     #[tokio::test]
     async fn rankings_go_by_the_latest_login_and_name_in_the_time_asked() {
         let pool = pool().await;

@@ -33,7 +33,7 @@ impl ProfileImages for FixedProfile {
     }
 }
 
-async fn next_card(
+pub(super) async fn next_card(
     rx: &mut tokio::sync::broadcast::Receiver<toolkit_core::bus::Published>,
 ) -> (serde_json::Value, std::time::Instant) {
     loop {

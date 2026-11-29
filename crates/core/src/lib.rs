@@ -14,6 +14,7 @@ pub mod settings;
 pub mod streaming;
 pub mod time;
 pub mod twitch;
+pub mod writes;
 
 /// Default Host port; OBS Browser Source URLs depend on it staying stable.
 pub const DEFAULT_PORT: u16 = 47810;
