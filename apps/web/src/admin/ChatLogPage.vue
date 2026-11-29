@@ -55,7 +55,7 @@
       <p v-else-if="!shown.length" class="muted note">{{ t('chatLog.empty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
       <ol v-else class="plain lines" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
-        <li v-for="(e, i) in shown" :key="e.kind === 'message' ? e.message.id : `e${i}`" :class="e.kind">
+        <li v-for="(e, i) in shown" :key="shownKeys[i]" :class="e.kind">
           <ChatLine v-if="e.kind === 'message'" :message="e.message" :broadcaster-id="broadcasterId" pinnable @pin="pin" />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
@@ -81,7 +81,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
-import { fromStored, useChatHistory } from './chatLog'
+import { useChatHistory } from './chatLog'
 import {
   type LogEvent,
   type LogFilter,
@@ -89,6 +89,7 @@ import {
   LOG_FILTERS,
   clockText,
   dayText,
+  entryKeys,
   filterEntries,
   fromAlert,
   merge,
@@ -108,6 +109,14 @@ const { t } = useI18n()
 const toast = useToast()
 const filter = ref<LogFilter>('all')
 const query = ref('')
+// What the lines are filtered by: the search text once typing pauses.
+const search = ref('')
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(query, (q) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => (search.value = q), 250)
+})
+onScopeDispose(() => clearTimeout(searchTimer))
 const hideBots = ref(false)
 // The Host's chat bot list, shared with the leaderboard.
 const bots = shallowRef<ReadonlySet<string>>(new Set())
@@ -229,7 +238,7 @@ watch([periodKey, () => selected.value?.to], () => {
 const entries = computed(() =>
   periodKey.value === LIVE
     ? merge(live.value.messages, [...liveAlerts.value, ...redeemed.value])
-    : merge((past.value?.messages ?? []).map(fromStored), past.value?.events ?? []),
+    : merge(past.value?.messages ?? [], past.value?.events ?? []),
 )
 const truncated = computed(() => periodKey.value !== LIVE && !!past.value?.truncated)
 const messages = computed(() => entries.value.flatMap((e) => (e.kind === 'message' ? [e.message] : [])))
@@ -237,8 +246,9 @@ watch(messages, (m) => wantAvatars(m))
 // A shared chat: the other channels taking part, and 只看本頻道 to hide their messages.
 const partners = computed(() => sharedChannels(messages.value))
 const ownOnly = ref(false)
+const shownKeys = computed(() => entryKeys(shown.value))
 const shown = computed(() =>
-  filterEntries(entries.value, filter.value, query.value, hideBots.value ? bots.value : new Set(), broadcaster.value).filter(
+  filterEntries(entries.value, filter.value, search.value, hideBots.value ? bots.value : new Set(), broadcaster.value).filter(
     (e) => !(ownOnly.value && e.kind === 'message' && e.message.payload.sharedFrom),
   ),
 )

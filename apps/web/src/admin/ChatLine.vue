@@ -8,7 +8,7 @@
     <template v-if="display.badges">
       <template v-for="b in badges" :key="`${b.setId}/${b.id}`">
         <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
-        <img v-else class="badge-img" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
+        <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
@@ -29,6 +29,7 @@
         ><img
           v-if="part.image && !brokenEmotes.has(part.image)"
           class="emote"
+          loading="lazy"
           :src="part.image"
           :alt="part.text"
           :title="part.text"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LoggedChat } from './chatLog'
-import { DOCK_FILTERS, type Entry, LOG_FILTERS, type LogEvent, filterEntries, merge } from './chatLogView'
+import { DOCK_FILTERS, type Entry, LOG_FILTERS, type LogEvent, entryKeys, filterEntries, merge } from './chatLogView'
 
 // The Host's list (crates/host/src/leaderboard.rs), in part.
 const BOTS: ReadonlySet<string> = new Set(['nightbot', 'streamelements'])
@@ -64,5 +64,16 @@ describe('chat panel filters', () => {
     // The panel runs each one through the same messageMatches, so a filter shows the same messages on both.
     expect(DOCK_FILTERS.filter((f) => f !== 'events').every((f) => (LOG_FILTERS as readonly string[]).includes(f))).toBe(true)
     expect(DOCK_FILTERS).toEqual(['all', 'mentions', 'events', 'mods', 'first', 'commands'])
+  })
+})
+
+describe('entry keys', () => {
+  it('keys an event by its kind, time and name, counting equal ones, so it keeps its key as lines come and go', () => {
+    const at = '2026-11-19T10:00:00Z'
+    const before = entryKeys(merge([msg('old', '2026-11-19T09:00:00Z')], [event('raid', at), event('raid', at), event('follow', at)]))
+    expect(before).toEqual(['old', `event|raid|${at}|Kai`, `event|raid|${at}|Kai|1`, `event|follow|${at}|Kai`])
+    // The oldest message trimmed and a new one in: the events' keys stay.
+    const after = entryKeys(merge([msg('new', '2026-11-19T11:00:00Z')], [event('raid', at), event('raid', at), event('follow', at)]))
+    expect(after).toEqual([...before.slice(1), 'new'])
   })
 })
