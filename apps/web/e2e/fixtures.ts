@@ -25,6 +25,8 @@ export interface AdminState {
   update: Schemas['UpdateState']
   /** This stream's numbers; `null` = no stream yet. */
   streamSummary: Schemas['StreamSummary'] | null
+  /** Settling redemptions by what they played; PUT stores it. */
+  autoSettle: boolean
 }
 
 export interface Invoke {
@@ -106,6 +108,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     checkin: { command: '打卡', allowed: 'everyone', time_zone: 'Asia/Taipei', reset_hour: 0, card_slots: 10, reward_id: null },
     update: { current: '0.1.0', available: null, check: true, can_check: true },
     streamSummary: null,
+    autoSettle: true,
     ...state,
   }
   await mockIpc(page)
@@ -143,6 +146,11 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     return r.fulfill({ status: 204 })
   })
   await page.route('**/api/admin/checkin/rewards', get(() => []))
+  await page.route('**/api/admin/redemptions/auto-settle', (r) => {
+    if (r.request().method() !== 'PUT') return r.fulfill({ json: s.autoSettle })
+    s.autoSettle = r.request().postDataJSON()
+    return r.fulfill({ status: 204 })
+  })
   await page.route('**/api/admin/sounds', get(() => ({ sounds: [], slots: {} })))
   await page.route('**/api/admin/checkin/outbox', get(() => ({ pending: 0, oldest_pending_at: null, dead_letters: [] })))
   await page.route('**/api/admin/checkin/settings', (r) => {

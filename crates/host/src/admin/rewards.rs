@@ -753,18 +753,8 @@ pub(super) async fn set_redemption_status(
         Err(denied) => return denied.response(),
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
-    let status = match body.status {
-        RedemptionOutcome::Fulfilled => "FULFILLED",
-        RedemptionOutcome::Canceled => "CANCELED",
-    };
-    let path = format!(
-        "/channel_points/custom_rewards/redemptions?id={redemption}&broadcaster_id={id}&reward_id={}",
-        body.reward_id
-    );
-    match helix
-        .patch_json_read(&path, &serde_json::json!({ "status": status }))
-        .await
-    {
+    let fulfil = matches!(body.status, RedemptionOutcome::Fulfilled);
+    match patch_redemption(&helix, &id, &redemption, &body.reward_id, fulfil).await {
         Ok(answer) => {
             let updated = answer
                 .get("data")
@@ -786,9 +776,130 @@ pub(super) async fn set_redemption_status(
     }
 }
 
+/// Marks a redemption fulfilled (`fulfil`) or refunds it on Twitch; the IDs are checked by the caller.
+async fn patch_redemption(
+    helix: &Helix,
+    broadcaster: &str,
+    redemption: &str,
+    reward: &str,
+    fulfil: bool,
+) -> Result<serde_json::Value, HelixError> {
+    let status = if fulfil { "FULFILLED" } else { "CANCELED" };
+    let path = format!(
+        "/channel_points/custom_rewards/redemptions?id={redemption}&broadcaster_id={broadcaster}&reward_id={reward}"
+    );
+    helix
+        .patch_json_read(&path, &serde_json::json!({ "status": status }))
+        .await
+}
+
+/// Settles redemptions on Twitch for the redemption module, as [`set_redemption_status`] does with the
+/// broadcaster's sign-in. Twitch refuses rewards the toolkit did not make; that, a sign-in without the scope and
+/// signing out are not tried again, while an unreachable or busy Twitch is.
+pub(crate) fn settler(
+    helix_base: String,
+    http: HttpsClient,
+    twitch: Arc<RwLock<TwitchAuth>>,
+) -> redemption::Settle {
+    use redemption::SettleOutcome::{Done, Failed, Refused};
+    Arc::new(move |r| {
+        let (base, http, twitch) = (helix_base.clone(), http.clone(), twitch.clone());
+        Box::pin(async move {
+            if !valid_twitch_id(&r.twitch_redemption_id) || !valid_twitch_id(&r.reward_id) {
+                return Refused("rewards.invalid".into());
+            }
+            let twitch = twitch.read().await.clone();
+            let id = match manager(&twitch) {
+                Ok(id) => id,
+                Err(Denied::SignedOut) => return Refused(AuthError::SignInRequired.to_string()),
+                Err(Denied::NoScope) => return Refused("twitch.scope_required".into()),
+            };
+            let helix = Helix::new(&base, twitch, http);
+            match patch_redemption(&helix, &id, &r.twitch_redemption_id, &r.reward_id, r.fulfil)
+                .await
+            {
+                // 404: no longer waiting, so handled on Twitch already.
+                Ok(_) | Err(HelixError::Refused(404)) => Done,
+                Err(HelixError::Refused(403)) => Refused("rewards.not_ours".into()),
+                Err(HelixError::Refused(401)) => Refused("twitch.scope_required".into()),
+                Err(HelixError::Refused(400)) => Refused("rewards.refused".into()),
+                Err(HelixError::Auth(e @ (AuthError::Unreachable | AuthError::StorageFailed))) => {
+                    Failed(e.to_string())
+                }
+                Err(HelixError::Auth(e)) => Refused(e.to_string()),
+                // 429 and 5xx.
+                Err(e) => Failed(e.to_string()),
+            }
+        })
+    })
+}
+
+/// Whether redemptions are settled on Twitch by what they played; on until turned off.
+#[utoipa::path(
+    get,
+    path = "/api/admin/redemptions/auto-settle",
+    tag = "admin",
+    responses((status = 200, body = bool))
+)]
+pub(super) async fn auto_settle(State(s): State<Arc<AdminState>>) -> Json<bool> {
+    Json(settles(&s.data_dir))
+}
+
+pub(super) fn settles(data_dir: &std::path::Path) -> bool {
+    toolkit_core::settings::load(data_dir)
+        .settle_redemptions
+        .unwrap_or(true)
+}
+
+/// Whether a redemption of `reward_id` arriving now is settled by what it played: the switch is on, and it is not
+/// the check-in reward (check-ins keep their own records and rules).
+pub(super) fn settles_reward(data_dir: &std::path::Path, reward_id: &str) -> bool {
+    let saved = toolkit_core::settings::load(data_dir);
+    saved.settle_redemptions.unwrap_or(true)
+        && saved.checkin.reward_id.as_deref() != Some(reward_id)
+}
+
+/// Turns settling redemptions by what they played on or off; it applies to redemptions that arrive from now on.
+#[utoipa::path(
+    put,
+    path = "/api/admin/redemptions/auto-settle",
+    tag = "admin",
+    request_body = bool,
+    responses(
+        (status = 204),
+        (status = 400, description = "`redemptions.invalid`", body = ErrorBody),
+        (status = 500, description = "`settings.save_failed`", body = ErrorBody),
+    )
+)]
+pub(super) async fn set_auto_settle(
+    State(s): State<Arc<AdminState>>,
+    body: Result<Json<bool>, JsonRejection>,
+) -> Response {
+    let Ok(Json(on)) = body else {
+        return error(StatusCode::BAD_REQUEST, "redemptions.invalid");
+    };
+    if toolkit_core::settings::update(&s.data_dir, |x| x.settle_redemptions = Some(on)).is_err() {
+        return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
+    }
+    StatusCode::NO_CONTENT.into_response()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{RewardChange, valid_twitch_id};
+    use super::{RewardChange, settles_reward, valid_twitch_id};
+
+    #[test]
+    fn the_check_in_reward_and_a_switch_turned_off_are_not_settled() {
+        let dir = std::env::temp_dir().join(format!("st-host-settles-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(settles_reward(&dir, "r-1"), "on when never set");
+        toolkit_core::settings::update(&dir, |s| s.checkin.reward_id = Some("r-checkin".into()))
+            .unwrap();
+        assert!(settles_reward(&dir, "r-1"));
+        assert!(!settles_reward(&dir, "r-checkin"));
+        toolkit_core::settings::update(&dir, |s| s.settle_redemptions = Some(false)).unwrap();
+        assert!(!settles_reward(&dir, "r-1"));
+    }
 
     #[test]
     fn reward_settings_follow_twitch_limits_and_names() {

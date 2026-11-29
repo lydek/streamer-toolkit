@@ -64,8 +64,8 @@ use polls::{
     start_prediction,
 };
 use rewards::{
-    create_reward, delete_reward, list_rewards, set_redemption_status, take_over_reward,
-    update_reward,
+    auto_settle, create_reward, delete_reward, list_rewards, set_auto_settle,
+    set_redemption_status, take_over_reward, update_reward,
 };
 use simulate::{simulate_alert, simulate_chat, simulate_checkin};
 use stream_info::{search_categories, set_stream_info, stream_info};
@@ -205,6 +205,7 @@ impl AdminState {
         let marathon = self.counters.clone();
         let sounds = self.sounds.clone();
         let media = self.screen_tools.clone();
+        let settle_dir = self.data_dir.clone();
         // One handle per delivery: chat, alerts and redemptions each record their viewer.
         let (chat_viewers, alert_viewers, redemption_viewers) = (
             self.viewers.clone(),
@@ -276,9 +277,14 @@ impl AdminState {
             // Reward sounds take the in-memory path, not the outbox: a sound played late is worse than none.
             deliver_redemption: Arc::new(move |r| {
                 redemption_viewers.receive_redemption(&r, Source::Twitch);
-                sounds.receive_redemption(&r);
-                media.receive_redemption(&r);
-                redemption.receive(r, Source::Twitch)
+                let parts = u8::from(sounds.receive_redemption(&r))
+                    + u8::from(media.receive_redemption(&r));
+                // Settled by what it plays only when switched on as it arrives.
+                if parts > 0 && rewards::settles_reward(&settle_dir, &r.reward_id) {
+                    redemption.receive_settling(r, parts)
+                } else {
+                    redemption.receive(r, Source::Twitch)
+                }
             }),
             deliver_stream: Arc::new(move |c| stream.receive(c)),
             deliver_contest: Arc::new(move |c| contests.receive(c)),
@@ -344,6 +350,10 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route(
             "/api/admin/redemptions/{twitch_id}/status",
             put(set_redemption_status),
+        )
+        .route(
+            "/api/admin/redemptions/auto-settle",
+            get(auto_settle).put(set_auto_settle),
         )
         .route("/api/admin/checkin/outbox", get(checkin_outbox))
         .route(

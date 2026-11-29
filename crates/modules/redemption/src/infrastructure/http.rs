@@ -81,6 +81,10 @@ pub struct RedemptionRecord {
     /// from before this was kept.
     #[schema(required)]
     pub played: Option<Vec<PlayedEntry>>,
+    /// Why settling it on Twitch by what it played failed for good (an error code such as `rewards.not_ours` or
+    /// `twitch.unreachable`); `null` otherwise.
+    #[schema(required)]
+    pub settle_error: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -105,6 +109,7 @@ impl From<Redemption> for RedemptionRecord {
             redeemed_at: time(r.redeemed_at),
             updated_at: time(r.updated_at),
             played: None,
+            settle_error: None,
         }
     }
 }
@@ -203,19 +208,23 @@ pub(crate) async fn list_redemptions(
     let listed = match db::list(&pool, &filter).await {
         Ok((items, total)) => {
             let ids: Vec<String> = items.iter().map(|r| r.twitch_id.0.clone()).collect();
-            db::played(&pool, &ids)
-                .await
-                .map(|played| (items, total, played))
+            match db::played(&pool, &ids).await {
+                Ok(played) => db::settle_errors(&pool, &ids)
+                    .await
+                    .map(|errors| (items, total, played, errors)),
+                Err(e) => Err(e),
+            }
         }
         Err(e) => Err(e),
     };
     match listed {
-        Ok((items, total, mut played)) => Json(RedemptionPage {
+        Ok((items, total, mut played, mut errors)) => Json(RedemptionPage {
             items: items
                 .into_iter()
                 .map(|r| {
                     let shown = played.remove(&r.twitch_id.0).flatten();
                     RedemptionRecord {
+                        settle_error: errors.remove(&r.twitch_id.0),
                         played: shown.map(|list| {
                             list.into_iter()
                                 .map(|(what, result)| PlayedEntry { what, result })

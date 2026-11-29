@@ -351,6 +351,35 @@ test('a reward can pick from several sounds: the list is saved, and a test plays
   expect(['/api/admin/sounds/s1/play', '/api/admin/sounds/s2/play']).toContain(played[0])
 })
 
+test('settling redemptions by what played can be turned off; rewards it cannot settle say why', async ({ page }) => {
+  const s = await mockAdmin(page, { modules })
+  await library(page, [sound('s1', 'Ding')], { 'reward.own': 's1', 'reward.dash': 's1', 'reward.skip': 's1', 'reward.none': 'silent' })
+  const titles: Record<string, string> = { own: 'Hydrate', dash: 'Dashboard', skip: 'Instant', none: 'Nothing' }
+  await page.route('**/api/admin/checkin/rewards', (r) =>
+    r.fulfill({ json: Object.entries(titles).map(([id, title]) => ({ id, title })) }),
+  )
+  const reward = (id: string, manageable: boolean, skip_queue = false) => ({ id, title: titles[id], manageable, skip_queue })
+  await page.route('**/api/admin/rewards', (r) =>
+    r.fulfill({ json: [reward('own', true), reward('dash', false), reward('skip', true, true), reward('none', false)] }),
+  )
+  await page.route('**/api/admin/screen-tools/media', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/admin/screen-tools/media-rules', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/reward-playback')
+  const note = (id: string) => page.locator(`[data-reward="${id}"] th .checkin-note`)
+  await expect(note('dash')).toHaveText(zh.rewardPlayback.needsTakeover)
+  await expect(note('skip')).toHaveText(zh.rewardPlayback.skipsQueue)
+  // Its own reward needs nothing; one that plays nothing is never settled.
+  await expect(note('own')).toHaveCount(0)
+  await expect(note('none')).toHaveCount(0)
+
+  const toggle = page.getByLabel(zh.rewardPlayback.autoSettle)
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect.poll(() => s.autoSettle).toBe(false)
+  await expect(note('dash')).toHaveCount(0)
+  await expect(note('skip')).toHaveCount(0)
+})
+
 test('the sound overlay of a real Host plays test sounds one at a time, in order, and records nothing', { tag: '@host' }, async ({
   page,
   request,

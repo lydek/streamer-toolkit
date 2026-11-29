@@ -768,6 +768,89 @@ async fn a_redemption_of_an_own_reward_is_fulfilled_or_refunded_and_the_record_f
 }
 
 #[tokio::test]
+async fn redemptions_are_settled_on_twitch_and_a_refusal_is_told_from_a_failure() {
+    use redemption::{SettleOutcome, SettleRequest};
+    let fake = Fake::default();
+    let helix = fake_helix(fake.clone()).await;
+    let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
+    let settle = |scopes: &'static [&'static str]| {
+        let auth = integrations::twitch::auth::TwitchAuth::new(
+            "cid".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            Arc::new(SignedIn(scopes)),
+        );
+        crate::admin::rewards::settler(
+            helix.clone(),
+            http.clone(),
+            Arc::new(tokio::sync::RwLock::new(auth)),
+        )
+    };
+    let request = |fulfil| SettleRequest {
+        twitch_redemption_id: "rd-1".into(),
+        reward_id: "r-own".into(),
+        fulfil,
+    };
+    let manage = settle(&["channel:manage:redemptions"]);
+    assert_eq!(manage(request(true)).await, SettleOutcome::Done);
+    assert_eq!(manage(request(false)).await, SettleOutcome::Done);
+    assert_eq!(
+        fake.redemptions.lock().unwrap().as_slice(),
+        [
+            (
+                "id=rd-1&broadcaster_id=42&reward_id=r-own".to_owned(),
+                serde_json::json!({ "status": "FULFILLED" })
+            ),
+            (
+                "id=rd-1&broadcaster_id=42&reward_id=r-own".to_owned(),
+                serde_json::json!({ "status": "CANCELED" })
+            ),
+        ]
+    );
+    for (status, outcome) in [
+        // Handled on Twitch already.
+        (404, SettleOutcome::Done),
+        (403, SettleOutcome::Refused("rewards.not_ours".into())),
+        (503, SettleOutcome::Failed("twitch.request_refused".into())),
+    ] {
+        *fake.redemption_status.lock().unwrap() = status;
+        assert_eq!(
+            manage(request(true)).await,
+            outcome,
+            "Twitch answered {status}"
+        );
+    }
+    // Without the scope nothing is sent.
+    let sent = fake.redemptions.lock().unwrap().len();
+    assert_eq!(
+        settle(&[])(request(true)).await,
+        SettleOutcome::Refused("twitch.scope_required".into())
+    );
+    assert_eq!(fake.redemptions.lock().unwrap().len(), sent);
+}
+
+#[tokio::test]
+async fn settling_redemptions_is_on_until_turned_off() {
+    let fake = Fake::default();
+    let app = signed_in_app("auto-settle", &fake).await;
+    let get = || req(Method::GET, "/api/admin/redemptions/auto-settle", None);
+    let put = |body: serde_json::Value| {
+        req(
+            Method::PUT,
+            "/api/admin/redemptions/auto-settle",
+            Some(body),
+        )
+    };
+    assert_eq!(json(app.clone().oneshot(get()).await.unwrap()).await, true);
+    let res = app.clone().oneshot(put(false.into())).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(json(app.clone().oneshot(get()).await.unwrap()).await, false);
+    let res = app.oneshot(put("off".into())).await.unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(json(res).await["code"], "redemptions.invalid");
+}
+
+#[tokio::test]
 async fn a_poll_is_started_within_twitch_limits_and_ended_early() {
     let fake = Fake::default();
     let app = signed_in_with(

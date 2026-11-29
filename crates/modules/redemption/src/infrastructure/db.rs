@@ -10,8 +10,11 @@ use toolkit_core::{
 use uuid::Uuid;
 
 use crate::{
-    application::{ListFilter, RedemptionRepository, RepositoryError},
-    domain::{Redemption, RedemptionId, Reward, Status, TwitchRedemptionId, Viewer},
+    application::{ListFilter, RedemptionRepository, RepositoryError, SettleRequest},
+    domain::{
+        Redemption, RedemptionId, Reward, Settlement, Status, TwitchRedemptionId, Viewer,
+        settlement,
+    },
     infrastructure::{REDEMPTION_RECORDED, RedemptionRecorded},
 };
 use toolkit_core::time::{self, Timestamp};
@@ -202,6 +205,162 @@ pub(crate) async fn record_id(
         .fetch_optional(pool)
         .await
         .map_err(storage)
+}
+
+/// Keeps what the Twitch redemption `twitch_id` waits for (once), then [`decide`]s it, in case its results are in
+/// already.
+pub(crate) async fn expect_settlement(
+    pool: &SqlitePool,
+    twitch_id: &str,
+    reward_id: &str,
+    parts: u8,
+    now: Timestamp,
+) -> Result<Option<SettleRequest>, RepositoryError> {
+    sqlx::query(
+        "INSERT INTO redemption_settlements (twitch_redemption_id, reward_id, expected_parts, arrived_at) \
+         VALUES (?, ?, ?, ?) ON CONFLICT (twitch_redemption_id) DO NOTHING",
+    )
+    .bind(twitch_id)
+    .bind(reward_id)
+    .bind(i64::from(parts))
+    .bind(time_text(now))
+    .execute(pool)
+    .await
+    .map_err(storage)?;
+    decide(pool, twitch_id, false).await
+}
+
+/// Decides a waiting redemption by the sound and media results kept for it, and marks it decided in the same
+/// transaction, so it is sent once. `gave_up`: decide now, parts that never reported did not play. `None` when it
+/// is not waiting or its results are not all in.
+pub(crate) async fn decide(
+    pool: &SqlitePool,
+    twitch_id: &str,
+    gave_up: bool,
+) -> Result<Option<SettleRequest>, RepositoryError> {
+    let mut tx = pool.begin().await.map_err(storage)?;
+    let waiting: Option<(String, i64)> = sqlx::query_as(
+        "SELECT reward_id, expected_parts FROM redemption_settlements \
+         WHERE twitch_redemption_id = ? AND state = 'waiting'",
+    )
+    .bind(twitch_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(storage)?;
+    let Some((reward_id, expected)) = waiting else {
+        return Ok(None);
+    };
+    let played: Vec<bool> = sqlx::query_scalar(
+        "SELECT result = 'played' FROM redemption_playback \
+         WHERE twitch_redemption_id = ? AND what IN ('sound', 'media')",
+    )
+    .bind(twitch_id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(storage)?;
+    let Some(decided) = settlement(usize::try_from(expected).unwrap_or(1), &played, gave_up) else {
+        return Ok(None);
+    };
+    let fulfil = decided == Settlement::Fulfill;
+    let marked = sqlx::query(
+        "UPDATE redemption_settlements SET state = 'decided', decision = ? \
+         WHERE twitch_redemption_id = ? AND state = 'waiting'",
+    )
+    .bind(if fulfil { "fulfill" } else { "refund" })
+    .bind(twitch_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(storage)?;
+    tx.commit().await.map_err(storage)?;
+    // Someone else marked it first: only the one that marks it sends, whatever the pool's connections.
+    if marked.rows_affected() == 0 {
+        return Ok(None);
+    }
+    Ok(Some(SettleRequest {
+        twitch_redemption_id: twitch_id.to_owned(),
+        reward_id,
+        fulfil,
+    }))
+}
+
+/// Redemptions that arrived before `before` and were decided but not sent (the app closed while sending).
+pub(crate) async fn decided_before(
+    pool: &SqlitePool,
+    before: Timestamp,
+) -> Result<Vec<SettleRequest>, RepositoryError> {
+    let rows: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT twitch_redemption_id, reward_id, decision FROM redemption_settlements \
+         WHERE state = 'decided' AND arrived_at < ? ORDER BY arrived_at",
+    )
+    .bind(time_text(before))
+    .fetch_all(pool)
+    .await
+    .map_err(storage)?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(twitch_redemption_id, reward_id, decision)| SettleRequest {
+                twitch_redemption_id,
+                reward_id,
+                fulfil: decision == "fulfill",
+            },
+        )
+        .collect())
+}
+
+/// Twitch redemption IDs that arrived before `before` and still wait for results.
+pub(crate) async fn waiting_before(
+    pool: &SqlitePool,
+    before: Timestamp,
+) -> Result<Vec<String>, RepositoryError> {
+    sqlx::query_scalar(
+        "SELECT twitch_redemption_id FROM redemption_settlements \
+         WHERE state = 'waiting' AND arrived_at < ? ORDER BY arrived_at",
+    )
+    .bind(time_text(before))
+    .fetch_all(pool)
+    .await
+    .map_err(storage)
+}
+
+/// Ends a decided settlement as `done`, or `failed` with its error code.
+pub(crate) async fn finish_settlement(
+    pool: &SqlitePool,
+    twitch_id: &str,
+    failed: Option<&str>,
+) -> Result<(), RepositoryError> {
+    sqlx::query(
+        "UPDATE redemption_settlements SET state = ?, error = ? \
+         WHERE twitch_redemption_id = ? AND state = 'decided'",
+    )
+    .bind(if failed.is_some() { "failed" } else { "done" })
+    .bind(failed)
+    .bind(twitch_id)
+    .execute(pool)
+    .await
+    .map(|_| ())
+    .map_err(storage)
+}
+
+/// Why settling each of these Twitch redemptions failed for good, by Twitch redemption ID.
+pub(crate) async fn settle_errors(
+    pool: &SqlitePool,
+    twitch_ids: &[String],
+) -> Result<HashMap<String, String>, RepositoryError> {
+    if twitch_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut q = QueryBuilder::<Sqlite>::new(
+        "SELECT twitch_redemption_id, error FROM redemption_settlements \
+         WHERE state = 'failed' AND error IS NOT NULL AND twitch_redemption_id IN (",
+    );
+    let mut ids = q.separated(", ");
+    for id in twitch_ids {
+        ids.push_bind(id);
+    }
+    q.push(")");
+    let rows: Vec<(String, String)> = q.build_query_as().fetch_all(pool).await.map_err(storage)?;
+    Ok(rows.into_iter().collect())
 }
 
 /// `WHERE` for [`ListFilter`]; every value is bound, none is spliced into the SQL.
@@ -850,7 +1009,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn simulated_redemptions_are_never_stored() {
         let pool = pool().await;
-        let service = RedemptionService::start(repo(&pool), modules("sim"), |_| {});
+        let service = RedemptionService::start(repo(&pool), modules("sim"), |_, _| {});
         use RedemptionChange::*;
         use RedemptionStatus::*;
         service.receive(event("sim", Added, Unfulfilled), Source::Simulation);
@@ -866,7 +1025,7 @@ pub(crate) mod tests {
     async fn disabled_module_drops_redemptions_and_keeps_the_records() {
         let pool = pool().await;
         let switch = modules("disabled");
-        let service = RedemptionService::start(repo(&pool), switch.clone(), |_| {});
+        let service = RedemptionService::start(repo(&pool), switch.clone(), |_, _| {});
         let repo = repo(&pool);
         use RedemptionChange::*;
         use RedemptionStatus::*;

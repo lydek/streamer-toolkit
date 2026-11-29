@@ -15,6 +15,10 @@
       <p v-if="r.user_input" class="input">{{ r.user_input }}</p>
       <!-- What it played: — for nothing, 沒有紀錄 for a record from before this was kept. -->
       <p class="played">{{ t('redemption.played.label') }}{{ playedText(r) }}</p>
+      <!-- Settling it by what it played failed for good; it can still be handled by hand below. -->
+      <p v-if="r.settle_error && r.status === 'unfulfilled'" class="settle-error">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true" />{{ t('redemption.settleFailed', { reason: errorMessage(r.settle_error) }) }}
+      </p>
       <div class="foot">
         <time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time>
         <!-- Waiting redemptions of the toolkit's own rewards can be handled here; Twitch allows no others. -->
@@ -218,6 +222,14 @@ time {
 .played {
   margin: 0.25rem 0 0;
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.settle-error {
+  display: flex;
+  gap: 0.375rem;
+  align-items: baseline;
+  margin: 0.25rem 0 0;
   font-size: 0.875rem;
 }
 </style>

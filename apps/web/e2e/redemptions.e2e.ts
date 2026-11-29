@@ -106,6 +106,20 @@ test('no records: the drawer and the full page say so', async ({ page }) => {
   await expect(page.getByText(zh.redemption.noMatch)).toBeVisible()
 })
 
+test('a waiting redemption that could not be settled by what it played says why', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  const items = [
+    record(1, { settle_error: 'rewards.not_ours' }),
+    // Handled since (by hand or on Twitch): nothing to say any more.
+    record(2, { status: 'fulfilled', settle_error: 'twitch.unreachable' }),
+  ]
+  await mockRecords(page, () => ({ items, total: items.length }))
+  await page.goto('/admin/redemptions')
+  const failed = page.locator('.settle-error')
+  await expect(failed).toHaveCount(1)
+  await expect(failed).toHaveText(zh.redemption.settleFailed.replace('{reason}', zh.errors.rewards.not_ours))
+})
+
 test('the full page sends the filters, pages through and reloads on changes', async ({ page }) => {
   await mockAdmin(page, { modules })
   let total = 120

@@ -5,7 +5,7 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::RedemptionService;
+pub use application::{RedemptionService, Settle, SettleOutcome, SettleRequest};
 pub use infrastructure::{
     REDEMPTION_RECORDED, RedemptionChangedEvent, RedemptionChangedPayload, RedemptionRecorded,
     db::{MIGRATOR, RedeemedEntry, count_between, record_count, redeemed_between},

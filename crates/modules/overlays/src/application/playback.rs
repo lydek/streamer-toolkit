@@ -139,14 +139,14 @@ impl<R: OverlayRepository> OverlayService<R> {
     }
 
     /// Queues the reward's video or GIF for a new redemption, for as long as it shows. Kept in memory only, so
-    /// redemptions from before a restart never show late.
-    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) {
+    /// redemptions from before a restart never show late. `true` when it was queued, so its result will be reported.
+    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) -> bool {
         let deps = &self.playback.deps;
         if r.change != RedemptionChange::Added || !deps.modules.is_enabled(modules::MEDIA) {
-            return;
+            return false;
         }
         let Some((show, title)) = self.show_for(&r.reward_id) else {
-            return;
+            return false;
         };
         let subject = Subject::Media {
             media: title,
@@ -197,6 +197,7 @@ impl<R: OverlayRepository> OverlayService<R> {
             }),
             done: Some(done),
         });
+        true
     }
 
     /// 試播: shows the reward's media on the alerts overlay right away, as `source=simulation`, without the

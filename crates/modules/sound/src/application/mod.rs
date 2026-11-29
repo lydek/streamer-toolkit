@@ -134,12 +134,13 @@ impl SoundService {
     /// Queues the sound chosen for a new redemption's reward on the presentation queue, for as long as it plays;
     /// `/overlay/sound/` plays it when its turn comes. Kept in memory only, so redemptions from before a restart
     /// never play late.
-    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) {
+    /// `true` when a sound was queued, so its result will be reported.
+    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) -> bool {
         if r.change != RedemptionChange::Added || !self.modules.is_enabled(modules::SOUND) {
-            return;
+            return false;
         }
         let Cue::File { id, volume } = self.cue(&format!("reward.{}", r.reward_id)) else {
-            return;
+            return false;
         };
         let entry = self.list().into_iter().find(|e| e.id == id);
         let show = entry
@@ -183,6 +184,7 @@ impl SoundService {
             }),
             done: Some(done),
         });
+        true
     }
 
     /// The latest reward sounds queued (this launch only), newest first, with what became of each.

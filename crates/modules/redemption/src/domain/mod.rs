@@ -109,9 +109,43 @@ impl Redemption {
     }
 }
 
+/// What a redemption becomes on Twitch once settled by what it played.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Settlement {
+    Fulfill,
+    Refund,
+}
+
+/// How a redemption that queued `expected` parts is settled, given whether each reported part played: refunded as
+/// soon as one did not, fulfilled once all played. `None` while parts are still out, unless `gave_up` (a part lost
+/// to a restart never played).
+pub(crate) fn settlement(expected: usize, played: &[bool], gave_up: bool) -> Option<Settlement> {
+    if played.iter().any(|p| !p) {
+        Some(Settlement::Refund)
+    } else if played.len() >= expected {
+        Some(Settlement::Fulfill)
+    } else {
+        gave_up.then_some(Settlement::Refund)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settled_by_what_played() {
+        use Settlement::*;
+        assert_eq!(settlement(1, &[true], false), Some(Fulfill));
+        assert_eq!(settlement(2, &[true], false), None);
+        assert_eq!(settlement(2, &[true, true], false), Some(Fulfill));
+        // One part not played refunds at once, without waiting for the other.
+        assert_eq!(settlement(2, &[false], false), Some(Refund));
+        assert_eq!(settlement(2, &[true, false], false), Some(Refund));
+        assert_eq!(settlement(1, &[], false), None);
+        assert_eq!(settlement(2, &[true], true), Some(Refund));
+        assert_eq!(settlement(1, &[], true), Some(Refund));
+    }
     use Status::*;
 
     fn redemption(status: Status) -> Redemption {

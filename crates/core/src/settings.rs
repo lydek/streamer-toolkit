@@ -78,6 +78,10 @@ pub struct Settings {
     /// The admin UI's text size in percent (the Host checks the range). `None`: never changed, 100.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_size: Option<u16>,
+    /// 兌換時播放: settle redemptions on Twitch by what they played (fulfilled when everything played, refunded
+    /// otherwise). `None`: never changed, on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settle_redemptions: Option<bool>,
     /// How long chat and activity records are kept. `None`: never changed, [`RecordRetention::DEFAULT`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub record_retention: Option<RecordRetention>,
@@ -500,6 +504,7 @@ impl Default for Settings {
             services: None,
             tab_bar: None,
             text_size: None,
+            settle_redemptions: None,
             record_retention: None,
             chat_template: "default".into(),
             chat_text_size: None,

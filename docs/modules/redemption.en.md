@@ -1,4 +1,4 @@
-<!-- source: docs/modules/redemption.md source-sha256: 911904dba3f19fef64272155bcb8fcbfd575164134476aebcaf50ad609112a04 -->
+<!-- source: docs/modules/redemption.md source-sha256: c5cedca62bc5006a9566ac8a391dc184824646976e05bbcfef822b1fa5b3fcce -->
 [繁體中文](redemption.md) | **English**
 
 # Redemption records
@@ -19,6 +19,13 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 - The viewer's text is stored as-is and escaped when shown.
 - Times are stored in UTC; when Twitch's redemption time cannot be read, the time received is used.
 
+## Settling by what played
+- A redemption that queued a reward sound or reward media while the switch on the 兌換時播放 page was on gets a settlement, with how many parts to wait for (1 or 2). Only new, unfulfilled redemptions are settled.
+- Each stored playback result (check-in cards do not count) triggers a decision: refunded as soon as one part did not play (file missing, skipped, cleared, emergency stop, turned down by a full queue, overlay not open), fulfilled once all played.
+- The decision and its "decided" mark are in one transaction, tried both when the redemption is stored and when a result is stored; only the first to mark it sends, so each is sent once, also when a result arrives first.
+- A 404 from Twitch (no longer waiting) counts as done; a reward the toolkit did not make, a sign-in without the scope and being signed out are not tried again; an unreachable or busy Twitch is retried, and a final failure keeps its error code on the settlement, which the redemption records show.
+- After an app restart: decided ones not yet sent are sent again; waiting ones are settled after 30 seconds, and a part lost to the restart counts as not played, so they are refunded.
+
 ## Status transitions
 | From | Can become |
 |---|---|
@@ -38,4 +45,5 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 - When a status update arrives before the redemption itself, no data is lost and the status does not go back.
 - Simulated events create no records; nor does anything while the module is disabled.
 - Browsing: filter by redemption time range, viewer (part of the login or display name), part of the reward name and status, newest first, in pages; an empty state when there are no records; the viewer's text is escaped when shown.
+- Settling by what played: fulfilled when everything played, refunded when one part did not; check-in cards do not count; a redelivered result does not send again; a temporary Twitch failure is retried, a refusal is not and its reason is kept; after a restart, unsent ones are sent and lost ones settled.
 - All of the above are tested (the repository with real SQLite).
