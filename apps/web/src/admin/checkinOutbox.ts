@@ -1,15 +1,13 @@
 import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
+import type { Incoming } from '../overlay/chat/chat'
 import { type Schemas, api, client } from './api'
 
 /*
- * The check-in outbox (backlog while paused, redemptions that kept failing), read by one shared 2 s poll while any
- * reader wants it: 設定 › 功能 › 打卡 and the check-in drawer (both through CheckinOutbox.vue) and the home page's
- * 待處理. Opening the drawer on home therefore never starts a second poll.
+ * The check-in outbox (backlog while paused, redemptions that kept failing), shared by 設定 › 功能 › 打卡, the check-in
+ * drawer (both through CheckinOutbox.vue) and the home page's 待處理. The Host pushes it as `checkin.outbox`; the app
+ * bar hands each one over (`acceptOutbox`), so nobody asks again.
  */
-const POLL_MS = 2000
 const outbox = shallowRef<Schemas['CheckinOutbox']>()
-let readers = 0
-let timer: number | undefined
 let reading: Promise<Schemas['CheckinOutbox']> | undefined
 let reads = 0
 
@@ -32,25 +30,23 @@ export function loadOutbox(fresh = false): Promise<Schemas['CheckinOutbox']> {
   return read
 }
 
-function start() {
-  if (readers++ === 0) timer = window.setInterval(() => void loadOutbox().catch(() => {}), POLL_MS)
-}
-function stop() {
-  if (--readers === 0) window.clearInterval(timer)
+/** Takes `checkin.outbox` from the admin socket (its snapshot after every reconnect too); a read in flight loses to it. */
+export function acceptOutbox(msg: Incoming) {
+  const pushed = msg.type === 'snapshot' ? msg.payload['checkin.outbox']?.at(-1)?.payload : msg.type === 'checkin.outbox' ? msg.payload : undefined
+  if (!pushed) return
+  reads++
+  outbox.value = pushed
 }
 
-/** The shared outbox while `wanted` is true (e.g. while the check-in module is on); stops reading with its scope. */
+/** The shared outbox while `wanted` is true (e.g. while the check-in module is on): read once, then pushed. */
 export function useCheckinOutbox(wanted: () => boolean = () => true): { outbox: Ref<Schemas['CheckinOutbox'] | undefined> } {
-  let on = false
-  const set = (want: boolean) => {
-    if (want === on) return
-    on = want
-    if (want) {
-      start()
-      void loadOutbox().catch(() => {})
-    } else stop()
-  }
-  watch(wanted, set, { immediate: true })
-  onScopeDispose(() => set(false))
+  const stop = watch(
+    wanted,
+    (want) => {
+      if (want && !outbox.value) void loadOutbox().catch(() => {})
+    },
+    { immediate: true },
+  )
+  onScopeDispose(stop)
   return { outbox }
 }

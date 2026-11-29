@@ -2,7 +2,7 @@
 // admin API and `/ws/admin` mocked (the rules themselves are tested on real SQLite in crates/modules/checkin).
 import { type Page, type WebSocketRoute, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { mockAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
+import { mockAdmin, pushAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
 
 type Schemas = components['schemas']
 
@@ -263,13 +263,13 @@ test('home 待處理 shows check-in redemptions that kept failing, without openi
     dead = dead.filter((d) => !r.request().url().includes(`/${d.event_id}/`))
     return r.fulfill({ status: 204 })
   })
-  await liveSocket(page)
   await page.goto('/admin/')
   await toLiveHome(page)
   const item = (n: number) => page.getByRole('button', { name: zh.home.pendingCheckin.replace('{n}', String(n)) })
   await expect(item(2)).toBeVisible()
-  // The drawer is closed: the count still follows the outbox.
+  // The drawer is closed: the count still follows the outbox, as the Host pushes it.
   dead = [letter('e1')]
+  await pushAdmin(page, { id: 'o1', type: 'checkin.outbox', version: 1, seq: 50, occurredAt: '2026-11-16T10:00:00.000Z', source: 'system', payload: { pending: 0, oldest_pending_at: null, dead_letters: dead } })
   await expect(item(1)).toBeVisible()
 
   // Still there after closing: focus goes back to it.

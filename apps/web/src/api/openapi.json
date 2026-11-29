@@ -11904,7 +11904,7 @@
       },
       "CheckinOutbox": {
         "type": "object",
-        "description": "Redemptions waiting for the check-in module (while it is paused), and those it failed to take.",
+        "description": "Redemptions waiting for the check-in module (while it is paused), and those it failed to take; also the payload of\n`checkin.outbox`.",
         "required": [
           "pending",
           "dead_letters"
@@ -11929,6 +11929,52 @@
             "minimum": 0
           }
         }
+      },
+      "CheckinOutboxEvent": {
+        "type": "object",
+        "description": "A `checkin.outbox` event exactly as `/ws/admin` sends it whenever the check-in backlog or its dead letters change\n(the same body as `GET /api/admin/checkin/outbox`). Viewer text inside, so admin only: overlay sockets never get\n`checkin.*` events they do not read.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CheckinOutbox"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CheckinOutboxType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CheckinOutboxType": {
+        "type": "string",
+        "enum": [
+          "checkin.outbox"
+        ]
       },
       "CheckinRecent": {
         "type": "object",
@@ -16745,6 +16791,13 @@
               "$ref": "#/components/schemas/ChatTextSizeEvent"
             },
             "description": "At most one: the chat overlay's text size."
+          },
+          "checkin.outbox": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckinOutboxEvent"
+            },
+            "description": "At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots."
           },
           "counter.marathon": {
             "type": "array",

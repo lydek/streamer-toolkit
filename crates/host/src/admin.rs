@@ -71,6 +71,7 @@ use simulate::{simulate_alert, simulate_chat, simulate_checkin};
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
+pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use twitch_account::{TwitchProfiles, TwitchStatusEvent, publish_twitch_status};
 
 pub(crate) struct AdminState {

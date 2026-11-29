@@ -12,7 +12,7 @@ use std::{
 };
 
 use sqlx::{QueryBuilder, Sqlite, SqliteConnection, SqlitePool, migrate::Migrator};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 
 use crate::modules::Modules;
 use crate::time::{self, Timestamp};
@@ -54,6 +54,8 @@ pub struct Outbox {
     modules: Arc<Modules>,
     subscriptions: Vec<Subscription>,
     wake: Notify,
+    /// Ticks whenever a delivery may have changed state (published, delivered, failed, retried, skipped).
+    changes: watch::Sender<()>,
 }
 
 /// Events a subscriber has not received yet.
@@ -102,7 +104,13 @@ impl Outbox {
             modules,
             subscriptions,
             wake: Notify::new(),
+            changes: watch::Sender::new(()),
         })
+    }
+
+    /// Ticks whenever a delivery may have changed state, so a backlog or the dead letters can be read again.
+    pub fn changes(&self) -> watch::Receiver<()> {
+        self.changes.subscribe()
     }
 
     fn modules(&self) -> BTreeSet<&'static str> {
@@ -158,6 +166,7 @@ impl Outbox {
     /// Lets the dispatcher run now instead of at its next poll.
     pub fn wake(&self) {
         self.wake.notify_one();
+        self.changes.send_replace(());
     }
 
     /// Spawns the dispatcher, which also delivers what was left over before a restart; needs a Tokio runtime.
@@ -282,8 +291,9 @@ impl Outbox {
         .bind(id)
         .bind(module)
         .execute(&self.pool)
-        .await
-        .map(|_| ())
+        .await?;
+        self.changes.send_replace(());
+        Ok(())
     }
 
     async fn fail(
@@ -306,21 +316,27 @@ impl Outbox {
         .bind(id)
         .bind(module)
         .execute(&self.pool)
-        .await
-        .map(|_| ())
+        .await?;
+        self.changes.send_replace(());
+        Ok(())
     }
 
     /// Marks every event `module` has not received yet as skipped; returns how many. Called before a closed module
     /// is enabled again, so events from the closed period are never delivered.
     pub async fn skip_pending(&self, module: &str) -> sqlx::Result<u64> {
-        sqlx::query(
+        let skipped = sqlx::query(
             "UPDATE outbox_deliveries SET state = 'skipped', updated_at = ? WHERE subscriber = ? AND state = 'pending'",
         )
         .bind(time_text(Timestamp::now()))
         .bind(module)
         .execute(&self.pool)
-        .await
-        .map(|r| r.rows_affected())
+        .await?
+        .rows_affected();
+        // A closed module is swept every second: only a sweep that skipped something is a change.
+        if skipped > 0 {
+            self.changes.send_replace(());
+        }
+        Ok(skipped)
     }
 
     pub async fn backlog(&self, module: &str) -> sqlx::Result<Backlog> {
@@ -385,15 +401,20 @@ impl Outbox {
 
     /// Gives up on a dead letter; `false` when there is no such dead letter.
     pub async fn skip(&self, module: &str, event_id: &str) -> sqlx::Result<bool> {
-        sqlx::query(
+        let skipped = sqlx::query(
             "UPDATE outbox_deliveries SET state = 'skipped', updated_at = ?              WHERE subscriber = ? AND event_id = ? AND state = 'dead'",
         )
         .bind(time_text(Timestamp::now()))
         .bind(module)
         .bind(event_id)
         .execute(&self.pool)
-        .await
-        .map(|r| r.rows_affected() == 1)
+        .await?
+        .rows_affected()
+            == 1;
+        if skipped {
+            self.changes.send_replace(());
+        }
+        Ok(skipped)
     }
 
     /// Drops the deliveries of modules that no longer subscribe to anything, then every event no subscriber still
@@ -643,6 +664,39 @@ pub(crate) mod tests {
             "dead",
             "a dead event waits for the broadcaster"
         );
+    }
+
+    #[tokio::test]
+    async fn changes_tick_on_each_state_change_and_not_on_an_empty_sweep() {
+        let pool = with_inbox().await;
+        let handler = recorder(&pool);
+        let outbox = Outbox::new(
+            pool.clone(),
+            modules(),
+            vec![sub("checkin", handler.clone())],
+        );
+        let mut changes = outbox.changes();
+        let ticked = |changes: &mut watch::Receiver<()>| {
+            changes.has_changed().unwrap() && {
+                changes.borrow_and_update();
+                true
+            }
+        };
+        // An empty sweep or a skip of nothing changes nothing.
+        outbox.skip_pending("checkin").await.unwrap();
+        assert!(!outbox.skip("checkin", "nope").await.unwrap());
+        assert!(!ticked(&mut changes));
+        // Published (the caller wakes it), then delivered.
+        publish(&outbox, &pool, "e1").await;
+        outbox.wake();
+        assert!(ticked(&mut changes));
+        outbox.dispatch(at(0)).await.unwrap();
+        assert!(ticked(&mut changes));
+        // Swept while pending: a change.
+        publish(&outbox, &pool, "e2").await;
+        changes.borrow_and_update();
+        assert_eq!(outbox.skip_pending("checkin").await.unwrap(), 1);
+        assert!(ticked(&mut changes));
     }
 
     #[tokio::test]
