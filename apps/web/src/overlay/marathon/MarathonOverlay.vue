@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { clockText } from '../../admin/home'
+import { clockText } from '../../clock'
 import type { Incoming } from '../chat/chat'
 import { type Marathon, remainingMs } from './marathon'
 

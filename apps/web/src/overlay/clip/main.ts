@@ -1,6 +1,6 @@
 // `/overlay/clip/`: shows the current SO clip through Twitch's official embed. Read-only: the Host decides what
 // plays and when; this page only follows `clip.state`, from the snapshot after every (re)connect.
-import { i18n } from '../../i18n'
+import { i18n } from '../i18n'
 import type { Incoming } from '../chat/chat'
 import { type ClipState, render, view } from './clip'
 
