@@ -910,6 +910,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/console": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the remote console listens, on which port, or why it does not. */
+        get: operations["console_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/counters": {
         parameters: {
             query?: never;
@@ -4231,6 +4248,22 @@ export interface components {
              */
             twitch_latency_ms?: number | null;
             twitch_signed_in: boolean;
+        };
+        /** @description Whether the console listens, and why not when it should. */
+        ConsoleStatus: {
+            /** @enum {string} */
+            state: "off";
+        } | {
+            /** Format: int32 */
+            port: number;
+            /** @enum {string} */
+            state: "listening";
+        } | {
+            code: string;
+            /** Format: int32 */
+            port: number;
+            /** @enum {string} */
+            state: "failed";
         };
         /**
          * @description What a backup holds.
@@ -8860,6 +8893,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    console_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleStatus"];
+                };
             };
         };
     };

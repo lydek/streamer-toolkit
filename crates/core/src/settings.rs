@@ -82,6 +82,9 @@ pub struct Settings {
     /// otherwise). `None`: never changed, on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub settle_redemptions: Option<bool>,
+    /// The remote console for a paired OBS dock or browser. `None`: never changed, off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub console: Option<ConsoleSettings>,
     /// How long chat and activity records are kept. `None`: never changed, [`RecordRetention::DEFAULT`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub record_retention: Option<RecordRetention>,
@@ -481,6 +484,16 @@ impl Default for CardStyle {
     }
 }
 
+/// The remote console: whether it listens, and on which port (`None`: the build's default; the Host checks a saved
+/// one).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConsoleSettings {
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ObsSettings {
@@ -526,6 +539,7 @@ impl Default for Settings {
             tab_bar: None,
             text_size: None,
             settle_redemptions: None,
+            console: None,
             record_retention: None,
             chat_template: "default".into(),
             chat_text_size: None,

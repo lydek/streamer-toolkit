@@ -463,6 +463,8 @@ dialog.dlg::backdrop { background: #000000b0; }
 .failed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--t-red); }
 .failed .pi { color: var(--red); }
 .failed p { margin: 0 auto 0 0; }
+/* A field's own error, next to it, read out when it appears */
+.field-error { margin: .25rem 0 0; color: var(--red); font-size: .875rem; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: 1.25rem; align-items: start; }
 .gallery > section { display: grid; gap: 0.75rem; }
 .gallery h2 { font-size: 1rem; }
@@ -944,6 +946,12 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .obs-acts { display: inline-flex; justify-content: flex-end; gap: 0.25rem; white-space: nowrap; }
 .src-link { cursor: pointer; border: 0; font: inherit; }
 .modlist > .feat-cat { padding: 0.75rem 1.25rem 0.25rem; font-size: 0.8125rem; color: var(--s400); list-style: none; }
+.remote { max-width: 28rem; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+.remote-panel { display: flex; flex-direction: column; gap: 1rem; }
+.remote-status { display: flex; flex-wrap: wrap; gap: .5rem; }
+.remote-btns { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 1.25rem 1.25rem; }
+.remote-btns .btn { flex: 1 1 8rem; justify-content: center; }
+.remote-chat { list-style: none; margin: 0; padding: 0 1.25rem .75rem; display: flex; flex-direction: column; gap: .25rem; }
 .src-line { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
 .rw-settle { display: inline-flex; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
 .scene-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
@@ -2019,6 +2027,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
         <button type="button" data-go="port">連接埠被佔用</button>
         <button type="button" data-dialog="close-hint">關閉視窗提示</button>
         <button type="button" data-go="states">載入、空、錯誤與通知</button>
+        <button type="button" data-go="remote">遙控台（裝置畫面）</button>
       </nav>
     </div>
 
@@ -2177,6 +2186,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
     <nav class="toc" aria-label="設定分區">
       <button type="button" data-section="general" aria-current="page"><i class="pi pi-sliders-h"></i>一般</button>
       <button type="button" data-section="connections"><i class="pi pi-link"></i>連線<span class="dot" style="background:var(--yellow);margin-left:auto" title="OBS 重新連線中"></span></button>
+      <button type="button" data-section="console"><i class="pi pi-mobile"></i>遙控台</button>
       <button type="button" data-section="modules"><i class="pi pi-th-large"></i>功能</button>
       <div class="toc-sub" id="toc-feat" hidden></div>
             <button type="button" data-section="profiles"><i class="pi pi-clone"></i>設定檔</button>
@@ -2271,6 +2281,36 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 
 
 
+      </div>
+
+      <!-- 遙控台：OBS 停駐視窗或其他瀏覽器，配對後操作直播中會用到的功能 -->
+      <div data-panel="console" hidden>
+        <section class="card" aria-labelledby="h-console">
+          <div class="card-head"><span class="badge-icon tint-primary"><i class="pi pi-mobile"></i></span>
+            <div><h2 id="h-console">遙控台</h2>
+              <span class="sub" id="console-sub"><span class="dot" style="background:var(--green)"></span>開啟中</span></div>
+            <div class="row-switch push"><span></span><label class="switch"><input type="checkbox" role="switch" id="console-on" checked aria-label="開啟遙控台"><span></span></label></div>
+          </div>
+          <div class="rows" id="console-rows">
+            <div class="row"><span>網址</span><div class="inline"><code>http://127.0.0.1:47820/</code><button class="btn btn-secondary" type="button" data-toast="success:已複製網址。"><i class="pi pi-copy"></i>複製網址</button></div>
+              <span class="hint">貼到 OBS 的「自訂瀏覽器停駐視窗」。</span></div>
+            <div class="row"><label for="console-port">連接埠</label><div class="inline"><input id="console-port" class="input" style="max-width:8rem" value="47820" inputmode="numeric" aria-describedby="console-port-err"><button class="btn btn-secondary" type="button" data-dialog="console-port">套用</button></div>
+              <span class="hint field-error" id="console-port-err" role="alert" hidden>連接埠 47820 已被其他程式使用，請換一個（1024～65535）。</span></div>
+          </div>
+          <div class="feat-proto" style="padding:0 1.25rem 1rem"><label><input type="checkbox" id="console-busy-proto">原型：連接埠被佔用</label></div>
+        </section>
+
+        <section class="card" aria-labelledby="h-devices">
+          <div class="card-head"><div><h2 id="h-devices">已配對的裝置</h2><span class="sub" id="devices-sub">2 台</span></div>
+            <button class="btn btn-primary push" type="button" data-dialog="pair" id="pair-btn" aria-describedby="devices-sub"><i class="pi pi-plus"></i>新增裝置</button></div>
+          <div class="empty" id="devices-empty" hidden><i class="pi pi-mobile" aria-hidden="true"></i><b>還沒有配對的裝置</b></div>
+          <div class="tbl-wrap" id="devices-table" style="background:none;border-radius:0"><table class="tbl"><thead><tr><th>名稱</th><th>配對時間</th><th>最後使用</th><th><span class="sr-only">操作</span></th></tr></thead><tbody>
+            <tr><td>OBS Dock</td><td>11/29 20:14</td><td>剛剛</td><td class="num"><button class="btn btn-text" type="button" data-dialog="revoke" aria-label="撤銷：OBS Dock">撤銷</button></td></tr>
+            <tr><td>筆電</td><td>11/20 18:02</td><td>3 天前</td><td class="num"><button class="btn btn-text" type="button" data-dialog="revoke" aria-label="撤銷：筆電">撤銷</button></td></tr>
+          </tbody></table></div>
+          <div class="card-foot" id="devices-foot"><button class="btn btn-text" type="button" data-dialog="revoke-all">全部撤銷</button></div>
+          <div class="feat-proto" style="padding:0 1.25rem 1rem"><label><input type="radio" name="devices-proto" value="two" checked>原型：2 台</label><label><input type="radio" name="devices-proto" value="none">原型：沒有裝置</label><label><input type="radio" name="devices-proto" value="full">原型：滿 10 台</label></div>
+        </section>
       </div>
 
       <!-- 功能 -->
@@ -4200,6 +4240,74 @@ primevue 4 — MIT
   </div></div>
 </section>
 
+<!-- ================= REMOTE CONSOLE (the page a paired OBS dock or browser shows; served by the console port) ================= -->
+<section id="view-remote" hidden>
+  <header class="fp-head">
+    <button class="btn btn-secondary" type="button" data-go="home"><i class="pi pi-arrow-left"></i>回首頁</button>
+    <div><h1>遙控台（裝置畫面）</h1></div>
+    <div class="feat-proto push" role="radiogroup" aria-label="原型：裝置畫面的狀態"><label><input type="radio" name="rm-state" value="paired" checked>已配對</label><label><input type="radio" name="rm-state" value="pair">未配對</label><label><input type="radio" name="rm-state" value="revoked">已被撤銷</label><label><input type="radio" name="rm-state" value="reconnecting">重新連線中</label><label><input type="radio" name="rm-state" value="obs-down">OBS 未連線</label></div>
+  </header>
+  <div class="remote">
+    <!-- Not paired: only this shows. The code is typed, never put in the URL. -->
+    <form class="card remote-pair" id="rm-pair" hidden onsubmit="return false">
+      <div class="card-head"><span class="badge-icon tint-primary"><i class="pi pi-lock"></i></span><h2 id="rm-pair-h">配對遙控台</h2></div>
+      <p class="field-error" id="rm-revoked" role="alert" style="margin:0 1.25rem" hidden>這個裝置已被撤銷，請重新配對。</p>
+      <div class="rows">
+        <div class="row"><label for="rm-code">配對碼</label><input id="rm-code" class="input" inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="8 位數字" aria-describedby="rm-code-err rm-code-help">
+          <span class="hint field-error" id="rm-code-err" role="alert" hidden>配對碼不對或已失效，請在電腦上換一組。</span></div>
+        <div class="row"><label for="rm-name">裝置名稱</label><input id="rm-name" class="input" maxlength="40" value="OBS Dock"></div>
+      </div>
+      <p class="help" id="rm-code-help" style="margin:0 1.25rem">在電腦上的「設定 › 遙控台 › 新增裝置」取得。</p>
+      <div class="card-foot"><button class="btn btn-primary" type="submit" id="rm-pair-go">配對</button></div>
+    </form>
+
+    <!-- Paired: what a stream needs at hand. -->
+    <div id="rm-panel" class="remote-panel">
+      <p class="field-error" id="rm-reconnecting" role="status" hidden><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> 和本工具的連線中斷，重新連線中…</p>
+      <div class="remote-status">
+        <span class="chip fulfilled"><i class="pi pi-check-circle" aria-hidden="true"></i>Twitch 已連線</span>
+        <span class="chip fulfilled" id="rm-obs"><i class="pi pi-check-circle" aria-hidden="true"></i>OBS 已連線</span>
+        <span class="chip"><i class="pi pi-circle-fill" aria-hidden="true" style="color:var(--red)"></i>直播中 1:23:45</span>
+      </div>
+      <section class="card" aria-labelledby="rm-q">
+        <div class="card-head"><h2 id="rm-q">呈現佇列</h2><span class="sub">播放中：阿凱訂閱特效 · 排隊 2 個</span></div>
+        <div class="remote-btns"><button class="btn btn-secondary" type="button" data-toast="info:已跳過。"><i class="pi pi-step-forward"></i>跳過</button><button class="btn btn-danger" type="button" data-toast="info:已緊急停止。"><i class="pi pi-stop-circle"></i>緊急停止</button></div>
+      </section>
+      <section class="card" aria-labelledby="rm-scene">
+        <div class="card-head"><h2 id="rm-scene">場景</h2><span class="sub">目前：遊戲</span></div>
+        <div class="remote-btns" id="rm-scenes"><button class="btn btn-primary" type="button" aria-pressed="true">遊戲</button><button class="btn btn-secondary" type="button" aria-pressed="false">聊天</button><button class="btn btn-secondary" type="button" aria-pressed="false">休息</button></div>
+        <p class="help" id="rm-scenes-off" style="margin:0 1.25rem 1.25rem" hidden>OBS 沒連上，不能切換場景。</p>
+      </section>
+      <section class="card" aria-labelledby="rm-sound">
+        <div class="card-head"><h2 id="rm-sound">音效</h2></div>
+        <div class="remote-btns"><button class="btn btn-secondary" type="button">叮咚</button><button class="btn btn-secondary" type="button">歡呼</button><button class="btn btn-secondary" type="button">拍手</button><button class="btn btn-text" type="button"><i class="pi pi-stop"></i>停止</button></div>
+      </section>
+      <section class="card" aria-labelledby="rm-music">
+        <div class="card-head"><h2 id="rm-music">背景音樂</h2><span class="sub">Lo-fi · 聊天歌單</span></div>
+        <div class="remote-btns"><button class="btn btn-secondary" type="button"><i class="pi pi-pause"></i>暫停</button><button class="btn btn-secondary" type="button"><i class="pi pi-step-forward"></i>下一首</button></div>
+      </section>
+      <section class="card" aria-labelledby="rm-count">
+        <div class="card-head"><h2 id="rm-count">計數器</h2></div>
+        <div class="rows">
+          <div class="row"><span>死亡次數</span><div class="inline"><b style="min-width:2rem;text-align:right">12</b><button class="btn btn-secondary" type="button" aria-label="死亡次數加一">＋1</button></div></div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="rm-marathon">
+        <div class="card-head"><h2 id="rm-marathon">訂閱馬拉松</h2><span class="sub">剩 3:12:05</span></div>
+        <div class="remote-btns"><button class="btn btn-secondary" type="button"><i class="pi pi-pause"></i>暫停</button><button class="btn btn-secondary" type="button">＋5 分鐘</button></div>
+      </section>
+      <section class="card" aria-labelledby="rm-break">
+        <div class="card-head"><h2 id="rm-break">休息畫面</h2><div class="row-switch push"><span></span><label class="switch"><input type="checkbox" role="switch" aria-label="顯示休息畫面"><span></span></label></div></div>
+      </section>
+      <section class="card" aria-labelledby="rm-chat">
+        <div class="card-head"><h2 id="rm-chat">聊天室</h2></div>
+        <ul class="remote-chat" role="log" aria-labelledby="rm-chat"><li><b>小魚</b> 晚安～</li><li><b>阿凱</b> 這首好聽</li></ul>
+        <form class="inline" style="padding:0 1.25rem 1.25rem" onsubmit="return false"><input class="input" aria-label="發言" placeholder="發言…" maxlength="500"><button class="btn btn-primary" type="submit">送出</button></form>
+      </section>
+    </div>
+  </div>
+</section>
+
 <!-- ================= STATES GALLERY ================= -->
 <section id="view-states" hidden>
   <header class="fp-head">
@@ -4392,6 +4500,51 @@ primevue 4 — MIT
     <button class="btn btn-primary" type="button" data-close="import" data-toast="success:已匯入：新增 12 位、更新 3 位。"><i class="pi pi-upload"></i>確認匯入</button>
   </div>
 </dialog>
+<dialog class="dlg" id="dlg-pair" aria-labelledby="pair-h">
+  <div class="dlg-body">
+    <h2 id="pair-h">新增裝置</h2>
+    <p>在要配對的 OBS 停駐視窗或瀏覽器打開 <code>http://127.0.0.1:47820/</code>，輸入這組數字。</p>
+    <p class="code-big" id="pair-code" style="font-size:2.25rem;letter-spacing:.15em"><span aria-hidden="true">4829 1736</span><span class="sr-only">配對碼 4 8 2 9 1 7 3 6</span></p>
+    <p class="muted" id="pair-left">4:52 後失效</p>
+    <p class="field-error" id="pair-expired" role="alert" hidden>配對碼已失效，請換一組。</p>
+    <label class="feat-proto"><input type="checkbox" id="pair-expired-proto">原型：已失效</label>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-secondary" type="button" id="pair-new" data-toast="info:已換一組新的配對碼，舊的不能用了。">換一組</button>
+    <button class="btn btn-primary" type="button" data-close="pair" data-toast="success:已配對：OBS Dock">原型：模擬配對成功</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-revoke" aria-labelledby="rv-h">
+  <div class="dlg-body">
+    <h2 id="rv-h">撤銷「OBS Dock」？</h2>
+    <p>這個裝置立刻不能再操作，要重新配對才能用。</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="revoke" data-toast="success:已撤銷 OBS Dock。">撤銷</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-revoke-all" aria-labelledby="rva-h">
+  <div class="dlg-body">
+    <h2 id="rva-h">撤銷全部 2 台裝置？</h2>
+    <p>所有已配對的裝置立刻不能再操作，要重新配對才能用。</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="revoke-all" data-toast="success:已撤銷全部裝置。">全部撤銷</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-console-port" aria-labelledby="cp-h">
+  <div class="dlg-body">
+    <h2 id="cp-h">改用連接埠 47830？</h2>
+    <p>網址會變成 <code>http://127.0.0.1:47830/</code>，所有已配對的裝置都會撤銷，要用新網址重新配對。</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="console-port" data-toast="success:已改用連接埠 47830，裝置已全部撤銷。">改用並撤銷全部裝置</button>
+  </div>
+</dialog>
 <dialog class="dlg" id="dlg-takeover" aria-labelledby="tk-h">
   <div class="dlg-body">
     <h2 id="tk-h">接管「Hydrate!」？</h2>
@@ -4505,6 +4658,48 @@ const START_PAGE = location.hash.slice(1); let booting = true
 const views = Object.fromEntries([...document.querySelectorAll('[id^="view-"]')].map((el) => [el.id.slice(5), el]))
 let show = (name) => { for (const [k, el] of Object.entries(views)) el.hidden = k !== name; document.getElementById('arrange-btn').hidden = name !== 'home'; document.body.classList.toggle('bare', name === 'onboarding' || name === 'port'); scrollTo(0, 0) }
 document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (!g) return; if (g.tagName === 'A') e.preventDefault(); show(g.dataset.go) })
+// 遙控台: off stops listening (pairings stay); the device page shows only pairing until paired.
+;(() => {
+  const $ = (id) => document.getElementById(id)
+  const sub = (color, text) => { $('console-sub').replaceChildren(Object.assign(document.createElement('span'), { className: 'dot', style: 'background:' + color }), text) }
+  let devices = 'two'
+  const sync = () => {
+    const on = $('console-on').checked, busy = $('console-busy-proto').checked
+    $('console-rows').hidden = !on
+    $('console-port-err').hidden = !(on && busy)
+    sub(!on ? 'var(--s500)' : busy ? 'var(--red)' : 'var(--green)', !on ? '關閉' : busy ? '連接埠被佔用，沒有啟動' : '開啟中')
+    const full = devices === 'full', none = devices === 'none'
+    $('pair-btn').disabled = !on || busy || full
+    $('devices-sub').textContent = none ? '' : full ? '10 台 · 已滿，要先撤銷一台才能新增' : '2 台'
+    $('devices-empty').hidden = !none
+    $('devices-table').hidden = none
+    $('devices-foot').hidden = none
+  }
+  $('console-on')?.addEventListener('change', sync)
+  $('console-busy-proto')?.addEventListener('change', sync)
+  document.querySelectorAll('[name="devices-proto"]').forEach((r) => r.addEventListener('change', () => { devices = r.value; sync() }))
+  $('pair-expired-proto')?.addEventListener('change', (e) => {
+    const gone = e.target.checked
+    $('pair-left').hidden = gone
+    $('pair-expired').hidden = !gone
+    $('pair-code').style.opacity = gone ? '.35' : ''
+    $('pair-new').className = gone ? 'btn btn-primary' : 'btn btn-secondary'
+  })
+  $('rm-pair-go')?.addEventListener('click', () => { $('rm-code-err').hidden = false; $('rm-code').focus() })
+  document.querySelectorAll('[name="rm-state"]').forEach((r) => r.addEventListener('change', () => {
+    const v = r.value, paired = v === 'paired' || v === 'reconnecting' || v === 'obs-down'
+    $('rm-pair').hidden = paired
+    $('rm-panel').hidden = !paired
+    $('rm-revoked').hidden = v !== 'revoked'
+    $('rm-code-err').hidden = true
+    $('rm-reconnecting').hidden = v !== 'reconnecting'
+    const obsDown = v === 'obs-down'
+    $('rm-obs').className = obsDown ? 'chip canceled' : 'chip fulfilled'
+    $('rm-obs').innerHTML = obsDown ? '<i class="pi pi-times-circle" aria-hidden="true"></i>OBS 未連線' : '<i class="pi pi-check-circle" aria-hidden="true"></i>OBS 已連線'
+    $('rm-scenes').querySelectorAll('button').forEach((b) => { b.disabled = obsDown })
+    $('rm-scenes-off').hidden = !obsDown
+  }))
+})()
 
 const drawer = document.getElementById('drawer')
 const meta = {

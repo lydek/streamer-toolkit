@@ -68,6 +68,7 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
         app_version: "0.0.0-test".into(),
         latest_release_url: None,
         restart: Arc::new(|| {}),
+        console_default_port: 0,
     })
     .unwrap();
 

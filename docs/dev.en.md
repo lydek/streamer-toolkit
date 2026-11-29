@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: c6c36ae640957e55f737e2c76b30088657fce0730b9eb468924880fba3b4ca70 -->
+<!-- source: docs/dev.md source-sha256: 40a370834b83f0df5d015633e1fe0a853ed46fecdab9be3b32e97778f5b1b0fe -->
 [繁體中文](dev.md) | **English**
 
 # Development
@@ -137,7 +137,7 @@ A soft limit, not checked in CI. Whether to split a file depends on how many rea
 - AI collaboration: may change implementation and add tests; must never loosen acceptance criteria, delete tests or change CI checks to make tests pass.
 
 ## Hard security and data constraints (never skip)
-- HTTP/WebSocket bind to `127.0.0.1` only, never the LAN.
+- HTTP/WebSocket bind to `127.0.0.1` only, never the LAN. Besides the main listener (admin UI, overlays, templates, admin API) there is only the console listener, off by default: another port with a router of its own, default deny, never accepting the admin token and serving no overlay or template routes; the main listener reads no cookies (details in [design/pairing.en.md](design/pairing.en.md)).
 - The admin API requires the random token generated at every launch, delivered to the admin window over IPC and kept in memory only, never in localStorage; check the Host header and Origin; the admin window and the API share one origin, so there is no CORS; the admin window may only navigate to `/admin` paths, and `/admin` sends a strict CSP (details in [architecture.en.md](architecture.en.md)).
 - Overlay routes are read-only, never get OAuth tokens, and cannot call the admin API.
 - User templates and overlays are never rendered directly in the admin window; previews go in an iframe with only `sandbox="allow-scripts"` and receive data via `postMessage`.

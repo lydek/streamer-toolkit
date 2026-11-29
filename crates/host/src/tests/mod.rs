@@ -5,6 +5,7 @@ use tower::ServiceExt;
 mod backup_routes;
 mod chat_pin;
 mod chat_routes;
+mod console;
 mod feature_routes;
 mod guard;
 mod settings_routes;
@@ -74,6 +75,7 @@ fn test_config() -> HostConfig {
         app_version: "0.0.0-test".into(),
         latest_release_url: None,
         restart: Arc::new(|| {}),
+        console_default_port: 0,
     }
 }
 

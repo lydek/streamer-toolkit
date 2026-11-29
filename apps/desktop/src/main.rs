@@ -49,6 +49,9 @@ const WEBVIEW2_DOWNLOAD_URL: &str = "https://developer.microsoft.com/microsoft-e
 const LOG_DAYS: usize = 14;
 /// Release builds keep `host::DEFAULT_PORT` (47810). Must match apps/web/dev-server.ts (dev-server.test.ts checks).
 const DEV_DEFAULT_PORT: u16 = 47811;
+/// The remote console's default port in dev builds, so a dev build never takes a release build's
+/// (`host::CONSOLE_DEFAULT_PORT`, 47820).
+const DEV_CONSOLE_PORT: u16 = 47821;
 /// How long quitting waits for chat writes already accepted.
 const EXIT_DRAIN: std::time::Duration = std::time::Duration::from_secs(10);
 
@@ -601,6 +604,11 @@ fn host_config(app: &AppHandle, port: u16) -> HostConfig {
             let app = app.clone();
             move || finish_with_chat(&app, true)
         }),
+        console_default_port: if cfg!(dev) {
+            DEV_CONSOLE_PORT
+        } else {
+            host::CONSOLE_DEFAULT_PORT
+        },
     }
 }
 

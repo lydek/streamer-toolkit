@@ -8,6 +8,7 @@ mod card_packs;
 mod chat_display;
 mod chat_dock;
 mod chat_log;
+mod console;
 mod contests;
 pub mod db;
 mod diagnostics;
@@ -33,6 +34,7 @@ mod text_size;
 mod update;
 
 pub use backup::{BackupError, apply_pending, restore_pending};
+pub use console::DEFAULT_PORT as CONSOLE_DEFAULT_PORT;
 pub use openapi::openapi;
 
 pub use alerts::Timing as AlertTiming;
@@ -115,6 +117,9 @@ pub struct HostConfig {
     pub latest_release_url: Option<String>,
     /// Restarts the app; a confirmed restore is applied on the next start.
     pub restart: Arc<dyn Fn() + Send + Sync>,
+    /// The remote console's port unless the broadcaster saved another ([`CONSOLE_DEFAULT_PORT`] in release builds;
+    /// 0 in tests: any free port).
+    pub console_default_port: u16,
 }
 
 /// Twitch addresses; tests point them at fake services.
@@ -311,6 +316,17 @@ async fn merge_chat_text_size(
 
 fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), HostError> {
     let guard_state = Guard::new(&config);
+    // The remote console listens on a port of its own, when switched on (docs/design/pairing.md).
+    let console = console::Console::new(
+        config.data_dir.clone(),
+        config.port,
+        config.console_default_port,
+        config.extra_origins.clone(),
+    );
+    {
+        let console = console.clone();
+        tokio::spawn(async move { console.apply().await });
+    }
     let csp = admin_csp(&guard_state.hosts);
     let tls = integrations::tls::client_config().map_err(std::io::Error::other)?;
     let bus = Arc::new(toolkit_core::bus::EventBus::default());
@@ -894,6 +910,12 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
                         get(templates::serve_built_in_alerts),
                     )
                     .with_state(templates),
+            )
+            .merge(
+                console::admin_routes(console).layer(middleware::from_fn_with_state(
+                    admin.clone(),
+                    admin::require_token,
+                )),
             )
             .merge(admin::routes(admin))
             .fallback(move |uri: Uri| std::future::ready(static_file(&uri, &csp)))
