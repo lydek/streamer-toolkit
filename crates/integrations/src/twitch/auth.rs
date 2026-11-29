@@ -435,7 +435,18 @@ impl TwitchAuth {
     /// behind it see the token already changed and return without spending the single-use refresh token again.
     /// The result is kept only while `rejected_access` is still the token in use: never over a logout or a newer
     /// login. A sign-in started meanwhile keeps waiting for its own approval.
+    ///
+    /// Runs as its own task: the request spends the single-use refresh token, so the new pair must be kept and
+    /// stored even when the caller stops waiting.
     pub async fn refresh(&self, rejected_access: &str) -> Result<(), AuthError> {
+        let auth = self.clone();
+        let rejected_access = rejected_access.to_owned();
+        tokio::spawn(async move { auth.run_refresh(&rejected_access).await })
+            .await
+            .unwrap_or(Err(AuthError::InvalidResponse))
+    }
+
+    async fn run_refresh(&self, rejected_access: &str) -> Result<(), AuthError> {
         let _guard = self.0.refresh_lock.lock().await;
         let token = self.0.state.lock().unwrap().token.clone();
         let token = token.ok_or(AuthError::SignInRequired)?;
@@ -1012,6 +1023,31 @@ mod tests {
                 .unwrap()
                 .contains("refresh-new")
         );
+    }
+
+    #[tokio::test]
+    async fn a_refresh_finishes_when_its_caller_goes_away() {
+        let store = signed_in_store();
+        let auth = auth(
+            &racing_oauth(Duration::from_millis(300)).await,
+            store.clone(),
+        );
+        let refreshing = tokio::spawn({
+            let auth = auth.clone();
+            async move { auth.refresh("access-1").await }
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        refreshing.abort();
+        wait_for_access(&auth, "access-2").await;
+        until("the new pair stored", || {
+            store
+                .value
+                .lock()
+                .unwrap()
+                .as_deref()
+                .is_some_and(|v| v.contains("refresh-2"))
+        })
+        .await;
     }
 
     #[tokio::test]
