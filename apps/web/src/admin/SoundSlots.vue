@@ -158,7 +158,9 @@ onMounted(async () => {
     return
   }
   props.slots.forEach(({ slot }, i) => {
-    const chosen = library.value!.slots[slot] ?? DEFAULT
+    // Alert and check-in slots hold one sound; a list (only reward slots take one) counts as its first.
+    const value = library.value!.slots[slot]
+    const chosen = (Array.isArray(value) ? value[0] : value) ?? DEFAULT
     // Without a built-in sound, "silent" is the default.
     fields[i].saved.value = !props.builtIn && chosen === 'silent' ? DEFAULT : chosen
   })

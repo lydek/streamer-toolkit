@@ -63,7 +63,7 @@ const open = ref(false)
 const busy = ref(false)
 const failed = ref(false)
 const rewards = ref<Schemas['Reward'][]>()
-const slots = ref<Record<string, string>>({})
+const slots = ref<Schemas['SoundLibrary']['slots']>({})
 const viewer = ref('')
 // The check-in reward, while check-ins are on (a simulated redemption of it shows a stamp card).
 const checkinReward = ref<string | null>(null)
@@ -102,7 +102,9 @@ async function keepInView() {
 
 /** Plays the reward's sound (when it has one) and its video or GIF (when it has a rule); whether anything played. */
 async function effect(r: Schemas['Reward']) {
-  const sound = slots.value[`reward.${r.id}`]
+  // A reward with several sounds plays one of them, as a redemption would.
+  const chosen = slots.value[`reward.${r.id}`]
+  const sound = Array.isArray(chosen) ? chosen[Math.floor(Math.random() * chosen.length)] : chosen
   let played = false
   if (sound && sound !== 'silent') {
     await testSound(sound)

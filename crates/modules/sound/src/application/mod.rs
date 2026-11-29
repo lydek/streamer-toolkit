@@ -2,11 +2,14 @@
 //! label and volume live in `settings.json`.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     fs, io,
     path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use toolkit_core::{
@@ -16,7 +19,7 @@ use toolkit_core::{
         Item, PlayResult, PlayedKind, PlayedReporter, Presenter, Recent, RecentItem, Shown, Stage,
         Subject, reporting,
     },
-    settings::{self, SoundEntry},
+    settings::{self, SlotValue, SoundEntry},
 };
 use uuid::Uuid;
 
@@ -60,6 +63,31 @@ pub struct SoundService {
     recent: Recent,
     /// Tells the redemption module what each redemption's sound did.
     played: PlayedReporter,
+    /// The sound each multi-sound slot picked last, so the next pick differs (memory only).
+    last_pick: Mutex<HashMap<String, String>>,
+    /// A small xorshift state for picking; no randomness crate needed for this.
+    roll: AtomicU64,
+}
+
+/// What a slot is set to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SlotChoice {
+    /// Its default (built-in for alerts, nothing otherwise).
+    Default,
+    /// One library sound's ID, or `silent`.
+    One(String),
+    /// Several library sounds, one picked each time (reward slots only).
+    Several(Vec<String>),
+}
+
+/// What a slot holds, as a choice to set again (moving a slot to another reward).
+impl From<SlotValue> for SlotChoice {
+    fn from(value: SlotValue) -> Self {
+        match value {
+            SlotValue::One(id) => Self::One(id),
+            SlotValue::Many(ids) => Self::Several(ids),
+        }
+    }
 }
 
 impl SoundService {
@@ -78,7 +106,24 @@ impl SoundService {
             stop_tests: Arc::new(stop_tests),
             recent: Recent::default(),
             played: PlayedReporter::default(),
+            last_pick: Mutex::default(),
+            roll: AtomicU64::new(
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0x9E37_79B9_7F4A_7C15, |d| d.as_nanos() as u64)
+                    | 1,
+            ),
         }
+    }
+
+    /// The next roll of a xorshift64 generator.
+    fn next_roll(&self) -> u64 {
+        let mut x = self.roll.load(Ordering::Relaxed);
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.roll.store(x, Ordering::Relaxed);
+        x
     }
 
     /// Where it reports what each redemption's sound did; the host connects it to the outbox.
@@ -171,25 +216,56 @@ impl SoundService {
         settings::load(&self.data_dir).sound.library
     }
 
-    /// Chosen slots: slot → a library sound's ID or `silent`.
-    pub fn slots(&self) -> BTreeMap<String, String> {
+    /// Chosen slots: slot → a library sound's ID or `silent`, or several IDs (reward slots).
+    pub fn slots(&self) -> BTreeMap<String, SlotValue> {
         settings::load(&self.data_dir).sound.slots
     }
 
-    /// Chooses what `slot` plays: a library sound's ID, `silent`, or `None` for its default.
-    pub fn set_slot(&self, slot: &str, sound: Option<&str>) -> Result<(), SoundError> {
+    /// Chooses what `slot` plays. Several sounds only for reward slots, at most `SEVERAL_MAX`, each in the library
+    /// (no `silent` among them); one of them is the same as choosing it alone.
+    pub fn set_slot(&self, slot: &str, choice: SlotChoice) -> Result<(), SoundError> {
         if !domain::valid_slot(slot) {
             return Err(SoundError::UnknownSlot);
         }
+        let choice = match choice {
+            SlotChoice::Several(ids)
+                if !domain::takes_several(slot)
+                    || ids.is_empty()
+                    || ids.len() > domain::SEVERAL_MAX =>
+            {
+                return Err(SoundError::Invalid);
+            }
+            SlotChoice::Several(ids) => {
+                // Each sound once, in the order chosen: a repeat would be picked more often.
+                let mut unique: Vec<String> = Vec::with_capacity(ids.len());
+                for id in ids {
+                    if !unique.contains(&id) {
+                        unique.push(id);
+                    }
+                }
+                let ids = unique;
+                match ids.as_slice() {
+                    [one] => SlotChoice::One(one.clone()),
+                    _ => SlotChoice::Several(ids),
+                }
+            }
+            other => other,
+        };
         let mut known = true;
-        settings::update(&self.data_dir, |s| match sound {
-            None => {
-                s.sound.slots.remove(slot);
+        settings::update(&self.data_dir, |s| {
+            let in_library = |id: &str| s.sound.library.iter().any(|e| e.id == id);
+            match choice {
+                SlotChoice::Default => {
+                    s.sound.slots.remove(slot);
+                }
+                SlotChoice::One(id) if id == SILENT || in_library(&id) => {
+                    s.sound.slots.insert(slot.into(), SlotValue::One(id));
+                }
+                SlotChoice::Several(ids) if ids.iter().all(|id| in_library(id)) => {
+                    s.sound.slots.insert(slot.into(), SlotValue::Many(ids));
+                }
+                _ => known = false,
             }
-            Some(id) if id == SILENT || s.sound.library.iter().any(|e| e.id == id) => {
-                s.sound.slots.insert(slot.into(), id.into());
-            }
-            Some(_) => known = false,
         })?;
         known.then_some(()).ok_or(SoundError::NotFound)
     }
@@ -197,7 +273,35 @@ impl SoundService {
     /// What `slot` plays now, at the master volume. While the module is off every slot plays its default.
     pub fn cue(&self, slot: &str) -> Cue {
         let sound = settings::load(&self.data_dir).sound;
-        let cue = match sound.slots.get(slot).map(String::as_str) {
+        let chosen = match sound.slots.get(slot) {
+            Some(SlotValue::Many(ids)) => {
+                // One of those still in the library, never the last pick while there is another.
+                let listed: Vec<&str> = ids
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| sound.library.iter().any(|e| e.id == *id))
+                    .collect();
+                // Files gone from disk are left out; only when all are gone is one still picked, so it plays as
+                // missing.
+                let present: Vec<&str> = listed
+                    .iter()
+                    .copied()
+                    .filter(|id| !self.file_missing(id))
+                    .collect();
+                let ids = if present.is_empty() { listed } else { present };
+                let mut last = self.last_pick.lock().unwrap();
+                let picked =
+                    domain::pick(&ids, last.get(slot).map(String::as_str), self.next_roll())
+                        .map(str::to_owned);
+                if let Some(id) = &picked {
+                    last.insert(slot.into(), id.clone());
+                }
+                picked
+            }
+            Some(SlotValue::One(id)) => Some(id.clone()),
+            None => None,
+        };
+        let cue = match chosen.as_deref() {
             _ if !self.modules.is_enabled(modules::SOUND) => domain::default_cue(slot),
             None => domain::default_cue(slot),
             Some(SILENT) => Cue::Silent,
@@ -296,8 +400,14 @@ impl SoundService {
         settings::update(&self.data_dir, |s| {
             if let Some(i) = s.sound.library.iter().position(|e| e.id == id) {
                 removed = Some(s.sound.library.remove(i));
-                // Slots that played it go back to their defaults.
-                s.sound.slots.retain(|_, chosen| chosen != id);
+                // Slots that played it go back to their defaults; a multi-sound slot just loses it.
+                s.sound.slots.retain(|_, chosen| match chosen {
+                    SlotValue::One(one) => one != id,
+                    SlotValue::Many(ids) => {
+                        ids.retain(|one| one != id);
+                        !ids.is_empty()
+                    }
+                });
             }
         })?;
         let entry = removed.ok_or(SoundError::NotFound)?;

@@ -5354,7 +5354,14 @@ export interface components {
         SlotChoice: {
             /** @description A sound's ID, `silent`, or `null` for the slot's default. */
             sound: string | null;
+            /** @description Reward slots: several sounds (1 to 20), one picked each time; takes the place of `sound` when given. */
+            sounds?: string[] | null;
         };
+        /**
+         * @description What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.
+         *     Untagged, so a settings file from before lists reads as `One`.
+         */
+        SlotValue: string | string[];
         /** @description The first message on `/ws/overlay`: the recent retained events of each type. */
         Snapshot: {
             payload: components["schemas"]["SnapshotPayload"];
@@ -5469,10 +5476,11 @@ export interface components {
         SoundLibrary: {
             /**
              * @description Chosen slots: `alert.<kind>`, `checkin`, `checkin.full` or `reward.<Twitch reward ID>` → a sound's ID or
-             *     `silent`. A slot left out plays its default: the built-in sound for alerts, nothing otherwise.
+             *     `silent`, or (reward slots) a list of IDs, one picked each time. A slot left out plays its default: the
+             *     built-in sound for alerts, nothing otherwise.
              */
             slots: {
-                [key: string]: string;
+                [key: string]: components["schemas"]["SlotValue"];
             };
             sounds: components["schemas"]["Sound"][];
             /**
@@ -12924,7 +12932,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `sound.unknown_slot` */
+            /** @description `sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them) */
             400: {
                 headers: {
                     [name: string]: unknown;

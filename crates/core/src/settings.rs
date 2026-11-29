@@ -228,11 +228,46 @@ pub enum TabBarPosition {
 #[serde(default)]
 pub struct SoundSettings {
     pub library: Vec<SoundEntry>,
-    /// What plays where, e.g. `alert.follow` → a library sound's ID or `silent`. A missing slot plays its
-    /// default: the built-in sound for alerts, nothing for check-ins.
-    pub slots: BTreeMap<String, String>,
+    /// What plays where, e.g. `alert.follow` → a library sound's ID or `silent`, or (reward slots) several IDs to
+    /// pick from. A missing slot plays its default: the built-in sound for alerts, nothing for check-ins.
+    pub slots: BTreeMap<String, SlotValue>,
     /// Master volume, 0–100 (%), applied on top of each sound's own: reward, alert and check-in sounds.
     pub volume: u8,
+}
+
+/// What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.
+/// Untagged, so a settings file from before lists reads as `One`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(untagged)]
+pub enum SlotValue {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl SlotValue {
+    /// The IDs it names (`silent` included for `One`).
+    pub fn ids(&self) -> Vec<&str> {
+        match self {
+            Self::One(id) => vec![id.as_str()],
+            Self::Many(ids) => ids.iter().map(String::as_str).collect(),
+        }
+    }
+
+    pub fn contains(&self, id: &str) -> bool {
+        self.ids().contains(&id)
+    }
+}
+
+impl From<&str> for SlotValue {
+    fn from(id: &str) -> Self {
+        Self::One(id.into())
+    }
+}
+
+impl From<String> for SlotValue {
+    fn from(id: String) -> Self {
+        Self::One(id)
+    }
 }
 
 impl Default for SoundSettings {

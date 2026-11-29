@@ -82,9 +82,51 @@ pub(crate) fn default_cue(slot: &str) -> Cue {
     }
 }
 
+/// Only reward slots take several sounds (one picked each time); alerts and check-ins keep one.
+pub(crate) fn takes_several(slot: &str) -> bool {
+    slot.starts_with("reward.")
+}
+
+/// The most sounds one slot picks from.
+pub(crate) const SEVERAL_MAX: usize = 20;
+
+/// One of `ids` by `roll`, never `last` while there is another to pick; `None` when `ids` is empty.
+pub(crate) fn pick<'a>(ids: &[&'a str], last: Option<&str>, roll: u64) -> Option<&'a str> {
+    let choices: Vec<&str> = match ids
+        .iter()
+        .filter(|id| Some(**id) != last)
+        .copied()
+        .collect::<Vec<_>>()
+    {
+        others if others.is_empty() => ids.to_vec(),
+        others => others,
+    };
+    (!choices.is_empty()).then(|| choices[(roll % choices.len() as u64) as usize])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pick_never_repeats_the_last_one_while_there_is_another() {
+        let ids = ["a", "b", "c"];
+        for roll in 0..30 {
+            assert_ne!(pick(&ids, Some("b"), roll), Some("b"));
+        }
+        // Every one comes up across rolls.
+        let seen: std::collections::HashSet<_> =
+            (0..30).filter_map(|r| pick(&ids, None, r)).collect();
+        assert_eq!(seen.len(), 3);
+        // One sound: that one, even if it was the last.
+        assert_eq!(pick(&["a"], Some("a"), 7), Some("a"));
+        assert_eq!(pick(&[], None, 7), None);
+        assert!(
+            takes_several("reward.r1")
+                && !takes_several("alert.follow")
+                && !takes_several("checkin")
+        );
+    }
 
     #[test]
     fn slots_and_their_defaults() {
