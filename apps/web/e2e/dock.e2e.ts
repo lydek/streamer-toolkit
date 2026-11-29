@@ -429,3 +429,63 @@ test('pausing keeps the alerts already shown after the last chat line', async ({
   await panel(page).getByRole('button', { name: zh.dock.filter.all }).click()
   await expect(log.locator('[data-alert]')).toHaveCount(1)
 })
+
+test('chat shows Twitch badge and emote images, a coloured initial circle without an avatar, and names when images fail', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 400 } }))
+  await page.route('**/api/admin/chat/badges', (r) =>
+    r.fulfill({ json: [
+      { setId: 'broadcaster', id: '1', title: 'Broadcaster', url: 'https://static-cdn.jtvnw.net/badges/v1/broadcaster/2' },
+      { setId: 'vip', id: '1', title: 'VIP', url: 'https://static-cdn.jtvnw.net/badges/v1/vip-broken/2' },
+    ] }),
+  )
+  await page.route('**/api/admin/viewers/avatars*', (r) => r.fulfill({ json: {} }))
+  // A 1×1 PNG for the images that load; the "broken" ones fail.
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+  await page.route('https://static-cdn.jtvnw.net/**', (r) => (r.request().url().includes('broken') || r.request().url().includes('/404/') ? r.abort() : r.fulfill({ body: png, contentType: 'image/png' })))
+  const line = (seq: number, userId: string, name: string, color: string | null, fragments: unknown[], badges: unknown[]) => ({
+    ...chat(seq, name, fragments.map((f) => (f as { text: string }).text).join('')),
+    payload: { color, fragments, text: fragments.map((f) => (f as { text: string }).text).join(''), userId, userLogin: name.toLowerCase(), userName: name, badges: [], twitchBadges: badges, highlighted: false },
+  })
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 3, payload: { 'chat.message': [
+      line(1, '42', 'me', null, [{ type: 'text', text: 'hi ' }, { type: 'emote', text: 'Kappa', emoteId: '25' }, { type: 'text', text: ' all' }], [{ setId: 'broadcaster', id: '1', info: '' }]),
+      line(2, '7', '小魚', '#FFFF00', [{ type: 'emote', text: 'BrokenEmote', emoteId: '404' }, { type: 'emote', text: 'Odd', emoteId: '../x' }], [{ setId: 'vip', id: '1', info: '' }]),
+    ], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } })),
+  )
+  await page.goto('/admin/')
+  await toLiveHome(page)
+  const lines = panel(page).locator('.line')
+  await expect(lines).toHaveCount(2)
+  const [mine, fish] = [lines.nth(0), lines.nth(1)]
+  // The broadcaster's badge is Twitch's image, not the word 實況主.
+  await expect(mine.locator('img.badge-img[alt="Broadcaster"]')).toBeVisible()
+  await expect(mine.getByText(zh.chat.broadcaster, { exact: true })).toHaveCount(0)
+  // The emote is an image named on hover, between the words.
+  await expect(mine.locator('img.emote')).toHaveAttribute('src', 'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/1.0')
+  await expect(mine.locator('img.emote')).toHaveAttribute('title', 'Kappa')
+  // No avatar: a circle with the first character, on a darkened name colour.
+  const circle = fish.locator('.viewer-avatar.initial')
+  await expect(circle).toHaveText('小')
+  expect(await circle.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 255, 0)')
+  // A badge or emote image that fails shows its name; an odd emote ID never becomes an image.
+  await expect(fish.locator('.badge')).toHaveText('VIP')
+  await expect(fish).toContainText('BrokenEmote')
+  await expect(fish).toContainText('Odd')
+  await expect(fish.locator('img.emote')).toHaveCount(0)
+})
+
+test('in the comfortable style the initial circle letter grows with the circle', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { open: true, width: 340 })
+  await page.route('**/api/admin/chat-display', (r) => r.fulfill({ json: { style: 'comfortable', avatars: true, badges: true, time: true, events: true, textSize: 100 } }))
+  await page.route('**/api/admin/viewers/avatars*', (r) => r.fulfill({ json: {} }))
+  await page.reload()
+  await toLiveHome(page)
+  const circle = panel(page).locator('.viewer-avatar.initial').first()
+  await expect(circle).toBeVisible()
+  // Half the circle's size, whatever the style.
+  const [size, font] = await circle.evaluate((el) => [el.getBoundingClientRect().height, parseFloat(getComputedStyle(el.querySelector('.letter')!).fontSize)])
+  expect(Math.abs(font - size / 2)).toBeLessThanOrEqual(0.5)
+})

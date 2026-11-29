@@ -31,7 +31,7 @@
         </p>
         <ul v-if="today.today.recent.length" class="recent-checkins">
           <li v-for="r in today.today.recent" :key="r.viewer_id">
-            <span class="avatar" aria-hidden="true">{{ Array.from(r.user_name)[0] ?? '' }}</span>
+            <ViewerAvatar class="avatar" :name="r.user_name" />
             <span class="who">{{ r.user_name }}</span>
             <span class="card">{{ r.stamps }}/{{ r.card_slots }}</span>
             <time :datetime="r.occurred_at">{{ formatTime(r.occurred_at) }}</time>
@@ -55,6 +55,7 @@ import CheckinOutbox from './CheckinOutbox.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { simulateCheckin } from './simulate'
+import ViewerAvatar from './ViewerAvatar.vue'
 
 defineProps<{ title: string; today: { state: 'loading' | 'failed' } | { state: 'ready'; today: Schemas['CheckinToday'] } }>()
 const { t, locale } = useI18n()
@@ -86,14 +87,7 @@ const sendCheckin = () =>
 }
 
 .avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: var(--p-surface-700);
-  font-size: 0.8125rem;
+  --avatar-size: 1.75rem;
 }
 
 .who {

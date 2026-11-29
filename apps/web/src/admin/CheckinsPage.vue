@@ -53,7 +53,7 @@
       <tbody>
       <tr v-for="v in page.items" :key="v.id">
         <th scope="row" class="who">
-          <span class="avatar" aria-hidden="true">{{ initial(v.user_name) }}</span>
+          <ViewerAvatar class="avatar" :name="v.user_name" />
           <span class="name">
             {{ v.user_name }} <span v-if="v.user_name.toLowerCase() !== v.user_login.toLowerCase()" class="login">{{ v.user_login }}</span>
           </span>
@@ -171,6 +171,7 @@ import CheckinDeductions from './CheckinDeductions.vue'
 import CheckinImport from './CheckinImport.vue'
 import { businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
 import FullPage from './FullPage.vue'
+import ViewerAvatar from './ViewerAvatar.vue'
 import { errorToast, successToast, useLiveEvents } from './home'
 import { pageCount } from './redemptions'
 
@@ -218,8 +219,6 @@ const moreItems = computed(() => [
 ])
 /** Up to this many slots the card shows a dot each; more show a bar (docs/modules/checkin.md allows 1–100). */
 const DOT_LIMIT = 20
-/** The first character of a name, for its avatar (one emoji or CJK character counts as one). */
-const initial = (name: string) => Array.from(name)[0] ?? ''
 
 const pages = computed(() => pageCount(page.value?.total ?? 0))
 
@@ -434,14 +433,7 @@ useLiveEvents(2000, (msg) => {
 }
 
 .avatar {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--p-surface-700);
-  font-size: 0.875rem;
+  --avatar-size: 2rem;
 }
 
 .card-progress {
