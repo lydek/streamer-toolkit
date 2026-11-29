@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 use toolkit_core::time::Timestamp;
 use toolkit_core::{
     commands::{Allowed, CommandEntry, CommandError, CommandTable},
@@ -19,7 +19,7 @@ use toolkit_core::{
         Subject, reporting,
     },
     settings::{self, CheckinSettings},
-    writes::{FailedWrites, retrying},
+    writes::{self, FailedWrites, QueueSender, retrying},
 };
 
 mod style;
@@ -450,7 +450,7 @@ enum Job {
 }
 
 pub struct CheckinService {
-    tx: mpsc::UnboundedSender<Job>,
+    tx: QueueSender<Job>,
     /// What became of the latest stamp cards.
     recent: Recent,
     presenter: Arc<Presenter>,
@@ -544,7 +544,7 @@ impl CheckinService {
             changed(c);
             queued(c, true);
         });
-        let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
+        let (tx, mut rx) = writes::queue::<Job>("checkin");
         let worker_config = config.clone();
         let notify = on_checked_in.clone();
         let failed = FailedWrites::default();

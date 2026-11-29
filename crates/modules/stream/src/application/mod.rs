@@ -2,8 +2,11 @@
 
 use std::future::Future;
 
-use tokio::sync::{mpsc, oneshot};
-use toolkit_core::events::StreamChange;
+use tokio::sync::oneshot;
+use toolkit_core::{
+    events::StreamChange,
+    writes::{self, QueueSender},
+};
 
 use crate::domain::{self, Session, Step};
 use toolkit_core::time::Timestamp;
@@ -55,7 +58,7 @@ enum Message {
 }
 
 pub struct StreamService {
-    tx: mpsc::UnboundedSender<Message>,
+    tx: QueueSender<Message>,
 }
 
 impl StreamService {
@@ -64,7 +67,7 @@ impl StreamService {
         repo: R,
         report: impl Fn(&Broadcast) + Send + Sync + 'static,
     ) -> Self {
-        let (tx, mut rx) = mpsc::unbounded_channel::<Message>();
+        let (tx, mut rx) = writes::queue::<Message>("stream");
         tokio::spawn(async move {
             report(&Broadcast::Unknown);
             let mut current = match repo.latest().await {

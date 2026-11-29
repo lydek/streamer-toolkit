@@ -1,14 +1,17 @@
-//! Background record writes: retried when they fail (e.g. the database busy), counted when they still fail.
+//! Background record writes: retried when they fail (e.g. the database busy), counted when they still fail, and
+//! queued where a backlog shows in the log.
 
 use std::{
     fmt::Display,
     future::Future,
     sync::{
         Arc,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
+
+use tokio::sync::mpsc;
 
 /// Waits before each retry of a failed write; the caller's queue waits too, so order holds.
 pub const RETRY_DELAYS: [Duration; 3] = [
@@ -57,6 +60,95 @@ where
     }
 }
 
+/// More than this many items waiting in one queue is logged as a warning.
+pub const BACKLOG_WARN: usize = 100;
+
+/// An unbounded queue for background work named `name` in the log: a warning once more than [`BACKLOG_WARN`] items
+/// wait, and a note once it is empty again. It never drops anything.
+pub fn queue<T>(name: &'static str) -> (QueueSender<T>, QueueReceiver<T>) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let backlog = Arc::new(Backlog {
+        name,
+        waiting: AtomicUsize::new(0),
+        warned: AtomicBool::new(false),
+    });
+    (
+        QueueSender {
+            tx,
+            backlog: backlog.clone(),
+        },
+        QueueReceiver { rx, backlog },
+    )
+}
+
+pub struct QueueSender<T> {
+    tx: mpsc::UnboundedSender<T>,
+    backlog: Arc<Backlog>,
+}
+
+impl<T> QueueSender<T> {
+    /// Fails only once the receiver is gone, handing the item back.
+    pub fn send(&self, item: T) -> Result<(), mpsc::error::SendError<T>> {
+        self.backlog.added();
+        self.tx.send(item).inspect_err(|_| {
+            self.backlog.taken();
+        })
+    }
+}
+
+pub struct QueueReceiver<T> {
+    rx: mpsc::UnboundedReceiver<T>,
+    backlog: Arc<Backlog>,
+}
+
+impl<T> QueueReceiver<T> {
+    /// The next item, `None` once every sender is gone; cancel safe, like the channel's.
+    pub async fn recv(&mut self) -> Option<T> {
+        let item = self.rx.recv().await;
+        if item.is_some() {
+            self.backlog.taken();
+        }
+        item
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rx.is_empty()
+    }
+}
+
+struct Backlog {
+    name: &'static str,
+    waiting: AtomicUsize,
+    /// Warned about this backlog and not yet emptied.
+    warned: AtomicBool,
+}
+
+impl Backlog {
+    /// Counts one more waiting item; `true` when that started a backlog (and warned).
+    fn added(&self) -> bool {
+        let waiting = self.waiting.fetch_add(1, Ordering::Relaxed) + 1;
+        let started = waiting > BACKLOG_WARN && !self.warned.swap(true, Ordering::Relaxed);
+        if started {
+            tracing::warn!(
+                queue = self.name,
+                waiting,
+                "background writes are backing up"
+            );
+        }
+        started
+    }
+
+    /// Counts one item taken; `true` when that emptied a backlog warned about (and noted it).
+    fn taken(&self) -> bool {
+        let waiting = self.waiting.fetch_sub(1, Ordering::Relaxed) - 1;
+        let ended = waiting == 0 && self.warned.swap(false, Ordering::Relaxed);
+        if ended {
+            tracing::info!(queue = self.name, "background writes caught up");
+        }
+        ended
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -100,5 +192,37 @@ mod tests {
         let started = tokio::time::Instant::now();
         run(u32::MAX).await.0.unwrap_err();
         assert_eq!(started.elapsed(), Duration::from_secs(7));
+    }
+
+    #[test]
+    fn a_backlog_is_reported_once_when_it_starts_and_once_when_it_empties() {
+        let backlog = Backlog {
+            name: "test",
+            waiting: AtomicUsize::new(0),
+            warned: AtomicBool::new(false),
+        };
+        let started: Vec<bool> = (0..BACKLOG_WARN + 3).map(|_| backlog.added()).collect();
+        assert_eq!(started.iter().filter(|s| **s).count(), 1);
+        assert!(started[BACKLOG_WARN], "past the limit");
+        let ended: Vec<bool> = (0..BACKLOG_WARN + 3).map(|_| backlog.taken()).collect();
+        assert_eq!(ended.iter().filter(|e| **e).count(), 1);
+        assert!(ended[BACKLOG_WARN + 2], "only once empty");
+        // Short of the limit: nothing to report.
+        assert!(!backlog.added() && !backlog.taken());
+    }
+
+    #[tokio::test]
+    async fn a_queue_hands_over_everything_in_order() {
+        let (tx, mut rx) = queue("test");
+        for i in 0..BACKLOG_WARN * 2 {
+            tx.send(i).unwrap();
+        }
+        assert_eq!(rx.backlog.waiting.load(Ordering::Relaxed), BACKLOG_WARN * 2);
+        for i in 0..BACKLOG_WARN * 2 {
+            assert_eq!(rx.recv().await, Some(i));
+        }
+        assert!(rx.is_empty() && !rx.backlog.warned.load(Ordering::Relaxed));
+        drop(tx);
+        assert_eq!(rx.recv().await, None);
     }
 }

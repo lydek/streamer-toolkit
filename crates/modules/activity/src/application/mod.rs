@@ -9,11 +9,10 @@ use std::{
     time::Duration,
 };
 
-use tokio::sync::mpsc;
 use toolkit_core::{
     events::{Alert, Source},
     settings::{self, RecordRetention},
-    writes::{FailedWrites, retrying},
+    writes::{self, FailedWrites, QueueSender, retrying},
 };
 
 use crate::domain::{self, Record};
@@ -50,7 +49,7 @@ pub(crate) type SessionAsk = Arc<dyn Fn() -> SessionAnswer + Send + Sync>;
 pub(crate) type SessionAnswer = Pin<Box<dyn Future<Output = Option<String>> + Send>>;
 
 pub struct ActivityService {
-    tx: mpsc::UnboundedSender<(Alert, SessionAnswer)>,
+    tx: QueueSender<(Alert, SessionAnswer)>,
     ask: SessionAsk,
     failed: FailedWrites,
 }
@@ -64,10 +63,7 @@ impl ActivityService {
         ask: SessionAsk,
     ) -> Self {
         let repo = Arc::new(repo);
-        let (tx, mut rx) = mpsc::unbounded_channel::<(
-            Alert,
-            Pin<Box<dyn Future<Output = Option<String>> + Send>>,
-        )>();
+        let (tx, mut rx) = writes::queue::<(Alert, SessionAnswer)>("activity");
         let (worker, failed) = (repo.clone(), FailedWrites::default());
         let failures = failed.clone();
         tokio::spawn(async move {
