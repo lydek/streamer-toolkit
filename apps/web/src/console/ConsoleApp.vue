@@ -1,0 +1,330 @@
+<template>
+  <main class="remote">
+    <h1 class="sr-only">{{ t('title') }}</h1>
+    <p v-if="phase === 'loading'" class="muted" role="status">{{ reconnecting ? t('reconnecting') : t('loading') }}</p>
+
+    <!-- Not paired: only this shows. The code is typed, never put in the URL. -->
+    <form v-else-if="phase === 'pair'" class="card" aria-labelledby="pair-title" @submit.prevent="pair">
+      <h2 id="pair-title">{{ t('pair.title') }}</h2>
+      <p v-if="revoked" class="error" role="alert">{{ t('pair.revoked') }}</p>
+      <label for="code">{{ t('pair.code') }}</label>
+      <input
+        id="code"
+        v-model="code"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="9"
+        :placeholder="t('pair.codePlaceholder')"
+        :aria-invalid="codeError ? true : undefined"
+        aria-describedby="code-error code-help"
+        required
+      />
+      <span id="code-error" class="error" role="alert">{{ codeError }}</span>
+      <label for="name">{{ t('pair.name') }}</label>
+      <input
+        id="name"
+        v-model="name"
+        maxlength="40"
+        :aria-invalid="nameError ? true : undefined"
+        aria-describedby="name-error"
+        required
+      />
+      <span id="name-error" class="error" role="alert">{{ nameError }}</span>
+      <p id="code-help" class="muted">{{ t('pair.codeHelp') }}</p>
+      <button class="primary" type="submit" :disabled="busy">{{ t('pair.submit') }}</button>
+    </form>
+
+    <!-- Paired: what a stream needs at hand. -->
+    <template v-else>
+      <p v-if="reconnecting" class="banner" role="status">{{ t('reconnecting') }}</p>
+      <div class="chips">
+        <span class="chip" :class="{ ok: live.twitchOn }"><span aria-hidden="true">{{ live.twitchOn ? '✓' : '✕' }}</span><span>{{ t(live.twitchOn ? 'status.twitchOn' : 'status.twitchOff') }}</span></span>
+        <span class="chip" :class="{ ok: live.obsOn }"><span aria-hidden="true">{{ live.obsOn ? '✓' : '✕' }}</span><span>{{ t(live.obsOn ? 'status.obsOn' : 'status.obsOff') }}</span></span>
+        <span class="chip" :class="{ live: isLive }"><span aria-hidden="true">●</span><span>{{ isLive ? t('status.live', { time: liveFor }) : t('status.offline') }}</span></span>
+      </div>
+
+      <section class="card" aria-labelledby="q-title">
+        <h2 id="q-title">{{ t('queue.title') }}</h2>
+        <p class="muted">{{ queueText }}</p>
+        <div class="buttons">
+          <button type="button" :disabled="busy" @click="act('POST', '/api/console/queue/skip', undefined, t('queue.skipped'))">{{ t('queue.skip') }}</button>
+          <button type="button" class="danger" :disabled="stopping" @click="stopNow">{{ t('queue.stop') }}</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="scene-title">
+        <h2 id="scene-title">{{ t('scenes.title') }}</h2>
+        <p v-if="live.obs?.scene" class="muted">{{ t('scenes.current', { scene: live.obs.scene }) }}</p>
+        <div v-if="live.obs?.scenes.length" class="buttons">
+          <button
+            v-for="s in live.obs.scenes"
+            :key="s.name"
+            type="button"
+            :class="{ primary: s.name === live.obs.scene }"
+            :aria-pressed="s.name === live.obs.scene"
+            :disabled="busy || !live.obsOn"
+            :aria-describedby="live.obsOn ? undefined : 'scenes-off'"
+            @click="act('PUT', '/api/console/obs/scene', { scene: s.name })"
+          >
+            {{ s.name }}
+          </button>
+        </div>
+        <p v-if="!live.obsOn" id="scenes-off" class="muted">{{ t('scenes.obsDown') }}</p>
+        <p v-else-if="!live.obs?.scenes.length" class="muted">{{ t('scenes.none') }}</p>
+      </section>
+
+      <section class="card" aria-labelledby="sound-title">
+        <h2 id="sound-title">{{ t('sounds.title') }}</h2>
+        <div class="buttons">
+          <button v-for="s in sounds" :key="s.id" type="button" :disabled="busy" @click="act('POST', `/api/console/sounds/${encodeURIComponent(s.id)}/play`)">{{ s.label }}</button>
+          <button type="button" class="text" :disabled="busy" @click="act('POST', '/api/console/sounds/stop')">{{ t('sounds.stop') }}</button>
+        </div>
+        <p v-if="!sounds.length" class="muted">{{ t('sounds.none') }}</p>
+      </section>
+
+      <section class="card" aria-labelledby="music-title">
+        <h2 id="music-title">{{ t('music.title') }}</h2>
+        <p class="muted">{{ live.bgm?.track?.title ?? t('music.idle') }}</p>
+        <div class="buttons">
+          <button type="button" :disabled="busy" @click="act('POST', '/api/console/music/player', { action: playing ? 'pause' : 'play' })">{{ t(playing ? 'music.pause' : 'music.play') }}</button>
+          <button type="button" :disabled="busy" @click="act('POST', '/api/console/music/player', { action: 'next' })">{{ t('music.next') }}</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="count-title">
+        <h2 id="count-title">{{ t('counters.title') }}</h2>
+        <ul v-if="live.counters.length" class="rows">
+          <li v-for="c in live.counters" :key="c.id">
+            <span class="grow">{{ c.name }}</span>
+            <b class="num">{{ c.value }}</b>
+            <button type="button" :aria-label="t('counters.addLabel', { name: c.name })" :disabled="busy" @click="act('POST', `/api/console/counters/${encodeURIComponent(c.id)}/add`, { delta: 1 })">{{ t('counters.add') }}</button>
+          </li>
+        </ul>
+        <p v-else class="muted">{{ t('counters.none') }}</p>
+      </section>
+
+      <section class="card" aria-labelledby="marathon-title">
+        <h2 id="marathon-title">{{ t('marathon.title') }}</h2>
+        <p class="muted">{{ live.marathon?.payload.running || live.marathon?.payload.paused ? t('marathon.left', { time: marathonLeft }) : t('marathon.off') }}</p>
+        <div class="buttons">
+          <button type="button" :disabled="busy" @click="act('POST', '/api/console/counters/marathon/pause', { paused: !live.marathon?.payload.paused })">{{ t(live.marathon?.payload.paused ? 'marathon.resume' : 'marathon.pause') }}</button>
+          <button type="button" :disabled="busy" @click="act('POST', '/api/console/counters/marathon/add', { minutes: 5 })">{{ t('marathon.add') }}</button>
+        </div>
+      </section>
+
+      <section class="card row-card" aria-labelledby="break-title">
+        <h2 id="break-title">{{ t('break.title') }}</h2>
+        <label class="switch">
+          <input type="checkbox" role="switch" :checked="live.breakCard?.shown ?? false" :disabled="busy" :aria-label="t('break.toggle')" @change="toggleBreak($event)" />
+          <span aria-hidden="true"></span>
+        </label>
+      </section>
+
+      <section class="card" aria-labelledby="chat-title">
+        <h2 id="chat-title">{{ t('chat.title') }}</h2>
+        <ul class="chat" role="log" aria-labelledby="chat-title">
+          <li v-for="m in live.chat" :key="m.id"><b>{{ m.payload.userName }}</b> {{ m.payload.text }}</li>
+        </ul>
+        <p v-if="!live.chat.length" class="muted">{{ t('chat.empty') }}</p>
+        <form class="say" @submit.prevent="sayInChat">
+          <input v-model="message" :aria-label="t('chat.say')" :placeholder="t('chat.placeholder')" maxlength="500" :disabled="!live.twitchOn" :aria-describedby="live.twitchOn ? undefined : 'chat-off'" />
+          <button class="primary" type="submit" :disabled="sending || !live.twitchOn || !message.trim()">{{ t('chat.send') }}</button>
+        </form>
+        <p v-if="!live.twitchOn" id="chat-off" class="muted">{{ t('chat.twitchDown') }}</p>
+      </section>
+    </template>
+
+    <p class="notice" role="status">{{ notice }}</p>
+  </main>
+</template>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import type { components } from '../api/schema'
+import { remainingMs } from '../overlay/marathon/marathon'
+import { ConsoleError, applyLive, call, duration, emptyLive, errorText, nextAt, playingText, t } from './console'
+
+type Sound = components['schemas']['Sound']
+
+const RETRY_MS = 2000
+
+const phase = ref<'loading' | 'pair' | 'paired'>('loading')
+const revoked = ref(false)
+const reconnecting = ref(false)
+const busy = ref(false)
+/** Their own waits: the emergency stop and a chat message (which waits on Twitch) never hold the other buttons. */
+const stopping = ref(false)
+const sending = ref(false)
+const notice = ref('')
+const code = ref('')
+const name = ref(t('pair.defaultName'))
+const codeError = ref('')
+const nameError = ref('')
+const message = ref('')
+const live = shallowRef(emptyLive())
+const sounds = ref<Sound[]>([])
+const now = ref(Date.now())
+let socket: WebSocket | undefined
+let retry: ReturnType<typeof setTimeout> | undefined
+let noticeTimer: ReturnType<typeof setTimeout> | undefined
+const clock = setInterval(() => (now.value = Date.now()), 1000)
+
+const isLive = computed(() => live.value.stream?.state === 'live')
+const liveFor = computed(() => {
+  const started = live.value.stream?.startedAt
+  return started ? duration(now.value - Date.parse(started)) : ''
+})
+const playing = computed(() => live.value.bgm?.state === 'playing')
+const marathonLeft = computed(() => {
+  const m = live.value.marathon
+  return m ? duration(remainingMs(m.payload, m.occurredAt, now.value)) : ''
+})
+const queueText = computed(() => {
+  const q = live.value.queue
+  if (!q?.current) return t('queue.empty')
+  const parts = [t('queue.playing', { what: playingText(q.current.subject) })]
+  if (q.waiting.length) parts.push(t('queue.waiting', { n: q.waiting.length }))
+  return parts.join(' · ')
+})
+
+function tell(text: string) {
+  notice.value = text
+  clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (notice.value = ''), 4000)
+}
+
+function stopSocket() {
+  if (!socket) return
+  socket.onclose = null
+  socket.close()
+  socket = undefined
+}
+
+/** Asks whether this device is paired; then connects, shows the pairing form, or tries again. */
+async function check() {
+  clearTimeout(retry)
+  try {
+    await call('GET', '/api/console/session')
+    phase.value = 'paired'
+    revoked.value = false
+    connect()
+    void loadSounds()
+  } catch (e) {
+    if (e instanceof ConsoleError && e.status === 401) {
+      // Paired before and refused now: revoked, which the form says.
+      if (phase.value === 'paired') revoked.value = true
+      stopSocket()
+      reconnecting.value = false
+      phase.value = 'pair'
+      return
+    }
+    // The toolkit is closed or the console moving: keep what is shown and try again.
+    if (phase.value !== 'pair') reconnecting.value = true
+    retry = setTimeout(check, RETRY_MS)
+  }
+}
+
+function connect() {
+  stopSocket()
+  const ws = new WebSocket(`ws://${location.host}/ws/console`)
+  socket = ws
+  ws.onmessage = (e) => {
+    reconnecting.value = false
+    live.value = applyLive(live.value, JSON.parse(e.data))
+  }
+  // Closed by the Host (revoked, switched off, moved) or the network: find out which.
+  ws.onclose = () => {
+    socket = undefined
+    reconnecting.value = true
+    retry = setTimeout(check, RETRY_MS)
+  }
+}
+
+async function loadSounds() {
+  try {
+    sounds.value = (await call<{ sounds: Sound[] }>('GET', '/api/console/sounds')).sounds
+  } catch {
+    // Played sounds still work from the admin window; the list comes back on the next connect.
+  }
+}
+
+async function pair() {
+  codeError.value = nameError.value = ''
+  busy.value = true
+  try {
+    await call('POST', '/pair', { code: code.value, name: name.value })
+    code.value = ''
+    await check()
+  } catch (e) {
+    const failed = e instanceof ConsoleError ? e.code : ''
+    if (failed === 'console.name_invalid') nameError.value = t('pair.nameInvalid')
+    else if (failed === 'console.devices_full') codeError.value = t('pair.full')
+    else if (failed === 'console.pair_failed') codeError.value = t('pair.failed')
+    else codeError.value = t('pair.unreachable')
+  } finally {
+    busy.value = false
+  }
+}
+
+/** Sends an action; says what went wrong. Whether it went through. */
+async function send(method: 'POST' | 'PUT', path: string, body?: unknown, done?: string): Promise<boolean> {
+  try {
+    await call(method, path, body)
+    if (done) tell(done)
+    return true
+  } catch (e) {
+    if (e instanceof ConsoleError && e.status === 401) void check()
+    else tell(e instanceof ConsoleError ? errorText(e.code) : t('pair.unreachable'))
+    return false
+  }
+}
+
+async function act(method: 'POST' | 'PUT', path: string, body?: unknown, done?: string): Promise<boolean> {
+  busy.value = true
+  try {
+    return await send(method, path, body, done)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function stopNow() {
+  stopping.value = true
+  try {
+    await send('POST', '/api/console/queue/stop', undefined, t('queue.stopped'))
+  } finally {
+    stopping.value = false
+  }
+}
+
+async function toggleBreak(e: Event) {
+  const box = e.target as HTMLInputElement
+  const card = live.value.breakCard
+  const until = card?.mode === 'until' && card.untilTime ? nextAt(card.untilTime) : undefined
+  const done = card?.shown
+    ? await act('POST', '/api/console/screen-tools/break/hide')
+    : await act('POST', '/api/console/screen-tools/break/show', until ? { until } : { minutes: card?.minutes ?? 10 })
+  // Failed: back to what the overlay shows (the bound value did not change, so Vue would not put it back).
+  if (!done) box.checked = live.value.breakCard?.shown ?? false
+}
+
+async function sayInChat() {
+  const text = message.value.trim()
+  if (!text) return
+  sending.value = true
+  try {
+    if (await send('POST', '/api/console/chat/send', { text })) message.value = ''
+  } finally {
+    sending.value = false
+  }
+}
+
+onBeforeUnmount(() => {
+  clearInterval(clock)
+  clearTimeout(retry)
+  clearTimeout(noticeTimer)
+  stopSocket()
+})
+
+void check()
+</script>

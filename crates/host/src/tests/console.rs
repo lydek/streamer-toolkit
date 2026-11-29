@@ -172,7 +172,27 @@ async fn off_by_default() {
 #[tokio::test]
 async fn the_page_has_strict_headers_and_no_cors() {
     let (_console, port, _) = console_on("page", None).await;
-    for path in ["/", "/console.js"] {
+    // The page and the files it names: its script among them, never another page's.
+    let (_, _, html) = request(port, "GET", "/", &[("Host", &host(port))], "").await;
+    assert!(!html.contains("<script>"), "no inline script: {html}");
+    let script = html
+        .split("src=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("the page's script")
+        .to_owned();
+    assert!(script.starts_with("/assets/console-"), "{script}");
+    let other = crate::Web::iter()
+        .find(|p| p.starts_with("assets/admin-") && p.ends_with(".js"))
+        .expect("the admin UI's script");
+    assert_eq!(
+        send(port, "GET", &format!("/{other}"), &[("Host", &host(port))])
+            .await
+            .0,
+        404,
+        "the admin UI's code is not served here"
+    );
+    for path in ["/", script.as_str()] {
         let (status, head) = send(port, "GET", path, &[("Host", &host(port))]).await;
         assert_eq!(status, 200, "{path}");
         assert!(
@@ -286,6 +306,7 @@ async fn the_admin_ui_overlays_templates_and_admin_api_do_not_exist_here() {
         "/overlay/chat/",
         "/templates/chat/template.html",
         "/assets/index.js",
+        "/console/index.html",
         "/media/x",
         "/sounds/x",
         "/api/admin/twitch",
@@ -1056,4 +1077,19 @@ fn live_events_are_sent_only_when_listed_and_twitch_status_is_reduced() {
         reduced["payload"],
         serde_json::json!({ "status": { "state": "signed_in" }, "eventsub_connected": true, "irc_connected": false })
     );
+}
+
+#[tokio::test]
+async fn the_main_listener_does_not_serve_the_console_page() {
+    for path in ["/console/", "/console/index.html"] {
+        let res = app()
+            .oneshot(
+                get_req(path, "127.0.0.1:47810")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+    }
 }

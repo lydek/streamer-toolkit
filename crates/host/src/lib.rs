@@ -965,6 +965,10 @@ async fn guard(State(g): State<Guard>, req: Request, next: Next) -> Response {
 
 fn static_file(uri: &Uri, admin_csp: &HeaderValue) -> Response {
     let path = uri.path().trim_start_matches('/').trim_end_matches('/');
+    // The remote console page is the console listener's alone (console.rs).
+    if path == "console" || path.starts_with("console/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let candidates = [path.to_owned(), format!("{path}/index.html")];
     let found = candidates
         .iter()

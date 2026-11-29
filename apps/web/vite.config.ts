@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => ({
       'overlay/clip/index.html',
       'overlay/polls/index.html',
       'port/index.html',
+      'console/index.html',
       'e2e/harness/index.html',
     ],
   },
@@ -62,6 +63,8 @@ export default defineConfig(({ mode }) => ({
           rollupOptions: {
             input: {
               admin: resolve(import.meta.dirname, 'admin/index.html'),
+              // The remote console page, served only by the console listener (crates/host/src/console.rs).
+              console: resolve(import.meta.dirname, 'console/index.html'),
               'overlay-chat': resolve(import.meta.dirname, 'overlay/chat/index.html'),
               'overlay-alerts': resolve(import.meta.dirname, 'overlay/alerts/index.html'),
               'overlay-checkin': resolve(import.meta.dirname, 'overlay/checkin/index.html'),

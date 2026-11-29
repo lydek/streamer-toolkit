@@ -1,0 +1,89 @@
+{
+  "remote": {
+    "title": "遙控台",
+    "pair": {
+      "title": "配對遙控台",
+      "code": "配對碼",
+      "codePlaceholder": "8 位數字",
+      "codeHelp": "在電腦上的「設定 › 遙控台 › 新增裝置」取得。",
+      "name": "裝置名稱",
+      "defaultName": "OBS 停駐視窗",
+      "submit": "配對",
+      "revoked": "這個裝置已被撤銷，請重新配對。",
+      "failed": "配對碼不對或已失效，請在電腦上換一組。",
+      "nameInvalid": "裝置名稱要 1～40 字，不能換行。",
+      "full": "已經有 10 台裝置，請先在電腦上撤銷一台。",
+      "unreachable": "連不上本工具，請確認它開著。"
+    },
+    "loading": "載入中…",
+    "reconnecting": "和本工具的連線中斷，重新連線中…",
+    "status": {
+      "twitchOn": "Twitch 已連線",
+      "twitchOff": "Twitch 沒連上",
+      "obsOn": "OBS 已連線",
+      "obsOff": "OBS 沒連上",
+      "live": "直播中 {time}",
+      "offline": "沒有在直播"
+    },
+    "queue": {
+      "title": "呈現佇列",
+      "playing": "播放中：{what}",
+      "waiting": "排隊 {n} 個",
+      "empty": "沒有在播放",
+      "skip": "跳過",
+      "stop": "緊急停止",
+      "skipped": "已跳過。",
+      "stopped": "已緊急停止。",
+      "alert": "{viewer} 的通知",
+      "card": "{viewer} 的集點卡",
+      "sound": "{viewer} 的音效",
+      "media": "{viewer} 的影片",
+      "anonymous": "一則通知"
+    },
+    "scenes": {
+      "title": "場景",
+      "current": "目前：{scene}",
+      "obsDown": "OBS 沒連上，不能切換場景。",
+      "none": "OBS 沒有場景。"
+    },
+    "sounds": {
+      "title": "音效",
+      "stop": "停止",
+      "none": "還沒有匯入音效。"
+    },
+    "music": {
+      "title": "背景音樂",
+      "play": "播放",
+      "pause": "暫停",
+      "next": "下一首",
+      "idle": "沒有在播放"
+    },
+    "counters": {
+      "title": "計數器",
+      "add": "＋1",
+      "addLabel": "{name}加一",
+      "none": "還沒有計數器。"
+    },
+    "marathon": {
+      "title": "訂閱馬拉松",
+      "left": "剩 {time}",
+      "pause": "暫停",
+      "resume": "繼續",
+      "add": "＋5 分鐘",
+      "off": "沒有在計時"
+    },
+    "break": {
+      "title": "休息畫面",
+      "toggle": "顯示休息畫面"
+    },
+    "chat": {
+      "title": "聊天室",
+      "say": "發言",
+      "placeholder": "發言…",
+      "send": "送出",
+      "twitchDown": "Twitch 沒連上，不能發言。",
+      "empty": "還沒有訊息。"
+    },
+    "failed": "沒有成功：{code}"
+  }
+}
