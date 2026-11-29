@@ -63,12 +63,24 @@ const recent = shallowRef<Schemas['RecentAlertBody'][]>()
 const failed = ref('')
 const busy = ref<string>()
 
+type Rows = Schemas['RecentAlertBody'][]
+// While the latest read is under way, what is pushed: its answer may be older, so these are applied to it again.
+let heard: ((rows: Rows) => Rows)[] | undefined
+let reads = 0
+
 async function load() {
+  const read = ++reads
+  heard = []
   try {
-    recent.value = await api(client.GET('/api/admin/alerts/recent'))
+    const rows = await api(client.GET('/api/admin/alerts/recent'))
+    // A later read is under way or done: this answer is stale.
+    if (read !== reads) return
+    recent.value = (heard ?? []).reduce((all, change) => change(all), rows)
     failed.value = ''
   } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+    if (read === reads) failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+  } finally {
+    if (read === reads) heard = undefined
   }
 }
 void load()
@@ -78,10 +90,14 @@ useLiveEvents(2000, (msg) => {
   if (msg.type === 'snapshot') void load()
   else if (msg.type === 'alert.received') {
     const row: Schemas['RecentAlertBody'] = { id: msg.id, occurredAt: msg.occurredAt, source: msg.source, outcome: null, payload: msg.payload }
-    recent.value = [row, ...(recent.value ?? []).filter((r) => r.id !== msg.id)].slice(0, KEPT)
-  } else if (msg.type === 'alert.outcome' && recent.value) {
+    const add = (all: Rows) => [row, ...all.filter((r) => r.id !== row.id)].slice(0, KEPT)
+    heard?.push(add)
+    recent.value = add(recent.value ?? [])
+  } else if (msg.type === 'alert.outcome') {
     const { id, outcome } = msg.payload
-    recent.value = recent.value.map((r) => (r.id === id ? { ...r, outcome } : r))
+    const end = (all: Rows) => all.map((r) => (r.id === id ? { ...r, outcome } : r))
+    heard?.push(end)
+    if (recent.value) recent.value = end(recent.value)
   }
 })
 
