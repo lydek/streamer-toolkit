@@ -332,10 +332,9 @@ fn push_time_range(
     }
 }
 
-/// How many messages were sent from `from` until `until` (open ends when `None`), and when the first was.
-/// The top `limit` chatters from `from` until `until` (open ends when `None`), most messages first: name and count.
-/// Logins in `exclude` (lowercase) are left out; simulated messages are never stored. A viewer goes by the login and
-/// name of their latest message in that time, so a rename shows.
+/// The top `limit` chatters from `from` until `until` (open ends when `None`), most messages first, the earlier first
+/// message first on a tie: name and count. Logins in `exclude` (lowercase) are left out; simulated messages are never
+/// stored. A viewer goes by the login and name of their latest message in that time, so a rename shows.
 pub async fn top_chatters(
     pool: &SqlitePool,
     from: Option<Timestamp>,
@@ -343,16 +342,23 @@ pub async fn top_chatters(
     exclude: &[&str],
     limit: u32,
 ) -> Result<Vec<(String, u64)>, sqlx::Error> {
+    // Counted per viewer on the `(user_id, sent_at)` index; only the ranked rows read a payload. `exclude` goes by the
+    // latest login, so as many extra rows as it names keep `limit` left after it.
+    let ranked = i64::from(limit).saturating_add(exclude.len().try_into().unwrap_or(i64::MAX));
     let rows: Vec<(String, String, i64)> = sqlx::query_as(
-        "WITH ranked AS (SELECT user_id, payload, sent_at, \
-         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY sent_at DESC, id DESC) AS latest \
-         FROM chat_messages WHERE (?1 IS NULL OR sent_at >= ?1) AND (?2 IS NULL OR sent_at < ?2)) \
-         SELECT LOWER(COALESCE(json_extract(MAX(CASE WHEN latest = 1 THEN payload END), '$.userLogin'), '')), \
-         COALESCE(json_extract(MAX(CASE WHEN latest = 1 THEN payload END), '$.userName'), ''), COUNT(*) AS n \
-         FROM ranked GROUP BY user_id ORDER BY n DESC, MIN(sent_at)",
+        "WITH counted AS (SELECT user_id, COUNT(*) AS n, MIN(sent_at) AS first FROM chat_messages \
+         WHERE (?1 IS NULL OR sent_at >= ?1) AND (?2 IS NULL OR sent_at < ?2) \
+         GROUP BY user_id ORDER BY n DESC, first LIMIT ?3) \
+         SELECT LOWER(COALESCE(json_extract(m.payload, '$.userLogin'), '')), \
+         COALESCE(json_extract(m.payload, '$.userName'), ''), c.n \
+         FROM counted c JOIN chat_messages m ON m.id = (SELECT id FROM chat_messages \
+         WHERE user_id = c.user_id AND (?1 IS NULL OR sent_at >= ?1) AND (?2 IS NULL OR sent_at < ?2) \
+         ORDER BY sent_at DESC, id DESC LIMIT 1) \
+         ORDER BY c.n DESC, c.first",
     )
     .bind(from.map(time_text))
     .bind(until.map(time_text))
+    .bind(ranked)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -363,6 +369,7 @@ pub async fn top_chatters(
         .collect())
 }
 
+/// How many messages were sent from `from` until `until` (open ends when `None`), and when the first was.
 pub async fn count_between(
     pool: &SqlitePool,
     from: Option<Timestamp>,
@@ -792,6 +799,86 @@ pub(crate) mod tests {
                 .unwrap(),
             [("Kai".to_owned(), 4)]
         );
+    }
+
+    /// The ranking before it counted per viewer first: every message in the time, latest per viewer by window.
+    async fn top_chatters_by_window(
+        pool: &SqlitePool,
+        from: Option<Timestamp>,
+        until: Option<Timestamp>,
+        exclude: &[&str],
+        limit: u32,
+    ) -> Vec<(String, u64)> {
+        let rows: Vec<(String, String, i64)> = sqlx::query_as(
+            "WITH ranked AS (SELECT user_id, payload, sent_at, \
+             ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY sent_at DESC, id DESC) AS latest \
+             FROM chat_messages WHERE (?1 IS NULL OR sent_at >= ?1) AND (?2 IS NULL OR sent_at < ?2)) \
+             SELECT LOWER(COALESCE(json_extract(MAX(CASE WHEN latest = 1 THEN payload END), '$.userLogin'), '')), \
+             COALESCE(json_extract(MAX(CASE WHEN latest = 1 THEN payload END), '$.userName'), ''), COUNT(*) AS n \
+             FROM ranked GROUP BY user_id ORDER BY n DESC, MIN(sent_at)",
+        )
+        .bind(from.map(time_text))
+        .bind(until.map(time_text))
+        .fetch_all(pool)
+        .await
+        .unwrap();
+        rows.into_iter()
+            .filter(|(login, _, _)| !exclude.contains(&login.as_str()))
+            .take(limit as usize)
+            .map(|(_, name, n)| (name, u64::try_from(n).unwrap_or(0)))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn counting_per_viewer_first_ranks_like_the_window_did() {
+        let pool = pool().await;
+        let base = "2026-11-19T00:00:00Z".parse::<Timestamp>().unwrap();
+        let mut seed: u64 = 7;
+        for i in 0..3000_i64 {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            // Uneven, so counts both differ and tie; viewers 5 and 6 are bots, viewer 3 is renamed into one later.
+            let user = (seed >> 33) % 7 * ((seed >> 40) % 6) + (seed >> 50) % 3;
+            let login = match user {
+                5 => "nightbot".to_owned(),
+                6 => "StreamElements".to_owned(),
+                3 if i >= 2000 => "moobot".to_owned(),
+                u if u % 4 == 0 => format!("v{u}_{}", i / 700),
+                u => format!("v{u}"),
+            };
+            // Every tenth message shares the previous one's instant.
+            let at = base + SignedDuration::from_secs(i - i64::from(i % 10 == 9));
+            sqlx::query(
+                "INSERT INTO chat_messages (id, twitch_message_id, user_id, payload, sent_at) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(format!("{:05}", (i * 7919) % 3001))
+            .bind(i.to_string())
+            .bind(user.to_string())
+            .bind(json_payload(&login, &login.to_uppercase()))
+            .bind(time_text(at))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let at = |secs: i64| Some(base + SignedDuration::from_secs(secs));
+        let bots = ["nightbot", "streamelements", "moobot"];
+        for (from, until) in [
+            (None, None),
+            (at(900), None),
+            (None, at(2100)),
+            (at(650), at(2400)),
+        ] {
+            for (exclude, limit) in [(&[][..], 10), (&bots[..], 10), (&bots[..], 3)] {
+                let ranked = top_chatters(&pool, from, until, exclude, limit)
+                    .await
+                    .unwrap();
+                assert_eq!(ranked.len(), limit as usize);
+                assert_eq!(
+                    ranked,
+                    top_chatters_by_window(&pool, from, until, exclude, limit).await,
+                    "{from:?}..{until:?} without {exclude:?}, top {limit}"
+                );
+            }
+        }
     }
 
     fn json_payload(login: &str, name: &str) -> String {
