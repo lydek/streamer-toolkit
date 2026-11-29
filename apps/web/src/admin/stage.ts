@@ -18,12 +18,17 @@ export function useStage(source: { live: () => LiveState; modules: () => Schemas
   const { t } = i18n.global
   const summary = shallowRef<Schemas['StreamSummary'] | null>()
   const failed = ref('')
+  // Only the latest read lands, so an older answer arriving late never replaces a newer one.
+  let request = 0
   async function load() {
+    const mine = ++request
     try {
-      summary.value = await api(client.GET('/api/admin/stream/summary'))
+      const s = await api(client.GET('/api/admin/stream/summary'))
+      if (mine !== request) return
+      summary.value = s
       failed.value = ''
     } catch (e) {
-      failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+      if (mine === request) failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
     }
   }
 

@@ -8,7 +8,10 @@ import PerformancePanel from './PerformancePanel.vue'
 const t = i18n.global.t
 
 enableAutoUnmount(afterEach)
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 const sample = (obs: object | null, warning = false) => ({
   cpu_percent: 12.5,
@@ -39,4 +42,31 @@ it('warns when more than 5 % of frames dropped in the last minute', async () => 
   await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe(t('performance.warning', { n: '6.3' }))
   expect(wrapper.text()).toContain(t('performance.kbps', { n: 6000 }))
+})
+
+it('sends no new read while the last one has not answered', async () => {
+  vi.useFakeTimers()
+  let answer!: () => void
+  const get = vi.spyOn(client, 'GET').mockImplementation(
+    (() =>
+      new Promise((done) => {
+        answer = () => done({ data: sample(null), response: new Response(null, { status: 200 }) })
+      })) as never,
+  )
+  mount(PerformancePanel, { global: { plugins: [i18n] } })
+  vi.advanceTimersByTime(6000)
+  expect(get).toHaveBeenCalledTimes(1)
+  answer()
+  await flushPromises()
+  vi.advanceTimersByTime(2000)
+  expect(get).toHaveBeenCalledTimes(2)
+})
+
+it('reads again after a failed read', async () => {
+  vi.useFakeTimers()
+  const get = vi.spyOn(client, 'GET').mockRejectedValue(new Error('down'))
+  mount(PerformancePanel, { global: { plugins: [i18n] } })
+  await flushPromises()
+  vi.advanceTimersByTime(2000)
+  expect(get).toHaveBeenCalledTimes(2)
 })
