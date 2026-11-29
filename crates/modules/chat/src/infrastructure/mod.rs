@@ -18,7 +18,8 @@ use toolkit_core::time::{self, Timestamp};
 pub mod db;
 pub mod http;
 
-/// Recent chat kept in memory only, so a reloaded OBS source is not empty.
+/// Recent chat kept in memory only, so a reloaded OBS source is not empty. `keep()` in
+/// `apps/web/src/admin/home.ts` assumes this and `RECENT_REMOVALS`: change it with them.
 const RECENT: usize = 50;
 /// Recent removals kept for snapshots, so a window that reconnects drops what was taken down while it was away.
 /// shortcut: a fixed count; a disconnect that misses more keeps the older ones until the page reloads.

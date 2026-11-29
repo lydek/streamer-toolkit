@@ -69,6 +69,8 @@ describe('live events', () => {
       { global: { plugins: [router, i18n, PrimeVue], mixins: [{ updated: () => updates++ }] }, attachTo: document.body },
     )
     await flushPromises()
+    // One socket for the whole window.
+    expect(sockets).toHaveLength(1)
     snapshot()
     await flushPromises()
 
@@ -96,5 +98,19 @@ describe('live events', () => {
     await flushPromises()
     expect(rows()).toHaveLength(2)
     expect(rows()[1]).toContain('Phone b')
+  })
+
+  it('show the paired devices at once on a settings page opened later', async () => {
+    const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
+    await router.push('/settings/console')
+    const plugins = [router, i18n, PrimeVue]
+    mount(AppBar, { global: { plugins }, attachTo: document.body })
+    await flushPromises()
+    snapshot({ 'console.devices': [{ payload: { devices: [device('a')] } }] })
+    send(devices(['a', 'b']))
+    mount(SettingsView, { global: { plugins }, attachTo: document.body })
+    await flushPromises()
+    expect(sockets).toHaveLength(1)
+    expect(rows()).toHaveLength(2)
   })
 })

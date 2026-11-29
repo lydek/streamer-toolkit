@@ -195,8 +195,6 @@ const router = useRouter()
 const drawer = useDrawer()
 const toast = useToast()
 
-// shortcut: home polls the same Twitch status and opens its own /ws/overlay for its tiles and drawers; share one
-// source when more pages need these values.
 const overview = twitchOverview
 // The tabs' waiting counts follow the same live messages (`pending` is set up once the hidden pages are known).
 // The app bar stays mounted, so it also keeps the alert list the chat panel shows (alertFeed.ts).
