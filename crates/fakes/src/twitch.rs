@@ -12,7 +12,7 @@ use std::{
 use axum::{
     Form, Json, Router,
     body::{Body, to_bytes},
-    extract::{RawQuery, Request, State, WebSocketUpgrade, ws},
+    extract::{Query, RawQuery, Request, State, WebSocketUpgrade, ws},
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -122,6 +122,10 @@ struct World {
     prediction: Option<contests::Prediction>,
     last_redemption: Option<String>,
     last_chat: Option<String>,
+    /// The latest chat messages, which can be pinned.
+    chat: std::collections::VecDeque<chat::Line>,
+    /// The pinned one; it lasts until unpinned, replaced or the stream ends.
+    pinned: Option<chat::Line>,
     next_id: u64,
     /// Access tokens this fake issued; any other is an unknown token.
     tokens: HashSet<String>,
@@ -174,6 +178,8 @@ impl FakeTwitch {
                 prediction: None,
                 last_redemption: None,
                 last_chat: None,
+                chat: Default::default(),
+                pinned: None,
                 next_id: 0,
                 tokens: HashSet::from([PRELOADED_TOKEN.to_owned()]),
             }),
@@ -215,6 +221,10 @@ impl FakeTwitch {
                 patch(rewards::mark),
             )
             .route("/helix/chat/messages", post(chat::send))
+            .route(
+                "/helix/chat/pins",
+                get(chat::pinned).put(chat::pin).delete(chat::unpin),
+            )
             .route(
                 "/helix/polls",
                 get(contests::get_polls)
@@ -307,6 +317,8 @@ impl FakeTwitch {
     /// subscribed to: `false` (nothing sent, logged as undelivered) when there is no such subscription. `id` is the
     /// message or redemption the event is about; the last delivered ones are kept for the panel.
     pub fn notify(&self, kind: &str, event: Value, id: Option<&str>) -> bool {
+        // Twitch has the message, or ends the pin, whether or not anything listens.
+        chat::remember(&mut self.0.world.lock().unwrap(), kind, &event);
         let Some(subscription) = self
             .subscriptions()
             .into_iter()

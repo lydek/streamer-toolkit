@@ -395,6 +395,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["pin_chat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chat/pin/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unpin_chat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat/send": {
         parameters: {
             query?: never;
@@ -3601,6 +3633,23 @@ export interface components {
             to: string | null;
         };
         /**
+         * @description A `chat.pinned` event exactly as `/ws/admin` sends it whenever the pinned message changes. Admin only: overlay
+         *     sockets never get it.
+         */
+        ChatPinnedEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["PinnedPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ChatPinnedType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        ChatPinnedType: "chat.pinned";
+        /**
          * @description A `chat.removed` event exactly as `/ws/overlay` sends it: overlays and the admin window drop those messages
          *     (the ones before it in `seq` order). The messages it names leave the snapshot, and the latest removals are kept
          *     in it so a window that was away can drop what it still shows.
@@ -4862,6 +4911,19 @@ export interface components {
         Period: "stream" | "month" | "all";
         /** @enum {string} */
         PeriodKind: "stream" | "offline";
+        PinBody: {
+            /** @description Twitch's ID of the message, as chat events carry it. */
+            message_id: string;
+        };
+        /** @description The pinned message. `userName` and `text` are raw viewer input; `text` is `null` when Twitch does not give it. */
+        PinnedMessage: {
+            messageId: string;
+            text: string | null;
+            userName: string;
+        };
+        PinnedPayload: {
+            pinned: components["schemas"]["PinnedMessage"] | null;
+        };
         /** @description Where an item sits on the canvas: the canvas pixel its `align` point is at. */
         Placement: {
             align: components["schemas"]["Align"];
@@ -5496,6 +5558,8 @@ export interface components {
             /** @description At most one: the latest background music player status. */
             "bgm.player": components["schemas"]["BgmPlayerEvent"][];
             "chat.message": components["schemas"]["ChatMessageEvent"][];
+            /** @description At most one: the pinned chat message. Admin only, so empty in overlay snapshots. */
+            "chat.pinned"?: components["schemas"]["ChatPinnedEvent"][];
             /** @description The latest removals, oldest first: what was taken down before this snapshot. */
             "chat.removed": components["schemas"]["ChatRemovedEvent"][];
             /** @description At most one: the chat overlay's text size. */
@@ -7202,6 +7266,156 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    pin_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinBody"];
+            };
+        };
+        responses: {
+            /** @description Pinned until the stream ends; a message already pinned is replaced */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.pin_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: the sign-in lacks `moderator:manage:chat_messages` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.pin_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.pin_already`, or not signed in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.rate_limited` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.pin_refused`, or Twitch unreachable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unpin_chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The pinned message's ID */
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat.pin_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.pin_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.rate_limited` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `chat.pin_refused`, or Twitch unreachable */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

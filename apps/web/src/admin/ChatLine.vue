@@ -34,6 +34,17 @@
           :title="part.text"
           @error="brokenEmotes = new Set([...brokenEmotes, part.image])" /><template v-else>{{ part.text }}</template></template
     ></template>
+    <!-- Twitch can pin only its own channel's messages: not simulated, shared-chat or deleted ones. -->
+    <button
+      v-if="pinnable && message.source === 'twitch' && !p.sharedFrom && !message.deleted"
+      type="button"
+      class="pin"
+      :aria-label="t('chat.pin')"
+      :title="t('chat.pin')"
+      @click="emit('pin', message.id)"
+    >
+      <i class="pi pi-thumbtack" aria-hidden="true"></i>
+    </button>
   </div>
 </template>
 
@@ -46,7 +57,8 @@ import { clockText } from './chatLogView'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { emoteUrl } from '../emote'
 
-const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string }>()
+const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean }>()
+const emit = defineEmits<{ pin: [messageId: string] }>()
 const { t } = useI18n()
 
 const p = computed(() => props.message.payload)
@@ -74,8 +86,53 @@ const ownBadge = computed(
 
 <style scoped>
 .line {
+  position: relative;
   overflow-wrap: anywhere;
   line-height: 1.5;
+}
+
+/* Kept in the tab order so the keyboard can reach it; shown on hover or focus. */
+.pin {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--p-surface-700);
+  color: var(--p-text-color);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.line:hover .pin,
+.line:focus-within .pin {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pin:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+}
+
+/* Nothing hovers on a touch screen. */
+@media (hover: none) {
+  .pin {
+    position: static;
+    display: inline-grid;
+    margin-left: 0.375rem;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    vertical-align: middle;
+  }
 }
 
 .style-compact {

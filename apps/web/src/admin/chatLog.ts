@@ -212,6 +212,8 @@ export const resume = (log: ChatLog): ChatLog => ({ messages: log.messages.slice
 export function useChatHistory() {
   const log = shallowRef(EMPTY_LOG)
   const historyFailed = shallowRef(false)
+  // The pinned message as the Host last read it.
+  const pinned = shallowRef<Schemas['PinnedMessage'] | null>(null)
   let pending: ChatUpdate[] | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   async function read(changes: ChatUpdate[], delay: number) {
@@ -246,11 +248,13 @@ export function useChatHistory() {
       }
       connected = true
       pending?.push(...(msg.payload['chat.removed'] ?? []))
+      pinned.value = msg.payload['chat.pinned']?.at(-1)?.payload.pinned ?? null
     }
+    if (msg.type === 'chat.pinned') pinned.value = msg.payload.pinned
     if (msg.type === 'chat.removed' || msg.type === 'chat.first' || msg.type === 'bot.returning') pending?.push(msg)
     log.value = applyChat(log.value, msg)
   }
-  return { log, accept, historyFailed }
+  return { log, accept, historyFailed, pinned }
 }
 
 export type ChatUpdate = Extract<Incoming, { type: 'chat.removed' | 'chat.first' | 'bot.returning' }>

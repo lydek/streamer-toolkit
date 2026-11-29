@@ -1,8 +1,9 @@
 //! `POST /helix/chat/messages`: the app sends chat as the broadcaster; Twitch posts it and sends it back through
-//! EventSub like any other message.
+//! EventSub like any other message. `GET`/`PUT`/`DELETE /helix/chat/pins`: the pinned message.
 
 use super::*;
 use crate::events::{self, Params};
+use std::collections::HashMap;
 
 /// Twitch's limit on a chat message.
 const MESSAGE_MAX_CHARS: usize = 500;
@@ -32,4 +33,101 @@ pub(super) async fn send(State(fake): State<FakeTwitch>, Json(body): Json<Value>
     fake.notify("channel.chat.message", event, Some(&id));
     Json(json!({"data": [{"message_id": id, "is_sent": true, "drop_reason": null}]}))
         .into_response()
+}
+
+/// How many chat messages can still be pinned.
+const REMEMBERED: usize = 200;
+
+/// A chat message: ID, sender's display name, text.
+#[derive(Clone)]
+pub(super) struct Line {
+    id: String,
+    user_name: String,
+    text: String,
+}
+
+pub(super) fn remember(world: &mut World, kind: &str, event: &Value) {
+    if kind == "stream.offline" {
+        world.pinned = None;
+    }
+    if kind != "channel.chat.message" {
+        return;
+    }
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    if world.chat.len() == REMEMBERED {
+        world.chat.pop_front();
+    }
+    world.chat.push_back(Line {
+        id: text(&event["message_id"]),
+        user_name: text(&event["chatter_user_name"]),
+        text: text(&event["message"]["text"]),
+    });
+}
+
+fn broadcaster_only(query: &HashMap<String, String>) -> Option<Response> {
+    let is_broadcaster = |name| query.get(name).map(String::as_str) == Some(BROADCASTER_ID);
+    (!is_broadcaster("broadcaster_id") || !is_broadcaster("moderator_id")).then(|| {
+        rejected(
+            StatusCode::FORBIDDEN,
+            "The moderator must be the signed-in broadcaster.",
+        )
+    })
+}
+
+pub(super) async fn pinned(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let data: Vec<Value> = fake
+        .0
+        .world
+        .lock()
+        .unwrap()
+        .pinned
+        .iter()
+        .map(|p| {
+            json!({"message_id": p.id, "broadcaster_id": BROADCASTER_ID, "sender_user_name": p.user_name,
+                   "message": {"text": p.text, "fragments": []}, "ends_at": null})
+        })
+        .collect();
+    Json(json!({ "data": data })).into_response()
+}
+
+/// A message already pinned is replaced; the same one again is a conflict.
+pub(super) async fn pin(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let id = query.get("message_id").cloned().unwrap_or_default();
+    let mut world = fake.0.world.lock().unwrap();
+    if world.pinned.as_ref().is_some_and(|p| p.id == id) {
+        return rejected(StatusCode::CONFLICT, "The message is already pinned.");
+    }
+    let Some(line) = world.chat.iter().find(|l| l.id == id).cloned() else {
+        return rejected(StatusCode::NOT_FOUND, "The message was not found.");
+    };
+    world.pinned = Some(line);
+    StatusCode::NO_CONTENT.into_response()
+}
+
+pub(super) async fn unpin(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let id = query.get("message_id").cloned().unwrap_or_default();
+    let mut world = fake.0.world.lock().unwrap();
+    if world.pinned.as_ref().is_none_or(|p| p.id != id) {
+        return rejected(StatusCode::NOT_FOUND, "The message is not pinned.");
+    }
+    world.pinned = None;
+    StatusCode::NO_CONTENT.into_response()
 }

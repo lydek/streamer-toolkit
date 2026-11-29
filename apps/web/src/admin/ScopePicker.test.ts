@@ -47,6 +47,28 @@ const box = (w: ReturnType<typeof open>, feature: string) => w.get(`[data-featur
 const press = (w: ReturnType<typeof open>, label: string) => w.findAll('button').find((b) => b.text() === label)!.trigger('click')
 
 describe('ScopePicker', () => {
+  it('offers 置頂 on its own row: off until asked for, and unticking it gives the permission up', async () => {
+    const PIN = 'moderator:manage:chat_messages'
+    const w = open()
+    let done = signIn()
+    await flushPromises()
+    expect([box(w, 'chatPin').checked, box(w, 'chatPin').disabled]).toEqual([false, false])
+    await press(w, t('twitch.cancel'))
+    await done
+
+    // Granted: ticked; the filter, not built yet, does not hold on to the permission.
+    twitchOverview.value = { ...twitchOverview.value!, scopes: ['user:read:chat', PIN] }
+    done = signIn()
+    await flushPromises()
+    expect(box(w, 'chatPin').checked).toBe(true)
+    expect(box(w, 'chatFilter').checked).toBe(false)
+    await w.get('[data-feature="chatPin"] input').trigger('click')
+    await press(w, t('features.scopes.grant'))
+    await done
+    expect(client.POST.mock.calls.at(-1)![1].body.scopes).not.toContain(PIN)
+    w.unmount()
+  })
+
   it('ticks what is granted, what was asked for and what is on, and keeps features not built yet out of reach', async () => {
     const w = open()
     const done = signIn(['channel:manage:broadcast'], [])

@@ -310,7 +310,7 @@ import FullPage from './FullPage.vue'
 import FeatureList from './FeatureList.vue'
 import { keepFocus } from './page'
 import { revealCurrentTab } from './tabs'
-import { FEATURES, type Service, isOn, shareModules, unusedBy } from './features'
+import { FEATURES, SCOPE_ROWS, type Service, isOn, pickedElsewhere, shareModules, unusedBy } from './features'
 import { saveServices, useServices } from './services'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
@@ -699,13 +699,13 @@ const pendingBulk = ref<{ id: string; enabled: boolean }[]>()
 const STATE_LOOK = { granted: 'success', waiting: 'warn', off: 'secondary' } as const
 const scopeRows = computed(() => {
   const granted = new Set(overview.value?.scopes ?? [])
-  const scoped = FEATURES.filter((f) => f.scopes?.length)
-  const featureScopes = new Set(scoped.flatMap((f) => f.scopes!))
+  const scoped = SCOPE_ROWS.filter((f) => !pickedElsewhere(f))
+  const featureScopes = new Set(scoped.flatMap((f) => f.scopes))
   const rows = scoped.map((f) => ({
     id: f.id,
     name: t(`features.${f.id}.name`),
-    scopes: f.scopes!,
-    state: f.scopes!.every((s) => granted.has(s)) ? ('granted' as const) : isOn(f, modules.value ?? []) ? ('waiting' as const) : ('off' as const),
+    scopes: f.scopes,
+    state: f.scopes.every((s) => granted.has(s)) ? ('granted' as const) : isOn(f, modules.value ?? []) ? ('waiting' as const) : ('off' as const),
   }))
   const base = { id: 'base', name: t('features.scopes.base'), scopes: [...granted].filter((s) => !featureScopes.has(s)), state: 'granted' as const }
   return { rows: [base, ...rows], waiting: rows.filter((r) => r.state === 'waiting').length }

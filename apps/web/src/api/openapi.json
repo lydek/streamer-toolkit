@@ -1291,6 +1291,171 @@
         }
       }
     },
+    "/api/admin/chat/pin": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "pin_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Pinned until the stream ends; a message already pinned is replaced"
+          },
+          "400": {
+            "description": "`chat.pin_invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `moderator:manage:chat_messages`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`chat.pin_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat.pin_already`, or not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`twitch.rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`chat.pin_refused`, or Twitch unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chat/pin/{message_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "unpin_chat",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "description": "The pinned message's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`chat.pin_invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`chat.pin_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`twitch.rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`chat.pin_refused`, or Twitch unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat/send": {
       "post": {
         "tags": [
@@ -11489,6 +11654,52 @@
           }
         }
       },
+      "ChatPinnedEvent": {
+        "type": "object",
+        "description": "A `chat.pinned` event exactly as `/ws/admin` sends it whenever the pinned message changes. Admin only: overlay\nsockets never get it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PinnedPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChatPinnedType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatPinnedType": {
+        "type": "string",
+        "enum": [
+          "chat.pinned"
+        ]
+      },
       "ChatRemovedEvent": {
         "type": "object",
         "description": "A `chat.removed` event exactly as `/ws/overlay` sends it: overlays and the admin window drop those messages\n(the ones before it in `seq` order). The messages it names leave the snapshot, and the latest removals are kept\nin it so a window that was away can drop what it still shows.",
@@ -14933,6 +15144,60 @@
           "offline"
         ]
       },
+      "PinBody": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "Twitch's ID of the message, as chat events carry it."
+          }
+        }
+      },
+      "PinnedMessage": {
+        "type": "object",
+        "description": "The pinned message. `userName` and `text` are raw viewer input; `text` is `null` when Twitch does not give it.",
+        "required": [
+          "messageId",
+          "userName",
+          "text"
+        ],
+        "properties": {
+          "messageId": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userName": {
+            "type": "string"
+          }
+        }
+      },
+      "PinnedPayload": {
+        "type": "object",
+        "required": [
+          "pinned"
+        ],
+        "properties": {
+          "pinned": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PinnedMessage",
+                "description": "`null`: nothing is pinned, or the sign-in cannot read it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Placement": {
         "type": "object",
         "description": "Where an item sits on the canvas: the canvas pixel its `align` point is at.",
@@ -16834,6 +17099,13 @@
             "items": {
               "$ref": "#/components/schemas/ChatMessageEvent"
             }
+          },
+          "chat.pinned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatPinnedEvent"
+            },
+            "description": "At most one: the pinned chat message. Admin only, so empty in overlay snapshots."
           },
           "chat.removed": {
             "type": "array",

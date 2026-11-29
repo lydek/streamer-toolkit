@@ -655,6 +655,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());
     admin::publish_checkin_outbox(admin.clone(), bus.clone());
+    admin::publish_chat_pin(admin.clone(), bus.clone());
     let services = services::routes(services::ServicesState {
         data_dir: services_dir,
         admin: admin.clone(),

@@ -457,6 +457,7 @@ pub(crate) async fn admin_ws(ws: WebSocketUpgrade, State(s): State<AdminSocketSt
             let _ = socket.send(Message::Close(Some(close))).await;
             return;
         }
+        let _watching = s.admin.pins.watch();
         serve(socket, s.bus, |_| true, Some(s.meters)).await;
     })
 }
@@ -591,6 +592,9 @@ struct SnapshotPayload {
     /// At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots.
     #[serde(rename = "checkin.outbox", default)]
     checkin_outbox: Vec<crate::admin::CheckinOutboxEvent>,
+    /// At most one: the pinned chat message. Admin only, so empty in overlay snapshots.
+    #[serde(rename = "chat.pinned", default)]
+    chat_pinned: Vec<crate::admin::ChatPinnedEvent>,
 }
 
 #[cfg(test)]
@@ -656,6 +660,7 @@ mod tests {
             "chat.message",
             "chat.removed",
             "chat.first",
+            "chat.pinned",
             "checkin.stamped",
             "checkin.changed",
             "redemption.changed",
@@ -759,6 +764,7 @@ mod tests {
         bus.retain("screen.appearance", 1);
         bus.retain("leaderboard.update", 1);
         bus.retain("twitch.contest", 1);
+        bus.retain("chat.pinned", 1);
         bus.retain("twitch.status", 1);
         let connections = Arc::new(OverlayConnections::default());
         let _chat = connections.open(Some(OverlayKind::Chat));
