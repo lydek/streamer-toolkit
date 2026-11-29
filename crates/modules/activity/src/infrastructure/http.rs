@@ -73,8 +73,8 @@ pub(crate) struct Purged {
     deleted: u64,
 }
 
-/// Saves the retention (1-3650 days, or forever) and deletes the records it no longer keeps, together: a failed
-/// save deletes nothing. The admin UI asks before shortening it and reads the retention again after an error.
+/// Saves the retention (1-3650 days, or forever), then deletes the records it no longer keeps: a failed save deletes
+/// nothing. The admin UI asks before shortening it and reads the retention again after an error.
 #[utoipa::path(
     put,
     path = "/api/admin/records/retention",
@@ -83,7 +83,7 @@ pub(crate) struct Purged {
     responses(
         (status = 200, body = Purged),
         (status = 400, description = "`activity.invalid_retention`", body = ErrorBody),
-        (status = 500, description = "`settings.save_failed`: nothing changed; `activity.storage_failed`: the delete did not commit, the new retention may be saved", body = ErrorBody),
+        (status = 500, description = "`settings.save_failed`: nothing changed; `activity.storage_failed`: the new retention is saved, the records it no longer keeps go at the next clean-up", body = ErrorBody),
     )
 )]
 pub(crate) async fn set_retention(
@@ -374,39 +374,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(
-            rows(&pool).await.len(),
-            1,
-            "the delete rolled back with the failed save"
-        );
+        assert_eq!(rows(&pool).await.len(), 1, "a failed save deletes nothing");
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
-    async fn a_failed_delete_saves_nothing() {
-        // A read-only database: the delete fails, so the retention must stay forever.
+    async fn a_delete_that_fails_after_the_save_is_finished_by_the_next_clean_up() {
         let dir = data_dir("readonly");
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Forever)
         })
         .unwrap();
         let file = dir.join("ro.db");
+        let options = sqlx::sqlite::SqliteConnectOptions::new().filename(&file);
         let writable = sqlx::sqlite::SqlitePoolOptions::new()
-            .connect_with(
-                sqlx::sqlite::SqliteConnectOptions::new()
-                    .filename(&file)
-                    .create_if_missing(true),
-            )
+            .connect_with(options.clone().create_if_missing(true))
             .await
             .unwrap();
         db::MIGRATOR.run(&writable).await.unwrap();
+        let service = start(writable.clone(), dir.clone(), || async { None }, Vec::new());
+        let old = (Timestamp::now() - time::days(40)).to_string();
+        service.receive(follow("old", &old), Source::Twitch);
+        until(&writable, 1).await;
         writable.close().await;
+        // A read-only database: the delete fails once the retention is saved.
         let readonly = sqlx::sqlite::SqlitePoolOptions::new()
-            .connect_with(
-                sqlx::sqlite::SqliteConnectOptions::new()
-                    .filename(&file)
-                    .read_only(true),
-            )
+            .connect_with(options.clone().read_only(true))
             .await
             .unwrap();
         let res = routes(readonly.clone(), dir.clone(), Vec::new())
@@ -419,8 +412,17 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(application::retention(&dir), Some(RecordRetention::Forever));
+        assert_eq!(application::retention(&dir), Some(RecordRetention::Days(1)));
+        assert_eq!(rows(&readonly).await.len(), 1, "nothing deleted yet");
         readonly.close().await;
+        // The next start deletes what the saved retention no longer keeps.
+        let writable = sqlx::sqlite::SqlitePoolOptions::new()
+            .connect_with(options)
+            .await
+            .unwrap();
+        let _restarted = start(writable.clone(), dir.clone(), || async { None }, Vec::new());
+        until(&writable, 0).await;
+        writable.close().await;
         let _ = std::fs::remove_dir_all(dir);
     }
 }

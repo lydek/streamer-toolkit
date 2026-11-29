@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use sqlx::{SqliteConnection, SqlitePool, migrate::Migrator};
+use sqlx::{SqlitePool, migrate::Migrator};
 use toolkit_core::records::RecordTable;
 
 use crate::{
@@ -16,6 +16,9 @@ pub static MIGRATOR: Migrator = sqlx::migrate!();
 /// Other modules' record tables that share the retention (e.g. chat).
 pub type OtherRecords = Vec<Arc<dyn RecordTable>>;
 
+/// How many records one clean-up statement deletes at most; the connection is free for other writes in between.
+const BATCH: u32 = 5000;
+
 pub(crate) struct SqliteActivity {
     pool: SqlitePool,
     others: OtherRecords,
@@ -26,21 +29,27 @@ impl SqliteActivity {
         Self { pool, others }
     }
 
-    /// Deletes from this module's table and every other one on `conn`.
-    async fn delete_all(
-        &self,
-        conn: &mut SqliteConnection,
-        cutoff: &str,
-    ) -> Result<u64, sqlx::Error> {
-        let mut deleted = sqlx::query("DELETE FROM activity_events WHERE occurred_at < ?")
-            .bind(cutoff)
-            .execute(&mut *conn)
-            .await?
-            .rows_affected();
-        for table in &self.others {
-            deleted += table.delete_before(conn, cutoff).await?;
+    /// One batch from this module's table, or once it has none left, from the first other table that still has some.
+    async fn delete_batch(&self, cutoff: &str) -> Result<u64, sqlx::Error> {
+        let mut conn = self.pool.acquire().await?;
+        let deleted = sqlx::query(
+            "DELETE FROM activity_events WHERE rowid IN (SELECT rowid FROM activity_events WHERE occurred_at < ? LIMIT ?)",
+        )
+        .bind(cutoff)
+        .bind(BATCH)
+        .execute(&mut *conn)
+        .await?
+        .rows_affected();
+        if deleted > 0 {
+            return Ok(deleted);
         }
-        Ok(deleted)
+        for table in &self.others {
+            match table.delete_before(&mut conn, cutoff, BATCH).await? {
+                0 => {}
+                n => return Ok(n),
+            }
+        }
+        Ok(0)
     }
 }
 
@@ -224,35 +233,8 @@ impl ActivityRepository for SqliteActivity {
         Ok(result.rows_affected() == 1)
     }
 
-    async fn delete_before(&self, cutoff: Timestamp) -> Result<u64, RepositoryError> {
-        let mut tx = self.pool.begin().await.map_err(storage)?;
-        let deleted = self
-            .delete_all(&mut tx, &time_text(cutoff))
-            .await
-            .map_err(storage)?;
-        tx.commit().await.map_err(storage)?;
-        Ok(deleted)
-    }
-
-    async fn delete_before_if_saved(
-        &self,
-        cutoff: Option<Timestamp>,
-        save: impl FnOnce() -> bool + Send,
-    ) -> Result<Option<u64>, RepositoryError> {
-        let mut tx = self.pool.begin().await.map_err(storage)?;
-        let deleted = match cutoff {
-            Some(cutoff) => self
-                .delete_all(&mut tx, &time_text(cutoff))
-                .await
-                .map_err(storage)?,
-            None => 0,
-        };
-        if !save() {
-            tx.rollback().await.map_err(storage)?;
-            return Ok(None);
-        }
-        tx.commit().await.map_err(storage)?;
-        Ok(Some(deleted))
+    async fn delete_batch_before(&self, cutoff: Timestamp) -> Result<u64, RepositoryError> {
+        self.delete_batch(&time_text(cutoff)).await.map_err(storage)
     }
 
     async fn count_before(&self, cutoff: Timestamp) -> Result<u64, RepositoryError> {
@@ -278,7 +260,7 @@ impl ActivityRepository for SqliteActivity {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use sqlx::sqlite::SqlitePoolOptions;
+    use sqlx::{SqliteConnection, sqlite::SqlitePoolOptions};
 
     pub(crate) async fn pool() -> SqlitePool {
         let pool = SqlitePoolOptions::new()
@@ -397,13 +379,17 @@ pub(crate) mod tests {
             &'c self,
             conn: &'c mut SqliteConnection,
             cutoff: &'c str,
+            limit: u32,
         ) -> toolkit_core::records::RecordFuture<'c> {
             Box::pin(async move {
-                Ok(sqlx::query("DELETE FROM other WHERE at < ?")
-                    .bind(cutoff)
-                    .execute(conn)
-                    .await?
-                    .rows_affected())
+                Ok(sqlx::query(
+                    "DELETE FROM other WHERE rowid IN (SELECT rowid FROM other WHERE at < ? LIMIT ?)",
+                )
+                .bind(cutoff)
+                .bind(limit)
+                .execute(conn)
+                .await?
+                .rows_affected())
             })
         }
 
@@ -423,40 +409,92 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn the_retention_covers_other_modules_tables_in_the_same_transaction() {
+    async fn the_retention_deletes_in_batches_from_this_and_other_modules_tables() {
         let pool = pool().await;
         sqlx::query("CREATE TABLE other (at TEXT NOT NULL)")
             .execute(&pool)
             .await
             .unwrap();
-        for at in ["2026-11-01T00:00:00.000000Z", "2026-11-19T00:00:00.000000Z"] {
+        for at in [
+            "2026-11-01T00:00:00.000000Z",
+            "2026-11-02T00:00:00.000000Z",
+            "2026-11-19T00:00:00.000000Z",
+        ] {
             sqlx::query("INSERT INTO other (at) VALUES (?)")
                 .bind(at)
                 .execute(&pool)
                 .await
                 .unwrap();
         }
+        // A batch and two more before the cutoff, one after it.
+        sqlx::query(
+            "WITH RECURSIVE i(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM i WHERE n < ?1 + 2)              INSERT INTO activity_events (id, twitch_message_id, kind, occurred_at)              SELECT n, 'm' || n, 'follow', CASE WHEN n < ?1 + 2 THEN '2026-11-01T00:00:00.000000Z'              ELSE '2026-11-19T00:00:00.000000Z' END FROM i",
+        )
+        .bind(BATCH)
+        .execute(&pool)
+        .await
+        .unwrap();
         let repo = SqliteActivity::new(pool.clone(), vec![Arc::new(Other)]);
         let cutoff = "2026-11-10T00:00:00Z".parse::<Timestamp>().unwrap();
-        assert_eq!(repo.count_before(cutoff).await.unwrap(), 1);
-        assert_eq!(
-            repo.delete_before_if_saved(Some(cutoff), || false)
-                .await
-                .unwrap(),
-            None
-        );
         assert_eq!(
             repo.count_before(cutoff).await.unwrap(),
-            1,
-            "a failed save deletes nothing anywhere"
+            u64::from(BATCH) + 4
         );
+        let mut batches = Vec::new();
+        loop {
+            match repo.delete_batch_before(cutoff).await.unwrap() {
+                0 => break,
+                n => batches.push(n),
+            }
+        }
         assert_eq!(
-            repo.delete_before_if_saved(Some(cutoff), || true)
-                .await
-                .unwrap(),
-            Some(1)
+            batches,
+            [u64::from(BATCH), 2, 2],
+            "this table first, then the others"
         );
         assert_eq!(repo.count_before(cutoff).await.unwrap(), 0);
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM activity_events")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 1);
+    }
+
+    #[tokio::test]
+    async fn a_retention_that_fails_to_save_deletes_nothing_anywhere() {
+        let pool = pool().await;
+        sqlx::query("CREATE TABLE other (at TEXT NOT NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO other (at) VALUES ('2026-11-01T00:00:00.000000Z')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO activity_events (id, twitch_message_id, kind, occurred_at)              VALUES ('1', 'm1', 'follow', '2026-11-01T00:00:00.000000Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let repo = SqliteActivity::new(pool.clone(), vec![Arc::new(Other)]);
+        // settings.json cannot be written: a folder in its place.
+        let dir = std::env::temp_dir().join(format!("activity-unsaved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("settings.json")).unwrap();
+        let set = crate::application::set_retention(
+            &repo,
+            &dir,
+            toolkit_core::settings::RecordRetention::Days(1),
+        )
+        .await;
+        assert!(
+            matches!(set, Err(crate::application::SetError::SaveFailed)),
+            "{set:?}"
+        );
+        let cutoff = Timestamp::now();
+        assert_eq!(repo.count_before(cutoff).await.unwrap(), 2);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Makes every insert into the activity table fail until `DROP TRIGGER failing`.
@@ -480,6 +518,11 @@ pub(crate) mod tests {
     fn service(pool: &SqlitePool, name: &str) -> crate::application::ActivityService {
         let dir =
             std::env::temp_dir().join(format!("activity-retry-{name}-{}", std::process::id()));
+        // Records are kept forever, so the clean-up on start never takes the only connection from the test.
+        toolkit_core::settings::update(&dir, |s| {
+            s.record_retention = Some(toolkit_core::settings::RecordRetention::Forever)
+        })
+        .unwrap();
         let ask: crate::application::SessionAsk = Arc::new(|| Box::pin(async { None }));
         crate::application::ActivityService::start(
             SqliteActivity::new(pool.clone(), Vec::new()),

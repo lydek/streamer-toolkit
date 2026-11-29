@@ -241,18 +241,22 @@ impl RecordTable for ChatRecords {
         &'c self,
         conn: &'c mut SqliteConnection,
         cutoff: &'c str,
+        limit: u32,
     ) -> RecordFuture<'c> {
         Box::pin(async move {
-            // Gaps go with the chat they are about.
+            // Gaps go with the chat they are about; there are few of them.
             sqlx::query("DELETE FROM chat_gaps WHERE ended_at < ?")
                 .bind(cutoff)
                 .execute(&mut *conn)
                 .await?;
-            Ok(sqlx::query("DELETE FROM chat_messages WHERE sent_at < ?")
-                .bind(cutoff)
-                .execute(conn)
-                .await?
-                .rows_affected())
+            Ok(sqlx::query(
+                "DELETE FROM chat_messages WHERE rowid IN (SELECT rowid FROM chat_messages WHERE sent_at < ? LIMIT ?)",
+            )
+            .bind(cutoff)
+            .bind(limit)
+            .execute(conn)
+            .await?
+            .rows_affected())
         })
     }
 
@@ -737,6 +741,11 @@ pub(crate) mod tests {
                 None,
                 false,
             ),
+            (
+                message("m3", "8", "old too", "2026-11-02T10:00:00Z"),
+                None,
+                false,
+            ),
         ])
         .await
         .unwrap();
@@ -744,16 +753,36 @@ pub(crate) mod tests {
         let cutoff = "2026-11-10T00:00:00.000000Z";
         assert_eq!(
             ChatRecords.count_before(&mut conn, cutoff).await.unwrap(),
-            1
+            2
         );
         assert_eq!(
-            ChatRecords.delete_before(&mut conn, cutoff).await.unwrap(),
-            1
+            ChatRecords
+                .delete_before(&mut conn, cutoff, 1)
+                .await
+                .unwrap(),
+            1,
+            "one batch at most"
         );
         assert_eq!(
             ChatRecords.count_before(&mut conn, cutoff).await.unwrap(),
+            1
+        );
+        assert_eq!(
+            ChatRecords
+                .delete_before(&mut conn, cutoff, 10)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            ChatRecords
+                .delete_before(&mut conn, cutoff, 10)
+                .await
+                .unwrap(),
             0
         );
+        drop(conn);
+        assert_eq!(recent_messages(&pool, 10).await.unwrap().len(), 1);
     }
 
     #[tokio::test]
@@ -1083,7 +1112,7 @@ pub(crate) mod tests {
         );
         let mut conn = pool.acquire().await.unwrap();
         ChatRecords
-            .delete_before(&mut conn, &time_text(at("2026-11-02T00:00:00Z")))
+            .delete_before(&mut conn, &time_text(at("2026-11-02T00:00:00Z")), 100)
             .await
             .unwrap();
         drop(conn);

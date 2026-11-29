@@ -2059,8 +2059,8 @@ export interface paths {
         /** How long chat and activity records are kept: `{"days": n}` or `"forever"`. */
         get: operations["retention"];
         /**
-         * Saves the retention (1-3650 days, or forever) and deletes the records it no longer keeps, together: a failed
-         *     save deletes nothing. The admin UI asks before shortening it and reads the retention again after an error.
+         * Saves the retention (1-3650 days, or forever), then deletes the records it no longer keeps: a failed save deletes
+         *     nothing. The admin UI asks before shortening it and reads the retention again after an error.
          */
         put: operations["set_retention"];
         post?: never;
@@ -12222,7 +12222,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `settings.save_failed`: nothing changed; `activity.storage_failed`: the delete did not commit, the new retention may be saved */
+            /** @description `settings.save_failed`: nothing changed; `activity.storage_failed`: the new retention is saved, the records it no longer keeps go at the next clean-up */
             500: {
                 headers: {
                     [name: string]: unknown;
