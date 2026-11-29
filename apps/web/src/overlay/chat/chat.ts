@@ -4,6 +4,7 @@ export type ChatEvent = components['schemas']['ChatMessageEvent']
 export type Incoming =
   | components['schemas']['Snapshot']
   | ChatEvent
+  | components['schemas']['TwitchStatusEvent']
   | components['schemas']['AlertEvent']
   | components['schemas']['AlertReceivedEvent']
   | components['schemas']['ObsStatusEvent']

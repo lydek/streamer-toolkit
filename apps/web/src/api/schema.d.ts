@@ -5434,6 +5434,8 @@ export interface components {
             "stream.status": components["schemas"]["StreamStatusEvent"][];
             /** @description At most one: the latest poll. */
             "twitch.contest": components["schemas"]["ContestEvent"][];
+            /** @description At most one: the Twitch overview. Admin only, so absent from overlay snapshots. */
+            "twitch.status"?: components["schemas"]["TwitchStatusEvent"][];
         };
         /** @enum {string} */
         SnapshotType: "snapshot";
@@ -5874,6 +5876,23 @@ export interface components {
             /** @description E.g. `subscriber`. */
             setId: string;
         };
+        /**
+         * @description A `twitch.status` event exactly as `/ws/admin` sends it whenever the Twitch overview changes (the same body as
+         *     `GET /api/admin/twitch`). Admin only: overlay sockets never get it.
+         */
+        TwitchStatusEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["Overview"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["TwitchStatusType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        TwitchStatusType: "twitch.status";
         UpdateState: {
             /** @description The newer release to tell the broadcaster about; `null`: no notice. */
             available?: string | null;

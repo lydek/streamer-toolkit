@@ -16705,6 +16705,13 @@
               "$ref": "#/components/schemas/ContestEvent"
             },
             "description": "At most one: the latest poll."
+          },
+          "twitch.status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TwitchStatusEvent"
+            },
+            "description": "At most one: the Twitch overview. Admin only, so absent from overlay snapshots."
           }
         }
       },
@@ -17985,6 +17992,52 @@
             "description": "E.g. `subscriber`."
           }
         }
+      },
+      "TwitchStatusEvent": {
+        "type": "object",
+        "description": "A `twitch.status` event exactly as `/ws/admin` sends it whenever the Twitch overview changes (the same body as\n`GET /api/admin/twitch`). Admin only: overlay sockets never get it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Overview"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TwitchStatusType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "TwitchStatusType": {
+        "type": "string",
+        "enum": [
+          "twitch.status"
+        ]
       },
       "UpdateState": {
         "type": "object",
