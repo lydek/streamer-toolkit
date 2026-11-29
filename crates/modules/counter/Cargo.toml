@@ -19,5 +19,5 @@ uuid = { version = "1.29.2", features = ["v7"] }
 viewers = { version = "0.1.0", path = "../viewers" }
 
 [dev-dependencies]
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "test-util"] }
 tower = { version = "0.5.3", features = ["util"] }

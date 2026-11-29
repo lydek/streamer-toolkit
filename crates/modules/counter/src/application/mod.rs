@@ -5,13 +5,16 @@ use std::{
     collections::VecDeque,
     future::Future,
     pin::Pin,
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex, RwLock, Weak},
+    time::{Duration, Instant},
 };
 
+use tokio::sync::mpsc;
 use toolkit_core::{
     commands::{Allowed, CommandEntry, CommandError, CommandTable},
     events::{Alert, ChatMessage, Source},
     modules::{self, Modules},
+    writes::{FailedWrites, retrying},
 };
 use uuid::Uuid;
 
@@ -185,6 +188,9 @@ pub struct CounterService<R> {
     /// never undoes another change.
     pub(crate) writes: tokio::sync::Mutex<()>,
     seen_alerts: Mutex<VecDeque<String>>,
+    /// The counters each counting chat message adds one to, stored one message at a time.
+    chat_counts: mpsc::UnboundedSender<Vec<String>>,
+    failed: FailedWrites,
 }
 
 impl<R: CounterRepository> CounterService<R> {
@@ -197,6 +203,7 @@ impl<R: CounterRepository> CounterService<R> {
         announce: Announce,
         announce_marathon: AnnounceMarathon,
     ) -> Arc<Self> {
+        let (chat_counts, counts) = mpsc::unbounded_channel();
         let service = Arc::new(Self {
             repo,
             commands,
@@ -208,7 +215,10 @@ impl<R: CounterRepository> CounterService<R> {
             clock: tokio::sync::Mutex::new(None),
             writes: tokio::sync::Mutex::new(()),
             seen_alerts: Mutex::new(VecDeque::new()),
+            chat_counts,
+            failed: FailedWrites::default(),
         });
+        tokio::spawn(count_chat(Arc::downgrade(&service), counts));
         let loading = service.clone();
         tokio::spawn(async move {
             match loading.repo.list().await {
@@ -229,6 +239,11 @@ impl<R: CounterRepository> CounterService<R> {
 
     pub async fn list(&self) -> Result<Vec<Counter>, RepositoryError> {
         self.repo.list().await
+    }
+
+    /// Chat counts and marathon time from alerts not stored since the app started, even after retries.
+    pub fn failed_writes(&self) -> u64 {
+        self.failed.count()
     }
 
     /// The command and who may use it for a counter.
@@ -391,20 +406,11 @@ impl<R: CounterRepository> CounterService<R> {
     }
 
     /// A chat message adds one to every counter whose command it starts with (see [`Self::counted_by`]).
-    pub fn receive_chat(self: &Arc<Self>, message: &ChatMessage, source: Source) {
+    pub fn receive_chat(&self, message: &ChatMessage, source: Source) {
         let ids = self.counted_by(message, source);
-        if ids.is_empty() {
-            return;
+        if !ids.is_empty() {
+            let _ = self.chat_counts.send(ids);
         }
-        let service = self.clone();
-        tokio::spawn(async move {
-            for id in ids {
-                if let Err(e) = service.repo.add(&id, 1).await {
-                    tracing::error!(code = "counter.storage_failed", error = %e.0, "chat count not stored");
-                }
-            }
-            service.announce_all().await;
-        });
     }
 
     pub async fn viewer_counters(&self) -> Result<Vec<ViewerCounterSummary>, RepositoryError> {
@@ -589,18 +595,24 @@ impl<R: CounterRepository> CounterService<R> {
             }
             seen.push_back(alert.id.clone());
         }
-        let (service, kind) = (self.clone(), alert.kind.clone());
+        let (service, kind, id) = (self.clone(), alert.kind.clone(), alert.id.clone());
         tokio::spawn(async move {
-            let added = service
-                .change_marathon(|clock, now| {
+            // A failed save keeps nothing in memory, so a retry adds the time once.
+            let added = retrying("counter.storage_failed", &service.failed, || {
+                service.change_marathon(|clock, now| {
                     let ms = clock.marathon.for_alert(&kind);
                     if ms > 0 {
                         clock.add(ms, now);
                     }
                 })
-                .await;
-            if let Err(e) = added {
-                tracing::error!(code = "counter.storage_failed", error = %e.0, "marathon time not added");
+            });
+            if added.await.is_err() {
+                // Not added: Twitch redelivering the alert may add it then.
+                service
+                    .seen_alerts
+                    .lock()
+                    .unwrap()
+                    .retain(|seen| *seen != id);
             }
         });
     }
@@ -639,3 +651,35 @@ impl<R: CounterRepository> CounterService<R> {
         }
     }
 }
+
+/// How often the values are announced at most while chat keeps the queue from emptying (a slow or retried write).
+const ANNOUNCE_EVERY: Duration = Duration::from_secs(1);
+
+/// Stores chat counts in arrival order, retrying a failed one before the next, and announces the values once the queue
+/// is empty, or every [`ANNOUNCE_EVERY`] while it is not; stops with the service.
+async fn count_chat<R: CounterRepository>(
+    service: Weak<CounterService<R>>,
+    mut counts: mpsc::UnboundedReceiver<Vec<String>>,
+) {
+    let mut announced = Instant::now();
+    while let Some(ids) = counts.recv().await {
+        let Some(service) = service.upgrade() else {
+            return;
+        };
+        for id in ids {
+            // shortcut: adding is not idempotent, so a write that failed after its commit counts twice on the retry;
+            // rare (the commit itself failing to report), upgrade to a per-message key if it shows up.
+            let _ = retrying("counter.storage_failed", &service.failed, || {
+                service.repo.add(&id, 1)
+            })
+            .await;
+        }
+        if counts.is_empty() || announced.elapsed() >= ANNOUNCE_EVERY {
+            service.announce_all().await;
+            announced = Instant::now();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
