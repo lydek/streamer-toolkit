@@ -26,6 +26,8 @@ fn code_lifetime(expires_in_secs: u64) -> Duration {
 /// A Twitch request with no answer by then fails as unreachable, so a dead connection (sleep, a network switch)
 /// never holds the refresh lock or EventSub forever.
 pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+/// How many times a finished sign-in asks whose token it got before giving up.
+const IDENTIFY_ATTEMPTS: u32 = 5;
 
 /// Stable error codes; the admin UI translates them.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -383,13 +385,15 @@ impl TwitchAuth {
                 ("device_code", device_code),
                 ("grant_type", DEVICE_GRANT),
             ];
-            let (status, body) = self.form("token", &fields).await?;
+            let (status, body) = match self.form("token", &fields).await {
+                // A dropped connection or a Twitch outage: the code still works, so ask again next round.
+                Err(AuthError::Unreachable) => continue,
+                Ok((500..=599, _)) => continue,
+                result => result?,
+            };
             if (200..300).contains(&status) {
                 let tokens: TokenResponse = parse(&body)?;
-                let identity = self
-                    .validate(&tokens.access_token)
-                    .await?
-                    .ok_or(AuthError::InvalidResponse)?;
+                let identity = self.identify(&tokens.access_token, interval).await?;
                 let token = Token {
                     access: tokens.access_token.into(),
                     refresh: tokens.refresh_token.into(),
@@ -534,6 +538,26 @@ impl TwitchAuth {
         .map_err(|_| AuthError::StorageFailed)?
     }
 
+    /// Asks whose token a finished sign-in got. The device code is spent once Twitch hands out tokens, so a
+    /// temporary failure is retried here with the tokens in hand instead of polling again.
+    async fn identify(
+        &self,
+        access: &str,
+        interval: Duration,
+    ) -> Result<ValidateResponse, AuthError> {
+        let mut attempt = 1;
+        loop {
+            match self.validate(access).await {
+                Err(AuthError::Unreachable) if attempt < IDENTIFY_ATTEMPTS => {
+                    attempt += 1;
+                    tokio::time::sleep(interval).await;
+                }
+                result => return result?.ok_or(AuthError::InvalidResponse),
+            }
+        }
+    }
+
+    /// `Ok(None)` when Twitch rejects the token; a Twitch outage (5xx) counts as unreachable.
     async fn validate(&self, access: &str) -> Result<Option<ValidateResponse>, AuthError> {
         let req = Request::builder()
             .uri(format!("{}/validate", self.0.oauth_base))
@@ -544,6 +568,7 @@ impl TwitchAuth {
         match status {
             401 => Ok(None),
             200..=299 => Ok(Some(parse(&body)?)),
+            500..=599 => Err(AuthError::Unreachable),
             _ => Err(AuthError::InvalidResponse),
         }
     }
@@ -1087,6 +1112,120 @@ mod tests {
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         format!("http://{addr}")
+    }
+
+    /// One answer of the scripted fake id.twitch.tv.
+    #[derive(Clone, Copy)]
+    enum Reply {
+        Pending,
+        Refused,
+        /// A Twitch outage with a page instead of JSON.
+        Outage,
+        /// Headers go out, then the connection drops.
+        Cut,
+        Tokens,
+        Identity,
+    }
+
+    fn reply(r: Reply) -> axum::response::Response {
+        match r {
+            Reply::Pending => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"message":"authorization_pending"})),
+            )
+                .into_response(),
+            Reply::Refused => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"message":"authorization_declined"})),
+            )
+                .into_response(),
+            Reply::Outage => (StatusCode::SERVICE_UNAVAILABLE, "<html>down</html>").into_response(),
+            Reply::Cut => axum::body::Body::from_stream(futures_util::stream::once(async {
+                Err::<Bytes, _>(std::io::Error::other("cut"))
+            }))
+            .into_response(),
+            Reply::Tokens => {
+                Json(json!({"access_token":"access-1","refresh_token":"refresh-1"})).into_response()
+            }
+            Reply::Identity => {
+                Json(json!({"user_id":"42","login":"streamer","scopes":crate::twitch::MVP_SCOPES}))
+                    .into_response()
+            }
+        }
+    }
+
+    /// Fake id.twitch.tv that answers `/token` polls and `/validate` with the next reply of each script; the
+    /// last reply repeats.
+    async fn scripted_oauth(token: Vec<Reply>, validate: Vec<Reply>) -> String {
+        fn next(script: &std::sync::Mutex<Vec<Reply>>) -> axum::response::Response {
+            let mut script = script.lock().unwrap();
+            let r = if script.len() > 1 {
+                script.remove(0)
+            } else {
+                script[0]
+            };
+            reply(r)
+        }
+        let token = Arc::new(std::sync::Mutex::new(token));
+        let validate = Arc::new(std::sync::Mutex::new(validate));
+        let app = Router::new()
+            .route("/device", post(|Form(_): Form<HashMap<String, String>>| async {
+                Json(json!({"device_code":"dev","user_code":"ABCD-EFGH","verification_uri":"https://www.twitch.tv/activate","expires_in":30,"interval":0}))
+            }))
+            .route("/token", post(move |Form(_): Form<HashMap<String, String>>| async move { next(&token) }))
+            .route("/validate", get(move || async move { next(&validate) }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn a_sign_in_keeps_waiting_through_temporary_errors() {
+        use Reply::*;
+        let store = Arc::new(MemoryStore::default());
+        let auth = auth(
+            &scripted_oauth(
+                vec![Outage, Cut, Pending, Tokens],
+                vec![Cut, Outage, Identity],
+            )
+            .await,
+            store.clone(),
+        );
+        auth.start_login(crate::twitch::MVP_SCOPES).await.unwrap();
+        until("signed in", || {
+            matches!(auth.status(), AuthStatus::SignedIn { .. })
+        })
+        .await;
+        assert!(
+            store
+                .value
+                .lock()
+                .unwrap()
+                .as_deref()
+                .unwrap()
+                .contains("refresh-1")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_sign_in_still_fails() {
+        use Reply::*;
+        let auth = auth(
+            &scripted_oauth(vec![Pending, Refused], vec![Identity]).await,
+            Arc::new(MemoryStore::default()),
+        );
+        auth.start_login(&[]).await.unwrap();
+        until("the refusal", || {
+            matches!(auth.status(), AuthStatus::Failed { .. })
+        })
+        .await;
+        assert_eq!(
+            auth.status(),
+            AuthStatus::Failed {
+                code: "twitch.sign_in_refused".into()
+            }
+        );
     }
 
     /// Waits (up to 10 s) until `done`.
