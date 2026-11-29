@@ -49,7 +49,7 @@ impl FirstChats {
     /// Runs until the task is dropped: joins while signed in, leaves on logout, retries with backoff.
     pub async fn run(self) {
         let mut account = self.auth.account();
-        let mut failures = 0u32;
+        let mut backoff = crate::Backoff::default();
         loop {
             let signed_in = account.borrow_and_update().is_some();
             let login = self
@@ -65,7 +65,7 @@ impl FirstChats {
                 continue;
             };
             let error = tokio::select! {
-                result = self.session(&login, &mut failures) => match result {
+                result = self.session(&login, &mut backoff) => match result {
                     Err(e) => e,
                 },
                 changed = account.changed() => {
@@ -77,8 +77,7 @@ impl FirstChats {
                 }
             };
             (self.connected)(false);
-            failures += 1;
-            let wait = crate::backoff(failures);
+            let wait = backoff.ended();
             tracing::warn!(error = %error, retry_in = ?wait, "Twitch IRC connection ended");
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
@@ -87,7 +86,11 @@ impl FirstChats {
         }
     }
 
-    async fn session(&self, login: &str, failures: &mut u32) -> Result<Infallible, IrcError> {
+    async fn session(
+        &self,
+        login: &str,
+        backoff: &mut crate::Backoff,
+    ) -> Result<Infallible, IrcError> {
         let mut socket = connect(&self.url, &self.tls)
             .await
             .map_err(|_| IrcError::Connect)?;
@@ -121,10 +124,10 @@ impl FirstChats {
                         return Err(IrcError::CapabilitiesRefused);
                     }
                     granted = true;
-                    self.up(granted, joined, failures);
+                    self.up(granted, joined, backoff);
                 } else if is_joined(line, &nick, login) {
                     joined = true;
-                    self.up(granted, joined, failures);
+                    self.up(granted, joined, backoff);
                 } else if let Some(id) = first_message_id(line) {
                     (self.deliver)(id);
                 }
@@ -133,9 +136,9 @@ impl FirstChats {
     }
 
     /// Connected once both the tags and the join are confirmed (each confirmation arrives once per connection).
-    fn up(&self, granted: bool, joined: bool, failures: &mut u32) {
+    fn up(&self, granted: bool, joined: bool, backoff: &mut crate::Backoff) {
         if granted && joined {
-            *failures = 0;
+            backoff.up();
             (self.connected)(true);
         }
     }
