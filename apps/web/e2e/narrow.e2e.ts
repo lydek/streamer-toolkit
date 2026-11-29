@@ -58,6 +58,42 @@ test.describe('on a phone', () => {
     const box = (await tabs.boundingBox())!
     expect(Math.round(box.y + box.height)).toBe(844)
   })
+
+  test('a pre-stream check keeps its fix link on one line', async ({ page }) => {
+    await mockAdmin(page)
+    await page.goto('/admin/')
+    const fixes = page.locator('.checks .fix')
+    await expect(fixes.first()).toBeVisible()
+    // The lines its text takes; the icon of a pill is not text.
+    const lines = await fixes.evaluateAll((els) =>
+      els.map((el) => {
+        const tops = [...el.childNodes]
+          .filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())
+          .flatMap((n) => {
+            const range = document.createRange()
+            range.selectNodeContents(n)
+            return [...range.getClientRects()].map((r) => Math.round(r.top))
+          })
+        return new Set(tops).size
+      }),
+    )
+    expect(lines).toEqual(lines.map(() => 1))
+  })
+
+  test("the card style's stamps per row field keeps its controls inside it", async ({ page }) => {
+    await mockAdmin(page)
+    const style = { preset: 'simple', background_color: '#181624', stamp_color: '#d8b7ff', per_row: 10, title: '', description: '', animation: 'slide', show_repeat: false }
+    await page.route('**/api/admin/checkin/card-style', (r) => r.fulfill({ json: style }))
+    await page.route('**/api/admin/checkin/packs', (r) => r.fulfill({ json: [] }))
+    await page.goto('/admin/card-style')
+    const input = page.locator('#cs-per-row')
+    await expect(input).toHaveValue('10')
+    // How far below the input each of its buttons reaches.
+    const below = await input.evaluate((el) =>
+      [...el.parentElement!.querySelectorAll('button')].map((b) => Math.max(0, Math.round(b.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom))),
+    )
+    expect(below).toEqual(below.map(() => 0))
+  })
 })
 
 for (const [width, height, lines] of [
