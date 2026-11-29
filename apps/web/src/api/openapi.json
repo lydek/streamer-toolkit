@@ -14318,6 +14318,56 @@
           "hide"
         ]
       },
+      "ObsMetersEvent": {
+        "type": "object",
+        "description": "An `obs.meters` message exactly as `/ws/admin` sends it to a socket that subscribed (at most 10 a second, only\nwhen the levels changed). Not part of the event stream: `seq` is always 0 and nothing is kept in snapshots;\neach socket gets its own, and it stops when the socket closes.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InputMeter"
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Always 0: not in the event sequence.",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ObsMetersType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ObsMetersType": {
+        "type": "string",
+        "enum": [
+          "obs.meters"
+        ]
+      },
       "ObsOverview": {
         "type": "object",
         "required": [

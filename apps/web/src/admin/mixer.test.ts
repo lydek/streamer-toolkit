@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { client } from './api'
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'token') }))
 import { FOLLOW_LIVE, FOLLOW_PREVIEW, meterFill, mixScene, mixSections, useMeters } from './mixer'
 
 const input = (name: string, scenes: string[] = [], global = false) => ({ name, muted: false, scenes, global })
@@ -39,23 +41,75 @@ describe('the mixer', () => {
     expect(meterFill(undefined, false)).toBe(0)
   })
 
-  it('polls the meters in one loop, even switched off and on while a request is out', async () => {
-    let answer!: () => void
-    const pending = () =>
-      new Promise((r) => {
-        answer = () => r({ data: [], response: new Response(null, { status: 200 }) })
-      })
-    const get = vi.spyOn(client, 'GET').mockImplementation(pending as never)
-    const active = ref(true)
+  it('asks for the meters on an admin socket of its own while active, again after a reconnect, and lets it go when off', async () => {
+    vi.useFakeTimers()
+    class FakeSocket {
+      static all: FakeSocket[] = []
+      readonly OPEN = 1
+      readyState = 1
+      sent: string[] = []
+      onopen?: () => void
+      onmessage?: (e: { data: string }) => void
+      onclose?: () => void
+      constructor() {
+        FakeSocket.all.push(this)
+      }
+      send(text: string) {
+        this.sent.push(text)
+      }
+      close() {
+        this.readyState = 3
+        this.onclose?.()
+      }
+    }
+    vi.stubGlobal('WebSocket', FakeSocket)
+    const subscribe = JSON.stringify({ action: 'subscribe', topic: 'obs.meters' })
+    const active = ref(false)
     const scope = effectScope()
-    scope.run(() => useMeters(active))
-    active.value = false
-    await nextTick()
+    const meters = scope.run(() => useMeters(active))!
+    expect(FakeSocket.all).toHaveLength(0)
+
     active.value = true
     await nextTick()
-    expect(get).toHaveBeenCalledTimes(1)
-    answer()
+    const first = FakeSocket.all[0]!
+    first.onopen?.()
+    await flushPromises()
+    expect(first.sent).toEqual(['token', subscribe])
+    first.onmessage?.({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: [{ name: 'Mic', peakDb: -12 }] }) })
+    expect(meters.value.get('Mic')).toBe(-12)
+
+    // Lost: empty until the reconnect, which asks again.
+    first.close()
+    await nextTick()
+    expect(meters.value.size).toBe(0)
+    await vi.advanceTimersByTimeAsync(2000)
+    const second = FakeSocket.all[1]!
+    second.onopen?.()
+    await flushPromises()
+    expect(second.sent).toEqual(['token', subscribe])
+
+    // The window hidden: its socket closes, so the Host stops sending; shown again, a new one asks again.
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+    expect(second.readyState).toBe(3)
+    expect(meters.value.size).toBe(0)
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+    const third = FakeSocket.all[2]!
+    third.onopen?.()
+    await flushPromises()
+    expect(third.sent).toEqual(['token', subscribe])
+    hidden.mockRestore()
+
+    // Off: its socket closes, so the Host stops sending, and the meters empty.
+    active.value = false
+    await nextTick()
+    expect(third.readyState).toBe(3)
+    expect(meters.value.size).toBe(0)
     scope.stop()
-    get.mockRestore()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 })

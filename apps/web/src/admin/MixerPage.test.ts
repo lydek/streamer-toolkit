@@ -15,9 +15,10 @@ vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const t = i18n.global.t
 const ok = () => Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) })
 
-let socket: { onmessage?: (e: { data: string }) => void }
+// The page's own admin socket first; the meters get one of their own once OBS is there.
+let sockets: { onmessage?: (e: { data: string }) => void }[] = []
 let seq = 0
-const send = (msg: object) => socket.onmessage!({ data: JSON.stringify({ seq: ++seq, ...msg }) })
+const send = (msg: object) => sockets[0]!.onmessage!({ data: JSON.stringify({ seq: ++seq, ...msg }) })
 const input = (name: string, scenes: string[], extra: object = {}) => ({ name, muted: false, volumeDb: -6, monitor: 'off', scenes, ...extra })
 const state = (live: string) => ({
   scene: live,
@@ -53,14 +54,14 @@ const names = (el: Element | undefined) => [...(el?.querySelectorAll('.mix-name 
 
 beforeEach(() => {
   seq = 0
+  sockets = []
   mixPick.value = FOLLOW_LIVE
   vi.stubGlobal(
     'WebSocket',
     class {
       onmessage?: (e: { data: string }) => void
       constructor() {
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
-        socket = this
+        sockets.push(this)
       }
       close() {}
     },
@@ -84,6 +85,11 @@ describe('MixerPage', () => {
   it('shows OBS levels apart from the faders, empty while muted, and saves the mic choice', async () => {
     const wrapper = await page()
     snapshot(state('Game'))
+    await flushPromises()
+    // The Host pushes the levels on the meters' own socket.
+    expect(sockets).toHaveLength(2)
+    const levels = [{ name: 'Game audio', peakDb: -30 }, { name: 'Discord', peakDb: -6 }]
+    sockets[1]!.onmessage!({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: levels }) })
     await flushPromises()
     const cover = (input: string) =>
       (wrapper.findAll('.mix-row').find((r) => r.get('.mix-name b').text() === input)!.get('.mix-meter i').element as HTMLElement).style.width
