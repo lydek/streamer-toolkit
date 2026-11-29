@@ -1944,7 +1944,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
             <span class="name">SO</span>
             <span class="num">2<small>次 SO</small></span>
-            <span class="line">正在播：nightowl_tw 的 Clip</span>
+            <span class="line">預估播放中</span>
           </button></li>
           <li><button class="tile" type="button" data-open="avatar" aria-expanded="false">
             <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
@@ -3080,8 +3080,7 @@ primevue 4 — MIT
 <template id="dt-so" data-obs="1">
   <div class="drawer-sec stack-sm">
     <p class="section-label">正在播放</p>
-    <div class="now-mini"><b>nightowl_tw 的 Clip</b><span class="muted">「神操作」· 0:18 / 0:30</span></div>
-    <div style="display:flex;gap:.5rem"><button class="btn btn-secondary" type="button"><i class="pi pi-replay"></i>重播</button><button class="btn btn-secondary" type="button"><i class="pi pi-stop"></i>停止</button></div>
+    <div class="now-mini"><b>預估播放中</b></div>
   </div>
   <form class="drawer-sec sim" onsubmit="return false"><h3><i class="pi pi-megaphone" aria-hidden="true"></i>SO</h3><div style="display:flex;gap:.5rem"><input class="input" placeholder="頻道帳號" aria-label="要 SO 的頻道帳號"><button class="btn btn-primary" type="submit" data-toast="success:已送出 SO 並播放 Clip。">送出</button></div></form>
 </template>
@@ -3788,12 +3787,21 @@ primevue 4 — MIT
     <div class="actions"><button class="chip canceled src-link" type="button" data-go="obssrc">還沒加入 OBS</button></div>
   </header>
   <div class="fp-body">
+    <form class="sim" onsubmit="return false" style="display:flex;gap:.5rem;max-width:40rem"><input class="input" style="flex:1" placeholder="貼上 Twitch Clip 網址或 ID" aria-label="Clip 網址"><button class="btn btn-primary" type="submit">加入</button></form>
     <section class="card player-card"><div class="player" style="grid-template-columns:auto minmax(0,1fr) auto">
       <div class="cover" style="background:var(--t-blue);color:var(--blue)"><i class="pi pi-video"></i></div>
-      <div class="pl-main"><b>nightowl_tw 的 Clip「神操作」</b><span class="muted">SO 自動播放 · 排隊中 1 部</span><div class="prog"><span>0:18</span><div class="bar"><i style="width:60%;background:var(--blue)"></i></div><span>0:30</span></div></div>
-      <div class="ctrl"><button class="icon-btn" type="button" aria-label="重播"><i class="pi pi-replay"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
+      <div class="pl-main"><b>神操作</b><span class="muted">nightowl_tw · 預估播放中 · 預估剩餘 12 秒</span></div>
+      <div class="ctrl"><button class="icon-btn" type="button" aria-label="播放" disabled><i class="pi pi-play"></i></button><button class="icon-btn" type="button" aria-label="重播"><i class="pi pi-replay"></i></button><button class="icon-btn" type="button" aria-label="跳過"><i class="pi pi-step-forward"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
     </div></section>
     <div class="split">
+      <div style="display:grid;gap:1rem;align-content:start">
+      <section aria-labelledby="soq-h">
+        <div class="sec-head"><h2 id="soq-h">佇列</h2><span class="count">2</span><button class="btn btn-text" type="button" style="margin-left:auto">清空佇列</button></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Clip</th><th>頻道</th><th>長度</th><th></th></tr></thead><tbody>
+          <tr><td><b>差一格血翻盤</b></td><td>pianocat</td><td class="when">28 秒</td><td class="num"><button class="btn btn-text" type="button">移除</button></td></tr>
+          <tr><td><b>跳錯坑</b> <span class="tag">可能需要在 OBS 按開始觀看</span></td><td>orange_lab</td><td class="when">17 秒</td><td class="num"><button class="btn btn-text" type="button">移除</button></td></tr>
+        </tbody></table></div>
+      </section>
       <section aria-labelledby="sohist-h">
         <div class="sec-head"><h2 id="sohist-h">本場 SO</h2></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>時間</th><th>頻道</th><th>Clip</th><th></th></tr></thead><tbody>
@@ -3801,9 +3809,12 @@ primevue 4 — MIT
           <tr><td class="when">20:15</td><td><b>pianocat</b></td><td>沒有 Clip，只送 SO</td><td class="num"><button class="btn btn-text" type="button">再播一次</button></td></tr>
         </tbody></table></div>
       </section>
+      </div>
       <section class="card" aria-labelledby="soset-h">
         <div class="card-head"><h2 id="soset-h">設定</h2></div>
         <div class="rows">
+          <div class="row" style="grid-template-columns:1fr auto"><span>切換緩衝</span><span><input class="input" type="number" value="2" min="0" max="30" style="max-width:5rem" aria-label="切換緩衝秒數"> 秒</span></div>
+          <div class="row" style="grid-template-columns:1fr auto"><span>略過有分級標籤的頻道</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="略過有分級標籤的頻道"><span></span></label></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>有人揪團時自動 SO</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="有人揪團時自動 SO"><span></span></label></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>Clip 最長</span><span><input class="input" type="number" value="60" style="max-width:5rem" aria-label="Clip 最長秒數"> 秒</span></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>從最近幾天的 Clip 挑</span><span><input class="input" type="number" value="90" style="max-width:5rem" aria-label="天數"> 天</span></div>

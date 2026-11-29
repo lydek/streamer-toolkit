@@ -89,7 +89,7 @@ describe('HomeView mixer tile', () => {
               : responses[path],
       )) as never)
     await home()
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: ++seq, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     obsState([mic(false), { name: 'Desktop', muted: false, global: true }])
     await flushPromises()
@@ -285,7 +285,7 @@ describe('HomeView masked numbers and word values', () => {
       )) as never)
     Object.assign(useAfterNumbers(), { mode: 'mask', revealed: [] })
     await home()
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'obs.state', payload: { scene: 'Game', scenes: [{ name: 'Game', items: [] }], inputs: [{ name: 'Mic', muted: false, global: true }], streaming: false, recording: false } }) })
     await pickStage('after')
@@ -357,7 +357,7 @@ describe('HomeView tiles that act in place', () => {
         seq: 1,
         payload: {
           ...Object.fromEntries(
-            ['chat.message', 'chat.removed', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.marathon', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size'].map((k) => [k, []]),
+            ['chat.message', 'chat.removed', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.marathon', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state'].map((k) => [k, []]),
           ),
           'counter.values': event('counter.values', { counters: [{ id: 'c1', name: '死亡次數', value: 12 }] }),
           'screen.break': event('screen.break', { shown: false, mode: 'minutes', minutes: 10, untilTime: '21:00', text: '', endText: '' }),

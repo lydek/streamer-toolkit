@@ -268,8 +268,8 @@ test('a group with no page to open has a grey tab that goes nowhere, and an unbu
   // A category whose only page is not built yet is grey in the second row too.
   await tab(page, 'viewers').click()
   const sub = page.getByRole('navigation', { name: zh.nav.sub })
-  await expect(sub.locator('[aria-disabled="true"]', { hasText: zh.nav.categories.raids })).toBeVisible()
-  await expect(sub.getByRole('link', { name: zh.nav.categories.raids })).toHaveCount(0)
+  await expect(sub.locator('[aria-disabled="true"]', { hasText: zh.nav.categories.viewers })).toBeVisible()
+  await expect(sub.getByRole('link', { name: zh.nav.categories.viewers })).toHaveCount(0)
   await page.goto('/admin/raids')
   await expect(page).toHaveURL(/\/admin\/$/)
 })

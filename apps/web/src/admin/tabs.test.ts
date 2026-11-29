@@ -131,7 +131,7 @@ describe('categories', () => {
   })
 
   it('has nowhere to go for a category with no built page', () => {
-    expect(categoryTarget(categoryOf('/shoutouts')!)).toBeUndefined()
+    expect(categoryTarget(categoryOf('/viewers')!)).toBeUndefined()
   })
 })
 

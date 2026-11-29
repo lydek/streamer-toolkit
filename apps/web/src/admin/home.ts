@@ -109,7 +109,7 @@ export interface Check {
   fix: string
 }
 
-type OverlayKind = 'chat' | 'alerts' | 'checkin' | 'sound' | 'bgm' | 'polls'
+type OverlayKind = 'chat' | 'alerts' | 'checkin' | 'sound' | 'bgm' | 'polls' | 'clip'
 
 /**
  * Each overlay kind, the module that needs it in OBS, and the page with its OBS address. The counter and marathon
@@ -122,6 +122,7 @@ const OVERLAYS: { kind: OverlayKind; module: string; page: string }[] = [
   { kind: 'sound', module: 'sound', page: '/sounds' },
   { kind: 'bgm', module: 'bgm', page: '/music' },
   { kind: 'polls', module: 'polls', page: '/polls' },
+  { kind: 'clip', module: 'clips', page: '/shoutouts' },
 ]
 
 /**
@@ -186,6 +187,8 @@ export interface LiveState {
   overlays?: Schemas['OverlayCounts']
   /** The chat template in use and why the user's cannot be used, as `GET /api/admin/templates/chat` gives them. */
   template?: Schemas['TemplateStatus']
+  /** The clip player's latest state. */
+  clip?: Schemas['ClipStatePayload']
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -194,6 +197,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       status: 'open',
       lastSeq: msg.seq,
       obs: msg.payload['obs.status'].at(-1)?.payload,
+      clip: msg.payload['clip.state'].at(-1)?.payload,
       obsState: msg.payload['obs.state'].at(-1)?.payload,
       queue: msg.payload['presentation.queue'].at(-1)?.payload,
       stream: msg.payload['stream.status'].at(-1)?.payload,
@@ -213,6 +217,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (state.status !== 'open' || msg.seq <= state.lastSeq) return state
   const next = { ...state, lastSeq: msg.seq }
   if (msg.type === 'obs.status') next.obs = msg.payload
+  if (msg.type === 'clip.state') next.clip = msg.payload
   if (msg.type === 'obs.state') next.obsState = msg.payload
   if (msg.type === 'presentation.queue') next.queue = msg.payload
   if (msg.type === 'stream.status') next.stream = msg.payload
@@ -344,6 +349,7 @@ const BUILT_TILES: Tile[] = [
   { id: 'polls', icon: 'pi pi-chart-bar', tint: 'blue' },
   { id: 'commands', module: 'bot', icon: 'pi pi-reply', tint: 'green' },
   { id: 'songs', icon: 'pi pi-microphone', tint: 'primary' },
+  { id: 'shoutouts', module: 'clips', icon: 'pi pi-video', tint: 'blue' },
 ]
 
 /**

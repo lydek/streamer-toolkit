@@ -54,11 +54,11 @@ describe('FeatureList', () => {
   })
 
   it("links a feature not built yet to its page in dev mode only", () => {
-    const link = () => list().findAll('li.feat').find((li) => li.get('.name').text() === name('shoutouts'))!.find('a.open')
+    const link = () => list().findAll('li.feat').find((li) => li.get('.name').text() === name('raids'))!.find('a.open')
     expect(link().exists()).toBe(false)
     vi.stubEnv('MODE', 'development')
     try {
-      expect(link().attributes('href')).toBe('/shoutouts')
+      expect(link().attributes('href')).toBe('/raids')
       // Twitch not used: its pages are closed, so there is nothing to open.
       useServices().unused = ['twitch']
       expect(link().exists()).toBe(false)
