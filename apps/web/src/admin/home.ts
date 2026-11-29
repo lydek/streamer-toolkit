@@ -184,6 +184,8 @@ export interface LiveState {
   twitch?: Schemas['Overview']
   /** Open overlay sockets per kind, as `GET /api/admin/overlays` gives them. */
   overlays?: Schemas['OverlayCounts']
+  /** The chat template in use and why the user's cannot be used, as `GET /api/admin/templates/chat` gives them. */
+  template?: Schemas['TemplateStatus']
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -204,6 +206,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       lastChat: msg.payload['chat.message'].at(-1),
       twitch: msg.payload['twitch.status']?.at(-1)?.payload,
       overlays: msg.payload['overlay.connections']?.at(-1)?.payload,
+      template: msg.payload['template.status']?.at(-1)?.payload,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -224,6 +227,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'alert') next.lastAlert = msg
   if (msg.type === 'twitch.status') next.twitch = msg.payload
   if (msg.type === 'overlay.connections') next.overlays = msg.payload
+  if (msg.type === 'template.status') next.template = msg.payload
   return next
 }
 

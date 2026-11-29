@@ -16823,6 +16823,13 @@
             },
             "description": "At most one: the latest live state."
           },
+          "template.status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateStatusEvent"
+            },
+            "description": "At most one: the chat template in use and its error. Admin only, so absent from overlay snapshots."
+          },
           "twitch.contest": {
             "type": "array",
             "items": {
@@ -17921,7 +17928,7 @@
       },
       "TemplateStatus": {
         "type": "object",
-        "description": "`GET /api/admin/templates/chat`.",
+        "description": "`GET /api/admin/templates/chat`, and the payload of `template.status`.",
         "required": [
           "selected",
           "error"
@@ -17938,6 +17945,52 @@
             "$ref": "#/components/schemas/ChatTemplate"
           }
         }
+      },
+      "TemplateStatusEvent": {
+        "type": "object",
+        "description": "A `template.status` event exactly as `/ws/admin` sends it whenever the chat template in use or its error\nchanges (the same body as `GET /api/admin/templates/chat`). Admin only: overlay sockets never get it; they reload\non `template.changed`.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TemplateStatus"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TemplateStatusType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "TemplateStatusType": {
+        "type": "string",
+        "enum": [
+          "template.status"
+        ]
       },
       "TestOverlay": {
         "type": "string",

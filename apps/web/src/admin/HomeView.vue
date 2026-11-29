@@ -310,7 +310,9 @@ const overview = twitchOverview
 const modules = ref<Schemas['ModuleState'][]>()
 const loadFailed = ref(false)
 const busy = ref(false)
-const templateError = ref<string | null>(null)
+// The chat template's problem, pushed as `template.status`; the last one known stays while the socket reconnects.
+const lastTemplate = shallowRef<Schemas['TemplateStatus']>()
+const templateError = computed(() => lastTemplate.value?.error ?? null)
 const notice = ref<{ text: string; error: boolean }>()
 const tilesEl = ref<HTMLElement>()
 const topEl = ref<HTMLElement>()
@@ -350,6 +352,12 @@ const live = useLiveEvents(2000, (msg) => {
   if (changesRecords(msg)) void loadRecent()
   if (changesCheckins(msg)) void loadCheckinToday()
 })
+watch(
+  () => live.value.template,
+  (t) => {
+    if (t) lastTemplate.value = t
+  },
+)
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString(locale.value, { timeStyle: 'short' })
 const broadcasterId = computed(() =>
   overview.value?.status.state === 'signed_in' ? overview.value.status.user_id : undefined,
@@ -514,11 +522,6 @@ async function refresh() {
     savedTiles.value = { before, live, after }
   }
   modules.value = await api(client.GET('/api/admin/modules'))
-  await refreshTemplate()
-}
-
-async function refreshTemplate() {
-  templateError.value = (await api(client.GET('/api/admin/templates/chat'))).error
 }
 
 // Toasts sit under a modal drawer's top layer, so results show inside the drawer while it is modal.
@@ -603,12 +606,11 @@ onMounted(async () => {
   if (topEl.value) topObserver?.observe(topEl.value)
   addEventListener('resize', setTopHeight)
   document.addEventListener('keydown', onKeydown, true)
-  // The template is polled, so a broken template edit shows up without a reload (the Twitch status is pushed).
-  // Until the first full load succeeds, retry all of it, so one startup failure does not leave the tiles empty.
-  // Started before any await: leaving the page before the first load ends must still stop it.
+  // Statuses are pushed. Until the first full load succeeds, retry it, so one startup failure does not leave the
+  // tiles empty. Started before any await: leaving the page before the first load ends must still stop it.
   timer = window.setInterval(() => {
-    const poll = modules.value ? refreshTemplate() : refresh()
-    poll.catch(() => {})
+    if (modules.value) window.clearInterval(timer)
+    else refresh().catch(() => {})
   }, 2000)
   await run(async () => {})
   void loadSounds()
