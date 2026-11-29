@@ -9589,6 +9589,77 @@
           "raid"
         ]
       },
+      "AlertOutcomeEvent": {
+        "type": "object",
+        "description": "An `alert.outcome` event exactly as `/ws/admin` sends it: an alert in 最近事件 played, was skipped or is waiting\nagain after a replay. Admin only (overlay sockets never get it); not kept in snapshots, so the admin UI reads\n`GET /api/admin/alerts/recent` again after each snapshot.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AlertOutcomePayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AlertOutcomeType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AlertOutcomePayload": {
+        "type": "object",
+        "description": "What became of an alert in 最近事件.",
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The alert's ID, as in `RecentAlertBody.id`."
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Outcome",
+                "description": "`null`: waiting to play again (it was replayed)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AlertOutcomeType": {
+        "type": "string",
+        "enum": [
+          "alert.outcome"
+        ]
+      },
       "AlertPayload": {
         "type": "object",
         "description": "The `payload` of an `alert` event. Fields the kind does not have are left out.",
@@ -13330,7 +13401,7 @@
       },
       "LeaderboardEvent": {
         "type": "object",
-        "description": "A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change (checked every 30 s); the\nsnapshot keeps only the latest one.",
+        "description": "A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change; the snapshot keeps only\nthe latest one.",
         "required": [
           "id",
           "type",

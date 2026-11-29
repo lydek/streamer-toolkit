@@ -41,16 +41,16 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast, useLiveEvents } from './home'
 
-// Outcomes change as the queue plays; read the list again this often while the page is open.
-const POLL_MS = 2000
 const COMPACT_ROWS = 5
+/** As many as the Host keeps. */
+const KEPT = 50
 
 /** `notify`: where to say a replay's result (the drawer's notice; a toast without it). */
 const props = defineProps<{ compact?: boolean; notify?: (text: string, error: boolean) => void }>()
@@ -72,8 +72,18 @@ async function load() {
   }
 }
 void load()
-const timer = window.setInterval(() => void load(), POLL_MS)
-onBeforeUnmount(() => window.clearInterval(timer))
+// Follows the admin socket instead of asking again: a new alert comes as `alert.received`, what became of it as
+// `alert.outcome`; after each snapshot (a reconnect too) the list is read again, since events in between are missed.
+useLiveEvents(2000, (msg) => {
+  if (msg.type === 'snapshot') void load()
+  else if (msg.type === 'alert.received') {
+    const row: Schemas['RecentAlertBody'] = { id: msg.id, occurredAt: msg.occurredAt, source: msg.source, outcome: null, payload: msg.payload }
+    recent.value = [row, ...(recent.value ?? []).filter((r) => r.id !== msg.id)].slice(0, KEPT)
+  } else if (msg.type === 'alert.outcome' && recent.value) {
+    const { id, outcome } = msg.payload
+    recent.value = recent.value.map((r) => (r.id === id ? { ...r, outcome } : r))
+  }
+})
 
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (at: string) => {

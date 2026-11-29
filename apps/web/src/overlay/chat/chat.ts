@@ -7,6 +7,7 @@ export type Incoming =
   | components['schemas']['TwitchStatusEvent']
   | components['schemas']['AlertEvent']
   | components['schemas']['AlertReceivedEvent']
+  | components['schemas']['AlertOutcomeEvent']
   | components['schemas']['ObsStatusEvent']
   | components['schemas']['ObsStateEvent']
   | components['schemas']['PresentationQueueEvent']

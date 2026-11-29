@@ -7,7 +7,7 @@ mod infrastructure;
 
 pub use application::{AlertsService, Timing};
 pub use infrastructure::{
-    AlertEvent, AlertKindName, AlertReceivedEvent,
+    AlertEvent, AlertKindName, AlertOutcomeEvent, AlertReceivedEvent,
     http::{RecentAlertBody, routes},
     openapi,
 };

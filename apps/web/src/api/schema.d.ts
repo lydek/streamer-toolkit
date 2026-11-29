@@ -2884,6 +2884,30 @@ export interface components {
         };
         /** @enum {string} */
         AlertKindName: "follow" | "subscribe" | "resubscribe" | "gift" | "cheer" | "raid";
+        /**
+         * @description An `alert.outcome` event exactly as `/ws/admin` sends it: an alert in 最近事件 played, was skipped or is waiting
+         *     again after a replay. Admin only (overlay sockets never get it); not kept in snapshots, so the admin UI reads
+         *     `GET /api/admin/alerts/recent` again after each snapshot.
+         */
+        AlertOutcomeEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["AlertOutcomePayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["AlertOutcomeType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description What became of an alert in 最近事件. */
+        AlertOutcomePayload: {
+            /** @description The alert's ID, as in `RecentAlertBody.id`. */
+            id: string;
+            outcome: components["schemas"]["Outcome"] | null;
+        };
+        /** @enum {string} */
+        AlertOutcomeType: "alert.outcome";
         /** @description The `payload` of an `alert` event. Fields the kind does not have are left out. */
         AlertPayload: {
             /** Format: int32 */
@@ -4274,8 +4298,8 @@ export interface components {
             rotation: number;
         };
         /**
-         * @description A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change (checked every 30 s); the
-         *     snapshot keeps only the latest one.
+         * @description A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change; the snapshot keeps only
+         *     the latest one.
          */
         LeaderboardEvent: {
             id: string;

@@ -1,7 +1,7 @@
 // Alerts: the simulator in the admin UI (API mocked), and the events and overlay of a real Host.
 import { randomUUID } from 'node:crypto'
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, openAdmin, scrollsSideways, zh } from './fixtures'
+import { mockAdmin, openAdmin, pushAdmin, scrollsSideways, zh } from './fixtures'
 import { HOST_PORT } from './ports'
 
 const HOST = `http://127.0.0.1:${HOST_PORT}`
@@ -316,6 +316,29 @@ test('最近事件 says what became of each alert and 重播 queues it again', a
   await rows.nth(1).getByRole('button', { name: zh.alerts.recent.replay }).click()
   await expect(page.getByText(zh.alerts.recent.replayed)).toBeVisible()
   expect(replays).toEqual(['/api/admin/alerts/recent/a2/replay'])
+})
+
+test('最近事件 follows new alerts and their results as the Host pushes them, without asking again', async ({ page }) => {
+  await page.clock.install()
+  await mockAdmin(page)
+  let reads = 0
+  await page.route('**/api/admin/alerts/recent', (r) => {
+    reads++
+    return r.fulfill({ json: [] })
+  })
+  await page.goto('/admin/alert-log')
+  const rows = page.getByRole('region', { name: zh.alerts.recent.title }).locator('tbody tr')
+  await expect.poll(() => reads).toBeGreaterThan(0)
+  const envelope = { version: 1, occurredAt: '2026-11-29T10:00:00.000Z', source: 'twitch' }
+  await pushAdmin(page, { id: 'a9', type: 'alert.received', seq: 10, payload: payload('follow', 'Kai'), ...envelope })
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText(zh.alerts.recent.outcome.pending)
+  await pushAdmin(page, { id: 'a9.0.ended', type: 'alert.outcome', seq: 11, payload: { id: 'a9', outcome: 'played' }, ...envelope })
+  await expect(rows.first()).toContainText(zh.alerts.recent.outcome.played)
+  // A minute later it has not asked again.
+  const before = reads
+  await page.clock.fastForward('01:00')
+  expect(reads).toBe(before)
 })
 
 test('the alerts drawer lists the latest five alerts above the simulator, as 最近事件 does', async ({ page }) => {
