@@ -5475,6 +5475,8 @@ export interface components {
             "screen.warnings": components["schemas"]["WarningsEvent"][];
             /** @description At most one: the latest live state. */
             "stream.status": components["schemas"]["StreamStatusEvent"][];
+            /** @description At most one: the chat template in use and its error. Admin only, so absent from overlay snapshots. */
+            "template.status"?: components["schemas"]["TemplateStatusEvent"][];
             /** @description At most one: the latest poll. */
             "twitch.contest": components["schemas"]["ContestEvent"][];
             /** @description At most one: the Twitch overview. Admin only, so absent from overlay snapshots. */
@@ -5849,7 +5851,7 @@ export interface components {
         TemplateChoice: {
             selected: components["schemas"]["ChatTemplate"];
         };
-        /** @description `GET /api/admin/templates/chat`. */
+        /** @description `GET /api/admin/templates/chat`, and the payload of `template.status`. */
         TemplateStatus: {
             /**
              * @description With `custom` selected: `template.missing`, `template.unreadable` or `template.invalid` while overlays
@@ -5858,6 +5860,24 @@ export interface components {
             error: string | null;
             selected: components["schemas"]["ChatTemplate"];
         };
+        /**
+         * @description A `template.status` event exactly as `/ws/admin` sends it whenever the chat template in use or its error
+         *     changes (the same body as `GET /api/admin/templates/chat`). Admin only: overlay sockets never get it; they reload
+         *     on `template.changed`.
+         */
+        TemplateStatusEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["TemplateStatus"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["TemplateStatusType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        TemplateStatusType: "template.status";
         /**
          * @description Which overlay gets a test value.
          * @enum {string}

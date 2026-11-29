@@ -129,7 +129,12 @@ fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
 
 /// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), what became of recent alerts and
 /// overlay connection counts. Overlays with a kind never list them; this keeps them from pages without one too.
-const ADMIN_ONLY: &[&str] = &["twitch.status", "alert.outcome", "overlay.connections"];
+const ADMIN_ONLY: &[&str] = &[
+    "twitch.status",
+    "alert.outcome",
+    "overlay.connections",
+    "template.status",
+];
 
 impl From<Stage> for OverlayKind {
     fn from(stage: Stage) -> Self {
@@ -495,6 +500,9 @@ struct SnapshotPayload {
     /// At most one: open overlay sockets per kind. Admin only, so absent from overlay snapshots.
     #[serde(rename = "overlay.connections", default)]
     overlay_connections: Vec<OverlayConnectionsEvent>,
+    /// At most one: the chat template in use and its error. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "template.status", default)]
+    template_status: Vec<crate::templates::TemplateStatusEvent>,
 }
 
 #[cfg(test)]
@@ -522,6 +530,7 @@ mod tests {
                 "twitch.status",
                 "alert.outcome",
                 "overlay.connections",
+                "template.status",
                 "chat.first",
                 "checkin.changed",
                 "redemption.changed",
@@ -553,6 +562,7 @@ mod tests {
             "twitch.status",
             "alert.outcome",
             "overlay.connections",
+            "template.status",
             "chat.message",
             "chat.removed",
             "chat.first",
@@ -663,6 +673,15 @@ mod tests {
         let connections = Arc::new(OverlayConnections::default());
         let _chat = connections.open(Some(OverlayKind::Chat));
         bus.retain(CONNECTIONS_EVENT, 1);
+        bus.retain("template.status", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "tpl".into(),
+            event_type: "template.status",
+            version: 1,
+            occurred_at: "2026-11-29T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "selected": "custom", "error": "template.invalid" }),
+        });
         bus.publish(toolkit_core::bus::Event {
             id: "oc".into(),
             event_type: CONNECTIONS_EVENT,

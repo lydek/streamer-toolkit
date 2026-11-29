@@ -175,8 +175,8 @@ pub(crate) struct TemplateChangedPayload {
     overlay: String,
 }
 
-/// `GET /api/admin/templates/chat`.
-#[derive(Serialize, ToSchema)]
+/// `GET /api/admin/templates/chat`, and the payload of `template.status`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct TemplateStatus {
     selected: ChatTemplate,
     /// With `custom` selected: `template.missing`, `template.unreadable` or `template.invalid` while overlays
@@ -207,6 +207,33 @@ pub(crate) struct Templates {
     switching: Mutex<()>,
     /// Why the user template is not usable (an error code), or `None` when it is.
     error: RwLock<Option<&'static str>>,
+    /// The last `template.status` published, so an unchanged one is not sent again.
+    published: Mutex<Option<TemplateStatus>>,
+}
+
+const STATUS_EVENT: &str = "template.status";
+
+/// A `template.status` event exactly as `/ws/admin` sends it whenever the chat template in use or its error
+/// changes (the same body as `GET /api/admin/templates/chat`). Admin only: overlay sockets never get it; they reload
+/// on `template.changed`.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TemplateStatusEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: TemplateStatusType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: TemplateStatus,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum TemplateStatusType {
+    #[serde(rename = "template.status")]
+    TemplateStatus,
 }
 
 /// A built-in chat template's own text size in px; `None` for the user's template.
@@ -252,11 +279,40 @@ impl Templates {
             alert_selected: RwLock::new(AlertTemplate::from_id(&saved.alert_template)),
             switching: Mutex::new(()),
             error: RwLock::new(check(&dir).err()),
+            published: Mutex::new(None),
             dir,
             bus,
         });
+        templates.bus.retain(STATUS_EVENT, 1);
+        templates.publish_status();
         tokio::spawn(watch(templates.clone(), seen));
         templates
+    }
+
+    fn status(&self) -> TemplateStatus {
+        TemplateStatus {
+            selected: self.selected(),
+            error: self.error().map(Into::into),
+        }
+    }
+
+    /// Publishes `template.status` when it differs from the last one published.
+    fn publish_status(&self) {
+        // Read under the lock, so a slower publisher can never put back an older status after a newer one.
+        let mut published = self.published.lock().unwrap();
+        let now = self.status();
+        if published.as_ref() == Some(&now) {
+            return;
+        }
+        self.bus.publish(Event {
+            id: uuid::Uuid::now_v7().to_string(),
+            event_type: STATUS_EVENT,
+            version: 1,
+            occurred_at: time::millis(Timestamp::now()),
+            source: Source::System,
+            payload: serde_json::to_value(&now).expect("template status serializes"),
+        });
+        *published = Some(now);
     }
 
     fn selected(&self) -> ChatTemplate {
@@ -370,10 +426,7 @@ pub(crate) async fn select_alert_template(
     responses((status = 200, body = TemplateStatus))
 )]
 pub(crate) async fn chat_template(State(t): State<Arc<Templates>>) -> Json<TemplateStatus> {
-    Json(TemplateStatus {
-        selected: t.selected(),
-        error: t.error().map(Into::into),
-    })
+    Json(t.status())
 }
 
 /// Switches the chat overlay template and saves the choice; overlays reload it at once (`template.changed`).
@@ -403,6 +456,7 @@ pub(crate) async fn select_chat_template(
         settings::update(&t.data_dir, |s| s.chat_template = selected.id().into())?;
         *t.selected.write().unwrap() = selected;
         publish_changed(&t.bus, "chat");
+        t.publish_status();
         std::io::Result::Ok(())
     })
     .await;
@@ -598,6 +652,7 @@ async fn watch(t: Arc<Templates>, mut last: Vec<FileStamp>) {
             if t.selected() == ChatTemplate::Custom {
                 publish_changed(&t.bus, "chat");
             }
+            t.publish_status();
         }
         last = now;
     }
@@ -714,6 +769,43 @@ pub(crate) mod tests {
                 );
             }
         }
+    }
+
+    /// The next `template.status` event on `events`, as JSON.
+    async fn next_status(
+        events: &mut tokio::sync::broadcast::Receiver<toolkit_core::bus::Published>,
+    ) -> serde_json::Value {
+        loop {
+            let p = tokio::time::timeout(Duration::from_secs(5), events.recv())
+                .await
+                .expect("a template.status in time")
+                .unwrap();
+            if p.event_type == STATUS_EVENT {
+                return serde_json::from_str(&p).unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn the_template_status_is_pushed_when_the_folder_template_breaks_or_is_fixed() {
+        let dir = std::env::temp_dir().join(format!("st-tpl-status-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        settings::update(&dir, |s| s.chat_template = "custom".into()).unwrap();
+        let bus = Arc::new(EventBus::default());
+        let (_, mut events) = bus.subscribe();
+        let _t = Templates::start(&dir, bus.clone());
+        // No folder template yet: said at once.
+        assert_eq!(
+            next_status(&mut events).await["payload"]["error"],
+            "template.missing"
+        );
+        // Fixed on disk: the next scan says so, without anyone asking.
+        write_default(&dir.join("templates").join("chat"));
+        assert_eq!(
+            next_status(&mut events).await["payload"]["error"],
+            serde_json::Value::Null
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
