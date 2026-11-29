@@ -35,6 +35,7 @@
 
     <!-- Always in the DOM, so screen readers announce changes to the count. -->
     <p role="status">{{ page ? t('checkin.page.total', { n: page.total }) : '' }}</p>
+    <p v-if="page?.failed_writes" role="alert">{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</p>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>

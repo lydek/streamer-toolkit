@@ -169,7 +169,7 @@ async fn seed(pool: &SqlitePool, user: &str, name: &str, at: &str) {
         .unwrap();
 }
 
-async fn call(
+pub(super) async fn call(
     app: &axum::Router,
     method: &str,
     uri: &str,
@@ -215,6 +215,7 @@ async fn viewers_are_listed_with_totals_cards_and_search() {
     let (status, page) = call(&a.app, "GET", "/api/admin/checkin/viewers", None).await;
     assert_eq!(status, 200);
     assert_eq!(page["total"], 3);
+    assert_eq!(page["failed_writes"], 0);
     assert_eq!(
         names(&page),
         ["Bob", "Ann", "<b>Cat</b>"],

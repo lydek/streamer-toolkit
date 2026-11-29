@@ -19,6 +19,7 @@ use toolkit_core::{
         Subject, reporting,
     },
     settings::{self, CheckinSettings},
+    writes::{FailedWrites, retrying},
 };
 
 mod style;
@@ -462,6 +463,7 @@ pub struct CheckinService {
     queue_card: QueueCard,
     /// Tells the redemption module what each redemption's card did.
     played: PlayedReporter,
+    failed: FailedWrites,
 }
 
 impl CheckinService {
@@ -545,6 +547,8 @@ impl CheckinService {
         let (tx, mut rx) = mpsc::unbounded_channel::<Job>();
         let worker_config = config.clone();
         let notify = on_checked_in.clone();
+        let failed = FailedWrites::default();
+        let failures = failed.clone();
         tokio::spawn(async move {
             while let Some(job) = rx.recv().await {
                 let rules = worker_config.rules();
@@ -555,7 +559,12 @@ impl CheckinService {
                     } => {
                         let check_in =
                             CheckIn::at(&rules.day, occurred_at, Trigger::Chat, Timestamp::now());
-                        match repo.check_in(&viewer, &check_in).await {
+                        // A retry after a write that went through is a repeat: one check-in per viewer and day. That
+                        // viewer then gets the repeat card (when shown) instead of the first one, and no `notify`.
+                        let stored = retrying("checkin.storage_failed", &failures, || {
+                            repo.check_in(&viewer, &check_in)
+                        });
+                        match stored.await {
                             Ok(Outcome::Repeat) if worker_config.style().show_repeat => {
                                 if let Ok(Some(c)) = repeated(&*repo, &rules, &viewer).await {
                                     repeat_card(&c, false);
@@ -566,9 +575,8 @@ impl CheckinService {
                                     notify(&c);
                                 }
                             }
-                            Err(e) => {
-                                tracing::error!(code = "checkin.storage_failed", error = %e, "check-in not stored")
-                            }
+                            // Logged and counted by `retrying`.
+                            Err(_) => {}
                         }
                     }
                     Job::Manual {
@@ -615,7 +623,13 @@ impl CheckinService {
             on_checked_in,
             queue_card: kept,
             played,
+            failed,
         }
+    }
+
+    /// Chat check-ins not stored since the app started, even after retries.
+    pub fn failed_writes(&self) -> u64 {
+        self.failed.count()
     }
 
     /// Where it reports what each redemption's card did; the host connects it to the outbox.

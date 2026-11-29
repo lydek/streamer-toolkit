@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 use toolkit_core::{
     events::{Alert, Source},
     settings::{self, RecordRetention},
+    writes::{FailedWrites, retrying},
 };
 
 use crate::domain::{self, Record};
@@ -53,6 +54,7 @@ pub(crate) type SessionAnswer = Pin<Box<dyn Future<Output = Option<String>> + Se
 pub struct ActivityService {
     tx: mpsc::UnboundedSender<(Alert, SessionAnswer)>,
     ask: SessionAsk,
+    failed: FailedWrites,
 }
 
 impl ActivityService {
@@ -68,13 +70,16 @@ impl ActivityService {
             Alert,
             Pin<Box<dyn Future<Output = Option<String>> + Send>>,
         )>();
-        let worker = repo.clone();
+        let (worker, failed) = (repo.clone(), FailedWrites::default());
+        let failures = failed.clone();
         tokio::spawn(async move {
             while let Some((alert, session)) = rx.recv().await {
                 let record = Record::from_alert(alert, session.await, Timestamp::now());
-                if let Err(e) = worker.insert(&record).await {
-                    tracing::error!(error = %e, "activity record not stored");
-                }
+                // A retry after a write that went through stores nothing: the Twitch message ID keeps one record.
+                let _ = retrying("activity.storage_failed", &failures, || {
+                    worker.insert(&record)
+                })
+                .await;
             }
         });
         tokio::spawn(async move {
@@ -93,7 +98,12 @@ impl ActivityService {
                 tokio::time::sleep(PURGE_EVERY).await;
             }
         });
-        Self { tx, ask }
+        Self { tx, ask, failed }
+    }
+
+    /// Records not stored since the app started, even after retries.
+    pub fn failed_writes(&self) -> u64 {
+        self.failed.count()
     }
 
     /// Stores a follow, sub, resub, gift, cheer or raid from Twitch, in the session it arrived in; simulated ones are

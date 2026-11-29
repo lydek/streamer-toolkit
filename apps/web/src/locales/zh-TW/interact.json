@@ -73,6 +73,7 @@
       "date": "登記日期",
       "total": "共 {n} 位觀眾",
       "empty": "還沒有人打卡。",
+      "writeFailed": "有 {n} 筆聊天打卡重試後仍無法寫入紀錄，不在清單裡。",
       "loadFailed": "無法讀取打卡紀錄。",
       "totalOf": "累計 {n} 次",
       "card": "集點卡 {stamps}/{slots}",

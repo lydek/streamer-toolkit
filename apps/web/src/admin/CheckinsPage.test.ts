@@ -30,6 +30,20 @@ afterEach(() => {
 })
 
 describe('CheckinsPage', () => {
+  it('says how many chat check-ins could not be stored, which the list cannot show', async () => {
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    let wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    wrapper.unmount()
+
+    client.GET.mockResolvedValue(ok({ items: [viewer], total: 1, failed_writes: 2 }))
+    wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('checkin.page.writeFailed', { n: 2 }))
+  })
+
   it('shows the login only when it differs from the display name by more than case', async () => {
     const others = [
       { ...viewer, id: 'v2', user_login: 'akai', user_name: 'Akai' },
