@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="image-sizes" :status="t('imageSizes.summary')">
+  <FullPage tile="image-sizes">
     <FormPanel class="setup-panel">
       <FormRow :label="t('imageSizes.kind')" label-id="is-kind">
         <SelectButton

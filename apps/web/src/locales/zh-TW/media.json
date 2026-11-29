@@ -51,7 +51,6 @@
     "bgColor": "底色顏色",
     "cropKeys": "方向鍵移動，Shift 加方向鍵縮放。",
     "tile": "轉成徽章與點數圖示的尺寸",
-    "summary": "做成 Twitch 要求的尺寸，只在這台電腦處理",
     "kind": "規格",
     "kinds": {
       "badge": "訂閱徽章 72／36／18 px",

@@ -251,7 +251,6 @@
     }
   },
   "cardStyle": {
-    "summary": "不用寫程式；改了右邊馬上看到",
     "preset": "樣式",
     "presets": {
       "simple": "內建：簡約",
@@ -305,7 +304,6 @@
     }
   },
   "rewardPlayback": {
-    "summary": "音效、影片與 GIF 和特效一起依序播",
     "soundOverlay": "音效：",
     "mediaOverlay": "影片與 GIF：",
     "sound": "音效",
@@ -389,7 +387,8 @@
     "add": "新增獎勵"
   },
   "polls": {
-    "summary": "Twitch 原生的投票、預測，結果可以顯示在畫面上",
+    "statusPoll": "投票進行中：{title}",
+    "statusPrediction": "預測進行中：{title}",
     "kinds": {
       "poll": "投票",
       "prediction": "預測"

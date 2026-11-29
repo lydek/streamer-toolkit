@@ -1,6 +1,6 @@
 <template>
   <!-- The four boards side by side (one column when narrow), each saying which of its periods are in OBS. -->
-  <FullPage :status="t('leaderboard.summary')">
+  <FullPage :status="onBoard ? t('leaderboard.status', { n: onBoard }) : undefined">
     <div class="period-bar">
       <span id="lb-period" class="sr-only">{{ t('leaderboard.period') }}</span>
       <SelectButton
@@ -40,7 +40,7 @@
 
 <script setup lang="ts">
 import SelectButton from 'primevue/selectbutton'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -57,6 +57,8 @@ const { t } = useI18n()
 const period = ref<Period>('stream')
 const boards = shallowRef<Schemas['LeaderboardPayload']>()
 const failed = ref('')
+// Everyone on any of this stream's boards, once.
+const onBoard = computed(() => new Set(boards.value?.boards.filter((b) => b.period === 'stream').flatMap((b) => b.entries.map((e) => e.name))).size)
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
 // Which periods of a board OBS shows (from the OBS sources, read when the page opens).
 const obsSources = useObsSources(true)
