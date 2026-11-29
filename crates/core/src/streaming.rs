@@ -209,8 +209,6 @@ pub enum StreamingError {
     Failed,
 }
 
-/// The streaming software as features see it. Commands join when a feature needs them; the state follows the
-/// program's own events, so a command's effect shows up there rather than in its result.
 /// Counters the streaming software reports. Frame counts are totals since it started (or the stream did), so rates
 /// come from two readings.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -228,6 +226,8 @@ pub struct StreamingStats {
     pub stream_bytes: u64,
 }
 
+/// The streaming software as features see it. Commands join when a feature needs them; the state follows the
+/// program's own events, so a command's effect shows up there rather than in its result.
 pub trait StreamingSoftware: Send + Sync {
     /// The latest state.
     fn state(&self) -> StreamingState;
