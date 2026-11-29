@@ -14,7 +14,11 @@ use std::{
 };
 
 use tokio::{
-    sync::{mpsc, oneshot},
+    sync::{
+        Notify,
+        mpsc::{self, error::TrySendError},
+        oneshot,
+    },
     time::{Instant, timeout_at},
 };
 use toolkit_core::time::{SignedDuration, Timestamp};
@@ -144,6 +148,11 @@ struct WriteState {
     begun: tokio::sync::watch::Sender<bool>,
     unsaved_gap: Mutex<Option<Gap>>,
     changes: tokio::sync::watch::Sender<()>,
+    /// Removals (and the end of the run) that found the storage queue full, in arrival order; the worker takes them
+    /// once the queue is empty. Unbounded: moderation is rare and is never recorded as a gap. While any wait, chat
+    /// messages are not queued, so a removal never clears a message that arrived after it.
+    held: Mutex<VecDeque<(Timestamp, Job)>>,
+    held_ready: Notify,
 }
 
 impl WriteState {
@@ -240,7 +249,7 @@ impl ChatService {
             retry(&state, "chat run not started", || repo.begin_run(started)).await;
             state.begun.send_replace(true);
             let mut through = started;
-            while let Some(first) = rx.recv().await {
+            while let Some(first) = next_job(&mut rx, &state).await {
                 let mut jobs = vec![first];
                 let deadline = Instant::now() + BATCH_WINDOW;
                 while jobs.len() < BATCH && matches!(jobs.last(), Some((_, Job::Store(..)))) {
@@ -329,8 +338,11 @@ impl ChatService {
         if source == Source::Twitch
             && let Some((tx, ask)) = &self.storage
         {
+            // Under the held lock: a message never goes ahead of a removal held back before it.
+            let held = self.write_state.held.lock().unwrap();
             // Asked now, not when stored, so a stream start that arrived just before counts.
-            if tx.capacity() <= MODERATION_RESERVE
+            if !held.is_empty()
+                || tx.capacity() <= MODERATION_RESERVE
                 || tx
                     .try_send((
                         Timestamp::now(),
@@ -338,6 +350,7 @@ impl ChatService {
                     ))
                     .is_err()
             {
+                drop(held);
                 self.record_missed_write(Lost::Message);
             }
         }
@@ -435,14 +448,26 @@ impl ChatService {
             since,
         };
         (self.publish_removal)(&removal);
-        if let Some((tx, _)) = &self.storage
-            && tx
-                .send((Timestamp::now(), Job::Remove(removal)))
-                .await
-                .is_err()
-        {
-            self.record_missed_write(Lost::Removal);
+        let Some((tx, _)) = &self.storage else {
+            return;
+        };
+        // Never waits for room, so the Twitch connection that delivered it keeps reading while storage is behind.
+        let job = (Timestamp::now(), Job::Remove(removal));
+        let mut held = self.write_state.held.lock().unwrap();
+        if held.is_empty() {
+            match tx.try_send(job) {
+                Ok(()) => return,
+                Err(TrySendError::Full(job)) => held.push_back(job),
+                Err(TrySendError::Closed(_)) => {
+                    drop(held);
+                    return self.record_missed_write(Lost::Removal);
+                }
+            }
+        } else {
+            held.push_back(job);
         }
+        drop(held);
+        self.write_state.held_ready.notify_one();
     }
 
     /// Stops taking chat updates (what still arrives is recorded as a gap) and waits up to `within` for all accepted
@@ -459,13 +484,48 @@ impl ChatService {
                 return true;
             };
             let (done, drained) = oneshot::channel();
-            tx.send((Timestamp::now(), Job::Drained(done)))
-                .await
-                .is_ok()
-                && drained.await.is_ok()
+            let job = (Timestamp::now(), Job::Drained(done));
+            // Behind the removals held back, which must be written before the run ends.
+            let job = {
+                let mut held = self.write_state.held.lock().unwrap();
+                if held.is_empty() {
+                    Some(job)
+                } else {
+                    held.push_back(job);
+                    None
+                }
+            };
+            let queued = match job {
+                Some(job) => tx.send(job).await.is_ok(),
+                None => {
+                    self.write_state.held_ready.notify_one();
+                    // A worker that is gone never takes it; give up now instead of at `within`.
+                    !tx.is_closed()
+                }
+            };
+            queued && drained.await.is_ok()
         })
         .await
         .unwrap_or(false)
+    }
+}
+
+/// The next job for the worker: the queue's first, or once the queue is empty, the oldest one held back.
+async fn next_job(
+    rx: &mut mpsc::Receiver<(Timestamp, Job)>,
+    state: &WriteState,
+) -> Option<(Timestamp, Job)> {
+    loop {
+        if let Ok(job) = rx.try_recv() {
+            return Some(job);
+        }
+        if let Some(job) = state.held.lock().unwrap().pop_front() {
+            return Some(job);
+        }
+        tokio::select! {
+            job = rx.recv() => return job,
+            () = state.held_ready.notified() => {}
+        }
     }
 }
 
@@ -702,12 +762,16 @@ mod tests {
             chat.remove("42".into(), ChatRemoval::All).await;
         }
         assert_eq!(chat.missed_writes(), MODERATION_RESERVE as u64);
-        let removal = tokio::spawn({
-            let chat = chat.clone();
-            async move { chat.remove("42".into(), ChatRemoval::All).await }
-        });
-        tokio::task::yield_now().await;
-        assert!(!removal.is_finished());
+        // The queue is full: the next removal is held back instead of waiting for room, and a message after it is
+        // not queued ahead of it.
+        tokio::time::timeout(
+            Duration::from_millis(1),
+            chat.remove("42".into(), ChatRemoval::All),
+        )
+        .await
+        .expect("a removal never waits for room");
+        chat.receive(message("after"), Source::Twitch);
+        assert_eq!(chat.missed_writes(), MODERATION_RESERVE as u64 + 1);
         let shutdown = tokio::spawn({
             let chat = chat.clone();
             async move { chat.drain(Duration::from_secs(3600)).await }
@@ -715,18 +779,89 @@ mod tests {
         tokio::task::yield_now().await;
         assert!(!shutdown.is_finished());
         repo.fail.store(0, Ordering::SeqCst);
-        removal.await.unwrap();
         assert!(shutdown.await.unwrap());
-        assert_eq!(chat.missed_writes(), MODERATION_RESERVE as u64);
+        assert_eq!(chat.missed_writes(), MODERATION_RESERVE as u64 + 1);
+        let log = repo.log.lock().unwrap().clone();
         assert_eq!(
-            repo.log
-                .lock()
-                .unwrap()
-                .iter()
-                .filter(|entry| *entry == "remove All")
-                .count(),
-            MODERATION_RESERVE + 1
+            log.iter().filter(|entry| *entry == "remove All").count(),
+            MODERATION_RESERVE + 1,
+            "the held removal is written before the run ends"
         );
+        let first_removal = log.iter().position(|e| e.starts_with("remove")).unwrap();
+        assert!(
+            log[first_removal..].iter().all(|e| e == "remove All"),
+            "every removal comes after the messages queued before it: {log:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_held_removal_follows_the_stored_messages_and_chat_is_queued_again_after_it() {
+        let (dir, modules) = modules("held");
+        let repo = FakeRepo::default();
+        repo.fail.store(u32::MAX, Ordering::SeqCst);
+        let chat = Arc::new(
+            ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
+                .storing(repo.clone(), Arc::new(|| Box::pin(async { None }))),
+        );
+        chat.receive(message("blocked"), Source::Twitch);
+        tokio::time::sleep(BATCH_WINDOW + Duration::from_millis(1)).await;
+        chat.receive(message("target"), Source::Twitch);
+        for _ in 1..STORAGE_CAPACITY - MODERATION_RESERVE {
+            chat.receive(message("m"), Source::Twitch);
+        }
+        for _ in 0..MODERATION_RESERVE {
+            chat.remove("42".into(), ChatRemoval::Message { id: "m".into() })
+                .await;
+        }
+        assert_eq!(chat.missed_writes(), 0, "the queue is exactly full");
+        chat.remove(
+            "42".into(),
+            ChatRemoval::Message {
+                id: "target".into(),
+            },
+        )
+        .await;
+        chat.receive(message("late"), Source::Twitch);
+        assert_eq!(
+            chat.missed_writes(),
+            1,
+            "a message behind a held removal is a gap"
+        );
+        // While the queue empties, chat keeps arriving with every saved gap: none of it may go ahead of the held
+        // removal, even once the queue has room again.
+        *repo.during_ending.lock().unwrap() = Some(Box::new({
+            let chat = chat.clone();
+            move || chat.receive(message("mid"), Source::Twitch)
+        }));
+
+        repo.fail.store(0, Ordering::SeqCst);
+        let held = "remove Message { id: \"target\" }";
+        for _ in 0..1000 {
+            if repo.log.lock().unwrap().iter().any(|e| e == held) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(chat.drain(Duration::from_secs(3600)).await);
+        let log = repo.log.lock().unwrap().clone();
+        let stored = |id: &str| {
+            log.iter()
+                .position(|e| e.starts_with("store") && e.split([' ', ',']).any(|i| i == id))
+        };
+        let removed = log
+            .iter()
+            .position(|e| e == held)
+            .expect("the held removal is written");
+        assert!(
+            stored("target").expect("the target is stored") < removed,
+            "cleared only after it is stored"
+        );
+        assert!(
+            stored("mid").expect("chat is queued again after it") > removed,
+            "no chat goes ahead of the held removal"
+        );
+        assert_eq!(stored("late"), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 
