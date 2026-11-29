@@ -539,7 +539,7 @@ async fn sound_file(State(s): State<Arc<SoundService>>, Path(id): Path<String>) 
     let Some((path, format)) = s.file(&id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(bytes) = std::fs::read(&path) else {
+    let Ok(bytes) = tokio::fs::read(&path).await else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut res = Response::new(Body::from(bytes));
