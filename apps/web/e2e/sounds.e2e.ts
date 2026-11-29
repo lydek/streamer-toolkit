@@ -166,6 +166,8 @@ test('the page imports, renames, changes the volume and deletes sounds', async (
   await expect(page.getByLabel(zh.sound.label)).toHaveCount(1)
   // The row took the focused button with it: focus goes to the import field.
   await expect(page.getByRole('button', { name: zh.sound.file })).toBeFocused()
+  // The "deleted" toast never takes that focus.
+  await expect(page.locator('.p-toast-close-button').last()).not.toHaveAttribute('autofocus')
   expect(s.sounds.map((x) => x.id)).toEqual(['s1'])
 })
 
