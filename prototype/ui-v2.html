@@ -190,8 +190,8 @@ details.more > summary:hover { color: var(--s0); }
 /* ---------- full pages ---------- */
 .fp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: 1.5rem; }
 .fp-head .badge-icon { width: 2.75rem; height: 2.75rem; grid-row: auto; }
-.fp-head h1 { font-size: 1.5rem; }
-.fp-head .sub { color: var(--s400); font-size: 0.875rem; }
+.fp-head h1 { font-size: 1.5rem; line-height: 1.3; }
+.fp-head .sub { display: block; color: var(--s400); font-size: 0.875rem; line-height: 1.25; }
 .fp-head .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .act-more, .act-menu { display: contents; }
 .act-toggle { display: none; }
@@ -535,10 +535,10 @@ dialog.dlg::backdrop { background: #000000b0; }
 @media (max-width: 600px) { .pend-edit { grid-template-columns: 1fr; } }
 /* ---------- chat page and appearance ---------- */
 .tabs { display: flex; gap: 0.25rem; margin: -0.5rem 0 1.25rem; border-bottom: 1px solid var(--s800); }
-.tabs button { display: flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+.tabs button { display: flex; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
   background: none; color: var(--s300); cursor: pointer; }
 .tabs button:hover { color: var(--s0); }
-.tabs button[aria-selected="true"], .tabs button[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); }
+.tabs button[aria-selected="true"], .tabs button[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
 /* Tab labels never wrap: a narrow content area scrolls the tab row sideways instead. */
 .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 /* Page title and tab rows stay under the app bar while the page scrolls; --head-h (title row height) and --pin-h
@@ -1700,9 +1700,10 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 @media (max-width: 600px) { .modlist .mod { flex-wrap: wrap; } .feat-tags { order: 5; width: 100%; justify-content: flex-start; padding-left: 3.125rem; } .feat-proto { margin-left: 0; } }
 /* Density: a little tighter everywhere so controls keep the room; tighter again on short windows. */
 .fp-head, .page-head { margin-bottom: 0.75rem; }
-.fp-head .badge-icon { width: 2.25rem; height: 2.25rem; font-size: 1.0625rem; }
+/* As tall as the title and its line under it: h1 1.3125rem × 1.3 + sub 0.875rem × 1.25 = 2.8rem. */
+.fp-head .badge-icon { width: 2.8rem; height: 2.8rem; font-size: 1.0625rem; }
 .fp-head h1, .page-head h1 { font-size: 1.3125rem; }
-.tabs:not(.ed-tabs) { margin: -0.25rem 0 0.75rem; }
+.tabs:not(.ed-tabs) { margin: 0 0 1rem; }
 .tabs:not(.ed-tabs) button { padding: 0.5rem 0.875rem; }
 .fp-body, .split, .scene-page { gap: 1rem; }
 .card-head { padding: 0.75rem 1rem; }

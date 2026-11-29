@@ -179,7 +179,7 @@
               <tr v-if="open === item.id" :id="`editor-${item.id}`" class="editor">
                 <td colspan="7">
                   <!-- Tabs only when there is more than one thing to edit. -->
-                  <nav v-if="tabsOf(item).length > 1" class="editor-tabs" :aria-label="t('scene.editItem', { item: item.source })">
+                  <nav v-if="tabsOf(item).length > 1" class="editor-tabs tab-row" :aria-label="t('scene.editItem', { item: item.source })">
                     <button
                       v-for="tab in tabsOf(item)"
                       :key="tab"
@@ -187,7 +187,7 @@
                       :aria-current="shownTab(item) === tab ? 'page' : undefined"
                       @click="editorTab = tab"
                     >
-                      {{ t(`scene.tabs.${tab}`) }}
+                      <span class="tab-label" :data-label="t(`scene.tabs.${tab}`)">{{ t(`scene.tabs.${tab}`) }}</span>
                     </button>
                   </nav>
                   <div v-if="shownTab(item) === 'layout'" class="editor-grid">
@@ -1276,26 +1276,13 @@ tr.moved > * {
   color: var(--p-text-muted-color);
 }
 
+/* The look of every underlined tab row (`.tab-row`, style.css), a little smaller inside the editor row. */
 .editor-tabs {
-  display: flex;
-  gap: 0.25rem;
   margin-bottom: 0.5rem;
-  border-bottom: 1px solid var(--p-surface-800);
 }
 
 .editor-tabs button {
   padding: 0.375rem 0.75rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--p-text-muted-color);
-  font: inherit;
-  cursor: pointer;
-}
-
-.editor-tabs button[aria-current='page'] {
-  border-bottom-color: var(--p-primary-color);
-  color: var(--p-primary-color);
 }
 
 .editor-grid {

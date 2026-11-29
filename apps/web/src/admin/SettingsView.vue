@@ -13,7 +13,7 @@
         <template v-for="s in SECTIONS" :key="s">
           <RouterLink :to="`/settings/${s}`" replace :aria-current="s === section ? 'page' : undefined">
             <i :class="SECTION_ICONS[s]" aria-hidden="true"></i>
-            <span>{{ t(`settings.menu.${s}`) }}</span>
+            <span class="tab-label" :data-label="t(`settings.menu.${s}`)">{{ t(`settings.menu.${s}`) }}</span>
           </RouterLink>
           <!-- Under 功能, while it is open: each group, to jump straight to it, with how many of its features are on. -->
           <template v-if="s === 'features' && section === 'features' && modules">
@@ -990,6 +990,13 @@ p + .form-panel {
   flex-shrink: 0;
 }
 
+/* With a line under the card title, as tall as the two (as the page header's icon, FullPage.vue):
+   h2 1rem × 1.35 + gap 0.125rem + sub 0.8125rem × 1.35 ≈ 2.57rem. */
+.card-head:has(.card-title .sub) .badge-icon {
+  width: 2.5625rem;
+  height: 2.5625rem;
+}
+
 .card-title {
   display: flex;
   flex-direction: column;
@@ -1000,6 +1007,11 @@ p + .form-panel {
 .card-head h2 {
   margin: 0;
   font-size: 1rem;
+  line-height: 1.35;
+}
+
+.card-title .sub {
+  line-height: 1.35;
 }
 
 .sub {

@@ -21,12 +21,14 @@
       </div>
     </header>
     <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs" :aria-label="t(`nav.categories.${category!.id}`)">
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :aria-label="t(`nav.categories.${category!.id}`)">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
         </span>
-        <RouterLink v-else :to="p.path" @click="navOpened.path = p.path">{{ t(p.tabLabel ?? p.label) }}</RouterLink>
+        <RouterLink v-else :to="p.path" @click="navOpened.path = p.path">
+          <span class="tab-label" :data-label="t(p.tabLabel ?? p.label)">{{ t(p.tabLabel ?? p.label) }}</span>
+        </RouterLink>
       </template>
     </nav>
     </div>
@@ -152,6 +154,12 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* Room between the title or tabs and the page. Padding, not margin: --page-top-h is this block's offsetHeight,
+   which counts padding only, so a pinned block still covers what scrolls under it. */
+.page-top {
+  padding-bottom: 1rem;
+}
+
 /* Short or narrow windows let it scroll away to keep room for the page. */
 @media (min-width: 601px) and (min-height: 560px) {
   .page-top {
@@ -174,6 +182,7 @@ onMounted(() => {
 .page-header h1 {
   margin: 0;
   font-size: 1.3125rem;
+  line-height: 1.3;
 }
 
 .page-header h1:focus {
@@ -200,35 +209,13 @@ onMounted(() => {
   gap: 0.5rem;
 }
 
-/* Positioned, so the sr-only text of a grey tab scrolls with the row instead of widening the page. */
+/* The tabs themselves look as every underlined tab row (`.tab-row`, style.css). Positioned, so the sr-only text of a
+   grey tab scrolls with the row instead of widening the page. */
 .page-tabs {
   position: relative;
-  display: flex;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
+  margin-top: 0.75rem;
   overflow-x: auto;
-  border-bottom: 1px solid var(--p-surface-800);
   scrollbar-width: none;
-}
-
-.page-tabs a,
-.page-tabs .off {
-  flex: none;
-  margin-bottom: -1px;
-  padding: 0.5rem 0.875rem;
-  border-bottom: 2px solid transparent;
-  color: var(--p-text-muted-color);
-  white-space: nowrap;
-  text-decoration: none;
-}
-
-.page-tabs a:hover {
-  color: var(--p-text-color);
-}
-
-.page-tabs a[aria-current='page'] {
-  border-bottom-color: var(--p-primary-color);
-  color: var(--p-primary-color);
 }
 
 /* Not built yet: grey and inert (same contrast note as the app bar). */
@@ -239,11 +226,18 @@ onMounted(() => {
 
 .badge {
   display: grid;
+  flex: none;
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 6px;
   font-size: 1.125rem;
+}
+
+/* With a status line, as tall as the title block: h1 1.3125rem × 1.3 + status 0.875rem × 1.25 = 2.8rem. */
+.title:has(.status) .badge {
+  width: 2.8rem;
+  height: 2.8rem;
 }
 
 .page-end {
@@ -257,6 +251,7 @@ onMounted(() => {
 .status {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+  line-height: 1.25;
 }
 
 /* As wide as the page, like the cards under them (main's paragraphs otherwise stop at 48rem). */
@@ -270,7 +265,8 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  margin: 0.75rem 0 0;
+  /* The title block above already leaves room; this one parts it from the page under it. */
+  margin: 0 0 0.75rem;
   padding: 0.625rem 0.875rem;
   border-radius: 6px;
   background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
@@ -287,7 +283,9 @@ onMounted(() => {
     font-size: 1.125rem;
   }
 
-  .badge {
+  /* The status line is gone here: the icon matches the title alone. */
+  .badge,
+  .title:has(.status) .badge {
     width: 2rem;
     height: 2rem;
     font-size: 1rem;

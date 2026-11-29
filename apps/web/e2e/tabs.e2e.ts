@@ -370,3 +370,42 @@ test('scrollbars are thin and in the theme colours, while the tab rows still hid
   expect((await look('.page-tabs'))[0]).toBe('none')
   expect((await look('.sub-tabs'))[0]).toBe('none')
 })
+
+test('the page icon is as tall as the title block, the page tabs have room, and the selected tab is bold without moving the row', async ({ page }) => {
+  await openAdmin(page)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/admin/reward-playback')
+  const tabs = page.locator('.page-tabs')
+  await expect(tabs).toBeVisible()
+  const m = await page.evaluate(() => {
+    const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect()
+    const [badge, heading, row] = [box('.page-header .badge'), box('.page-header .heading'), box('.page-tabs')]
+    const top = document.querySelector('main > .page-top')!
+    const next = [...top.parentElement!.children].slice([...top.parentElement!.children].indexOf(top) + 1).find((el) => (el as HTMLElement).offsetHeight > 0)!
+    const selected = document.querySelector<HTMLElement>('.page-tabs [aria-current]')!
+    const status = box('.page-header .status')
+    return {
+      iconEdges: Math.abs(badge.top - heading.top) <= 2 && Math.abs(badge.bottom - heading.bottom) <= 2,
+      square: Math.abs(badge.width - badge.height) <= 1,
+      statusToTabs: row.top - status.bottom,
+      tabsToContent: next.getBoundingClientRect().top - row.bottom,
+      line: getComputedStyle(selected).borderBottomWidth,
+      weight: getComputedStyle(selected).fontWeight,
+    }
+  })
+  expect(m.iconEdges).toBe(true)
+  expect(m.square).toBe(true)
+  expect(m.statusToTabs).toBeGreaterThanOrEqual(12)
+  expect(m.tabsToContent).toBeGreaterThanOrEqual(16)
+  expect(m.line).toBe('3px')
+  expect(m.weight).toBe('600')
+
+  // Picking another tab moves the bold text, but no tab grows or shrinks.
+  const widths = () => tabs.locator('a').evaluateAll((as) => as.map((a) => Math.round(a.getBoundingClientRect().width * 2) / 2))
+  const before = await widths()
+  const other = tabs.locator('a:not([aria-current])').first()
+  const name = (await other.textContent())!.trim()
+  await other.click()
+  await expect(tabs.locator('a[aria-current]')).toHaveText(name)
+  expect(await widths()).toEqual(before)
+})
