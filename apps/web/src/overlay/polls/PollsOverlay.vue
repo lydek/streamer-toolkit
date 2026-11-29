@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { shortClockText } from '../../admin/home'
+import { shortClockText } from '../../clock'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'

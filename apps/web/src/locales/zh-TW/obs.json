@@ -376,39 +376,6 @@
       "shoutouts": "Clip 會同時播兩份"
     }
   },
-  "overlay": {
-    "clip": {
-      "tooSmall": "OBS 來源至少要 400×372 才能播放 Clip"
-    },
-    "checkin": {
-      "total": "累計 {n} 次",
-      "full": "集滿了！"
-    },
-    "counter": {
-      "test": "測試"
-    },
-    "leaderboard": {
-      "bits": "小奇點",
-      "gifts": "送禮訂閱",
-      "chat": "聊天最活躍",
-      "checkins": "打卡"
-    },
-    "polls": {
-      "ended": "投票結束",
-      "locked": "停止下注，等待結果",
-      "won": "「{name}」贏了！",
-      "canceled": "預測取消，點數已退還"
-    },
-    "warnings": {
-      "chatOverlay": "聊天室沒有連上",
-      "mic": "麥克風靜音中",
-      "twitch": "Twitch 連線中斷"
-    },
-    "status": {
-      "connecting": "連線中……",
-      "closed": "已斷線，正在重新連線……"
-    }
-  },
   "avatar": {
     "apps": {
       "vtuberPlus": "VTuber Plus",

@@ -6,10 +6,10 @@ import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { devDataDeny, devDataDir, devServer, hostProxy } from './dev-server.ts'
 
 export default defineConfig(({ mode }) => ({
-  // Locale JSON is precompiled at build time; the runtime-only vue-i18n build never needs eval.
+  // Locale JSON is precompiled at build time; the runtime-only vue-i18n build never needs eval, nor its message compiler.
   // public/ holds only the release-time THIRD_PARTY_LICENSES.txt (scripts/third-party-licenses.mjs); the port page needs none.
   publicDir: mode === 'port' ? false : 'public',
-  plugins: [vue(), VueI18nPlugin({ include: resolve(import.meta.dirname, 'src/locales/**') }), devServer()],
+  plugins: [vue(), VueI18nPlugin({ include: resolve(import.meta.dirname, 'src/locales/**'), dropMessageCompiler: true }), devServer()],
   server: {
     port: 5173,
     strictPort: true,
