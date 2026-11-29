@@ -179,7 +179,8 @@
                   outlined
                   @click="toggleMic"
                 />
-                <small v-if="micState.reason" id="mic-reason" class="tile-reason">{{ micState.reason }}</small>
+                <!-- Read out for the disabled button; the tile's value already says it in short. -->
+                <span v-if="micState.reason" id="mic-reason" class="sr-only">{{ micState.reason }}</span>
               </template>
               <template v-else-if="tile.id === 'screen-tools' && live.breakCard" #actions>
                 <ToggleSwitch
@@ -455,11 +456,12 @@ const breakAgain = (card: Schemas['BreakPayload']) =>
 const mic = useMic()
 const micState = computed(() => {
   const obs = live.value.obsState
-  if (!obsReady(obs)) return { reason: t('scene.notConnected') }
+  // `short` goes in the tile's value; `reason`, the longer why, is read out for the disabled mute button.
+  if (!obsReady(obs)) return { short: t('scene.notConnected'), reason: t('scene.notConnected') }
   if (mic.value === undefined) return {}
-  if (!mic.value) return { reason: t('mixer.tile.noMic') }
+  if (!mic.value) return { short: t('mixer.tile.noMicShort'), reason: t('mixer.tile.noMic') }
   const input = obs.inputs.find((i) => i.name === mic.value)
-  return input ? { input } : { reason: t('mixer.micMissing', { input: mic.value }) }
+  return input ? { input } : { short: t('mixer.tile.micMissingShort'), reason: t('mixer.micMissing', { input: mic.value }) }
 })
 const micBusy = ref(false)
 async function toggleMic() {
@@ -471,8 +473,9 @@ async function toggleMic() {
 }
 const mixLive = computed(() => (obsReady(live.value.obsState) ? mixSections(live.value.obsState, live.value.obsState.scene).on : []))
 function mixerLine(): Line {
-  const { input, reason } = micState.value
-  if (!input) return reason ? { state: 'ready', text: reason } : { state: 'loading' }
+  const { input, short, reason } = micState.value
+  // A tile with buttons shows no line (HomeTile), so the state goes in the value, as the prototype has it.
+  if (!input) return short ? { state: 'ready', num: short, text: reason } : { state: 'loading' }
   return {
     state: 'ready',
     num: t(input.muted ? 'mixer.tile.muted' : 'mixer.tile.on'),
@@ -751,12 +754,6 @@ onBeforeUnmount(() => {
   text-align: start;
   text-decoration: underline;
   cursor: pointer;
-}
-
-.tile-reason {
-  flex-basis: 100%;
-  font-size: 0.8125rem;
-  color: var(--p-text-muted-color);
 }
 
 .tag {
