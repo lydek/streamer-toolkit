@@ -332,6 +332,34 @@ async fn obs_connecting_applies_the_scene_on_air_and_the_same_scene_does_nothing
 }
 
 #[tokio::test(start_paused = true)]
+async fn scene_rule_options_are_saved_only_when_they_change() {
+    let rig = Rig::new("scene-save", &[Some(10_000)], true);
+    let chat = rig.playlist.clone();
+    set_rules(
+        &rig,
+        &[
+            ("Chat", &["Chat"], &chat, true, true),
+            ("Talk", &["Talk"], &chat, true, true),
+        ],
+    );
+    scene(&rig, Some("Chat"));
+    let saved = settings::load(&rig.dir);
+    assert_eq!((saved.bgm.volume, saved.bgm.shuffle), (70, false), "saved");
+
+    // Written compact: a save would write it pretty-printed again.
+    let path = settings::path(&rig.dir);
+    let compact = serde_json::to_string(&saved).unwrap();
+    std::fs::write(&path, &compact).unwrap();
+    scene(&rig, Some("Talk"));
+    assert_eq!(rig.last().state, PlayState::Playing);
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        compact,
+        "the same options are not saved again"
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_track_in_both_playlists_plays_on_uninterrupted() {
     let rig = Rig::new(
         "scene-keep",
