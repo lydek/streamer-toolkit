@@ -3,7 +3,14 @@
        can change all of it later. -->
   <main class="setup-page">
     <div class="setup">
-      <h1 class="title">{{ t('setup.title') }}</h1>
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><i class="pi pi-video"></i></span>
+        <div>
+          <span class="brand-name">{{ t('app.name') }}</span>
+          <h1 class="title">{{ t('setup.title') }}</h1>
+        </div>
+      </div>
+      <!-- A bar a step, lit up to the current one; the names go under the bars. -->
       <ol class="steps" :aria-label="t('setup.steps')">
         <li v-for="(s, i) in STEPS" :key="s" :aria-current="i === step ? 'step' : undefined" :class="{ done: i < step }">
           {{ t(`setup.step.${s}`) }}
@@ -252,32 +259,66 @@ onBeforeUnmount(() => window.clearInterval(timer))
   width: min(40rem, 100%);
 }
 
-.title {
-  margin: 0;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The app bar's logo. */
+.logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 6px;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
   font-size: 1.25rem;
 }
 
+.brand-name {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.title {
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* Five equal bars in one row at any width; a long name wraps inside its own bar's width. */
 .steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: step;
   color: var(--p-text-muted-color);
-}
-
-.steps li {
-  counter-increment: step;
+  font-size: 0.8125rem;
 }
 
 .steps li::before {
-  content: counter(step) '. ';
+  content: '';
+  display: block;
+  height: 0.25rem;
+  margin-bottom: 0.375rem;
+  border-radius: 2px;
+  background: var(--p-surface-700);
+}
+
+.steps li.done::before,
+.steps li[aria-current='step']::before {
+  background: var(--p-primary-color);
 }
 
 .steps li[aria-current='step'] {
-  color: var(--p-primary-color);
+  color: var(--p-text-color);
   font-weight: 600;
 }
 
@@ -303,16 +344,26 @@ onBeforeUnmount(() => window.clearInterval(timer))
   padding-left: 1.25rem;
 }
 
+/* A code box: what to copy, and its copy button at the right inside the box. */
 .copy {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
-  margin: 0;
+  margin: 0.375rem 0 0;
+  padding: 0.125rem 0.25rem 0.125rem 0.75rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 6px;
+  background: var(--p-surface-950);
 }
 
 .copy code {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.copy .p-button {
+  flex: none;
 }
 
 .copy .name {
