@@ -1,0 +1,285 @@
+//! Writing a backup file: the database snapshot, the settings and the media, with the manifest.
+
+use std::{
+    fs,
+    io::{self, Read, Seek, Write},
+    path::{Path, PathBuf},
+};
+
+use sha2::{Digest, Sha256};
+use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
+
+use super::{
+    BOTH, BackupError, Content, FOLDERS, FORMAT, FileEntry, Limits, MANIFEST, MAX_ARCHIVE_BYTES,
+    MAX_ENTRIES, MAX_MANIFEST_BYTES, Manifest, Records, SETTINGS, export_failed, room,
+    validate::allowed_path,
+};
+use crate::db::{self, SqlitePool};
+use toolkit_core::time::{self, Timestamp};
+
+/// The backup file of the kinds in `contents`, in `cache/` until it is dropped or persisted. The snapshot goes to
+/// `cache/` too and is removed afterwards.
+pub(super) async fn export_file(
+    pool: &SqlitePool,
+    data_dir: &Path,
+    app_version: &str,
+    contents: &[Content],
+    limits: Limits,
+) -> Result<tempfile::NamedTempFile, BackupError> {
+    let cache = data_dir.join("cache");
+    std::fs::create_dir_all(&cache).map_err(export_failed)?;
+    let snapshot = cache.join(format!("backup-{}.db", uuid::Uuid::now_v7()));
+    let result = export_snapshot(pool, data_dir, app_version, contents, &snapshot, limits).await;
+    let _ = std::fs::remove_file(&snapshot);
+    result
+}
+
+async fn export_snapshot(
+    pool: &SqlitePool,
+    data_dir: &Path,
+    app_version: &str,
+    contents: &[Content],
+    snapshot: &Path,
+    limits: Limits,
+) -> Result<tempfile::NamedTempFile, BackupError> {
+    let with_data = contents.contains(&Content::Data);
+    let (schema_version, records) = if with_data {
+        db::snapshot(pool, snapshot).await.map_err(export_failed)?;
+        describe(snapshot).await.map_err(export_failed)?
+    } else {
+        (
+            0,
+            Records {
+                redemptions: 0,
+                checkins: 0,
+            },
+        )
+    };
+    let manifest = Manifest {
+        format: FORMAT.into(),
+        format_version: if contents.len() == BOTH.len() { 1 } else { 2 },
+        contents: contents.to_vec(),
+        app_version: app_version.into(),
+        schema_version,
+        created_at: time::secs(Timestamp::now()),
+        records,
+        files: Vec::new(),
+    };
+    let data_dir = data_dir.to_owned();
+    let snapshot = with_data.then(|| snapshot.to_owned());
+    tokio::task::spawn_blocking(move || {
+        write_archive(&data_dir, snapshot.as_deref(), manifest, limits)
+    })
+    .await
+    .map_err(export_failed)?
+}
+
+/// The snapshot's schema version and record counts, read through the modules' public counts.
+async fn describe(snapshot: &Path) -> Result<(i64, Records), sqlx::Error> {
+    let pool = db::open_file(snapshot).await?;
+    let result = async {
+        let version = db::schema_version(&pool).await?;
+        // An empty database has no module tables yet.
+        let records = if version == 0 {
+            Records {
+                redemptions: 0,
+                checkins: 0,
+            }
+        } else {
+            Records {
+                redemptions: redemption::record_count(&pool).await?,
+                checkins: checkin::record_count(&pool).await?,
+            }
+        };
+        Ok((version, records))
+    }
+    .await;
+    pool.close().await;
+    result
+}
+
+/// Writes the archive: the data when `snapshot` is given, the media when the manifest lists it.
+fn write_archive(
+    data_dir: &Path,
+    snapshot: Option<&Path>,
+    mut manifest: Manifest,
+    limits: Limits,
+) -> Result<tempfile::NamedTempFile, BackupError> {
+    let mut files = Vec::new();
+    if let Some(snapshot) = snapshot {
+        let settings = data_dir.join(SETTINGS);
+        if settings.is_file() {
+            files.push((SETTINGS.to_owned(), settings));
+        }
+        files.push((db::DB_FILE.to_owned(), snapshot.to_owned()));
+    }
+    if manifest.contents.contains(&Content::Media) {
+        for folder in FOLDERS {
+            collect(&data_dir.join(folder), folder, &mut files)?;
+        }
+    }
+    if files.len() >= limits.files {
+        return Err(BackupError::TooLarge);
+    }
+    let mut total = 0u64;
+    for (_, path) in &files {
+        total = total.saturating_add(fs::metadata(path).map_err(export_failed)?.len());
+    }
+    if total > limits.bytes {
+        return Err(BackupError::TooLarge);
+    }
+    let cache = data_dir.join("cache");
+    // The backup file is at most about as large as what it holds.
+    room(total, (limits.free_space)(&cache))?;
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    let mut file = tempfile::NamedTempFile::new_in(&cache).map_err(export_failed)?;
+    let mut output = LimitedWriter {
+        file: file.as_file_mut(),
+        remaining: MAX_ARCHIVE_BYTES,
+        exceeded: false,
+    };
+    let result = (|| {
+        let mut zip = ZipWriter::new_stream(&mut output);
+        let mut chunk = [0; 32768];
+        let mut expanded = 0;
+        for (name, path) in files {
+            let mut source = fs::File::open(path).map_err(export_failed)?;
+            let len = source.metadata().map_err(export_failed)?.len();
+            if len > limits.bytes - expanded {
+                return Err(BackupError::TooLarge);
+            }
+            // Zip64 for a file of 4 GiB or more; one that grows past that while it is read fails the export.
+            zip.start_file(
+                name.as_str(),
+                options.large_file(len >= u64::from(u32::MAX)),
+            )
+            .map_err(export_failed)?;
+            let mut size = 0;
+            let mut hash = Sha256::new();
+            loop {
+                let n = source.read(&mut chunk).map_err(export_failed)?;
+                if n == 0 {
+                    break;
+                }
+                expanded += n as u64;
+                if expanded > limits.bytes {
+                    return Err(BackupError::TooLarge);
+                }
+                size += n as u64;
+                hash.update(&chunk[..n]);
+                zip.write_all(&chunk[..n]).map_err(export_failed)?;
+            }
+            manifest.files.push(FileEntry {
+                path: name,
+                size,
+                sha256: hex(&hash.finalize()),
+            });
+        }
+        zip.start_file(MANIFEST, options).map_err(export_failed)?;
+        let text = serde_json::to_vec_pretty(&manifest).map_err(export_failed)?;
+        if text.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err(BackupError::TooLarge);
+        }
+        zip.write_all(&text).map_err(export_failed)?;
+        zip.finish().map_err(export_failed)?;
+        Ok(())
+    })();
+    if output.exceeded {
+        return Err(BackupError::TooLarge);
+    }
+    result?;
+    file.rewind().map_err(export_failed)?;
+    Ok(file)
+}
+
+pub(super) struct LimitedWriter<'a> {
+    pub(super) file: &'a mut fs::File,
+    pub(super) remaining: u64,
+    pub(super) exceeded: bool,
+}
+
+impl Write for LimitedWriter<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() as u64 > self.remaining {
+            self.exceeded = true;
+            return Err(io::Error::other("backup size limit reached"));
+        }
+        let written = self.file.write(bytes)?;
+        self.remaining -= written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+#[cfg(test)]
+pub(super) async fn export(
+    pool: &SqlitePool,
+    data_dir: &Path,
+    app_version: &str,
+) -> Result<Vec<u8>, BackupError> {
+    export_of(pool, data_dir, app_version, &BOTH).await
+}
+
+#[cfg(test)]
+pub(super) async fn export_of(
+    pool: &SqlitePool,
+    data_dir: &Path,
+    app_version: &str,
+    contents: &[Content],
+) -> Result<Vec<u8>, BackupError> {
+    let mut bytes = Vec::new();
+    export_file(pool, data_dir, app_version, contents, Limits::REAL)
+        .await?
+        .read_to_end(&mut bytes)
+        .map_err(export_failed)?;
+    Ok(bytes)
+}
+
+/// Every regular file under `dir`, named `<prefix>/<relative path>`. Symbolic links and junctions are skipped: they
+/// may point outside the data folder.
+pub(super) fn collect(
+    dir: &Path,
+    prefix: &str,
+    out: &mut Vec<(String, PathBuf)>,
+) -> Result<(), BackupError> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(export_failed(e)),
+    };
+    for entry in entries {
+        let entry = entry.map_err(export_failed)?;
+        // Does not follow links.
+        let kind = entry.file_type().map_err(export_failed)?;
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|n| export_failed(format!("file name is not Unicode: {n:?}")))?;
+        let path = format!("{prefix}/{name}");
+        if kind.is_dir() {
+            collect(&entry.path(), &path, out)?;
+        } else if kind.is_file() {
+            // A name a restore would refuse would make a backup that never restores.
+            if !allowed_path(&path) {
+                return Err(export_failed(format!("unsupported file name: {path}")));
+            }
+            if out.len() >= MAX_ENTRIES - 1 {
+                return Err(BackupError::TooLarge);
+            }
+            out.push((path, entry.path()));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub(super) fn sha256(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+pub(super) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
