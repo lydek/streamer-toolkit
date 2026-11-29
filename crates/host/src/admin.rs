@@ -372,6 +372,14 @@ impl AdminState {
     }
 }
 
+/// The remote console's part (docs/design/pairing.md §7): sending a chat message as the streamer, counted like the
+/// admin window's. The console listener adds its own checks.
+pub(crate) fn console_routes(state: Arc<AdminState>) -> Router {
+    Router::new()
+        .route("/api/console/chat/send", post(chat_send))
+        .with_state(state)
+}
+
 pub(crate) fn routes(state: Arc<AdminState>) -> Router {
     Router::new()
         .route("/api/admin/twitch", get(twitch_overview))

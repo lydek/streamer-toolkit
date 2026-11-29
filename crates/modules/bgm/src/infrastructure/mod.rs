@@ -431,6 +431,42 @@ pub fn routes(service: Arc<BgmService>, player: Arc<BgmPlayer>, bus: Arc<EventBu
         )
 }
 
+/// The remote console's part (docs/design/pairing.md §7): play, pause and next only. The console listener adds its own
+/// checks.
+pub fn console_routes(player: Arc<BgmPlayer>) -> Router {
+    Router::new()
+        .route("/api/console/music/player", post(console_player))
+        .with_state(player)
+}
+
+/// What the console may do with the player: no playlist choice, seeking or stopping.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum ConsoleControl {
+    /// Resumes, or starts the last chosen playlist.
+    Play,
+    Pause,
+    Next,
+}
+
+async fn console_player(
+    State(player): State<Arc<BgmPlayer>>,
+    body: Result<Json<ConsoleControl>, JsonRejection>,
+) -> Response {
+    let Ok(Json(control)) = body else {
+        return error(StatusCode::BAD_REQUEST, "music.invalid");
+    };
+    let command = match control {
+        ConsoleControl::Play => Command::Play { playlist: None },
+        ConsoleControl::Pause => Command::Pause,
+        ConsoleControl::Next => Command::Next,
+    };
+    match player.command(command) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => bgm_error(e),
+    }
+}
+
 /// The read-only music file route for the music overlay and the admin UI's preview; it needs no token.
 pub fn file_routes(service: Arc<BgmService>) -> Router {
     Router::new()

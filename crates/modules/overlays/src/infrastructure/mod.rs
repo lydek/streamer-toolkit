@@ -242,6 +242,15 @@ pub struct ShowBreakBody {
     pub until: Option<String>,
 }
 
+/// The remote console's part (docs/design/pairing.md §7): showing and hiding the break card. The console listener adds
+/// its own checks.
+pub fn console_routes(service: Arc<Overlays>) -> Router {
+    Router::new()
+        .route("/api/console/screen-tools/break/show", post(show_break))
+        .route("/api/console/screen-tools/break/hide", post(hide_break))
+        .with_state(service)
+}
+
 pub fn routes(service: Arc<Overlays>) -> Router {
     Router::new()
         .route(

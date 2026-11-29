@@ -22,6 +22,7 @@ use axum::{
     routing::{delete, get, post},
 };
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use tokio::{
     net::TcpListener,
     sync::{Mutex, watch},
@@ -35,6 +36,8 @@ use devices::PairError;
 #[cfg(test)]
 pub(crate) use devices::hash as devices_hash;
 pub(crate) use devices::{ConsoleDevicesEvent, Device, Devices, DevicesPayload, PairingCode};
+#[cfg(test)]
+pub(crate) use {reduced as console_reduced, sent as console_event};
 
 /// The console port of a release build; dev builds use the next one (decided by apps/desktop).
 pub const DEFAULT_PORT: u16 = 47820;
@@ -87,6 +90,9 @@ pub(crate) struct Console {
     default_port: u16,
     extra_origins: Vec<String>,
     devices: Arc<Devices>,
+    bus: Arc<EventBus>,
+    /// The allowed actions (`/api/console/*`), each module's handlers with their state; see [`router`].
+    actions: Router,
     running: Mutex<Option<Running>>,
     status: watch::Sender<ConsoleStatus>,
     /// Bumped whenever the listener stops: requests still on an old connection and open sockets of an earlier
@@ -101,9 +107,12 @@ impl Console {
         default_port: u16,
         extra_origins: Vec<String>,
         bus: Arc<EventBus>,
+        actions: Router,
     ) -> Arc<Self> {
         Arc::new(Self {
-            devices: Devices::load(&data_dir, bus),
+            devices: Devices::load(&data_dir, bus.clone()),
+            bus,
+            actions,
             data_dir,
             main_port,
             default_port,
@@ -181,7 +190,7 @@ impl Console {
         let bound = listener.local_addr().map_or(port, |a| a.port());
         // Devices paired on another port (a restored or edited settings.json) are revoked before anything is served.
         self.devices.listen_on(bound);
-        let app = router(self.state(bound));
+        let app = router(self.state(bound), self.actions.clone());
         let task = tokio::spawn(async move {
             if let Err(e) = axum::serve(listener, app).await {
                 tracing::warn!(error = %e, "console listener ended");
@@ -211,6 +220,7 @@ impl Console {
             // Per port, so a release and a dev build on one computer never overwrite each other's cookie.
             cookie: format!("st_console_{port}").into(),
             devices: self.devices.clone(),
+            bus: self.bus.clone(),
             generation: *self.generation.borrow(),
             stopped: self.generation.subscribe(),
         }
@@ -223,6 +233,7 @@ struct ConsoleState {
     origins: Arc<Vec<String>>,
     cookie: Arc<str>,
     devices: Arc<Devices>,
+    bus: Arc<EventBus>,
     /// The listener this router serves; once `stopped` moves past it, nothing is served any more.
     generation: u64,
     stopped: watch::Receiver<u64>,
@@ -403,9 +414,9 @@ pub(crate) async fn revoke_all(State(console): State<Arc<Console>>) -> Response 
     }
 }
 
-/// The allowlist: these routes and nothing else (every other path is 404, every other method 405). A `GET` here never
-/// changes anything.
-fn router(state: ConsoleState) -> Router {
+/// The allowlist: these routes and the `actions` (docs/design/pairing.md §7), nothing else (every other path is 404,
+/// every other method 405). A `GET` here never changes anything.
+fn router(state: ConsoleState, actions: Router) -> Router {
     Router::new()
         .route("/", get(page))
         .route("/console.js", get(script))
@@ -415,8 +426,9 @@ fn router(state: ConsoleState) -> Router {
         )
         .route("/api/console/session", get(session))
         .route("/ws/console", get(socket))
-        .fallback(|| async { StatusCode::NOT_FOUND })
         .with_state(state.clone())
+        .merge(actions)
+        .fallback(|| async { StatusCode::NOT_FOUND })
         .layer(middleware::from_fn_with_state(state, checks))
         .layer(middleware::from_fn(headers))
 }
@@ -556,7 +568,54 @@ pub(crate) fn watch_device(devices: &Devices, id: &str) -> Option<watch::Receive
     devices.name_of(id).map(|_| revoked)
 }
 
-/// The console's event stream. Reached only with a session; ends when the listener stops or the device is revoked.
+/// What `/ws/console` sends (default deny): what the console page shows and nothing else.
+const EVENTS: &[&str] = &[
+    "stream.status",
+    "twitch.status",
+    "obs.status",
+    "obs.state",
+    "presentation.queue",
+    "chat.message",
+    "chat.removed",
+    "counter.values",
+    "counter.marathon",
+    "bgm.player",
+    "screen.break",
+];
+
+pub(crate) fn sent(event_type: &str) -> bool {
+    EVENTS.contains(&event_type)
+}
+
+/// `twitch.status` only says whether Twitch is connected: no Client ID, scopes or who is signed in.
+pub(crate) fn reduced(mut event: Value) -> Value {
+    if event["type"] == "twitch.status" {
+        let p = &event["payload"];
+        event["payload"] = json!({
+            "status": { "state": p["status"]["state"] },
+            "eventsub_connected": p["eventsub_connected"],
+            "irc_connected": p["irc_connected"],
+        });
+    }
+    event
+}
+
+/// The snapshot with only the sent types, `twitch.status` reduced.
+fn console_snapshot(text: &str) -> String {
+    let mut snapshot: Value = serde_json::from_str(text).expect("the bus sends JSON");
+    if let Some(payload) = snapshot["payload"].as_object_mut() {
+        payload.retain(|event_type, _| sent(event_type));
+        if let Some(Value::Array(events)) = payload.get_mut("twitch.status") {
+            for e in events.iter_mut() {
+                *e = reduced(e.take());
+            }
+        }
+    }
+    snapshot.to_string()
+}
+
+/// The console's event stream: a snapshot, then live events, both only of the sent types. Reached only with a
+/// session; ends when the listener stops or the device is revoked. What the page sends is ignored.
 async fn socket(
     State(s): State<ConsoleState>,
     Extension(Paired(id)): Extension<Paired>,
@@ -568,11 +627,34 @@ async fn socket(
             let _ = socket.send(Message::Close(None)).await;
             return;
         };
+        let (snapshot, mut events) = s.bus.subscribe_for(sent);
+        if socket
+            .send(Message::Text(console_snapshot(&snapshot).into()))
+            .await
+            .is_err()
+        {
+            return;
+        }
         loop {
             tokio::select! {
                 _ = stopped.changed() => break,
                 _ = revoked.changed() => if s.devices.name_of(&id).is_none() {
                     break;
+                },
+                event = events.recv() => match event {
+                    Ok(event) if !sent(event.event_type) => {}
+                    Ok(event) => {
+                        let text = if event.event_type == "twitch.status" {
+                            reduced(serde_json::from_str(&event.text).expect("the bus sends JSON")).to_string()
+                        } else {
+                            event.text.to_string()
+                        };
+                        if socket.send(Message::Text(text.into())).await.is_err() {
+                            return;
+                        }
+                    }
+                    // Lagged: close, so the page reconnects and starts again from a fresh snapshot.
+                    Err(_) => break,
                 },
                 incoming = socket.recv() => match incoming {
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,

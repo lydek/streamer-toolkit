@@ -7,4 +7,4 @@ mod infrastructure;
 
 pub use application::{BgmError, BgmService, player::BgmPlayer};
 pub use domain::MAX_BYTES;
-pub use infrastructure::{BgmPlayerEvent, file_routes, openapi, routes, start};
+pub use infrastructure::{BgmPlayerEvent, console_routes, file_routes, openapi, routes, start};
