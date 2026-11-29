@@ -23,7 +23,7 @@
     },
     "warnings": {
       "heading": "警語覆蓋層",
-      "summary": "出問題時在直播畫面上提醒你（觀眾也看得到，用小字）",
+      "status": "{n} 種提醒開著",
       "chatOverlay": "聊天室 Overlay 沒連上",
       "mic": "麥克風靜音超過",
       "seconds": "秒數",
@@ -36,7 +36,7 @@
     },
     "appearance": {
       "heading": "Overlay 外觀",
-      "summary": "所有內建 Overlay 共用，跟控制台的主題分開選",
+      "status": "主題：{theme}",
       "theme": "主題",
       "sampleTag": "正在演唱",
       "sampleTitle": "歌曲名稱",
@@ -50,7 +50,6 @@
     },
     "media": {
       "heading": "兌換時播影片或 GIF",
-      "summary": "兌換時播哪一個，在「互動 › 兌換時播放」設定",
       "file": "匯入",
       "fileHint": "GIF、WebM 或 MP4，每個最多 50 MB",
       "empty": "還沒有影片或 GIF。",

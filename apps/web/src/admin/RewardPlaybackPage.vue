@@ -1,7 +1,7 @@
 <template>
   <!-- 兌換時播放: one table for what each reward plays on a redemption (sound + video/GIF); the files themselves are
        on the sound and media pages. -->
-  <FullPage :status="t('rewardPlayback.summary')">
+  <FullPage>
     <div class="sources">
       <span v-if="showSounds">{{ t('rewardPlayback.soundOverlay') }}<ObsStatusLink overlay="/overlay/sound/" /></span>
       <span v-if="showMedia">{{ t('rewardPlayback.mediaOverlay') }}<ObsStatusLink overlay="/overlay/alerts/" /></span>

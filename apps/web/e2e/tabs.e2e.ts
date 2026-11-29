@@ -374,7 +374,9 @@ test('scrollbars are thin and in the theme colours, while the tab rows still hid
 test('the page icon is as tall as the title block, the page tabs have room, and the selected tab is bold without moving the row', async ({ page }) => {
   await openAdmin(page)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/admin/reward-playback')
+  // 頻道點數 always has a status line (its rewards) and page tabs.
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  await page.goto('/admin/rewards')
   const tabs = page.locator('.page-tabs')
   await expect(tabs).toBeVisible()
   const m = await page.evaluate(() => {

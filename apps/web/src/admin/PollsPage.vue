@@ -1,7 +1,7 @@
 <template>
   <!-- 投票與預測: Twitch's own polls and predictions, started and ended here; the live state arrives as
        `twitch.contest`. -->
-  <FullPage :status="t('polls.summary')" overlay="polls">
+  <FullPage :status="liveLine" overlay="polls">
     <div class="polls">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <div class="current">
@@ -179,6 +179,14 @@ const contest = ref<Schemas['ContestPayload']>({ poll: null, prediction: null })
 const poll = computed(() => contest.value.poll)
 const prediction = computed(() => contest.value.prediction)
 const predictionOn = computed(() => prediction.value?.status === 'active' || prediction.value?.status === 'locked')
+// The header: what is running now, or nothing.
+const liveLine = computed(() =>
+  poll.value?.status === 'active'
+    ? t('polls.statusPoll', { title: poll.value.title })
+    : predictionOn.value
+      ? t('polls.statusPrediction', { title: prediction.value!.title })
+      : undefined,
+)
 const kind = ref<Kind>('poll')
 const maxChoices = computed(() => (kind.value === 'poll' ? MAX_CHOICES : MAX_OUTCOMES))
 const templates = ref<Template[]>([])

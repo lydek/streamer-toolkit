@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
-  <FullPage :status="t('bot.summary')">
+  <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>

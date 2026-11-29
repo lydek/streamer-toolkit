@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天機器人 › 自動感謝與歡迎: one message per event, each switched on its own; saved as it changes. -->
-  <FullPage :status="t('bot.summary')">
+  <FullPage>
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
     <FormPanel v-if="g" class="greetings">
       <FormRow

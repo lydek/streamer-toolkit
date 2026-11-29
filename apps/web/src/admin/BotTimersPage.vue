@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天機器人 › 定時訊息: messages posted on a timer while live, skipped when chat was too quiet. -->
-  <FullPage :status="t('bot.summary')">
+  <FullPage :status="timersOn ? t('bot.timersOn', { n: timersOn }) : undefined">
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-timers">
@@ -89,7 +89,7 @@ import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -109,6 +109,7 @@ const REFRESH_MS = 30_000
 const { t } = useI18n()
 const toast = useToast()
 const timers = ref<Timer[]>([])
+const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
 const loadFailed = ref('')
 const busy = ref(false)
 const failed = ref('')

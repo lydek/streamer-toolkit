@@ -115,7 +115,8 @@
     "copyFailed": "無法複製到剪貼簿。"
   },
   "bot": {
-    "summary": "用你的帳號在聊天室發言",
+    "commandsCount": "{n} 個指令",
+    "timersOn": "{n} 個定時訊息啟用中",
     "tile": "聊天指令、定時訊息、自動感謝",
     "seconds": "{n} 秒",
     "minutes": "{n} 分鐘",

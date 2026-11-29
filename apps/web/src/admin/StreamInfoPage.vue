@@ -1,6 +1,6 @@
 <template>
   <!-- 直播資訊: the title, category, tags and language viewers see on Twitch, read from it and written back. -->
-  <FullPage :status="t('streamInfo.summary')">
+  <FullPage :status="categoryName ? t('streamInfo.status', { category: categoryName }) : undefined">
     <div class="stream-info">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <FormPanel :heading="t('streamInfo.now')">
@@ -91,6 +91,7 @@ const title = ref('')
 // While typing, the box holds the text; only a category picked from the list is saved.
 const category = ref<Schemas['Category'] | string | null>(null)
 const categories = ref<Schemas['Category'][]>([])
+const categoryName = computed(() => (typeof category.value === 'string' ? category.value : category.value?.name) || undefined)
 const tags = ref<string[]>([])
 const newTag = ref('')
 const language = ref('zh')

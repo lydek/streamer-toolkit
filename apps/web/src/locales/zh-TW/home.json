@@ -177,7 +177,7 @@
     }
   },
   "leaderboard": {
-    "summary": "每個榜可以分別放到直播畫面",
+    "status": "本場 {n} 位上榜",
     "inObs": "在 OBS：{periods}",
     "copyFor": "複製「{board}」的 OBS 網址",
     "period": "期間",
@@ -267,7 +267,7 @@
     "checkinSent": "已送出模擬打卡。"
   },
   "streamInfo": {
-    "summary": "觀眾在 Twitch 看到的標題、分類與標籤",
+    "status": "分類：{category}",
     "now": "現在",
     "title": "標題",
     "category": "分類",

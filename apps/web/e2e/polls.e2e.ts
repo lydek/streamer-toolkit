@@ -69,3 +69,15 @@ test('the scope notice is as wide as the page, and on a phone the icon stays bes
     return b!.y < h!.y + h!.height && h!.y < b!.y + b!.height && b!.x + b!.width <= h!.x
   }).toBe(true)
 })
+
+test('the header says what is running now, and a page with nothing live shows no status line', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/polls', (r) => r.fulfill({ json: { poll: { id: 'p1', title: '下一首唱什麼？', status: 'active', choices: [], endsAt: null }, prediction: null } }))
+  await page.route('**/api/admin/polls/templates', (r) => r.fulfill({ json: [] }))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/admin/polls')
+  await expect(page.locator('.page-header .status')).toHaveText(zh.polls.statusPoll.replace('{title}', '下一首唱什麼？'))
+  await page.goto('/admin/image-sizes')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('.page-header .status')).toHaveCount(0)
+})

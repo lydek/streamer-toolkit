@@ -1,6 +1,6 @@
 <template>
   <!-- How every built-in overlay looks (theme, text size), chosen apart from the admin UI's look. -->
-  <FullPage :status="t('screenTools.appearance.summary')">
+  <FullPage :status="live.appearance ? t('screenTools.appearance.status', { theme: t(`screenTools.appearance.themes.${live.appearance.theme}`) }) : undefined">
     <section aria-labelledby="appearance-heading">
       <h2 id="appearance-heading" class="sr-only">{{ t('screenTools.appearance.heading') }}</h2>
       <AppearanceSettings :appearance="live.appearance" />
