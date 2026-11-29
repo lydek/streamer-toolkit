@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { client } from './api'
-import { FOLLOW_PREVIEW, meterFill, mixScene, mixSections, useMeters } from './mixer'
+import { FOLLOW_LIVE, FOLLOW_PREVIEW, meterFill, mixScene, mixSections, useMeters } from './mixer'
 
 const input = (name: string, scenes: string[] = [], global = false) => ({ name, muted: false, scenes, global })
 const state = {
@@ -18,7 +18,7 @@ const state = {
 
 describe('the mixer', () => {
   it('follows the live scene, the preview in studio mode, or a picked scene while it exists', () => {
-    expect(mixScene(state, '')).toBe('Game')
+    expect(mixScene(state, FOLLOW_LIVE)).toBe('Game')
     expect(mixScene(state, FOLLOW_PREVIEW)).toBe('Chat')
     expect(mixScene({ ...state, studioMode: false, preview: null }, FOLLOW_PREVIEW)).toBe('Game')
     expect(mixScene(state, 'Chat')).toBe('Chat')
