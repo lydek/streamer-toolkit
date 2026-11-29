@@ -4350,6 +4350,11 @@ export interface components {
             bits?: number | null;
             /** Format: int32 */
             count?: number | null;
+            /**
+             * @description The alert's ID, as `alert.received` carries it, so a list that heard it live can tell the two apart; absent
+             *     for a redemption.
+             */
+            id?: string | null;
             kind: components["schemas"]["LogEventKind"];
             message?: string | null;
             /** Format: int32 */

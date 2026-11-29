@@ -13535,6 +13535,13 @@
             "format": "int32",
             "minimum": 0
           },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The alert's ID, as `alert.received` carries it, so a list that heard it live can tell the two apart; absent\nfor a redemption."
+          },
           "kind": {
             "$ref": "#/components/schemas/LogEventKind"
           },
