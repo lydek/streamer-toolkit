@@ -34,7 +34,9 @@ export function merge(messages: LoggedChat[], events: LogEvent[]): Entry[] {
     ...messages.map((m): Entry => ({ kind: 'message', at: m.occurredAt, message: m })),
     ...events.map((e): Entry => ({ kind: 'event', at: e.at, event: e })),
   ]
-  return entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  // Each time parsed once, not in every comparison: a past period holds up to 9000 lines.
+  const times = new Map(entries.map((e) => [e, Date.parse(e.at)]))
+  return entries.sort((a, b) => times.get(a)! - times.get(b)!)
 }
 
 const ALERTS = new Set<LogEvent['kind']>(['follow', 'subscribe', 'resubscribe', 'gift', 'raid'])
@@ -102,6 +104,21 @@ export function filterEntries(
   })
 }
 
+/**
+ * A key per entry that stays with it as lines come and go: a message's ID, or an event's kind, time and name (events
+ * have no ID), counted when several are the same.
+ */
+export function entryKeys(entries: Entry[]): string[] {
+  const seen = new Map<string, number>()
+  return entries.map((e) => {
+    if (e.kind === 'message') return e.message.id
+    const key = `event|${e.event.kind}|${e.at}|${e.event.userName ?? ''}`
+    const n = seen.get(key) ?? 0
+    seen.set(key, n + 1)
+    return n ? `${key}|${n}` : key
+  })
+}
+
 const two = (n: number) => String(n).padStart(2, '0')
 /** `11/16` in local time. */
 export const dayText = (at: string) => {
@@ -127,21 +144,21 @@ export const fromAlert = (msg: Schemas['AlertReceivedEvent']): LogEvent => ({
 })
 
 type Period = Schemas['ChatPeriod']
-type LogBody = Schemas['ChatLogBody']
 type Snapshot = Extract<Incoming, { type: 'snapshot' }>
+/** A period's stored chat, its messages as the live log holds them. */
+export type PastLog = Omit<Schemas['ChatLogBody'], 'messages'> & { messages: LoggedChat[] }
 
-/** `body` with `updates` (removals, first-chat marks) applied to its messages. */
-export function updatePast(body: LogBody, updates: ChatUpdate[]): LogBody {
-  if (!updates.length) return body
-  const log = updates.reduce((s, msg) => applyChat(s, msg), { ...EMPTY_LOG, messages: body.messages.map(fromStored) })
-  return { ...body, messages: body.messages.map((m, i) => ({ ...m, payload: log.messages[i].payload, deleted: !!log.messages[i].deleted })) }
+/** `past` with `updates` (removals, first-chat marks) applied; messages they leave alone stay the same objects. */
+export function updatePast(past: PastLog, updates: ChatUpdate[]): PastLog {
+  if (!updates.length) return past
+  return { ...past, messages: updates.reduce(applyChat, { ...EMPTY_LOG, messages: past.messages }).messages }
 }
 
 /** The first-chat marks a snapshot carries, set on the stored messages they name. */
-function markFirst(body: LogBody, snapshot: Snapshot | undefined): LogBody {
+function markFirst(past: PastLog, snapshot: Snapshot | undefined): PastLog {
   const first = new Set(snapshot?.payload['chat.message'].filter((m) => m.payload.firstChat).map((m) => m.id))
-  if (!first.size) return body
-  return { ...body, messages: body.messages.map((m) => (first.has(m.id) ? { ...m, payload: { ...m.payload, firstChat: true } } : m)) }
+  if (!first.size) return past
+  return { ...past, messages: past.messages.map((m) => (first.has(m.id) && !m.payload.firstChat ? { ...m, payload: { ...m.payload, firstChat: true } } : m)) }
 }
 
 /**
@@ -149,8 +166,8 @@ function markFirst(body: LogBody, snapshot: Snapshot | undefined): LogBody {
  * and reads the period again in the background, so the list neither empties nor jumps. Removals and first-chat marks
  * heard while a read is pending are applied to what it returns. `onRead` hears each read's error, or none.
  */
-export function usePastLog(read: (p: Period) => Promise<LogBody>, onRead: (error?: unknown) => void) {
-  const past = shallowRef<LogBody>()
+export function usePastLog(read: (p: Period) => Promise<Schemas['ChatLogBody']>, onRead: (error?: unknown) => void) {
+  const past = shallowRef<PastLog>()
   const loading = shallowRef(false)
   let period: Period | undefined
   let request = 0
@@ -163,7 +180,7 @@ export function usePastLog(read: (p: Period) => Promise<LogBody>, onRead: (error
     try {
       const body = await read(p)
       if (version !== request) return
-      past.value = updatePast(markFirst(body, snapshot), changes)
+      past.value = updatePast(markFirst({ ...body, messages: body.messages.map(fromStored) }, snapshot), changes)
       onRead()
     } catch (e) {
       if (version === request) onRead(e)

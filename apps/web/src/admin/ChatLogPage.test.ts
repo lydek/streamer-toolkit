@@ -76,7 +76,7 @@ beforeEach(() => {
   calls.redemptionsDown = false
 })
 
-async function openPeriod() {
+async function setup() {
   const wrapper = mount(ChatLogPage, {
     global: {
       plugins: [i18n, PrimeVue],
@@ -84,6 +84,10 @@ async function openPeriod() {
     },
   })
   await flushPromises()
+  return wrapper
+}
+async function openPeriod() {
+  const wrapper = await setup()
   calls.listener!(snapshot())
   calls.log.mockResolvedValueOnce(BODY)
   wrapper.findComponent(Select).vm.$emit('update:modelValue', `stream/${PERIOD.from}`)
@@ -92,9 +96,40 @@ async function openPeriod() {
 }
 // The same DOM elements, not equal-looking ones.
 const same = (a: Element[], b: Element[]) => a.length === b.length && a.every((el, i) => el === b[i])
-const rows = (wrapper: Awaited<ReturnType<typeof openPeriod>>) => wrapper.findAll('ol.lines > li')
+const rows = (wrapper: Awaited<ReturnType<typeof setup>>) => wrapper.findAll('ol.lines > li')
+
+const live = (n: number): Extract<Incoming, { type: 'chat.message' }> => ({
+  id: `l${n}`,
+  type: 'chat.message',
+  version: 1,
+  seq: n,
+  occurredAt: new Date(Date.parse('2026-11-30T10:00:00Z') + n * 1000).toISOString(),
+  source: 'twitch',
+  payload: stored(`l${n}`, '').payload,
+})
 
 describe('ChatLogPage', () => {
+  it('keeps the live alert and redemption lines as new chat pushes the oldest out', async () => {
+    calls.redemptions = [{ redeemed_at: '2026-11-30T10:01:40.500Z', user_name: 'Berry', reward_title: '喝水提醒', user_input: '' }]
+    const wrapper = await setup()
+    calls.listener!({ ...snapshot(), payload: { ...snapshot().payload, 'chat.message': Array.from({ length: 200 }, (_, i) => live(i + 1)) } })
+    calls.listener!({
+      id: 'a1', type: 'alert.received', version: 1, seq: 300, occurredAt: '2026-11-30T10:01:50.500Z', source: 'twitch',
+      payload: { kind: 'raid', userId: '9', userName: 'Raider', viewers: 5, durationMs: 5000, sound: { kind: 'silent' } },
+    } as Incoming)
+    await flushPromises()
+    const events = () => wrapper.findAll('ol.lines > li.event').map((r) => r.element)
+    const before = events()
+    expect(before).toHaveLength(2)
+
+    // The live log holds 200 messages: the next one trims the oldest, moving every line up one place.
+    calls.listener!(live(201))
+    await flushPromises()
+    expect(rows(wrapper)[0].text()).not.toContain('text l1')
+    expect(same(events(), before)).toBe(true)
+    wrapper.unmount()
+  })
+
   it('keeps a past period shown across a reconnect and swaps in the fresh read', async () => {
     const wrapper = await openPeriod()
     const before = rows(wrapper).map((r) => r.element)
@@ -132,6 +167,23 @@ describe('ChatLogPage', () => {
     answer(BODY)
     await flushPromises()
     expect(rows(wrapper).map((r) => r.text().includes(deleted))).toEqual([true, true])
+    wrapper.unmount()
+  })
+
+  it('filters by the search text once typing pauses', async () => {
+    const wrapper = await openPeriod()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await wrapper.get('input[type=search]').setValue('text')
+      await vi.advanceTimersByTimeAsync(200)
+      await wrapper.get('input[type=search]').setValue('text b')
+      await vi.advanceTimersByTimeAsync(249)
+      expect(rows(wrapper)).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(rows(wrapper).map((r) => r.text())).toEqual([expect.stringContaining('text b')])
+    } finally {
+      vi.useRealTimers()
+    }
     wrapper.unmount()
   })
 
