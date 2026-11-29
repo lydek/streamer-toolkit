@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: 10d00313c5cb995104aaca394dcdb32f867f4ded38cb92f79bcdb6792b4a70e9 -->
+<!-- source: docs/dev.md source-sha256: ba6e9188a7f60c8d9a4bd0c35ae0187a76fed02f2733eef618cb8067e2a5cf58 -->
 [繁體中文](dev.md) | **English**
 
 # Development
@@ -158,6 +158,7 @@ A soft limit, not checked in CI. Whether to split a file depends on how many rea
 ## Documentation rules
 - Maintain only the root `README.md`, `AGENTS.md`, and `scope.md`, `architecture.md`, `decisions.md`, `dev.md` under `docs/`.
 - Complex modules (currently redemption records, daily check-in, the chat bot and song requests) get `docs/modules/<module>.md` when their slice starts, covering only rules, state transitions and acceptance; thin modules get none.
+- A design that spans modules or changes security rules is written in `docs/design/<topic>.md`; other features get no design document.
 - Scope changes go into `scope.md`; layer or module rule changes go into `architecture.md`; tech choice changes get one line in the change log of `decisions.md`.
 - To-dos and ideas become GitHub Issues, not documents.
 - No ADRs, research documents or quality checklists. `docs/archive/` holds early drafts, is listed in `.gitignore`, exists only locally, and is reference only, not instructions.
