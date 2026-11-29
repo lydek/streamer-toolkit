@@ -167,7 +167,9 @@ const openChecks = ref(true)
 }
 
 .fix {
+  flex-shrink: 0;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .export {

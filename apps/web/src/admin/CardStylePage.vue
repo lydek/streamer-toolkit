@@ -64,7 +64,7 @@
         </FormRow>
 
         <FormRow :label="t('cardStyle.perRow')" input-id="cs-per-row">
-          <InputNumber v-model="form.per_row" input-id="cs-per-row" :min="1" :max="20" :allow-empty="false" show-buttons />
+          <InputNumber v-model="form.per_row" input-id="cs-per-row" :min="1" :max="20" :allow-empty="false" />
         </FormRow>
 
         <FormRow :label="t('cardStyle.title')" input-id="cs-title">
