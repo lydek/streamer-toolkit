@@ -70,3 +70,17 @@ test('each row sends its test event, a feature turned off cannot, and Esc return
   await expect(dialog).toBeHidden()
   await expect(opener).toBeFocused()
 })
+
+test('連送 10 則 asks the Host for a burst of chat from several viewers', async ({ page }) => {
+  await openAdmin(page, { modules: [{ id: 'chat', enabled: true, closed: false }] })
+  const sent: unknown[] = []
+  await page.route('**/api/admin/simulate/chat', (r) => {
+    sent.push(r.request().postDataJSON())
+    return r.fulfill({ status: 204 })
+  })
+  await page.route('**/api/admin/overlays', (r) => r.fulfill({ json: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 } }))
+  await page.getByRole('banner').getByRole('button', { name: zh.simulate.dialog.title }).click()
+  const dialog = page.getByRole('dialog', { name: zh.simulate.dialog.title })
+  await dialog.locator('[data-row="chat"]').getByRole('button', { name: zh.simulate.dialog.sendBurst }).click()
+  await expect.poll(() => sent).toEqual([{ text: zh.simulate.dialog.chatText, count: 10 }])
+})

@@ -5,6 +5,8 @@ import { type Schemas, api, client } from './api'
  * `source=simulation`, so they only show in the overlays and are never written to any record.
  */
 
+/** How many messages 連送 sends (the Host takes 1 to 20). */
+export const BURST = 10
 export const simulateChat = (body: Schemas['SimulatedChat']) => api(client.POST('/api/admin/simulate/chat', { body }))
 
 export const simulateAlert = (body: Schemas['SimulatedAlert']) => api(client.POST('/api/admin/simulate/alert', { body }))

@@ -16323,7 +16323,7 @@
           },
           "userName": {
             "type": "string",
-            "description": "Up to 25 characters; empty means \"Simulator\"."
+            "description": "Up to 25 characters; empty takes the next viewer of the built-in list."
           }
         }
       },
@@ -16333,6 +16333,15 @@
           "text"
         ],
         "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1 to 20 messages (default 1). More than one: the first is `text` from `user_name`, the rest come one by one\nfrom the next viewers of the list, each with another line, so a busy chat can be seen.",
+            "minimum": 0
+          },
           "text": {
             "type": "string"
           },

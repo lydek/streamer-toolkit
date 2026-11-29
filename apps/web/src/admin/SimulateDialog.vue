@@ -69,7 +69,7 @@ import { errorMessage } from '../i18n'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, isOn, useModules } from './features'
-import { ALERT_AMOUNTS, simulateAlert, simulateChat, simulateCheckin, testMusic, testOverlay, testSound } from './simulate'
+import { ALERT_AMOUNTS, BURST, simulateAlert, simulateChat, simulateCheckin, testMusic, testOverlay, testSound } from './simulate'
 
 // How often the dialog asks which overlays are open in OBS, while it is open.
 const OVERLAYS_MS = 3000
@@ -126,7 +126,11 @@ const rows = computed(() =>
         id: 'chat',
         module: 'chat',
         overlay: 'chat',
-        buttons: [{ label: t('simulate.dialog.sendMessage'), run: () => simulateChat({ text: t('simulate.dialog.chatText') }) }],
+        // 連送: several viewers one after another, to see a busy chat.
+        buttons: [
+          { label: t('simulate.dialog.sendMessage'), run: () => simulateChat({ text: t('simulate.dialog.chatText') }) },
+          { label: t('simulate.dialog.sendBurst'), run: () => simulateChat({ text: t('simulate.dialog.chatText'), count: BURST }) },
+        ],
       },
       {
         id: 'alerts',

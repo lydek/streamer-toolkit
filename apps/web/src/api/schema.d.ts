@@ -5310,10 +5310,16 @@ export interface components {
             kind: components["schemas"]["AlertKindName"];
             /** @description Up to 500 characters (`resubscribe`, `cheer`); ignored for the other kinds. */
             message?: string;
-            /** @description Up to 25 characters; empty means "Simulator". */
+            /** @description Up to 25 characters; empty takes the next viewer of the built-in list. */
             userName?: string;
         };
         SimulatedChat: {
+            /**
+             * Format: int32
+             * @description 1 to 20 messages (default 1). More than one: the first is `text` from `user_name`, the rest come one by one
+             *     from the next viewers of the list, each with another line, so a busy chat can be seen.
+             */
+            count?: number | null;
             text: string;
             userName?: string;
         };

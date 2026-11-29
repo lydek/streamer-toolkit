@@ -236,6 +236,7 @@
         "bgm": "背景音樂"
       },
       "sendMessage": "送一則訊息",
+      "sendBurst": "連送 10 則",
       "chatText": "這是一則測試訊息",
       "pickSound": "選一個音效",
       "play": "播放",
@@ -257,6 +258,7 @@
     "userName": "名稱",
     "text": "聊天訊息",
     "send": "送出模擬聊天",
+    "burst": "連送 10 則",
     "sent": "已送出模擬聊天。",
     "kind": "事件",
     "message": "留言",

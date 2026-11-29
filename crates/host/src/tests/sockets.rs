@@ -175,3 +175,46 @@ async fn only_the_chat_overlay_and_the_admin_window_get_chat() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer() {
+    let port = serve().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    snapshot(&mut admin).await;
+
+    http(
+        port,
+        "POST",
+        "/api/admin/simulate/chat",
+        r#"{"text":"start","count":3}"#,
+    )
+    .await;
+    let mut names = Vec::new();
+    while let Ok(Some(Ok(WsMessage::Text(text)))) =
+        tokio::time::timeout(Duration::from_millis(500), admin.next()).await
+    {
+        let event: serde_json::Value = serde_json::from_str(&text).unwrap();
+        if event["type"] == "chat.message" {
+            assert_eq!(event["source"], "simulation");
+            names.push(event["payload"]["userName"].as_str().unwrap().to_owned());
+        }
+    }
+    assert_eq!(names.len(), 3, "{names:?}");
+    names.dedup();
+    assert_eq!(names.len(), 3, "each from another viewer");
+
+    for count in [0, 21] {
+        let answer = http(
+            port,
+            "POST",
+            "/api/admin/simulate/chat",
+            &format!(r#"{{"text":"x","count":{count}}}"#),
+        )
+        .await;
+        assert!(
+            answer.contains("simulate.invalid_count"),
+            "{count}: {answer}"
+        );
+    }
+}

@@ -137,6 +137,7 @@
       "invalid_checkin": "模擬打卡的內容不正確。",
       "invalid_stamps": "已蓋的格數要在 1 到集點卡的格數之間。",
       "invalid_text": "請輸入 1 到 500 字的訊息。",
+      "invalid_count": "一次可以送 1 到 20 則。",
       "invalid_name": "名稱最多 25 個字。",
       "invalid_alert": "模擬特效的內容格式不正確。",
       "invalid_amount": "數量超出範圍：送禮訂閱 1 到 100 份，其他 1 到 100000。",
