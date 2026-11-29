@@ -2,6 +2,7 @@
 
 pub(crate) mod db;
 pub(crate) mod http;
+mod settle;
 
 use std::sync::Arc;
 
@@ -17,7 +18,11 @@ use toolkit_core::{
 use utoipa::{OpenApi, ToSchema};
 use uuid::Uuid;
 
-use crate::{application::RedemptionService, domain::Redemption};
+use crate::{
+    application::{RedemptionService, Settle},
+    domain::{Redemption, Status},
+};
+use settle::Settling;
 use toolkit_core::time::{self, Timestamp};
 
 /// Outbox event type of [`RedemptionRecorded`].
@@ -73,7 +78,7 @@ fn publish_changed(bus: &EventBus, r: &Redemption) {
     publish_changed_id(bus, r.id.0.to_string());
 }
 
-fn publish_changed_id(bus: &EventBus, id: String) {
+pub(crate) fn publish_changed_id(bus: &EventBus, id: String) {
     let payload = RedemptionChangedPayload { id };
     bus.publish(Event {
         id: Uuid::now_v7().to_string(),
@@ -87,33 +92,62 @@ fn publish_changed_id(bus: &EventBus, id: String) {
 }
 
 /// Starts recording into `pool`, which must already have [`db::MIGRATOR`] and the outbox's migrations applied,
-/// announces changes on `bus` and publishes new records to `outbox`; needs a Tokio runtime.
+/// announces changes on `bus`, publishes new records to `outbox` and settles redemptions through `settle`
+/// (resuming those the last run left); needs a Tokio runtime.
 pub fn start(
     pool: SqlitePool,
     bus: Arc<EventBus>,
     modules: Arc<Modules>,
     outbox: Arc<Outbox>,
+    settle: Settle,
 ) -> RedemptionService {
+    let settling = Settling {
+        pool: pool.clone(),
+        bus: bus.clone(),
+        settle,
+    };
+    settling.resume(Timestamp::now());
     RedemptionService::start(
         db::SqliteRedemptions::new(pool, outbox),
         modules,
-        move |r| publish_changed(&bus, r),
+        move |r, parts| {
+            publish_changed(&bus, r);
+            if parts > 0 && r.status == Status::Unfulfilled {
+                let (settling, id, reward) =
+                    (settling.clone(), r.twitch_id.0.clone(), r.reward.id.clone());
+                tokio::spawn(async move {
+                    if let Err(e) = settling.expect(&id, &reward, parts).await {
+                        tracing::error!(code = %e, redemption = %id, "redemption will not be settled");
+                    }
+                });
+            }
+        },
     )
 }
 
-/// What this module takes from the outbox: what each redemption played, kept with its record and announced on
-/// `bus` so the redemption list shows it.
-pub fn subscriptions(pool: SqlitePool, bus: Arc<EventBus>) -> Vec<Subscription> {
+/// What this module takes from the outbox: what each redemption played, kept with its record, announced on `bus`
+/// so the redemption list shows it, and used to settle the redemption through `settle`.
+pub fn subscriptions(pool: SqlitePool, bus: Arc<EventBus>, settle: Settle) -> Vec<Subscription> {
+    let settling = Settling {
+        pool: pool.clone(),
+        bus: bus.clone(),
+        settle,
+    };
     vec![Subscription {
         module: modules::REDEMPTION,
         event_type: REDEMPTION_PLAYED,
-        handler: Arc::new(PlaybackRecords { pool, bus }),
+        handler: Arc::new(PlaybackRecords {
+            pool,
+            bus,
+            settling,
+        }),
     }]
 }
 
 struct PlaybackRecords {
     pool: SqlitePool,
     bus: Arc<EventBus>,
+    settling: Settling,
 }
 
 impl Subscriber for PlaybackRecords {
@@ -133,7 +167,11 @@ impl Subscriber for PlaybackRecords {
             {
                 publish_changed_id(&self.bus, id);
             }
-            Ok(())
+            // Also on a redelivery: a check that failed before is tried again.
+            self.settling
+                .check(&played.redemption_id)
+                .await
+                .map_err(|e| e.to_string())
         })
     }
 }
@@ -159,6 +197,297 @@ mod tests {
     use toolkit_core::events::{RedemptionChange, RedemptionStatus};
     use tower::ServiceExt;
 
+    use crate::application::{SettleOutcome, SettleRequest};
+    use std::sync::Mutex;
+    use toolkit_core::presentation::{PlayResult, PlayedKind};
+
+    fn no_settle() -> Settle {
+        Arc::new(|_| Box::pin(async { panic!("nothing is settled here") }))
+    }
+
+    /// Records every request and answers each with `outcome`.
+    fn settle_with(outcome: SettleOutcome) -> (Settle, Arc<Mutex<Vec<SettleRequest>>>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = sent.clone();
+        let settle: Settle = Arc::new(move |r| {
+            log.lock().unwrap().push(r);
+            let outcome = outcome.clone();
+            Box::pin(async move { outcome })
+        });
+        (settle, sent)
+    }
+
+    fn played_event(
+        event_id: &str,
+        redemption: &str,
+        what: PlayedKind,
+        result: PlayResult,
+    ) -> OutboxEvent {
+        OutboxEvent {
+            id: event_id.into(),
+            event_type: REDEMPTION_PLAYED.into(),
+            payload: serde_json::to_value(RedemptionPlayed {
+                redemption_id: redemption.into(),
+                what,
+                result,
+            })
+            .unwrap(),
+            occurred_at: Timestamp::now(),
+        }
+    }
+
+    type Row = (String, Option<String>, Option<String>);
+
+    async fn settlement_row(pool: &SqlitePool, id: &str) -> Option<Row> {
+        sqlx::query_as(
+            "SELECT state, decision, error FROM redemption_settlements WHERE twitch_redemption_id = ?",
+        )
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+        .unwrap()
+    }
+
+    /// Lets spawned work (storing, settling) run.
+    async fn settle_down() {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    /// Waits until `sent` holds `n` requests (5 s at most), then a little more for what follows them.
+    async fn sent_count(sent: &Mutex<Vec<SettleRequest>>, n: usize) {
+        for _ in 0..500 {
+            if sent.lock().unwrap().len() >= n {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        settle_down().await;
+        assert_eq!(sent.lock().unwrap().len(), n);
+    }
+
+    struct Settled {
+        pool: SqlitePool,
+        service: RedemptionService,
+        handler: Arc<dyn Subscriber>,
+        sent: Arc<Mutex<Vec<SettleRequest>>>,
+    }
+
+    async fn settled(name: &str, outcome: SettleOutcome) -> Settled {
+        let pool = pool().await;
+        let bus = Arc::new(EventBus::default());
+        let (settle, sent) = settle_with(outcome);
+        let service = start(
+            pool.clone(),
+            bus.clone(),
+            modules(name),
+            Outbox::new(pool.clone(), modules(&format!("outbox-{name}")), Vec::new()),
+            settle.clone(),
+        );
+        let handler = subscriptions(pool.clone(), bus, settle).remove(0).handler;
+        Settled {
+            pool,
+            service,
+            handler,
+            sent,
+        }
+    }
+
+    fn new_redemption(id: &str) -> toolkit_core::events::ChannelPointsRedemption {
+        event(id, RedemptionChange::Added, RedemptionStatus::Unfulfilled)
+    }
+
+    #[tokio::test]
+    async fn a_redemption_is_fulfilled_once_everything_it_queued_played() {
+        let s = settled("settle-all", SettleOutcome::Done).await;
+        s.service.receive_settling(new_redemption("t-1"), 2);
+        // Not settled: it queued nothing.
+        s.service.receive(new_redemption("t-2"), Source::Twitch);
+        settle_down().await;
+        s.handler
+            .handle(&played_event(
+                "e-1",
+                "t-1",
+                PlayedKind::Sound,
+                PlayResult::Played,
+            ))
+            .await
+            .unwrap();
+        // A check-in card is not one of its parts.
+        s.handler
+            .handle(&played_event(
+                "e-2",
+                "t-1",
+                PlayedKind::Card,
+                PlayResult::Skipped,
+            ))
+            .await
+            .unwrap();
+        s.handler
+            .handle(&played_event(
+                "e-3",
+                "t-2",
+                PlayedKind::Sound,
+                PlayResult::Played,
+            ))
+            .await
+            .unwrap();
+        settle_down().await;
+        assert!(
+            s.sent.lock().unwrap().is_empty(),
+            "the media has not played yet"
+        );
+        let media = played_event("e-4", "t-1", PlayedKind::Media, PlayResult::Played);
+        s.handler.handle(&media).await.unwrap();
+        // A redelivered result sends nothing again.
+        s.handler.handle(&media).await.unwrap();
+        sent_count(&s.sent, 1).await;
+        assert_eq!(
+            *s.sent.lock().unwrap(),
+            [SettleRequest {
+                twitch_redemption_id: "t-1".into(),
+                reward_id: "w-1".into(),
+                fulfil: true,
+            }]
+        );
+        assert_eq!(
+            settlement_row(&s.pool, "t-1").await,
+            Some(("done".into(), Some("fulfill".into()), None))
+        );
+        assert_eq!(settlement_row(&s.pool, "t-2").await, None);
+    }
+
+    #[tokio::test]
+    async fn a_part_not_played_refunds_even_when_its_result_came_first() {
+        let s = settled("settle-refund", SettleOutcome::Done).await;
+        // The sound was turned down before the record was stored.
+        s.handler
+            .handle(&played_event(
+                "e-1",
+                "t-1",
+                PlayedKind::Sound,
+                PlayResult::Declined,
+            ))
+            .await
+            .unwrap();
+        s.service.receive_settling(new_redemption("t-1"), 2);
+        sent_count(&s.sent, 1).await;
+        let sent = s.sent.lock().unwrap().clone();
+        assert!(!sent[0].fulfil, "refunded without waiting for the media");
+    }
+
+    #[tokio::test]
+    async fn a_redemption_already_handled_is_not_settled() {
+        let s = settled("settle-handled", SettleOutcome::Done).await;
+        s.service.receive_settling(
+            event("t-1", RedemptionChange::Added, RedemptionStatus::Fulfilled),
+            1,
+        );
+        settle_down().await;
+        assert_eq!(settlement_row(&s.pool, "t-1").await, None);
+    }
+
+    #[tokio::test]
+    async fn twitch_failures_are_retried_and_a_refusal_is_not() {
+        let s = settled(
+            "settle-fail",
+            SettleOutcome::Failed("twitch.unreachable".into()),
+        )
+        .await;
+        s.service.receive_settling(new_redemption("t-1"), 1);
+        settle_down().await;
+        s.handler
+            .handle(&played_event(
+                "e-1",
+                "t-1",
+                PlayedKind::Sound,
+                PlayResult::Played,
+            ))
+            .await
+            .unwrap();
+        sent_count(&s.sent, 1 + settle::RETRY_DELAYS.len()).await;
+        assert_eq!(
+            settlement_row(&s.pool, "t-1").await,
+            Some((
+                "failed".into(),
+                Some("fulfill".into()),
+                Some("twitch.unreachable".into())
+            ))
+        );
+        let (_, list) = get(&s.pool, "").await;
+        assert_eq!(list["items"][0]["settle_error"], "twitch.unreachable");
+
+        let s = settled(
+            "settle-refused",
+            SettleOutcome::Refused("rewards.not_ours".into()),
+        )
+        .await;
+        s.service.receive_settling(new_redemption("t-1"), 1);
+        settle_down().await;
+        s.handler
+            .handle(&played_event(
+                "e-1",
+                "t-1",
+                PlayedKind::Sound,
+                PlayResult::Played,
+            ))
+            .await
+            .unwrap();
+        sent_count(&s.sent, 1).await;
+        tokio::time::sleep(settle::RETRY_DELAYS[0] * 2).await;
+        assert_eq!(s.sent.lock().unwrap().len(), 1, "not tried again");
+        assert_eq!(
+            settlement_row(&s.pool, "t-1").await.unwrap().2.as_deref(),
+            Some("rewards.not_ours")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_restart_settles_what_the_last_run_left() {
+        let pool = pool().await;
+        let earlier = Timestamp::now() - Duration::from_secs(60);
+        let played = |id: &str| RedemptionPlayed {
+            redemption_id: id.into(),
+            what: PlayedKind::Sound,
+            result: PlayResult::Played,
+        };
+        // Left by the last run: one part of two played and the other was lost; and one decided but not sent.
+        db::expect_settlement(&pool, "t-lost", "w-1", 2, earlier)
+            .await
+            .unwrap();
+        db::record_played(&pool, "e-1", &played("t-lost"))
+            .await
+            .unwrap();
+        db::expect_settlement(&pool, "t-unsent", "w-1", 1, earlier)
+            .await
+            .unwrap();
+        db::record_played(&pool, "e-2", &played("t-unsent"))
+            .await
+            .unwrap();
+        db::decide(&pool, "t-unsent", false).await.unwrap().unwrap();
+
+        let (settle, sent) = settle_with(SettleOutcome::Done);
+        let _service = start(
+            pool.clone(),
+            Arc::new(EventBus::default()),
+            modules("settle-resume"),
+            Outbox::new(pool.clone(), modules("outbox-resume"), Vec::new()),
+            settle,
+        );
+        sent_count(&sent, 1).await;
+        let ids = |sent: &[SettleRequest]| -> Vec<(String, bool)> {
+            sent.iter()
+                .map(|r| (r.twitch_redemption_id.clone(), r.fulfil))
+                .collect()
+        };
+        assert_eq!(ids(&sent.lock().unwrap()), [("t-unsent".to_owned(), true)]);
+        tokio::time::sleep(settle::RESUME_AFTER).await;
+        sent_count(&sent, 2).await;
+        assert_eq!(
+            ids(&sent.lock().unwrap()),
+            [("t-unsent".to_owned(), true), ("t-lost".to_owned(), false)]
+        );
+    }
+
     async fn wire(
         rx: &mut tokio::sync::broadcast::Receiver<toolkit_core::bus::Published>,
     ) -> serde_json::Value {
@@ -179,6 +508,7 @@ mod tests {
             bus.clone(),
             modules("announce"),
             Outbox::new(pool.clone(), modules("outbox-a"), Vec::new()),
+            no_settle(),
         );
         use RedemptionChange::*;
         use RedemptionStatus::*;
@@ -214,6 +544,7 @@ mod tests {
             bus.clone(),
             modules("played"),
             Outbox::new(pool.clone(), modules("outbox-p"), Vec::new()),
+            no_settle(),
         );
         service.receive(
             event(
@@ -224,7 +555,9 @@ mod tests {
             Source::Twitch,
         );
         wire(&mut rx).await;
-        let handler = subscriptions(pool.clone(), bus).remove(0).handler;
+        let handler = subscriptions(pool.clone(), bus, no_settle())
+            .remove(0)
+            .handler;
         let played = |redemption: &str| OutboxEvent {
             id: format!("e-{redemption}"),
             event_type: REDEMPTION_PLAYED.into(),
@@ -268,6 +601,7 @@ mod tests {
             bus,
             modules("wire"),
             Outbox::new(pool, modules("outbox-w"), Vec::new()),
+            no_settle(),
         );
         service.receive(
             event(
@@ -301,7 +635,7 @@ mod tests {
 
     async fn get(pool: &SqlitePool, query: &str) -> (u16, serde_json::Value) {
         let service =
-            RedemptionService::start(db::tests::repo(pool), db::tests::modules("http"), |_| {});
+            RedemptionService::start(db::tests::repo(pool), db::tests::modules("http"), |_, _| {});
         let res = http::routes(pool.clone(), Arc::new(service))
             .oneshot(
                 Request::get(format!("/api/admin/redemptions{query}"))

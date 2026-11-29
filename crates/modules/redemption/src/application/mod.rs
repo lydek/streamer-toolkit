@@ -3,6 +3,7 @@
 
 use std::{
     future::Future,
+    pin::Pin,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -44,27 +45,53 @@ const RETRY_DELAYS: [Duration; 3] = [
     Duration::from_secs(4),
 ];
 
+/// One redemption to settle on Twitch: mark it fulfilled (`fulfil`) or refund it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettleRequest {
+    pub twitch_redemption_id: String,
+    pub reward_id: String,
+    pub fulfil: bool,
+}
+
+/// What Twitch made of a [`SettleRequest`]; error values are stable `<area>.<reason>` codes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SettleOutcome {
+    /// Done, or no longer waiting on Twitch (handled there already).
+    Done,
+    /// Refused for good (signed out, scope missing, a reward the toolkit did not make): not tried again.
+    Refused(String),
+    /// Worth trying again (Twitch unreachable or busy).
+    Failed(String),
+}
+
+/// The port that settles a redemption on Twitch; the Host implements it with Helix.
+pub type Settle =
+    Arc<dyn Fn(SettleRequest) -> Pin<Box<dyn Future<Output = SettleOutcome> + Send>> + Send + Sync>;
+
 pub struct RedemptionService {
-    tx: mpsc::UnboundedSender<ChannelPointsRedemption>,
+    tx: mpsc::UnboundedSender<(ChannelPointsRedemption, u8)>,
     modules: Arc<Modules>,
     failed: Arc<AtomicU64>,
 }
 
 impl RedemptionService {
     /// Spawns the worker that stores events in order and calls `changed` after a record is created or changes
-    /// status; needs a Tokio runtime.
+    /// status, with the parts to settle it by when it was just created (0 otherwise); needs a Tokio runtime.
     pub(crate) fn start<R, F>(repo: R, modules: Arc<Modules>, changed: F) -> Self
     where
         R: RedemptionRepository,
-        F: Fn(&Redemption) + Send + 'static,
+        F: Fn(&Redemption, u8) + Send + 'static,
     {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let failed = Arc::new(AtomicU64::new(0));
         let failures = failed.clone();
         tokio::spawn(async move {
-            while let Some(event) = rx.recv().await {
+            while let Some((event, parts)) = rx.recv().await {
+                let event: ChannelPointsRedemption = event;
+                let added = event.change == RedemptionChange::Added;
                 match record_retrying(&repo, event).await {
-                    Ok(Some(r)) => changed(&r),
+                    // Only a new redemption is settled: a repeat or a status change comes with nothing to settle.
+                    Ok(Some(r)) => changed(&r, if added { parts } else { 0 }),
                     Ok(None) => {}
                     Err(e) => {
                         failures.fetch_add(1, Ordering::Relaxed);
@@ -91,7 +118,17 @@ impl RedemptionService {
         if source == Source::Simulation || !self.modules.is_enabled(modules::REDEMPTION) {
             return;
         }
-        let _ = self.tx.send(redemption);
+        let _ = self.tx.send((redemption, 0));
+    }
+
+    /// A new redemption from Twitch that queued `parts` things to play (a reward sound, reward media): once
+    /// stored, it is fulfilled on Twitch when all of them played and refunded when one did not. Only a new,
+    /// unfulfilled redemption is settled; 0 parts settles nothing, like [`Self::receive`].
+    pub fn receive_settling(&self, redemption: ChannelPointsRedemption, parts: u8) {
+        if !self.modules.is_enabled(modules::REDEMPTION) {
+            return;
+        }
+        let _ = self.tx.send((redemption, parts.min(2)));
     }
 }
 
@@ -240,7 +277,7 @@ mod tests {
             failures: AtomicU64::new(failures),
             inserts: inserts.clone(),
         };
-        let service = RedemptionService::start(repo, modules(name), move |r| {
+        let service = RedemptionService::start(repo, modules(name), move |r, _| {
             seen.lock().unwrap().push(r.twitch_id.0.clone())
         });
         service.receive(event("r-1", Added, Unfulfilled), Source::Twitch);

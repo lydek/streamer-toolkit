@@ -475,7 +475,13 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         },
     );
     let mut subscriptions = checkin::subscriptions(config.db.clone(), &checkin);
-    subscriptions.extend(redemption::subscriptions(config.db.clone(), bus.clone()));
+    // Redemptions are settled on Twitch with the broadcaster's sign-in, like the admin page's buttons.
+    let settle = admin::rewards::settler(config.twitch.helix.clone(), http.clone(), twitch.clone());
+    subscriptions.extend(redemption::subscriptions(
+        config.db.clone(),
+        bus.clone(),
+        settle.clone(),
+    ));
     let outbox =
         toolkit_core::outbox::Outbox::new(config.db.clone(), modules.clone(), subscriptions);
     outbox.start();
@@ -512,6 +518,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         bus.clone(),
         modules.clone(),
         outbox.clone(),
+        settle,
     ));
     let sessions = stream.clone();
     // Chat records share the activity module's record retention.

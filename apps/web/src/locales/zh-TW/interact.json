@@ -65,6 +65,7 @@
     "refundText": "Twitch 會把 {n} 點還給觀眾，兌換標成已退還，之後不能改回來。",
     "fulfilled": "已把 {name} 的兌換標成完成。",
     "refunded": "已退還 {name} 的點數。",
+    "settleFailed": "自動處理失敗：{reason}",
     "played": {
       "label": "播放：",
       "none": "—",
@@ -310,7 +311,10 @@
     "videoVolume": "影片音量",
     "gifNoAudio": "GIF 沒有聲音",
     "checkinManaged": "打卡的音效與集點卡在「互動 › 打卡」設定",
-    "filesHint": "檔案在「畫面與聲音」的音效庫、影片與 GIF"
+    "filesHint": "檔案在「畫面與聲音」的音效庫、影片與 GIF",
+    "autoSettle": "播完自動完成，沒播自動退點",
+    "needsTakeover": "接管後才能自動完成或退點",
+    "skipsQueue": "跳過兌換佇列，不會自動處理"
   },
   "rewards": {
     "heading": "獎勵",

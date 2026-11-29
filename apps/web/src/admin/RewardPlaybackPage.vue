@@ -5,6 +5,11 @@
     <div class="sources">
       <span v-if="showSounds">{{ t('rewardPlayback.soundOverlay') }}<ObsStatusLink overlay="/overlay/sound/" /></span>
       <span v-if="showMedia">{{ t('rewardPlayback.mediaOverlay') }}<ObsStatusLink overlay="/overlay/alerts/" /></span>
+      <!-- Applies to redemptions that arrive from now on. -->
+      <span v-if="autoSettle !== undefined" class="settle">
+        <ToggleSwitch :model-value="autoSettle" input-id="auto-settle" @update:model-value="setAutoSettle" />
+        <label for="auto-settle">{{ t('rewardPlayback.autoSettle') }}</label>
+      </span>
     </div>
 
     <p v-if="rewardError" role="alert">{{ rewardError }}</p>
@@ -28,6 +33,7 @@
             <th :id="`reward-name-${row.id}`" scope="row">
               {{ row.title }}
               <div v-if="row.isCheckin && canTest(row.id)" class="muted checkin-note">{{ t('rewardPlayback.checkinManaged') }}</div>
+              <div v-else-if="settleNote(row.id)" class="muted checkin-note">{{ t(settleNote(row.id)!) }}</div>
             </th>
             <template v-if="row.isCheckin && !canTest(row.id)">
               <td :colspan="controlCols"><span class="muted">{{ t('rewardPlayback.checkinManaged') }}</span></td>
@@ -119,6 +125,7 @@ import Checkbox from 'primevue/checkbox'
 import InputNumber from 'primevue/inputnumber'
 import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -185,6 +192,29 @@ const rows = computed(() => {
 
 const canTest = (rewardId: string) =>
   (showSounds.value && soundsOf(rewardId).length > 0) || (showMedia.value && Boolean(ruleOf(rewardId)))
+
+// Settling redemptions by what they played: on unless turned off; Twitch lets only the toolkit's own rewards, and
+// only ones whose redemptions wait in the queue, be settled.
+const autoSettle = ref<boolean>()
+const channelRewards = shallowRef<Schemas['ChannelReward'][]>([])
+function settleNote(rewardId: string) {
+  const reward = channelRewards.value.find((r) => r.id === rewardId)
+  if (!autoSettle.value || !reward || !canTest(rewardId)) return undefined
+  if (!reward.manageable) return 'rewardPlayback.needsTakeover'
+  if (reward.skip_queue) return 'rewardPlayback.skipsQueue'
+  return undefined
+}
+
+async function setAutoSettle(on: boolean) {
+  const before = autoSettle.value
+  autoSettle.value = on
+  try {
+    await api(client.PUT('/api/admin/redemptions/auto-settle', { body: on }))
+  } catch (e) {
+    autoSettle.value = before
+    report(e)
+  }
+}
 
 // Serialize media rule PUT/DELETE calls so each edit builds from the latest saved state.
 let ruleQueue: Promise<unknown> = Promise.resolve()
@@ -283,6 +313,12 @@ void api(client.GET('/api/admin/checkin/rewards')).then(
   (r) => (rewards.value = r),
   (e: unknown) => (rewardError.value = message(e)),
 )
+void api(client.GET('/api/admin/redemptions/auto-settle')).then((on) => (autoSettle.value = on), report)
+// Only for the notes above: without the scope to read them, none show.
+void api(client.GET('/api/admin/rewards')).then(
+  (r) => (channelRewards.value = r),
+  () => {},
+)
 void api(client.GET('/api/admin/checkin/settings')).then(
   (s) => (checkinRewardId.value = s.reward_id ?? null),
   () => {},
@@ -306,6 +342,10 @@ if (showMedia.value) {
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
+}
+
+.settle {
+  margin-inline-start: auto;
 }
 
 .muted {

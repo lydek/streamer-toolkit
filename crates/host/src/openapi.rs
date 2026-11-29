@@ -40,6 +40,8 @@ use crate::{
         admin::rewards::delete_reward,
         admin::rewards::take_over_reward,
         admin::rewards::set_redemption_status,
+        admin::rewards::auto_settle,
+        admin::rewards::set_auto_settle,
         admin::polls::current_polls,
         admin::polls::start_poll,
         admin::polls::end_poll,

@@ -6088,6 +6088,66 @@
         }
       }
     },
+    "/api/admin/redemptions/auto-settle": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Whether redemptions are settled on Twitch by what they played; on until turned off.",
+        "operationId": "auto_settle",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Turns settling redemptions by what they played on or off; it applies to redemptions that arrive from now on.",
+        "operationId": "set_auto_settle",
+        "requestBody": {
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "boolean"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`redemptions.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/redemptions/{twitch_id}/status": {
       "put": {
         "tags": [
@@ -15614,7 +15674,8 @@
           "status",
           "redeemed_at",
           "updated_at",
-          "played"
+          "played",
+          "settle_error"
         ],
         "properties": {
           "id": {
@@ -15644,6 +15705,13 @@
           },
           "reward_title": {
             "type": "string"
+          },
+          "settle_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why settling it on Twitch by what it played failed for good (an error code such as `rewards.not_ours` or\n`twitch.unreachable`); `null` otherwise."
           },
           "status": {
             "$ref": "#/components/schemas/RedemptionStatusName"

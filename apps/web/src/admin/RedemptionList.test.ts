@@ -27,6 +27,7 @@ const record = (over: Partial<RedemptionRecord> = {}): RedemptionRecord => ({
   redeemed_at: '2026-11-16T10:00:00.000Z',
   updated_at: '2026-11-16T10:00:00.000Z',
   played: [],
+  settle_error: null,
   ...over,
 })
 
@@ -78,6 +79,17 @@ it('says what each redemption played: each item and its result, — for nothing,
     label + t('redemption.played.none'),
     label + t('redemption.played.untracked'),
   ])
+})
+
+it('says why settling a waiting redemption failed, and nothing once it was handled', () => {
+  const rows = list([
+    record({ id: 'a', settle_error: 'rewards.not_ours' }),
+    record({ id: 'b', settle_error: 'twitch.unreachable', status: 'fulfilled' }),
+  ]).findAll('.record')
+  expect(rows[0].find('.settle-error').text()).toBe(
+    t('redemption.settleFailed', { reason: t('errors.rewards.not_ours') }),
+  )
+  expect(rows[1].find('.settle-error').exists()).toBe(false)
 })
 
 describe('handling a waiting redemption', () => {

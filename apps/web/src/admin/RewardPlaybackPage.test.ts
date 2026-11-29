@@ -40,6 +40,8 @@ beforeEach(() => {
     if (path === '/api/admin/screen-tools/media-rules') return ok(structuredClone(rules))
     if (path === '/api/admin/overlays') return ok({ connected: false, sources: [] })
     if (path === '/api/admin/modules') return ok([])
+    if (path === '/api/admin/rewards') return ok([])
+    if (path === '/api/admin/redemptions/auto-settle') return ok(true)
     return ok({})
   }) as never)
   put = vi.fn((path: string, init?: { params?: { path?: Record<string, string> }; body?: Record<string, unknown> }) => {
