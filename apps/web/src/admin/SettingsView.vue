@@ -198,6 +198,104 @@
           </div>
         </section>
 
+        <!-- 遙控台: the console listener and its paired devices (docs/design/pairing.md). Pairing shows up through
+             console.devices, never by asking again. -->
+        <section v-show="section === 'console'" class="card conn-card" aria-labelledby="console">
+          <div class="card-head">
+            <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-mobile"></i></span>
+            <div class="card-title">
+              <h2 id="console" tabindex="-1">{{ t('settings.console.title') }}</h2>
+              <span v-if="con.view.value" class="sub">
+                <span class="dot" :class="consoleDot" aria-hidden="true"></span>
+                {{ consoleState }}
+              </span>
+            </div>
+            <ToggleSwitch
+              v-if="con.view.value"
+              class="push"
+              :model-value="con.view.value.enabled"
+              :disabled="con.busy.value"
+              :aria-label="t('settings.console.toggle')"
+              @update:model-value="switchConsole"
+            />
+          </div>
+          <p v-if="!con.view.value" class="card-body">{{ con.loadFailed.value ? t('home.loadFailed') : t('app.loading') }}</p>
+          <div v-else-if="con.view.value.enabled" class="obs-rows">
+            <FormRow :label="t('settings.console.url')">
+              <span class="inline">
+                <code>{{ consoleUrl(con.view.value) }}</code>
+                <Button :label="t('settings.console.copy')" icon="pi pi-copy" severity="secondary" size="small" @click="copyConsoleUrl" />
+              </span>
+              <template #hint>{{ t('settings.console.urlHint') }}</template>
+            </FormRow>
+            <FormRow :label="t('settings.console.port')" input-id="console-port">
+              <span class="inline">
+                <InputText
+                  id="console-port"
+                  v-model="consolePort"
+                  class="port-input"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  :aria-invalid="portError ? true : undefined"
+                  :aria-describedby="portError ? 'console-port-err' : undefined"
+                  @keydown.enter.prevent="askPort"
+                />
+                <Button :label="t('settings.console.apply')" severity="secondary" size="small" :disabled="con.busy.value" @click="askPort" />
+              </span>
+              <template v-if="portError" #hint>
+                <span id="console-port-err" class="field-error" role="alert">{{ portError }}</span>
+              </template>
+            </FormRow>
+          </div>
+        </section>
+
+        <section v-show="section === 'console'" class="card conn-card" aria-labelledby="console-devices">
+          <div class="card-head">
+            <div class="card-title">
+              <h2 id="console-devices">{{ t('settings.console.devices') }}</h2>
+              <span v-if="consoleDevices.length" id="console-devices-sub" class="sub">
+                {{ t(con.full.value ? 'settings.console.fullNote' : 'settings.console.count', { n: consoleDevices.length }) }}
+              </span>
+            </div>
+            <Button
+              class="push"
+              :label="t('settings.console.add')"
+              icon="pi pi-plus"
+              :disabled="!con.listening.value || con.full.value"
+              :aria-describedby="consoleDevices.length ? 'console-devices-sub' : undefined"
+              @click="openPair"
+            />
+          </div>
+          <p v-if="!consoleDevices.length" class="card-body console-empty">
+            <i class="pi pi-mobile" aria-hidden="true"></i>{{ t('settings.console.empty') }}
+          </p>
+          <template v-else>
+            <table class="table console-devices">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('settings.console.name') }}</th>
+                  <th scope="col">{{ t('settings.console.pairedAt') }}</th>
+                  <th scope="col">{{ t('settings.console.lastUsed') }}</th>
+                  <th scope="col"><span class="sr-only">{{ t('settings.console.actions') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in consoleDevices" :key="d.id">
+                  <th scope="row">{{ d.name }}</th>
+                  <td>{{ shortTime(d.createdAt) }}</td>
+                  <td>{{ usedText(d.lastUsedAt) }}</td>
+                  <td class="num">
+                    <Button :label="t('settings.console.revoke')" text :aria-label="t('settings.console.revokeLabel', { name: d.name })" @click="askRevoke(d)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="card-foot">
+              <Button :label="t('settings.console.revokeAll')" text @click="askRevokeAll" />
+            </div>
+          </template>
+        </section>
+
         <section v-show="section === 'features'" aria-labelledby="features">
           <h2 id="features" tabindex="-1">{{ t('settings.features') }}</h2>
           <FeatureList
@@ -280,6 +378,46 @@
         </section>
       </div>
     </div>
+    <dialog ref="pairEl" class="sheet" aria-labelledby="pair-title" @close="void con.dropCode()">
+      <h2 id="pair-title">{{ t('settings.console.pairTitle') }}</h2>
+      <template v-if="con.code.value && con.view.value">
+        <p>{{ t('settings.console.pairText', { url: consoleUrl(con.view.value) }) }}</p>
+        <p class="code-big" :class="{ gone: !con.left.value }">
+          <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
+          <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
+        </p>
+        <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: clock(con.left.value) }) }}</p>
+        <p v-else class="field-error" role="alert">{{ t('settings.console.expired') }}</p>
+      </template>
+      <div class="buttons sheet-actions">
+        <Button :label="t('twitch.cancel')" text autofocus @click="pairEl?.close()" />
+        <Button :label="t('settings.console.newCode')" :severity="con.left.value ? 'secondary' : undefined" @click="renewCode" />
+      </div>
+    </dialog>
+    <dialog ref="revokeEl" class="sheet" aria-labelledby="revoke-title" @close="onRevokeClose">
+      <h2 id="revoke-title">{{ t('settings.console.revokeTitle', { name: revoking?.name ?? '' }) }}</h2>
+      <p>{{ t('settings.console.revokeText') }}</p>
+      <div class="buttons sheet-actions">
+        <Button :label="t('twitch.cancel')" text autofocus @click="revokeEl?.close()" />
+        <Button :label="t('settings.console.revoke')" severity="danger" @click="revokeEl?.close('ok')" />
+      </div>
+    </dialog>
+    <dialog ref="revokeAllEl" class="sheet" aria-labelledby="revoke-all-title" @close="onRevokeAllClose">
+      <h2 id="revoke-all-title">{{ t('settings.console.revokeAllTitle', { n: consoleDevices.length }) }}</h2>
+      <p>{{ t('settings.console.revokeAllText') }}</p>
+      <div class="buttons sheet-actions">
+        <Button :label="t('twitch.cancel')" text autofocus @click="revokeAllEl?.close()" />
+        <Button :label="t('settings.console.revokeAll')" severity="danger" @click="revokeAllEl?.close('ok')" />
+      </div>
+    </dialog>
+    <dialog ref="portEl" class="sheet" aria-labelledby="port-title" @close="onPortClose">
+      <h2 id="port-title">{{ t('settings.console.portTitle', { port: pendingPort }) }}</h2>
+      <p>{{ t('settings.console.portText', { url: `http://127.0.0.1:${pendingPort}/` }) }}</p>
+      <div class="buttons sheet-actions">
+        <Button :label="t('twitch.cancel')" text autofocus @click="portEl?.close()" />
+        <Button :label="t('settings.console.portOk')" severity="danger" @click="portEl?.close('ok')" />
+      </div>
+    </dialog>
     <CheckinDisableDialog ref="disableDialog" @choose="disableCheckin" @cancel="pendingBulk = pendingService = undefined" />
   </FullPage>
 </template>
@@ -316,7 +454,8 @@ import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import { pendingGrant, requestScopes, signIn } from './scopes'
 import { GROUPS, showUnbuilt } from './tabs'
-import { errorToast, twitchOverview, useLiveEvents } from './home'
+import { PORT_MAX, PORT_MIN, ago, clock, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
+import { errorToast, successToast, twitchOverview, useLiveEvents } from './home'
 import TwitchSignIn from './TwitchSignIn.vue'
 import { TEXT_SIZE, saveTextSize, useTextSize } from './textsize'
 
@@ -325,10 +464,11 @@ const { t } = useI18n()
 const toast = useToast()
 const route = useRoute()
 
-const SECTIONS = ['general', 'connections', 'features', 'profiles', 'hotkeys', 'debug', 'backup', 'about'] as const
+const SECTIONS = ['general', 'connections', 'console', 'features', 'profiles', 'hotkeys', 'debug', 'backup', 'about'] as const
 const SECTION_ICONS: Record<(typeof SECTIONS)[number], string> = {
   general: 'pi pi-sliders-h',
   connections: 'pi pi-link',
+  console: 'pi pi-mobile',
   features: 'pi pi-th-large',
   profiles: 'pi pi-clone',
   hotkeys: 'pi pi-bolt',
@@ -342,7 +482,7 @@ const section = computed(() => (route.params.section as string | undefined) ?? '
 const router = useRouter()
 // Switching sections moves focus to the new section's heading, like entering a page; a hash naming a heading in the
 // shown section (a status light's #obs) wins, also when only the hash changes.
-const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', features: 'features', backup: 'backup', about: 'about' }
+const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', backup: 'backup', about: 'about' }
 watch([section, () => route.hash], ([s, hash]) =>
   nextTick(() => {
     const named = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
@@ -361,6 +501,152 @@ const passwordSet = ref(false)
 // The connection state follows the live stream; the first read covers the time before its snapshot.
 const loadedObsStatus = ref<Schemas['ObsStatusPayload']>()
 const live = useLiveEvents()
+
+// 遙控台.
+const consoleDevices = computed(() => live.value.consoleDevices ?? [])
+const pairEl = ref<HTMLDialogElement>()
+const revokeEl = ref<HTMLDialogElement>()
+const revokeAllEl = ref<HTMLDialogElement>()
+const portEl = ref<HTMLDialogElement>()
+const con = useConsoleSettings(
+  computed(() => live.value.consoleDevices),
+  (device) => {
+    pairEl.value?.close()
+    toast.add(successToast(t('settings.console.paired', { name: device.name })))
+  },
+)
+const consolePort = ref('')
+const portInputError = ref('')
+const pendingPort = ref(0)
+const revoking = ref<Schemas['Device']>()
+watch(
+  () => con.view.value?.port,
+  (port) => {
+    if (port !== undefined) consolePort.value = String(port)
+  },
+)
+const consoleState = computed(() => {
+  const v = con.view.value
+  if (!v?.enabled) return t('settings.console.state.off')
+  if (v.status.state === 'listening') return t('settings.console.state.listening')
+  if (v.status.state === 'failed') return t(v.status.code === 'console.port_in_use' ? 'settings.console.state.portInUse' : 'settings.console.state.failed')
+  return t('settings.console.state.starting')
+})
+const consoleDot = computed(() => {
+  const v = con.view.value
+  if (!v?.enabled) return 'dot-muted'
+  return { listening: 'dot-green', failed: 'dot-red', off: 'dot-yellow' }[v.status.state]
+})
+/** A typed port that is not one, the Host refusing it, or the saved one failing to start. */
+const portError = computed(() => {
+  if (portInputError.value) return portInputError.value
+  const status = con.view.value?.status
+  return status?.state === 'failed' ? errorMessage(status.code, { port: status.port }) : ''
+})
+const reportConsole = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+const shortTime = (at: string) =>
+  new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+function usedText(at: string) {
+  const [key, n] = ago(at)
+  return t(`settings.console.${key}`, { n })
+}
+
+async function switchConsole(on: boolean) {
+  try {
+    await con.save(on, con.view.value!.port)
+  } catch (e) {
+    reportConsole(e)
+  }
+}
+
+async function copyConsoleUrl() {
+  try {
+    await navigator.clipboard.writeText(consoleUrl(con.view.value!))
+    toast.add(successToast(t('settings.console.copied')))
+  } catch {
+    toast.add(errorToast(t('settings.console.copyFailed')))
+  }
+}
+
+function askPort() {
+  const port = parsePort(consolePort.value)
+  if (port === undefined) {
+    portInputError.value = t('settings.console.portRange', { min: PORT_MIN, max: PORT_MAX })
+    return
+  }
+  portInputError.value = ''
+  if (port === con.view.value!.port) return
+  pendingPort.value = port
+  portEl.value!.returnValue = ''
+  portEl.value!.showModal()
+}
+
+// Esc and Cancel keep the old port.
+async function onPortClose() {
+  if (portEl.value!.returnValue !== 'ok') {
+    consolePort.value = String(con.view.value!.port)
+    return
+  }
+  try {
+    await con.save(con.view.value!.enabled, pendingPort.value)
+    toast.add(successToast(t('settings.console.portDone', { port: pendingPort.value })))
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'console.port_invalid') portInputError.value = errorMessage(e.code)
+    else reportConsole(e)
+  }
+}
+
+async function openPair() {
+  try {
+    await con.newCode()
+    pairEl.value!.showModal()
+  } catch (e) {
+    reportConsole(e)
+  }
+}
+
+async function renewCode() {
+  try {
+    await con.newCode()
+    toast.add({ severity: 'info', summary: t('settings.console.newCodeDone'), life: 3000 })
+  } catch (e) {
+    reportConsole(e)
+  }
+}
+
+function askRevoke(device: Schemas['Device']) {
+  revoking.value = device
+  revokeEl.value!.returnValue = ''
+  revokeEl.value!.showModal()
+}
+
+async function onRevokeClose() {
+  const device = revoking.value
+  if (revokeEl.value!.returnValue !== 'ok' || !device) return
+  try {
+    await con.revoke(device.id)
+    toast.add(successToast(t('settings.console.revoked', { name: device.name })))
+  } catch (e) {
+    reportConsole(e)
+  }
+}
+
+function askRevokeAll() {
+  revokeAllEl.value!.returnValue = ''
+  revokeAllEl.value!.showModal()
+}
+
+async function onRevokeAllClose() {
+  if (revokeAllEl.value!.returnValue !== 'ok') return
+  try {
+    await con.revokeAll()
+    toast.add(successToast(t('settings.console.revokedAll')))
+  } catch (e) {
+    reportConsole(e)
+  }
+}
+
+void con.load()
 const obsStatus = computed(() => live.value.obs ?? loadedObsStatus.value)
 const obsEditing = ref(false)
 const obsEditBtn = ref<{ $el: HTMLElement }>()
@@ -1109,6 +1395,50 @@ p + .form-panel {
   .perm-table :is(th, td):first-child {
     padding-inline: 0;
   }
+}
+
+/* 遙控台. */
+.inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.inline code {
+  overflow-wrap: anywhere;
+}
+
+.port-input {
+  max-width: 8rem;
+}
+
+.field-error {
+  color: var(--p-red-400);
+}
+
+.console-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--p-text-muted-color);
+}
+
+.console-devices :is(th, td):first-child {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.code-big {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 2.25rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.15em;
+}
+
+.code-big.gone {
+  opacity: 0.35;
 }
 
 .perm-help {

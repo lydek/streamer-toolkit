@@ -8,6 +8,7 @@ export type Incoming =
   | components['schemas']['ChatPinnedEvent']
   | components['schemas']['OverlayConnectionsEvent']
   | components['schemas']['TemplateStatusEvent']
+  | components['schemas']['ConsoleDevicesEvent']
   | components['schemas']['CheckinOutboxEvent']
   | components['schemas']['ObsMetersEvent']
   | components['schemas']['AlertEvent']
