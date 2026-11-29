@@ -248,7 +248,7 @@ import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, triggerRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -351,6 +351,8 @@ const { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, 
 )
 const songsChanged = ref(0)
 const live = useLiveEvents(2000, (msg) => {
+  // The live state changes these in place (see `useLiveEvents`); the chat and alerts tiles read them.
+  if (msg.type === 'chat.message' || msg.type === 'chat.removed' || msg.type === 'alert') triggerRef(live)
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()
   chatLog.value = applyChat(chatLog.value, msg)

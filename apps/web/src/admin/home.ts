@@ -240,6 +240,15 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   return next
 }
 
+const QUIET = new Set<string>(['lastSeq', 'lastChat', 'lastAlert'])
+
+/** Whether `next` differs from `state` only in fields that change with every chat message or alert. */
+function quietChange(state: LiveState, next: LiveState) {
+  const a = state as unknown as Record<string, unknown>
+  const b = next as unknown as Record<string, unknown>
+  return [...Object.keys(a), ...Object.keys(b)].every((k) => QUIET.has(k) || a[k] === b[k])
+}
+
 /**
  * Connects to `/ws/admin`, sends the admin token as the first message (on every reconnect too), and reconnects until
  * the calling scope ends. `onMessage` also gets every message, snapshots after a reconnect included.
@@ -265,7 +274,11 @@ export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => voi
       )
     socket.onmessage = (e) => {
       const msg = JSON.parse(e.data) as Incoming
-      state.value = applyLive(state.value, msg)
+      const before = state.value
+      const next = applyLive(before, msg)
+      // Only home's tiles read these (home triggers itself): changed in place, the screens that read the rest stay put.
+      if (next !== before && quietChange(before, next)) Object.assign(before, next)
+      else state.value = next
       onMessage?.(msg)
     }
     socket.onclose = () => {

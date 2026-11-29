@@ -131,6 +131,44 @@ describe('HomeView chat tile', () => {
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="chat"]')).not.toBeNull()
   })
+
+  it('follows new alerts and clears when the last chat message is removed', async () => {
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        sockets.push(this)
+      }
+      close() {}
+    })
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok(path === '/api/admin/home-tiles' ? ['chat', 'alerts'] : path === '/api/admin/modules' ? ['chat', 'alerts'].map((id) => ({ id, enabled: true, closed: false })) : path === '/api/admin/checkin/today' ? { count: 0, recent: [] } : responses[path])) as never)
+    await home()
+    // A tile's line waits a few seconds between changes.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    let seq = 0
+    const send = (msg: object) => sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify({ version: 1, occurredAt: '', source: 'twitch', seq: ++seq, ...msg }) }))
+    const message = { id: 'c1', type: 'chat.message', version: 1, seq: 1, occurredAt: '', source: 'twitch', payload: { messageId: 'c1', userId: '1', userLogin: 'fan', userName: 'Fan', text: 'hi', fragments: [], badges: [] } }
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state']
+    send({ id: 's', type: 'snapshot', payload: { ...Object.fromEntries(topics.map((k) => [k, []])), 'chat.message': [message] } })
+    seq = 1
+    await flushPromises()
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    const tile = (id: string) => document.querySelector(`[data-drawer-tile="${id}"]`)!.closest('.tile-wrap')!
+    expect(tile('chat').textContent).toContain('Fan：hi')
+    expect(tile('alerts').textContent).toContain(t('alerts.empty'))
+
+    send({ id: 'a', type: 'alert', payload: { kind: 'follow', userId: '7', userLogin: 'fan2', userName: 'Fan2', durationMs: 6000, sound: { kind: 'built_in', volume: 100 } } })
+    send({ id: 'r', type: 'chat.removed', payload: { messageId: 'c1' } })
+    await flushPromises()
+    vi.advanceTimersByTime(3000)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(tile('alerts').textContent).not.toContain(t('alerts.empty'))
+    expect(tile('alerts').textContent).toContain('Fan2')
+    expect(tile('chat').textContent).toContain(t('home.chatEmpty'))
+  })
 })
 
 describe('HomeView stage blocks', () => {
