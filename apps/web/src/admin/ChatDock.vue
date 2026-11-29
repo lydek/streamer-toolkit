@@ -76,12 +76,16 @@
       <ul v-if="filter === 'events'" class="events" role="log" aria-live="off" :aria-label="t('dock.filter.events')">
         <li v-if="!shownEvents.length">{{ t('alerts.empty') }}</li>
         <!-- Viewer input only ever goes in as text. -->
-        <li v-for="e in shownEvents" :key="e.id"><i class="pi pi-bolt" aria-hidden="true"></i>{{ e.title }}</li>
+        <li v-for="e in shownEvents" :key="e.id">
+          <i class="pi pi-bolt" aria-hidden="true"></i>{{ e.title }}
+          <span v-if="e.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
+        </li>
       </ul>
       <ChatNow
         v-else
         ref="chatNow"
         :log="shownLog"
+        :alerts="filter === 'all' && chatDisplay.events !== false ? shownAlerts : undefined"
         :broadcaster-id="broadcaster?.id"
         :disconnected="live.status === 'failed'"
         in-dock
@@ -103,9 +107,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
-import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError } from './api'
+import { type FeedAlert, alertFeed } from './alertFeed'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
+import { chatDisplay } from './chatDisplay'
 import RewardPicker from './RewardPicker.vue'
 import ChatNow from './ChatNow.vue'
 import { pause, resume, useChatHistory } from './chatLog'
@@ -114,8 +119,6 @@ import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, shownWidth, 
 import { followDrag } from './drag'
 import { useModules } from './features'
 import { errorToast, twitchOverview, useLiveEvents } from './home'
-
-const EVENT_LIMIT = 100
 
 const { t } = useI18n()
 const toast = useToast()
@@ -163,12 +166,7 @@ function openFullPage() {
   void router.push('/chat-log')
 }
 const { log, accept, historyFailed } = useChatHistory()
-const events = shallowRef<{ id: string; title: string }[]>([])
-const live = useLiveEvents(2000, (msg) => {
-  accept(msg)
-  // Every alert that arrived, whether or not an overlay in OBS plays it.
-  if (msg.type === 'alert.received') events.value = [...events.value, { id: msg.id, title: alertTitle(msg.payload) }].slice(-EVENT_LIMIT)
-})
+const live = useLiveEvents(2000, accept)
 
 // "Mentions me" needs the broadcaster's login; it follows signing in, out and switching accounts (app bar polling).
 const broadcaster = computed(() => {
@@ -186,7 +184,18 @@ const shownLog = computed(() => {
   )
   return { ...log.value, messages }
 })
-const shownEvents = computed(() => [...events.value].reverse().filter((e) => matches(e.title)))
+// Alerts come from the app bar (alertFeed.ts), so the list survives closing the panel. 事件 lists them newest first;
+// 全部 puts them among the chat lines when the 事件 display setting is on. While chat is paused, 全部 keeps a copy
+// of the whole list as it was (new alerts wait, and the list trimming its oldest changes nothing on screen); the
+// search still applies to that copy.
+const pausedFeed = shallowRef<FeedAlert[]>()
+watch(
+  () => log.value.paused,
+  (paused) => (pausedFeed.value = paused ? alertFeed.value : undefined),
+  { immediate: true },
+)
+const shownAlerts = computed(() => (pausedFeed.value ?? alertFeed.value).filter((e) => matches(e.title)))
+const shownEvents = computed(() => alertFeed.value.filter((e) => matches(e.title)).reverse())
 
 async function save() {
   try {

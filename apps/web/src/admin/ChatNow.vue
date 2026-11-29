@@ -29,9 +29,15 @@
       :style="{ fontSize: `${chatDisplay.textSize}%` }"
       @scroll="onScroll"
     >
-      <p v-if="!log.messages.length">{{ t('home.chatEmpty') }}</p>
-      <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
-      <ChatLine v-for="m in shownMessages" :key="m.id" class="msg" :message="m" :name-color="color(m)" :broadcaster-id="broadcasterId" />
+      <p v-if="!rows.length">{{ t('home.chatEmpty') }}</p>
+      <!-- Viewer input only ever goes in as text ({{ }}), never as markup. Alerts sit among the lines by time. -->
+      <template v-for="r in rows" :key="r.id">
+        <p v-if="r.alert" class="msg alert" data-alert>
+          <i class="pi pi-bolt" aria-hidden="true"></i>{{ r.alert.title }}
+          <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
+        </p>
+        <ChatLine v-else class="msg" :message="r.message!" :name-color="color(r.message!)" :broadcaster-id="broadcasterId" />
+      </template>
     </div>
     <button v-if="inDock && log.paused" type="button" class="dock-new" @click="jump">
       {{ log.unseen ? t('dock.newMessages', { n: log.unseen }) : t('dock.jumpLatest') }}
@@ -47,11 +53,20 @@ import type { ChatEvent } from '../overlay/chat/chat'
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
-import { type ChatLog, type Rgb, backgroundOf, nameColor, pause, resume } from './chatLog'
+import type { FeedAlert } from './alertFeed'
+import { type ChatLog, type LoggedChat, type Rgb, backgroundOf, nameColor, pause, resume } from './chatLog'
 
 /** `dockSide`: shown in the docked panel, whose display menu also picks the panel's side.
  * `inDock`: header owns pause/display controls; list fills the panel unboxed with a floating new-messages pill. */
-const props = defineProps<{ log: ChatLog; broadcasterId?: string; disconnected?: boolean; dockSide?: boolean; inDock?: boolean }>()
+const props = defineProps<{
+  log: ChatLog
+  broadcasterId?: string
+  disconnected?: boolean
+  dockSide?: boolean
+  inDock?: boolean
+  /** Alerts to show among the lines (the docked panel, when its 事件 setting is on). */
+  alerts?: FeedAlert[]
+}>()
 const emit = defineEmits<{ 'update:log': [ChatLog] }>()
 const { t } = useI18n()
 
@@ -65,6 +80,14 @@ const ownOnly = ref(false)
 const shownMessages = computed(() =>
   ownOnly.value && partners.value.length ? props.log.messages.filter((m) => !m.payload.sharedFrom) : props.log.messages,
 )
+// Chat lines and alerts in time order (the panel holds the alerts still while chat is paused, ChatDock.vue).
+type Row = { id: string; at: string; message?: LoggedChat; alert?: FeedAlert }
+const rows = computed(() => {
+  const messages: Row[] = shownMessages.value.map((m) => ({ id: m.id, at: m.occurredAt, message: m }))
+  const alerts: Row[] = (props.alerts ?? []).map((a) => ({ id: `alert-${a.id}`, at: a.occurredAt, alert: a }))
+  return alerts.length ? [...messages, ...alerts].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) : messages
+})
+
 // Theme surface.900 until the real background is read on mount.
 const bg = ref<Rgb>([0x15, 0x17, 0x25])
 const colors = new Map<string, string>()
@@ -102,6 +125,14 @@ async function jump() {
   await nextTick()
   toBottom()
 }
+
+watch(
+  // The newest alert, not the count: the list stops growing at its limit (alertFeed.ts).
+  () => props.alerts?.at(-1)?.id,
+  () => {
+    if (!props.log.paused) void nextTick(toBottom)
+  },
+)
 
 watch(
   () => props.log.messages,
@@ -178,6 +209,23 @@ defineExpose({ jump })
 
 .log .msg {
   margin-bottom: 0.125rem;
+}
+
+/* An alert stands apart from the chat lines (as the prototype): a tinted row with an accent edge. */
+.log .alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-left: 3px solid var(--p-yellow-400);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--p-yellow-400) 12%, transparent);
+}
+
+.log .alert .pi {
+  color: var(--p-yellow-400);
 }
 
 .chat-now.in-dock {

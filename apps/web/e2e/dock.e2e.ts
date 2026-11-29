@@ -242,7 +242,7 @@ test('badge images, shared chat with 只看本頻道, and display settings that 
   await panel(page).getByRole('button', { name: zh.chat.display.title }).click()
   await panel(page).getByRole('checkbox', { name: zh.chat.display.badges }).uncheck()
   await expect(log.getByRole('img', { name: 'Moderator' })).toHaveCount(0)
-  await expect.poll(() => saved.at(-1)).toEqual({ style: 'standard', avatars: true, badges: false, time: true, textSize: 100 })
+  await expect.poll(() => saved.at(-1)).toEqual({ style: 'standard', avatars: true, badges: false, time: true, events: true, textSize: 100 })
 })
 
 test('with chat docked at 1280px the home drawer floats over the tiles instead of squeezing them; wider, it sits beside them', async ({ page }) => {
@@ -293,7 +293,7 @@ test('at 340px wide every chat filter shows whole, wrapping to a second line ins
   expect(await filters.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true)
 })
 
-test('in the display settings each label sits right over its control, and 頭像, 徽章 and 時間 share one row', async ({ page }) => {
+test('in the display settings each label sits right over its control, and 頭像, 徽章, 時間 and 事件 share one row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, { open: true, width: 340 })
   await panel(page).getByRole('button', { name: zh.chat.display.title }).click()
@@ -309,5 +309,123 @@ test('in the display settings each label sits right over its control, and 頭像
     const checks = [...el.querySelectorAll('.check')].map((c) => Math.round(box(c).top))
     return { pairs, oneRow: new Set(checks).size === 1, checks: checks.length, first: el.querySelector('.group-label')!.textContent }
   })
-  expect(layout).toEqual({ pairs: [true, true, true], oneRow: true, checks: 3, first: zh.chat.display.side })
+  expect(layout).toEqual({ pairs: [true, true, true], oneRow: true, checks: 4, first: zh.chat.display.side })
+})
+
+test('alerts sit among the chat lines by time, marked when simulated; 事件 off shows chat only, and the list survives closing the panel', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  let dockState: { open: boolean; width: number } = { open: true, width: 340 }
+  await page.route('**/api/admin/chat-dock', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: dockState })
+    dockState = r.request().postDataJSON()
+    return r.fulfill({ status: 204 })
+  })
+  const saved: unknown[] = []
+  await page.route('**/api/admin/chat-display', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: null })
+    saved.push(r.request().postDataJSON())
+    return r.fulfill({ status: 204 })
+  })
+  const at = (s: number) => `2026-11-18T10:00:${String(s).padStart(2, '0')}.000Z`
+  const message = (seq: number, name: string, text: string, s: number) => ({ ...chat(seq, name, text), occurredAt: at(s) })
+  const alert = (id: string, seq: number, name: string, s: number, source = 'twitch') => ({
+    id, type: 'alert.received', version: 1, seq, occurredAt: at(s), source,
+    payload: { kind: 'follow', userId: id, userLogin: name.toLowerCase(), userName: name, durationMs: 6000, sound: { kind: 'built_in', volume: 100 } },
+  })
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [message(1, 'Fish', 'first line', 0)], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    ws.send(JSON.stringify(alert('a1', 2, 'Fan', 10)))
+    ws.send(JSON.stringify(message(3, 'Kai', 'after the follow', 20)))
+    ws.send(JSON.stringify(alert('a2', 4, 'Sim', 30, 'simulation')))
+  })
+  await page.goto('/admin/')
+  await toLiveHome(page)
+  const log = panel(page).getByRole('log', { name: zh.chat.log })
+  const rows = log.locator('.msg')
+  await expect(rows).toHaveCount(4)
+  // In time order, the follows standing apart from the chat lines; only the simulated one is marked.
+  expect(await rows.evaluateAll((els) => els.map((e) => [e.hasAttribute('data-alert'), (e.textContent ?? '').includes('first line') ? 'chat1' : (e.textContent ?? '').includes('after the follow') ? 'chat2' : 'alert', !!e.querySelector('[data-simulated]')]))).toEqual([
+    [false, 'chat1', false], [true, 'alert', false], [false, 'chat2', false], [true, 'alert', true],
+  ])
+
+  // Closing and opening the panel keeps them.
+  await panel(page).getByRole('button', { name: zh.dock.close }).click()
+  await expect(panel(page)).toHaveCount(0)
+  await page.getByRole('banner').getByRole('button', { name: zh.dock.title, exact: true }).click()
+  await expect(log.locator('[data-alert]')).toHaveCount(2)
+
+  // 事件 off: chat only in 全部, saved; the 事件 filter still lists them.
+  await panel(page).getByRole('button', { name: zh.chat.display.title }).click()
+  await panel(page).getByRole('checkbox', { name: zh.chat.display.events }).uncheck()
+  await expect(log.locator('[data-alert]')).toHaveCount(0)
+  await expect(log.locator('.msg')).toHaveCount(2)
+  await expect.poll(() => (saved.at(-1) as { events?: boolean } | undefined)?.events).toBe(false)
+  await panel(page).getByRole('button', { name: zh.chat.display.title }).click()
+  await panel(page).getByRole('button', { name: zh.dock.filter.events }).click()
+  await expect(panel(page).locator('.events li')).toHaveCount(2)
+})
+
+test('a new alert still scrolls the chat to the end once 100 alerts are kept', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  const alert = (n: number) => ({
+    id: `a${n}`, type: 'alert.received', version: 1, seq: n + 1, occurredAt: new Date(Date.UTC(2026, 10, 18, 10, 0, n)).toISOString(), source: 'twitch',
+    payload: { kind: 'follow', userId: `u${n}`, userLogin: `fan${n}`, userName: `Fan${n}`, durationMs: 6000, sound: { kind: 'built_in', volume: 100 } },
+  })
+  const sockets: import('@playwright/test').WebSocketRoute[] = []
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    sockets.push(ws)
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    for (let n = 1; n <= 100; n++) ws.send(JSON.stringify(alert(n)))
+  })
+  await page.goto('/admin/')
+  await toLiveHome(page)
+  const log = panel(page).getByRole('log', { name: zh.chat.log })
+  await expect(log.locator('[data-alert]')).toHaveCount(100)
+  for (const ws of sockets) ws.send(JSON.stringify(alert(101)))
+  await expect(log.locator('[data-alert]').last()).toContainText('Fan101')
+  await expect.poll(() => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight <= 2)).toBe(true)
+
+  // Paused at the limit: a new alert drops the oldest from the list, but what is on screen stays as it was.
+  await panel(page).getByRole('button', { name: zh.dock.pauseScroll }).click()
+  for (const ws of sockets) ws.send(JSON.stringify(alert(102)))
+  await page.waitForTimeout(300)
+  await expect(log.locator('[data-alert]')).toHaveCount(100)
+  await expect(log.locator('[data-alert]').first()).toContainText('Fan2')
+  await panel(page).getByRole('button', { name: zh.dock.resumeScroll }).click()
+  await expect(log.locator('[data-alert]').last()).toContainText('Fan102')
+})
+
+test('pausing keeps the alerts already shown after the last chat line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  const follow = {
+    id: 'a1', type: 'alert.received', version: 1, seq: 2, occurredAt: '2026-11-18T10:00:30.000Z', source: 'twitch',
+    payload: { kind: 'follow', userId: 'u1', userLogin: 'fan', userName: 'Fan', durationMs: 6000, sound: { kind: 'built_in', volume: 100 } },
+  }
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [{ ...chat(1, 'Fish', 'before the follow'), occurredAt: '2026-11-18T10:00:00.000Z' }], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    ws.send(JSON.stringify(follow))
+  })
+  await page.goto('/admin/')
+  await toLiveHome(page)
+  const log = panel(page).getByRole('log', { name: zh.chat.log })
+  await expect(log.locator('[data-alert]')).toHaveCount(1)
+  await panel(page).getByRole('button', { name: zh.dock.pauseScroll }).click()
+  await expect(panel(page).getByRole('button', { name: zh.dock.resumeScroll })).toBeVisible()
+  await expect(log.locator('[data-alert]')).toHaveCount(1)
+
+  // Still paused: the search and filters keep applying to the alerts kept.
+  await panel(page).getByRole('button', { name: zh.dock.search }).click()
+  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('nobody')
+  await expect(log.locator('[data-alert]')).toHaveCount(0)
+  await panel(page).getByRole('searchbox', { name: zh.dock.search }).fill('')
+  await expect(log.locator('[data-alert]')).toHaveCount(1)
+  // Another filter, then back to 全部: the alerts are still there.
+  await panel(page).getByRole('button', { name: zh.dock.filter.mentions }).click()
+  await panel(page).getByRole('button', { name: zh.dock.filter.all }).click()
+  await expect(log.locator('[data-alert]')).toHaveCount(1)
 })

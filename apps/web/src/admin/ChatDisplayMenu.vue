@@ -40,8 +40,9 @@
         />
       </div>
       <div class="checks">
-        <span v-for="k in TOGGLES" :key="k" class="check">
-          <Checkbox :model-value="chatDisplay[k]" :input-id="`${id}-${k}`" binary @update:model-value="(v: boolean) => save({ [k]: v })" />
+        <!-- 事件 only in the docked panel, the one chat view that lists alerts. -->
+        <span v-for="k in dockSide ? [...TOGGLES, 'events' as const] : TOGGLES" :key="k" class="check">
+          <Checkbox :model-value="chatDisplay[k] !== false" :input-id="`${id}-${k}`" binary @update:model-value="(v: boolean) => save({ [k]: v })" />
           <label :for="`${id}-${k}`">{{ t(`chat.display.${k}`) }}</label>
         </span>
       </div>
@@ -208,7 +209,7 @@ async function save(change: Partial<ChatDisplay>) {
   font-size: 0.8125rem;
 }
 
-/* 頭像, 徽章 and 時間 side by side. */
+/* 頭像, 徽章, 時間 (and 事件 in the dock) side by side. */
 .checks {
   display: flex;
   flex-wrap: wrap;

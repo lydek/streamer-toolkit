@@ -10984,6 +10984,10 @@
           "badges": {
             "type": "boolean"
           },
+          "events": {
+            "type": "boolean",
+            "description": "Alerts (follows, subs, cheers, raids…) shown among the chat lines; off shows chat only. A settings file from\nbefore this field reads as on."
+          },
           "style": {
             "$ref": "#/components/schemas/ChatStyle"
           },

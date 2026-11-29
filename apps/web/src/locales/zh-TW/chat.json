@@ -82,6 +82,7 @@
     "paused": "已暫停 · {n} 則新訊息",
     "disconnected": "已斷線，正在重新連線……",
     "broadcaster": "實況主",
+    "simulated": "模擬",
     "deleted": "這則訊息已被管理員刪除",
     "firstChat": "第一次聊天",
     "returning": "回訪 · {n} 天沒來",
@@ -101,6 +102,7 @@
       "avatars": "頭像",
       "badges": "徽章",
       "time": "時間",
+      "events": "事件",
       "textSize": "字級",
       "side": "聊天室位置",
       "sides": {
