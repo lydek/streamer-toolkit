@@ -317,6 +317,61 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn the_session_index_keeps_old_records_and_the_session_summary() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        // A database from before the index.
+        Migrator::with_migrations(MIGRATOR.iter().take(1).cloned().collect())
+            .run(&pool)
+            .await
+            .unwrap();
+        for (i, (kind, session)) in [("follow", "s1"), ("raid", "s2"), ("cheer", "s1")]
+            .into_iter()
+            .enumerate()
+        {
+            sqlx::query(
+                "INSERT INTO activity_events (id, twitch_message_id, kind, bits, session_id, occurred_at) \
+                 VALUES (?, ?, ?, 100, ?, ?)",
+            )
+            .bind(i.to_string())
+            .bind(format!("m{i}"))
+            .bind(kind)
+            .bind(session)
+            .bind(format!("2026-11-19T10:0{i}:00.000000Z"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let before = (
+            session_entries(&pool, "s1").await.unwrap(),
+            session_counts(&pool, "s1").await.unwrap(),
+        );
+        MIGRATOR.run(&pool).await.unwrap();
+        assert_eq!(
+            (
+                session_entries(&pool, "s1").await.unwrap(),
+                session_counts(&pool, "s1").await.unwrap()
+            ),
+            before
+        );
+        assert_eq!(before.0.len(), 2);
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+            "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM activity_events WHERE session_id = 's1'",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert!(
+            plan.iter()
+                .any(|(.., step)| step.contains("activity_events_session")),
+            "{plan:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_big_gift_never_pushes_older_activity_past_the_limit() {
         let pool = pool().await;
         // A follow, then a gift of 50 and the 50 subs it hands out.
