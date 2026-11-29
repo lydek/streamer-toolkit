@@ -6,6 +6,17 @@
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
 }
 
+/* Thin scrollbars in the theme's colours, a little stronger on hover (as the prototype). A rule that hides a row's
+   scrollbar (`scrollbar-width: none`) is more specific than `*`, so it still wins. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--p-surface-700) transparent;
+}
+
+*:hover {
+  scrollbar-color: var(--p-surface-600) transparent;
+}
+
 body {
   margin: 0;
   /* Long viewer names and titles wrap instead of widening the page. */
