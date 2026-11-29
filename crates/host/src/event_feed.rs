@@ -94,6 +94,7 @@ pub(crate) enum FeedOutcome {
     Skipped,
     Cleared,
     Stopped,
+    QueueFull,
 }
 
 impl From<Option<Outcome>> for FeedOutcome {
@@ -107,6 +108,7 @@ impl From<Option<Outcome>> for FeedOutcome {
             Some(Outcome::Skipped) => Self::Skipped,
             Some(Outcome::Cleared) => Self::Cleared,
             Some(Outcome::Stopped) => Self::Stopped,
+            Some(Outcome::QueueFull) => Self::QueueFull,
         }
     }
 }
