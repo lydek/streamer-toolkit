@@ -594,6 +594,8 @@ fn admin_close_requested(app: &AppHandle) {
 fn hide_admin_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(ADMIN) {
         let _ = w.hide();
+        // Hiding the window alone does not tell WebView2: the page would stay `visible` and keep its meters socket.
+        let _ = w.as_ref().hide();
     }
     let _ = app.emit_to(ADMIN, CLOSE_HINT_EVENT, false);
 }
@@ -791,6 +793,7 @@ fn show_main_window(app: &AppHandle) {
         .or_else(|| app.get_webview_window(PORT_PAGE));
     if let Some(w) = window {
         let _ = w.unminimize();
+        let _ = w.as_ref().show();
         let _ = w.show();
         let _ = w.set_focus();
         return;
