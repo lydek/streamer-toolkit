@@ -406,3 +406,41 @@ async fn signing_out_during_a_read_clears_at_once_and_the_late_answer_is_dropped
     let later = tokio::time::timeout(Duration::from_secs(3), next_pin(&mut socket)).await;
     assert!(later.is_err(), "the late answer is not shown: {later:?}");
 }
+
+#[tokio::test]
+async fn connections_close_together_read_the_pin_once_but_a_pin_change_or_a_later_one_reads_again()
+{
+    let fake = Fake::default();
+    *fake.pinned.lock().unwrap() = Some("m-0".into());
+    let (app, port) = host("connects", &fake, "moderator:manage:chat_messages").await;
+    let mut socket = admin_socket(port).await;
+    let first = snapshot(&mut socket).await;
+    latest(&mut socket, &first, "chat.pinned").await;
+    let mut others = Vec::new();
+    for _ in 0..3 {
+        others.push(admin_socket(port).await);
+    }
+    // A connection that does not read still starts with the pin shown.
+    let first = snapshot(&mut others[0]).await;
+    assert_eq!(
+        first["payload"]["chat.pinned"][0]["payload"]["pinned"]["messageId"],
+        "m-0"
+    );
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(fake.reads(), 1);
+
+    // Its own pin is read again at once.
+    assert_eq!(
+        change(&app, Method::PUT, "m-1").await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(next_pin(&mut socket).await.as_deref(), Some("m-1"));
+    assert_eq!(fake.reads(), 2);
+
+    // A connection after the gap reads again, so a pin changed elsewhere shows.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    *fake.pinned.lock().unwrap() = Some("m-2".into());
+    others.push(admin_socket(port).await);
+    assert_eq!(next_pin(&mut socket).await.as_deref(), Some("m-2"));
+    assert_eq!(fake.reads(), 3);
+}

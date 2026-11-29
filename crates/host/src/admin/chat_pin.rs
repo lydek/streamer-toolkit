@@ -1,12 +1,15 @@
 //! Pinning chat messages (Helix `/chat/pins`, `moderator:manage:chat_messages`). Nothing is stored. Twitch has no
-//! EventSub event for pins, so one task reads the pin and publishes `chat.pinned`: when an admin window connects,
-//! after each of its own actions, when the sign-in, the use of Twitch or the stream's state changes, and every 30 s
-//! while live. A read that fails is tried again.
+//! EventSub event for pins, so one task reads the pin and publishes `chat.pinned`: when an admin window connects
+//! (at most once per `POLL` for all connections together), after each of its own actions, when the sign-in, the use
+//! of Twitch or the stream's state changes, and every `POLL` while live. A read that fails is tried again.
 
 use super::*;
 use crate::admin::rewards::{broadcaster_with, valid_twitch_id};
 use std::{
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 use tokio::{
@@ -32,6 +35,8 @@ pub(crate) struct Pins {
     watching: AtomicUsize,
     /// Asks for the pin to be read again.
     stale: Notify,
+    /// When an admin socket connecting last asked for a read.
+    connect_read: Mutex<Option<Instant>>,
 }
 
 /// Counts an admin event socket until it drops.
@@ -43,9 +48,15 @@ impl Pins {
         self.stale.notify_one();
     }
 
+    /// Counts an admin socket and asks for a read, unless another socket connecting asked less than `POLL` ago:
+    /// reconnects and the mixer's own socket come often, and a pin rarely changes elsewhere.
     pub(crate) fn watch(&self) -> Watching<'_> {
         self.watching.fetch_add(1, Ordering::Relaxed);
-        self.refresh();
+        let mut last = self.connect_read.lock().unwrap();
+        if last.is_none_or(|at| at.elapsed() >= POLL) {
+            *last = Some(Instant::now());
+            self.refresh();
+        }
         Watching(self)
     }
 
