@@ -1,0 +1,116 @@
+/* The cards of the settings sections drawn as cards (connections, console); each includes this as a scoped style. */
+.card {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+}
+
+.conn-card {
+  max-width: 52rem;
+  padding: 0;
+  border: 0;
+  background: var(--p-surface-900);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.badge-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+  font-size: 1.125rem;
+  flex-shrink: 0;
+}
+
+/* With a line under the card title, as tall as the two (as the page header's icon, FullPage.vue):
+   h2 1rem × 1.35 + gap 0.125rem + sub 0.8125rem × 1.35 ≈ 2.57rem. */
+.card-head:has(.card-title .sub) .badge-icon {
+  width: 2.5625rem;
+  height: 2.5625rem;
+}
+
+.card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.card-title .sub {
+  line-height: 1.35;
+}
+
+.sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-green {
+  background: var(--p-green-400);
+}
+
+.dot-yellow {
+  background: var(--p-yellow-400);
+}
+
+.dot-red {
+  background: var(--p-red-400);
+}
+
+.dot-muted {
+  background: var(--p-surface-500);
+}
+
+.push {
+  margin-left: auto;
+}
+
+.card-body {
+  padding: 0 1.25rem 1rem;
+}
+
+.obs-rows {
+  container-type: inline-size;
+  padding: 0 1.25rem;
+}
+
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.card + .card {
+  margin-top: 1rem;
+}
+
+.card h2 {
+  margin-top: 0;
+}
