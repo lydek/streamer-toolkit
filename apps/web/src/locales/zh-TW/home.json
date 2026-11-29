@@ -174,7 +174,8 @@
       "declined": "被模組拒絕",
       "skipped": "已跳過",
       "cleared": "已清空排隊",
-      "stopped": "緊急停止"
+      "stopped": "緊急停止",
+      "queue_full": "佇列已滿，沒有播"
     }
   },
   "leaderboard": {

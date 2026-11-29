@@ -1,6 +1,6 @@
 //! One queue for what the overlays present (alerts, stamp cards, reward sounds and videos): items play one at a time, in the
-//! order they came, with no size limit, so nothing overlaps and nothing is dropped. Modules still decide what to
-//! show; the queue only paces it. The broadcaster can skip the item playing, clear what waits, or stop everything
+//! order they came, so nothing overlaps. At most [`MAX_WAITING`] wait; an item past that is not played. Modules
+//! still decide what to show; the queue only paces it. The broadcaster can skip the item playing, clear what waits, or stop everything
 //! at once.
 
 use std::{
@@ -18,6 +18,9 @@ use utoipa::ToSchema;
 
 /// The pause between two items.
 pub const DEFAULT_GAP: Duration = Duration::from_secs(1);
+
+/// How many items can wait; one pushed while this many wait is not played.
+pub const MAX_WAITING: usize = 200;
 
 /// The overlay that presents an item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -86,6 +89,8 @@ pub enum Outcome {
     Cleared,
     /// Ended or dropped by the emergency stop.
     Stopped,
+    /// Not queued: [`MAX_WAITING`] items were already waiting.
+    QueueFull,
 }
 
 pub struct Item {
@@ -154,6 +159,8 @@ type OnAir = Box<dyn Fn(Stage) -> bool + Send + Sync>;
 struct State {
     waiting: VecDeque<Item>,
     current: Option<Playing>,
+    /// The queue turned an item away since it last took one; logged once per full spell.
+    full: bool,
 }
 
 pub struct Presenter {
@@ -191,9 +198,20 @@ impl Presenter {
         presenter
     }
 
-    /// Queues `item` behind everything already waiting.
+    /// Queues `item` behind everything already waiting; when [`MAX_WAITING`] already wait, it is not played and
+    /// its `done` hears [`Outcome::QueueFull`].
     pub fn push(&self, item: Item) {
         let mut state = self.state.lock().unwrap();
+        if state.waiting.len() >= MAX_WAITING {
+            let first = !std::mem::replace(&mut state.full, true);
+            drop(state);
+            if first {
+                tracing::warn!(stage = ?item.stage, "presentation queue full, items not played");
+            }
+            report(item.done, Outcome::QueueFull);
+            return;
+        }
+        state.full = false;
         state.waiting.push_back(item);
         self.publish(&state);
         drop(state);
@@ -595,11 +613,38 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn plays_in_order_one_at_a_time_without_a_limit() {
+    async fn an_item_past_the_cap_is_not_played_and_reports_a_full_queue() {
+        let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        // One plays, the cap's worth waits.
+        presenter.push(item(Stage::Alerts, 1000, &tx, 0));
+        assert_eq!(rx.recv().await.unwrap().0, 0);
+        for n in 1..=u32::try_from(MAX_WAITING).unwrap() {
+            presenter.push(item(Stage::Alerts, 1000, &tx, n));
+        }
+        assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+
+        let recent = Recent::default();
+        presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 999));
+        assert_eq!(recent.list()[0].outcome, Some(Outcome::QueueFull));
+        assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+        assert_eq!(PlayResult::from(Outcome::QueueFull), PlayResult::QueueFull);
+
+        // Below the cap again, an item queues as before.
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        assert_eq!(rx.recv().await.unwrap().0, 1);
+        presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 1000));
+        assert_eq!(recent.list()[0].outcome, None, "queued");
+        assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn plays_in_order_one_at_a_time_up_to_the_cap() {
         let presenter = Presenter::start(Duration::from_millis(100), |_| true);
         let (tx, mut rx) = mpsc::unbounded_channel();
         let start = Instant::now();
-        for n in 0..300 {
+        let cap = u32::try_from(MAX_WAITING).unwrap();
+        for n in 0..cap {
             let stage = if n % 2 == 0 {
                 Stage::Alerts
             } else {
@@ -607,7 +652,7 @@ mod tests {
             };
             presenter.push(item(stage, 1000, &tx, n));
         }
-        for n in 0..300 {
+        for n in 0..cap {
             let (got, at) = rx.recv().await.unwrap();
             assert_eq!(got, n, "in arrival order, none dropped");
             // Each waits for the one before: show time plus the gap.
@@ -1036,6 +1081,7 @@ pub enum PlayResult {
     Skipped,
     Cleared,
     Stopped,
+    QueueFull,
 }
 
 impl From<Outcome> for PlayResult {
@@ -1048,6 +1094,7 @@ impl From<Outcome> for PlayResult {
             Outcome::Skipped => Self::Skipped,
             Outcome::Cleared => Self::Cleared,
             Outcome::Stopped => Self::Stopped,
+            Outcome::QueueFull => Self::QueueFull,
         }
     }
 }

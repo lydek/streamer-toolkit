@@ -23,7 +23,8 @@
         "declined": "特效已關閉，沒有播",
         "skipped": "已跳過",
         "cleared": "已清空，沒有播",
-        "stopped": "已緊急停止"
+        "stopped": "已緊急停止",
+        "queue_full": "佇列已滿，沒有播"
       }
     },
     "anonymous": "匿名觀眾",
@@ -80,7 +81,8 @@
         "declined": "：沒有播",
         "skipped": "：已跳過",
         "cleared": "：清空排隊，沒有播",
-        "stopped": "：緊急停止"
+        "stopped": "：緊急停止",
+        "queue_full": "：佇列已滿，沒有播"
       }
     },
     "empty": "還沒有兌換紀錄",

@@ -4561,7 +4561,7 @@ export interface components {
          * @description What became of what it set off.
          * @enum {string}
          */
-        FeedOutcome: "queued" | "played" | "sound_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped";
+        FeedOutcome: "queued" | "played" | "sound_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped" | "queue_full";
         /**
          * @description Why its module turned it down, when the Host knows.
          * @enum {string}
@@ -5184,7 +5184,7 @@ export interface components {
          * @description What finally became of an item, as far as the Host can tell (overlays do not report back).
          * @enum {string}
          */
-        Outcome: "played" | "sound_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped";
+        Outcome: "played" | "sound_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped" | "queue_full";
         /**
          * @description An `overlay.connections` event exactly as `/ws/admin` sends it whenever an overlay socket opens or closes (the same
          *     body as `GET /api/admin/overlays`). Admin only: overlay sockets never get it.
@@ -5319,7 +5319,7 @@ export interface components {
          * @description How it ended: an [`Outcome`], or `file_missing` for media whose file was gone.
          * @enum {string}
          */
-        PlayResult: "played" | "sound_missing" | "file_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped";
+        PlayResult: "played" | "sound_missing" | "file_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped" | "queue_full";
         /** @description A library sound to play: `url` is its file (`/sounds/{id}`), `volume` 0–100 (%). */
         PlaySound: {
             url: string;
