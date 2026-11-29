@@ -79,6 +79,8 @@ pub enum Message {
     Done(Result<Value, String>),
     Scenario(&'static str),
     Edit(send::Field, String),
+    /// 隨機 beside the viewer field: the next viewer of the fake's list.
+    RandomUser,
     Kind(send::Kind),
     Tier(&'static str),
     Reward(String),
@@ -255,6 +257,9 @@ impl Panel {
                 );
             }
             Message::Edit(field, value) => self.form.set(field, value),
+            Message::RandomUser => self
+                .form
+                .set(send::Field::User, crate::viewers::next().login.into()),
             Message::Kind(kind) => self.form.kind = kind.0,
             Message::Tier(tier) => self.form.tier = tier,
             Message::Reward(reward) => self.form.reward = reward,
