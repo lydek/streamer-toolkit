@@ -79,7 +79,18 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 網址固定用 `127.0.0.1`（`localhost` 是另一組 cookie）。網址裡沒有任何憑證，被看到也沒用。
 
-依 OBS 原始碼（2026-11-29 查閱 `frontend/widgets/OBSBasic_Browser.cpp`），停駐視窗的 cookie 存在依 OBS 設定檔分開的 `obs_profile_cookies/<id>`，和瀏覽器來源分開。推論：換 OBS 設定檔可能要重新配對；清除停駐視窗 cookie 的操作也會讓配對消失。**尚未實機驗證**，第一個實作步驟先確認 cookie 在重開 OBS 後還在。
+停駐視窗的 cookie 存在 `%APPDATA%\obs-studio\plugin_config\obs-browser\obs_profile_cookies`。2026-11-30 用 dev 建置（遙控台 port `47821`）在實際的 OBS 確認：
+
+| 操作 | 結果 |
+|---|---|
+| 在停駐視窗輸入配對碼 | 已配對；輸錯配對碼時顯示錯誤訊息 |
+| 重開 OBS | 維持配對 |
+| 重開本工具 | 維持配對；停駐視窗先顯示連不上，本工具回來後自動恢復 |
+| 切換 OBS 設定檔 | 停駐視窗還在，維持配對 |
+| 撤銷全部裝置 | 停駐視窗回到配對畫面 |
+| OBS 關閉時移走 `obs_profile_cookies` | 要重新配對 |
+
+原本依 OBS 原始碼（`frontend/widgets/OBSBasic_Browser.cpp`）推論 cookie 依設定檔分開、換設定檔要重新配對；實測換設定檔不影響配對。
 
 ### 手機（區網開放之後）
 
