@@ -81,6 +81,7 @@ pub(super) async fn sample_folder(name: &str) -> (PathBuf, SqlitePool) {
     write("cache/thing", "cached");
     write("WebView2/Default/Cookies", "cookies");
     write("instance-id", "0123456789abcdef0123456789abcdef");
+    write("paired-devices.json", r#"{"devices":[]}"#);
     write("backups/toolkit-old.db", "old backup");
     let pool = db::open(&dir).await.unwrap();
     for (id, name) in [("r1", "觀眾一"), ("r2", "viewer2")] {
@@ -214,6 +215,7 @@ fn only_plain_paths_in_known_places_are_allowed() {
         "templates\\x",
         "logs/a.log",
         "instance-id",
+        "paired-devices.json",
         "settings.json/x",
         "templates/CON",
         "templates/nul.txt",

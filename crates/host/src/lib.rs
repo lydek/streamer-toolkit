@@ -316,20 +316,21 @@ async fn merge_chat_text_size(
 
 fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), HostError> {
     let guard_state = Guard::new(&config);
+    let csp = admin_csp(&guard_state.hosts);
+    let tls = integrations::tls::client_config().map_err(std::io::Error::other)?;
+    let bus = Arc::new(toolkit_core::bus::EventBus::default());
     // The remote console listens on a port of its own, when switched on (docs/design/pairing.md).
     let console = console::Console::new(
         config.data_dir.clone(),
         config.port,
         config.console_default_port,
         config.extra_origins.clone(),
+        bus.clone(),
     );
     {
         let console = console.clone();
         tokio::spawn(async move { console.apply().await });
     }
-    let csp = admin_csp(&guard_state.hosts);
-    let tls = integrations::tls::client_config().map_err(std::io::Error::other)?;
-    let bus = Arc::new(toolkit_core::bus::EventBus::default());
     let modules = Arc::new(toolkit_core::modules::Modules::load(
         config.data_dir.clone(),
     ));

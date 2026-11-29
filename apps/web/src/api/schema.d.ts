@@ -917,11 +917,67 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Whether the remote console listens, on which port, or why it does not. */
-        get: operations["console_status"];
-        put?: never;
+        /** Whether the remote console is on, its port, and whether it listens or why not. */
+        get: operations["console_view"];
+        /**
+         * Switches the console on or off and picks its port. A new port revokes every device and voids the pairing code:
+         *     the devices' cookies belong to the old one.
+         */
+        put: operations["set_console"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/console/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_devices"];
+        put?: never;
+        post?: never;
+        /** Revokes every device and voids the pairing code. */
+        delete: operations["revoke_all"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/console/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revokes one device at once: its requests get 401 and its open connection closes. */
+        delete: operations["revoke_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/console/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new pairing code; the one before stops working. */
+        post: operations["start_pairing"];
+        /** Voids the pairing code (the dialog showing it was closed). */
+        delete: operations["cancel_pairing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4249,6 +4305,31 @@ export interface components {
             twitch_latency_ms?: number | null;
             twitch_signed_in: boolean;
         };
+        ConsoleBody: {
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @description 1024-65535 and not the main port. A different port than before revokes every device.
+             */
+            port: number;
+        };
+        /**
+         * @description A `console.devices` event exactly as `/ws/admin` sends it when a device pairs, is revoked or expires. Admin only:
+         *     overlay sockets never get it.
+         */
+        ConsoleDevicesEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["DevicesPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ConsoleDevicesType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        ConsoleDevicesType: "console.devices";
         /** @description Whether the console listens, and why not when it should. */
         ConsoleStatus: {
             /** @enum {string} */
@@ -4264,6 +4345,16 @@ export interface components {
             port: number;
             /** @enum {string} */
             state: "failed";
+        };
+        /** @description The console as the admin window shows it. */
+        ConsoleView: {
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @description The port it listens on when switched on.
+             */
+            port: number;
+            status: components["schemas"]["ConsoleStatus"];
         };
         /**
          * @description What a backup holds.
@@ -4388,11 +4479,22 @@ export interface components {
              */
             available: number;
         };
+        /** @description A paired device as the admin window lists it. `name` is the device's own input. */
+        Device: {
+            createdAt: string;
+            id: string;
+            lastUsedAt: string;
+            name: string;
+        };
         DeviceLogin: {
             /** Format: int64 */
             expires_in_secs: number;
             user_code: string;
             verification_uri: string;
+        };
+        /** @description The `console.devices` payload: every paired device, never a hash. */
+        DevicesPayload: {
+            devices: components["schemas"]["Device"][];
         };
         /** @description The diagnostic report (匯出診斷報告). */
         DiagnosticReport: {
@@ -5157,6 +5259,12 @@ export interface components {
             code: string;
             detail: string;
         };
+        /** @description A pairing code the admin window shows. */
+        PairingCode: {
+            /** @description 8 digits. */
+            code: string;
+            expiresAt: string;
+        };
         ParkedModule: {
             /** @description The module's ID. */
             id: string;
@@ -5856,6 +5964,8 @@ export interface components {
             "checkin.outbox"?: components["schemas"]["CheckinOutboxEvent"][];
             /** @description At most one: the clip player's latest state, published once at start. */
             "clip.state": components["schemas"]["ClipStateEvent"][];
+            /** @description At most one: the paired console devices. Admin only, so absent from overlay snapshots. */
+            "console.devices"?: components["schemas"]["ConsoleDevicesEvent"][];
             /** @description At most one: the latest sub marathon timer. */
             "counter.marathon": components["schemas"]["MarathonEvent"][];
             /** @description At most one: every counter's latest value. */
@@ -8896,7 +9006,7 @@ export interface operations {
             };
         };
     };
-    console_status: {
+    console_view: {
         parameters: {
             query?: never;
             header?: never;
@@ -8910,8 +9020,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConsoleStatus"];
+                    "application/json": components["schemas"]["ConsoleView"];
                 };
+            };
+        };
+    };
+    set_console: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsoleBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleView"];
+                };
+            };
+            /** @description `console.port_invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed`, `console.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"][];
+                };
+            };
+        };
+    };
+    revoke_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `console.save_failed`: revoked, but back after a restart */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    revoke_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `console.device_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `console.save_failed`: revoked, but back after a restart */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_pairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingCode"];
+                };
+            };
+            /** @description `console.off`, `console.devices_full` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `console.unavailable` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_pairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

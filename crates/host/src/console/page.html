@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamer Toolkit 遙控台</title>
+<script src="/console.js" defer></script>
+<h1>遙控台</h1>
+<p id="paired" hidden>已配對：<strong id="device"></strong></p>
+<form id="pair" hidden>
+  <p><label>配對碼 <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required></label></p>
+  <p><label>裝置名稱 <input id="name" maxlength="40" placeholder="OBS 停駐視窗" required></label></p>
+  <p id="error" role="alert"></p>
+  <button>配對</button>
+</form>
+<p id="offline" hidden>連不上本工具，重試中…</p>
+</html>

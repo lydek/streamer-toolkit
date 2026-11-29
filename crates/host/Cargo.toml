@@ -43,6 +43,7 @@ utoipa = "6.0.0"
 uuid = { version = "1.29.2", features = ["v7"] }
 zip = { version = "9.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sha2 = "0.10.9"
+getrandom = "0.4.3"
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
