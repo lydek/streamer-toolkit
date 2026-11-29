@@ -313,7 +313,8 @@ export interface paths {
         };
         /**
          * Twitch's global chat badges and the broadcaster's own (subscriber badges and the like), read once per launch;
-         *     empty while signed out or when Twitch cannot be reached, so chat just shows no badge images.
+         *     empty while signed out or when Twitch cannot be reached, so chat just shows no badge images. A failed read is
+         *     tried again after a minute at the earliest (later when Helix asks to wait longer).
          */
         get: operations["badges"];
         put?: never;

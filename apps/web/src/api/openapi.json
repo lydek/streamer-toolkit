@@ -1128,7 +1128,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Twitch's global chat badges and the broadcaster's own (subscriber badges and the like), read once per launch;\nempty while signed out or when Twitch cannot be reached, so chat just shows no badge images.",
+        "summary": "Twitch's global chat badges and the broadcaster's own (subscriber badges and the like), read once per launch;\nempty while signed out or when Twitch cannot be reached, so chat just shows no badge images. A failed read is\ntried again after a minute at the earliest (later when Helix asks to wait longer).",
         "operationId": "badges",
         "responses": {
           "200": {

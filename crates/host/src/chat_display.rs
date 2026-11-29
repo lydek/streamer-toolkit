@@ -1,7 +1,7 @@
 //! How the admin UI shows chat: Twitch badge images, viewers' avatars, and the display settings kept in
 //! `settings.json`. Admin routes; the caller adds the token check.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{
     Json, Router,
@@ -12,7 +12,10 @@ use axum::{
 };
 use integrations::{
     tls::HttpsClient,
-    twitch::{auth::TwitchAuth, helix::Helix},
+    twitch::{
+        auth::TwitchAuth,
+        helix::{Helix, HelixError},
+    },
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -28,8 +31,18 @@ use crate::admin::{ErrorBody, error};
 /// The most viewers one avatar request asks about.
 const AVATARS: usize = 200;
 
+/// How long after a failed badge read Twitch is not asked again, so chat does not wait on an unreachable Twitch
+/// every time the admin UI opens it.
+const BADGE_RETRY: Duration = Duration::from_secs(60);
+
 /// The broadcaster the badges were read for, and the badges.
-type BadgeCache = Arc<Mutex<Option<(String, Vec<BadgeImage>)>>>;
+type BadgeCache = Arc<Mutex<Option<(String, Badges)>>>;
+
+enum Badges {
+    Read(Vec<BadgeImage>),
+    /// The last read failed; Twitch is asked again from then on.
+    Failed(tokio::time::Instant),
+}
 
 #[derive(Clone)]
 pub(crate) struct DisplayState {
@@ -118,7 +131,8 @@ pub(crate) struct BadgeImage {
 }
 
 /// Twitch's global chat badges and the broadcaster's own (subscriber badges and the like), read once per launch;
-/// empty while signed out or when Twitch cannot be reached, so chat just shows no badge images.
+/// empty while signed out or when Twitch cannot be reached, so chat just shows no badge images. A failed read is
+/// tried again after a minute at the earliest (later when Helix asks to wait longer).
 #[utoipa::path(
     get,
     path = "/api/admin/chat/badges",
@@ -131,10 +145,16 @@ pub(crate) async fn badges(State(s): State<DisplayState>) -> Json<Vec<BadgeImage
         return Json(Vec::new());
     };
     let mut cache = s.badges.lock().await;
-    if let Some((owner, badges)) = cache.as_ref()
-        && *owner == broadcaster
-    {
-        return Json(badges.clone());
+    match cache.as_ref() {
+        Some((owner, Badges::Read(badges))) if *owner == broadcaster => {
+            return Json(badges.clone());
+        }
+        Some((owner, Badges::Failed(retry_at)))
+            if *owner == broadcaster && tokio::time::Instant::now() < *retry_at =>
+        {
+            return Json(Vec::new());
+        }
+        _ => {}
     }
     let helix = Helix::new(&s.helix, auth, s.http.clone());
     let mut all = Vec::new();
@@ -146,11 +166,19 @@ pub(crate) async fn badges(State(s): State<DisplayState>) -> Json<Vec<BadgeImage
             Ok(body) => all.extend(badge_images(&body)),
             Err(e) => {
                 tracing::warn!(error = %e, "chat badges not read");
+                let wait = match e {
+                    HelixError::RateLimited(Some(reset)) => reset.max(BADGE_RETRY),
+                    _ => BADGE_RETRY,
+                };
+                *cache = Some((
+                    broadcaster,
+                    Badges::Failed(tokio::time::Instant::now() + wait),
+                ));
                 return Json(Vec::new());
             }
         }
     }
-    *cache = Some((broadcaster, all.clone()));
+    *cache = Some((broadcaster, Badges::Read(all.clone())));
     Json(all)
 }
 
@@ -228,6 +256,55 @@ pub(crate) async fn avatars(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A failed read is not retried at once; once the wait is over, Twitch is asked again.
+    #[tokio::test]
+    async fn a_failed_badge_read_waits_before_asking_again() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let asked = Arc::new(AtomicU32::new(0));
+        let app = Router::new().fallback({
+            let asked = asked.clone();
+            move || async move {
+                asked.fetch_add(1, Ordering::SeqCst);
+                StatusCode::SERVICE_UNAVAILABLE
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let helix = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
+        let auth = TwitchAuth::new(
+            "cid".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            Arc::new(integrations::secrets::InMemory::with(
+                integrations::twitch::auth::fake_stored_token(),
+            )),
+        );
+        let state = DisplayState {
+            data_dir: PathBuf::new(),
+            pool: SqlitePool::connect_lazy("sqlite::memory:").unwrap(),
+            helix,
+            http,
+            twitch: Arc::new(RwLock::new(auth)),
+            badges: Arc::default(),
+        };
+
+        assert!(badges(State(state.clone())).await.0.is_empty());
+        let first = asked.load(Ordering::SeqCst);
+        assert!(first > 0);
+        assert!(badges(State(state.clone())).await.0.is_empty());
+        assert_eq!(asked.load(Ordering::SeqCst), first, "not asked again yet");
+
+        if let Some((_, Badges::Failed(retry_at))) = state.badges.lock().await.as_mut() {
+            *retry_at = tokio::time::Instant::now();
+        }
+        assert!(badges(State(state.clone())).await.0.is_empty());
+        assert!(
+            asked.load(Ordering::SeqCst) > first,
+            "asked again after the wait"
+        );
+    }
 
     #[test]
     fn badge_images_keep_only_twitch_cdn_urls() {
