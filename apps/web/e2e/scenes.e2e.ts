@@ -170,3 +170,39 @@ test('the editor row keeps each label beside its fields when wide, and over them
     }
   }
 })
+
+test('stacked, the scenes go in a grid and the items table fills its card; on a phone a short item name shows whole', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  const items = [
+    { id: 1, source: '特效 Overlay', kind: 'browser_source', enabled: true, locked: false, x: 0, y: 0, width: 1920, height: 1080 },
+    { id: 2, source: '點歌清單', kind: 'browser_source', enabled: true, locked: true },
+  ]
+  const names = ['開場', 'Game', '遊戲畫面（小窗）', '聊天', '唱歌', '唱歌（無鏡頭）', '畫畫', '合作連線', '比賽畫面']
+  const state = { scene: 'Game', scenes: names.map((name) => ({ name, items: name === 'Game' ? items : [] })), inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } })),
+  )
+  const measure = () =>
+    page.evaluate(() => {
+      const list = document.querySelector('.scene-list')!
+      const pane = document.querySelectorAll<HTMLElement>('.pane')[1]
+      const name = document.querySelector<HTMLElement>('tbody tr[data-item] .item-name .source')!
+      return {
+        columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+        tableFills: Math.abs(pane.querySelector('.items-scroll')!.getBoundingClientRect().width - (pane.clientWidth - parseFloat(getComputedStyle(pane).paddingLeft) * 2)) <= 2,
+        nameWhole: name.scrollWidth <= name.clientWidth,
+        noSideScroll: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      }
+    })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/admin/scenes')
+  await expect(page.locator('#chat-dock')).toBeVisible()
+  await expect(page.locator('tbody tr[data-item]')).toHaveCount(2)
+  const wide = await measure()
+  expect(wide.columns).toBeGreaterThanOrEqual(2)
+  expect(wide.tableFills).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(measure).toEqual({ columns: 1, tableFills: true, nameWhole: true, noSideScroll: true })
+})
