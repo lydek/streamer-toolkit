@@ -55,11 +55,20 @@ fn app() -> Router {
 }
 
 fn test_config() -> HostConfig {
+    let data_dir = std::env::temp_dir().join(format!("st-host-test-{}", std::process::id()));
+    // Records are kept forever, so the clean-up on start never deletes test rows whose fixed dates have aged.
+    static KEEP_RECORDS: std::sync::Once = std::sync::Once::new();
+    KEEP_RECORDS.call_once(|| {
+        toolkit_core::settings::update(&data_dir, |s| {
+            s.record_retention = Some(toolkit_core::settings::RecordRetention::Forever)
+        })
+        .unwrap();
+    });
     HostConfig {
         port: 47810,
         extra_origins: vec!["http://localhost:5173".into()],
         admin_token: TOKEN.into(),
-        data_dir: std::env::temp_dir().join(format!("st-host-test-{}", std::process::id())),
+        data_dir,
         twitch_secrets: Arc::new(NoSecrets),
         twitch: TwitchEndpoints {
             oauth: "http://127.0.0.1:1".into(),
