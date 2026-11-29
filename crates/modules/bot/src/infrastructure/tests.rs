@@ -1,8 +1,14 @@
 use super::*;
-use crate::application::{BotLookups, BoxFuture, ChatSender};
+use crate::application::{BotLookups, BotService, BoxFuture, ChatSender};
 use axum::body::Body;
-use axum::http::{Method, Request, header};
-use toolkit_core::{commands::CommandTable, modules::Modules};
+use axum::http::{Method, Request, StatusCode, header};
+use axum::response::Response;
+use std::sync::Arc;
+use toolkit_core::{
+    commands::{Allowed, CommandEntry, CommandTable},
+    modules::Modules,
+    settings,
+};
 use tower::ServiceExt;
 
 struct NoSender;
