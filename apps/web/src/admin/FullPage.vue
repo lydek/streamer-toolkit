@@ -5,11 +5,14 @@
     <div ref="top" class="page-top">
     <!-- The page tab's name and icon; home is the 首頁 tab or Alt+←, so there is no back button. -->
     <header class="page-header">
-      <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
-      <div class="heading">
-        <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
-        <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
-        <span v-if="status" class="status">{{ status }}</span>
+      <!-- Icon and title stay side by side; a long status line wraps under the title, not the title under the icon. -->
+      <div class="title">
+        <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
+        <div class="heading">
+          <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
+          <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
+          <span v-if="status" class="status">{{ status }}</span>
+        </div>
       </div>
       <!-- The page's main buttons, then where its overlay is in OBS, at the right end. -->
       <div v-if="$slots.actions || overlay" class="page-end">
@@ -177,6 +180,14 @@ onMounted(() => {
   outline: none;
 }
 
+.title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
 .heading {
   display: flex;
   flex-direction: column;
@@ -246,6 +257,12 @@ onMounted(() => {
 .status {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+/* As wide as the page, like the cards under them (main's paragraphs otherwise stop at 48rem). */
+.service-warn,
+.page-error {
+  max-width: none;
 }
 
 .service-warn {

@@ -46,3 +46,26 @@ test('a locked prediction has each win button in its own outcome card', async ({
     await expect(card.getByRole('button', { name: zh.polls.wins.replace('{name}', o.title) })).toBeVisible()
   }
 })
+
+test('the scope notice is as wide as the page, and on a phone the icon stays beside the title', async ({ page }) => {
+  await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+  await page.route('**/api/admin/polls', (r) => r.fulfill({ json: { poll: null, prediction: null } }))
+  await page.route('**/api/admin/polls/templates', (r) => r.fulfill({ json: [] }))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/admin/polls')
+  const notice = page.locator('main > p.service-warn')
+  await expect(notice).toBeVisible()
+  const top_ = page.locator('main > .page-top')
+  const [n, top] = await Promise.all([notice.boundingBox(), top_.boundingBox()])
+  // Before: stopped at 48rem, short of the cards under it.
+  expect(Math.abs(n!.x + n!.width - (top!.x + top!.width))).toBeLessThanOrEqual(1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const badge = page.locator('.page-header .badge')
+  const title = page.getByRole('heading', { level: 1 })
+  await expect.poll(async () => {
+    const [b, h] = await Promise.all([badge.boundingBox(), title.boundingBox()])
+    return b!.y < h!.y + h!.height && h!.y < b!.y + b!.height && b!.x + b!.width <= h!.x
+  }).toBe(true)
+})
