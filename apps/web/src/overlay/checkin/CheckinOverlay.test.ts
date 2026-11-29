@@ -155,6 +155,58 @@ describe('CheckinOverlay', () => {
     expect(wrapper.get('[data-checkin-pack]').element.childElementCount, "the pack's styles are gone too").toBe(0)
   })
 
+  it('shows an edited pack on the next card, and does not wait long for a stylesheet that never loads', async () => {
+    const PACK = '0190a1b2-0000-7000-8000-000000000002'
+    const pack = (cls: string) =>
+      `<link rel="stylesheet" href="card.css"><div data-card-stage></div><template data-card><p class="${cls}" data-field="title"></p></template>`
+    let html = pack('old-card')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(html)))
+    const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
+    const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }
+    const style = { preset: `pack:${PACK}`, backgroundColor: '#000000', backgroundUrl: null, stampColor: '#ffffff', stampUrl: null, perRow: 5, animation: 'none' }
+    const settle = async () => {
+      await flushPromises()
+      await flushPromises()
+      await nextTick()
+    }
+    vm.receive({ type: 'snapshot', version: 1, seq: 1, payload: {} })
+    vm.receive(stamped(2, { title: 'First', style }))
+    await settle()
+    // jsdom loads no stylesheets, so the card waits for the cap, then shows anyway.
+    expect(wrapper.find('.old-card').exists()).toBe(false)
+    vi.advanceTimersByTime(1000)
+    await settle()
+    expect(wrapper.get('.old-card').text()).toBe('First')
+
+    html = pack('new-card')
+    vm.receive(stamped(3, { title: 'Second', style }))
+    await settle()
+    expect(wrapper.find('.new-card').exists(), 'the edited pack waits for its stylesheets too').toBe(false)
+    vi.advanceTimersByTime(1000)
+    await settle()
+    expect(wrapper.find('.old-card').exists()).toBe(false)
+    expect(wrapper.get('.new-card').text()).toBe('Second')
+    expect(wrapper.findAll('[data-checkin-pack] link'), 'only the new copy of the pack stays').toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('shows and plays nothing when unmounted while a pack is loading', async () => {
+    played.length = 0
+    const PACK = '0190a1b2-0000-7000-8000-000000000003'
+    const html = '<div data-card-stage></div><template data-card><p class="pack-card" data-field="title"></p></template>'
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(html)))
+    const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
+    const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }
+    const style = { preset: `pack:${PACK}`, backgroundColor: '#000000', backgroundUrl: null, stampColor: '#ffffff', stampUrl: null, perRow: 5, animation: 'none' }
+    vm.receive({ type: 'snapshot', version: 1, seq: 1, payload: {} })
+    vm.receive(stamped(2, { style, sound: { url: '/sounds/s1', volume: 40 } }))
+    wrapper.unmount()
+    await flushPromises()
+    await flushPromises()
+    expect(played).toEqual([])
+    expect(vi.getTimerCount(), 'no hide timer armed').toBe(0)
+  })
+
   it('takes the card away at once on 隱藏畫面卡片', async () => {
     const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
     const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }

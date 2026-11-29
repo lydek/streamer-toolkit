@@ -32,6 +32,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { type Incoming, stopsStage } from '../chat/chat'
+import { stylesheetsLoaded } from '../chat/template'
 import { playSound, stopSounds } from '../sound'
 import { twitchImage } from './checkin'
 import { type CardPack, fillPack, loadPack, packOf } from './pack'
@@ -39,6 +40,8 @@ import { type CardPack, fillPack, loadPack, packOf } from './pack'
 type Stamped = components['schemas']['CheckinStampedPayload']
 
 const RETRY_MS = 2000
+// How long a pack's card waits for the pack's stylesheets before it shows anyway.
+const PACK_CSS_MS = 1000
 // `?preview`: the card style page's live preview (see onPreviewMessage).
 const preview = new URLSearchParams(location.search).has('preview')
 // A day: longer than anyone keeps the card style page open.
@@ -81,8 +84,8 @@ const look = computed(() => {
 let lastSeq = 0
 let hide: ReturnType<typeof setTimeout> | undefined
 const packHost = ref<HTMLElement>()
-/** The pack mounted now, by ID; loaded again on every card, so an edited or removed pack shows at once. */
-let pack: { id: string; parsed: CardPack } | undefined
+/** The pack mounted now; loaded again on every card, so an edited or removed pack shows on the next card. */
+let pack: CardPack | undefined
 // Bumped by every card and by a stop, so a pack still loading never shows an old card.
 let generation = 0
 let ws: WebSocket | undefined
@@ -100,9 +103,19 @@ async function show(p: Stamped) {
   const parsed = id ? await loadPack(id) : null
   if (mine !== generation) return
   if (id && parsed && packHost.value) {
-    if (pack?.id !== id) packHost.value.replaceChildren(...parsed.nodes)
-    pack = pack?.id === id ? pack : { id, parsed }
-    pack.parsed.stage.replaceChildren(fillPack(pack.parsed.item, p))
+    // Each load tags the pack's files with a new revision, so its stylesheets are fetched again: the new copy stays
+    // hidden next to the old one until they are in, so the card never flashes unstyled.
+    const box = document.createElement('div')
+    // Inline, so no rule in the old copy's stylesheets can show it early.
+    box.style.display = 'none'
+    box.append(...parsed.nodes)
+    packHost.value.append(box)
+    await stylesheetsLoaded(box, PACK_CSS_MS)
+    if (mine !== generation || !packHost.value) return box.remove()
+    box.style.removeProperty('display')
+    packHost.value.replaceChildren(box)
+    pack = parsed
+    pack.stage.replaceChildren(fillPack(pack.item, p))
   } else {
     // No pack, or it is gone or broken: the built-in card, without the last pack's markup and styles.
     packHost.value?.replaceChildren()
@@ -118,7 +131,7 @@ async function show(p: Stamped) {
 
 function clearCards() {
   card.value = undefined
-  pack?.parsed.stage.replaceChildren()
+  pack?.stage.replaceChildren()
 }
 
 // Theme and text size from 畫面工具 (built-in look only).
@@ -161,6 +174,8 @@ if (preview) window.addEventListener('message', onPreviewMessage)
 else connect()
 onBeforeUnmount(() => {
   stopped = true
+  // A pack still loading shows nothing and plays nothing after the overlay is gone.
+  generation++
   clearTimeout(retry)
   clearTimeout(hide)
   ws?.close()
