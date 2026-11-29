@@ -1099,9 +1099,10 @@ async function change(
   }
 }
 
-/* One column: the scene list keeps to about three rows, so the items are near. */
+/* One column: the scenes go in a grid, as many across as fit, and keep to about three rows, so the items are near. */
 @container view (max-width: 64rem) {
   .pane:first-child :deep(.scene-list) {
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
     max-height: 11.5rem;
     overflow-y: auto;
   }
@@ -1358,8 +1359,10 @@ tbody th,
   overflow-x: auto;
 }
 
-/* The scene list fills its card's width (the card is a .stack, which keeps children to their own width). */
-.pane > :deep(.scene-list) {
+/* The scene list and the items table fill their card's width (the card is a .stack, which keeps children to their
+   own width). */
+.pane > :deep(.scene-list),
+.pane > .items-scroll {
   align-self: stretch;
 }
 
@@ -1406,9 +1409,10 @@ tr.faded > * {
 /* A narrow page: each item is two lines. Grip, name, show, lock and more on the first; kind, position and the move
    arrows under the name. The number goes, the row's place shows it. */
 @container view (max-width: 45rem) {
+  /* Tight gaps and edges: the name gets the room left by the grip, the switches and more. */
   tbody tr[data-item] {
-    gap: 0.125rem 0.5rem;
-    padding: 0.5rem;
+    gap: 0.125rem 0.25rem;
+    padding: 0.5rem 0.25rem;
   }
 
   tbody tr[data-item] > .grip {
