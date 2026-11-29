@@ -24,7 +24,7 @@ const FILE: &str = "paired-devices.json";
 pub(crate) const DEVICES_EVENT: &str = "console.devices";
 /// How long a pairing code works.
 const CODE_LIFETIME: Duration = if cfg!(test) {
-    Duration::from_millis(400)
+    Duration::from_millis(2000)
 } else {
     Duration::from_secs(5 * 60)
 };

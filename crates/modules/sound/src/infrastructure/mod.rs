@@ -297,6 +297,16 @@ pub fn routes(service: Arc<SoundService>) -> Router {
         .with_state(service)
 }
 
+/// The remote console's part (docs/design/pairing.md §7): the sound list, playing one and stopping them. The console
+/// listener adds its own checks.
+pub fn console_routes(service: Arc<SoundService>) -> Router {
+    Router::new()
+        .route("/api/console/sounds", get(list_sounds))
+        .route("/api/console/sounds/stop", post(stop_test_sounds))
+        .route("/api/console/sounds/{id}/play", post(play_sound))
+        .with_state(service)
+}
+
 /// The read-only sound file route for overlays and the admin UI's preview; it needs no token.
 pub fn file_routes(service: Arc<SoundService>) -> Router {
     Router::new()

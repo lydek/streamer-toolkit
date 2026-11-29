@@ -134,6 +134,23 @@ pub(crate) struct QueueState {
     clips: Arc<ClipsService>,
 }
 
+/// The remote console's part (docs/design/pairing.md §7): skip and the emergency stop, not clearing what waits. The
+/// console listener adds its own checks.
+pub(crate) fn console_routes(
+    presenter: Arc<Presenter>,
+    bus: Arc<EventBus>,
+    clips: Arc<ClipsService>,
+) -> Router {
+    Router::new()
+        .route("/api/console/queue/skip", post(skip_queue))
+        .route("/api/console/queue/stop", post(stop_queue))
+        .with_state(QueueState {
+            presenter,
+            bus,
+            clips,
+        })
+}
+
 pub(crate) fn routes(
     presenter: Arc<Presenter>,
     bus: Arc<EventBus>,

@@ -319,18 +319,6 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
     let csp = admin_csp(&guard_state.hosts);
     let tls = integrations::tls::client_config().map_err(std::io::Error::other)?;
     let bus = Arc::new(toolkit_core::bus::EventBus::default());
-    // The remote console listens on a port of its own, when switched on (docs/design/pairing.md).
-    let console = console::Console::new(
-        config.data_dir.clone(),
-        config.port,
-        config.console_default_port,
-        config.extra_origins.clone(),
-        bus.clone(),
-    );
-    {
-        let console = console.clone();
-        tokio::spawn(async move { console.apply().await });
-    }
     let modules = Arc::new(toolkit_core::modules::Modules::load(
         config.data_dir.clone(),
     ));
@@ -660,6 +648,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         upload: Default::default(),
         free_space: backup::free_space,
     });
+    let console_dir = config.data_dir.clone();
     let admin = Arc::new(admin::AdminState::new(
         config.admin_token,
         config.data_dir,
@@ -699,6 +688,32 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         eventsub_up: Arc::new(move || eventsub_admin.eventsub_up()),
         ..diagnostics_state
     });
+    // The remote console listens on a port of its own, when switched on (docs/design/pairing.md), and offers only these
+    // actions, each with its module's own handler.
+    let console_actions = Router::new()
+        .merge(queue::console_routes(
+            presenter.clone(),
+            bus.clone(),
+            clips.clone(),
+        ))
+        .merge(obs::console_routes(obs.clone()))
+        .merge(sound::console_routes(sounds.clone()))
+        .merge(bgm::console_routes(player.clone()))
+        .merge(counter::console_routes(counters.clone()))
+        .merge(overlays::console_routes(screen_tools.clone()))
+        .merge(admin::console_routes(admin.clone()));
+    let console = console::Console::new(
+        console_dir,
+        config.port,
+        config.console_default_port,
+        config.extra_origins.clone(),
+        bus.clone(),
+        console_actions,
+    );
+    {
+        let console = console.clone();
+        tokio::spawn(async move { console.apply().await });
+    }
     let router =
         Router::new()
             .route("/api/health", get(|| async { "ok" }))

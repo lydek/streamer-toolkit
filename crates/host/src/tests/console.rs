@@ -30,7 +30,7 @@ async fn start(
     bus: Arc<EventBus>,
 ) -> (Arc<Console>, u16) {
     switch(dir, true, port);
-    let console = Console::new(dir.to_path_buf(), 47810, 0, Vec::new(), bus);
+    let console = Console::new(dir.to_path_buf(), 47810, 0, Vec::new(), bus, Router::new());
     console.apply().await;
     let ConsoleStatus::Listening { port } = console.status() else {
         panic!("not listening: {:?}", console.status());
@@ -163,6 +163,7 @@ async fn off_by_default() {
         0,
         Vec::new(),
         Arc::new(EventBus::default()),
+        Router::new(),
     );
     console.apply().await;
     assert_eq!(console.status(), ConsoleStatus::Off);
@@ -309,6 +310,7 @@ async fn a_port_in_use_or_invalid_is_said_and_switching_off_stops_it() {
         0,
         Vec::new(),
         Arc::new(EventBus::default()),
+        Router::new(),
     );
     for (port, code) in [
         (busy, "console.port_in_use"),
@@ -442,7 +444,7 @@ async fn every_failed_pairing_looks_the_same() {
     answers.push(pair(port, &guessed, "a").await);
     // Expired.
     let late = code(&console);
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    tokio::time::sleep(Duration::from_millis(2100)).await;
     answers.push(pair(port, &late, "a").await);
     for (status, head, body) in &answers {
         assert_eq!(*status, 401);
@@ -508,6 +510,7 @@ async fn a_revoked_device_is_refused_at_once_and_its_socket_closes() {
     req.headers_mut()
         .insert(header::COOKIE, cookie.parse().unwrap());
     let (mut socket, _) = tokio_tungstenite::connect_async(req).await.unwrap();
+    assert_eq!(next_json(&mut socket).await["type"], "snapshot");
 
     let id = console.devices().list()[0].id.clone();
     let (status, _) = admin(
@@ -635,6 +638,7 @@ async fn pairing_needs_a_listening_console() {
         0,
         Vec::new(),
         Arc::new(EventBus::default()),
+        Router::new(),
     );
     console.apply().await;
     let (status, body) = admin(&console, "POST", "/api/admin/console/pairing", None).await;
@@ -804,5 +808,252 @@ async fn switching_off_voids_a_shown_code_and_refuses_new_ones() {
     assert_eq!(
         (status, body["code"].as_str()),
         (StatusCode::CONFLICT, Some("console.off"))
+    );
+}
+
+/// The whole Host in its own folder with the console on (any free port): the admin app, the console port and the
+/// cookie of a device paired through the admin API.
+async fn host_with_console(name: &str) -> (Router, u16, String) {
+    let dir = folder(name);
+    switch(&dir, true, None);
+    let app = router(HostConfig {
+        data_dir: dir,
+        db: db::memory_migrated().await,
+        ..test_config()
+    })
+    .unwrap();
+    // The listener starts in the background.
+    let mut port = None;
+    for _ in 0..250 {
+        let view = admin_api(&app, Method::GET, "/api/admin/console").await;
+        if view["status"]["state"] == "listening" {
+            port = view["status"]["port"].as_u64();
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let port = port.expect("the console listens") as u16;
+    let code = admin_api(&app, Method::POST, "/api/admin/console/pairing").await["code"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (status, head, body) = pair(port, &code, "OBS").await;
+    assert_eq!(status, 200, "{body}");
+    (app, port, cookie_of(&head))
+}
+
+/// An admin API call on the main listener, with the token; the JSON answer (null when empty).
+async fn admin_api(app: &Router, method: Method, uri: &str) -> serde_json::Value {
+    let res = app
+        .clone()
+        .oneshot(
+            get_req(uri, "127.0.0.1:47810")
+                .method(method)
+                .header(header::ORIGIN, "http://127.0.0.1:47810")
+                .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(res.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null)
+}
+
+/// A console call as the page makes it, with the device's cookie: the status and the body.
+async fn action(port: u16, cookie: &str, method: &str, path: &str, body: &str) -> (u16, String) {
+    let (h, origin) = (host(port), format!("http://{}", host(port)));
+    let headers = [
+        ("Host", h.as_str()),
+        ("Origin", origin.as_str()),
+        ("X-Toolkit-Console", "1"),
+        ("Content-Type", "application/json"),
+        ("Cookie", cookie),
+    ];
+    let (status, _, body) = request(port, method, path, &headers, body).await;
+    (status, body)
+}
+
+#[tokio::test]
+async fn the_console_offers_the_listed_actions_and_nothing_else() {
+    let (_app, port, cookie) = host_with_console("actions").await;
+    // Each reaches its module's handler: an answer of its own, never the router's empty 404 or 405.
+    for (method, path, body) in [
+        ("GET", "/api/console/sounds", ""),
+        ("POST", "/api/console/sounds/stop", ""),
+        ("POST", "/api/console/sounds/nope/play", ""),
+        ("POST", "/api/console/queue/skip", ""),
+        ("POST", "/api/console/queue/stop", ""),
+        ("PUT", "/api/console/obs/scene", r#"{"scene":"Live"}"#),
+        ("POST", "/api/console/music/player", r#"{"action":"pause"}"#),
+        ("POST", "/api/console/counters/nope/add", r#"{"delta":1}"#),
+        (
+            "POST",
+            "/api/console/counters/marathon/pause",
+            r#"{"paused":true}"#,
+        ),
+        (
+            "POST",
+            "/api/console/counters/marathon/add",
+            r#"{"minutes":5}"#,
+        ),
+        ("POST", "/api/console/screen-tools/break/hide", ""),
+        ("POST", "/api/console/chat/send", r#"{"text":"hi"}"#),
+    ] {
+        let (status, answer) = action(port, &cookie, method, path, body).await;
+        assert!(
+            !matches!(status, 401 | 403 | 405) && (status != 404 || !answer.is_empty()),
+            "{method} {path}: {status} {answer}"
+        );
+        assert!(
+            !answer.contains("token") && !answer.contains("client_id"),
+            "{path}: {answer}"
+        );
+    }
+    // The music player takes play, pause and next only.
+    for refused in [
+        r#"{"action":"stop"}"#,
+        r#"{"action":"play","playlist":"x"}"#,
+        r#"{"action":"seek","position_ms":1}"#,
+    ] {
+        let (status, answer) =
+            action(port, &cookie, "POST", "/api/console/music/player", refused).await;
+        assert_eq!(
+            (status, answer.contains("music.invalid")),
+            (400, true),
+            "{refused}"
+        );
+    }
+    // What the admin window may do beyond that is not here.
+    for (method, path) in [
+        ("POST", "/api/console/queue/clear"),
+        ("DELETE", "/api/console/sounds/nope"),
+        ("PUT", "/api/console/sounds/volume"),
+        ("POST", "/api/console/sounds"),
+        ("PUT", "/api/console/music/player/options"),
+        ("POST", "/api/console/music/player/test"),
+        ("POST", "/api/console/counters"),
+        ("POST", "/api/console/counters/nope/reset"),
+        ("PUT", "/api/console/screen-tools/break"),
+        ("GET", "/api/console/obs"),
+        ("PUT", "/api/console/obs/studio"),
+        ("GET", "/api/console/chat/messages"),
+        ("POST", "/api/admin/chat/send"),
+        ("GET", "/api/admin/sounds"),
+    ] {
+        let (status, answer) = action(port, &cookie, method, path, "{}").await;
+        assert!(
+            matches!(status, 404 | 405) && answer.is_empty(),
+            "{method} {path}: {status} {answer}"
+        );
+    }
+    // Without the session, not even the listed ones.
+    let (status, _) = action(
+        port,
+        "st_console_0=nope",
+        "POST",
+        "/api/console/queue/skip",
+        "",
+    )
+    .await;
+    assert_eq!(status, 401);
+}
+
+type Socket =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// The next message on a socket, as JSON.
+async fn next_json(socket: &mut Socket) -> serde_json::Value {
+    let msg = tokio::time::timeout(
+        Duration::from_secs(3),
+        futures_util::StreamExt::next(socket),
+    )
+    .await
+    .expect("a message in time")
+    .unwrap()
+    .unwrap();
+    serde_json::from_str(msg.to_text().unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn the_event_stream_sends_only_the_listed_events_and_no_twitch_details() {
+    let (_app, port, cookie) = host_with_console("events").await;
+    let h = host(port);
+    let mut req = format!("ws://{h}/ws/console")
+        .into_client_request()
+        .unwrap();
+    req.headers_mut()
+        .insert(header::ORIGIN, format!("http://{h}").parse().unwrap());
+    req.headers_mut()
+        .insert(header::COOKIE, cookie.parse().unwrap());
+    let (mut socket, _) = tokio_tungstenite::connect_async(req).await.unwrap();
+    let snapshot = next_json(&mut socket).await;
+    assert_eq!(snapshot["type"], "snapshot");
+    for t in snapshot["payload"].as_object().unwrap().keys() {
+        assert!(crate::console::console_event(t), "{t} in the snapshot");
+    }
+    let twitch = &snapshot["payload"]["twitch.status"][0]["payload"];
+    let mut keys: Vec<&String> = twitch.as_object().expect("twitch.status").keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["eventsub_connected", "irc_connected", "status"]);
+    assert_eq!(twitch["status"].as_object().unwrap().len(), 1);
+
+    // A listed event the page's own action causes arrives live.
+    let (status, _) = action(
+        port,
+        &cookie,
+        "POST",
+        "/api/console/screen-tools/break/hide",
+        "",
+    )
+    .await;
+    assert_eq!(status, 200);
+    loop {
+        let event = next_json(&mut socket).await;
+        assert!(
+            crate::console::console_event(event["type"].as_str().unwrap()),
+            "{event}"
+        );
+        if event["type"] == "screen.break" {
+            break;
+        }
+    }
+}
+
+#[test]
+fn live_events_are_sent_only_when_listed_and_twitch_status_is_reduced() {
+    for listed in [
+        "stream.status",
+        "obs.state",
+        "chat.message",
+        "bgm.player",
+        "screen.break",
+    ] {
+        assert!(crate::console::console_event(listed), "{listed}");
+    }
+    for unlisted in [
+        "template.status",
+        "overlay.connections",
+        "console.devices",
+        "alert",
+        "checkin.stamped",
+        "obs.meters",
+        "a.new.event",
+    ] {
+        assert!(!crate::console::console_event(unlisted), "{unlisted}");
+    }
+    let reduced = crate::console::console_reduced(serde_json::json!({
+        "type": "twitch.status",
+        "payload": {
+            "client_id": "cid", "scopes": ["chat:read"], "chat_missed_writes": 2,
+            "status": { "state": "signed_in", "user_id": "42", "login": "me" },
+            "eventsub_connected": true, "irc_connected": false
+        }
+    }));
+    assert_eq!(
+        reduced["payload"],
+        serde_json::json!({ "status": { "state": "signed_in" }, "eventsub_connected": true, "irc_connected": false })
     );
 }

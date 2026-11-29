@@ -355,6 +355,16 @@ pub struct ViewerSearch {
 }
 
 /// The admin API.
+/// The remote console's part (docs/design/pairing.md §7): a counter's step, and pausing or adding to the marathon. The
+/// console listener adds its own checks.
+pub fn console_routes(service: Arc<Counters>) -> Router {
+    Router::new()
+        .route("/api/console/counters/marathon/pause", post(pause_marathon))
+        .route("/api/console/counters/marathon/add", post(add_to_marathon))
+        .route("/api/console/counters/{id}/add", post(add_to_counter))
+        .with_state(service)
+}
+
 pub fn routes(service: Arc<Counters>) -> Router {
     Router::new()
         .route(

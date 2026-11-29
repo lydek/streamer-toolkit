@@ -509,6 +509,14 @@ impl Drop for ObsLink {
     }
 }
 
+/// The remote console's part (docs/design/pairing.md §7): putting a scene on air. The console listener adds its own
+/// checks.
+pub(crate) fn console_routes(link: Arc<ObsLink>) -> Router {
+    Router::new()
+        .route("/api/console/obs/scene", put(switch_scene))
+        .with_state(link)
+}
+
 pub(crate) fn routes(link: Arc<ObsLink>) -> Router {
     Router::new()
         .route("/api/admin/obs", get(obs_overview).put(update_obs))
