@@ -311,8 +311,7 @@ impl BgmPlayer {
     /// Follows the OBS scene on air (`None`: OBS not connected) by the scene rules. With no rules at all the
     /// player is left alone, so it can still be used by hand.
     pub fn scene_changed(&self, scene: Option<String>) {
-        let mut inner = self.lock();
-        let from = std::mem::replace(&mut inner.scene, scene.clone());
+        let from = std::mem::replace(&mut self.lock().scene, scene.clone());
         if domain::same_scene(from.as_deref(), scene.as_deref())
             || !self.modules.is_enabled(modules::BGM)
         {
@@ -322,24 +321,39 @@ impl BgmPlayer {
         if bgm.scene_rules.is_empty() {
             return;
         }
-        let now = Instant::now();
-        match domain::scene_action(&bgm.scene_rules, from.as_deref(), scene.as_deref()) {
+        let playlist = match domain::scene_action(
+            &bgm.scene_rules,
+            from.as_deref(),
+            scene.as_deref(),
+        ) {
             SceneAction::Keep => return,
-            SceneAction::Stop => inner.stop(),
+            SceneAction::Stop => None,
             SceneAction::Play(rule) => {
                 let (volume, shuffle) = (rule.volume.min(100), rule.shuffle);
                 let Some(playlist) = rule.playlist.clone() else {
                     return;
                 };
-                if let Err(e) = settings::update(self.service.data_dir(), |s| {
-                    s.bgm.volume = volume;
-                    s.bgm.shuffle = shuffle;
-                }) {
+                // Saved only when they change, and outside the player's lock: a save waits on the disk.
+                if (bgm.volume, bgm.shuffle) != (volume, shuffle)
+                    && let Err(e) = settings::update(self.service.data_dir(), |s| {
+                        s.bgm.volume = volume;
+                        s.bgm.shuffle = shuffle;
+                    })
+                {
                     // It still plays, at the volume and in the order saved before.
                     tracing::warn!(code = "music.save_failed", error = %e, "scene rule options not saved");
                 }
-                self.switch_to(&mut inner, playlist, now);
+                Some(playlist)
             }
+        };
+        let mut inner = self.lock();
+        // A later scene change came in meanwhile: that one decides.
+        if !domain::same_scene(inner.scene.as_deref(), scene.as_deref()) {
+            return;
+        }
+        match playlist {
+            Some(playlist) => self.switch_to(&mut inner, playlist, Instant::now()),
+            None => inner.stop(),
         }
         self.publish(&inner);
     }
