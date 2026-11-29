@@ -19,7 +19,7 @@ const DEFAULT_OBS_PORT: u16 = 4466;
 const DEFAULT_TWITCH_PORT: u16 = 4467;
 const USAGE: &str = "usage:
   fake-services [--obs-port <port>] [--twitch-port <port>] [--password <password>] [--host-port <port>] [--ui]
-  fake-services [--port <twitch port>] send <kind> [--user <login>] [--count <n>] [--message <text>]
+  fake-services [--port <twitch port>] send <kind> [--user <login> | --random-user] [--count <n>] [--message <text>]
                 [--reward <title>] [--bits <n>] [--tier 1000|2000|3000] [--months <n>] [--id <id>]
                 [--status fulfilled|canceled] [--first]
   fake-services [--port <twitch port>] obs drop | obs stats [--cpu <%>] [--dropped <%>] [--kbps <n>]

@@ -135,11 +135,21 @@ impl Panel {
                         Field::Message => Fill,
                         _ => 140.into(),
                     };
-                    text_input("", form.value(field))
+                    let input = text_input("", form.value(field))
                         .on_input(move |v| Message::Edit(field, v))
                         .size(TEXT)
-                        .width(width)
+                        .width(width);
+                    if field == Field::User {
+                        row![
+                            input,
+                            button(text("隨機").size(SMALL)).on_press(Message::RandomUser)
+                        ]
+                        .spacing(4)
+                        .align_y(Alignment::Center)
                         .into()
+                    } else {
+                        input.into()
+                    }
                 }
             };
             fields = fields.push(labeled(field.label(), input));

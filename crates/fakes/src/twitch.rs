@@ -1,6 +1,7 @@
 //! A fake Twitch: the Device Code Flow (approved at once), the Helix endpoints the app calls, an EventSub
 //! WebSocket session and anonymous IRC chat, under `/oauth2`, `/helix`, `/eventsub` and `/irc` of one port.
-//! Users have no avatar, so the app's Twitch image check stays as it is.
+//! The viewers of `viewers.rs` have Twitch default avatars on Twitch's CDN (some none), so the app's Twitch image
+//! check passes as it is; any other user has none.
 
 use std::{
     collections::HashSet,
@@ -412,9 +413,12 @@ fn rfc3339(secs: u64) -> String {
     )
 }
 
+/// A Helix user; a list viewer has its display name and, for most, a Twitch default avatar.
 fn user(id: &str, login: &str) -> Value {
-    json!({"id": id, "login": login, "display_name": login, "type": "", "broadcaster_type": "affiliate",
-           "description": "", "profile_image_url": "", "offline_image_url": "", "created_at": TIMESTAMP})
+    let viewer = crate::viewers::find(login);
+    json!({"id": id, "login": login, "display_name": viewer.map_or(login, |v| v.name), "type": "",
+           "broadcaster_type": "affiliate", "description": "", "profile_image_url": crate::viewers::avatar_url(viewer),
+           "offline_image_url": "", "created_at": TIMESTAMP})
 }
 
 /// A stable digit ID for a login, so the same viewer keeps one ID.
@@ -482,7 +486,13 @@ async fn users(RawQuery(query): RawQuery) -> Response {
     for pair in query.as_deref().unwrap_or_default().split('&') {
         match pair.split_once('=') {
             Some(("id", id)) if id == BROADCASTER_ID => data.push(user(id, BROADCASTER_LOGIN)),
-            Some(("id", id)) => data.push(user(id, &format!("viewer_{id}"))),
+            Some(("id", id)) => {
+                let login = crate::viewers::VIEWERS
+                    .iter()
+                    .find(|v| id_for(v.login) == id)
+                    .map_or_else(|| format!("viewer_{id}"), |v| v.login.to_owned());
+                data.push(user(id, &login))
+            }
             Some(("login", login)) => data.push(user(&id_for(login), login)),
             _ => {}
         }
@@ -517,7 +527,9 @@ async fn badges() -> Response {
                "image_url_4x": format!("{base}/3"), "title": title, "description": title})
     };
     Json(json!({"data": [
+        {"set_id": "broadcaster", "versions": [version("1", "5527c58c-fb7d-422d-b71b-f309dcb85cc1", "Broadcaster")]},
         {"set_id": "moderator", "versions": [version("1", "3267646d-33f0-4b17-b3df-f923a41db1d0", "Moderator")]},
+        {"set_id": "vip", "versions": [version("1", "b817aba4-fad8-49e2-b88a-7cc744dfa6ec", "VIP")]},
         {"set_id": "subscriber", "versions": [version("0", "5d9f2208-5dd8-11e7-8513-2ff4adfae661", "Subscriber")]},
     ]}))
     .into_response()
@@ -823,7 +835,16 @@ mod tests {
     }
 
     #[test]
-    fn users_have_no_avatar() {
+    fn list_viewers_have_avatars_and_names_and_others_none() {
         assert_eq!(user("1", "a")["profile_image_url"], "");
+        let fish = user(&id_for("fish_tw"), "fish_tw");
+        assert!(
+            fish["profile_image_url"]
+                .as_str()
+                .unwrap()
+                .starts_with("https://static-cdn.jtvnw.net/")
+        );
+        assert_eq!(fish["display_name"], "小魚");
+        assert_eq!(user("2", "orange_tw")["profile_image_url"], "");
     }
 }

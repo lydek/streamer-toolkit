@@ -379,6 +379,10 @@ pub fn command(args: &[String]) -> Result<(&'static str, Value), String> {
                 body["first"] = json!(true);
                 continue;
             }
+            if key == "random-user" {
+                body["randomUser"] = json!(true);
+                continue;
+            }
             let value = it.next().ok_or_else(|| format!("{flag} needs a value"))?;
             // Sent as text; the fake reads numbers from text too (a tier like "2000" stays text).
             body[key] = json!(value);
@@ -559,6 +563,8 @@ mod tests {
         assert_eq!(body, json!({"kind": "gift", "count": "20", "user": "bob"}));
         let (_, body) = cmd(&["send", "chat", "--first"]).unwrap();
         assert_eq!(body["first"], true);
+        let (_, body) = cmd(&["send", "follow", "--random-user"]).unwrap();
+        assert_eq!(body["randomUser"], true);
         let (path, body) = cmd(&["obs", "stats", "--dropped", "8"]).unwrap();
         assert_eq!(
             (path, number(&body["dropped"])),

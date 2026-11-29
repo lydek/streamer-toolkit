@@ -49,7 +49,12 @@ impl Params {
                 .map_or(d, |n| n.min(u32::MAX as u64) as u32)
         };
         Self {
-            user: text("user", d.user),
+            // The running fake picks, so each `send --random-user` (a new process each time) gets the next viewer.
+            user: if body["randomUser"] == true {
+                crate::viewers::next().login.to_owned()
+            } else {
+                text("user", d.user)
+            },
             count: number("count", d.count),
             message: text("message", d.message),
             reward: text("reward", d.reward),
@@ -110,9 +115,39 @@ fn with(mut base: Value, extra: Value) -> Value {
     base
 }
 
+/// A viewer's ID, login and display name (the list's name for a list viewer, else the login).
 fn user(prefix: &str, login: &str) -> Value {
+    let name = crate::viewers::find(login).map_or(login, |v| v.name);
     json!({ format!("{prefix}user_id"): user_id(login), format!("{prefix}user_login"): login,
-            format!("{prefix}user_name"): login })
+            format!("{prefix}user_name"): name })
+}
+
+/// A chat message's fragments as Twitch sends them: a known emote's name, as a whole word, becomes an emote fragment.
+fn fragments(message: &str) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    let mut text = String::new();
+    for (i, word) in message.split(' ').enumerate() {
+        let emote = crate::viewers::EMOTES
+            .iter()
+            .find(|(name, _)| *name == word);
+        if i > 0 {
+            text.push(' ');
+        }
+        match emote {
+            Some((name, id)) => {
+                if !text.is_empty() {
+                    out.push(json!({"type": "text", "text": std::mem::take(&mut text), "cheermote": null, "emote": null, "mention": null}));
+                }
+                out.push(json!({"type": "emote", "text": name, "cheermote": null, "mention": null,
+                                "emote": {"id": id, "emote_set_id": "0", "owner_id": "0", "format": ["static"]}}));
+            }
+            None => text.push_str(word),
+        }
+    }
+    if !text.is_empty() {
+        out.push(json!({"type": "text", "text": text, "cheermote": null, "emote": null, "mention": null}));
+    }
+    Value::Array(out)
 }
 
 /// The event body for a Twitch subscription type; `id` names new messages and redemptions.
@@ -140,13 +175,20 @@ pub fn event(twitch_type: &str, p: &Params, id: &str) -> Option<Value> {
             json!({"to_broadcaster_user_id": BROADCASTER_ID, "to_broadcaster_user_login": BROADCASTER_LOGIN,
                    "to_broadcaster_user_name": BROADCASTER_LOGIN, "viewers": p.count}),
         ),
-        "channel.chat.message" => with(
-            with(b, user("chatter_", &p.user)),
-            json!({"message_id": id, "color": "#1E90FF", "badges": [], "message_type": "text",
-                   "message": {"text": p.message, "fragments": [
-                       {"type": "text", "text": p.message, "cheermote": null, "emote": null, "mention": null}]},
-                   "cheer": null, "reply": null, "channel_points_custom_reward_id": null}),
-        ),
+        "channel.chat.message" => {
+            let viewer = crate::viewers::find(&p.user);
+            let badges: Vec<Value> = viewer
+                .and_then(|v| v.badge)
+                .map(|(set, id)| json!({"set_id": set, "id": id, "info": ""}))
+                .into_iter()
+                .collect();
+            with(
+                with(b, user("chatter_", &p.user)),
+                json!({"message_id": id, "color": viewer.map_or("#1E90FF", |v| v.color), "badges": badges,
+                       "message_type": "text", "message": {"text": p.message, "fragments": fragments(&p.message)},
+                       "cheer": null, "reply": null, "channel_points_custom_reward_id": null}),
+            )
+        }
         "channel.chat.message_delete" => with(
             with(b, user("target_", &p.user)),
             json!({ "message_id": p.id }),
@@ -179,6 +221,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn chat_from_a_list_viewer_has_its_name_colour_badge_and_emotes() {
+        let p = Params {
+            user: "fish_tw".into(),
+            message: "hi Kappa all".into(),
+            ..Params::default()
+        };
+        let chat = event("channel.chat.message", &p, "m1").unwrap();
+        assert_eq!(chat["chatter_user_name"], "小魚");
+        assert_eq!(chat["color"], "#FF7F50");
+        assert_eq!(chat["badges"][0]["set_id"], "subscriber");
+        let parts: Vec<(&str, &str)> = chat["message"]["fragments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| (f["type"].as_str().unwrap(), f["text"].as_str().unwrap()))
+            .collect();
+        assert_eq!(
+            parts,
+            [("text", "hi "), ("emote", "Kappa"), ("text", " all")]
+        );
+        assert_eq!(chat["message"]["fragments"][1]["emote"]["id"], "25");
+        // Anyone else: the login as the name, no badge, one text fragment.
+        let other = event("channel.chat.message", &Params::default(), "m2").unwrap();
+        assert_eq!(other["chatter_user_name"], "fake_viewer");
+        assert_eq!(other["badges"], json!([]));
+        assert_eq!(other["message"]["fragments"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
     fn every_kind_has_an_event() {
         for (kind, twitch) in KINDS {
             assert_eq!(twitch_type(kind), Some(*twitch));
@@ -192,6 +263,14 @@ mod tests {
         let p = Params::from_json(&json!({"user": "a", "count": "20", "bits": 7, "tier": 3}));
         assert_eq!((p.user.as_str(), p.count, p.bits), ("a", 20, 7));
         assert_eq!(p.tier, "1000", "a mistyped field keeps its default");
+    }
+
+    #[test]
+    fn random_user_takes_the_next_list_viewer_each_time() {
+        let first = Params::from_json(&json!({"randomUser": true})).user;
+        let second = Params::from_json(&json!({"randomUser": true})).user;
+        assert!(crate::viewers::find(&first).is_some() && crate::viewers::find(&second).is_some());
+        assert_ne!(first, second, "each send gets another viewer");
     }
 
     #[test]
