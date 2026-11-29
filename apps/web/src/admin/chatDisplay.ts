@@ -85,6 +85,20 @@ const TRIES = 3
 let wanted = new Set<string>()
 let timer: ReturnType<typeof setTimeout> | undefined
 const BATCH = 200
+// More viewers than one view shows (a past period holds up to 5000 messages), so the cap never drops avatars still on
+// screen in a loop. The oldest asked go first; a dropped viewer is asked again when their chat shows up.
+export const AVATAR_LIMIT = 10_000
+
+/** Drops the oldest entries (insertion order) until at most `limit` are left; returns the keys dropped. */
+export function trimOldest<K>(items: Map<K, unknown> | Set<K>, limit: number): K[] {
+  const dropped: K[] = []
+  for (const key of items.keys()) {
+    if (items.size <= limit) break
+    items.delete(key)
+    dropped.push(key)
+  }
+  return dropped
+}
 
 export function wantAvatars(messages: LoggedChat[]) {
   for (const m of messages) {
@@ -105,12 +119,21 @@ function scheduleAvatars() {
     void api(client.GET('/api/admin/viewers/avatars', { params: { query: { ids: ids.join(',') } } }))
       .catch(() => ({}) as Record<string, string>)
       .then((found) => {
-        if (Object.keys(found).length) avatars.value = new Map([...avatars.value, ...Object.entries(found)])
-        for (const id of ids.filter((id) => !(id in found))) {
+        // IDs another reply dropped while this one was on its way stay dropped, so the cap holds.
+        const kept = ids.filter((id) => asked.has(id))
+        const got = kept.filter((id) => id in found)
+        let next = got.length ? new Map([...avatars.value, ...got.map((id) => [id, found[id]] as const)]) : undefined
+        for (const id of kept.filter((id) => !(id in found))) {
           const n = (tries.get(id) ?? 0) + 1
           tries.set(id, n)
           if (n < TRIES) setTimeout(() => { wanted.add(id); scheduleAvatars() }, RETRY_MS)
         }
+        for (const id of trimOldest(asked, AVATAR_LIMIT)) {
+          tries.delete(id)
+          next ??= new Map(avatars.value)
+          next.delete(id)
+        }
+        if (next) avatars.value = next
       })
     scheduleAvatars()
   }, 300)

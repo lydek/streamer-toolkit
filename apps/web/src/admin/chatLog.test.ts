@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 import type { ChatEvent, Incoming } from '../overlay/chat/chat'
 import {
   EMPTY_LOG,
+  CONFIRM_MS,
   LOG_LIMIT,
+  PENDING_LIMIT,
   type Rgb,
   applyChat,
   backgroundOf,
@@ -15,8 +18,12 @@ import {
   readable,
   receive,
   resume,
+  useChatHistory,
   withHistory,
 } from './chatLog'
+
+const { get } = vi.hoisted(() => ({ get: vi.fn() }))
+vi.mock('./api', () => ({ api: (p: Promise<unknown>) => p, client: { GET: get } }))
 
 // The drawer background (theme surface.900) and the page background (surface.950).
 const DRAWER: Rgb = [0x15, 0x17, 0x25]
@@ -189,5 +196,40 @@ describe('回訪 tags', () => {
     const log = receive(EMPTY_LOG, [chat(1), chat(2)])
     const tagged = applyChat(log, { id: 'r', type: 'bot.returning', version: 1, seq: 9, occurredAt: '', source: 'twitch', payload: { messageId: 'c1', days: 12 } })
     expect(tagged.messages.map((m) => m.returningDays)).toEqual([12, undefined])
+  })
+})
+
+describe('history read', () => {
+  it('waits for at most PENDING_LIMIT updates while the read keeps failing, then reads again without losing removals', async () => {
+    vi.useFakeTimers()
+    get.mockRejectedValue(new Error('offline'))
+    const scope = effectScope()
+    const history = scope.run(() => useChatHistory())!
+    await vi.advanceTimersByTimeAsync(0)
+    history.accept(snapshot())
+    const removal = (n: number): Incoming => ({
+      id: `r${n}`, type: 'chat.removed', version: 1, seq: n, occurredAt: '2026-11-15T10:00:00.000Z', source: 'twitch', payload: { messageId: `h${n}` },
+    })
+    for (let n = 1; n <= PENDING_LIMIT; n++) history.accept(removal(n))
+    expect(get).toHaveBeenCalledTimes(1)
+    // One more starts the read over instead of growing the list.
+    history.accept(removal(PENDING_LIMIT + 1))
+    expect(get).toHaveBeenCalledTimes(2)
+
+    // The read works now, but the Host is behind: neither the oldest removal (dropped from the list) nor the newest
+    // (kept) is stored yet.
+    const stored = (n: number, deleted: boolean) => ({ id: `h${n}`, sentAt: '2026-11-15T09:00:00.000Z', deleted, payload: { ...chat(n).payload, text: deleted ? '' : 'x' } })
+    const shown = () => history.log.value.messages.map((m) => [m.id, !!m.deleted])
+    get.mockResolvedValue([stored(1, false), stored(PENDING_LIMIT + 1, false)])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(shown()).toEqual([['h1', false], [`h${PENDING_LIMIT + 1}`, true]])
+    // A second read once the Host has caught up marks the dropped one too.
+    get.mockResolvedValue([stored(1, true), stored(PENDING_LIMIT + 1, true)])
+    await vi.advanceTimersByTimeAsync(CONFIRM_MS)
+    expect(get).toHaveBeenCalledTimes(4)
+    expect(shown()).toEqual([['h1', true], [`h${PENDING_LIMIT + 1}`, true]])
+    scope.stop()
+    vi.useRealTimers()
   })
 })

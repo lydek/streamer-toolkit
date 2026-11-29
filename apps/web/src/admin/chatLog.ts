@@ -208,6 +208,11 @@ export function withHistory(log: ChatLog, stored: Schemas['StoredChatMessage'][]
 export const pause = (log: ChatLog): ChatLog => (log.paused ? log : { ...log, paused: true })
 export const resume = (log: ChatLog): ChatLog => ({ messages: log.messages.slice(-LOG_LIMIT), paused: false, unseen: 0 })
 
+// While the history read keeps failing, removals and marks wait at most this many; past it the read starts over.
+export const PENDING_LIMIT = 1000
+// The Host stores a removal after sending it, so the read after a long list is checked once more this much later.
+export const CONFIRM_MS = 5000
+
 /** Refresh persisted history on each connection. Replay moderation received while the read was pending. */
 export function useChatHistory() {
   const log = shallowRef(EMPTY_LOG)
@@ -215,7 +220,10 @@ export function useChatHistory() {
   // The pinned message as the Host last read it.
   const pinned = shallowRef<Schemas['PinnedMessage'] | null>(null)
   let pending: ChatUpdate[] | undefined
+  // The next read: a retry after a failure, or the confirming read after a long list (`confirm`).
   let retry: ReturnType<typeof setTimeout> | undefined
+  // Updates were dropped from a long list: once a read works, read again after the Host has stored them.
+  let confirm = false
   async function read(changes: ChatUpdate[], delay: number) {
     try {
       const rows = await api(client.GET('/api/admin/chat/messages'))
@@ -223,15 +231,19 @@ export function useChatHistory() {
       log.value = changes.reduce(applyChat, withHistory(log.value, rows))
       pending = undefined
       historyFailed.value = false
+      if (confirm) {
+        confirm = false
+        retry = setTimeout(() => refresh(), CONFIRM_MS)
+      }
     } catch {
       if (pending !== changes) return
       historyFailed.value = true
       retry = setTimeout(() => void read(changes, Math.min(delay * 2, 30_000)), delay)
     }
   }
-  function refresh() {
+  function refresh(keep: ChatUpdate[] = []) {
     clearTimeout(retry)
-    pending = []
+    pending = keep
     void read(pending, 1000)
   }
   onScopeDispose(() => {
@@ -252,6 +264,12 @@ export function useChatHistory() {
     }
     if (msg.type === 'chat.pinned') pinned.value = msg.payload.pinned
     if (msg.type === 'chat.removed' || msg.type === 'chat.first' || msg.type === 'bot.returning') pending?.push(msg)
+    // A fresh read holds what the Host stored by then; the newest half stays for writes it has not stored yet, and a
+    // second read after CONFIRM_MS picks up the older ones stored late.
+    if (pending && pending.length > PENDING_LIMIT) {
+      confirm = true
+      refresh(pending.slice(-PENDING_LIMIT / 2))
+    }
     log.value = applyChat(log.value, msg)
   }
   return { log, accept, historyFailed, pinned }

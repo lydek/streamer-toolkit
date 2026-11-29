@@ -58,7 +58,7 @@ import Button from 'primevue/button'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatEvent } from '../overlay/chat/chat'
-import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from './chatDisplay'
+import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, trimOldest, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
 import type { FeedAlert } from './alertFeed'
@@ -99,12 +99,17 @@ const rows = computed(() => {
 // Theme surface.900 until the real background is read on mount.
 const bg = ref<Rgb>([0x15, 0x17, 0x25])
 const colors = new Map<string, string>()
+// Well above the 1000 lines a paused panel holds; the oldest go first and are worked out again if they show up.
+const COLOR_LIMIT = 2000
 let lastTop = 0
 
 function color(m: ChatEvent) {
   const key = `${m.payload.color}|${m.payload.userId}`
   let c = colors.get(key)
-  if (!c) colors.set(key, (c = nameColor(m.payload.color, m.payload.userId, bg.value)))
+  if (!c) {
+    colors.set(key, (c = nameColor(m.payload.color, m.payload.userId, bg.value)))
+    trimOldest(colors, COLOR_LIMIT)
+  }
   return c
 }
 
