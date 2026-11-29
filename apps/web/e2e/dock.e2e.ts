@@ -292,3 +292,22 @@ test('at 340px wide every chat filter shows whole, wrapping to a second line ins
   expect(cut).toEqual([])
   expect(await filters.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true)
 })
+
+test('in the display settings each label sits right over its control, and 頭像, 徽章 and 時間 share one row', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { open: true, width: 340 })
+  await panel(page).getByRole('button', { name: zh.chat.display.title }).click()
+  const menu = panel(page).getByRole('group', { name: zh.chat.display.title })
+  await expect(menu).toBeVisible()
+  const layout = await menu.evaluate((el) => {
+    const box = (e: Element) => e.getBoundingClientRect()
+    // Each label and its control: the control starts right under the label, at the same left edge.
+    const pairs = [...el.querySelectorAll('.group')].map((g) => {
+      const [label, control] = [box(g.children[0]), box(g.children[1])]
+      return control.top >= label.bottom - 1 && control.top - label.bottom <= 8 && Math.abs(control.left - label.left) <= 1
+    })
+    const checks = [...el.querySelectorAll('.check')].map((c) => Math.round(box(c).top))
+    return { pairs, oneRow: new Set(checks).size === 1, checks: checks.length, first: el.querySelector('.group-label')!.textContent }
+  })
+  expect(layout).toEqual({ pairs: [true, true, true], oneRow: true, checks: 3, first: zh.chat.display.side })
+})

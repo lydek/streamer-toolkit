@@ -14,32 +14,11 @@
       :aria-controls="id"
       @click="open = !open"
     />
+    <!-- Top to bottom, each label over its control (as the prototype): side, style, what shows, text size. -->
     <div v-if="open" :id="id" class="panel" role="group" :aria-label="t('chat.display.title')">
-      <span :id="`${id}-style`">{{ t('chat.display.style') }}</span>
-      <SelectButton
-        :model-value="chatDisplay.style"
-        :options="STYLES"
-        :option-label="(s: Style) => t(`chat.display.styles.${s}`)"
-        :allow-empty="false"
-        :aria-labelledby="`${id}-style`"
-        @update:model-value="(style: Style) => save({ style })"
-      />
-      <span v-for="k in TOGGLES" :key="k" class="check">
-        <Checkbox :model-value="chatDisplay[k]" :input-id="`${id}-${k}`" binary @update:model-value="(v: boolean) => save({ [k]: v })" />
-        <label :for="`${id}-${k}`">{{ t(`chat.display.${k}`) }}</label>
-      </span>
-      <label :for="`${id}-size`">{{ t('chat.display.textSize') }}</label>
-      <Select
-        :model-value="chatDisplay.textSize"
-        :input-id="`${id}-size`"
-        :options="TEXT_SIZES.map((n) => ({ value: n, label: `${n}%` }))"
-        option-label="label"
-        option-value="value"
-        @update:model-value="(textSize: number) => save({ textSize })"
-      />
       <!-- Only in the docked panel: which side of the pages it sits on (wide windows). -->
-      <template v-if="dockSide">
-        <span :id="`${id}-side`">{{ t('chat.display.side') }}</span>
+      <div v-if="dockSide" class="group">
+        <span :id="`${id}-side`" class="group-label">{{ t('chat.display.side') }}</span>
         <SelectButton
           :model-value="dock.side"
           :options="SIDES"
@@ -48,7 +27,35 @@
           :aria-labelledby="`${id}-side`"
           @update:model-value="setSide"
         />
-      </template>
+      </div>
+      <div class="group">
+        <span :id="`${id}-style`" class="group-label">{{ t('chat.display.style') }}</span>
+        <SelectButton
+          :model-value="chatDisplay.style"
+          :options="STYLES"
+          :option-label="(s: Style) => t(`chat.display.styles.${s}`)"
+          :allow-empty="false"
+          :aria-labelledby="`${id}-style`"
+          @update:model-value="(style: Style) => save({ style })"
+        />
+      </div>
+      <div class="checks">
+        <span v-for="k in TOGGLES" :key="k" class="check">
+          <Checkbox :model-value="chatDisplay[k]" :input-id="`${id}-${k}`" binary @update:model-value="(v: boolean) => save({ [k]: v })" />
+          <label :for="`${id}-${k}`">{{ t(`chat.display.${k}`) }}</label>
+        </span>
+      </div>
+      <div class="group">
+        <label :for="`${id}-size`" class="group-label">{{ t('chat.display.textSize') }}</label>
+        <Select
+          :model-value="chatDisplay.textSize"
+          :input-id="`${id}-size`"
+          :options="TEXT_SIZES.map((n) => ({ value: n, label: `${n}%` }))"
+          option-label="label"
+          option-value="value"
+          @update:model-value="(textSize: number) => save({ textSize })"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -181,13 +188,31 @@ async function save(change: Partial<ChatDisplay>) {
 }
 
 .panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 0.75rem;
   border: 1px solid var(--p-surface-700);
   border-radius: 6px;
+}
+
+/* A label right over its control, so a narrow panel never parts them. */
+.group {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.group-label {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+/* 頭像, 徽章 and 時間 side by side. */
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
 }
 
 .check {
