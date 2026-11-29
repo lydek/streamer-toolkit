@@ -30,8 +30,7 @@
       "bottom": "下方",
       "save": "儲存",
       "restore": "還原預設",
-      "cancel": "取消",
-      "phoneNote": "視窗窄於 600px 時，一律用底部分頁列，只放前 4 個。"
+      "cancel": "取消"
     },
     "connections": "連線",
     "problem": "連線有問題：{names}",
@@ -443,7 +442,7 @@
   },
   "services": {
     "use": "使用 {service}",
-    "useDesc": "關掉後，需要 {service} 的功能和它們的分頁、功能磚都收起來；改回使用就恢復原本的開關。",
+    "useDesc": "關掉後，需要 {service} 的功能會收起來。",
     "unused": "不使用 {service}",
     "offTitle": "不使用 {service}？",
     "offText": "這些開著的功能會關閉並鎖住，分頁和功能磚會收起來；改回使用時會再打開：",
@@ -564,7 +563,7 @@
       "overlay": "複製{name}網址"
     },
     "copied": "已複製。",
-    "clientIdHint": "貼上剛剛在 Manage 頁複製的 Client ID，按「下一步」會先向 Twitch 確認再儲存。之後可以在「設定 › 連線」修改。",
+    "clientIdHint": "貼上剛剛複製的 Client ID。",
     "clientIdFirst": "還沒有 Client ID，請回上一步貼上。",
     "obs": {
       "where": "OBS 的「工具 › WebSocket 伺服器設定」裡可以找到這些值。"
