@@ -246,6 +246,43 @@ async fn overlay_connections_reach_the_admin_window_as_they_change() {
 }
 
 #[tokio::test]
+async fn the_on_stream_warnings_follow_the_chat_overlay_and_the_module_switch() {
+    let port = serve().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    let first = snapshot(&mut admin).await;
+    let down = |e: &serde_json::Value| e["payload"]["chatOverlayDown"].clone();
+    // Off, the warnings see nothing wrong.
+    http(
+        port,
+        "PUT",
+        "/api/admin/modules/warnings",
+        r#"{"enabled":false}"#,
+    )
+    .await;
+    let mut w = latest(&mut admin, &first, "screen.warnings").await;
+    while down(&w) != false {
+        w = latest(&mut admin, &serde_json::Value::Null, "screen.warnings").await;
+    }
+    // Turned on with no chat overlay in OBS: the warning shows at once, with no clock ticking.
+    http(
+        port,
+        "PUT",
+        "/api/admin/modules/warnings",
+        r#"{"enabled":true}"#,
+    )
+    .await;
+    let on = latest(&mut admin, &serde_json::Value::Null, "screen.warnings").await;
+    assert_eq!(down(&on), true);
+    let chat = connect(port, "/ws/overlay?kind=chat").await;
+    let opened = latest(&mut admin, &serde_json::Value::Null, "screen.warnings").await;
+    assert_eq!(down(&opened), false);
+    drop(chat);
+    let closed = latest(&mut admin, &serde_json::Value::Null, "screen.warnings").await;
+    assert_eq!(down(&closed), true);
+}
+
+#[tokio::test]
 async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer() {
     let port = serve().await;
     let mut admin = connect(port, "/ws/admin").await;

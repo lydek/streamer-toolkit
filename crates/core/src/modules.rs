@@ -100,6 +100,8 @@ struct Switches {
 pub struct Modules {
     data_dir: PathBuf,
     switches: RwLock<Switches>,
+    /// Ticks whenever a switch changes.
+    changes: tokio::sync::watch::Sender<()>,
 }
 
 /// Turns off each module that starts off and was never put off before, and notes it; `true` when anything changed.
@@ -164,7 +166,13 @@ impl Modules {
         Self {
             data_dir,
             switches: RwLock::new(Switches { disabled, closed }),
+            changes: tokio::sync::watch::Sender::new(()),
         }
+    }
+
+    /// Ticks whenever a module is enabled, paused or closed.
+    pub fn changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.changes.subscribe()
     }
 
     pub fn is_enabled(&self, id: &str) -> bool {
@@ -222,6 +230,8 @@ impl Modules {
             disabled: next_disabled,
             closed: next_closed,
         };
+        drop(switches);
+        self.changes.send_replace(());
         Ok(())
     }
 }
