@@ -4,7 +4,7 @@
   <!-- A reward's video or GIF (screen tools), paced by the presentation queue like the alerts. -->
   <div v-if="media" class="media" :class="`at-${media.position}`" data-media>
     <img v-if="media.format === 'gif'" :src="media.url" alt="" />
-    <video v-else :src="media.url" autoplay playsinline :volume="media.volume / 100" :muted="media.volume === 0"></video>
+    <video v-else ref="video" :src="media.url" autoplay playsinline :volume="media.volume / 100" :muted="media.volume === 0"></video>
   </div>
 </template>
 
@@ -43,6 +43,7 @@ let loads = 0
 let lastSeq = 0
 let hide: ReturnType<typeof setTimeout> | undefined
 const media = shallowRef<MediaPlay>()
+const video = ref<HTMLVideoElement>()
 let hideMedia: ReturnType<typeof setTimeout> | undefined
 /** The alert on screen, kept across a template change. */
 let current: { p: AlertPayload; until: number } | undefined
@@ -119,8 +120,7 @@ function receive(msg: Incoming) {
     template?.stage.replaceChildren()
     current = undefined
     stopSounds()
-    clearTimeout(hideMedia)
-    media.value = undefined
+    dropMedia()
   } else if (msg.type === 'alert' && (preview || msg.seq > lastSeq)) {
     // The admin window posts a preview's sample and live alerts in order, without a fitting `seq`.
     lastSeq = Math.max(lastSeq, msg.seq)
@@ -134,8 +134,23 @@ function receive(msg: Incoming) {
 /** Shows a reward's video or GIF for its time; the Host paces them, so a new one only replaces a stale one. */
 function showMedia(p: MediaPlay) {
   clearTimeout(hideMedia)
+  // A GIF in its place removes the video element.
+  if (p.format === 'gif') releaseVideo()
   media.value = p
-  hideMedia = setTimeout(() => (media.value = undefined), p.durationMs)
+  hideMedia = setTimeout(dropMedia, p.durationMs)
+}
+
+/** Takes the video or GIF away; a video lets go of its file first, not only once it is collected. */
+function dropMedia() {
+  clearTimeout(hideMedia)
+  releaseVideo()
+  media.value = undefined
+}
+
+function releaseVideo() {
+  if (!video.value) return
+  video.value.removeAttribute('src')
+  video.value.load()
 }
 
 function connect() {

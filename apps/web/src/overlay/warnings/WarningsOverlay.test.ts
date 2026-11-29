@@ -69,3 +69,13 @@ it('shows each warning that is down, the mic once it has been muted long enough,
   await send(event(3, {}))
   expect(wrapper.find('[data-warnings]').exists()).toBe(false)
 })
+
+it('does not re-render while the warnings stay the same', async () => {
+  let updates = 0
+  mount(WarningsOverlay, { global: { plugins: [i18n], mixins: [{ updated: () => updates++ }] } })
+  await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.warnings': [event(1, {})] } })
+  updates = 0
+  vi.advanceTimersByTime(5000)
+  await flushPromises()
+  expect(updates).toBe(0)
+})

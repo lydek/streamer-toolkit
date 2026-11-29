@@ -290,7 +290,8 @@ async function stop() {
 const dock = useDock()
 const wideQuery = window.matchMedia(DOCK_WIDE_QUERY)
 const wide = ref(wideQuery.matches)
-wideQuery.addEventListener('change', () => (wide.value = wideQuery.matches))
+const onWide = () => (wide.value = wideQuery.matches)
+wideQuery.addEventListener('change', onWide)
 const chatOpen = computed(() => (wide.value ? dock.open : dock.sheet))
 function toggleChat() {
   if (!wide.value) {
@@ -451,6 +452,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearInterval(clock)
   window.removeEventListener('scroll', onScroll)
+  wideQuery.removeEventListener('change', onWide)
   barObserver?.disconnect()
   tabsObserver?.disconnect()
   document.documentElement.style.removeProperty('--appbar-h')

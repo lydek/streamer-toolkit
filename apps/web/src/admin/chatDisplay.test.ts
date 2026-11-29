@@ -58,6 +58,15 @@ describe('chat display requests', () => {
     expect(get).toHaveBeenCalledTimes(3)
   })
 
+  it('stops retrying the badge list after a few empty reads', async () => {
+    const { loadBadges, badgeImages } = await import('./chatDisplay')
+    get.mockResolvedValue([])
+    loadBadges('42')
+    await vi.runAllTimersAsync()
+    expect(get).toHaveBeenCalledTimes(5)
+    expect(badgeImages.value.size).toBe(0)
+  })
+
   it('saves in order and a failed older write leaves the newer selection intact', async () => {
     const { DEFAULT_DISPLAY, chatDisplay, saveChatDisplay } = await import('./chatDisplay')
     let reject!: () => void

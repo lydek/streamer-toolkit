@@ -396,6 +396,20 @@ export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => voi
   return l.state
 }
 
+/**
+ * A `v-for` key for each item from its content, numbered when the same content repeats: rows of a list without IDs
+ * keep their elements when items come or go.
+ */
+export function contentKeys<T>(items: T[], content: (item: T) => string): string[] {
+  const seen = new Map<string, number>()
+  return items.map((item) => {
+    const key = content(item)
+    const n = seen.get(key) ?? 0
+    seen.set(key, n + 1)
+    return `${key}#${n}`
+  })
+}
+
 /** A count (12, 1,234, +3) or a time (1:23, 2.5); anything else is a word (a scene, a state) and reads smaller. */
 export const COUNT = /^[\d,+:.]+$/
 

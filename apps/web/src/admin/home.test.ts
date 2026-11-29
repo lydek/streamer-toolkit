@@ -15,6 +15,7 @@ import {
   streamStage,
   arrangedTiles,
   availableTiles,
+  contentKeys,
   dropTile,
   errorToast,
   homeTiles,
@@ -447,6 +448,14 @@ describe('useLiveEvents', () => {
       expect(sockets[0].close).not.toHaveBeenCalled()
       a.stop()
     })
+  })
+})
+
+describe('contentKeys', () => {
+  it('keys items by content and numbers repeats', () => {
+    expect(contentKeys(['a', 'b', 'a'], (x) => x)).toEqual(['a#0', 'b#0', 'a#1'])
+    // An item going away keeps the others' keys.
+    expect(contentKeys(['b', 'a'], (x) => x)).toEqual(['b#0', 'a#0'])
   })
 })
 

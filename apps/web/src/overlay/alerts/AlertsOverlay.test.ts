@@ -157,13 +157,24 @@ describe('AlertsOverlay', () => {
     await send(media(1, 'webm', 3000))
     const shown = wrapper.get('[data-media]')
     expect(shown.classes()).toContain('at-bottom_right')
-    expect((shown.get('video').element as HTMLVideoElement).volume).toBeCloseTo(0.4)
+    const video = shown.get('video').element as HTMLVideoElement
+    expect(video.volume).toBeCloseTo(0.4)
+    // jsdom has no media loading: only that the video lets go of its file is checked.
+    const load = vi.spyOn(video, 'load').mockImplementation(() => {})
     await vi.advanceTimersByTimeAsync(3000)
     expect(wrapper.find('[data-media]').exists()).toBe(false)
+    expect(video.hasAttribute('src')).toBe(false)
+    expect(load).toHaveBeenCalled()
 
-    await send(media(2, 'gif', 5000))
+    // A GIF in a video's place: the video lets go of its file too.
+    await send(media(2, 'webm', 3000))
+    const next = wrapper.get('[data-media] video').element as HTMLVideoElement
+    const nextLoad = vi.spyOn(next, 'load').mockImplementation(() => {})
+    await send(media(3, 'gif', 5000))
+    expect(next.hasAttribute('src')).toBe(false)
+    expect(nextLoad).toHaveBeenCalled()
     expect(wrapper.get('[data-media] img').attributes('src')).toBe('/media/m1')
-    await send({ type: 'presentation.skipped', id: 'k', version: 1, seq: 3, occurredAt: '', source: 'system', payload: { stage: 'alerts' } })
+    await send({ type: 'presentation.skipped', id: 'k', version: 1, seq: 4, occurredAt: '', source: 'system', payload: { stage: 'alerts' } })
     expect(wrapper.find('[data-media]').exists()).toBe(false)
     wrapper.unmount()
   })

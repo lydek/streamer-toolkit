@@ -63,10 +63,10 @@ function post(frame: HTMLIFrameElement) {
   )
 }
 
+// Posted again only when the sample cards change, not on every edit of the form.
 watch(
-  () => [props.style, props.slots],
+  () => JSON.stringify([false, true].map((repeat) => previewCard(props.style, props.slots, repeat))),
   () => frames.value.forEach(post),
-  { deep: true },
 )
 </script>
 

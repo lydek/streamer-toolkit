@@ -9,7 +9,7 @@
       <slot name="actions" />
     </div>
     <ol v-if="items.length" class="queue-list">
-      <li v-for="(item, i) in items" :key="i" :class="{ playing: item.playing }">
+      <li v-for="(item, i) in items" :key="keys[i]" :class="{ playing: item.playing }">
         <span class="tag">{{ item.playing ? t('queue.playing') : i + 1 }}</span>
         <span>{{ subjectText(item.subject) }}</span>
         <span v-if="item.problem" class="problem">{{ t(`queue.problem.${item.problem}`) }}</span>
@@ -27,7 +27,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './home'
+import { contentKeys, errorToast, successToast } from './home'
 import { subjectText, waitMs } from './queue'
 
 const props = defineProps<{ status?: Schemas['QueueStatus']; inDrawer?: boolean }>()
@@ -44,6 +44,8 @@ const items = computed(() => [
   ...(props.status?.current ? [{ subject: props.status.current.subject, problem: props.status.current.problem, onAir: true, playing: true }] : []),
   ...(props.status?.waiting ?? []).map((w) => ({ subject: w.subject, problem: null, onAir: w.onAir, playing: false })),
 ])
+// The next item starting keeps its row.
+const keys = computed(() => contentKeys(items.value, (item) => JSON.stringify(item.subject)))
 
 
 async function skip() {

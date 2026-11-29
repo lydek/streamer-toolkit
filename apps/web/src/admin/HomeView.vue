@@ -117,7 +117,7 @@
               <template v-else-if="feed.state === 'ready'">
                 <p v-if="!feed.items.length">{{ t('feed.empty') }}</p>
                 <ol v-else class="plain feed-list">
-                  <li v-for="(item, i) in feed.items" :key="i">
+                  <li v-for="(item, i) in feed.items" :key="feedKeys[i]">
                     <time :datetime="item.at">{{ formatTime(item.at) }}</time>
                     <span class="feed-text">
                       {{ feedText(item) }}
@@ -277,6 +277,7 @@ import { useDrawer } from './drawer'
 import {
   type Line,
   COUNT,
+  contentKeys,
   arrangedTiles,
   errorToast,
   successToast,
@@ -364,6 +365,10 @@ watch(
   (t) => {
     if (t) lastTemplate.value = t
   },
+)
+// Its result may still change (queued, then played): not part of the key.
+const feedKeys = computed(() =>
+  feed.value.state === 'ready' ? contentKeys(feed.value.items, (f) => JSON.stringify([f.at, f.event, f.viewer, f.simulated])) : [],
 )
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString(locale.value, { timeStyle: 'short' })
 const broadcasterId = computed(() =>
