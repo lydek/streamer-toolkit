@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
+import { EMPTY_LOG, applyChat } from './chatLog'
 import { drawerId } from './drawer'
 import {
   type Line,
@@ -292,6 +293,160 @@ describe('useLiveEvents', () => {
     sockets[1].onopen!()
     await vi.waitFor(() => expect(sockets[1].sent).toEqual(['test-token']))
     scope.stop()
+  })
+
+  describe('shared by every caller', () => {
+    type Fake = { url: string; onmessage?: (e: { data: string }) => void; onclose?: () => void; close: ReturnType<typeof vi.fn> }
+    let sockets: Fake[]
+    const push = (msg: object) => sockets.at(-1)!.onmessage!({ data: JSON.stringify(msg) })
+    const removed = (seq: number, messageId: string): Schemas['ChatRemovedEvent'] => ({
+      id: `r${seq}`,
+      type: 'chat.removed',
+      version: 1,
+      seq,
+      occurredAt: '2026-11-14T10:00:00.000Z',
+      source: 'twitch',
+      payload: { messageId },
+    })
+    /** A caller that keeps every message it hears and the chat log built from them, as the pages do. */
+    function caller(scope: ReturnType<typeof effectScope>) {
+      const heard: string[] = []
+      let log = EMPTY_LOG
+      const live = scope.run(() =>
+        useLiveEvents(2000, (msg) => {
+          heard.push(`${msg.type}:${msg.seq}`)
+          log = applyChat(log, msg)
+        }),
+      )!
+      return { live, heard, log: () => log.messages.map((m) => (m.deleted ? `${m.id} deleted` : m.id)) }
+    }
+
+    beforeEach(() => {
+      sockets = []
+      vi.stubGlobal(
+        'WebSocket',
+        class {
+          onmessage?: (e: { data: string }) => void
+          onclose?: () => void
+          close = vi.fn()
+          constructor(public url: string) {
+            sockets.push(this)
+          }
+        },
+      )
+    })
+
+    it('opens one socket for the first caller and closes it with the last', () => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      const b = effectScope()
+      const first = caller(a)
+      const second = caller(b)
+      expect(sockets).toHaveLength(1)
+
+      push(snapshot(1, { 'obs.status': [obsEvent(1, 'connected')] }))
+      expect([first.live.value.obs?.state, second.live.value.obs?.state]).toEqual(['connected', 'connected'])
+      // Lost and back: every caller gets the new snapshot.
+      sockets[0].onclose!()
+      expect([first.live.value.status, second.live.value.status]).toEqual(['failed', 'failed'])
+      vi.advanceTimersByTime(2000)
+      expect(sockets).toHaveLength(2)
+      push(snapshot(5, { 'obs.status': [obsEvent(4, 'error')] }))
+      expect([first.live.value.obs?.state, second.live.value.obs?.state]).toEqual(['error', 'error'])
+
+      a.stop()
+      expect(sockets[1].close).not.toHaveBeenCalled()
+      b.stop()
+      expect(sockets[1].close).toHaveBeenCalled()
+      const c = effectScope()
+      expect(caller(c).live.value.status).toBe('loading')
+      expect(sockets).toHaveLength(3)
+      c.stop()
+    })
+
+    it('gives a late caller one snapshot of now, then newer messages', async () => {
+      const a = effectScope()
+      const b = effectScope()
+      const early = caller(a)
+      push(snapshot(3, { 'chat.message': [chat(1), chat(2)], 'obs.status': [obsEvent(3, 'reconnecting')] }))
+      push(obsEvent(4, 'connected'))
+      push(removed(5, '2'))
+      push(chat(6))
+      push({ id: 'f7', type: 'chat.first', version: 1, seq: 7, occurredAt: '2026-11-14T10:00:00.000Z', source: 'twitch', payload: { messageId: '6' } })
+
+      const late = caller(b)
+      // At once, before any message: a page shows the current state when it opens.
+      expect(late.live.value).toEqual(early.live.value)
+      expect(late.live.value.obs?.state).toBe('connected')
+      push(chat(8))
+      await nextTick()
+      // One snapshot, as a socket of its own would get: a page that reloads on each message reloads once.
+      expect(late.heard).toEqual(['snapshot:7', 'chat.message:8'])
+      // The removed message is gone, as from the Host's snapshot; the first-chat mark is on.
+      expect(late.log()).toEqual(['1', '6', '8'])
+      expect(late.live.value).toEqual(early.live.value)
+      const c = effectScope()
+      let got: Schemas['Snapshot'] | undefined
+      c.run(() => useLiveEvents(2000, (msg) => msg.type === 'snapshot' && (got = msg)))
+      await nextTick()
+      expect(got?.payload['chat.message'].map((m) => [m.id, m.payload.firstChat ?? false])).toEqual([['1', false], ['6', true], ['8', false]])
+      a.stop()
+      b.stop()
+      c.stop()
+    })
+
+    it('keeps the latest state of every kind for a late caller, however much chat came since', async () => {
+      const a = effectScope()
+      const b = effectScope()
+      caller(a)
+      push(snapshot(1))
+      const contest = { id: 'c2', type: 'twitch.contest', version: 1, seq: 2, occurredAt: '2026-11-14T10:00:00.000Z', source: 'twitch', payload: {} }
+      push(contest)
+      for (let seq = 3; seq < 1200; seq++) push(chat(seq))
+
+      let got: Schemas['Snapshot'] | undefined
+      b.run(() => useLiveEvents(2000, (msg) => msg.type === 'snapshot' && (got = msg)))
+      await nextTick()
+      expect(got?.payload['twitch.contest']).toEqual([contest])
+      expect(got?.payload['chat.message'].map((m) => m.seq)).toEqual(Array.from({ length: 50 }, (_, i) => 1150 + i))
+      a.stop()
+      b.stop()
+    })
+
+    it('keeps handing messages to the others when a handler throws', async () => {
+      vi.useFakeTimers()
+      const a = effectScope()
+      const b = effectScope()
+      const c = effectScope()
+      a.run(() => useLiveEvents(2000, () => {
+        throw new Error('broken page')
+      }))
+      const early = caller(b)
+      push(snapshot(1))
+      push(chat(2))
+      const late = caller(c)
+      await Promise.resolve()
+      expect(early.heard).toEqual(['snapshot:1', 'chat.message:2'])
+      expect(late.heard).toEqual(['snapshot:2'])
+      // The error is still reported, after the messages are handed on.
+      expect(vi.getTimerCount()).toBe(2)
+      vi.clearAllTimers()
+      a.stop()
+      b.stop()
+      c.stop()
+    })
+
+    it('gives a caller that asks for more its own socket, closed with its scope', () => {
+      const a = effectScope()
+      const b = effectScope()
+      a.run(() => useLiveEvents())
+      b.run(() => useLiveEvents(2000, undefined, (send) => send('{"action":"subscribe","topic":"obs.meters"}')))
+      expect(sockets).toHaveLength(2)
+      b.stop()
+      expect(sockets[1].close).toHaveBeenCalled()
+      expect(sockets[0].close).not.toHaveBeenCalled()
+      a.stop()
+    })
   })
 })
 

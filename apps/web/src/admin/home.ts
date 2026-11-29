@@ -1,5 +1,5 @@
 import { type ShallowRef, onScopeDispose, reactive, shallowRef, watch } from 'vue'
-import { removes, type Incoming } from '../overlay/chat/chat'
+import { MAX_MESSAGES, removes, type ChatEvent, type Incoming } from '../overlay/chat/chat'
 import { adminToken, type Schemas } from './api'
 import { SOON_PAGES } from './tabs'
 
@@ -249,12 +249,43 @@ function quietChange(state: LiveState, next: LiveState) {
   return [...Object.keys(a), ...Object.keys(b)].every((k) => QUIET.has(k) || a[k] === b[k])
 }
 
+/** A `useLiveEvents()` caller: its own live state, fed from a socket. */
+interface Listener {
+  state: ShallowRef<LiveState>
+  onMessage?: (msg: Incoming) => void
+  /** New messages held back while a late caller's `onMessage` catches up on the stored ones. */
+  held?: Incoming[]
+}
+
+function hear(l: Listener, msg: Incoming) {
+  const before = l.state.value
+  const next = applyLive(before, msg)
+  // Only home's tiles read these (home triggers itself): changed in place, the screens that read the rest stay put.
+  if (next !== before && quietChange(before, next)) Object.assign(before, next)
+  else l.state.value = next
+  if (l.held) l.held.push(msg)
+  else handOn(l.onMessage, msg)
+}
+
+/** A page's handler that throws is reported, not left to stop the other pages or the rest of a catch-up. */
+function handOn(onMessage: ((msg: Incoming) => void) | undefined, msg: Incoming) {
+  try {
+    onMessage?.(msg)
+  } catch (error) {
+    setTimeout(() => {
+      throw error
+    })
+  }
+}
+
+// Drop what was known: the reconnect snapshot brings the current values.
+const lose = (l: Listener) => (l.state.value = { status: 'failed', lastSeq: 0 })
+
 /**
  * Connects to `/ws/admin`, sends the admin token as the first message (on every reconnect too), and reconnects until
- * the calling scope ends. `onMessage` also gets every message, snapshots after a reconnect included.
+ * the returned function stops it.
  */
-export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => void, onOpen?: (send: (text: string) => void) => void) {
-  const state = shallowRef<LiveState>({ status: 'loading', lastSeq: 0 })
+function adminSocket(retryMs: number, onMessage: (msg: Incoming) => void, onLost: () => void, onOpen?: (send: (text: string) => void) => void) {
   let ws: WebSocket | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let stopped = false
@@ -272,28 +303,97 @@ export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => voi
         },
         () => socket.close(),
       )
-    socket.onmessage = (e) => {
-      const msg = JSON.parse(e.data) as Incoming
-      const before = state.value
-      const next = applyLive(before, msg)
-      // Only home's tiles read these (home triggers itself): changed in place, the screens that read the rest stay put.
-      if (next !== before && quietChange(before, next)) Object.assign(before, next)
-      else state.value = next
-      onMessage?.(msg)
-    }
+    socket.onmessage = (e) => onMessage(JSON.parse(e.data) as Incoming)
     socket.onclose = () => {
-      // Drop what was known: the reconnect snapshot brings the current values.
-      state.value = { status: 'failed', lastSeq: 0 }
-      if (!stopped) retry = setTimeout(connect, retryMs)
+      if (stopped) return
+      onLost()
+      retry = setTimeout(connect, retryMs)
     }
   }
   connect()
-  onScopeDispose(() => {
+  return () => {
     stopped = true
     clearTimeout(retry)
     ws?.close()
+  }
+}
+
+// The socket the admin window's callers share: opened by the first, closed with the last.
+const listeners = new Set<Listener>()
+let stopShared: (() => void) | undefined
+/** The state every caller has now: where a late one starts. */
+let latest: LiveState = { status: 'loading', lastSeq: 0 }
+type Snapshot = Extract<Incoming, { type: 'snapshot' }>
+/** The snapshot as the Host would send it now, for a late caller's `onMessage`: the last one with every event since. */
+let current: Snapshot | undefined
+
+/** How many events of a type the Host keeps for snapshots: one, except chat (the chat module's `RECENT`, `RECENT_REMOVALS`). */
+const keep = (type: string) => (type === 'chat.message' || type === 'chat.removed' ? MAX_MESSAGES : 1)
+
+/** `snapshot` after `msg`, as the Host changes what it keeps: only the types a snapshot holds, chat removals and marks applied. */
+function fold(snapshot: Snapshot, msg: Incoming): Snapshot {
+  const lists = { ...snapshot.payload } as Record<string, Incoming[] | undefined>
+  const chat = lists['chat.message'] as ChatEvent[] | undefined
+  if (msg.type === 'chat.removed') lists['chat.message'] = chat?.filter((m) => !removes(msg.payload, m))
+  if (msg.type === 'chat.first') {
+    const id = msg.payload.messageId
+    lists['chat.message'] = chat?.map((m) => (m.id === id ? { ...m, payload: { ...m.payload, firstChat: true } } : m))
+  }
+  const list = lists[msg.type]
+  if (list) lists[msg.type] = [...list, msg].slice(-keep(msg.type))
+  return { ...snapshot, seq: msg.seq, payload: lists as Snapshot['payload'] }
+}
+
+function sharedMessage(msg: Incoming) {
+  latest = applyLive(latest, msg)
+  if (msg.type === 'snapshot') current = msg
+  else if (current && msg.seq > current.seq) current = fold(current, msg)
+  for (const l of listeners) hear(l, msg)
+}
+
+function sharedLost() {
+  latest = { status: 'failed', lastSeq: 0 }
+  current = undefined
+  listeners.forEach(lose)
+}
+
+/**
+ * The live state from `/ws/admin`, kept until the calling scope ends; `onMessage` also gets every message, snapshots
+ * after a reconnect included. Each caller has its own state (a `triggerRef` re-renders only its own screen), but all
+ * share one socket. A caller that comes later starts from the current state, and its `onMessage` first gets one
+ * snapshot of now right after the call, as a socket of its own would (pages reload once on it). With `onOpen` (asked
+ * after the token, on every reconnect too) the caller gets a socket of its own: the Host stops sending what it asked
+ * for (the mixer's meters) only when that socket closes.
+ */
+export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => void, onOpen?: (send: (text: string) => void) => void) {
+  if (onOpen) {
+    const own: Listener = { state: shallowRef<LiveState>({ status: 'loading', lastSeq: 0 }), onMessage }
+    onScopeDispose(adminSocket(retryMs, (msg) => hear(own, msg), () => lose(own), onOpen))
+    return own.state
+  }
+  const l: Listener = { state: shallowRef<LiveState>({ ...latest }), onMessage }
+  if (onMessage && current) {
+    const catchUp = [current]
+    l.held = []
+    // After the call, as a message would come: the caller may still be setting up what `onMessage` uses.
+    queueMicrotask(() => {
+      if (!listeners.has(l)) return
+      const held = l.held ?? []
+      l.held = undefined
+      for (const msg of [...catchUp, ...held]) handOn(onMessage, msg)
+    })
+  }
+  listeners.add(l)
+  stopShared ??= adminSocket(retryMs, sharedMessage, sharedLost)
+  onScopeDispose(() => {
+    listeners.delete(l)
+    if (listeners.size) return
+    stopShared?.()
+    stopShared = undefined
+    latest = { status: 'loading', lastSeq: 0 }
+    current = undefined
   })
-  return state
+  return l.state
 }
 
 /** A count (12, 1,234, +3) or a time (1:23, 2.5); anything else is a word (a scene, a state) and reads smaller. */
