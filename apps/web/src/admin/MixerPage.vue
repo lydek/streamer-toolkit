@@ -28,7 +28,6 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <p class="muted">{{ t('mixer.shared') }}</p>
       <h2>{{ t('mixer.inScene', { scene }) }}</h2>
       <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
       <ul class="mix-list">

@@ -53,7 +53,6 @@
         <label :for="`pos-${p}`">{{ t(`nav.editor.${p}`) }}</label>
       </span>
     </fieldset>
-    <p class="note">{{ t('nav.editor.phoneNote') }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('nav.editor.save')" :disabled="busy" @click="save(arrangement())" />
       <Button :label="t('nav.editor.restore')" outlined :disabled="busy" @click="save(null)" />
