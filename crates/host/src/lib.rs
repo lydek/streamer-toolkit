@@ -27,6 +27,7 @@ mod rehearsal;
 mod services;
 mod song_events;
 mod source_settings;
+mod stream_events;
 mod stream_summary;
 mod tab_bar;
 mod templates;
@@ -460,48 +461,18 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
     );
     // Per-stream counters go back to 0 once a stream is live (each status repeats it; the counters keep it to once),
     // and the marathon clock runs only while live.
-    let (_, mut stream_events) = bus.subscribe();
+    let (_, stream_events) = bus.subscribe();
     let live_counters = counters.clone();
-    let live_bot = chat_bot.clone();
-    tokio::spawn(async move {
-        loop {
-            match stream_events.recv().await {
-                Ok(text) => {
-                    let Ok(e) = serde_json::from_str::<serde_json::Value>(&text) else {
-                        continue;
-                    };
-                    // The chat module's first-chat mark, once it is lined up with its message.
-                    if e["type"] == "chat.first" {
-                        if let Some(id) = e["payload"]["messageId"].as_str() {
-                            live_bot.receive_first_chat(id);
-                        }
-                        continue;
-                    }
-                    if e["type"] != "stream.status" {
-                        continue;
-                    }
-                    let state = match e["payload"]["state"].as_str() {
-                        Some("live") => e["payload"]["startedAt"]
-                            .as_str()
-                            .and_then(|t| t.parse::<Timestamp>().ok())
-                            .map(|t| counter::StreamState::Live { started_at: t }),
-                        Some("offline") => Some(counter::StreamState::Offline),
-                        _ => None,
-                    };
-                    if let Some(state) = state {
-                        live_bot.stream_status(match &state {
-                            counter::StreamState::Live { started_at } => Some(*started_at),
-                            counter::StreamState::Offline => None,
-                        });
-                        live_counters.stream_status(state).await;
-                    }
-                }
-                // A missed status is repeated by the next check.
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-            }
-        }
-    });
+    let (first_bot, live_bot) = (chat_bot.clone(), chat_bot.clone());
+    stream_events::follow(
+        stream_events,
+        move |id| first_bot.receive_first_chat(id),
+        move |live_since| live_bot.stream_status(live_since),
+        move |state| {
+            let counters = live_counters.clone();
+            async move { counters.stream_status(state).await }
+        },
+    );
     let master = sounds.clone();
     let screen_tools = overlays::start(
         config.db.clone(),
