@@ -13,7 +13,8 @@
   </div>
   <CloseHint />
   <!-- Fits the window below 600px instead of the default 25rem width. -->
-  <Toast :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }" />
+  <!-- PrimeVue autofocuses a toast's close button, which takes the focus a deleted row or replaced form left behind. -->
+  <Toast :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }" :close-button-props="{ autofocus: false }" />
   <ScopePicker />
 </template>
 
