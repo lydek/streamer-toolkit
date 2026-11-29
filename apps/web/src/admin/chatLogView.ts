@@ -1,5 +1,7 @@
+import { shallowRef } from 'vue'
+import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
-import type { LoggedChat } from './chatLog'
+import { applyChat, EMPTY_LOG, fromStored, type ChatUpdate, type LoggedChat } from './chatLog'
 
 /** What the chat log page filters by; message filters show messages only, event filters events only. */
 export const LOG_FILTERS = ['all', 'mentions', 'commands', 'first', 'mods', 'subscribers', 'highlights', 'redemptions', 'alerts'] as const
@@ -123,3 +125,76 @@ export const fromAlert = (msg: Schemas['AlertReceivedEvent']): LogEvent => ({
   viewers: msg.payload.viewers,
   message: msg.payload.message,
 })
+
+type Period = Schemas['ChatPeriod']
+type LogBody = Schemas['ChatLogBody']
+type Snapshot = Extract<Incoming, { type: 'snapshot' }>
+
+/** `body` with `updates` (removals, first-chat marks) applied to its messages. */
+export function updatePast(body: LogBody, updates: ChatUpdate[]): LogBody {
+  if (!updates.length) return body
+  const log = updates.reduce((s, msg) => applyChat(s, msg), { ...EMPTY_LOG, messages: body.messages.map(fromStored) })
+  return { ...body, messages: body.messages.map((m, i) => ({ ...m, payload: log.messages[i].payload, deleted: !!log.messages[i].deleted })) }
+}
+
+/** The first-chat marks a snapshot carries, set on the stored messages they name. */
+function markFirst(body: LogBody, snapshot: Snapshot | undefined): LogBody {
+  const first = new Set(snapshot?.payload['chat.message'].filter((m) => m.payload.firstChat).map((m) => m.id))
+  if (!first.size) return body
+  return { ...body, messages: body.messages.map((m) => (first.has(m.id) ? { ...m, payload: { ...m.payload, firstChat: true } } : m)) }
+}
+
+/**
+ * A past period's stored chat. `select` shows a period from scratch; a reconnect (`reconnect`) keeps the rows shown
+ * and reads the period again in the background, so the list neither empties nor jumps. Removals and first-chat marks
+ * heard while a read is pending are applied to what it returns. `onRead` hears each read's error, or none.
+ */
+export function usePastLog(read: (p: Period) => Promise<LogBody>, onRead: (error?: unknown) => void) {
+  const past = shallowRef<LogBody>()
+  const loading = shallowRef(false)
+  let period: Period | undefined
+  let request = 0
+  let pending: ChatUpdate[] | undefined
+  async function load(p: Period, snapshot: Snapshot | undefined) {
+    const version = ++request
+    // A read still pending hands its updates on: the Host may not have stored them yet.
+    const changes: ChatUpdate[] = [...(pending ?? []), ...(snapshot?.payload['chat.removed'] ?? [])]
+    pending = changes
+    try {
+      const body = await read(p)
+      if (version !== request) return
+      past.value = updatePast(markFirst(body, snapshot), changes)
+      onRead()
+    } catch (e) {
+      if (version === request) onRead(e)
+    } finally {
+      if (version === request) {
+        loading.value = false
+        pending = undefined
+      }
+    }
+  }
+  /** Shows period `p` (none: the live view) from scratch, with the marks of the latest `snapshot`. */
+  function select(p: Period | undefined, snapshot: Snapshot | undefined) {
+    period = p
+    past.value = undefined
+    loading.value = !!p
+    pending = undefined
+    if (p) return void load(p, snapshot)
+    ++request
+    pending = undefined
+  }
+  /** A reconnect: the rows stay, take the snapshot's removals now, and are swapped for a fresh read when it arrives. */
+  function reconnect(snapshot: Snapshot) {
+    if (!period) return
+    if (past.value) past.value = updatePast(markFirst(past.value, snapshot), snapshot.payload['chat.removed'] ?? [])
+    else loading.value = true
+    void load(period, snapshot)
+  }
+  /** A removal or first-chat mark heard live. */
+  function update(msg: ChatUpdate) {
+    pending?.push(msg)
+    if (past.value) past.value = updatePast(past.value, [msg])
+  }
+  return { past, loading, select, reconnect, update }
+}

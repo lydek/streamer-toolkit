@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+import PrimeVue from 'primevue/config'
+import Select from 'primevue/select'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { shallowRef } from 'vue'
+import { i18n } from '../i18n'
+import type { Incoming } from '../overlay/chat/chat'
+import type { Schemas } from './api'
+import ChatLogPage from './ChatLogPage.vue'
+
+type Snapshot = Extract<Incoming, { type: 'snapshot' }>
+
+const calls = vi.hoisted(() => ({
+  log: vi.fn(),
+  periods: [] as unknown[],
+  redemptions: [] as unknown[],
+  redemptionsDown: false,
+  listener: undefined as ((msg: Incoming) => void) | undefined,
+  connection: undefined as { value: { status: string; lastSeq: number } } | undefined,
+}))
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
+vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('./api', async (original) => ({
+  ...(await original<typeof import('./api')>()),
+  client: {
+    GET: (path: string, init?: { params?: { query?: unknown } }) => {
+      if (path === '/api/admin/chat/log') return calls.log(init?.params?.query)
+      if (path === '/api/admin/chat/periods') return Promise.resolve(calls.periods)
+      if (path === '/api/admin/redemptions') return calls.redemptionsDown ? Promise.reject(new Error('redemptions down')) : Promise.resolve({ items: calls.redemptions })
+      return Promise.resolve([])
+    },
+  },
+  api: (p: Promise<unknown>) => p,
+}))
+vi.mock('./home', async (original) => ({
+  ...(await original<typeof import('./home')>()),
+  useLiveEvents: (_ms: number, onMessage: (msg: Incoming) => void) => {
+    calls.listener = onMessage
+    return (calls.connection = shallowRef({ status: 'connected', lastSeq: 0 }))
+  },
+}))
+
+const PERIOD: Schemas['ChatPeriod'] = { kind: 'stream', from: '2026-11-29T10:00:00Z', to: '2026-11-29T12:00:00Z', firstAt: null, messages: 2 }
+const stored = (id: string, at: string): Schemas['StoredChatMessage'] => ({
+  id,
+  sentAt: at,
+  deleted: false,
+  payload: { userId: '7', userLogin: 'fan', userName: 'Fan', color: null, text: `text ${id}`, fragments: [], badges: [], highlighted: false },
+})
+const BODY: Schemas['ChatLogBody'] = {
+  messages: [stored('a', '2026-11-29T10:05:00Z'), stored('b', '2026-11-29T10:06:00Z')],
+  events: [],
+  truncated: false,
+}
+const snapshot = (removed: Snapshot['payload']['chat.removed'] = []): Snapshot => ({
+  type: 'snapshot',
+  version: 1,
+  seq: 10,
+  payload: {
+    'chat.removed': removed, 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [],
+    'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [],
+    'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [],
+  },
+})
+const removal = (messageId: string, seq: number): Extract<Incoming, { type: 'chat.removed' }> => ({
+  id: `r${seq}`, type: 'chat.removed', version: 1, seq, occurredAt: '2026-11-29T12:30:00Z', source: 'twitch', payload: { messageId },
+})
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  calls.log.mockReset()
+  calls.periods = [PERIOD]
+  calls.redemptions = []
+  calls.redemptionsDown = false
+})
+
+async function openPeriod() {
+  const wrapper = mount(ChatLogPage, {
+    global: {
+      plugins: [i18n, PrimeVue],
+      stubs: { FullPage: { template: '<div><slot /></div>' }, ChatComposer: true, ChatDisplayMenu: true },
+    },
+  })
+  await flushPromises()
+  calls.listener!(snapshot())
+  calls.log.mockResolvedValueOnce(BODY)
+  wrapper.findComponent(Select).vm.$emit('update:modelValue', `stream/${PERIOD.from}`)
+  await flushPromises()
+  return wrapper
+}
+// The same DOM elements, not equal-looking ones.
+const same = (a: Element[], b: Element[]) => a.length === b.length && a.every((el, i) => el === b[i])
+const rows = (wrapper: Awaited<ReturnType<typeof openPeriod>>) => wrapper.findAll('ol.lines > li')
+
+describe('ChatLogPage', () => {
+  it('keeps a past period shown across a reconnect and swaps in the fresh read', async () => {
+    const wrapper = await openPeriod()
+    const before = rows(wrapper).map((r) => r.element)
+    expect(before).toHaveLength(2)
+
+    let answer!: (body: Schemas['ChatLogBody']) => void
+    calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    calls.listener!(snapshot())
+    await flushPromises()
+    // While the period is read again, the same rows stay on screen.
+    expect(calls.log).toHaveBeenCalledTimes(2)
+    expect(same(rows(wrapper).map((r) => r.element), before)).toBe(true)
+    expect(wrapper.text()).not.toContain(i18n.global.t('app.loading'))
+
+    answer({ ...BODY, messages: [...BODY.messages, stored('c', '2026-11-29T10:07:00Z')] })
+    await flushPromises()
+    const after = rows(wrapper).map((r) => r.element)
+    expect(after).toHaveLength(3)
+    expect(same(after.slice(0, 2), before)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('marks a message removed while disconnected, from the snapshot and from removals heard during the read', async () => {
+    const wrapper = await openPeriod()
+    let answer!: (body: Schemas['ChatLogBody']) => void
+    calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    calls.listener!(snapshot([removal('a', 5)]))
+    await flushPromises()
+    const deleted = i18n.global.t('chat.deleted')
+    // The snapshot's removal shows at once.
+    expect(rows(wrapper)[0].text()).toContain(deleted)
+
+    calls.listener!(removal('b', 6))
+    // The fresh read was taken before both removals were stored.
+    answer(BODY)
+    await flushPromises()
+    expect(rows(wrapper).map((r) => r.text().includes(deleted))).toEqual([true, true])
+    wrapper.unmount()
+  })
+
+  it('keeps a removal heard during one reconnect read when another reconnect starts over', async () => {
+    const wrapper = await openPeriod()
+    calls.log.mockReturnValueOnce(new Promise(() => {}))
+    calls.listener!(snapshot())
+    await flushPromises()
+    calls.listener!(removal('a', 5))
+    let answer!: (body: Schemas['ChatLogBody']) => void
+    calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    // The second snapshot no longer lists the removal, and the Host has not stored it yet.
+    calls.listener!(snapshot())
+    answer(BODY)
+    await flushPromises()
+    expect(rows(wrapper)[0].text()).toContain(i18n.global.t('chat.deleted'))
+    wrapper.unmount()
+  })
+
+  it('keeps first-chat marks from the snapshot and from those heard during a reconnect read', async () => {
+    const wrapper = await openPeriod()
+    let answer!: (body: Schemas['ChatLogBody']) => void
+    calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const first = snapshot()
+    const marked = { id: 'a', type: 'chat.message', version: 1, seq: 4, occurredAt: BODY.messages[0].sentAt, source: 'twitch',
+      payload: { ...BODY.messages[0].payload, firstChat: true } } as const
+    calls.listener!({ ...first, payload: { ...first.payload, 'chat.message': [marked] } })
+    calls.listener!({ id: 'f1', type: 'chat.first', version: 1, seq: 6, occurredAt: '2026-11-29T12:30:00Z', source: 'twitch', payload: { messageId: 'b' } })
+    answer(BODY)
+    await flushPromises()
+    const tag = i18n.global.t('chat.firstChat')
+    expect(rows(wrapper).map((r) => r.text().includes(tag))).toEqual([true, true])
+    wrapper.unmount()
+  })
+
+  it('a read that works leaves the other errors shown', async () => {
+    const wrapper = await openPeriod()
+    calls.redemptionsDown = true
+    let answer!: (body: Schemas['ChatLogBody']) => void
+    calls.log.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    calls.listener!(snapshot())
+    await flushPromises()
+    expect(wrapper.text()).toContain('redemptions down')
+    answer(BODY)
+    await flushPromises()
+    expect(wrapper.text()).toContain('redemptions down')
+    wrapper.unmount()
+  })
+
+  it('clears the error of a failed reconnect read once a later one works', async () => {
+    const wrapper = await openPeriod()
+    calls.log.mockRejectedValueOnce(new Error('offline'))
+    calls.listener!(snapshot())
+    await flushPromises()
+    expect(wrapper.text()).toContain('offline')
+    expect(rows(wrapper)).toHaveLength(2)
+
+    calls.log.mockResolvedValueOnce(BODY)
+    calls.listener!(snapshot())
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('offline')
+    wrapper.unmount()
+  })
+
+  it('reads the period from scratch when it ends', async () => {
+    const wrapper = await openPeriod()
+    calls.periods = [{ ...PERIOD, to: '2026-11-29T12:10:00Z' }]
+    calls.log.mockResolvedValue(BODY)
+    // A reconnect refreshes the periods; the shown one now ends later.
+    calls.connection!.value = { status: 'connecting', lastSeq: 0 }
+    await flushPromises()
+    calls.connection!.value = { status: 'connected', lastSeq: 0 }
+    calls.listener!(snapshot())
+    await flushPromises()
+    expect(calls.log).toHaveBeenLastCalledWith({ from: PERIOD.from, to: '2026-11-29T12:10:00Z' })
+    expect(rows(wrapper)).toHaveLength(2)
+    wrapper.unmount()
+  })
+})

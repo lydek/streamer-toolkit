@@ -4,6 +4,7 @@
     <p v-if="gapsFailed" role="alert">{{ t('chat.gapsFailed') }}</p>
     <p v-if="periodKey === LIVE && historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
     <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section class="chatpage">
       <div class="controls">
         <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.search')" :placeholder="t('chatLog.search')" />
@@ -80,7 +81,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
-import { applyChat, fromStored, useChatHistory, EMPTY_LOG, type ChatUpdate } from './chatLog'
+import { fromStored, useChatHistory } from './chatLog'
 import {
   type LogEvent,
   type LogFilter,
@@ -91,6 +92,7 @@ import {
   filterEntries,
   fromAlert,
   merge,
+  usePastLog,
 } from './chatLogView'
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
@@ -161,16 +163,14 @@ let sawOfflineChat = false
 const connection = useLiveEvents(2000, (msg) => {
   accept(msg)
   if (msg.type === 'snapshot') {
+    reconnect(msg)
     snapshot.value = msg
     if (msg.payload['chat.message'].some((m) => m.source === 'twitch')) refreshAfterOfflineChat()
   }
   if (msg.type === 'chat.message' && msg.source === 'twitch') refreshAfterOfflineChat()
   if (msg.type === 'redemption.changed' || msg.type === 'snapshot') void refreshRedemptions()
   if (msg.type === 'alert.received') liveAlerts.value = [...liveAlerts.value, fromAlert(msg)].slice(-200)
-  if (msg.type === 'chat.removed' || msg.type === 'chat.first') {
-    pendingUpdates?.push(msg)
-    if (past.value) past.value = updatePast(past.value, [msg])
-  }
+  if (msg.type === 'chat.removed' || msg.type === 'chat.first') updatePast(msg)
 })
 watch([() => connection.value.status, () => connection.value.stream?.state, () => connection.value.stream?.startedAt], () => {
   if (connection.value.stream?.state === 'live') sawOfflineChat = false
@@ -212,40 +212,18 @@ const periodOptions = computed(() => [
   })),
 ])
 
-const past = shallowRef<Schemas['ChatLogBody']>()
-const loading = ref(false)
-let pendingUpdates: ChatUpdate[] | undefined
-function updatePast(body: Schemas['ChatLogBody'], updates: ChatUpdate[]) {
-  if (!updates.length) return body
-  const log = updates.reduce((s, msg) => applyChat(s, msg), { ...EMPTY_LOG, messages: body.messages.map(fromStored) })
-  return { ...body, messages: body.messages.map((m, i) => ({ ...m, payload: log.messages[i].payload, deleted: !!log.messages[i].deleted })) }
-}
+const pastFailed = ref('')
 const selected = computed(() => periods.value.find((p) => periodId(p) === periodKey.value))
-watch([periodKey, () => selected.value?.to, snapshot], async (_, __, cleanup) => {
-  let current = true
-  cleanup(() => { current = false })
-  const changes: ChatUpdate[] = [...(snapshot.value?.payload['chat.removed'] ?? [])]
-  const first = new Set(snapshot.value?.payload['chat.message'].filter((m) => m.payload.firstChat).map((m) => m.id))
-  pendingUpdates = changes
-  past.value = undefined
+const { past, loading, select, reconnect, update: updatePast } = usePastLog(
+  (p) => api(client.GET('/api/admin/chat/log', { params: { query: { from: p.from ?? undefined, to: p.to ?? undefined } } })),
+  // Its own message, so a read that works clears only what an earlier read reported.
+  (e) => (pastFailed.value = e === undefined ? '' : e instanceof ApiError ? errorMessage(e.code) : String(e)),
+)
+// Another period, or the one shown ending, reads it from scratch; a reconnect keeps it shown (`reconnect`).
+watch([periodKey, () => selected.value?.to], () => {
   failed.value = ''
-  loading.value = !!selected.value
-  const p = selected.value
-  if (!p) { pendingUpdates = undefined; return }
-  try {
-    const query = { from: p.from ?? undefined, to: p.to ?? undefined }
-    const body = await api(client.GET('/api/admin/chat/log', { params: { query } }))
-    if (current) {
-      const messages = first.size ? body.messages.map((m) => first.has(m.id)
-        ? { ...m, payload: { ...m.payload, firstChat: true } }
-        : m) : body.messages
-      past.value = updatePast({ ...body, messages }, changes)
-    }
-  } catch (e) {
-    if (current) failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
-  } finally {
-    if (current) { loading.value = false; pendingUpdates = undefined }
-  }
+  pastFailed.value = ''
+  select(selected.value, snapshot.value)
 })
 
 const entries = computed(() =>
