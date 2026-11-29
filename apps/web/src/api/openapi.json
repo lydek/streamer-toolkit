@@ -8343,7 +8343,7 @@
         "responses": {
           "204": {},
           "400": {
-            "description": "`sound.unknown_slot`",
+            "description": "`sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16445,8 +16445,32 @@
               "null"
             ],
             "description": "A sound's ID, `silent`, or `null` for the slot's default."
+          },
+          "sounds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Reward slots: several sounds (1 to 20), one picked each time; takes the place of `sound` when given."
           }
         }
+      },
+      "SlotValue": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "What a sound slot holds: one library sound's ID (or `silent`), or several IDs, one picked each time it plays.\nUntagged, so a settings file from before lists reads as `One`."
       },
       "Snapshot": {
         "type": "object",
@@ -16819,9 +16843,9 @@
         "properties": {
           "slots": {
             "type": "object",
-            "description": "Chosen slots: `alert.<kind>`, `checkin`, `checkin.full` or `reward.<Twitch reward ID>` → a sound's ID or\n`silent`. A slot left out plays its default: the built-in sound for alerts, nothing otherwise.",
+            "description": "Chosen slots: `alert.<kind>`, `checkin`, `checkin.full` or `reward.<Twitch reward ID>` → a sound's ID or\n`silent`, or (reward slots) a list of IDs, one picked each time. A slot left out plays its default: the\nbuilt-in sound for alerts, nothing otherwise.",
             "additionalProperties": {
-              "type": "string"
+              "$ref": "#/components/schemas/SlotValue"
             },
             "propertyNames": {
               "type": "string"

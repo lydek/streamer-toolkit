@@ -35,13 +35,17 @@
             </template>
             <template v-else>
               <td v-if="showSounds">
-                <Select
-                  :model-value="soundOf(row.id)"
+                <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. -->
+                <MultiSelect
+                  :model-value="soundsOf(row.id)"
                   :options="soundOptions"
                   option-label="label"
                   option-value="value"
+                  display="chip"
+                  :placeholder="t('sound.silent')"
+                  :max-selected-labels="3"
                   :aria-labelledby="`reward-name-${row.id}`"
-                  @update:model-value="(v: string) => setSound(row.id, v)"
+                  @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
                 />
               </td>
               <td v-if="showMedia">
@@ -113,6 +117,7 @@
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import InputNumber from 'primevue/inputnumber'
+import MultiSelect from 'primevue/multiselect'
 import Select from 'primevue/select'
 import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
@@ -148,16 +153,13 @@ const report = (e: unknown) => toast.add(errorToast(message(e)))
 
 const loading = computed(() => !rewards.value && !rows.value.length)
 
-const soundOptions = computed(() => [
-  { value: DEFAULT, label: t('sound.silent') },
-  ...(library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })),
-])
+const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })))
 
-const isSoundFile = (v: string) => v !== DEFAULT && v !== 'silent'
-
-const soundOf = (rewardId: string) => {
-  const chosen = library.value?.slots[`reward.${rewardId}`] ?? DEFAULT
-  return chosen === 'silent' ? DEFAULT : chosen
+// The sounds a reward picks from: a slot holds one ID (or silent) or several; none means it plays nothing.
+const soundsOf = (rewardId: string): string[] => {
+  const chosen = library.value?.slots[`reward.${rewardId}`]
+  if (Array.isArray(chosen)) return chosen
+  return chosen && chosen !== 'silent' ? [chosen] : []
 }
 
 const ruleOf = (rewardId: string) => rules.value.find((r) => r.reward_id === rewardId)
@@ -182,7 +184,7 @@ const rows = computed(() => {
 })
 
 const canTest = (rewardId: string) =>
-  (showSounds.value && isSoundFile(soundOf(rewardId))) || (showMedia.value && Boolean(ruleOf(rewardId)))
+  (showSounds.value && soundsOf(rewardId).length > 0) || (showMedia.value && Boolean(ruleOf(rewardId)))
 
 // Serialize media rule PUT/DELETE calls so each edit builds from the latest saved state.
 let ruleQueue: Promise<unknown> = Promise.resolve()
@@ -191,14 +193,16 @@ function serialRule(task: () => Promise<void>) {
   return ruleQueue
 }
 
-async function setSound(rewardId: string, value: string) {
+async function setSounds(rewardId: string, ids: string[]) {
   const slot = `reward.${rewardId}`
+  // None: back to its default (nothing); one: that sound; more: a list to pick from.
+  const body = ids.length > 1 ? { sound: null, sounds: ids } : { sound: ids[0] ?? null }
   try {
-    await api(client.PUT('/api/admin/sounds/slots/{slot}', { params: { path: { slot } }, body: { sound: value === DEFAULT ? null : value } }))
+    await api(client.PUT('/api/admin/sounds/slots/{slot}', { params: { path: { slot } }, body }))
     if (library.value) {
       const slots = { ...library.value.slots }
-      if (value === DEFAULT) delete slots[slot]
-      else slots[slot] = value
+      if (ids.length === 0) delete slots[slot]
+      else slots[slot] = ids.length > 1 ? ids : ids[0]
       library.value = { ...library.value, slots }
     }
   } catch (e) {
@@ -244,8 +248,10 @@ function testOver() {
 onBeforeUnmount(() => clearTimeout(ended))
 
 async function testRow(rewardId: string) {
-  const soundId = showSounds.value ? soundOf(rewardId) : DEFAULT
-  const hasSound = isSoundFile(soundId)
+  // A test plays one of the reward's sounds, picked like a redemption would.
+  const choices = showSounds.value ? soundsOf(rewardId) : []
+  const soundId = choices[Math.floor(Math.random() * choices.length)] ?? DEFAULT
+  const hasSound = choices.length > 0
   const hasMedia = showMedia.value && Boolean(ruleOf(rewardId))
   try {
     if (hasSound) {

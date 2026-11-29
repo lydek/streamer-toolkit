@@ -45,7 +45,7 @@ function wav() {
 }
 
 /** A mocked sound library; PUT and DELETE change it, POST adds an uploaded `.wav`. */
-async function library(page: Page, sounds: Schemas['Sound'][], slots: Record<string, string> = {}) {
+async function library(page: Page, sounds: Schemas['Sound'][], slots: Record<string, string | string[]> = {}) {
   const s = {
     sounds: [...sounds],
     slots: { ...slots },
@@ -58,7 +58,8 @@ async function library(page: Page, sounds: Schemas['Sound'][], slots: Record<str
     const [, , , , id, slot] = url.pathname.split('/')
     if (req.method() === 'GET') return r.fulfill({ json: { sounds: s.sounds, slots: s.slots } })
     if (id === 'slots') {
-      const chosen = req.postDataJSON().sound
+      const body = req.postDataJSON()
+      const chosen = body.sounds ?? body.sound
       if (chosen === null) delete s.slots[decodeURIComponent(slot)]
       else s.slots[decodeURIComponent(slot)] = chosen
       return r.fulfill({ status: 204 })
@@ -297,15 +298,19 @@ test('channel point rewards each choose a sound and test it in OBS', async ({ pa
   })
   // What a reward plays is set on 兌換時播放.
   await page.goto('/admin/reward-playback')
-  const reward = page.getByRole('combobox', { name: HTML, exact: true })
+  // The sound picker (a multi-select: its combobox is a hidden input, so the box itself is clicked and read).
+  const picker = (id: string) => page.locator(`[data-reward="${id}"] .p-multiselect`)
+  const reward = picker('r1')
+  await expect(page.getByRole('combobox', { name: HTML, exact: true })).toBeAttached()
   await expect(reward).toHaveText(zh.sound.silent)
-  await expect(page.getByRole('combobox', { name: 'gone', exact: true })).toHaveText('Ding')
+  await expect(picker('gone')).toContainText('Ding')
   expect(await page.evaluate(() => '__xss' in window)).toBe(false)
   const test = page.getByRole('button', { name: zh.sound.playInObs })
   await expect(test.first()).toBeDisabled()
   await reward.click()
   await page.getByRole('option', { name: 'Ding' }).click()
   await expect.poll(() => s.slots['reward.r1']).toBe('s1')
+  await page.keyboard.press('Escape')
   await test.first().click()
   await expect(page.getByText(zh.sound.playedInObs)).toBeVisible()
   expect(played).toEqual(['/api/admin/sounds/s1/play'])
@@ -318,6 +323,32 @@ test('channel point rewards each choose a sound and test it in OBS', async ({ pa
     fill(zh.sound.where.reward, { title: 'gone' }),
     fill(zh.sound.where.reward, { title: HTML }),
   ])
+})
+
+test('a reward can pick from several sounds: the list is saved, and a test plays one of them', async ({ page }) => {
+  await mockAdmin(page, { modules })
+  const s = await library(page, [sound('s1', 'Ding'), sound('s2', 'Dong'), sound('s3', 'Bell')], { 'reward.r1': 's1' })
+  await page.route('**/api/admin/checkin/rewards', (r) => r.fulfill({ json: [{ id: 'r1', title: 'Hydrate' }] }))
+  await page.route('**/api/admin/screen-tools/media', (r) => r.fulfill({ json: [] }))
+  await page.route('**/api/admin/screen-tools/media-rules', (r) => r.fulfill({ json: [] }))
+  const played: string[] = []
+  await page.route('**/api/admin/sounds/*/play', (r) => {
+    played.push(new URL(r.request().url()).pathname)
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/admin/reward-playback')
+  // Opened by its arrow: the box shows the chosen sounds as chips, whose remove buttons sit in the middle.
+  await page.locator('[data-reward="r1"] .p-multiselect-dropdown').click()
+  await page.getByRole('option', { name: 'Dong' }).click()
+  await expect.poll(() => s.slots['reward.r1']).toEqual(['s1', 's2'])
+  await page.getByRole('option', { name: 'Ding' }).click()
+  await expect.poll(() => s.slots['reward.r1']).toBe('s2')
+  await page.getByRole('option', { name: 'Ding' }).click()
+  await expect.poll(() => s.slots['reward.r1']).toEqual(['s2', 's1'])
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: zh.sound.playInObs }).click()
+  await expect.poll(() => played.length).toBe(1)
+  expect(['/api/admin/sounds/s1/play', '/api/admin/sounds/s2/play']).toContain(played[0])
 })
 
 test('the sound overlay of a real Host plays test sounds one at a time, in order, and records nothing', { tag: '@host' }, async ({

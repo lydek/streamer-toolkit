@@ -19,12 +19,12 @@ use toolkit_core::{
     events::Source,
     modules::Modules,
     presentation::Presenter,
-    settings::SoundEntry,
+    settings::{SlotValue, SoundEntry},
 };
 use utoipa::{IntoParams, OpenApi, ToSchema};
 
 use crate::{
-    application::{SoundError, SoundService},
+    application::{self, SoundError, SoundService},
     domain::{Cue, MAX_BYTES},
 };
 use toolkit_core::time::{self, Timestamp};
@@ -68,11 +68,11 @@ pub struct Sound {
     pub duration_ms: Option<u32>,
 }
 
-fn sound(e: SoundEntry, slots: &BTreeMap<String, String>) -> Sound {
+fn sound(e: SoundEntry, slots: &BTreeMap<String, SlotValue>) -> Sound {
     Sound {
         used_by: slots
             .iter()
-            .filter(|(_, id)| **id == e.id)
+            .filter(|(_, chosen)| chosen.contains(&e.id))
             .map(|(slot, _)| slot.clone())
             .collect(),
         id: e.id,
@@ -86,8 +86,9 @@ fn sound(e: SoundEntry, slots: &BTreeMap<String, String>) -> Sound {
 pub struct SoundLibrary {
     pub sounds: Vec<Sound>,
     /// Chosen slots: `alert.<kind>`, `checkin`, `checkin.full` or `reward.<Twitch reward ID>` → a sound's ID or
-    /// `silent`. A slot left out plays its default: the built-in sound for alerts, nothing otherwise.
-    pub slots: BTreeMap<String, String>,
+    /// `silent`, or (reward slots) a list of IDs, one picked each time. A slot left out plays its default: the
+    /// built-in sound for alerts, nothing otherwise.
+    pub slots: BTreeMap<String, SlotValue>,
     /// Master volume, 0–100 (%), applied on top of each sound's own.
     pub volume: u8,
 }
@@ -103,6 +104,9 @@ pub struct SlotChoice {
     /// A sound's ID, `silent`, or `null` for the slot's default.
     #[schema(required)]
     pub sound: Option<String>,
+    /// Reward slots: several sounds (1 to 20), one picked each time; takes the place of `sound` when given.
+    #[serde(default)]
+    pub sounds: Option<Vec<String>>,
 }
 
 /// A library sound to play: `url` is its file (`/sounds/{id}`), `volume` 0–100 (%).
@@ -358,7 +362,7 @@ pub(crate) async fn stop_test_sounds(State(s): State<Arc<SoundService>>) -> Stat
     request_body = SlotChoice,
     responses(
         (status = 204),
-        (status = 400, description = "`sound.unknown_slot`", body = ErrorBody),
+        (status = 400, description = "`sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them)", body = ErrorBody),
         (status = 404, description = "`sound.not_found`: no such sound", body = ErrorBody),
         (status = 500, description = "`sound.save_failed`", body = ErrorBody),
     )
@@ -371,7 +375,12 @@ pub(crate) async fn set_slot(
     let Ok(Json(b)) = body else {
         return error(StatusCode::BAD_REQUEST, "sound.invalid");
     };
-    match s.set_slot(&slot, b.sound.as_deref()) {
+    let choice = match (b.sounds, b.sound) {
+        (Some(ids), _) => application::SlotChoice::Several(ids),
+        (None, Some(id)) => application::SlotChoice::One(id),
+        (None, None) => application::SlotChoice::Default,
+    };
+    match s.set_slot(&slot, choice) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => sound_error(e),
     }

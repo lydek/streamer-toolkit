@@ -416,7 +416,7 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
     assert_eq!(PlaySound::from_cue(service.checkin(true)), None);
     assert_eq!(
         service.slots(),
-        BTreeMap::from([("alert.raid".to_owned(), "silent".to_owned())]),
+        BTreeMap::from([("alert.raid".to_owned(), "silent".into())]),
         "only the slots that played it are reset"
     );
     // Back to the default with `null`.
@@ -788,4 +788,154 @@ async fn reward_sounds_record_what_became_of_each() {
         }
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_reward_slot_takes_several_sounds_and_picks_another_each_time() {
+    let dir = data_dir("several");
+    let service = Arc::new(SoundService::new(
+        dir.clone(),
+        Arc::new(toolkit_core::modules::Modules::load(dir.clone())),
+        Arc::new(EventBus::default()),
+        toolkit_core::presentation::Presenter::start(
+            toolkit_core::presentation::DEFAULT_GAP,
+            |_| true,
+        ),
+    ));
+    let app = routes(service.clone());
+    let mut ids = Vec::new();
+    for name in ["a.wav", "b.wav", "c.wav"] {
+        ids.push(
+            json(send(&app, upload(name, WAV)).await.1).await["id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    let several = |slot: &str, list: serde_json::Value| {
+        Request::put(format!("/api/admin/sounds/slots/{slot}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({ "sound": null, "sounds": list }).to_string(),
+            ))
+            .unwrap()
+    };
+
+    assert_eq!(
+        send(&app, several("reward.r1", serde_json::json!(ids)))
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    let library = json(
+        send(
+            &app,
+            Request::get("/api/admin/sounds")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .1,
+    )
+    .await;
+    assert_eq!(
+        library["slots"]["reward.r1"],
+        serde_json::json!(ids),
+        "kept as a list"
+    );
+
+    // Ten picks: all three come up, never the same twice in a row.
+    let picks: Vec<String> = (0..10)
+        .map(|_| match service.cue("reward.r1") {
+            crate::domain::Cue::File { id, .. } => id,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert!(picks.windows(2).all(|w| w[0] != w[1]), "{picks:?}");
+    assert!(ids.iter().all(|id| picks.contains(id)), "{picks:?}");
+
+    // A sound chosen twice is kept once, in the order chosen.
+    let twice = serde_json::json!([ids[1], ids[0], ids[1]]);
+    send(&app, several("reward.r3", twice)).await;
+    assert_eq!(
+        service.slots()["reward.r3"],
+        toolkit_core::settings::SlotValue::Many(vec![ids[1].clone(), ids[0].clone()])
+    );
+
+    // A file gone from disk is never picked while another is there; with all gone one is still picked, to play as
+    // missing.
+    let (path, _) = service.file(&ids[0]).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    for _ in 0..10 {
+        match service.cue("reward.r1") {
+            crate::domain::Cue::File { id, .. } => assert_ne!(id, ids[0]),
+            other => panic!("{other:?}"),
+        }
+    }
+    for id in &ids[1..] {
+        std::fs::remove_file(service.file(id).unwrap().0).unwrap();
+    }
+    assert!(matches!(
+        service.cue("reward.r1"),
+        crate::domain::Cue::File { .. }
+    ));
+
+    // Only reward slots take a list, of 1 to 20 sounds, all in the library.
+    for (slot, list, status) in [
+        (
+            "alert.follow",
+            serde_json::json!(ids),
+            StatusCode::BAD_REQUEST,
+        ),
+        ("reward.r2", serde_json::json!([]), StatusCode::BAD_REQUEST),
+        (
+            "reward.r2",
+            serde_json::json!(vec![ids[0].clone(); 21]),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "reward.r2",
+            serde_json::json!([ids[0], "nope"]),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "reward.r2",
+            serde_json::json!([ids[0], "silent"]),
+            StatusCode::NOT_FOUND,
+        ),
+    ] {
+        assert_eq!(send(&app, several(slot, list)).await.0, status, "{slot}");
+    }
+
+    // Deleting one keeps the others; deleting all leaves the slot to its default.
+    let delete = |id: &str| {
+        Request::delete(format!("/api/admin/sounds/{id}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    assert_eq!(send(&app, delete(&ids[0])).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(
+        service.slots()["reward.r1"],
+        toolkit_core::settings::SlotValue::Many(ids[1..].to_vec())
+    );
+    send(&app, delete(&ids[1])).await;
+    send(&app, delete(&ids[2])).await;
+    assert!(!service.slots().contains_key("reward.r1"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_settings_file_from_before_lists_still_reads() {
+    let old: toolkit_core::settings::SoundSettings = serde_json::from_value(
+        serde_json::json!({ "slots": { "reward.r1": "s1", "alert.raid": "silent" } }),
+    )
+    .unwrap();
+    assert_eq!(
+        old.slots["reward.r1"],
+        toolkit_core::settings::SlotValue::One("s1".into())
+    );
+    let new: toolkit_core::settings::SoundSettings =
+        serde_json::from_value(serde_json::json!({ "slots": { "reward.r1": ["s1", "s2"] } }))
+            .unwrap();
+    assert_eq!(new.slots["reward.r1"].ids(), ["s1", "s2"]);
 }

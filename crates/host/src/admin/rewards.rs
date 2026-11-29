@@ -672,8 +672,11 @@ pub(super) async fn take_over_reward(
     if let Some(sound) = s.sounds.slots().get(&old_slot).cloned() {
         let result = s
             .sounds
-            .set_slot(&new_slot, Some(&sound))
-            .and_then(|()| s.sounds.set_slot(&old_slot, None))
+            .set_slot(&new_slot, sound.into())
+            .and_then(|()| {
+                s.sounds
+                    .set_slot(&old_slot, sound::application::SlotChoice::Default)
+            })
             .map(|()| true)
             .map_err(|e| e.to_string());
         note(RewardUse::Sound, result);
