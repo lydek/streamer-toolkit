@@ -1,3 +1,4 @@
+import { emoteUrl } from '../../emote'
 import type { ChatEvent } from './chat'
 import fallbackHtml from './templates/default/template.html?raw'
 
@@ -64,12 +65,27 @@ export async function loadTemplate(base: string, rev: string): Promise<ChatTempl
   return parseTemplate(fallbackHtml, base, rev)!
 }
 
+/** The message's text, each emote as Twitch's image; one that fails to load shows its name. */
+function textParts({ text, fragments }: ChatEvent['payload']): (Node | string)[] {
+  if (!fragments?.length) return [text]
+  return fragments.map((f) => {
+    const url = f.type === 'emote' ? emoteUrl(f.emoteId, '3.0') : undefined
+    if (!url) return f.text
+    const img = document.createElement('img')
+    img.className = 'chat-emote'
+    img.alt = img.title = f.text
+    img.onerror = () => img.replaceWith(f.text)
+    img.src = url
+    return img
+  })
+}
+
 function fill(item: HTMLTemplateElement, m: ChatEvent): DocumentFragment {
   const frag = item.content.cloneNode(true) as DocumentFragment
-  // Viewer input only ever goes in as text, never as markup.
+  // Viewer input only ever goes in as text or image attributes, never as markup.
   for (const el of frag.querySelectorAll<HTMLElement>('[data-field]')) {
     if (el.dataset.field === 'userName') el.textContent = m.payload.userName
-    else if (el.dataset.field === 'text') el.textContent = m.payload.text
+    else if (el.dataset.field === 'text') el.replaceChildren(...textParts(m.payload))
   }
   if (m.payload.color) {
     for (const el of frag.children) (el as HTMLElement).style.setProperty('--user-color', m.payload.color)

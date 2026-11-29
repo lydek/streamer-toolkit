@@ -44,7 +44,7 @@ import { avatars, badgeImages, chatDisplay as display } from './chatDisplay'
 import type { LoggedChat } from './chatLog'
 import { clockText } from './chatLogView'
 import ViewerAvatar from './ViewerAvatar.vue'
-import { emoteUrl } from './viewerAvatar'
+import { emoteUrl } from '../emote'
 
 const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string }>()
 const { t } = useI18n()
