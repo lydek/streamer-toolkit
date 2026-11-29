@@ -1,9 +1,22 @@
 <template>
   <FullPage tile="checkin" overlay="checkin">
+    <!-- Narrow: 隱藏畫面卡片 stays, the other two go in the ⋮ menu, so the header keeps to one line. -->
     <template #actions>
-      <Button :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.showModal()" />
+      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.showModal()" />
       <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" outlined @click="hideCard" />
-      <Button :label="t('checkin.import.heading')" icon="pi pi-upload" outlined @click="openImport" />
+      <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" outlined @click="openImport" />
+      <Button
+        id="checkin-more-button"
+        class="narrow-only"
+        icon="pi pi-ellipsis-v"
+        text
+        rounded
+        :aria-label="t('checkin.page.more')"
+        aria-haspopup="true"
+        aria-controls="checkin-more"
+        @click="moreMenu?.toggle($event)"
+      />
+      <Menu id="checkin-more" ref="moreMenu" :model="moreItems" popup />
     </template>
     <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
       <div class="field grow">
@@ -148,6 +161,7 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
+import Menu from 'primevue/menu'
 import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -192,6 +206,16 @@ const amount = ref(1)
 const reason = ref('')
 const log = ref<InstanceType<typeof CheckinDeductions>>()
 const historyEl = ref<HTMLDialogElement>()
+const moreMenu = ref<InstanceType<typeof Menu>>()
+/** Focus ⋮ first: the dialog gives focus back to what had it, and a clicked menu item is gone by then. */
+const fromMore = (open: () => void) => () => {
+  document.getElementById('checkin-more-button')?.focus()
+  open()
+}
+const moreItems = computed(() => [
+  { label: t('checkin.deduct.log'), icon: 'pi pi-history', command: fromMore(() => historyEl.value?.showModal()) },
+  { label: t('checkin.import.heading'), icon: 'pi pi-upload', command: fromMore(openImport) },
+])
 /** Up to this many slots the card shows a dot each; more show a bar (docs/modules/checkin.md allows 1–100). */
 const DOT_LIMIT = 20
 /** The first character of a name, for its avatar (one emoji or CJK character counts as one). */
@@ -337,6 +361,20 @@ useLiveEvents(2000, (msg) => {
 </script>
 
 <style scoped>
+.narrow-only {
+  display: none;
+}
+
+@container view (max-width: 40rem) {
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: inline-flex;
+  }
+}
+
 .field :deep(.p-inputtext) {
   min-width: 10rem;
   max-width: 100%;
