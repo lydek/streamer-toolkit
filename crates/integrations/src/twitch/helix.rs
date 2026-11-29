@@ -85,6 +85,11 @@ impl Helix {
             .map(|_| ())
     }
 
+    /// `path` includes its query; no body (e.g. Pin Chat Message).
+    pub async fn put(&self, path: &str) -> Result<(), HelixError> {
+        self.send(Method::PUT, path, None).await.map(|_| ())
+    }
+
     pub async fn delete(&self, path: &str) -> Result<(), HelixError> {
         self.send(Method::DELETE, path, None).await.map(|_| ())
     }

@@ -36,7 +36,15 @@
           <i class="pi pi-bolt" aria-hidden="true"></i>{{ r.alert.title }}
           <span v-if="r.alert.simulated" class="tag-pill" data-simulated>{{ t('chat.simulated') }}</span>
         </p>
-        <ChatLine v-else class="msg" :message="r.message!" :name-color="color(r.message!)" :broadcaster-id="broadcasterId" />
+        <ChatLine
+          v-else
+          class="msg"
+          :message="r.message!"
+          :name-color="color(r.message!)"
+          :broadcaster-id="broadcasterId"
+          :pinnable="inDock"
+          @pin="emit('pin', $event)"
+        />
       </template>
     </div>
     <button v-if="inDock && log.paused" type="button" class="dock-new" @click="jump">
@@ -67,7 +75,7 @@ const props = defineProps<{
   /** Alerts to show among the lines (the docked panel, when its 事件 setting is on). */
   alerts?: FeedAlert[]
 }>()
-const emit = defineEmits<{ 'update:log': [ChatLog] }>()
+const emit = defineEmits<{ 'update:log': [ChatLog]; pin: [messageId: string] }>()
 const { t } = useI18n()
 
 const el = ref<HTMLElement>()

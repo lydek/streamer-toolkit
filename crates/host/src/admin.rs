@@ -13,7 +13,7 @@ use axum::{
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, patch, post, put},
+    routing::{delete, get, patch, post, put},
 };
 use chat::ChatService;
 use checkin::CheckinService;
@@ -47,6 +47,7 @@ use utoipa::ToSchema;
 
 use crate::TwitchEndpoints;
 
+pub(super) mod chat_pin;
 pub(super) mod chat_send;
 pub(super) mod checkin_admin;
 pub(super) mod general_settings;
@@ -56,6 +57,7 @@ pub(super) mod simulate;
 pub(super) mod stream_info;
 pub(super) mod twitch_account;
 
+use chat_pin::{pin_chat, unpin_chat};
 use chat_send::chat_send;
 use checkin_admin::{checkin_outbox, checkin_rewards, retry_dead_letter, skip_dead_letter};
 use general_settings::{first_run, general, list_modules, set_first_run, set_general, set_module};
@@ -71,6 +73,7 @@ use simulate::{simulate_alert, simulate_chat, simulate_checkin};
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
+pub(crate) use chat_pin::{ChatPinnedEvent, publish_chat_pin};
 pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use twitch_account::{TwitchProfiles, TwitchStatusEvent, publish_twitch_status};
 
@@ -110,6 +113,8 @@ pub(crate) struct AdminState {
     pub(crate) bot: Arc<bot::BotService>,
     /// 點歌: takes requests from chat.
     songs: Arc<songs::Requests>,
+    /// 置頂訊息: who is watching, and when to read it again.
+    pub(crate) pins: chat_pin::Pins,
 }
 
 impl AdminState {
@@ -167,6 +172,7 @@ impl AdminState {
             contests,
             bot,
             songs,
+            pins: Default::default(),
         };
         state.start_eventsub(current);
         state
@@ -192,6 +198,8 @@ impl AdminState {
     /// start and end for `auth`, and checks whether the stream is live (every minute while live, less often offline; both wait until signed in);
     /// stops the tasks of the previous auth.
     pub(crate) fn start_eventsub(&self, auth: TwitchAuth) {
+        // Another sign-in, or Twitch in use or not: what is pinned may differ.
+        self.pins.refresh();
         // Not using Twitch: the old connections stop and none start (no events, no stream checks).
         if settings::load(&self.data_dir).unused(ExternalService::Twitch) {
             if let Some(old) = self.eventsub.lock().unwrap().take() {
@@ -368,6 +376,8 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         )
         .route("/api/admin/stream-info/categories", get(search_categories))
         .route("/api/admin/chat/send", post(chat_send))
+        .route("/api/admin/chat/pin", put(pin_chat))
+        .route("/api/admin/chat/pin/{message_id}", delete(unpin_chat))
         .route("/api/admin/rewards", get(list_rewards).post(create_reward))
         .route(
             "/api/admin/rewards/{id}",

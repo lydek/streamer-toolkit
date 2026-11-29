@@ -34,6 +34,8 @@ use crate::{
         admin::stream_info::set_stream_info,
         admin::stream_info::search_categories,
         admin::chat_send::chat_send,
+        admin::chat_pin::pin_chat,
+        admin::chat_pin::unpin_chat,
         admin::rewards::list_rewards,
         admin::rewards::update_reward,
         admin::rewards::create_reward,
@@ -131,6 +133,7 @@ use crate::{
     ),
     components(schemas(
         overlay::Snapshot,
+        crate::admin::ChatPinnedEvent,
         crate::bot_ports::BotReturningEvent,
         crate::song_events::SongsChangedEvent,
         chat::ChatMessageEvent,

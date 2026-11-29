@@ -563,3 +563,44 @@ async fn predictions_take_bets_lock_and_settle_with_their_events() {
         .unwrap();
     assert_eq!(listed["data"][0]["status"], "CANCELED");
 }
+
+#[tokio::test]
+async fn a_chat_message_is_pinned_replaced_and_unpinned_until_the_stream_ends() {
+    let fake = FakeTwitch::default();
+    let helix = helix(&fake).await;
+    let me = format!("/chat/pins?broadcaster_id={BROADCASTER_ID}&moderator_id={BROADCASTER_ID}");
+    let say = async |text: &str| {
+        let body =
+            json!({"broadcaster_id": BROADCASTER_ID, "sender_id": BROADCASTER_ID, "message": text});
+        let sent = helix.post_json_read("/chat/messages", &body).await.unwrap();
+        format!(
+            "{me}&message_id={}",
+            sent["data"][0]["message_id"].as_str().unwrap()
+        )
+    };
+    let shown = async || {
+        let list = helix.get_json(&me).await.unwrap();
+        list["data"][0]["message"]["text"]
+            .as_str()
+            .map(str::to_owned)
+    };
+    let (first, second) = (say("一").await, say("二").await);
+    assert_eq!(shown().await, None);
+
+    helix.put(&first).await.unwrap();
+    assert_eq!(shown().await.as_deref(), Some("一"));
+    assert_eq!(refused(helix.put(&first).await), 409);
+    helix.put(&second).await.unwrap();
+    assert_eq!(shown().await.as_deref(), Some("二"));
+    assert_eq!(refused(helix.delete(&first).await), 404);
+    helix.delete(&second).await.unwrap();
+    assert_eq!(shown().await, None);
+    assert_eq!(
+        refused(helix.put(&format!("{me}&message_id=nope")).await),
+        404
+    );
+
+    helix.put(&first).await.unwrap();
+    fake.notify("stream.offline", json!({}), None);
+    assert_eq!(shown().await, None);
+}

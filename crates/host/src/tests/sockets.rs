@@ -10,7 +10,7 @@ use tokio_tungstenite::{
     tungstenite::{Message as WsMessage, client::IntoClientRequest},
 };
 
-type Socket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+pub(super) type Socket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// Serves the whole Host router on a free port; requests still name the configured port, as the guard expects.
 async fn serve() -> u16 {
@@ -20,7 +20,7 @@ async fn serve() -> u16 {
     port
 }
 
-async fn connect(port: u16, path: &str) -> Socket {
+pub(super) async fn connect(port: u16, path: &str) -> Socket {
     let mut req = format!("ws://127.0.0.1:{port}{path}")
         .into_client_request()
         .unwrap();
@@ -110,7 +110,7 @@ async fn the_overlay_socket_still_needs_no_token() {
 }
 
 /// The snapshot a socket gets first, as JSON.
-async fn snapshot(socket: &mut Socket) -> serde_json::Value {
+pub(super) async fn snapshot(socket: &mut Socket) -> serde_json::Value {
     let Some(WsMessage::Text(first)) = next(socket).await else {
         panic!("a snapshot first");
     };
@@ -177,7 +177,7 @@ async fn only_the_chat_overlay_and_the_admin_window_get_chat() {
 }
 
 /// The latest retained `event_type` in `snapshot`, or the next such event when the snapshot came before it.
-async fn latest(
+pub(super) async fn latest(
     socket: &mut Socket,
     snapshot: &serde_json::Value,
     event_type: &str,

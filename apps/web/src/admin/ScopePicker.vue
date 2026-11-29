@@ -10,12 +10,12 @@
         <Checkbox :model-value="true" binary disabled input-id="scope-base" />
         <label for="scope-base">{{ t('features.scopes.base') }}</label>
       </li>
-      <li v-for="f in SCOPED" :key="f.id" :data-feature="f.id">
-        <Checkbox v-model="ticked" :value="f.id" :input-id="`scope-${f.id}`" :disabled="!f.module" />
+      <li v-for="f in SCOPE_ROWS" :key="f.id" :data-feature="f.id">
+        <Checkbox v-model="ticked" :value="f.id" :input-id="`scope-${f.id}`" :disabled="!f.module && !f.optional" />
         <label :for="`scope-${f.id}`">
           <span>{{ t(`features.${f.id}.name`) }}</span>
           <small>{{ t(`features.${f.id}.desc`) }}</small>
-          <code>{{ f.scopes!.join('、') }}</code>
+          <code>{{ f.scopes.join('、') }}</code>
         </label>
       </li>
     </ul>
@@ -31,11 +31,9 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { FEATURES, isOn, useModules } from './features'
+import { SCOPE_ROWS, isOn, pickedElsewhere, useModules } from './features'
 import { twitchOverview } from './home'
 import { picking } from './scopes'
-
-const SCOPED = FEATURES.filter((f) => f.scopes?.length)
 
 const { t } = useI18n()
 const { modules } = useModules()
@@ -60,8 +58,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', checkListEnd))
 watch(picking, (p) => {
   if (!p) return
   const granted = new Set(twitchOverview.value?.scopes ?? [])
-  ticked.value = SCOPED.filter(
-    (f) => f.scopes!.every((s) => granted.has(s)) || f.scopes!.some((s) => p.pre.includes(s)) || isOn(f, modules.value ?? []),
+  ticked.value = SCOPE_ROWS.filter(
+    (f) =>
+      !pickedElsewhere(f) &&
+      (f.scopes.every((s) => granted.has(s)) || f.scopes.some((s) => p.pre.includes(s)) || isOn(f, modules.value ?? [])),
   ).map((f) => f.id)
   confirmed = false
   open.value = true
@@ -80,9 +80,9 @@ function finish() {
   picking.value = undefined
   if (!p) return
   if (!confirmed) return p.done(undefined)
-  const chosen = SCOPED.filter((f) => ticked.value.includes(f.id))
+  const chosen = SCOPE_ROWS.filter((f) => ticked.value.includes(f.id))
   p.done({
-    scopes: [...new Set(chosen.flatMap((f) => f.scopes!))],
+    scopes: [...new Set(chosen.flatMap((f) => f.scopes))],
     // A ticked feature that is off turns on once granted; one not built yet has no switch.
     enable: chosen.filter((f) => f.module && !isOn(f, modules.value ?? [])).map((f) => f.module!),
   })

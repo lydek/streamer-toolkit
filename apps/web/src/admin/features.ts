@@ -73,7 +73,27 @@ export const FEATURES: Feature[] = [
 ]
 
 /** On: always-on, or a built feature whose module is enabled. A feature not built yet is never on. */
-export function isOn(f: Feature, modules: Schemas['ModuleState'][]): boolean {
+/** A row of the permission list: a feature's permissions, or ones picked on their own (`optional`, no switch). */
+export interface ScopeRow {
+  id: string
+  scopes: string[]
+  module?: string
+  fixed?: boolean
+  optional?: true
+}
+
+/** 置頂 asks for it when first used; chat works without it. */
+const CHAT_PIN: ScopeRow = { id: 'chatPin', scopes: ['moderator:manage:chat_messages'], optional: true }
+
+export const SCOPE_ROWS: ScopeRow[] = [
+  CHAT_PIN,
+  ...FEATURES.flatMap((f) => (f.scopes?.length ? [{ ...f, scopes: f.scopes }] : [])),
+]
+
+/** A feature not built yet whose permissions are already picked on their own: it adds nothing until it is built. */
+export const pickedElsewhere = (r: ScopeRow) => !r.module && !r.optional && r.scopes.every((s) => CHAT_PIN.scopes.includes(s))
+
+export function isOn(f: Pick<Feature, 'fixed' | 'module'>, modules: Schemas['ModuleState'][]): boolean {
   return !!f.fixed || (!!f.module && !!modules.find((m) => m.id === f.module)?.enabled)
 }
 

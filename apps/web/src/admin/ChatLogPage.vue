@@ -42,13 +42,14 @@
         {{ t('chat.shared', { channels: partners.join('、') }) }}
         <Button :label="t('chat.ownOnly')" size="small" text :aria-pressed="ownOnly" @click="ownOnly = !ownOnly" />
       </p>
+      <ChatPinnedBar :pinned="pinned" />
       <p v-if="truncated" class="muted note">{{ t('chatLog.truncated') }}</p>
       <p v-if="loading" class="muted note">{{ t('app.loading') }}</p>
       <p v-else-if="!shown.length" class="muted note">{{ t('chatLog.empty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
       <ol v-else class="plain lines" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
         <li v-for="(e, i) in shown" :key="e.kind === 'message' ? e.message.id : `e${i}`" :class="e.kind">
-          <ChatLine v-if="e.kind === 'message'" :message="e.message" :broadcaster-id="broadcasterId" />
+          <ChatLine v-if="e.kind === 'message'" :message="e.message" :broadcaster-id="broadcasterId" pinnable @pin="pin" />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
             <span class="event">{{ eventText(e.event) }}</span>
@@ -88,6 +89,8 @@ import {
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
+import ChatPinnedBar from './ChatPinnedBar.vue'
+import { useChatPin } from './chatPin'
 import FullPage from './FullPage.vue'
 import { errorToast, twitchOverview, useLiveEvents } from './home'
 
@@ -117,7 +120,8 @@ void api(client.GET('/api/admin/chat/bots'))
 watch(broadcasterId, loadBadges, { immediate: true })
 
 // 即時: the stored chat before this page opened, then the live messages and the alerts heard since.
-const { log: live, accept, historyFailed } = useChatHistory()
+const { log: live, accept, historyFailed, pinned } = useChatHistory()
+const { pin } = useChatPin()
 const liveAlerts = shallowRef<LogEvent[]>([])
 const periods = shallowRef<Schemas['ChatPeriod'][]>([])
 let periodRequest = 0

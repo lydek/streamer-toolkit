@@ -65,3 +65,22 @@ describe('ChatLine', () => {
     expect(sharedChannels([msg()])).toEqual([])
   })
 })
+
+describe('ChatLine pin button', () => {
+  const button = (m: LoggedChat, pinnable = true) =>
+    mount(ChatLine, { props: { message: m, pinnable }, global: { plugins: [i18n] } }).find(`button[aria-label="${t('chat.pin')}"]`)
+
+  it('is there only for a message Twitch can pin', async () => {
+    expect(button(msg()).exists()).toBe(true)
+    expect(button(msg(), false).exists()).toBe(false)
+    expect(button({ ...msg(), source: 'simulation' }).exists()).toBe(false)
+    expect(button(msg({ sharedFrom: { userId: '9', userLogin: 'kai', userName: 'Kai' } })).exists()).toBe(false)
+    expect(button(msg({}, true)).exists()).toBe(false)
+  })
+
+  it('names the message to pin', async () => {
+    const w = mount(ChatLine, { props: { message: msg(), pinnable: true }, global: { plugins: [i18n] } })
+    await w.find('button').trigger('click')
+    expect(w.emitted('pin')).toEqual([['c1']])
+  })
+})

@@ -73,6 +73,7 @@
         </button>
       </div>
     </div>
+    <ChatPinnedBar :pinned="pinned" />
     <div class="body">
       <ul v-if="filter === 'events'" class="events" role="log" aria-live="off" :aria-label="t('dock.filter.events')">
         <li v-if="!shownEvents.length">{{ t('alerts.empty') }}</li>
@@ -90,6 +91,7 @@
         :broadcaster-id="broadcaster?.id"
         :disconnected="live.status === 'failed'"
         in-dock
+        @pin="pin"
         @update:log="(next) => (log = next.paused ? pause(log) : resume(log))"
       />
     </div>
@@ -114,6 +116,8 @@ import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import { chatDisplay } from './chatDisplay'
 import RewardPicker from './RewardPicker.vue'
 import ChatNow from './ChatNow.vue'
+import ChatPinnedBar from './ChatPinnedBar.vue'
+import { useChatPin } from './chatPin'
 import { pause, resume, useChatHistory } from './chatLog'
 import { DOCK_FILTERS as FILTERS, FILTER_ICONS, messageMatches } from './chatLogView'
 import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, shownWidth, useDock } from './dock'
@@ -166,7 +170,8 @@ function openFullPage() {
   if (!wide.value) dock.sheet = false
   void router.push('/chat-log')
 }
-const { log, accept, historyFailed } = useChatHistory()
+const { log, accept, historyFailed, pinned } = useChatHistory()
+const { pin } = useChatPin()
 const live = useLiveEvents(2000, accept)
 
 // "Mentions me" needs the broadcaster's login; it follows signing in, out and switching accounts (app bar polling).
