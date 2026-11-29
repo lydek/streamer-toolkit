@@ -24,6 +24,47 @@ describe('chat display requests', () => {
     expect(get).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps at most AVATAR_LIMIT avatars, the oldest dropped and asked again when that viewer chats', async () => {
+    const { AVATAR_LIMIT, wantAvatars, avatars } = await import('./chatDisplay')
+    get.mockImplementation(async (_, { params }) => Object.fromEntries(params.query.ids.split(',').map((id: string) => [id, `u${id}`])))
+    const chat = (id: number) => ({ payload: { userId: String(id) } }) as LoggedChat
+    wantAvatars(Array.from({ length: AVATAR_LIMIT + 1 }, (_, i) => chat(i + 1)))
+    await vi.runAllTimersAsync()
+    expect(avatars.value.size).toBe(AVATAR_LIMIT)
+    expect(avatars.value.has('1')).toBe(false)
+    expect(avatars.value.get(String(AVATAR_LIMIT + 1))).toBe(`u${AVATAR_LIMIT + 1}`)
+
+    wantAvatars([chat(1)])
+    await vi.runAllTimersAsync()
+    expect(avatars.value.get('1')).toBe('u1')
+    expect(avatars.value.size).toBe(AVATAR_LIMIT)
+  })
+
+  it('keeps a late reply from adding back avatars dropped while it was on its way', async () => {
+    const { AVATAR_LIMIT, wantAvatars, avatars } = await import('./chatDisplay')
+    let late!: () => void
+    get.mockImplementation((_, { params }) => {
+      const ids: string[] = params.query.ids.split(',')
+      const found = Object.fromEntries(ids.map((id) => [id, `u${id}`]))
+      // The first batch answers last.
+      return ids[0] === '1' ? new Promise((resolve) => (late = () => resolve(found))) : Promise.resolve(found)
+    })
+    wantAvatars(Array.from({ length: AVATAR_LIMIT + 200 }, (_, i) => ({ payload: { userId: String(i + 1) } }) as LoggedChat))
+    await vi.runAllTimersAsync()
+    late()
+    await vi.runAllTimersAsync()
+    expect(avatars.value.size).toBe(AVATAR_LIMIT)
+    expect(avatars.value.has('1')).toBe(false)
+  })
+
+  it('trims a cache to its limit, oldest first', async () => {
+    const { trimOldest } = await import('./chatDisplay')
+    const colors = new Map([['a', 1], ['b', 2], ['c', 3]])
+    expect(trimOldest(colors, 2)).toEqual(['a'])
+    expect([...colors.keys()]).toEqual(['b', 'c'])
+    expect(trimOldest(colors, 2)).toEqual([])
+  })
+
   it('ignores a badge response belonging to the previous account', async () => {
     const { loadBadges, badgeImages } = await import('./chatDisplay')
     let finish!: (v: unknown) => void
