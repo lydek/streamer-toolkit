@@ -69,6 +69,22 @@ pub(super) async fn get_channel(
     .into_response()
 }
 
+/// Asked about one viewer: everyone follows, except the broadcaster, who cannot.
+pub(super) async fn followers(RawQuery(query): RawQuery) -> Response {
+    if param(&query, "broadcaster_id") != Some(BROADCASTER_ID) {
+        return rejected(
+            StatusCode::UNAUTHORIZED,
+            "The ID in broadcaster_id must match the user ID in the token.",
+        );
+    }
+    let data: Vec<Value> = param(&query, "user_id")
+        .filter(|id| *id != BROADCASTER_ID)
+        .map(|id| json!({"user_id": id, "followed_at": "2025-01-02T03:04:05Z"}))
+        .into_iter()
+        .collect();
+    Json(json!({"total": 1, "data": data, "pagination": {}})).into_response()
+}
+
 /// Every field is optional; `game_id` `""` or `"0"` clears the category. Twitch answers 204.
 pub(super) async fn patch_channel(
     State(fake): State<FakeTwitch>,

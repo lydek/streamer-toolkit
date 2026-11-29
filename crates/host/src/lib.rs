@@ -406,7 +406,12 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
             helix: config.twitch.helix.clone(),
             http: http.clone(),
         }),
-        Arc::new(bot_ports::CounterLookups(counters.clone())),
+        Arc::new(bot_ports::HostLookups {
+            counters: counters.clone(),
+            twitch: twitch.clone(),
+            helix: config.twitch.helix.clone(),
+            http: http.clone(),
+        }),
         bot_ports::announce_returning(bus.clone()),
     );
     // Requests from chat answer through the chat bot's queue.

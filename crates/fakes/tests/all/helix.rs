@@ -87,6 +87,18 @@ fn refused(result: Result<impl std::fmt::Debug, HelixError>) -> u16 {
 }
 
 #[tokio::test]
+async fn a_viewers_follow_is_answered_and_the_broadcaster_never_follows() {
+    let fake = FakeTwitch::default();
+    let helix = helix(&fake).await;
+    let path =
+        |user: &str| format!("/channels/followers?broadcaster_id={BROADCASTER_ID}&user_id={user}");
+    let followed = helix.get_json(&path("7")).await.unwrap();
+    assert!(followed["data"][0]["followed_at"].is_string());
+    let own = helix.get_json(&path(BROADCASTER_ID)).await.unwrap();
+    assert_eq!(own["data"], json!([]));
+}
+
+#[tokio::test]
 async fn stream_info_is_read_changed_and_searched() {
     let fake = FakeTwitch::default();
     let helix = helix(&fake).await;
