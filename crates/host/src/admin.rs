@@ -189,7 +189,7 @@ impl AdminState {
     }
 
     /// Connects chat (and its check-in and counter commands), alerts, redemptions (and their reward sounds) and the stream's
-    /// start and end for `auth`, and checks once a minute whether the stream is live (both wait until signed in);
+    /// start and end for `auth`, and checks whether the stream is live (every minute while live, less often offline; both wait until signed in);
     /// stops the tasks of the previous auth.
     pub(crate) fn start_eventsub(&self, auth: TwitchAuth) {
         // Not using Twitch: the old connections stop and none start (no events, no stream checks).
@@ -246,7 +246,19 @@ impl AdminState {
                 }
             })
         };
-        let eventsub_connected = reporter(&self.eventsub_connected);
+        // Wakes the stream check: EventSub connected again, or it said the stream started or ended.
+        let check_wake = Arc::new(tokio::sync::watch::Sender::new(None));
+        let stream_wake = check_wake.clone();
+        let connected_wake = check_wake.clone();
+        let eventsub_connected = {
+            let report = reporter(&self.eventsub_connected);
+            Arc::new(move |up: bool| {
+                // Recorded first, so the check reads the new state when woken. A tick either way, keeping what
+                // EventSub last said about the stream: connected, a check now; lost, the short cadence until back.
+                report(up);
+                connected_wake.send_modify(|_| {});
+            }) as Arc<dyn Fn(bool) + Send + Sync>
+        };
         let irc_connected = reporter(&self.irc_connected);
         // While Twitch's first-chat mark cannot be read, a viewer the toolkit never saw before counts instead.
         let irc_up = self.irc_connected.clone();
@@ -254,6 +266,11 @@ impl AdminState {
         let check = StreamCheck {
             helix: Helix::new(&self.endpoints.helix, auth.clone(), self.http.clone()),
             deliver: Arc::new(move |c| checked.receive(c)),
+            wake: check_wake.subscribe(),
+            eventsub_up: {
+                let state = self.eventsub_connected.clone();
+                Arc::new(move || state.lock().unwrap().1)
+            },
         };
         let eventsub = EventSub {
             url: self.endpoints.eventsub.clone(),
@@ -300,7 +317,11 @@ impl AdminState {
                     redemption.receive(r, Source::Twitch)
                 }
             }),
-            deliver_stream: Arc::new(move |c| stream.receive(c)),
+            // The stream starting or ending is worth a check now (the viewer count comes only from there).
+            deliver_stream: Arc::new(move |c| {
+                stream_wake.send_replace(Some(matches!(c, StreamChange::Online { .. })));
+                stream.receive(c)
+            }),
             deliver_contest: Arc::new(move |c| contests.receive(c)),
             deliver_removal: Arc::new(move |channel, r| {
                 let chat = removals.clone();

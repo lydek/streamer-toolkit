@@ -1,6 +1,7 @@
-//! Checks whether the broadcaster is live (Helix Get Streams, no scope needed) once a minute while signed in: it
-//! catches a stream that was already live when the toolkit started or while EventSub was down, and keeps the
-//! viewer count current.
+//! Checks whether the broadcaster is live (Helix Get Streams, no scope needed) while signed in: at sign-in and
+//! whenever `wake` ticks (EventSub connected, the stream starting or ending), then once a minute while live, to keep
+//! the viewer count current (Twitch pushes no viewer count), and only every ten minutes while offline, as a fallback
+//! for a stream EventSub missed.
 
 use std::{sync::Arc, time::Duration};
 
@@ -12,28 +13,76 @@ use super::{
     helix::{Helix, HelixError},
 };
 
-const EVERY: Duration = Duration::from_secs(60);
+/// A minute; a thousandth of that in tests, which count checks on real time.
+const MINUTE: Duration = if cfg!(test) {
+    Duration::from_millis(60)
+} else {
+    Duration::from_secs(60)
+};
+/// While live: the viewer count changes all the time.
+const LIVE_EVERY: Duration = MINUTE;
+/// While offline: only a fallback, EventSub says when the stream starts.
+const OFFLINE_EVERY: Duration = Duration::from_millis(10 * MINUTE.as_millis() as u64);
+/// How long EventSub's "it started" keeps the short cadence while every check still says offline: Get Streams lags
+/// about a minute, so a hint older than this was a missed end, not a lag.
+const STALE_HINT: Duration = Duration::from_millis(3 * MINUTE.as_millis() as u64);
 
 pub struct StreamCheck {
     pub helix: Helix,
     pub deliver: Arc<dyn Fn(StreamChange) + Send + Sync>,
+    /// Ticks when a check is worth making now: EventSub connected again, or it said the stream started
+    /// (`Some(true)`) or ended (`Some(false)`). Get Streams lags behind those events by a minute or so, so a stream
+    /// EventSub says is live keeps the one-minute cadence even while the check still says offline.
+    pub wake: tokio::sync::watch::Receiver<Option<bool>>,
+    /// Whether EventSub is connected now. While it is not, nothing would say when the stream starts, so the check
+    /// keeps the one-minute cadence.
+    pub eventsub_up: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 impl StreamCheck {
-    /// Runs until the task is dropped: checks at once on sign-in, then every minute; while signed out it checks
-    /// nothing and says so once.
-    pub async fn run(self) {
+    /// Runs until the task is dropped: checks at once on sign-in and on each `wake`, then every minute while live
+    /// and every ten minutes while offline; while signed out it checks nothing and says so once.
+    pub async fn run(mut self) {
         let mut account = self.helix.auth().account();
+        // `None` until a check succeeds: an unknown state keeps the short cadence, only a confirmed offline the long one.
+        let mut live: Option<bool> = None;
+        // Since when every check has said offline after EventSub's last "it started".
+        let mut offline_since: Option<tokio::time::Instant> = None;
+        let mut wake_gone = false;
         loop {
             let user_id = account.borrow_and_update().clone();
             if let Some(user_id) = user_id {
+                self.wake.borrow_and_update();
                 match check(&self.helix, &user_id).await {
-                    Ok(live) => (self.deliver)(StreamChange::Checked(live)),
+                    Ok(stream) => {
+                        live = Some(stream.is_some());
+                        if stream.is_some() {
+                            offline_since = None;
+                        } else {
+                            offline_since.get_or_insert_with(tokio::time::Instant::now);
+                        }
+                        (self.deliver)(StreamChange::Checked(stream));
+                    }
+                    // Unknown: the cadence stays as it was.
                     Err(e) => tracing::warn!(error = %e, "stream check failed"),
                 }
+                let hinted_live = *self.wake.borrow() == Some(true)
+                    && offline_since.is_none_or(|since| since.elapsed() < STALE_HINT);
+                let every = if live == Some(false) && !hinted_live && (self.eventsub_up)() {
+                    OFFLINE_EVERY
+                } else {
+                    LIVE_EVERY
+                };
                 tokio::select! {
-                    _ = tokio::time::sleep(EVERY) => continue,
+                    _ = tokio::time::sleep(every) => continue,
                     changed = account.changed() => if changed.is_err() { return },
+                    woke = self.wake.changed(), if !wake_gone => {
+                        wake_gone = woke.is_err();
+                        // A fresh "it started" gets its own lag allowance.
+                        if *self.wake.borrow() == Some(true) {
+                            offline_since = None;
+                        }
+                    }
                 }
             } else {
                 (self.deliver)(StreamChange::SignedOut);
@@ -89,6 +138,208 @@ fn live(body: serde_json::Value) -> Result<Option<LiveStream>, serde_json::Error
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    };
+
+    #[tokio::test]
+    async fn without_eventsub_or_with_a_stale_start_it_keeps_or_drops_the_short_cadence() {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        let app = axum::Router::new().route(
+            "/streams",
+            axum::routing::get(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                async move { axum::Json(json!({ "data": [] })) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let store = Arc::new(crate::secrets::memory::MemoryStore::default());
+        *store.value.lock().unwrap() = Some(
+            json!({"client_id":"client","access_token":"a","refresh_token":"r","user_id":"42","login":"me",
+                   "scopes":crate::twitch::MVP_SCOPES})
+            .to_string(),
+        );
+        let http = crate::tls::https_client(crate::tls::client_config().unwrap());
+        let auth = super::super::auth::TwitchAuth::new(
+            "client".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            store,
+        );
+        let up = Arc::new(AtomicBool::new(false));
+        let eventsub = up.clone();
+        let (wake, woken) = tokio::sync::watch::channel(None);
+        tokio::spawn(
+            StreamCheck {
+                helix: Helix::new(&base, auth, http),
+                deliver: Arc::new(|_| {}),
+                wake: woken,
+                eventsub_up: Arc::new(move || eventsub.load(Ordering::SeqCst)),
+            }
+            .run(),
+        );
+        // EventSub down: offline, but every minute all the same.
+        tokio::time::sleep(MINUTE * 3 + MINUTE / 2).await;
+        let down = asked.load(Ordering::SeqCst);
+        assert!((3..=4).contains(&down), "{down} checks without EventSub");
+        // EventSub up and saying it started, while every check says offline: short for the lag allowance only.
+        up.store(true, Ordering::SeqCst);
+        wake.send_replace(Some(true));
+        tokio::time::sleep(STALE_HINT + MINUTE * 2).await;
+        let hinted = asked.load(Ordering::SeqCst) - down;
+        assert!(
+            (3..=5).contains(&hinted),
+            "{hinted} checks under the start hint"
+        );
+        tokio::time::sleep(MINUTE * 4).await;
+        assert_eq!(
+            asked.load(Ordering::SeqCst) - down,
+            hinted,
+            "a stale hint: the long cadence"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_first_check_is_tried_again_in_a_minute_not_ten() {
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = asked.clone();
+        let app = axum::Router::new().route(
+            "/streams",
+            axum::routing::get(move || {
+                // The first answer fails; after that, not live.
+                let n = count.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    if n == 0 {
+                        Err(axum::http::StatusCode::SERVICE_UNAVAILABLE)
+                    } else {
+                        Ok(axum::Json(json!({ "data": [] })))
+                    }
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let store = Arc::new(crate::secrets::memory::MemoryStore::default());
+        *store.value.lock().unwrap() = Some(
+            json!({"client_id":"client","access_token":"a","refresh_token":"r","user_id":"42","login":"me",
+                   "scopes":crate::twitch::MVP_SCOPES})
+            .to_string(),
+        );
+        let http = crate::tls::https_client(crate::tls::client_config().unwrap());
+        let auth = super::super::auth::TwitchAuth::new(
+            "client".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            store,
+        );
+        let (_wake, woken) = tokio::sync::watch::channel(None);
+        tokio::spawn(
+            StreamCheck {
+                helix: Helix::new(&base, auth, http),
+                deliver: Arc::new(|_| {}),
+                wake: woken,
+                eventsub_up: Arc::new(|| true),
+            }
+            .run(),
+        );
+        // Failed, then asked again a "minute" later; confirmed offline, then quiet.
+        tokio::time::sleep(MINUTE * 3).await;
+        let n = asked.load(Ordering::SeqCst);
+        assert!((2..=3).contains(&n), "{n} checks");
+        tokio::time::sleep(MINUTE * 4).await;
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            n,
+            "offline confirmed: the long cadence"
+        );
+    }
+
+    #[tokio::test]
+    async fn asks_every_minute_while_live_and_only_every_ten_while_offline_or_when_woken() {
+        let (asked, on_air) = (
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let (count, air) = (asked.clone(), on_air.clone());
+        let app = axum::Router::new().route(
+            "/streams",
+            axum::routing::get(move || {
+                count.fetch_add(1, Ordering::SeqCst);
+                let data = if air.load(Ordering::SeqCst) {
+                    json!([{ "id": "1", "type": "live", "started_at": "2026-11-29T10:00:00Z", "viewer_count": 5 }])
+                } else {
+                    json!([])
+                };
+                async move { axum::Json(json!({ "data": data })) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let store = Arc::new(crate::secrets::memory::MemoryStore::default());
+        *store.value.lock().unwrap() = Some(
+            json!({"client_id":"client","access_token":"a","refresh_token":"r","user_id":"42","login":"me",
+                   "scopes":crate::twitch::MVP_SCOPES})
+            .to_string(),
+        );
+        let http = crate::tls::https_client(crate::tls::client_config().unwrap());
+        let auth = super::super::auth::TwitchAuth::new(
+            "client".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            store,
+        );
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let (wake, woken) = tokio::sync::watch::channel(None);
+        tokio::spawn(
+            StreamCheck {
+                helix: Helix::new(&base, auth, http),
+                deliver: Arc::new(move |c| log.lock().unwrap().push(c)),
+                wake: woken,
+                eventsub_up: Arc::new(|| true),
+            }
+            .run(),
+        );
+        // Offline: one check at sign-in, none for five "minutes".
+        tokio::time::sleep(MINUTE * 5).await;
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        // EventSub says the stream started, but Get Streams still lags: every minute all the same.
+        wake.send_replace(Some(true));
+        tokio::time::sleep(MINUTE * 2 + MINUTE / 2).await;
+        let lagging = asked.load(Ordering::SeqCst);
+        assert!(
+            (3..=4).contains(&lagging),
+            "{lagging} checks while the check lagged"
+        );
+        // The check catches up: still every minute.
+        on_air.store(true, Ordering::SeqCst);
+        wake.send_replace(Some(true));
+        tokio::time::sleep(MINUTE * 4 + MINUTE / 2).await;
+        let live = asked.load(Ordering::SeqCst);
+        // The woken one and about 4 a minute apart (a slow machine may fit one fewer).
+        let live_checks = live - lagging;
+        assert!(
+            (4..=5).contains(&live_checks),
+            "{live_checks} checks while live"
+        );
+        assert!(matches!(
+            seen.lock().unwrap().last(),
+            Some(StreamChange::Checked(Some(_)))
+        ));
+        // Ended: back to the slow fallback after one more check.
+        on_air.store(false, Ordering::SeqCst);
+        wake.send_replace(Some(false));
+        tokio::time::sleep(MINUTE * 3).await;
+        // The woken check, and at most one live-cadence check that was already on its way.
+        let after = asked.load(Ordering::SeqCst) - live;
+        assert!((1..=2).contains(&after), "{after} checks after it ended");
+    }
 
     #[test]
     fn reads_the_live_stream_or_none() {
