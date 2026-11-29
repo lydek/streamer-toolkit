@@ -9,11 +9,13 @@ type Input = Schemas['Input']
  * (every scene), so a scene only decides where an input is listed.
  */
 
-/** The pick that follows the preview scene in studio mode; '' follows the live scene, anything else is a scene name. */
+/** The pick that follows the preview scene in studio mode; anything but these two is a scene name. */
 export const FOLLOW_PREVIEW = '\u0000preview'
+/** The pick that follows the live scene. Never '': PrimeVue's Select shows '' as nothing picked. */
+export const FOLLOW_LIVE = '\u0000live'
 
 /** The mixer's pick, kept while the admin window is open: a picked scene sticks until 「跟著直播中」 is picked again. */
-export const mixPick = ref('')
+export const mixPick = ref(FOLLOW_LIVE)
 
 /** The scene shown for `pick`: the live one, unless the picked scene (or the preview, in studio mode) exists. */
 export function mixScene(state: State, pick: string): string | undefined {

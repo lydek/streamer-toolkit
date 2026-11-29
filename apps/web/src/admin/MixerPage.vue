@@ -53,7 +53,7 @@ import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'
 import { errorToast, servicesDown, useLiveEvents } from './home'
-import { FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, useMeters, useMic } from './mixer'
+import { FOLLOW_LIVE, FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, useMeters, useMic } from './mixer'
 import MixerRow from './MixerRow.vue'
 import { obsReady } from './scenes'
 
@@ -76,7 +76,7 @@ const pickOptions = computed(() => {
   const s = state.value
   if (!s) return []
   return [
-    { value: '', label: t('mixer.followLive', { scene: s.scene ?? '' }) },
+    { value: FOLLOW_LIVE, label: t('mixer.followLive', { scene: s.scene ?? '' }) },
     ...(s.studioMode && s.preview ? [{ value: FOLLOW_PREVIEW, label: t('mixer.followPreview', { scene: s.preview }) }] : []),
     ...s.scenes.map((x) => ({ value: x.name, label: x.name })),
   ]
@@ -89,6 +89,12 @@ const pickOptions = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+}
+
+/* Full width in the .stack column: the rows are size containers, which would shrink to nothing. */
+.mix-list,
+.mix-off {
+  align-self: stretch;
 }
 
 .mix-list {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import MixerPage from './MixerPage.vue'
-import { mixPick } from './mixer'
+import { FOLLOW_LIVE, mixPick } from './mixer'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -53,7 +53,7 @@ const names = (el: Element | undefined) => [...(el?.querySelectorAll('.mix-name 
 
 beforeEach(() => {
   seq = 0
-  mixPick.value = ''
+  mixPick.value = FOLLOW_LIVE
   vi.stubGlobal(
     'WebSocket',
     class {
@@ -111,6 +111,8 @@ describe('MixerPage', () => {
     expect(names(list())).toEqual(['Mic', 'Game audio'])
     expect(names(off())).toEqual(['Discord'])
     expect(wrapper.text()).toContain(t('mixer.global'))
+    // The picker says what it follows from the start, not an empty field.
+    expect(wrapper.findComponent(Select).get('.p-select-label').text()).toBe(t('mixer.followLive', { scene: 'Game' }))
 
     send({ type: 'obs.state', payload: state('Chat') })
     await flushPromises()
@@ -121,7 +123,7 @@ describe('MixerPage', () => {
     send({ type: 'obs.state', payload: state('Chat') })
     await flushPromises()
     expect(names(list())).toEqual(['Mic', 'Game audio'])
-    wrapper.findComponent(Select).vm.$emit('update:modelValue', '')
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', FOLLOW_LIVE)
     await flushPromises()
     expect(names(list())).toEqual(['Mic', 'Discord'])
   })
