@@ -580,7 +580,7 @@
             }
           },
           "400": {
-            "description": "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, a cooldown over 3600 s, or more than 100 commands",
+            "description": "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands",
             "content": {
               "application/json": {
                 "schema": {
@@ -10301,6 +10301,7 @@
           "allowed",
           "reply",
           "cooldown_seconds",
+          "viewer_cooldown_seconds",
           "enabled"
         ],
         "properties": {
@@ -10310,7 +10311,7 @@
           "cooldown_seconds": {
             "type": "integer",
             "format": "int32",
-            "description": "0–3600; 0 is no cooldown.",
+            "description": "Shared by everyone. 0–3600; 0 is no cooldown.",
             "minimum": 0
           },
           "enabled": {
@@ -10323,6 +10324,12 @@
           "reply": {
             "type": "string",
             "description": "Up to 500 characters; may use `{觀眾}`, `{計數:名稱}` and `{直播時長}`."
+          },
+          "viewer_cooldown_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Each viewer's own. 0–3600; 0 is no cooldown.",
+            "minimum": 0
           }
         }
       },
@@ -10335,6 +10342,7 @@
           "allowed",
           "reply",
           "cooldown_seconds",
+          "viewer_cooldown_seconds",
           "enabled"
         ],
         "properties": {
@@ -10344,7 +10352,7 @@
           "cooldown_seconds": {
             "type": "integer",
             "format": "int32",
-            "description": "0: no cooldown.",
+            "description": "Shared by everyone; 0: no cooldown.",
             "minimum": 0
           },
           "enabled": {
@@ -10359,6 +10367,12 @@
           },
           "reply": {
             "type": "string"
+          },
+          "viewer_cooldown_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Each viewer's own; 0: no cooldown.",
+            "minimum": 0
           }
         }
       },

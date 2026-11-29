@@ -3678,13 +3678,13 @@ primevue 4 — MIT
       <table class="tbl two-line bot-cmd">
         <thead><tr><th>指令</th><th>回覆</th><th>誰能用</th><th>冷卻</th><th class="num">啟用</th><th></th></tr></thead>
         <tbody>
-          <tr><td><code>!discord</code></td><td class="note">歡迎加入 Discord：discord.gg/xxxx<br><span class="muted">EN：Join our Discord: discord.gg/xxxx</span></td><td>所有人</td><td class="when">30 秒</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!discord"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!discord"><i class="pi pi-pencil"></i></button></td></tr>
+          <tr><td><code>!discord</code></td><td class="note">歡迎加入 Discord：discord.gg/xxxx<br><span class="muted">EN：Join our Discord: discord.gg/xxxx</span></td><td>所有人</td><td class="when">30 秒 · 每人 5 分鐘</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!discord"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!discord" data-dialog="botcmd"><i class="pi pi-pencil"></i></button></td></tr>
           <tr><td><code>!死亡</code></td><td class="note">目前死亡次數：<span class="var">{計數:死亡次數}</span></td><td>所有人</td><td class="when">10 秒</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!死亡"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!死亡"><i class="pi pi-pencil"></i></button></td></tr>
           <tr><td><code>!死亡 +1</code></td><td class="note">死亡次數 +1，現在 <span class="var">{計數:死亡次數}</span> 次</td><td>管理員</td><td class="when">—</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!死亡 +1"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!死亡 +1"><i class="pi pi-pencil"></i></button></td></tr>
           <tr><td><code>!歌單</code></td><td class="note">歌單在這裡：<span class="var">{歌單網址}</span></td><td>訂閱者</td><td class="when">1 分鐘</td><td class="num"><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：!歌單"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!歌單"><i class="pi pi-pencil"></i></button></td></tr>
         </tbody>
       </table>
-      <div class="tbl-foot"><span class="muted">可用的變數：<span class="var">{觀眾}</span> <span class="var">{參數}</span> <span class="var">{對象}</span> <span class="var">{追隨時間}</span> <span class="var">{隨機:1-100}</span> <span class="var">{抽:甲|乙}</span> <span class="var">{計數:名稱}</span> <span class="var">{直播時長}</span> — <code>:</code> 與 <code>|</code> 用半形；只有固定替換，沒有條件判斷</span><button class="btn btn-text" type="button"><i class="pi pi-plus"></i>新增指令</button></div>
+      <div class="tbl-foot"><span class="muted">可用的變數：<span class="var">{觀眾}</span> <span class="var">{參數}</span> <span class="var">{對象}</span> <span class="var">{追隨時間}</span> <span class="var">{隨機:1-100}</span> <span class="var">{抽:甲|乙}</span> <span class="var">{計數:名稱}</span> <span class="var">{直播時長}</span> — <code>:</code> 與 <code>|</code> 用半形；只有固定替換，沒有條件判斷</span><button class="btn btn-text" type="button" data-dialog="botcmd"><i class="pi pi-plus"></i>新增指令</button></div>
     </div>
   </div>
   <div id="bot-timer" role="tabpanel" aria-labelledby="tab-bot-timer" class="fp-body" hidden>
@@ -4331,6 +4331,25 @@ primevue 4 — MIT
       <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto"><i class="pi pi-trash"></i>刪除</button>
       <button class="btn btn-text" type="button" data-close>取消</button>
       <button class="btn btn-primary" type="button" data-close="save" data-toast="success:已更新 Twitch 上的獎勵。">儲存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-wide" id="dlg-botcmd" aria-labelledby="botcmd-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="botcmd-h">編輯指令</h2>
+      <div class="form-grid">
+        <div class="field span2"><label for="botcmd-name">指令</label><input id="botcmd-name" class="input" value="!discord" maxlength="26" required></div>
+        <div class="field span2"><label for="botcmd-reply">回覆</label><textarea id="botcmd-reply" class="input" rows="3" maxlength="500">歡迎加入 Discord：discord.gg/xxxx</textarea></div>
+        <div class="field span2"><label for="botcmd-who">誰能用</label><select id="botcmd-who" class="select"><option selected>所有人</option><option>訂閱者</option><option>VIP</option><option>管理員</option></select></div>
+        <div class="field"><label for="botcmd-cd">冷卻</label><select id="botcmd-cd" class="select"><option>不冷卻</option><option>10 秒</option><option selected>30 秒</option><option>1 分鐘</option><option>5 分鐘</option></select></div>
+        <div class="field"><label for="botcmd-viewer-cd">每位觀眾冷卻</label><select id="botcmd-viewer-cd" class="select"><option>不冷卻</option><option>30 秒</option><option>1 分鐘</option><option selected>5 分鐘</option><option>10 分鐘</option><option>1 小時</option></select></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" type="button" data-close="save">儲存</button>
     </div>
   </form>
 </dialog>

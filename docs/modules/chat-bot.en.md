@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 2b0a99850778c132710f90516fc84c9aaefeb662bf68db9d8d94016a75b17bc3 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 35d4305727faa0d1b65caf7cdaaf96de1e78f192a82b8d2d7be976f73f564c39 -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -33,10 +33,10 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Phase 4's song requests add `{歌單網址}`.
 
 ## Commands
-- A command: name, reply, who may use it, cooldown (0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
+- A command: name, reply, who may use it, cooldown and per-viewer cooldown (each 0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
 - Names share the one command table of every feature (`chat_commands` in `settings.json`): the same naming rules, a name belongs to only one feature (`commands.taken` otherwise), and the same matching tells whether a viewer typed a command.
 - Who may use it follows the four shared levels (everyone, subscriber, VIP, moderator), each also letting in the levels above it; the streamer may always use it.
-- Cooldown: per command, from its last reply; a command typed during it gets no reply and no notice. The cooldown is the same for everyone, the streamer included.
+- Cooldowns: per command, two kinds. The cooldown is shared by everyone and counts from the last reply; the per-viewer cooldown counts for each Twitch user ID from the last reply to that viewer. A reply needs both to have passed; a command stopped by either gets no reply and no notice, and restarts neither. Both apply to the streamer too. Kept in memory only, cleared on restart.
 - A disabled command does not reply, but keeps its name, so no other feature can take it.
 - Text after the command (arguments) does not affect the triggering; only `{參數}` and `{對象}` use it.
 - Replies are posted as the streamer, so a reply containing a command name shows in chat, but by the posting rules it never triggers a command again.

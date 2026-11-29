@@ -19,12 +19,11 @@ use utoipa::{OpenApi, ToSchema};
 
 use crate::{
     application::{BotService, command_key},
-    domain::{MESSAGE_MAX_CHARS, command_name},
+    domain::{COOLDOWN_MAX_SECONDS, MESSAGE_MAX_CHARS, command_name},
 };
 use toolkit_core::time;
 
 const COMMANDS_MAX: usize = 100;
-const COOLDOWN_MAX_SECONDS: u32 = 3600;
 const TIMERS_MAX: usize = 20;
 const TIMER_NAME_MAX_CHARS: usize = 50;
 const EVERY_MINUTES: std::ops::RangeInclusive<u32> = 5..=120;
@@ -48,8 +47,10 @@ pub struct BotCommandView {
     name: String,
     allowed: Allowed,
     reply: String,
-    /// 0: no cooldown.
+    /// Shared by everyone; 0: no cooldown.
     cooldown_seconds: u32,
+    /// Each viewer's own; 0: no cooldown.
+    viewer_cooldown_seconds: u32,
     enabled: bool,
 }
 
@@ -60,8 +61,10 @@ pub struct BotCommandBody {
     allowed: Allowed,
     /// Up to 500 characters; may use `{觀眾}`, `{計數:名稱}` and `{直播時長}`.
     reply: String,
-    /// 0–3600; 0 is no cooldown.
+    /// Shared by everyone. 0–3600; 0 is no cooldown.
     cooldown_seconds: u32,
+    /// Each viewer's own. 0–3600; 0 is no cooldown.
+    viewer_cooldown_seconds: u32,
     enabled: bool,
 }
 
@@ -84,6 +87,7 @@ fn views(s: &BotService) -> Vec<BotCommandView> {
                 allowed: entry.allowed,
                 reply: c.reply.clone(),
                 cooldown_seconds: c.cooldown_seconds,
+                viewer_cooldown_seconds: c.viewer_cooldown_seconds,
                 enabled: c.enabled,
             }
         })
@@ -102,7 +106,7 @@ fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Respons
     let (Some(name), true, true) = (
         name,
         !reply.is_empty() && reply.chars().count() <= MESSAGE_MAX_CHARS,
-        body.cooldown_seconds <= COOLDOWN_MAX_SECONDS,
+        body.cooldown_seconds.max(body.viewer_cooldown_seconds) <= COOLDOWN_MAX_SECONDS,
     ) else {
         return error(StatusCode::BAD_REQUEST, "bot.invalid");
     };
@@ -117,6 +121,7 @@ fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Respons
         id: id.to_owned(),
         reply,
         cooldown_seconds: body.cooldown_seconds,
+        viewer_cooldown_seconds: body.viewer_cooldown_seconds,
         enabled: body.enabled,
     };
     let mut next = commands.clone();
@@ -159,7 +164,7 @@ fn save(s: &BotService, id: &str, body: BotCommandBody, adding: bool) -> Respons
     request_body = BotCommandBody,
     responses(
         (status = 200, body = BotCommandView),
-        (status = 400, description = "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, a cooldown over 3600 s, or more than 100 commands", body = ErrorBody),
+        (status = 400, description = "`bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands", body = ErrorBody),
         (status = 409, description = "`commands.taken`: another feature's command has the name", body = CommandTakenBody),
         (status = 500, description = "`settings.save_failed`", body = ErrorBody),
     )
