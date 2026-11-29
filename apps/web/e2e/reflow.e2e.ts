@@ -24,6 +24,23 @@ for (const path of ROUTES) {
   })
 }
 
+test('a queued clip with long names stays inside a 360px page', async ({ page }) => {
+  await mockAdmin(page)
+  const clip = { id: 'Clip', title: 'A'.repeat(90), broadcasterName: 'B'.repeat(25), durationMs: 30_000, labels: ['Gambling'] }
+  await page.route('**/api/admin/clips', (r) =>
+    r.fulfill({ json: { queue: [{ entry: 'e1', ...clip }], state: 'stopped', sessionId: 's1', current: clip, elapsedMs: null } }),
+  )
+  await page.route('**/api/admin/clips/settings', (r) => r.fulfill({ json: { bufferSecs: 2, skipLabeled: false } }))
+  await page.setViewportSize({ width: 360, height: 700 })
+  await page.goto('/admin/shoutouts')
+  const remove = page.getByRole('button', { name: zh.shoutouts.removeOf.replace('{clip}', clip.title) })
+  await expect(remove).toBeVisible()
+  await expect.poll(() => scrollsSideways(page)).toBe(false)
+  // The table card clips overflow, so a row too wide would not scroll the page: its last button must still be on screen.
+  const box = (await remove.boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(360)
+})
+
 test('a narrow redemption page folds its filters behind a toggle, and long names wrap', async ({ page }) => {
   await mockAdmin(page)
   const long = 'Averyveryverylongviewername_without_any_break_at_all'

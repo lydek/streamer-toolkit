@@ -96,7 +96,7 @@ describe('SettingsView', () => {
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
     expect(wrapper.get('#obs-status').text()).toContain(i18n.global.t('home.status.obs.error'))
     const empty = Object.fromEntries(
-      ['obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.message'].map((k) => [k, []]),
+      ['clip.state', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.message'].map((k) => [k, []]),
     )
     const status = { state: 'connected', reason: null }
     socket!.onmessage!({ data: JSON.stringify({ type: 'snapshot', seq: 1, payload: { ...empty, 'obs.status': [{ payload: status }] } }) })

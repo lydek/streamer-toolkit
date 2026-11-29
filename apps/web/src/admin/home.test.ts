@@ -549,6 +549,15 @@ describe('pre-stream checks', () => {
     ])
   })
 
+  it('checks the clip overlay once SO is on', () => {
+    const withClips = [...modules, { id: 'clips', enabled: true, closed: false }]
+    expect(preStreamChecks(signedIn(true), live('connected'), withClips, overlays).at(-1)).toEqual({
+      id: 'overlay.clip',
+      ok: false,
+      fix: '/shoutouts',
+    })
+  })
+
   it('checks the poll overlay once 投票與預測 is on', () => {
     const withPolls = [...modules, { id: 'polls', enabled: true, closed: false }]
     expect(preStreamChecks(signedIn(true), live('connected'), withPolls, { ...overlays, polls: 1 }).at(-1)).toEqual({

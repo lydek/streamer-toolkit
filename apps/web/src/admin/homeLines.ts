@@ -128,6 +128,10 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     polls: { state: 'ready', text: t('polls.tile') },
     commands: { state: 'ready', text: t('bot.tile') },
     songs: { state: 'ready', text: t('songs.tile') },
+    shoutouts:
+      status === 'open' && d.live.clip
+        ? { state: 'ready', text: t(`shoutouts.state.${d.live.clip.state}`) }
+        : { state: status === 'open' ? 'loading' : status },
     'screen-tools':
       status !== 'open'
         ? { state: status }

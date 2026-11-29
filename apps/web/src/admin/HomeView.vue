@@ -229,6 +229,11 @@
     </AppDrawer>
     <CommandsDrawer :title="moduleName('commands')" />
     <SongsDrawer :title="moduleName('songs')" :changed="songsChanged" />
+    <AppDrawer id="shoutouts" :title="moduleName('shoutouts')" full-page="/shoutouts">
+      <template #now>
+        <p v-if="lines.shoutouts.state === 'ready'">{{ lines.shoutouts.text }}</p>
+      </template>
+    </AppDrawer>
     <BgmDrawer :title="moduleName('bgm')" :live="live" :playlists="playlists" />
   </div>
 </template>

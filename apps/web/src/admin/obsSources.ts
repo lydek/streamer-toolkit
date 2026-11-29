@@ -35,7 +35,7 @@ export const OVERLAYS: OverlayEntry[] = [
   { id: 'avatar', group: 'media', size: '400 × 400' },
   { id: 'requests', group: 'media', size: '1280 × 720' },
   { id: 'leaderboard', group: 'viewers', path: '/overlay/leaderboard/', size: '400 × 500' },
-  { id: 'shoutouts', group: 'viewers', size: '1280 × 720' },
+  { id: 'shoutouts', group: 'viewers', path: '/overlay/clip/', module: 'clips', size: '1280 × 720' },
   { id: 'credits', group: 'viewers', size: '1920 × 1080' },
 ]
 

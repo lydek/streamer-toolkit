@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { i18n } from '../i18n'
 import { client } from './api'
 import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, sourceSize, useObsSources } from './obsSources'
 
@@ -39,6 +40,13 @@ describe('overlayRows', () => {
     // The marathon and the break card have switches of their own.
     expect(ids).toContain('marathon')
     expect(ids).toContain('break')
+  })
+
+  it('has its texts for every overlay that can be added', () => {
+    // The leaderboard names its rows by board and period, so its keys differ.
+    for (const o of OVERLAYS.filter((o) => o.path && o.id !== 'leaderboard')) {
+      for (const key of ['names', 'desc', 'twice']) expect(i18n.global.te(`obsSources.${key}.${o.id}`), `${key}.${o.id}`).toBe(true)
+    }
   })
 
   it('has one row per overlay, so 投票與預測 is listed once and goes with its module', () => {

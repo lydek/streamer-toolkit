@@ -17,13 +17,6 @@ export const groups = [
   { name: '剪輯師', color: '#60a5fa', count: 1, inChat: false },
 ]
 
-/** SO: the clip playing, and this stream's shoutouts. */
-export const playing = { channel: 'nightowl_tw', clip: '神操作', queued: 1, at: '0:18', length: '0:30' }
-export const shoutouts = [
-  { at: '21:37', channel: 'nightowl_tw', auto: true, clip: '神操作 · 0:30' },
-  { at: '20:15', channel: 'pianocat', auto: false, clip: '' },
-]
-
 /** 揪團: followed channels live now. */
 export const liveChannels = [
   { login: 'pianocat', category: '唱歌', viewers: 32 },

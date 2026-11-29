@@ -1,96 +1,185 @@
 <template>
-  <!-- SO: shoutouts that play the other channel's clip on screen. Drawn ahead of its backend (dev mode only). -->
-  <FullPage :status="t('shoutouts.summary')">
+  <!-- SO: the clip queue played on `/overlay/clip/`. Durations and states are the Host's estimates. -->
+  <FullPage overlay="clip">
     <div class="shoutouts">
-      <section class="tbl-wrap" aria-labelledby="so-player">
-        <h3 id="so-player" class="tbl-head">{{ t('shoutouts.player') }}</h3>
-        <div v-if="preview" class="playing">
-          <b>{{ t('shoutouts.clipOf', { channel: preview.playing.channel, clip: preview.playing.clip }) }}</b>
-          <span class="muted">{{ t('shoutouts.playingNote', { n: preview.playing.queued }) }}</span>
-          <span class="muted">{{ preview.playing.at }} / {{ preview.playing.length }}</span>
-        </div>
-        <p v-else class="empty-cell">{{ t('shoutouts.nothingPlaying') }}</p>
-      </section>
-      <section class="tbl-wrap" aria-labelledby="so-session">
-        <h3 id="so-session" class="tbl-head">{{ t('shoutouts.session') }}</h3>
-        <table v-if="preview" class="table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('shoutouts.time') }}</th>
-              <th scope="col">{{ t('shoutouts.channel') }}</th>
-              <th scope="col">{{ t('shoutouts.clip') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('shoutouts.replay') }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in preview.shoutouts" :key="s.at">
-              <td class="muted">{{ s.at }}</td>
-              <td>{{ s.channel }} <Tag v-if="s.auto" :value="t('shoutouts.auto')" severity="secondary" /></td>
-              <td :class="{ muted: !s.clip }">{{ s.clip || t('shoutouts.noClip') }}</td>
-              <td class="end"><Button :label="t('shoutouts.replay')" text size="small" disabled /></td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="empty-cell">{{ t('shoutouts.none') }}</p>
-      </section>
-      <FormPanel :heading="t('shoutouts.settings')">
-        <FormRow :label="t('shoutouts.onRaid')" label-id="so-on-raid" end>
-          <ToggleSwitch disabled aria-labelledby="so-on-raid" />
-        </FormRow>
-        <FormRow :label="t('shoutouts.longest')" input-id="so-longest">
+      <form class="add" @submit.prevent="add">
+        <InputText v-model="input" :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" :disabled="busy" />
+        <Button type="submit" :label="t('shoutouts.add')" :disabled="busy || !input.trim()" />
+      </form>
+
+      <p v-if="failed" role="alert">{{ failed }}</p>
+      <p v-else-if="!clips">{{ t('app.loading') }}</p>
+      <template v-else>
+        <section class="tbl-wrap now" aria-labelledby="so-player">
+          <h3 id="so-player" class="tbl-head">{{ t('shoutouts.player') }}</h3>
+          <!-- Clip titles and channel names are Twitch text: text interpolation only. -->
+          <div class="playing">
+            <b v-if="clips.current">{{ clips.current.title }}</b>
+            <span class="muted" data-clip-state>{{ stateLine }}</span>
+          </div>
+          <div class="controls">
+            <Button :label="t('shoutouts.play')" icon="pi pi-play" text :disabled="!canPlay" @click="command('play')" />
+            <Button :label="t('shoutouts.replay')" icon="pi pi-replay" text :disabled="!clips.sessionId" @click="command('replay')" />
+            <Button :label="t('shoutouts.skip')" icon="pi pi-step-forward" text :disabled="!active || !clips.sessionId" @click="command('skip')" />
+            <Button :label="t('shoutouts.stop')" icon="pi pi-stop" text :disabled="!active" @click="command('stop')" />
+          </div>
+        </section>
+
+        <section class="tbl-wrap" aria-labelledby="so-queue">
+          <div class="tbl-top">
+            <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
+            <Button v-if="clips.queue.length" :label="t('shoutouts.clear')" text size="small" @click="clear" />
+          </div>
+          <table v-if="clips.queue.length" class="table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('shoutouts.clip') }}</th>
+                <th scope="col">{{ t('shoutouts.channel') }}</th>
+                <th scope="col">{{ t('shoutouts.length') }}</th>
+                <th scope="col"><span class="sr-only">{{ t('shoutouts.remove') }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="c in clips.queue" :key="c.entry">
+                <td>{{ c.title }}</td>
+                <td>{{ c.broadcasterName }}</td>
+                <td>{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
+                <td class="end">
+                  <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="empty-cell">{{ t('shoutouts.emptyQueue') }}</p>
+        </section>
+      </template>
+
+      <FormPanel v-if="buffer !== undefined" :heading="t('shoutouts.settings')">
+        <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
           <span class="unit-field">
-            <InputNumber v-model="longest" input-id="so-longest" :min="5" :max="60" :use-grouping="false" />
+            <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :use-grouping="false" @update:model-value="saveBuffer" />
             <span>{{ t('shoutouts.seconds') }}</span>
           </span>
         </FormRow>
-        <FormRow :label="t('shoutouts.recent')" input-id="so-recent">
-          <span class="unit-field">
-            <InputNumber v-model="recent" input-id="so-recent" :min="1" :max="365" :use-grouping="false" />
-            <span>{{ t('shoutouts.days') }}</span>
-          </span>
-        </FormRow>
-        <template #foot>
-          <span class="note">{{ t('shoutouts.commands') }}</span>
-        </template>
       </FormPanel>
     </div>
   </FullPage>
 </template>
 
 <script setup lang="ts">
-import InputNumber from 'primevue/inputnumber'
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { ref, shallowRef } from 'vue'
+import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
+import { useToast } from 'primevue/usetoast'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { errorToast, successToast, useLiveEvents } from './home'
+
+type Command = 'play' | 'replay' | 'skip' | 'stop'
 
 const { t } = useI18n()
-const longest = ref(60)
-const recent = ref(90)
-const preview = shallowRef<typeof import('./preview/viewers')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
+const toast = useToast()
+const clips = ref<Schemas['ClipQueue']>()
+const failed = ref('')
+const input = ref('')
+const busy = ref(false)
+const buffer = ref<number>()
+// The remaining time counts down locally from the last load.
+const loadedAt = ref(0)
+const now = ref(Date.now())
+const ticker = setInterval(() => (now.value = Date.now()), 1000)
+onBeforeUnmount(() => clearInterval(ticker))
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const seconds = (ms: number) => Math.round(ms / 1000)
+const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
+const canPlay = computed(() => !!clips.value && !active.value && clips.value.queue.length > 0)
+const remaining = computed(() => {
+  const c = clips.value
+  if (!c?.current || c.elapsedMs == null) return null
+  return Math.max(0, Math.ceil((c.current.durationMs - c.elapsedMs - Math.max(0, now.value - loadedAt.value)) / 1000))
+})
+const stateLine = computed(() => {
+  const c = clips.value!
+  return [
+    c.current?.broadcasterName,
+    t(`shoutouts.state.${c.state}`),
+    remaining.value === null ? undefined : t('shoutouts.remaining', { s: remaining.value }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+})
+
+// Only the newest load writes, so a slow earlier answer cannot put an old state back.
+let latest = 0
+async function load() {
+  const mine = ++latest
+  try {
+    const next = await api(client.GET('/api/admin/clips'))
+    if (mine !== latest) return
+    clips.value = next
+    loadedAt.value = now.value = Date.now()
+    failed.value = ''
+  } catch {
+    if (mine === latest) failed.value = t('shoutouts.loadFailed')
+  }
+}
+
+/** Runs a change, says why it failed, and loads what the Host holds now. */
+async function change(run: () => Promise<unknown>) {
+  try {
+    await run()
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+  await load()
+}
+
+async function add() {
+  busy.value = true
+  await change(async () => {
+    await api(client.POST('/api/admin/clips', { body: { input: input.value.trim() } }))
+    input.value = ''
+    toast.add(successToast(t('shoutouts.added')))
+  })
+  busy.value = false
+}
+const remove = (entry: string) => change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
+const clear = () => change(() => api(client.DELETE('/api/admin/clips')))
+function command(name: Command) {
+  const sessionId = clips.value?.sessionId ?? ''
+  return change(() => {
+    if (name === 'skip' || name === 'replay') return api(client.POST(`/api/admin/clips/${name}`, { body: { sessionId } }))
+    return api(client.POST(`/api/admin/clips/${name}`))
+  })
+}
+
+async function saveBuffer(value: number | null) {
+  if (value === null) return
+  try {
+    await api(client.PUT('/api/admin/clips/settings', { body: { bufferSecs: value } }))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+// The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
+useLiveEvents(2000, (msg) => {
+  if (msg.type === 'clip.state' || msg.type === 'snapshot') void load()
+})
+void load()
+void api(client.GET('/api/admin/clips/settings')).then(
+  (s) => (buffer.value = s.bufferSecs),
+  (e) => toast.add(errorToast(message(e))),
+)
 </script>
 
 <style scoped>
-.end {
-  text-align: end;
-}
-
-.muted {
-  color: var(--p-text-muted-color);
-}
-
-.playing {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.75rem;
-}
-
 .shoutouts {
   display: grid;
   gap: 1rem;
@@ -101,6 +190,38 @@ if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.v
   margin-top: 0;
 }
 
+.add {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 40rem;
+}
+
+.add > :first-child {
+  flex: 1;
+}
+
+.playing {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.end {
+  text-align: end;
+}
+
 .unit-field {
   display: inline-flex;
   align-items: center;
@@ -109,10 +230,5 @@ if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.v
 
 .unit-field :deep(.p-inputnumber-input) {
   width: 5rem;
-}
-
-.note {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 </style>

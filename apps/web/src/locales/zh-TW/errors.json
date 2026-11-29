@@ -10,6 +10,12 @@
       "invalid_login": "Twitch 帳號名稱不正確。",
       "invalid_code": "登入代碼不正確，請重新登入 Twitch。"
     },
+    "clip": {
+      "invalid_input": "請貼上 Twitch Clip 網址或 Clip ID。",
+      "not_found": "Twitch 找不到這部 Clip。",
+      "queue_full": "佇列已滿（最多 50 部）。",
+      "invalid_buffer": "切換緩衝是 0 到 30 秒。"
+    },
     "settings": {
       "save_failed": "設定儲存失敗。"
     },
