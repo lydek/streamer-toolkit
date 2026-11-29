@@ -103,7 +103,7 @@ pub(crate) struct AdminState {
     irc_connected: Arc<Mutex<(u64, bool)>>,
     /// Woken when something in the Twitch overview changed that has no signal of its own (a connection coming up or
     /// going down, a new Client ID), so `twitch.status` is published again.
-    status_changed: Arc<tokio::sync::Notify>,
+    status_changed: tokio::sync::watch::Sender<()>,
     /// 投票與預測: the latest poll, from EventSub and Helix answers.
     contests: Arc<crate::contests::Contests>,
     /// 聊天機器人: answers chat; the send box's messages count toward its rate.
@@ -163,7 +163,7 @@ impl AdminState {
             eventsub: Mutex::new(None),
             eventsub_connected: Arc::new(Mutex::new((0, false))),
             irc_connected: Arc::new(Mutex::new((0, false))),
-            status_changed: Arc::default(),
+            status_changed: tokio::sync::watch::Sender::new(()),
             contests,
             bot,
             songs,
@@ -183,6 +183,11 @@ impl AdminState {
         self.eventsub_connected.lock().unwrap().1
     }
 
+    /// Ticks whenever a Twitch connection comes up or goes down, or the Client ID changes.
+    pub(crate) fn status_changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.status_changed.subscribe()
+    }
+
     /// Connects chat (and its check-in and counter commands), alerts, redemptions (and their reward sounds) and the stream's
     /// start and end for `auth`, and checks once a minute whether the stream is live (both wait until signed in);
     /// stops the tasks of the previous auth.
@@ -196,7 +201,7 @@ impl AdminState {
                 let mut c = state.lock().unwrap();
                 *c = (c.0 + 1, false);
             }
-            self.status_changed.notify_one();
+            self.status_changed.send_replace(());
             // Nothing tells whether the stream is live any more: not "still live" from before.
             self.stream.receive(StreamChange::SignedOut);
             return;
@@ -232,12 +237,12 @@ impl AdminState {
                 *c = (c.0 + 1, false);
                 c.0
             };
-            changed.notify_one();
+            changed.send_replace(());
             Arc::new(move |up| {
                 let mut c = state.lock().unwrap();
                 if c.0 == generation && c.1 != up {
                     c.1 = up;
-                    changed.notify_one();
+                    changed.send_replace(());
                 }
             })
         };

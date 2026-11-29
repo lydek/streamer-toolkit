@@ -72,10 +72,13 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
     bus.retain(STATUS_EVENT, 1);
     tokio::spawn(async move {
         let mut chat = s.chat.write_changes();
+        let mut status = s.status_changes();
         let mut last: Option<Overview> = None;
         loop {
-            // Subscribed before reading, so a change while reading is not missed.
+            // Subscribed (or marked seen) before reading, so a change while reading is not missed.
             let mut auth = s.twitch.read().await.changes();
+            status.borrow_and_update();
+            chat.borrow_and_update();
             let now = overview(&s).await;
             if last.as_ref() != Some(&now) {
                 bus.publish(toolkit_core::bus::Event {
@@ -92,7 +95,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
             tokio::select! {
                 _ = auth.changed() => {}
                 _ = chat.changed() => {}
-                () = s.status_changed.notified() => {}
+                _ = status.changed() => {}
             }
             tokio::time::sleep(STATUS_SETTLE).await;
         }
@@ -156,7 +159,7 @@ pub(super) async fn set_client_id(
         s.secrets.clone(),
     );
     s.start_eventsub(twitch.clone());
-    s.status_changed.notify_one();
+    s.status_changed.send_replace(());
     StatusCode::NO_CONTENT.into_response()
 }
 

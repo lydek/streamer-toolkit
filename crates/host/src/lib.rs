@@ -236,12 +236,20 @@ fn watch_warnings(
         admin.clone(),
         modules.clone(),
     );
+    // Looked at again whenever one of its inputs changes: OBS, the overlay sockets, the module switches, the Twitch
+    // connection. The overlay itself times the muted-mic wait from `micMutedSince`, so no clock is needed here.
+    let mut sockets = connections.changes();
+    let mut switches = modules.changes();
+    let mut status = admin.status_changes();
+    let mut obs = obs;
     tokio::spawn(async move {
-        let mut tick = tokio::time::interval(std::time::Duration::from_millis(500));
         loop {
-            tick.tick().await;
+            // Marked seen before reading, so a change while reading wakes the next turn.
+            sockets.borrow_and_update();
+            switches.borrow_and_update();
+            status.borrow_and_update();
             let inputs = {
-                let state = obs.borrow();
+                let state = obs.borrow_and_update();
                 // A connected OBS always has a scene; without one, no input can be said to be gone.
                 (!state.scenes.is_empty()).then(|| state.inputs.clone())
             };
@@ -260,6 +268,12 @@ fn watch_warnings(
                 }
             };
             screen_tools.see(conditions, Timestamp::now());
+            tokio::select! {
+                changed = obs.changed() => if changed.is_err() { return },
+                _ = sockets.changed() => {}
+                _ = switches.changed() => {}
+                _ = status.changed() => {}
+            }
         }
     });
 }
