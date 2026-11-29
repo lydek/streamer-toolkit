@@ -113,6 +113,10 @@ describe('HomeView mixer tile', () => {
     await flushPromises()
     expect(button().disabled).toBe(true)
     expect(tile().textContent).toContain(t('mixer.micMissing', { input: 'Mic' }))
+    // The short state is the tile's value; the longer reason is read out for the button, not shown as a line.
+    expect(tile().querySelector('.num')!.textContent).toBe(t('mixer.tile.micMissingShort'))
+    expect(button().getAttribute('aria-describedby')).toBe('mic-reason')
+    expect(document.getElementById('mic-reason')!.classList.contains('sr-only')).toBe(true)
     expect(put).toHaveBeenCalledTimes(1)
   })
 })

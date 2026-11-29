@@ -200,3 +200,20 @@ test('tiles in one row share one height, so their edges line up', async ({ page 
   expect(rows.length).toBeGreaterThan(0)
   for (const heights of rows) expect(Math.max(...heights) - Math.min(...heights), JSON.stringify(heights)).toBeLessThanOrEqual(1)
 })
+
+test('the 音訊混音 tile is the button and its state, as the prototype: no extra line under the button', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const state = { scene: 'Game', scenes: [{ name: 'Game', items: [] }], inputs: [{ name: 'Mic', global: true, scenes: [], volumeDb: 0, muted: false, monitor: 'off' }], streaming: true, recording: false }
+  await openHome(page, ['mixer', 'sound'], { 'obs.state': state }, ['mixer', 'sound', 'scene'])
+  // After mockAdmin's routes, so this one answers: no mic picked yet.
+  await page.route('**/api/admin/mixer/mic', (r) => r.fulfill({ json: { input: null } }))
+  await page.reload()
+  const tile = page.locator('[data-drawer-tile="mixer"]').locator('xpath=..')
+  await expect(tile.locator('.num')).toHaveText(zh.mixer.tile.noMicShort)
+  const button = tile.getByRole('button', { name: zh.mixer.tile.mute })
+  await expect(button).toBeDisabled()
+  await expect(button).toHaveAccessibleDescription(zh.mixer.tile.noMic)
+  // The actions row holds the button alone: the reason no longer wraps onto a line of its own.
+  const extra = await tile.locator('.tile-actions').evaluate((row) => row.getBoundingClientRect().height - row.querySelector('button')!.getBoundingClientRect().height)
+  expect(extra).toBeLessThanOrEqual(13)
+})
