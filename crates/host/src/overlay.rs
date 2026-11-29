@@ -275,7 +275,7 @@ pub(crate) async fn ws(
 }
 
 /// Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`).
-#[derive(Debug, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub(crate) struct OverlayCounts {
     chat: usize,
     alerts: usize,
@@ -290,6 +290,58 @@ pub(crate) struct OverlayCounts {
     leaderboard: usize,
     polls: usize,
     other: usize,
+}
+
+const CONNECTIONS_EVENT: &str = "overlay.connections";
+
+/// An `overlay.connections` event exactly as `/ws/admin` sends it whenever an overlay socket opens or closes (the same
+/// body as `GET /api/admin/overlays`). Admin only: overlay sockets never get it.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OverlayConnectionsEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: OverlayConnectionsType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: toolkit_core::events::Source,
+    payload: OverlayCounts,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum OverlayConnectionsType {
+    #[serde(rename = "overlay.connections")]
+    OverlayConnections,
+}
+
+/// Publishes `overlay.connections` now and whenever the counts change; retained, so every admin snapshot has them.
+/// Needs a Tokio runtime.
+pub(crate) fn publish_connections(connections: Arc<OverlayConnections>, bus: Arc<EventBus>) {
+    bus.retain(CONNECTIONS_EVENT, 1);
+    tokio::spawn(async move {
+        // Subscribed before counting, so a socket opening meanwhile is not missed.
+        let mut changes = connections.changes();
+        let mut last: Option<OverlayCounts> = None;
+        loop {
+            let now = connections.counts();
+            if last.as_ref() != Some(&now) {
+                bus.publish(toolkit_core::bus::Event {
+                    id: uuid::Uuid::now_v7().to_string(),
+                    event_type: CONNECTIONS_EVENT,
+                    version: 1,
+                    occurred_at: toolkit_core::time::millis(toolkit_core::time::Timestamp::now()),
+                    source: toolkit_core::events::Source::System,
+                    payload: serde_json::to_value(&now).expect("overlay counts serialize"),
+                });
+                last = Some(now);
+            }
+            if changes.changed().await.is_err() {
+                return;
+            }
+        }
+    });
 }
 
 /// Admin route; the caller adds the token check.
@@ -440,6 +492,9 @@ struct SnapshotPayload {
     /// At most one: the Twitch overview. Admin only, so absent from overlay snapshots.
     #[serde(rename = "twitch.status", default)]
     twitch_status: Vec<crate::admin::TwitchStatusEvent>,
+    /// At most one: open overlay sockets per kind. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "overlay.connections", default)]
+    overlay_connections: Vec<OverlayConnectionsEvent>,
 }
 
 #[cfg(test)]
@@ -605,6 +660,17 @@ mod tests {
         bus.retain("leaderboard.update", 1);
         bus.retain("twitch.contest", 1);
         bus.retain("twitch.status", 1);
+        let connections = Arc::new(OverlayConnections::default());
+        let _chat = connections.open(Some(OverlayKind::Chat));
+        bus.retain(CONNECTIONS_EVENT, 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "oc".into(),
+            event_type: CONNECTIONS_EVENT,
+            version: 1,
+            occurred_at: "2026-11-29T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::to_value(connections.counts()).unwrap(),
+        });
         bus.publish(toolkit_core::bus::Event {
             id: "ts".into(),
             event_type: "twitch.status",

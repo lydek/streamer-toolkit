@@ -309,6 +309,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         move || chat_sessions.session_after_pending(),
     ));
     let overlays = Arc::new(overlay::OverlayConnections::default());
+    overlay::publish_connections(overlays.clone(), bus.clone());
     let on_air = overlays.clone();
     let presenter =
         toolkit_core::presentation::Presenter::start(config.presentation_gap, move |stage| {

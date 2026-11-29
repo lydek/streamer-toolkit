@@ -4713,6 +4713,23 @@ export interface components {
          * @enum {string}
          */
         Outcome: "played" | "sound_missing" | "off_air" | "declined" | "skipped" | "cleared" | "stopped";
+        /**
+         * @description An `overlay.connections` event exactly as `/ws/admin` sends it whenever an overlay socket opens or closes (the same
+         *     body as `GET /api/admin/overlays`). Admin only: overlay sockets never get it.
+         */
+        OverlayConnectionsEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["OverlayCounts"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["OverlayConnectionsType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        OverlayConnectionsType: "overlay.connections";
         /** @description Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`). */
         OverlayCounts: {
             alerts: number;
@@ -5446,6 +5463,8 @@ export interface components {
             "obs.state": components["schemas"]["ObsStateEvent"][];
             /** @description At most one: the latest status. */
             "obs.status": components["schemas"]["ObsStatusEvent"][];
+            /** @description At most one: open overlay sockets per kind. Admin only, so absent from overlay snapshots. */
+            "overlay.connections"?: components["schemas"]["OverlayConnectionsEvent"][];
             /** @description At most one: the latest presentation queue status. */
             "presentation.queue": components["schemas"]["PresentationQueueEvent"][];
             /** @description At most one: the built-in overlays' theme and text size. */

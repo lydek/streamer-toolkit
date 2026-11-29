@@ -33,7 +33,6 @@ beforeEach(() => {
   }
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   answers = {
-    '/api/admin/overlays': { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 },
     '/api/admin/sounds': { sounds: [{ id: 's1', label: '叮咚' }], slots: {}, volume: 100 },
     '/api/admin/checkin/settings': { card_slots: 7 },
     '/api/admin/music': {
@@ -64,8 +63,15 @@ const player = (state: string, playlist: string | null = 'p1') => ({
 
 afterEach(() => vi.unstubAllGlobals())
 
-async function opened(bgm: unknown = player('stopped')) {
-  const wrapper = mount(SimulateDialog, { props: { bgm: bgm ?? undefined } as never, global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+/** Open overlay sockets, as the app bar's live connection hands them over. */
+const COUNTS = { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, marathon: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, other: 0 }
+
+async function opened(bgm: unknown = player('stopped'), overlays: unknown = COUNTS) {
+  const wrapper = mount(SimulateDialog, {
+    props: { bgm: bgm ?? undefined, overlays: overlays ?? undefined } as never,
+    global: { plugins: [i18n, PrimeVue] },
+    attachTo: document.body,
+  })
   await (wrapper.vm as unknown as { open: () => Promise<void> }).open()
   await flushPromises()
   return wrapper
@@ -103,16 +109,16 @@ describe('SimulateDialog', () => {
     wrapper.unmount()
   })
 
-  it('shows each overlay connection in words, and 無法確認 when it cannot be read', async () => {
+  it('shows each overlay connection in words as it changes, and 無法確認 before the counts arrive', async () => {
     const wrapper = await opened()
     expect(row('chat').textContent).toContain(t('simulate.dialog.connected'))
     expect(row('alerts').textContent).toContain(t('simulate.dialog.notInObs'))
+    // A new count from the live connection shows at once, with no request of its own.
+    await wrapper.setProps({ overlays: { ...COUNTS, alerts: 1 } })
+    expect(row('alerts').textContent).toContain(t('simulate.dialog.connected'))
+    expect(calls.get).not.toHaveBeenCalledWith('/api/admin/overlays')
     wrapper.unmount()
-    answers['/api/admin/overlays'] = undefined
-    calls.get.mockImplementation((path: string) =>
-      path === '/api/admin/overlays' ? Promise.reject(new Error('offline')) : Promise.resolve(answers[path]),
-    )
-    const again = await opened()
+    const again = await opened(player('stopped'), null)
     expect(row('chat').textContent).toContain(t('simulate.dialog.unknown'))
     again.unmount()
   })

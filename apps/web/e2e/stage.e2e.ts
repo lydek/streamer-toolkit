@@ -1,7 +1,7 @@
 // The stream stage card on home: before, live or after, following Twitch (API and `/ws/admin` mocked).
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, type WebSocketRoute, expect, test } from '@playwright/test'
 import type { components } from '../src/api/schema'
-import { mockAdmin, zh } from './fixtures'
+import { mockAdmin, overlayConnections, twitchStatus, zh } from './fixtures'
 
 type Schemas = components['schemas']
 
@@ -24,13 +24,14 @@ async function open(
   page: Page,
   stream: Schemas['StreamStatusPayload'],
   streamSummary: Schemas['StreamSummary'] | null,
-  more: Parameters<typeof mockAdmin>[1] & { obs?: Schemas['ObsStatusPayload']; overlays?: () => Schemas['OverlayCounts'] } = {},
+  more: Parameters<typeof mockAdmin>[1] & { obs?: Schemas['ObsStatusPayload']; overlays?: Partial<Schemas['OverlayCounts']> } = {},
 ) {
   const { obs, overlays, ...admin } = more
   const state = await mockAdmin(page, { streamSummary, ...admin })
-  if (overlays) await page.route('**/api/admin/overlays', (r) => r.fulfill({ json: overlays() }))
   let push: (s: Schemas['StreamStatusPayload']) => void = () => {}
+  const sockets: WebSocketRoute[] = []
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    sockets.push(ws)
     const event = (seq: number, payload: Schemas['StreamStatusPayload']) => ({
       id: `s${seq}`,
       type: 'stream.status',
@@ -59,6 +60,8 @@ async function open(
           'screen.appearance': [],
           'leaderboard.update': [], 'twitch.contest': [],
           'chat.text_size': [],
+          'twitch.status': [twitchStatus(state.overview)],
+          'overlay.connections': overlays ? [overlayConnections(overlays, 1)] : [],
         },
       }),
     )
@@ -66,7 +69,13 @@ async function open(
     push = (s) => ws.send(JSON.stringify(event(++seq, s)))
   })
   await page.goto('/admin/')
-  return { state, push: (s: Schemas['StreamStatusPayload']) => push(s) }
+  return {
+    state,
+    push: (s: Schemas['StreamStatusPayload']) => push(s),
+    /** Sends new overlay counts to every socket, as the Host does when an overlay opens or closes. */
+    overlaysNow: (counts: Partial<Schemas['OverlayCounts']>) =>
+      sockets.forEach((ws) => ws.send(JSON.stringify(overlayConnections(counts, 90)))),
+  }
 }
 
 // The stage switch sits above the home grid; each stage's content is a block in the grid.
@@ -116,9 +125,9 @@ test('before the first stream there is nothing to sum up', async ({ page }) => {
 })
 
 test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a way to fix what is not ready', async ({ page }) => {
-  let overlays = { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 1 }
-  await open(page, { state: 'offline' }, null, {
-    overlays: () => overlays,
+  const overlays = { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 1 }
+  const { overlaysNow } = await open(page, { state: 'offline' }, null, {
+    overlays,
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
   })
@@ -127,8 +136,8 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
   const chat = check(page, zh.stage.checks.overlay.chat.bad)
   await expect(chat.getByRole('link')).toHaveAttribute('href', /\/obs-sources$/)
 
-  // The overlay is added to OBS: the next poll sees it.
-  overlays = { ...overlays, chat: 1 }
+  // The overlay is added to OBS: the Host pushes the new count.
+  overlaysNow({ ...overlays, chat: 1 })
   await expect(stage(page).getByText('4 / 4 好了')).toBeVisible()
   await expect(stage(page).locator('a.fix')).toHaveCount(0)
 })

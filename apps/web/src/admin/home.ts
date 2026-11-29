@@ -182,6 +182,8 @@ export interface LiveState {
   lastAlert?: Schemas['AlertEvent']
   /** The Twitch sign-in and connections, as `GET /api/admin/twitch` gives them. */
   twitch?: Schemas['Overview']
+  /** Open overlay sockets per kind, as `GET /api/admin/overlays` gives them. */
+  overlays?: Schemas['OverlayCounts']
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -201,6 +203,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       appearance: msg.payload['screen.appearance'].at(-1)?.payload,
       lastChat: msg.payload['chat.message'].at(-1),
       twitch: msg.payload['twitch.status']?.at(-1)?.payload,
+      overlays: msg.payload['overlay.connections']?.at(-1)?.payload,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -220,6 +223,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'chat.removed' && next.lastChat && removes(msg.payload, next.lastChat)) next.lastChat = undefined
   if (msg.type === 'alert') next.lastAlert = msg
   if (msg.type === 'twitch.status') next.twitch = msg.payload
+  if (msg.type === 'overlay.connections') next.overlays = msg.payload
   return next
 }
 

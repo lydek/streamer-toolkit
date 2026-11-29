@@ -14521,6 +14521,52 @@
           "stopped"
         ]
       },
+      "OverlayConnectionsEvent": {
+        "type": "object",
+        "description": "An `overlay.connections` event exactly as `/ws/admin` sends it whenever an overlay socket opens or closes (the same\nbody as `GET /api/admin/overlays`). Admin only: overlay sockets never get it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OverlayCounts"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/OverlayConnectionsType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "OverlayConnectionsType": {
+        "type": "string",
+        "enum": [
+          "overlay.connections"
+        ]
+      },
       "OverlayCounts": {
         "type": "object",
         "description": "Open overlay sockets per kind; `other` counts sockets without a known kind (the admin window uses `/ws/admin`).",
@@ -16734,6 +16780,13 @@
               "$ref": "#/components/schemas/ObsStatusEvent"
             },
             "description": "At most one: the latest status."
+          },
+          "overlay.connections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverlayConnectionsEvent"
+            },
+            "description": "At most one: open overlay sockets per kind. Admin only, so absent from overlay snapshots."
           },
           "presentation.queue": {
             "type": "array",
