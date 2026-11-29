@@ -31,10 +31,20 @@ impl ChatSender for Arc<FakeSender> {
     }
 }
 
+/// One counter; viewer `7` followed two days ago, `8` cannot be looked up, nobody else follows.
 struct Lookups;
 impl BotLookups for Lookups {
     fn counter_value(&self, name: String) -> BoxFuture<Option<i64>> {
         Box::pin(async move { (name == "死亡次數").then_some(3) })
+    }
+    fn followed_at(&self, user_id: String) -> BoxFuture<Result<Option<Timestamp>, String>> {
+        Box::pin(async move {
+            match user_id.as_str() {
+                "7" => Ok(Some(Timestamp::now() - SignedDuration::from_hours(49))),
+                "8" => Err("twitch.unreachable".into()),
+                _ => Ok(None),
+            }
+        })
     }
 }
 
@@ -499,4 +509,31 @@ async fn a_returning_viewer_is_tagged_once_per_stream_after_the_set_days() {
     settle().await;
     assert_eq!(posted(&b), ["小魚 歡迎回來！"]);
     assert_eq!(b.tags.lock().unwrap().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_reply_reads_the_arguments_and_the_follow_date() {
+    let b = bot(
+        "vars",
+        &[(
+            "hug",
+            Allowed::Everyone,
+            "{觀眾} 抱了 {對象}，追了 {追隨時間}",
+            0,
+            true,
+        )],
+    );
+    for (id, user) in [("1", "7"), ("2", "8"), ("3", "9")] {
+        let m = message(id, user, "  !HUG   @小明 很緊", vec![]);
+        b.service.receive_chat(&m, Source::Twitch);
+    }
+    settle().await;
+    assert_eq!(
+        posted(&b),
+        [
+            "小魚 抱了 小明，追了 2 天",
+            "小魚 抱了 小明，追了 查不到",
+            "小魚 抱了 小明，追了 未追隨",
+        ]
+    );
 }

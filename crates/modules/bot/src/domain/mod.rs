@@ -6,6 +6,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+use jiff::{Unit, tz::TimeZone};
+use toolkit_core::time::Timestamp;
+
 /// Twitch's limit for one chat message.
 pub(crate) const MESSAGE_MAX_CHARS: usize = 500;
 pub(crate) const COMMAND_MAX_CHARS: usize = 25;
@@ -40,6 +43,66 @@ pub(crate) struct Vars<'a> {
     pub(crate) counters: &'a dyn Fn(&str) -> Option<i64>,
     /// `{直播時長}`: how long the stream has run; `None` when not live.
     pub(crate) live_for: Option<Duration>,
+    /// The command a viewer typed; `None` for timers and greetings.
+    pub(crate) command: Option<CommandVars<'a>>,
+}
+
+/// What only a command reply knows.
+pub(crate) struct CommandVars<'a> {
+    /// `{參數}`: the text after the command; `{對象}` is its first word.
+    pub(crate) args: &'a str,
+    /// `{追隨時間}`, already worded (see `followage`).
+    pub(crate) followage: &'a str,
+}
+
+/// `{追隨時間}`: the two largest units of the calendar time from `since` to `now`, counted in UTC.
+pub(crate) fn followage(since: Timestamp, now: Timestamp) -> String {
+    let (since, now) = (
+        since.to_zoned_datetime(TimeZone::UTC),
+        now.to_zoned_datetime(TimeZone::UTC),
+    );
+    let (y, m, d) = since
+        .until((Unit::Year, &now))
+        .map_or((0, 0, 0), |s| (s.get_years(), s.get_months(), s.get_days()));
+    match (y, m, d) {
+        (1.., 0, _) => format!("{y} 年"),
+        (1.., ..) => format!("{y} 年 {m} 個月"),
+        (_, 1.., ..=0) => format!("{m} 個月"),
+        (_, 1.., _) => format!("{m} 個月 {d} 天"),
+        (_, _, 1..) => format!("{d} 天"),
+        _ => "不到 1 天".to_owned(),
+    }
+}
+
+/// `{隨機:最小-最大}`: both non-negative whole numbers, both ends included.
+fn random(range: &str) -> Option<u64> {
+    let number = |s: &str| {
+        s.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| s.parse::<u64>().ok())
+            .flatten()
+    };
+    let (min, max) = range.split_once('-')?;
+    let (min, max) = (number(min)?, number(max)?);
+    (min <= max).then(|| fastrand::u64(min..=max))
+}
+
+/// `{抽:甲|乙}`: one of the options that are not empty. A variable inside it leaves the whole thing as typed.
+fn pick(options: &str) -> Option<String> {
+    if options.contains('{') {
+        return None;
+    }
+    let options: Vec<&str> = options
+        .split('|')
+        .map(str::trim)
+        .filter(|o| !o.is_empty())
+        .collect();
+    (!options.is_empty()).then(|| options[fastrand::usize(..options.len())].to_owned())
+}
+
+/// What other chat bots take as the start of a command.
+fn starts_command(c: char) -> bool {
+    matches!(c, '!' | '/' | '.')
 }
 
 /// `H:MM`.
@@ -49,10 +112,12 @@ fn hours_minutes(d: Duration) -> String {
 }
 
 /// The message with its variables replaced, trimmed and cut to Twitch's limit; `None` when nothing is left to send.
-/// Only fixed replacements: a variable it does not know stays as typed.
+/// Only fixed replacements, in one pass (a value is never read for variables): one it does not know stays as typed.
+/// A viewer's words (`{參數}`, `{對象}`) cannot make the streamer's account post a command.
 pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
+    let mut viewer_words = false;
     while let Some(open) = rest.find('{') {
         out.push_str(&rest[..open]);
         let after = &rest[open + 1..];
@@ -62,17 +127,37 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
             break;
         };
         let key = &after[..close];
+        let command = vars.command.as_ref();
+        viewer_words |= command.is_some() && matches!(key, "參數" | "對象");
         let value = match key {
             "觀眾" => vars.viewer.map(str::to_owned),
+            "參數" => command.map(|c| c.args.to_owned()),
+            "對象" => command.and_then(|c| {
+                let first = c.args.split_whitespace().next().unwrap_or("");
+                let name = first.trim_start_matches('@');
+                if name.is_empty() {
+                    vars.viewer.map(str::to_owned)
+                } else {
+                    Some(name.to_owned())
+                }
+            }),
+            "追隨時間" => command.map(|c| c.followage.to_owned()),
             "數量" => vars.amount.map(|n| n.to_string()),
             "直播時長" => Some(
                 vars.live_for
                     .map_or_else(|| "未開播".to_owned(), hours_minutes),
             ),
-            _ => key
-                .strip_prefix("計數:")
-                .and_then(|name| (vars.counters)(name))
-                .map(|n| n.to_string()),
+            _ => {
+                if let Some(range) = key.strip_prefix("隨機:") {
+                    random(range).map(|n| n.to_string())
+                } else if let Some(options) = key.strip_prefix("抽:") {
+                    pick(options)
+                } else {
+                    key.strip_prefix("計數:")
+                        .and_then(|name| (vars.counters)(name))
+                        .map(|n| n.to_string())
+                }
+            }
         };
         match value {
             Some(v) => out.push_str(&v),
@@ -81,7 +166,10 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
         rest = &after[close + 1..];
     }
     out.push_str(rest);
-    let text = out.trim();
+    let mut text = out.trim();
+    if viewer_words && !template.trim_start().starts_with(starts_command) {
+        text = text.trim_start_matches(|c: char| starts_command(c) || c.is_whitespace());
+    }
     (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect())
 }
 
@@ -182,6 +270,93 @@ mod tests {
             amount: Some(100),
             counters,
             live_for: Some(Duration::from_secs(3 * 3600 + 5 * 60 + 59)),
+            command: None,
+        }
+    }
+
+    fn typed<'a>(counters: &'a dyn Fn(&str) -> Option<i64>, args: &'a str) -> Vars<'a> {
+        Vars {
+            command: Some(CommandVars {
+                args,
+                followage: "12 天",
+            }),
+            ..vars(counters)
+        }
+    }
+
+    #[test]
+    fn command_replies_read_what_the_viewer_typed() {
+        let none = |_: &str| None;
+        let say = |template: &str, args: &str| render(template, &typed(&none, args));
+        assert_eq!(
+            say("{觀眾} 抱了 {對象}（{參數}）", "@小明 一下").as_deref(),
+            Some("小魚 抱了 小明（@小明 一下）")
+        );
+        assert_eq!(say("{對象}", "").as_deref(), Some("小魚"));
+        assert_eq!(say("{對象}", "@ 你").as_deref(), Some("小魚"));
+        assert_eq!(say("[{參數}]", "").as_deref(), Some("[]"));
+        assert_eq!(say("追了 {追隨時間}", "").as_deref(), Some("追了 12 天"));
+        // A viewer's words are posted, never read as variables.
+        assert_eq!(say("{參數}", "{觀眾}").as_deref(), Some("{觀眾}"));
+        // Timers and greetings have none of the three.
+        assert_eq!(
+            render("{參數}{對象}{追隨時間}", &vars(&none)).as_deref(),
+            Some("{參數}{對象}{追隨時間}")
+        );
+    }
+
+    #[test]
+    fn a_viewers_words_never_start_a_command() {
+        let none = |_: &str| None;
+        let say = |template: &str, args: &str| render(template, &typed(&none, args));
+        assert_eq!(say("{參數}", "!so someone").as_deref(), Some("so someone"));
+        assert_eq!(say("  {參數}", "! ! /ban x").as_deref(), Some("ban x"));
+        assert_eq!(
+            say("{對象} 你好", ".timeout").as_deref(),
+            Some("timeout 你好")
+        );
+        assert_eq!(say("{參數}", "! / ."), None);
+        // The streamer's own leading command stays.
+        assert_eq!(say(" !so {對象}", "小明").as_deref(), Some("!so 小明"));
+        assert_eq!(say("{抽:/me}", "").as_deref(), Some("/me"));
+    }
+
+    #[test]
+    fn random_and_pick_choose_within_what_was_written() {
+        let none = |_: &str| None;
+        let say = |template: &str| render(template, &vars(&none)).unwrap();
+        for _ in 0..50 {
+            assert!(["1", "2", "3"].contains(&say("{隨機:1-3}").as_str()));
+            assert!(["a", "b"].contains(&say("{抽: a || b }").as_str()));
+        }
+        assert_eq!(say("{隨機:5-5}"), "5");
+        for typed in [
+            "{隨機:9-1}",
+            "{隨機:-5-5}",
+            "{隨機:+1-5}",
+            "{隨機:1}",
+            "{隨機:a-b}",
+            "{抽:}",
+            "{抽: | }",
+            "{抽:{觀眾}|x}",
+        ] {
+            assert_eq!(say(typed), typed);
+        }
+    }
+
+    #[test]
+    fn followage_names_the_two_largest_units() {
+        let at = |s: &str| s.parse::<Timestamp>().unwrap();
+        let now = at("2026-03-15T12:00:00Z");
+        for (since, text) in [
+            ("2026-03-15T01:00:00Z", "不到 1 天"),
+            ("2026-03-03T12:00:00Z", "12 天"),
+            ("2026-01-10T12:00:00Z", "2 個月 5 天"),
+            ("2026-01-15T12:00:00Z", "2 個月"),
+            ("2024-12-01T12:00:00Z", "1 年 3 個月"),
+            ("2025-03-10T12:00:00Z", "1 年"),
+        ] {
+            assert_eq!(followage(at(since), now), text, "{since}");
         }
     }
 
@@ -207,6 +382,7 @@ mod tests {
         );
         let none = |_: &str| None;
         let offline = Vars {
+            command: None,
             viewer: None,
             amount: None,
             counters: &none,

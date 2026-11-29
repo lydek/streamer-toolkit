@@ -139,6 +139,18 @@ async fn reward_request(
 
 async fn fake_helix(fake: Fake) -> String {
     let app = Router::new()
+        // Viewer `7` follows; nobody else does (the broadcaster, `42`, never can).
+        .route(
+            "/channels/followers",
+            get(|Query(q): Query<HashMap<String, String>>| async move {
+                assert_eq!(q["broadcaster_id"], "42");
+                let data = match q["user_id"].as_str() {
+                    "7" => serde_json::json!([{ "user_id": "7", "followed_at": "2025-01-02T03:04:05Z" }]),
+                    _ => serde_json::json!([]),
+                };
+                Json(serde_json::json!({ "total": 1, "data": data }))
+            }),
+        )
         .route(
             "/channels",
             get(|| async {
@@ -1065,4 +1077,26 @@ async fn a_prediction_is_started_locked_and_resolved_or_canceled() {
         assert_eq!(json(res).await["code"], "twitch.scope_required");
     }
     assert!(fake.predictions.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_bot_reads_a_viewers_follow_date() {
+    let helix = fake_helix(Fake::default()).await;
+    let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
+    let auth = integrations::twitch::auth::TwitchAuth::new(
+        "cid".into(),
+        "http://127.0.0.1:1",
+        http.clone(),
+        Arc::new(SignedIn(&["moderator:read:followers"])),
+    );
+    let follow = |user: &'static str| {
+        crate::bot_ports::followed_at(auth.clone(), &helix, http.clone(), user)
+    };
+    assert_eq!(
+        follow("7").await,
+        Ok(Some("2025-01-02T03:04:05Z".parse().unwrap()))
+    );
+    assert_eq!(follow("42").await, Ok(None));
+    // Only digits reach the query.
+    assert!(follow("7&broadcaster_id=1").await.is_err());
 }

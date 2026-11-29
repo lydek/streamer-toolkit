@@ -201,6 +201,7 @@ impl FakeTwitch {
                 "/helix/channels",
                 get(channel::get_channel).patch(channel::patch_channel),
             )
+            .route("/helix/channels/followers", get(channel::followers))
             .route("/helix/search/categories", get(channel::search_categories))
             .route(
                 "/helix/channel_points/custom_rewards",

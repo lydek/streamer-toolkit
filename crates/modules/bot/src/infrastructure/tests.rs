@@ -19,6 +19,12 @@ impl BotLookups for NoLookups {
     fn counter_value(&self, _: String) -> BoxFuture<Option<i64>> {
         Box::pin(async { None })
     }
+    fn followed_at(
+        &self,
+        _: String,
+    ) -> BoxFuture<Result<Option<toolkit_core::time::Timestamp>, String>> {
+        Box::pin(async { Ok(None) })
+    }
 }
 
 fn req(method: Method, uri: &str, body: Option<serde_json::Value>) -> Request<Body> {

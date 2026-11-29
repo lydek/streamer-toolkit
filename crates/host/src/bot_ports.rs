@@ -1,5 +1,5 @@
-//! The chat bot's ports (docs/modules/chat-bot.md): posting as the streamer through Helix, and counter values for
-//! its `{計數:名稱}` variable.
+//! The chat bot's ports (docs/modules/chat-bot.md): posting as the streamer through Helix, counter values for its
+//! `{計數:名稱}` variable, and follow dates for `{追隨時間}`.
 
 use std::sync::Arc;
 
@@ -41,11 +41,7 @@ impl ChatSender for HelixChatSender {
         let (twitch, base, http) = (self.twitch.clone(), self.helix.clone(), self.http.clone());
         Box::pin(async move {
             let twitch = twitch.read().await.clone();
-            let id = twitch
-                .token()
-                .map(|t| t.user_id)
-                .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-                .ok_or_else(|| "twitch.sign_in_required".to_owned())?;
+            let id = broadcaster(&twitch)?;
             let helix = Helix::new(&base, twitch, http);
             match post_chat(&helix, &id, &text).await {
                 Ok(Posted::Sent(message_id)) => Ok(message_id),
@@ -54,6 +50,44 @@ impl ChatSender for HelixChatSender {
             }
         })
     }
+}
+
+/// The signed-in broadcaster's user ID.
+fn broadcaster(twitch: &TwitchAuth) -> Result<String, String> {
+    twitch
+        .token()
+        .map(|t| t.user_id)
+        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+        .ok_or_else(|| "twitch.sign_in_required".to_owned())
+}
+
+/// Helix Get Channel Followers for one viewer (`moderator:read:followers`, a base scope).
+pub(crate) async fn followed_at(
+    twitch: TwitchAuth,
+    base: &str,
+    http: HttpsClient,
+    user_id: &str,
+) -> Result<Option<Timestamp>, String> {
+    if user_id.is_empty() || !user_id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("twitch.invalid_user".into());
+    }
+    let id = broadcaster(&twitch)?;
+    let body = Helix::new(base, twitch, http)
+        .get_json(&format!(
+            "/channels/followers?broadcaster_id={id}&user_id={user_id}"
+        ))
+        .await
+        .map_err(|e| e.to_string())?;
+    let followers = body["data"].as_array().ok_or("twitch.invalid_response")?;
+    followers
+        .first()
+        .map(|f| {
+            f["followed_at"]
+                .as_str()
+                .and_then(|at| at.parse().ok())
+                .ok_or_else(|| "twitch.invalid_response".to_owned())
+        })
+        .transpose()
 }
 
 pub(crate) const RETURNING: &str = "bot.returning";
@@ -104,11 +138,24 @@ pub(crate) fn announce_returning(bus: Arc<EventBus>) -> bot::application::OnRetu
     })
 }
 
-pub(crate) struct CounterLookups(pub(crate) Arc<counter::Counters>);
+pub(crate) struct HostLookups {
+    pub(crate) counters: Arc<counter::Counters>,
+    pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
+    pub(crate) helix: String,
+    pub(crate) http: HttpsClient,
+}
 
-impl BotLookups for CounterLookups {
+impl BotLookups for HostLookups {
+    fn followed_at(&self, user_id: String) -> BoxFuture<Result<Option<Timestamp>, String>> {
+        let (twitch, base, http) = (self.twitch.clone(), self.helix.clone(), self.http.clone());
+        Box::pin(async move {
+            let twitch = twitch.read().await.clone();
+            followed_at(twitch, &base, http, &user_id).await
+        })
+    }
+
     fn counter_value(&self, name: String) -> BoxFuture<Option<i64>> {
-        let counters = self.0.clone();
+        let counters = self.counters.clone();
         Box::pin(async move {
             let list = counters.list().await.ok()?;
             list.into_iter().find(|c| c.name == name).map(|c| c.value)

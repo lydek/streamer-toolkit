@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 7acffa36f86d0ad5c975a36bc41717d6619c5efd9ac448e0c8d7f90d5b42c0bf -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 2b0a99850778c132710f90516fc84c9aaefeb662bf68db9d8d94016a75b17bc3 -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -23,6 +23,13 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - `{數量}`: the bits, or the raid's viewers; other events have no such variable.
 - `{計數:名稱}`: the current value of the counter named 名稱 (read through the counter module's public interface); without such a counter it stays as typed.
 - `{直播時長}`: how long this stream has run (`H:MM`); 未開播 (not live) when there is no stream.
+- `{隨機:最小-最大}`: a random whole number in the range, both ends included. Only non-negative integers with the minimum not above the maximum; otherwise it stays as typed.
+- `{抽:甲|乙|丙}`: one of the options separated by `|`, at random; options are trimmed and empty ones ignored, and with none left it stays as typed. No variables inside it.
+- Only in command replies (other messages keep them as typed):
+  - `{參數}`: the text after the command name; empty when there is none.
+  - `{對象}`: the first word of the arguments without a leading `@`; the viewer themself when there is no such word.
+  - `{追隨時間}`: how long the viewer who typed the command has followed (Helix Get Channel Followers, base scope `moderator:read:followers`), in the two largest units (「1 年 3 個月」, 「2 個月 5 天」, 「12 天」, 「不到 1 天」, by the UTC calendar); 未追隨 (not following, the streamer included) without a follow, 查不到 (unknown) when it cannot be asked. Asked when the message's turn comes, once per message.
+- Replacement is a single pass: a viewer's words are never read as variables. When `{參數}` or `{對象}` is used and the template (without leading blanks) does not itself start with `!`, `/` or `.`, every such character and blank at the start of the result is removed (a viewer cannot make the streamer's account type a command); if nothing is left, nothing is sent.
 - Phase 4's song requests add `{歌單網址}`.
 
 ## Commands
@@ -31,7 +38,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Who may use it follows the four shared levels (everyone, subscriber, VIP, moderator), each also letting in the levels above it; the streamer may always use it.
 - Cooldown: per command, from its last reply; a command typed during it gets no reply and no notice. The cooldown is the same for everyone, the streamer included.
 - A disabled command does not reply, but keeps its name, so no other feature can take it.
-- Text after the command (arguments) does not change the reply.
+- Text after the command (arguments) does not affect the triggering; only `{參數}` and `{對象}` use it.
 - Replies are posted as the streamer, so a reply containing a command name shows in chat, but by the posting rules it never triggers a command again.
 
 ## Timed messages
@@ -60,6 +67,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 
 ## Acceptance
 - Commands, variables, who may use them and cooldowns work as set; a disabled command does not reply; a command name never clashes with another feature's.
+- A viewer's words are never read as variables, and cannot make the streamer's account post a message starting with `!`, `/` or `.`.
 - Messages the bot sends never trigger a command, count toward a timed message's chat lines or trigger a greeting (even with a trigger word in them), also when the chat message arrives before Twitch's answer; commands the streamer types get replies as usual.
 - Simulated events and rehearsals send nothing; nothing is sent with the module off, signed out, or without the scope.
 - At most 20 messages go out in any 30 seconds (messages sent by hand included); messages dropped because the queue was full or they waited too long go to the log.

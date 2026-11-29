@@ -22,8 +22,8 @@ use toolkit_core::{
 };
 
 use crate::domain::{
-    self, Cooldowns, MESSAGE_MAX_CHARS, QUEUE_EXPIRY, QUEUE_MAX, RateWindow, SentMessages, Vars,
-    next_due,
+    self, CommandVars, Cooldowns, MESSAGE_MAX_CHARS, QUEUE_EXPIRY, QUEUE_MAX, RateWindow,
+    SentMessages, Vars, next_due,
 };
 use toolkit_core::time::{SignedDuration, Timestamp};
 
@@ -53,6 +53,8 @@ pub trait ChatSender: Send + Sync + 'static {
 pub trait BotLookups: Send + Sync + 'static {
     /// The value of the counter named `name`, if there is one.
     fn counter_value(&self, name: String) -> BoxFuture<Option<i64>>;
+    /// When the viewer followed the channel; `None` when they do not, or why it could not be asked.
+    fn followed_at(&self, user_id: String) -> BoxFuture<Result<Option<Timestamp>, String>>;
 }
 
 /// A message waiting to be posted; its variables are filled in when its turn comes.
@@ -60,9 +62,17 @@ struct Outgoing {
     template: String,
     viewer: Option<String>,
     amount: Option<u64>,
+    /// Set for a command reply.
+    command: Option<Typed>,
     queued: Instant,
     /// Another module's text, already filled in: posted as it is, so a viewer's words are never read as variables.
     raw: bool,
+}
+
+/// Who typed a command, and what came after its name.
+struct Typed {
+    user_id: String,
+    args: String,
 }
 
 #[derive(Default)]
@@ -256,6 +266,7 @@ impl BotService {
             template,
             viewer,
             amount,
+            command: None,
             queued: Instant::now(),
             raw: false,
         });
@@ -268,6 +279,7 @@ impl BotService {
             template: text,
             viewer: None,
             amount: None,
+            command: None,
             queued: Instant::now(),
             raw: true,
         });
@@ -356,7 +368,18 @@ impl BotService {
             Instant::now().into_std(),
         );
         if ready {
-            self.enqueue(command.reply, Some(m.user_name.clone()), None);
+            let args = m.text.trim_start().split_once(char::is_whitespace);
+            self.push(Outgoing {
+                template: command.reply,
+                viewer: Some(m.user_name.clone()),
+                amount: None,
+                command: Some(Typed {
+                    user_id: m.user_id.clone(),
+                    args: args.map_or("", |(_, rest)| rest.trim()).to_owned(),
+                }),
+                queued: Instant::now(),
+                raw: false,
+            });
         }
     }
 }
@@ -508,12 +531,25 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
         let text = m.template.trim();
         return (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect());
     }
-    // Counter values are read first: rendering itself is not async.
+    // Counter values and the follow date are read first: rendering itself is not async.
     let mut values = Vec::new();
     for name in counter_names(&m.template) {
         if let Some(v) = lookups.counter_value(name.clone()).await {
             values.push((name, v));
         }
+    }
+    let mut followage = String::new();
+    if let Some(typed) = &m.command
+        && m.template.contains("{追隨時間}")
+    {
+        followage = match lookups.followed_at(typed.user_id.clone()).await {
+            Ok(Some(since)) => domain::followage(since, Timestamp::now()),
+            Ok(None) => "未追隨".to_owned(),
+            Err(e) => {
+                tracing::warn!(code = "bot.followage_failed", error = %e, "follow date not read");
+                "查不到".to_owned()
+            }
+        };
     }
     let live_for = state
         .lock()
@@ -528,6 +564,10 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
             amount: m.amount,
             counters: &counters,
             live_for,
+            command: m.command.as_ref().map(|typed| CommandVars {
+                args: &typed.args,
+                followage: &followage,
+            }),
         },
     )
 }
