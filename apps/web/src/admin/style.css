@@ -17,6 +17,60 @@
   scrollbar-color: var(--p-surface-600) transparent;
 }
 
+/* Tabs and menus (FullPage page tabs, AppBar sub-tabs, the scene editor's tabs, the settings menu): the selected
+   item is bold. Its label is wrapped in `.tab-label` with the text in `data-label`, and a hidden bold copy keeps the
+   label as wide as when bold, so the row never moves when the selection changes. */
+.tab-label {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.tab-label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+:is(.page-tabs, .sub-tabs, .editor-tabs, .settings-menu) [aria-current] {
+  font-weight: 600;
+}
+
+/* Underlined tab rows (FullPage page tabs, the scene editor's tabs): a clear 3px line under the selected tab, and
+   the same width (transparent) under the rest, so the row height never changes. */
+.tab-row {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--p-surface-800);
+}
+
+.tab-row > * {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tab-row > :is(a, button):hover {
+  color: var(--p-text-color);
+}
+
+.tab-row > [aria-current] {
+  border-bottom-color: var(--p-primary-color);
+  color: var(--p-primary-color);
+  font-weight: 600;
+}
+
 body {
   margin: 0;
   /* Long viewer names and titles wrap instead of widening the page. */

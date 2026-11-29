@@ -154,7 +154,7 @@
         </span>
         <RouterLink v-else v-slot="{ href, navigate }" :to="item.to" custom>
           <a :href="href" :aria-current="item.current" @click="navOpened.path = item.to!; navigate($event)"
-            ><i v-if="item.icon" :class="item.icon" aria-hidden="true"></i>{{ item.label }}<PendingCount :n="item.pending"
+            ><i v-if="item.icon" :class="item.icon" aria-hidden="true"></i><span class="tab-label" :data-label="item.label">{{ item.label }}</span><PendingCount :n="item.pending"
           /></a>
         </RouterLink>
       </template>
