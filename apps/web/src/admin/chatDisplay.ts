@@ -4,7 +4,7 @@ import type { LoggedChat } from './chatLog'
 
 export type ChatDisplay = Schemas['ChatDisplay']
 
-export const DEFAULT_DISPLAY: ChatDisplay = { style: 'standard', avatars: true, badges: true, time: true, textSize: 100 }
+export const DEFAULT_DISPLAY: ChatDisplay = { style: 'standard', avatars: true, badges: true, time: true, events: true, textSize: 100 }
 export const TEXT_SIZES = [80, 90, 100, 110, 120, 130, 140, 150]
 
 /** How the admin UI shows chat; shared by the chat log page and the docked panel, loaded once. */

@@ -173,6 +173,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
+import { acceptAlert } from './alertFeed'
 import { drawerId, useDrawer } from './drawer'
 import { clockText, errorToast, isDown, obsLight, servicesDown, twitchLight, twitchOverview, useLiveEvents } from './home'
 import PendingCount from './PendingCount.vue'
@@ -198,7 +199,11 @@ const toast = useToast()
 const overview = twitchOverview
 const overviewFailed = ref(false)
 // The tabs' waiting counts follow the same live messages (`pending` is set up once the hidden pages are known).
-const live = useLiveEvents(2000, (msg) => pending.onMessage(msg))
+// The app bar stays mounted, so it also keeps the alert list the chat panel shows (alertFeed.ts).
+const live = useLiveEvents(2000, (msg) => {
+  pending.onMessage(msg)
+  acceptAlert(msg)
+})
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
 const now = ref(Date.now())

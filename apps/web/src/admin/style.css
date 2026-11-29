@@ -17,6 +17,15 @@
   scrollbar-color: var(--p-surface-600) transparent;
 }
 
+/* A small grey pill beside a line (模擬 on simulated chat and alerts). */
+.tag-pill {
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  color: var(--p-text-muted-color);
+  font-size: 0.75em;
+}
+
 /* Tabs and menus (FullPage page tabs, AppBar sub-tabs, the scene editor's tabs, the settings menu): the selected
    item is bold. Its label is wrapped in `.tab-label` with the text in `data-label`, and a hidden bold copy keeps the
    label as wide as when bold, so the row never moves when the selection changes. */

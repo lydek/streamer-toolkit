@@ -327,27 +327,32 @@ async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
         .await
         .unwrap();
     assert_eq!(json(res).await, serde_json::Value::Null, "never changed");
-    let good = r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":120}"#;
-    let res = app
-        .clone()
-        .oneshot(call(
-            Method::PUT,
-            "/api/admin/chat-display",
-            Some(good),
-            true,
-        ))
-        .await
-        .unwrap();
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
-    let res = app
-        .clone()
-        .oneshot(call(Method::GET, "/api/admin/chat-display", None, true))
-        .await
-        .unwrap();
-    assert_eq!(
-        json(res).await,
-        serde_json::from_str::<serde_json::Value>(good).unwrap()
-    );
+    // A body from before `events` existed reads back with alerts shown; `events: false` (chat only) is kept.
+    let old = r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":120}"#;
+    let with_events = r#"{"style":"compact","avatars":false,"badges":true,"time":true,"events":true,"textSize":120}"#;
+    let chat_only = r#"{"style":"compact","avatars":false,"badges":true,"time":true,"events":false,"textSize":120}"#;
+    for (sent, read) in [(old, with_events), (chat_only, chat_only)] {
+        let res = app
+            .clone()
+            .oneshot(call(
+                Method::PUT,
+                "/api/admin/chat-display",
+                Some(sent),
+                true,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+        let res = app
+            .clone()
+            .oneshot(call(Method::GET, "/api/admin/chat-display", None, true))
+            .await
+            .unwrap();
+        assert_eq!(
+            json(res).await,
+            serde_json::from_str::<serde_json::Value>(read).unwrap()
+        );
+    }
     for bad in [
         r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":125}"#,
         r#"{"style":"huge","avatars":false,"badges":true,"time":true,"textSize":100}"#,

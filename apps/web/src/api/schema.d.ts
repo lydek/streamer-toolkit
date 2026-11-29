@@ -3423,6 +3423,11 @@ export interface components {
         ChatDisplay: {
             avatars: boolean;
             badges: boolean;
+            /**
+             * @description Alerts (follows, subs, cheers, raids…) shown among the chat lines; off shows chat only. A settings file from
+             *     before this field reads as on.
+             */
+            events?: boolean;
             style: components["schemas"]["ChatStyle"];
             /**
              * Format: int32
