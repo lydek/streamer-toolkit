@@ -23,7 +23,7 @@
               <th scope="row"><code>!{{ c.name }}</code></th>
               <td class="reply">{{ c.reply }}</td>
               <td>{{ t(`commands.allowed.${c.allowed}`) }}</td>
-              <td>{{ cooldown(c.cooldown_seconds) }}</td>
+              <td>{{ cooldowns(c) }}</td>
               <td class="num">
                 <ToggleSwitch
                   :model-value="c.enabled"
@@ -60,7 +60,10 @@
             <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" />
           </FormRow>
           <FormRow :label="t('bot.commands.cooldown')" input-id="cmd-cooldown">
-            <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="cooldowns" option-label="label" option-value="value" />
+            <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="sharedOptions" option-label="label" option-value="value" />
+          </FormRow>
+          <FormRow :label="t('bot.commands.viewerCooldown')" input-id="cmd-viewer-cooldown">
+            <Select v-model="form.viewer_cooldown_seconds" input-id="cmd-viewer-cooldown" :options="viewerOptions" option-label="label" option-value="value" />
           </FormRow>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -104,6 +107,7 @@ const NAME_MAX = 25
 const REPLY_MAX = 500
 const MAX_COMMANDS = 100
 const COOLDOWNS = [0, 10, 30, 60, 300]
+const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
 const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']
 
 const { t } = useI18n()
@@ -116,16 +120,24 @@ const failed = ref('')
 const dialog = ref<HTMLDialogElement>()
 const editing = ref<Command>()
 const deleting = ref(false)
-const form = reactive<Body>({ name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, enabled: true })
+const blank: Body = { name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
+const form = reactive<Body>({ ...blank })
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
-const cooldown = (s: number) => (!s ? t('bot.commands.noCooldown') : s % 60 ? t('bot.seconds', { n: s }) : t('bot.minutes', { n: s / 60 }))
+const cooldown = (s: number) =>
+  !s ? t('bot.commands.noCooldown') : s % 60 ? t('bot.seconds', { n: s }) : s % 3600 ? t('bot.minutes', { n: s / 60 }) : t('bot.hours', { n: s / 3600 })
+const cooldowns = (c: Command) =>
+  c.viewer_cooldown_seconds
+    ? `${cooldown(c.cooldown_seconds)} · ${t('bot.commands.perViewer', { time: cooldown(c.viewer_cooldown_seconds) })}`
+    : cooldown(c.cooldown_seconds)
 // A command's own cooldown stays a choice even when it is not one of the usual ones.
-const cooldowns = computed(() =>
-  [...new Set([...COOLDOWNS, form.cooldown_seconds])].sort((a, b) => a - b).map((value) => ({ value, label: cooldown(value) })),
-)
+const options = (usual: number[], own: number) =>
+  [...new Set([...usual, own])].sort((a, b) => a - b).map((value) => ({ value, label: cooldown(value) }))
+const sharedOptions = computed(() => options(COOLDOWNS, form.cooldown_seconds))
+const viewerOptions = computed(() => options(VIEWER_COOLDOWNS, form.viewer_cooldown_seconds))
 const allowedOptions = computed(() => ALLOWED.map((value) => ({ value, label: t(`commands.allowed.${value}`) })))
-const body = (c: Command): Body => ({ name: c.name, reply: c.reply, allowed: c.allowed, cooldown_seconds: c.cooldown_seconds, enabled: c.enabled })
+const body = ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled }: Command): Body =>
+  ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled })
 
 async function load() {
   commands.value = await api(client.GET('/api/admin/bot/commands'))
@@ -133,7 +145,7 @@ async function load() {
 
 function edit(c?: Command) {
   editing.value = c
-  Object.assign(form, c ? body(c) : { name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, enabled: true })
+  Object.assign(form, c ? body(c) : blank)
   deleting.value = false
   failed.value = ''
   dialog.value!.showModal()

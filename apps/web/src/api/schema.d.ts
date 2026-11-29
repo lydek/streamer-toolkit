@@ -3133,7 +3133,7 @@ export interface components {
             allowed: components["schemas"]["Allowed"];
             /**
              * Format: int32
-             * @description 0–3600; 0 is no cooldown.
+             * @description Shared by everyone. 0–3600; 0 is no cooldown.
              */
             cooldown_seconds: number;
             enabled: boolean;
@@ -3141,13 +3141,18 @@ export interface components {
             name: string;
             /** @description Up to 500 characters; may use `{觀眾}`, `{計數:名稱}` and `{直播時長}`. */
             reply: string;
+            /**
+             * Format: int32
+             * @description Each viewer's own. 0–3600; 0 is no cooldown.
+             */
+            viewer_cooldown_seconds: number;
         };
         /** @description A bot command as the admin page shows it. `reply` is the broadcaster's text, shown as text. */
         BotCommandView: {
             allowed: components["schemas"]["Allowed"];
             /**
              * Format: int32
-             * @description 0: no cooldown.
+             * @description Shared by everyone; 0: no cooldown.
              */
             cooldown_seconds: number;
             enabled: boolean;
@@ -3155,6 +3160,11 @@ export interface components {
             /** @description Without its `!`. */
             name: string;
             reply: string;
+            /**
+             * Format: int32
+             * @description Each viewer's own; 0: no cooldown.
+             */
+            viewer_cooldown_seconds: number;
         };
         /** @description 自動感謝與歡迎: one message per kind, each switched on its own. */
         BotGreetings: {
@@ -6470,7 +6480,7 @@ export interface operations {
                     "application/json": components["schemas"]["BotCommandView"];
                 };
             };
-            /** @description `bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, a cooldown over 3600 s, or more than 100 commands */
+            /** @description `bot.invalid`: a name that is not one word, an empty reply or one over 500 characters, either cooldown over 3600 s, or more than 100 commands */
             400: {
                 headers: {
                     [name: string]: unknown;

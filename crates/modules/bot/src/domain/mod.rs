@@ -9,6 +9,8 @@ use std::{
 use jiff::{Unit, tz::TimeZone};
 use toolkit_core::time::Timestamp;
 
+/// The longest cooldown a command can have.
+pub(crate) const COOLDOWN_MAX_SECONDS: u32 = 3600;
 /// Twitch's limit for one chat message.
 pub(crate) const MESSAGE_MAX_CHARS: usize = 500;
 pub(crate) const COMMAND_MAX_CHARS: usize = 25;
@@ -239,23 +241,40 @@ pub(crate) fn next_due(start: Instant, every: Duration, now: Instant) -> Instant
     start + every * (passed as u32 + 1)
 }
 
-/// When each command last replied.
+/// When each command last replied: to anyone (no user ID), and to each viewer (by Twitch user ID).
 #[derive(Default)]
 pub(crate) struct Cooldowns {
-    last: HashMap<String, Instant>,
+    last: HashMap<(String, Option<String>), Instant>,
 }
 
 impl Cooldowns {
-    /// Starts the cooldown of command `id` and says yes, unless it is still cooling down from its last reply.
-    pub(crate) fn take(&mut self, id: &str, cooldown: Duration, now: Instant) -> bool {
-        if self
-            .last
-            .get(id)
-            .is_some_and(|t| now.saturating_duration_since(*t) < cooldown)
-        {
+    /// Starts both cooldowns of command `id` and says yes, unless either the shared one or `user_id`'s own is still
+    /// running (then neither starts again). Entries no cooldown can reach any more are dropped.
+    pub(crate) fn take(
+        &mut self,
+        id: &str,
+        user_id: &str,
+        shared: Duration,
+        per_viewer: Duration,
+        now: Instant,
+    ) -> bool {
+        let longest = Duration::from_secs(COOLDOWN_MAX_SECONDS.into());
+        self.last
+            .retain(|_, t| now.saturating_duration_since(*t) < longest);
+        let everyone = (id.to_owned(), None);
+        let viewer = (id.to_owned(), Some(user_id.to_owned()));
+        let running = |key, cooldown| {
+            self.last
+                .get(key)
+                .is_some_and(|t| now.saturating_duration_since(*t) < cooldown)
+        };
+        if running(&everyone, shared) || running(&viewer, per_viewer) {
             return false;
         }
-        self.last.insert(id.to_owned(), now);
+        self.last.insert(everyone, now);
+        if !per_viewer.is_zero() {
+            self.last.insert(viewer, now);
+        }
         true
     }
 }
@@ -450,11 +469,33 @@ mod tests {
         let start = Instant::now();
         let mut cooldowns = Cooldowns::default();
         let thirty = Duration::from_secs(30);
-        assert!(cooldowns.take("c", thirty, start));
-        assert!(!cooldowns.take("c", thirty, start + Duration::from_secs(29)));
-        assert!(cooldowns.take("other", thirty, start));
-        assert!(cooldowns.take("c", thirty, start + thirty));
-        assert!(cooldowns.take("none", Duration::ZERO, start));
-        assert!(cooldowns.take("none", Duration::ZERO, start));
+        let none = Duration::ZERO;
+        let mut take =
+            |id, user, shared, own, at| cooldowns.take(id, user, shared, own, start + at);
+        assert!(take("c", "1", thirty, none, none));
+        assert!(!take("c", "2", thirty, none, Duration::from_secs(29)));
+        assert!(take("other", "1", thirty, none, none));
+        assert!(take("c", "1", thirty, none, thirty));
+        assert!(take("none", "1", none, none, none));
+        assert!(take("none", "1", none, none, none));
+
+        // Each viewer waits out their own; the others are not held up by it.
+        assert!(take("own", "1", none, thirty, none));
+        assert!(!take("own", "1", none, thirty, Duration::from_secs(29)));
+        assert!(take("own", "2", none, thirty, none));
+        assert!(take("own", "1", none, thirty, thirty));
+
+        // A refusal by either starts neither again.
+        let minute = Duration::from_secs(60);
+        assert!(take("both", "1", thirty, minute, none));
+        assert!(!take("both", "1", thirty, minute, thirty));
+        assert!(take("both", "2", thirty, minute, thirty));
+        assert!(!take("both", "3", thirty, minute, Duration::from_secs(59)));
+        assert!(take("both", "1", thirty, minute, minute));
+
+        // Nothing is kept past the longest cooldown.
+        let later = Duration::from_secs(u64::from(COOLDOWN_MAX_SECONDS)) + minute;
+        assert!(take("last", "9", none, none, later));
+        assert_eq!(cooldowns.last.len(), 1);
     }
 }

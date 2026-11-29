@@ -15,7 +15,7 @@ const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(nu
 const taken = () =>
   Promise.resolve({ error: { code: 'commands.taken', module: 'counter', label: '死亡次數' }, response: new Response(null, { status: 409 }) })
 
-const command = { id: 'c1', name: 'discord', allowed: 'subscriber', reply: '歡迎加入 <b>Discord</b>', cooldown_seconds: 30, enabled: true }
+const command = { id: 'c1', name: 'discord', allowed: 'subscriber', reply: '歡迎加入 <b>Discord</b>', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
 let list: unknown[]
 
 beforeAll(() => {
@@ -67,7 +67,7 @@ it('adds a command, saying which feature already has the name', async () => {
   await w.get('#cmd-form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/bot/commands', {
-    body: { name: '!死亡', reply: '死了 {計數:死亡次數} 次', allowed: 'everyone', cooldown_seconds: 30, enabled: true },
+    body: { name: '!死亡', reply: '死了 {計數:死亡次數} 次', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true },
   })
   expect(w.get('.command-dialog [role="alert"]').text()).toBe(t('errors.commands.taken', { feature: t('modules.names.counter'), label: '死亡次數' }))
 
@@ -76,6 +76,23 @@ it('adds a command, saying which feature already has the name', async () => {
   await w.get('#cmd-form').trigger('submit')
   await flushPromises()
   expect(w.get('.command-dialog').attributes('open')).toBeUndefined()
+})
+
+it('shows the per-viewer cooldown when a command has one, and keeps it when saving', async () => {
+  list = [{ ...command, viewer_cooldown_seconds: 3600 }]
+  const put = vi.fn(() => ok(command))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  const each = t('bot.commands.perViewer', { time: t('bot.hours', { n: 1 }) })
+  expect(w.get('[data-command="c1"]').text()).toContain(`${t('bot.seconds', { n: 30 })} · ${each}`)
+
+  await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')
+  await w.get('#cmd-form').trigger('submit')
+  await flushPromises()
+  expect(put).toHaveBeenCalledWith('/api/admin/bot/commands/{id}', {
+    params: { path: { id: 'c1' } },
+    body: expect.objectContaining({ cooldown_seconds: 30, viewer_cooldown_seconds: 3600 }),
+  })
 })
 
 it('turns a command off from its switch, and deletes one after asking', async () => {
@@ -88,7 +105,7 @@ it('turns a command off from its switch, and deletes one after asking', async ()
   await flushPromises()
   expect(put).toHaveBeenCalledWith('/api/admin/bot/commands/{id}', {
     params: { path: { id: 'c1' } },
-    body: { name: 'discord', reply: '歡迎加入 <b>Discord</b>', allowed: 'subscriber', cooldown_seconds: 30, enabled: false },
+    body: { name: 'discord', reply: '歡迎加入 <b>Discord</b>', allowed: 'subscriber', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: false },
   })
 
   await w.get(`[aria-label="${t('bot.commands.editLabel', { name: 'discord' })}"]`).trigger('click')

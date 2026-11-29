@@ -98,6 +98,7 @@ fn bot(name: &str, commands: &[(&str, Allowed, &str, u32, bool)]) -> Bot {
             id: id.clone(),
             reply: (*reply).into(),
             cooldown_seconds: *cooldown,
+            viewer_cooldown_seconds: 0,
             enabled: *enabled,
         });
         let all = saved.clone();

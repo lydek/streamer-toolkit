@@ -120,6 +120,7 @@
     "tile": "聊天指令、定時訊息、自動感謝",
     "seconds": "{n} 秒",
     "minutes": "{n} 分鐘",
+    "hours": "{n} 小時",
     "dropped": "這次啟動以來，機器人有 {n} 則訊息因為排隊太多或等太久而沒有送出。",
     "commands": {
       "heading": "指令",
@@ -128,6 +129,8 @@
       "allowed": "誰能用",
       "cooldown": "冷卻",
       "noCooldown": "不冷卻",
+      "viewerCooldown": "每位觀眾冷卻",
+      "perViewer": "每人 {time}",
       "enabled": "啟用",
       "actions": "操作",
       "enableLabel": "啟用：!{name}",

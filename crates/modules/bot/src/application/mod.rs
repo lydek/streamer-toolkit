@@ -361,10 +361,11 @@ impl BotService {
         let Some(command) = found else {
             return;
         };
-        let cooldown = Duration::from_secs(command.cooldown_seconds.into());
         let ready = self.state.lock().unwrap().cooldowns.take(
             &command.id,
-            cooldown,
+            &m.user_id,
+            Duration::from_secs(command.cooldown_seconds.into()),
+            Duration::from_secs(command.viewer_cooldown_seconds.into()),
             Instant::now().into_std(),
         );
         if ready {

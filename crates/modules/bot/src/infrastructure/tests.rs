@@ -70,7 +70,7 @@ async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feat
         Arc::new(|_, _| {}),
     );
     let app = routes(service);
-    let command = |name: &str, reply: &str| serde_json::json!({ "name": name, "allowed": "subscriber", "reply": reply, "cooldown_seconds": 30, "enabled": true });
+    let command = |name: &str, reply: &str| serde_json::json!({ "name": name, "allowed": "subscriber", "reply": reply, "cooldown_seconds": 30, "viewer_cooldown_seconds": 0, "enabled": true });
 
     let res = app
         .clone()
