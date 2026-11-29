@@ -693,6 +693,9 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .min_inner_size(360.0, 480.0)
         // Ctrl +/-/wheel: lets users enlarge the UI (WCAG 1.4.4).
         .zoom_hotkeys_enabled(true)
+        // Tauri replaces WebView2's drag and drop handler on Windows, which stops the pages' HTML5 dragging (home
+        // tiles, scene items, song queue, tab bar); the app never takes file drops on this window.
+        .disable_drag_drop_handler()
         .data_directory(webview_data_dir(app))
         .on_navigation(move |url| admin_navigation_allowed(url, &allowed_origin))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
