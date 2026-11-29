@@ -85,7 +85,6 @@ if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.val
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
   gap: 1rem;
-  align-items: start;
 }
 
 .faces {

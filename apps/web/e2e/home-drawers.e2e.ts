@@ -183,3 +183,20 @@ test('the open song drawer follows a request changed elsewhere', async ({ page }
   home.send({ id: 'c1', type: 'songs.changed', version: 1, seq: 2, occurredAt: '', source: 'e2e', payload: {} })
   await expect(drawer.locator('[data-singing]')).toContainText('Song B')
 })
+
+test('tiles in one row share one height, so their edges line up', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const state = { scene: 'Game', scenes: [{ name: 'Game', items: [] }], inputs: [{ name: 'Mic', global: true, scenes: [], volumeDb: 0, muted: false, monitor: 'off' }], streaming: true, recording: false }
+  await openHome(page, ['mixer', 'screen-tools', 'counter', 'sound', 'alerts', 'bgm'], { 'obs.state': state }, ['alerts', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools'])
+  const rows = await page.locator('#tiles .tiles > li').evaluateAll((lis) => {
+    const byTop = new Map<number, number[]>()
+    for (const li of lis) {
+      const r = li.querySelector('.tile-wrap, .tile')!.getBoundingClientRect()
+      const top = Math.round(li.getBoundingClientRect().top)
+      byTop.set(top, [...(byTop.get(top) ?? []), Math.round(r.height)])
+    }
+    return [...byTop.values()].filter((h) => h.length > 1)
+  })
+  expect(rows.length).toBeGreaterThan(0)
+  for (const heights of rows) expect(Math.max(...heights) - Math.min(...heights), JSON.stringify(heights)).toBeLessThanOrEqual(1)
+})

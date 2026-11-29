@@ -771,12 +771,12 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
 }
 
-/* The prototype's 12-column home: a tile takes 3 columns, `size-m` 4, `size-w` the whole row. */
+/* The prototype's 12-column home: a tile takes 3 columns, `size-m` 4, `size-w` the whole row. Tiles in one row
+   share its height (each tile fills its cell), so their edges line up. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.75rem;
-  align-items: start;
 }
 
 .tiles > li {
