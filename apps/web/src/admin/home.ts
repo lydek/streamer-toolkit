@@ -235,7 +235,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
  * Connects to `/ws/admin`, sends the admin token as the first message (on every reconnect too), and reconnects until
  * the calling scope ends. `onMessage` also gets every message, snapshots after a reconnect included.
  */
-export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => void) {
+export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => void, onOpen?: (send: (text: string) => void) => void) {
   const state = shallowRef<LiveState>({ status: 'loading', lastSeq: 0 })
   let ws: WebSocket | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -244,9 +244,14 @@ export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => voi
     const socket = new WebSocket(`ws://${location.host}/ws/admin`)
     ws = socket
     // The Host sends nothing until the token checks out; without one it closes the socket, and the retry asks again.
+    // After the token, `onOpen` may ask for more (the mixer's meters), on every reconnect too.
     socket.onopen = () =>
       adminToken().then(
-        (token) => socket.readyState === socket.OPEN && socket.send(token),
+        (token) => {
+          if (socket.readyState !== socket.OPEN) return
+          socket.send(token)
+          onOpen?.((text) => socket.readyState === socket.OPEN && socket.send(text))
+        },
         () => socket.close(),
       )
     socket.onmessage = (e) => {

@@ -4649,6 +4649,27 @@ export interface components {
         };
         /** @enum {string} */
         NumbersMode: "show" | "mask" | "hide";
+        /**
+         * @description An `obs.meters` message exactly as `/ws/admin` sends it to a socket that subscribed (at most 10 a second, only
+         *     when the levels changed). Not part of the event stream: `seq` is always 0 and nothing is kept in snapshots;
+         *     each socket gets its own, and it stops when the socket closes.
+         */
+        ObsMetersEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["InputMeter"][];
+            /**
+             * Format: int64
+             * @description Always 0: not in the event sequence.
+             */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ObsMetersType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        ObsMetersType: "obs.meters";
         ObsOverview: {
             host: string;
             /** @description Whether a password is stored; the password itself is never returned. */

@@ -1,5 +1,6 @@
-import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { type EffectScope, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { type Schemas, api, client } from './api'
+import { useLiveEvents } from './home'
 
 type State = Schemas['StreamingState']
 type Input = Schemas['Input']
@@ -38,50 +39,45 @@ export function mixSections(state: State, scene: string | undefined) {
 /** The fader's floor: at or below it the input is silent (OBS's −∞). */
 export const FADER_MIN = -60
 
-/** How often the meters are asked while they show; the Host keeps only OBS's latest levels. */
-export const METER_MS = 100
-
 /**
- * The inputs' latest peak levels (dB) while `active` and the window shows, asked one request at a time; empty
- * otherwise. A failed request leaves the meters empty until the next one: they are only a picture of the sound.
+ * The inputs' latest peak levels (dB) while `active` and the window shows, pushed by the Host as `obs.meters` (at
+ * most 10 a second) on an admin socket of its own that subscribes after every (re)connect; empty otherwise. Closing
+ * that socket (hidden, switched off, or the window going away) ends the Host's forwarding.
  */
 export function useMeters(active: Ref<boolean>) {
   const meters = shallowRef(new Map<string, number>())
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let stopped = false
-  // One loop at a time: switched off and on while a request is out, the running loop goes on.
-  let running = false
-  async function tick() {
-    timer = undefined
-    if (stopped || !active.value) {
-      running = false
-      return
-    }
-    if (!document.hidden) {
-      try {
-        const got = await api(client.GET('/api/admin/obs/meters'))
-        meters.value = new Map(got.map((m) => [m.name, m.peakDb]))
-      } catch {
-        meters.value = new Map()
-      }
-    }
-    if (!stopped && active.value) timer = setTimeout(tick, METER_MS)
-    else running = false
+  const shown = ref(!document.hidden)
+  const onVisibility = () => (shown.value = !document.hidden)
+  document.addEventListener('visibilitychange', onVisibility)
+  let scope: EffectScope | undefined
+  const stop = () => {
+    scope?.stop()
+    scope = undefined
+    meters.value = new Map()
   }
   watch(
-    active,
+    () => active.value && shown.value,
     (on) => {
-      if (on && !running) {
-        running = true
-        void tick()
-      }
-      if (!on) meters.value = new Map()
+      if (!on) return stop()
+      if (scope) return
+      scope = effectScope()
+      scope.run(() => {
+        const live = useLiveEvents(
+          2000,
+          (msg) => {
+            if (msg.type === 'obs.meters') meters.value = new Map(msg.payload.map((m) => [m.name, m.peakDb]))
+          },
+          (send) => send(JSON.stringify({ action: 'subscribe', topic: 'obs.meters' })),
+        )
+        // Lost: no levels until the reconnect brings new ones.
+        watch(() => live.value.status, (status) => status === 'failed' && (meters.value = new Map()))
+      })
     },
     { immediate: true },
   )
   onScopeDispose(() => {
-    stopped = true
-    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', onVisibility)
+    stop()
   })
   return meters
 }

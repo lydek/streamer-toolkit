@@ -682,6 +682,11 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
                     .with_state(overlay::AdminSocketState {
                         bus: bus.clone(),
                         admin: admin.clone(),
+                        meters: {
+                            use toolkit_core::streaming::StreamingSoftware as _;
+                            let obs = obs.clone();
+                            Arc::new(move || obs.input_meters())
+                        },
                     }),
             )
             .merge(

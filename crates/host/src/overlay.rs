@@ -275,7 +275,7 @@ pub(crate) async fn ws(
     let kind = OverlayKind::parse(query.kind.as_deref());
     ws.on_upgrade(move |socket| async move {
         let _open = s.connections.open(kind);
-        serve(socket, s.bus, |event_type| sends(kind, event_type)).await;
+        serve(socket, s.bus, |event_type| sends(kind, event_type), None).await;
     })
 }
 
@@ -376,10 +376,67 @@ const ADMIN_AUTH_TIMEOUT: Duration = if cfg!(test) {
     Duration::from_secs(5)
 };
 
+/// The inputs' latest audio levels (OBS's volume meters), read for each `obs.meters` message.
+pub(crate) type Meters = Arc<dyn Fn() -> Vec<toolkit_core::streaming::InputMeter> + Send + Sync>;
+
 #[derive(Clone)]
 pub(crate) struct AdminSocketState {
     pub(crate) bus: Arc<EventBus>,
     pub(crate) admin: Arc<AdminState>,
+    pub(crate) meters: Meters,
+}
+
+/// At most this often an admin socket that asked for the meters gets them.
+const METERS_EVERY: Duration = Duration::from_millis(100);
+
+/// What an admin socket may send after the token: asking for the volume meters while the mixer shows. It gets them
+/// until the socket closes; the mixer closes its own socket when it no longer shows.
+#[derive(Deserialize)]
+#[serde(tag = "action", content = "topic", rename_all = "snake_case")]
+enum AdminRequest {
+    Subscribe(Topic),
+}
+
+#[derive(Deserialize)]
+enum Topic {
+    #[serde(rename = "obs.meters")]
+    ObsMeters,
+}
+
+/// An `obs.meters` message exactly as `/ws/admin` sends it to a socket that subscribed (at most 10 a second, only
+/// when the levels changed). Not part of the event stream: `seq` is always 0 and nothing is kept in snapshots;
+/// each socket gets its own, and it stops when the socket closes.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ObsMetersEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: ObsMetersType,
+    version: u32,
+    /// Always 0: not in the event sequence.
+    seq: u64,
+    occurred_at: String,
+    source: toolkit_core::events::Source,
+    payload: Vec<toolkit_core::streaming::InputMeter>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum ObsMetersType {
+    #[serde(rename = "obs.meters")]
+    ObsMeters,
+}
+
+fn meters_message(meters: Vec<toolkit_core::streaming::InputMeter>) -> String {
+    serde_json::to_string(&ObsMetersEvent {
+        id: uuid::Uuid::now_v7().to_string(),
+        event_type: ObsMetersType::ObsMeters,
+        version: 1,
+        seq: 0,
+        occurred_at: toolkit_core::time::millis(toolkit_core::time::Timestamp::now()),
+        source: toolkit_core::events::Source::Obs,
+        payload: meters,
+    })
+    .expect("meters serialize")
 }
 
 /// `/ws/admin`: the admin window's event stream. A browser WebSocket cannot send `Authorization`, so the first message
@@ -400,18 +457,39 @@ pub(crate) async fn admin_ws(ws: WebSocketUpgrade, State(s): State<AdminSocketSt
             let _ = socket.send(Message::Close(Some(close))).await;
             return;
         }
-        serve(socket, s.bus, |_| true).await;
+        serve(socket, s.bus, |_| true, Some(s.meters)).await;
     })
 }
 
-/// The snapshot, then live events, both limited to the types `wanted` accepts.
-async fn serve(mut socket: WebSocket, bus: Arc<EventBus>, wanted: impl Fn(&str) -> bool) {
+/// The snapshot, then live events, both limited to the types `wanted` accepts. With `meters` (admin sockets only),
+/// the socket may also subscribe to `obs.meters`; overlay sockets ignore everything they are sent.
+async fn serve(
+    mut socket: WebSocket,
+    bus: Arc<EventBus>,
+    wanted: impl Fn(&str) -> bool,
+    meters: Option<Meters>,
+) {
     let (snapshot, mut events) = bus.subscribe_for(&wanted);
     if socket.send(Message::Text(snapshot.into())).await.is_err() {
         return;
     }
+    // The subscription lives with this socket: it ends with it, however it ends.
+    let mut subscribed = false;
+    let mut last_sent: Option<Vec<toolkit_core::streaming::InputMeter>> = None;
+    let mut tick = tokio::time::interval(METERS_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
+            _ = tick.tick(), if subscribed => {
+                let Some(read) = &meters else { continue };
+                let now = read();
+                if last_sent.as_ref() != Some(&now) {
+                    if socket.send(Message::Text(meters_message(now.clone()).into())).await.is_err() {
+                        return;
+                    }
+                    last_sent = Some(now);
+                }
+            }
             event = events.recv() => match event {
                 Ok(event) if !wanted(event.event_type) => {}
                 Ok(event) => {
@@ -422,9 +500,16 @@ async fn serve(mut socket: WebSocket, bus: Arc<EventBus>, wanted: impl Fn(&str) 
                 // Lagged: close so the overlay reconnects and resyncs from a fresh snapshot.
                 Err(_) => return,
             },
-            // Incoming messages are ignored: the channel is read-only.
+            // Overlay sockets are read-only: what they send is ignored. Admin sockets may ask for the meters.
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,
+                Some(Ok(Message::Text(text))) if meters.is_some() => {
+                    if let Ok(AdminRequest::Subscribe(Topic::ObsMeters)) =
+                        serde_json::from_str::<AdminRequest>(text.as_str())
+                    {
+                        subscribed = true;
+                    }
+                }
                 Some(Ok(_)) => {}
             },
         }

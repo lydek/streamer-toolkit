@@ -137,6 +137,7 @@ use crate::{
         alerts::AlertEvent,
         alerts::AlertReceivedEvent,
         alerts::AlertOutcomeEvent,
+        crate::overlay::ObsMetersEvent,
         obs::ObsStatusEvent,
         obs::ObsStateEvent,
         queue::PresentationQueueEvent,

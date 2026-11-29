@@ -282,6 +282,41 @@ async fn the_on_stream_warnings_follow_the_chat_overlay_and_the_module_switch() 
     assert_eq!(down(&closed), true);
 }
 
+/// Whether an `obs.meters` message comes before the socket goes quiet.
+async fn meters_soon(socket: &mut Socket) -> bool {
+    while let Some(t) = next_type(socket).await {
+        if t == "obs.meters" {
+            return true;
+        }
+    }
+    false
+}
+
+#[tokio::test]
+async fn an_admin_socket_gets_the_meters_once_it_asks_and_an_overlay_never() {
+    let port = serve().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    snapshot(&mut admin).await;
+    assert!(!meters_soon(&mut admin).await, "nothing before asking");
+    let subscribe = r#"{"action":"subscribe","topic":"obs.meters"}"#;
+    admin.send(WsMessage::text(subscribe)).await.unwrap();
+    assert!(
+        meters_soon(&mut admin).await,
+        "the levels (none without OBS) come once asked"
+    );
+    // Unchanged levels are not sent again.
+    assert!(!meters_soon(&mut admin).await, "nothing new without OBS");
+
+    let mut overlay = connect(port, "/ws/overlay").await;
+    snapshot(&mut overlay).await;
+    overlay.send(WsMessage::text(subscribe)).await.unwrap();
+    assert!(
+        !meters_soon(&mut overlay).await,
+        "an overlay socket cannot ask"
+    );
+}
+
 #[tokio::test]
 async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer() {
     let port = serve().await;
