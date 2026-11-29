@@ -2350,6 +2350,7 @@ dependencies = [
  "color_quant 2.0.0",
  "counter",
  "futures-util",
+ "getrandom 0.4.3",
  "image",
  "integrations",
  "mime_guess",

@@ -1,0 +1,539 @@
+//! Paired console devices (docs/design/pairing.md §4, §5). The pairing code lives in memory only, one at a time. A
+//! device is kept as the SHA-256 of its session value, with its ID, name and times, in `paired-devices.json` in the
+//! data folder: never in the database, so no backup holds one and restoring an old backup never brings a revoked
+//! device back. A file that cannot be read means no devices (fail closed).
+
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard},
+    time::{Duration, Instant},
+};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tokio::sync::watch;
+use toolkit_core::{
+    bus::{Event, EventBus},
+    events::Source,
+    time::{self, Timestamp},
+};
+use utoipa::ToSchema;
+
+pub(crate) const MAX_DEVICES: usize = 10;
+const FILE: &str = "paired-devices.json";
+pub(crate) const DEVICES_EVENT: &str = "console.devices";
+/// How long a pairing code works.
+const CODE_LIFETIME: Duration = if cfg!(test) {
+    Duration::from_millis(400)
+} else {
+    Duration::from_secs(5 * 60)
+};
+/// Wrong codes before the code is void. Counted for everyone together: a stranger can void the broadcaster's code by
+/// guessing, which costs them one click to show a new one.
+const MAX_ATTEMPTS: u32 = 5;
+/// A device unused this long has to pair again.
+const IDLE_LIMIT_MS: i64 = 90 * 24 * 60 * 60 * 1000;
+/// How often a device's last use is written; in between it is kept in memory.
+const LAST_USED_WRITE: Duration = Duration::from_secs(5 * 60);
+
+/// A paired device as the admin window lists it. `name` is the device's own input.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Device {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) created_at: String,
+    pub(crate) last_used_at: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Stored {
+    #[serde(flatten)]
+    device: Device,
+    /// SHA-256 of the session value, hex. The value itself is only in the device's cookie.
+    hash: String,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct DeviceFile {
+    /// The console port the devices paired on; their cookies belong to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    port: Option<u16>,
+    devices: Vec<Stored>,
+}
+
+/// A pairing code the admin window shows.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PairingCode {
+    /// 8 digits.
+    pub(crate) code: String,
+    pub(crate) expires_at: String,
+}
+
+struct Pending {
+    code: String,
+    until: Instant,
+    wrong: u32,
+}
+
+struct Inner {
+    port: Option<u16>,
+    devices: Vec<Stored>,
+    pending: Option<Pending>,
+    /// When the last uses were last written.
+    written: Instant,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum PairError {
+    /// The name is empty, too long or has a line break.
+    NameInvalid,
+    /// No code, an expired, used, replaced, cancelled or wrong one: never told apart.
+    Failed,
+    Full,
+    SaveFailed,
+}
+
+/// The `console.devices` payload: every paired device, never a hash.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub(crate) struct DevicesPayload {
+    devices: Vec<Device>,
+}
+
+/// A `console.devices` event exactly as `/ws/admin` sends it when a device pairs, is revoked or expires. Admin only:
+/// overlay sockets never get it.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ConsoleDevicesEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: ConsoleDevicesType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: DevicesPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum ConsoleDevicesType {
+    #[serde(rename = "console.devices")]
+    ConsoleDevices,
+}
+
+pub(crate) struct Devices {
+    path: PathBuf,
+    bus: Arc<EventBus>,
+    inner: Mutex<Inner>,
+    /// Bumped on every revocation, so open sockets check whether their device is still paired.
+    revoked: watch::Sender<u64>,
+}
+
+impl Devices {
+    /// Reads the saved devices, drops the expired ones and publishes the list; every hour after, expiry is checked
+    /// again.
+    pub(crate) fn load(data_dir: &Path, bus: Arc<EventBus>) -> Arc<Self> {
+        let path = data_dir.join(FILE);
+        let saved = match std::fs::read(&path) {
+            Ok(bytes) => match serde_json::from_slice::<DeviceFile>(&bytes) {
+                Ok(file) => file,
+                Err(e) => {
+                    tracing::warn!(error = %e, "paired console devices unreadable; every device has to pair again");
+                    DeviceFile::default()
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                tracing::info!("no paired console devices");
+                DeviceFile::default()
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "paired console devices unreadable; every device has to pair again");
+                DeviceFile::default()
+            }
+        };
+        let this = Arc::new(Self {
+            path,
+            bus,
+            inner: Mutex::new(Inner {
+                port: saved.port,
+                devices: saved.devices,
+                pending: None,
+                written: Instant::now(),
+            }),
+            revoked: watch::Sender::new(0),
+        });
+        this.bus.retain(DEVICES_EVENT, 1);
+        {
+            let mut inner = this.lock();
+            this.expire(&mut inner);
+            this.publish(&inner);
+        }
+        let weak = Arc::downgrade(&this);
+        tokio::spawn(async move {
+            let mut hourly = tokio::time::interval(Duration::from_secs(60 * 60));
+            hourly.tick().await;
+            loop {
+                hourly.tick().await;
+                let Some(devices) = weak.upgrade() else {
+                    return;
+                };
+                let mut inner = devices.lock();
+                devices.expire(&mut inner);
+            }
+        });
+        this
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn list(&self) -> Vec<Device> {
+        let mut inner = self.lock();
+        self.expire(&mut inner);
+        inner.devices.iter().map(|s| s.device.clone()).collect()
+    }
+
+    /// The console listens on `port`: devices paired on another one (a restored or edited settings.json) are revoked,
+    /// since their cookies belong to it.
+    pub(crate) fn listen_on(&self, port: u16) {
+        let mut inner = self.lock();
+        if inner.port == Some(port) {
+            return;
+        }
+        // No port yet: nothing paired through a listener to compare with.
+        if inner.port.is_some() && !inner.devices.is_empty() {
+            tracing::info!(
+                count = inner.devices.len(),
+                port,
+                "console moved; every device revoked"
+            );
+            inner.devices.clear();
+            self.revoked.send_modify(|n| *n += 1);
+            self.publish(&inner);
+        }
+        inner.port = Some(port);
+        let _ = self.write(&mut inner);
+    }
+
+    /// A new pairing code while `listening` (checked under the lock, so a listener stopping at the same time voids it
+    /// after); the one before stops working. `console.off`, `console.devices_full` or `console.unavailable` otherwise.
+    pub(crate) fn start_code(
+        &self,
+        listening: impl FnOnce() -> bool,
+    ) -> Result<PairingCode, &'static str> {
+        let mut inner = self.lock();
+        self.expire(&mut inner);
+        inner.pending = None;
+        if !listening() {
+            return Err("console.off");
+        }
+        if inner.devices.len() >= MAX_DEVICES {
+            return Err("console.devices_full");
+        }
+        let code = new_code().ok_or("console.unavailable")?;
+        inner.pending = Some(Pending {
+            code: code.clone(),
+            until: Instant::now() + CODE_LIFETIME,
+            wrong: 0,
+        });
+        let expires_at = Timestamp::now()
+            .checked_add(CODE_LIFETIME)
+            .unwrap_or_else(|_| Timestamp::now());
+        Ok(PairingCode {
+            code,
+            expires_at: time::millis(expires_at),
+        })
+    }
+
+    pub(crate) fn cancel_code(&self) {
+        self.lock().pending = None;
+    }
+
+    /// Pairs a device with the code shown in the admin window; the device and its session value.
+    pub(crate) fn pair(&self, code: &str, name: &str) -> Result<(Device, String), PairError> {
+        let name = clean_name(name).ok_or(PairError::NameInvalid)?;
+        let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
+        let mut inner = self.lock();
+        let right = match inner.pending.as_mut() {
+            Some(p) if p.until > Instant::now() => {
+                let right = same(p.code.as_bytes(), code.as_bytes());
+                if !right {
+                    p.wrong += 1;
+                }
+                right
+            }
+            _ => false,
+        };
+        if !right {
+            if let Some(p) = &inner.pending {
+                if p.wrong >= MAX_ATTEMPTS {
+                    tracing::warn!("console pairing code void after too many wrong attempts");
+                    inner.pending = None;
+                } else if p.until <= Instant::now() {
+                    inner.pending = None;
+                }
+            }
+            return Err(PairError::Failed);
+        }
+        inner.pending = None;
+        self.expire(&mut inner);
+        if inner.devices.len() >= MAX_DEVICES {
+            return Err(PairError::Full);
+        }
+        let value = hex(&random::<32>().ok_or(PairError::SaveFailed)?);
+        let now = time::millis(Timestamp::now());
+        let device = Device {
+            id: uuid::Uuid::now_v7().to_string(),
+            name,
+            created_at: now.clone(),
+            last_used_at: now,
+        };
+        inner.devices.push(Stored {
+            device: device.clone(),
+            hash: hash(&value),
+        });
+        if self.write(&mut inner).is_err() {
+            inner.devices.pop();
+            return Err(PairError::SaveFailed);
+        }
+        tracing::info!(device = %device.id, name = ?device.name, "console device paired");
+        self.publish(&inner);
+        Ok((device, value))
+    }
+
+    /// The device a session value belongs to; counts as a use.
+    pub(crate) fn session(&self, value: &str) -> Option<String> {
+        let hash = hash(value);
+        let mut inner = self.lock();
+        self.expire(&mut inner);
+        let stored = inner.devices.iter_mut().find(|s| s.hash == hash)?;
+        stored.device.last_used_at = time::millis(Timestamp::now());
+        let id = stored.device.id.clone();
+        if inner.written.elapsed() >= LAST_USED_WRITE {
+            let _ = self.write(&mut inner);
+        }
+        Some(id)
+    }
+
+    pub(crate) fn name_of(&self, id: &str) -> Option<String> {
+        let inner = self.lock();
+        let found = inner.devices.iter().find(|s| s.device.id == id);
+        found.map(|s| s.device.name.clone())
+    }
+
+    /// Revokes one device at once: its requests get 401 and its sockets close. `Ok(false)`: no such device. An error:
+    /// revoked now, but not saved, so it would come back after a restart.
+    pub(crate) fn revoke(&self, id: &str) -> std::io::Result<bool> {
+        let mut inner = self.lock();
+        let Some(i) = inner.devices.iter().position(|s| s.device.id == id) else {
+            return Ok(false);
+        };
+        let gone = inner.devices.remove(i);
+        self.revoked.send_modify(|n| *n += 1);
+        tracing::info!(device = %gone.device.id, name = ?gone.device.name, "console device revoked");
+        self.publish(&inner);
+        self.write(&mut inner).map(|()| true)
+    }
+
+    /// Revokes every device and voids the pairing code.
+    pub(crate) fn revoke_all(&self) -> std::io::Result<()> {
+        let mut inner = self.lock();
+        inner.pending = None;
+        let count = inner.devices.len();
+        inner.devices.clear();
+        self.revoked.send_modify(|n| *n += 1);
+        tracing::info!(count, "every console device revoked");
+        self.publish(&inner);
+        self.write(&mut inner)
+    }
+
+    pub(crate) fn revocations(&self) -> watch::Receiver<u64> {
+        self.revoked.subscribe()
+    }
+
+    /// Drops devices unused for 90 days, saves and tells the admin window.
+    fn expire(&self, inner: &mut Inner) {
+        let now = Timestamp::now().as_millisecond();
+        let before = inner.devices.len();
+        inner.devices.retain(|s| {
+            // A time that does not parse (an edited file) counts as expired.
+            let used = s.device.last_used_at.parse::<Timestamp>();
+            let keep = used.is_ok_and(|t| now - t.as_millisecond() < IDLE_LIMIT_MS);
+            if !keep {
+                tracing::info!(device = %s.device.id, name = ?s.device.name, "console device expired");
+            }
+            keep
+        });
+        if inner.devices.len() != before {
+            self.revoked.send_modify(|n| *n += 1);
+            self.publish(inner);
+            let _ = self.write(inner);
+        }
+    }
+
+    fn publish(&self, inner: &Inner) {
+        let devices = inner.devices.iter().map(|s| s.device.clone()).collect();
+        self.bus.publish(Event {
+            id: uuid::Uuid::now_v7().to_string(),
+            event_type: DEVICES_EVENT,
+            version: 1,
+            occurred_at: time::millis(Timestamp::now()),
+            source: Source::System,
+            payload: serde_json::to_value(DevicesPayload { devices }).expect("devices serialize"),
+        });
+    }
+
+    /// Writes a temporary file, then renames it, so a crash never leaves half a file.
+    fn write(&self, inner: &mut Inner) -> std::io::Result<()> {
+        let file = DeviceFile {
+            port: inner.port,
+            devices: inner
+                .devices
+                .iter()
+                .map(|s| Stored {
+                    device: s.device.clone(),
+                    hash: s.hash.clone(),
+                })
+                .collect(),
+        };
+        let result = (|| {
+            use std::io::Write;
+            if let Some(dir) = self.path.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            let tmp = self.path.with_extension("json.tmp");
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(&serde_json::to_vec_pretty(&file)?)?;
+            f.sync_all()?;
+            drop(f);
+            std::fs::rename(tmp, &self.path)
+        })();
+        // Also after a failure, so a broken disk is not tried again on every request.
+        inner.written = Instant::now();
+        if let Err(e) = &result {
+            tracing::warn!(error = %e, "paired console devices not saved");
+        }
+        result
+    }
+}
+
+/// A device name as kept: trimmed, without control, bidi format or zero-width characters, 1-40 characters. A line
+/// break is refused rather than dropped.
+pub(crate) fn clean_name(raw: &str) -> Option<String> {
+    if raw.contains(['\n', '\r', '\u{2028}', '\u{2029}']) {
+        return None;
+    }
+    let kept: String = raw
+        .chars()
+        .filter(|&c| !c.is_control() && !bidi_format(c) && !zero_width(c))
+        .collect();
+    let name = kept.trim();
+    (1..=40)
+        .contains(&name.chars().count())
+        .then(|| name.to_owned())
+}
+
+fn zero_width(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200D}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}')
+}
+
+fn bidi_format(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Compares in time that depends on the length only.
+fn same(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn random<const N: usize>() -> Option<[u8; N]> {
+    let mut bytes = [0u8; N];
+    getrandom::fill(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// 8 digits, uniform: values past the last whole hundred million are drawn again.
+fn new_code() -> Option<String> {
+    loop {
+        let n = u32::from_le_bytes(random::<4>()?);
+        if n < 4_000_000_000 {
+            return Some(format!("{:08}", n % 100_000_000));
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub(crate) fn hash(value: &str) -> String {
+    hex(&Sha256::digest(value.as_bytes()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_trimmed_cleaned_and_bounded() {
+        assert_eq!(
+            clean_name("  OBS 停駐視窗 ").as_deref(),
+            Some("OBS 停駐視窗")
+        );
+        assert_eq!(
+            clean_name("a\u{7}b\u{202E}c\u{2066}d\u{200B}\u{FEFF}").as_deref(),
+            Some("abcd")
+        );
+        assert_eq!(
+            clean_name(&"字".repeat(40)).map(|n| n.chars().count()),
+            Some(40)
+        );
+        for bad in [
+            "",
+            "   ",
+            "\u{202E}",
+            "\u{200B}",
+            "a\nb",
+            "a\rb",
+            "a\u{2028}b",
+            &"x".repeat(41),
+        ] {
+            assert_eq!(clean_name(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn codes_are_eight_digits() {
+        for _ in 0..100 {
+            let code = new_code().unwrap();
+            assert!(
+                code.len() == 8 && code.bytes().all(|b| b.is_ascii_digit()),
+                "{code}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pairing_that_cannot_be_saved_pairs_nothing_and_is_not_retried_at_once() {
+        let dir = std::env::temp_dir().join(format!("st-devices-unsaved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A folder where the file should be: every write fails.
+        std::fs::create_dir_all(dir.join(FILE)).unwrap();
+        let devices = Devices::load(&dir, Arc::new(EventBus::default()));
+        let before = Instant::now();
+        let code = devices.start_code(|| true).unwrap().code;
+        assert_eq!(
+            devices.pair(&code, "OBS").unwrap_err(),
+            PairError::SaveFailed
+        );
+        assert!(devices.list().is_empty());
+        assert!(
+            devices.lock().written >= before,
+            "the failed write counts as the last one"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

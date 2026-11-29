@@ -137,6 +137,7 @@ const ADMIN_ONLY: &[&str] = &[
     "alert.outcome",
     "overlay.connections",
     "template.status",
+    "console.devices",
 ];
 
 impl From<Stage> for OverlayKind {
@@ -606,6 +607,9 @@ struct SnapshotPayload {
     /// At most one: the pinned chat message. Admin only, so empty in overlay snapshots.
     #[serde(rename = "chat.pinned", default)]
     chat_pinned: Vec<crate::admin::ChatPinnedEvent>,
+    /// At most one: the paired console devices. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "console.devices", default)]
+    console_devices: Vec<crate::console::ConsoleDevicesEvent>,
 }
 
 #[cfg(test)]
@@ -636,6 +640,7 @@ mod tests {
                 "overlay.connections",
                 "template.status",
                 "checkin.outbox",
+                "console.devices",
                 "chat.first",
                 "checkin.changed",
                 "redemption.changed",
@@ -669,6 +674,7 @@ mod tests {
             "overlay.connections",
             "template.status",
             "checkin.outbox",
+            "console.devices",
             "chat.message",
             "chat.removed",
             "chat.first",
@@ -815,6 +821,17 @@ mod tests {
             payload: serde_json::json!({ "pending": 1, "oldest_pending_at": "2026-11-29T09:00:00.000Z", "dead_letters": [{
                 "event_id": "e1", "occurred_at": "2026-11-29T08:00:00.000Z", "failed_at": "2026-11-29T08:01:00.000Z",
                 "attempts": 5, "error": "boom", "user_name": "小魚", "reward_title": "打卡"
+            }] }),
+        });
+        bus.retain("console.devices", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "cd".into(),
+            event_type: "console.devices",
+            version: 1,
+            occurred_at: "2026-11-29T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "devices": [{
+                "id": "d1", "name": "OBS", "createdAt": "2026-11-29T09:00:00.000Z", "lastUsedAt": "2026-11-29T10:00:00.000Z"
             }] }),
         });
         bus.retain("template.status", 1);

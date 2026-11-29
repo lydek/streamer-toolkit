@@ -1,4 +1,4 @@
-<!-- source: docs/design/pairing.md source-sha256: 5eb6c31faf21b3e4aba26977a7cb98e1a5b0aa08537ca090ee7776c637773e17 -->
+<!-- source: docs/design/pairing.md source-sha256: 6a760df1a63e313dd89a4095ebb57781a60ccc865983b9c172afe6dbc6fa8874 -->
 [繁體中文](pairing.md) | **English**
 
 # Pairing: phone console and OBS dock
@@ -68,7 +68,8 @@ The cost is one more port setting, and the Host has to start a second listener.
   - The file is written to a temporary file and then renamed, so a crash cannot leave half a file. Pairing and revocation are written at once; "last used" is kept in memory and written at most every 5 minutes, not on every request.
 - Expires after 90 days without use; the device must pair again.
 - At most 10 devices. When full, one has to be revoked first.
-- The device name is external input: 1–40 characters, control characters removed, escaped when shown.
+- Changing the console port (the cookies belong to the old one) revokes every device and voids the pairing code. `paired-devices.json` also records the port the devices paired on; when the console listens on another port (a restored older `settings.json`, say), every device is revoked before anything is served.
+- The device name is external input: 1–40 characters, control, bidi format and zero-width characters removed, refused with a line break (U+2028 and U+2029 included); escaped when shown.
 - Sessions stay valid across Host restarts (the OBS dock does not need pairing before every stream).
 
 ### OBS dock
@@ -102,7 +103,7 @@ Rules:
 - Revocation takes effect immediately: the hash is deleted, the device's open WebSocket is closed, later requests get 401.
 - The device returns to the pairing screen.
 - Turning the console off only stops listening; pairings are kept.
-- Pairing management exists only in the main port's admin API (needs the admin token): `/api/admin/pairing/*`. The console port has no endpoint that adds, lists or revokes devices, so a device cannot pair another device.
+- Pairing management exists only in the main port's admin API (needs the admin token): `/api/admin/console/*`. The console port has no endpoint that adds, lists or revokes devices, so a device cannot pair another device.
 
 ## 6. Request checks (CSRF and Origin)
 

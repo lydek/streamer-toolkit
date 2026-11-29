@@ -2808,18 +2808,200 @@
         "tags": [
           "admin"
         ],
-        "summary": "Whether the remote console listens, on which port, or why it does not.",
-        "operationId": "console_status",
+        "summary": "Whether the remote console is on, its port, and whether it listens or why not.",
+        "operationId": "console_view",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ConsoleStatus"
+                  "$ref": "#/components/schemas/ConsoleView"
                 }
               }
             }
           }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Switches the console on or off and picks its port. A new port revokes every device and voids the pairing code:\nthe devices' cookies belong to the old one.",
+        "operationId": "set_console",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`console.port_invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`, `console.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/console/devices": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_devices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Device"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Revokes every device and voids the pairing code.",
+        "operationId": "revoke_all",
+        "responses": {
+          "204": {},
+          "500": {
+            "description": "`console.save_failed`: revoked, but back after a restart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/console/devices/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Revokes one device at once: its requests get 401 and its open connection closes.",
+        "operationId": "revoke_device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`console.device_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`console.save_failed`: revoked, but back after a restart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/console/pairing": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "A new pairing code; the one before stops working.",
+        "operationId": "start_pairing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingCode"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`console.off`, `console.devices_full`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`console.unavailable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Voids the pairing code (the dialog showing it was closed).",
+        "operationId": "cancel_pairing",
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -13175,6 +13357,70 @@
           }
         }
       },
+      "ConsoleBody": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "port"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1024-65535 and not the main port. A different port than before revokes every device.",
+            "minimum": 0
+          }
+        }
+      },
+      "ConsoleDevicesEvent": {
+        "type": "object",
+        "description": "A `console.devices` event exactly as `/ws/admin` sends it when a device pairs, is revoked or expires. Admin only:\noverlay sockets never get it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/DevicesPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ConsoleDevicesType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ConsoleDevicesType": {
+        "type": "string",
+        "enum": [
+          "console.devices"
+        ]
+      },
       "ConsoleStatus": {
         "oneOf": [
           {
@@ -13238,6 +13484,29 @@
           }
         ],
         "description": "Whether the console listens, and why not when it should."
+      },
+      "ConsoleView": {
+        "type": "object",
+        "description": "The console as the admin window shows it.",
+        "required": [
+          "enabled",
+          "port",
+          "status"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The port it listens on when switched on.",
+            "minimum": 0
+          },
+          "status": {
+            "$ref": "#/components/schemas/ConsoleStatus"
+          }
+        }
       },
       "Content": {
         "type": "string",
@@ -13580,6 +13849,30 @@
           }
         }
       },
+      "Device": {
+        "type": "object",
+        "description": "A paired device as the admin window lists it. `name` is the device's own input.",
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "DeviceLogin": {
         "type": "object",
         "required": [
@@ -13598,6 +13891,21 @@
           },
           "verification_uri": {
             "type": "string"
+          }
+        }
+      },
+      "DevicesPayload": {
+        "type": "object",
+        "description": "The `console.devices` payload: every paired device, never a hash.",
+        "required": [
+          "devices"
+        ],
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Device"
+            }
           }
         }
       },
@@ -15721,6 +16029,23 @@
           }
         }
       },
+      "PairingCode": {
+        "type": "object",
+        "description": "A pairing code the admin window shows.",
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "8 digits."
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        }
+      },
       "ParkedModule": {
         "type": "object",
         "required": [
@@ -17840,6 +18165,13 @@
               "$ref": "#/components/schemas/ClipStateEvent"
             },
             "description": "At most one: the clip player's latest state, published once at start."
+          },
+          "console.devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleDevicesEvent"
+            },
+            "description": "At most one: the paired console devices. Admin only, so absent from overlay snapshots."
           },
           "counter.marathon": {
             "type": "array",
