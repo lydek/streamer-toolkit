@@ -2803,6 +2803,26 @@
         }
       }
     },
+    "/api/admin/console": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Whether the remote console listens, on which port, or why it does not.",
+        "operationId": "console_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsoleStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/counters": {
       "get": {
         "tags": [
@@ -13154,6 +13174,70 @@
             "type": "boolean"
           }
         }
+      },
+      "ConsoleStatus": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "port",
+              "state"
+            ],
+            "properties": {
+              "port": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "listening"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Switched on but not listening: `console.port_in_use`, `console.port_invalid` or `console.unavailable`.",
+            "required": [
+              "port",
+              "code",
+              "state"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "failed"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Whether the console listens, and why not when it should."
       },
       "Content": {
         "type": "string",

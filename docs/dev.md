@@ -136,7 +136,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 - AI 協作：可以改實作、加測試；不得為了讓測試通過而放寬驗收條件、刪除測試或修改 CI 檢查。
 
 ## 安全與資料硬約束（不可省略）
-- HTTP／WebSocket 只綁 `127.0.0.1`，不開放區網。
+- HTTP／WebSocket 只綁 `127.0.0.1`，不開放區網。主監聽（管理介面、Overlay、樣板、管理 API）之外，只有預設關閉的遙控台監聽：另一個 port、自己的路由表、預設拒絕，不接受管理 token，也不提供 Overlay 與樣板路由；主監聽不讀任何 cookie（細節見 [design/pairing.md](design/pairing.md)）。
 - 管理 API 需要每次啟動產生的隨機 token，經 IPC 交給管理視窗、只放記憶體，不存 localStorage；檢查 Host 標頭與 Origin；管理視窗與 API 同源，不開 CORS；管理視窗只能導向 `/admin` 路徑，`/admin` 送嚴格 CSP（細節見 [architecture.md](architecture.md)）。
 - Overlay 路由唯讀，拿不到 OAuth Token，也不能呼叫管理 API。
 - 使用者樣板與 Overlay 絕不在管理視窗裡直接渲染；預覽放在只設 `sandbox="allow-scripts"` 的 iframe，資料用 `postMessage` 傳入。

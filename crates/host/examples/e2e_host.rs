@@ -65,6 +65,8 @@ async fn main() {
         app_version: "0.0.0-e2e".into(),
         latest_release_url: None,
         restart: Arc::new(|| {}),
+        // Any free port: the E2E Host never switches the console on by itself.
+        console_default_port: 0,
     })
     .await
     .expect("bind the E2E Host");
