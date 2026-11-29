@@ -100,6 +100,7 @@ fn main() {
     }
     data_folder::ensure_writable(&data_dir).unwrap_or_else(|e| unusable(e));
     let mut log_guard = init_logs(&data_dir.join("logs"));
+    log_panics();
     let instance = data_folder::instance_id(&data_dir).unwrap_or_else(|e| unusable(e));
     tracing::info!(data_dir = %data_dir.display(), "starting");
     // The single-instance plugin names its lock after the identifier: one running copy per data folder.
@@ -277,6 +278,31 @@ fn init_logs(dir: &Path) -> Option<WorkerGuard> {
         .with(console)
         .init();
     Some(guard)
+}
+
+/// Release builds have no console, so a panicked task would die without a trace: log where it happened. The
+/// payload may hold anything (viewer input, a token), so only its type goes into the log, never its text.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let payload = info.payload();
+        let payload = if payload.is::<&str>() || payload.is::<String>() {
+            "text"
+        } else {
+            "other"
+        };
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+        tracing::error!(
+            code = "desktop.panic",
+            location = location.as_deref().unwrap_or("unknown"),
+            thread = std::thread::current().name().unwrap_or("unnamed"),
+            payload,
+            "a task crashed"
+        );
+        default(info);
+    }));
 }
 
 /// Shows a native error box and exits; used before any window exists.
@@ -782,6 +808,43 @@ fn show_main_window(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_panic_logs_where_it_happened_but_not_its_message() {
+        use std::{
+            io::Write,
+            sync::{Arc, Mutex},
+        };
+        #[derive(Clone, Default)]
+        struct Buf(Arc<Mutex<Vec<u8>>>);
+        impl Write for Buf {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().write(b)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let buf = Buf::default();
+        let subscriber = tracing_subscriber::fmt()
+            .json()
+            .with_writer({
+                let buf = buf.clone();
+                move || buf.clone()
+            })
+            .finish();
+        super::log_panics();
+        let line = line!() + 2;
+        let caught = tracing::subscriber::with_default(subscriber, || {
+            std::panic::catch_unwind(|| panic!("secret-viewer-text"))
+        });
+        let _ = std::panic::take_hook();
+        assert!(caught.is_err());
+        let log = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+        assert!(log.contains("desktop.panic"), "{log}");
+        assert!(log.contains(&format!("main.rs:{line}:")), "{log}");
+        assert!(!log.contains("secret-viewer-text"), "{log}");
+    }
+
     #[test]
     fn the_activation_page_takes_only_a_device_code() {
         use super::twitch_activate_url;
