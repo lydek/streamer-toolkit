@@ -21,6 +21,40 @@ const TEMPLATE = `
   <template data-chat-message><li><b data-field="userName"></b>: <span data-field="text"></span></li></template>
 </ol>`
 
+describe('emotes', () => {
+  const show = (fragments: ChatEvent['payload']['fragments']) => {
+    const host = document.createElement('div')
+    const m = chat('a')
+    mount(host, parseTemplate(TEMPLATE, BASE, '1')!)([{ ...m, payload: { ...m.payload, fragments } }])
+    return host.querySelector<HTMLElement>('[data-field="text"]')!
+  }
+
+  it('shows an emote as an image between the words', () => {
+    const text = show([{ type: 'text', text: 'hi ' }, { type: 'emote', text: 'Kappa', emoteId: '25' }, { type: 'text', text: ' !' }])
+    const img = text.querySelector('img')!
+    expect(img.getAttribute('src')).toBe('https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/3.0')
+    expect([img.className, img.alt, img.title]).toEqual(['chat-emote', 'Kappa', 'Kappa'])
+    expect(text.textContent).toBe('hi  !')
+  })
+
+  it('shows the name of an emote whose image fails', () => {
+    const text = show([{ type: 'emote', text: 'Kappa', emoteId: '25' }])
+    text.querySelector('img')!.dispatchEvent(new Event('error'))
+    expect(text.querySelector('img')).toBeNull()
+    expect(text.textContent).toBe('Kappa')
+  })
+
+  it('keeps an odd emote ID and markup in a message as text', () => {
+    const text = show([
+      { type: 'emote', text: 'Odd', emoteId: '../x' },
+      { type: 'emote', text: 'Query', emoteId: '25?x=1' },
+      { type: 'text', text: '<img src=x onerror=alert(1)>' },
+    ])
+    expect(text.children).toHaveLength(0)
+    expect(text.textContent).toBe('OddQuery<img src=x onerror=alert(1)>')
+  })
+})
+
 describe('parseTemplate', () => {
   it('removes scripts and event handlers, also inside the message template', () => {
     const t = parseTemplate(

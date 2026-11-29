@@ -1,0 +1,9 @@
+/*
+ * An emote's size in any chat template: about as tall as the text around it, so lines barely move as images load.
+ * Lowered by the text's descent rather than centred, so it stays inside its line (compact cuts off what sticks out).
+ * Zero specificity, so a template's own `.chat-emote` (or `img`) rules win.
+ */
+:where(.chat-emote) {
+  height: 1.25em;
+  vertical-align: -0.25em;
+}

@@ -172,3 +172,92 @@ test('the Host counts each overlay kind it serves, ignores what overlays send, a
   await page.goto('about:blank')
   await expect.poll(counts).toEqual(before)
 })
+
+test('Twitch emotes are images in every built-in template and a user one, and their name when the image fails', { tag: '@host' }, async ({
+  page,
+  request,
+}) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64')
+  await page.route('https://static-cdn.jtvnw.net/**', (r) =>
+    r.request().url().includes('/404/') ? r.abort() : r.fulfill({ body: png, contentType: 'image/png' }),
+  )
+  // Proxies the Host, and adds a message with emotes: the simulator sends plain text only.
+  let socket: WebSocketRoute | undefined
+  await page.routeWebSocket(/\/ws\/overlay\?kind=chat$/, (ws) => {
+    ws.connectToServer()
+    socket = ws
+  })
+  await select(request, 'default')
+  await page.goto(`${HOST}/overlay/chat/`)
+  await expect(page.locator('li.message', { hasText: await say(request) }).filter({ visible: true })).toBeVisible()
+  const name = randomUUID()
+  socket!.send(
+    JSON.stringify({
+      id: name,
+      type: 'chat.message',
+      version: 1,
+      // Past every seq of the Host, whose later messages this page then ignores.
+      seq: Number.MAX_SAFE_INTEGER,
+      occurredAt: new Date().toISOString(),
+      source: 'simulation',
+      payload: {
+        userId: '1',
+        userLogin: 'emo',
+        userName: name,
+        color: null,
+        text: 'hi Kappa and BrokenEmote',
+        fragments: [
+          { type: 'text', text: 'hi ' },
+          { type: 'emote', text: 'Kappa', emoteId: '25' },
+          { type: 'text', text: ' and ' },
+          { type: 'emote', text: 'BrokenEmote', emoteId: '404' },
+        ],
+        badges: [],
+        highlighted: false,
+      },
+    }),
+  )
+
+  const message = page.locator('li', { hasText: name }).filter({ visible: true })
+  const emote = message.getByRole('img', { name: 'Kappa' })
+  const check = async () => {
+    await expect(emote).toHaveAttribute('src', 'https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/3.0')
+    await expect(message).toContainText('BrokenEmote')
+    await expect(message.locator('img')).toHaveCount(1)
+  }
+  for (const [selected, list] of [
+    ['default', 'ul.chat:not(.bubble):not(.compact)'],
+    ['bubble', 'ul.bubble'],
+    ['compact', 'ul.compact'],
+  ]) {
+    await select(request, selected)
+    await expect(page.locator(list).filter({ visible: true })).toBeVisible()
+    await check()
+    // As tall as about one line of text, and inside its message (compact cuts off what sticks out).
+    await expect
+      .poll(() =>
+        emote.evaluate((img) => {
+          const box = img.getBoundingClientRect()
+          const li = img.closest('li')!.getBoundingClientRect()
+          const ratio = box.height / parseFloat(getComputedStyle(img.parentElement!).fontSize)
+          return box.top >= li.top - 0.5 && box.bottom <= li.bottom + 0.5 && ratio > 1.2 && ratio < 1.4
+        }),
+      )
+      .toBe(true)
+    // The emote does not make its line noticeably taller than a line of text alone.
+    const extra = await message.evaluate((li) => {
+      const plain = li.cloneNode(true) as Element
+      plain.querySelectorAll('img').forEach((img) => img.replaceWith('Kappa'))
+      li.after(plain)
+      const taller = li.getBoundingClientRect().height - plain.getBoundingClientRect().height
+      plain.remove()
+      return taller
+    })
+    expect(extra).toBeLessThan(4)
+  }
+
+  writeTemplate(template('<li class="mine"><b data-field="userName"></b> <span data-field="text"></span></li>'))
+  await select(request, 'custom')
+  await expect(page.locator('li.mine').first()).toBeVisible()
+  await check()
+})
