@@ -14,7 +14,11 @@ use sqlx::SqlitePool;
 use toolkit_core::{commands::CommandTable, modules::Modules};
 use utoipa::{OpenApi, ToSchema};
 
-use super::{ErrorBody, db, db::SqliteSongs, error};
+use super::{
+    db,
+    db::SqliteSongs,
+    http::{ErrorBody, error},
+};
 use crate::{
     application::requests::{Changed, RequestError, RequestsService, Say},
     domain::requests::Request,
