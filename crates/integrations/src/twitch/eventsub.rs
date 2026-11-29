@@ -120,7 +120,7 @@ impl EventSub {
     /// Runs until the task is dropped: connects while signed in, stops on logout, retries with backoff.
     pub async fn run(self) {
         let mut account = self.helix.auth().account();
-        let mut failures = 0u32;
+        let mut backoff = crate::Backoff::default();
         loop {
             let user_id = account.borrow_and_update().clone();
             let Some(user_id) = user_id else {
@@ -131,7 +131,7 @@ impl EventSub {
                 continue;
             };
             let error = tokio::select! {
-                result = self.session(&user_id, &mut failures) => match result {
+                result = self.session(&user_id, &mut backoff) => match result {
                     Err(e) => e,
                 },
                 changed = account.changed() => {
@@ -143,12 +143,11 @@ impl EventSub {
                 }
             };
             (self.connected)(false);
-            failures += 1;
-            let backoff = crate::backoff(failures);
+            let delay = backoff.ended();
             // A 429 with a reset time waits at least that long (Helix points bucket).
             let wait = match &error {
-                EventSubError::Helix(HelixError::RateLimited(Some(reset))) => backoff.max(*reset),
-                _ => backoff,
+                EventSubError::Helix(HelixError::RateLimited(Some(reset))) => delay.max(*reset),
+                _ => delay,
             };
             tracing::warn!(error = %error, retry_in = ?wait, "EventSub session ended");
             tokio::select! {
@@ -161,7 +160,7 @@ impl EventSub {
     async fn session(
         &self,
         user_id: &str,
-        failures: &mut u32,
+        backoff: &mut crate::Backoff,
     ) -> Result<Infallible, EventSubError> {
         let mut socket = connect(&self.url, &self.tls).await?;
         // Until the welcome names the real interval; Twitch sends the welcome right after connecting.
@@ -178,7 +177,7 @@ impl EventSub {
                     keepalive = session.keepalive()?;
                     self.subscribe(user_id, &session.id).await?;
                     (self.connected)(true);
-                    *failures = 0;
+                    backoff.up();
                 }
                 "session_reconnect" => {
                     let url = message
