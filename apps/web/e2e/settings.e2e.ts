@@ -185,6 +185,47 @@ test('on a narrow window the settings menu fades at its right edge until scrolle
   await expect.poll(mask).toBe('none')
 })
 
+test('on a narrow window the settings menu scrolls to the open section, and its fade follows', async ({ page }) => {
+  await openAdmin(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const menu = page.getByRole('navigation', { name: zh.settings.sections })
+  /** The link shows whole, clear of the row's 2rem edge fade. */
+  const shown = (name: string) =>
+    section(page, name).evaluate((a) => {
+      const row = a.parentElement!.getBoundingClientRect()
+      const tab = a.getBoundingClientRect()
+      return tab.left >= row.left - 1 && tab.right <= row.right - 31
+    })
+  await page.goto('/admin/settings/debug')
+  await expect.poll(() => shown(zh.settings.menu.debug)).toBe(true)
+
+  await page.goto('/admin/settings/about')
+  await expect.poll(() => menu.evaluate((el) => el.scrollLeft + el.clientWidth >= el.scrollWidth - 1)).toBe(true)
+  await expect.poll(() => menu.evaluate((el) => getComputedStyle(el).maskImage)).toBe('none')
+
+  const scrollY = await page.evaluate(() => window.scrollY)
+  await section(page, zh.settings.menu.general).click()
+  await expect.poll(() => menu.evaluate((el) => el.scrollLeft)).toBe(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+})
+
+// 1180 with chat docked is the narrowest table before the rows turn into cards; it split 需要重新登入 in two.
+for (const width of [1280, 1180]) {
+  test(`at ${width}px with chat docked each permission state stays on one line`, async ({ page }) => {
+    await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+    await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto('/admin/settings/connections')
+    await expect(page.locator('#chat-dock')).toBeVisible()
+    const labels = page.locator('.perm-table td:last-child .p-tag-label')
+    await expect(labels.first()).toBeVisible()
+    // One line: the label is no taller than its own line height.
+    const lines = () => labels.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight))))
+    await expect.poll(async () => (await lines()).length).toBeGreaterThan(1)
+    expect((await lines()).every((n) => n === 1)).toBe(true)
+  })
+}
+
 test('the Twitch card names the account once, signs out from its head, and folds the Client ID away', async ({ page }) => {
   const signedIn = { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in' as const, user_id: '42', login: 'streamer_demo' } }
   const state = await mockAdmin(page, { overview: signedIn })

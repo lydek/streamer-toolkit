@@ -309,6 +309,7 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import FeatureList from './FeatureList.vue'
 import { keepFocus } from './page'
+import { revealCurrentTab } from './tabs'
 import { FEATURES, type Service, isOn, shareModules, unusedBy } from './features'
 import { saveServices, useServices } from './services'
 import SettingsHotkeys from './SettingsHotkeys.vue'
@@ -782,11 +783,17 @@ function checkMenuEnd() {
   menuAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
 }
 const menuObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(checkMenuEnd)
+/** Scrolls the sideways row to the open section (a no-op for the side menu), then updates the fade. */
+function revealSection() {
+  revealCurrentTab(menuEl.value)
+  checkMenuEnd()
+}
 // The feature groups arrive after the first load, and show only under 功能, so the row's width changes.
-watch([featureGroups, section], () => void nextTick(checkMenuEnd), { flush: 'post' })
+watch([featureGroups, section], () => void nextTick(revealSection), { flush: 'post' })
 
 onMounted(async () => {
   if (menuEl.value) menuObserver?.observe(menuEl.value)
+  revealSection()
   window.addEventListener('focus', reloadGeneral)
   document.addEventListener('visibilitychange', reloadGeneral)
   // Polled so a sign-in finished in the browser shows up, and so groups that failed to load retry. Started before
@@ -1075,8 +1082,8 @@ p + .form-panel {
   padding-inline-start: 1.25rem;
 }
 
-/* A feature name stays on one line (兌換 never splits into 兌／換). */
-.perm-table td:first-child {
+/* A feature name and its state stay on one line (兌換 never splits into 兌／換, nor 需要重新登入 in two). */
+.perm-table td:is(:first-child, :last-child) {
   white-space: nowrap;
 }
 
