@@ -163,6 +163,10 @@ pub(crate) enum LogEventKind {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LogEvent {
+    /// The alert's ID, as `alert.received` carries it, so a list that heard it live can tell the two apart; absent
+    /// for a redemption.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     /// RFC 3339.
     at: String,
     kind: LogEventKind,
@@ -250,6 +254,7 @@ async fn read_log(
             Some((
                 parse(&a.occurred_at)?,
                 LogEvent {
+                    id: Some(a.alert_id),
                     at: String::new(),
                     kind: kind(&a.kind)?,
                     user_name: a.user_name,
@@ -266,6 +271,7 @@ async fn read_log(
             Some((
                 parse(&r.redeemed_at)?,
                 LogEvent {
+                    id: None,
                     at: String::new(),
                     kind: LogEventKind::Redemption,
                     user_name: Some(r.user_name),

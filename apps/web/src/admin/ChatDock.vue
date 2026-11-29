@@ -49,6 +49,7 @@
     <p v-if="twitchOverview?.chat_missed_writes" role="alert">{{ t('chat.missedWrites', { n: twitchOverview.chat_missed_writes }) }}</p>
     <p v-if="twitchOverview?.chat_write_delayed" role="alert">{{ t('chat.writeDelayed') }}</p>
     <p v-if="historyFailed" role="alert">{{ t('chat.historyRetry') }}</p>
+    <p v-if="alertHistoryFailed" role="alert">{{ t('chat.alertHistoryRetry') }}</p>
     <div class="tools">
       <InputText
         v-if="searchOpen"
@@ -108,7 +109,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
-import { type FeedAlert, alertFeed } from './alertFeed'
+import { type FeedAlert, alertFeed, alertHistoryFailed } from './alertFeed'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import { chatDisplay } from './chatDisplay'
 import RewardPicker from './RewardPicker.vue'

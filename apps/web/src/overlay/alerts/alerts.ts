@@ -16,7 +16,7 @@ export const ALERT_KINDS = Object.keys({
 } satisfies Record<AlertKind, 0>) as AlertKind[]
 
 /** One line saying what happened, e.g. "Viewer 送了 20 份訂閱！". The name is viewer text: show it as text only. */
-export function alertTitle(p: AlertPayload): string {
+export function alertTitle(p: Pick<AlertPayload, 'kind' | 'userName' | 'months' | 'count' | 'bits' | 'viewers'>): string {
   const { t } = i18n.global
   return t(`alerts.text.${p.kind}`, {
     name: p.userName ?? t('alerts.anonymous'),
