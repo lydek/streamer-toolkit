@@ -42,21 +42,27 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
   const sounds = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: Schemas['Sound'][] }>({
     state: 'loading',
   })
+  let soundsRequest = 0
   async function loadSounds() {
+    const mine = ++soundsRequest
     try {
-      sounds.value = { state: 'ready', items: (await api(client.GET('/api/admin/sounds'))).sounds }
+      const { sounds: items } = await api(client.GET('/api/admin/sounds'))
+      if (mine === soundsRequest) sounds.value = { state: 'ready', items }
     } catch {
-      sounds.value = { state: 'failed' }
+      if (mine === soundsRequest) sounds.value = { state: 'failed' }
     }
   }
   watch(drawer.current, (id) => id === 'sound' && void loadSounds())
   // The playlists for the music drawer; reloaded when it opens.
   const playlists = shallowRef<Schemas['MusicPlaylist'][]>([])
+  let playlistsRequest = 0
   async function loadPlaylists() {
+    const mine = ++playlistsRequest
     try {
-      playlists.value = (await api(client.GET('/api/admin/music'))).playlists
+      const page = await api(client.GET('/api/admin/music'))
+      if (mine === playlistsRequest) playlists.value = page.playlists
     } catch (e) {
-      onError(e)
+      if (mine === playlistsRequest) onError(e)
     }
   }
   watch(drawer.current, (id) => id === 'bgm' && void loadPlaylists())
@@ -64,12 +70,15 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
   // a live message may have changed them.
   const feed = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: FeedItem[] }>({ state: 'loading' })
   let feedTimer: ReturnType<typeof setTimeout> | undefined
+  let feedRequest = 0
   async function loadFeed() {
     feedTimer = undefined
+    const mine = ++feedRequest
     try {
-      feed.value = { state: 'ready', items: await api(client.GET('/api/admin/feed')) }
+      const items = await api(client.GET('/api/admin/feed'))
+      if (mine === feedRequest) feed.value = { state: 'ready', items }
     } catch {
-      feed.value = { state: 'failed' }
+      if (mine === feedRequest) feed.value = { state: 'failed' }
     }
   }
   const reloadFeedSoon = () => (feedTimer ??= setTimeout(() => void loadFeed(), 1000))

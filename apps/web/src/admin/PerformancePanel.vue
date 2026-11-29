@@ -48,11 +48,17 @@ const { t } = useI18n()
 const perf = shallowRef<Schemas['Performance'] | null>()
 const percent = (n: number) => `${n.toFixed(1)}%`
 
+// A read still waiting when the next tick comes is not doubled; the tick is skipped.
+let loading = false
 async function load() {
+  if (loading) return
+  loading = true
   try {
     perf.value = await api(client.GET('/api/admin/performance'))
   } catch {
     // The last numbers stay until the next sample.
+  } finally {
+    loading = false
   }
 }
 
