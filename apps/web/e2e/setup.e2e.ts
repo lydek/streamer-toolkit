@@ -102,3 +102,31 @@ test('signing in from setup: the code can be copied, and the Client ID is change
   await page.getByRole('button', { name: zh.twitch.copyCode }).click()
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('WDJB-MJHT')
 })
+
+test('setup shows the app’s name, five step bars in one row, and each address in a box with its copy button', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
+  await page.goto('/admin/setup')
+  await expect(heading(page, 'register')).toBeVisible()
+  await expect(page.locator('.setup .brand')).toContainText(zh.app.name)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(zh.setup.title)
+  const steps = page.getByRole('list', { name: zh.setup.steps }).getByRole('listitem')
+  await expect(steps).toHaveCount(5)
+  await expect(steps.first()).toHaveAttribute('aria-current', 'step')
+  for (const [width, height] of [[1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    // One row: every bar starts at the same height.
+    const tops = await steps.evaluateAll((lis) => lis.map((li) => Math.round(li.getBoundingClientRect().top)))
+    expect(new Set(tops).size, `${width}px`).toBe(1)
+    const inBox = await page.locator('.copy').evaluateAll((boxes) =>
+      boxes.map((box) => {
+        const b = box.getBoundingClientRect()
+        const button = box.querySelector('button')!.getBoundingClientRect()
+        const border = getComputedStyle(box).borderTopWidth
+        return border !== '0px' && button.left >= b.left && button.right <= b.right && button.top >= b.top && button.bottom <= b.bottom
+      }),
+    )
+    expect(inBox, `${width}px`).toEqual([true, true])
+    expect(await scrollsSideways(page), `${width}px`).toBe(false)
+  }
+})
