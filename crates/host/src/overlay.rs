@@ -503,6 +503,9 @@ struct SnapshotPayload {
     /// At most one: the chat template in use and its error. Admin only, so absent from overlay snapshots.
     #[serde(rename = "template.status", default)]
     template_status: Vec<crate::templates::TemplateStatusEvent>,
+    /// At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "checkin.outbox", default)]
+    checkin_outbox: Vec<crate::admin::CheckinOutboxEvent>,
 }
 
 #[cfg(test)]
@@ -531,6 +534,7 @@ mod tests {
                 "alert.outcome",
                 "overlay.connections",
                 "template.status",
+                "checkin.outbox",
                 "chat.first",
                 "checkin.changed",
                 "redemption.changed",
@@ -563,6 +567,7 @@ mod tests {
             "alert.outcome",
             "overlay.connections",
             "template.status",
+            "checkin.outbox",
             "chat.message",
             "chat.removed",
             "chat.first",
@@ -673,6 +678,18 @@ mod tests {
         let connections = Arc::new(OverlayConnections::default());
         let _chat = connections.open(Some(OverlayKind::Chat));
         bus.retain(CONNECTIONS_EVENT, 1);
+        bus.retain("checkin.outbox", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "co".into(),
+            event_type: "checkin.outbox",
+            version: 1,
+            occurred_at: "2026-11-29T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "pending": 1, "oldest_pending_at": "2026-11-29T09:00:00.000Z", "dead_letters": [{
+                "event_id": "e1", "occurred_at": "2026-11-29T08:00:00.000Z", "failed_at": "2026-11-29T08:01:00.000Z",
+                "attempts": 5, "error": "boom", "user_name": "小魚", "reward_title": "打卡"
+            }] }),
+        });
         bus.retain("template.status", 1);
         bus.publish(toolkit_core::bus::Event {
             id: "tpl".into(),

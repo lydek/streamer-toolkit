@@ -174,6 +174,7 @@ import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { acceptAlert } from './alertFeed'
+import { acceptOutbox } from './checkinOutbox'
 import { drawerId, useDrawer } from './drawer'
 import { clockText, errorToast, isDown, obsLight, servicesDown, twitchLight, twitchOverview, followTwitch, useLiveEvents } from './home'
 import PendingCount from './PendingCount.vue'
@@ -202,6 +203,7 @@ const overview = twitchOverview
 const live = useLiveEvents(2000, (msg) => {
   pending.onMessage(msg)
   acceptAlert(msg)
+  acceptOutbox(msg)
 })
 // The Twitch status follows `twitch.status`; losing the Host's own connection shows as failed.
 followTwitch(live)

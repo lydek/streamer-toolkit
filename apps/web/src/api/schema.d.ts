@@ -3750,7 +3750,10 @@ export interface components {
         CheckinHiddenPayload: Record<string, never>;
         /** @enum {string} */
         CheckinHiddenType: "checkin.hidden";
-        /** @description Redemptions waiting for the check-in module (while it is paused), and those it failed to take. */
+        /**
+         * @description Redemptions waiting for the check-in module (while it is paused), and those it failed to take; also the payload of
+         *     `checkin.outbox`.
+         */
         CheckinOutbox: {
             dead_letters: components["schemas"]["CheckinDeadLetter"][];
             /** @description RFC 3339: when the oldest waiting redemption happened. */
@@ -3758,6 +3761,24 @@ export interface components {
             /** Format: int64 */
             pending: number;
         };
+        /**
+         * @description A `checkin.outbox` event exactly as `/ws/admin` sends it whenever the check-in backlog or its dead letters change
+         *     (the same body as `GET /api/admin/checkin/outbox`). Viewer text inside, so admin only: overlay sockets never get
+         *     `checkin.*` events they do not read.
+         */
+        CheckinOutboxEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["CheckinOutbox"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["CheckinOutboxType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        CheckinOutboxType: "checkin.outbox";
         /** @description `user_name` is raw Twitch text. */
         CheckinRecent: {
             /** Format: int32 */
@@ -5453,6 +5474,8 @@ export interface components {
             "chat.removed": components["schemas"]["ChatRemovedEvent"][];
             /** @description At most one: the chat overlay's text size. */
             "chat.text_size": components["schemas"]["ChatTextSizeEvent"][];
+            /** @description At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots. */
+            "checkin.outbox"?: components["schemas"]["CheckinOutboxEvent"][];
             /** @description At most one: the latest sub marathon timer. */
             "counter.marathon": components["schemas"]["MarathonEvent"][];
             /** @description At most one: every counter's latest value. */
