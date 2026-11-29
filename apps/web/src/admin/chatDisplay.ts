@@ -50,19 +50,23 @@ export async function saveChatDisplay(change: Partial<ChatDisplay>): Promise<voi
 export const badgeImages = shallowRef(new Map<string, Schemas['BadgeImage']>())
 let owner: string | undefined
 let badgeRequest = 0
+/** Reads of the badge list for one account before it gives up until the account changes. */
+const BADGE_TRIES = 5
 export function loadBadges(id?: string) {
   if (id === owner) return
   owner = id
   const version = ++badgeRequest
   badgeImages.value = new Map()
   if (!id) return
+  let tries = 0
   async function fetchBadges() {
     if (version !== badgeRequest) return
+    tries++
     const list = await api(client.GET('/api/admin/chat/badges')).catch(() => [])
     if (version !== badgeRequest) return
     if (list.length) {
       badgeImages.value = new Map(list.map((b) => [`${b.setId}/${b.id}`, b]))
-    } else {
+    } else if (tries < BADGE_TRIES) {
       setTimeout(fetchBadges, RETRY_MS)
     }
   }

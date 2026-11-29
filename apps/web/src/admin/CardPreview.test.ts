@@ -43,4 +43,10 @@ it('sends each sandboxed preview a sample card in the form’s style, again afte
     return msg.type === 'checkin.stamped' ? [msg.payload.title] : []
   })
   expect(titles).toContain('換了')
+
+  // The same card again (a new object from the form): nothing is posted.
+  const before = posts[1].mock.calls.length
+  await wrapper.setProps({ style: { ...style, title: '換了' } })
+  await flushPromises()
+  expect(posts[1].mock.calls.length).toBe(before)
 })

@@ -24,6 +24,7 @@
             ref="frames"
             class="preview"
             sandbox="allow-scripts"
+            loading="lazy"
             tabindex="-1"
             :src="`/overlay/${overlay}/?preview&template=${id}`"
             :title="label(id)"
