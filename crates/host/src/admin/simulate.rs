@@ -1,5 +1,54 @@
 use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use toolkit_core::time::{self, Timestamp};
+
+/// The viewers a simulated event uses when no name is given, in turn (login, display name, name colour), so tests
+/// of the chat display and overlays see several viewers, Chinese names and colours. Never recorded anywhere.
+const VIEWERS: [(&str, &str, &str); 10] = [
+    ("fish_tw", "小魚", "#FF7F50"),
+    ("akai_tw", "阿凱", "#1E90FF"),
+    ("berry_tw", "莓莓", "#FF69B4"),
+    ("orange_tw", "橘子", "#DAA520"),
+    ("rain_tw", "小雨", "#5F9EA0"),
+    ("pianocat", "pianocat", "#9ACD32"),
+    ("passerby_tw", "路人甲", "#8A2BE2"),
+    ("newfriend_tw", "新朋友", "#00FF7F"),
+    ("star_tw", "星星", "#FFFF00"),
+    ("bear_tw", "小熊", "#D2691E"),
+];
+static NEXT_VIEWER: AtomicUsize = AtomicUsize::new(0);
+
+/// Who a simulated event comes from.
+struct Viewer {
+    id: String,
+    login: String,
+    name: String,
+    color: Option<String>,
+}
+
+/// The `n`th viewer of the list (it wraps around).
+fn listed(n: usize) -> Viewer {
+    let (login, name, color) = VIEWERS[n % VIEWERS.len()];
+    Viewer {
+        id: format!("sim-{login}"),
+        login: login.into(),
+        name: name.into(),
+        color: Some(color.into()),
+    }
+}
+
+/// The given name (as the one simulator account, as before), or the next viewer of the list when it is blank.
+fn viewer(name: &str) -> Viewer {
+    match name.trim() {
+        "" => listed(NEXT_VIEWER.fetch_add(1, Ordering::Relaxed)),
+        name => Viewer {
+            id: "simulator".into(),
+            login: "simulator".into(),
+            name: name.chars().take(SIMULATED_NAME_MAX).collect(),
+            color: None,
+        },
+    }
+}
 
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -7,9 +56,31 @@ pub(crate) struct SimulatedChat {
     #[serde(default)]
     user_name: String,
     text: String,
+    /// 1 to 20 messages (default 1). More than one: the first is `text` from `user_name`, the rest come one by one
+    /// from the next viewers of the list, each with another line, so a busy chat can be seen.
+    #[serde(default)]
+    count: Option<u32>,
 }
 
 const SIMULATED_TEXT_MAX: usize = 500;
+
+const BURST_MAX: u32 = 20;
+
+/// The pause between the messages of a burst, so the chat overlay animates each (short in tests).
+const BURST_GAP: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(test) { 20 } else { 300 });
+
+/// What the rest of a burst says, in turn.
+const BURST_LINES: [&str; 8] = [
+    "哈囉！",
+    "這首好好聽",
+    "+1",
+    "主播晚安",
+    "第一次來，好熱鬧",
+    "今天唱什麼？",
+    "LUL",
+    "88888",
+];
 
 /// Sends a chat message tagged `source=simulation` through the same path as Twitch chat.
 #[utoipa::path(
@@ -23,10 +94,23 @@ pub(super) async fn simulate_chat(
     State(s): State<Arc<AdminState>>,
     Json(body): Json<SimulatedChat>,
 ) -> Response {
-    match send_chat(&s, &body.user_name, &body.text) {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(code) => error(StatusCode::BAD_REQUEST, code),
+    let count = body.count.unwrap_or(1);
+    if !(1..=BURST_MAX).contains(&count) {
+        return error(StatusCode::BAD_REQUEST, "simulate.invalid_count");
     }
+    if let Err(code) = send_chat(&s, &body.user_name, &body.text) {
+        return error(StatusCode::BAD_REQUEST, code);
+    }
+    // The rest go out in the background, so the request answers at once.
+    if count > 1 {
+        tokio::spawn(async move {
+            for n in 1..count as usize {
+                tokio::time::sleep(BURST_GAP).await;
+                let _ = send_chat(&s, "", BURST_LINES[(n - 1) % BURST_LINES.len()]);
+            }
+        });
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 /// A chat message tagged `source=simulation`, through the same path as Twitch chat; it reaches the chat display only.
@@ -35,18 +119,15 @@ pub(crate) fn send_chat(s: &AdminState, user_name: &str, text: &str) -> Result<(
     if text.is_empty() || text.chars().count() > SIMULATED_TEXT_MAX {
         return Err("simulate.invalid_text");
     }
-    let user_name = match user_name.trim() {
-        "" => "Simulator",
-        name => name,
-    };
+    let who = viewer(user_name);
     s.chat.receive(
         ChatMessage {
             id: uuid::Uuid::now_v7().to_string(),
             broadcaster_id: String::new(),
-            user_id: "simulator".into(),
-            user_login: "simulator".into(),
-            user_name: user_name.chars().take(25).collect(),
-            color: None,
+            user_id: who.id,
+            user_login: who.login,
+            user_name: who.name,
+            color: who.color,
             text: text.into(),
             fragments: vec![Fragment::Text(text.into())],
             badges: Vec::new(),
@@ -66,7 +147,7 @@ pub(crate) fn send_chat(s: &AdminState, user_name: &str, text: &str) -> Result<(
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SimulatedAlert {
     kind: AlertKindName,
-    /// Up to 25 characters; empty means "Simulator".
+    /// Up to 25 characters; empty takes the next viewer of the built-in list.
     #[serde(default)]
     user_name: String,
     /// Months (`resubscribe`), subs (`gift`, 1 to 100), Bits (`cheer`) or raiders (`raid`), 1 to 100000;
@@ -126,12 +207,11 @@ fn simulated_alerts(body: SimulatedAlert) -> Result<Vec<Alert>, &'static str> {
         AlertKindName::Raid => AlertKind::Raid { viewers: amount()? },
     };
     let now = time::millis(Timestamp::now());
-    // Like the simulated chat, every simulated viewer is the "simulator" account.
-    let alert = |user_name: Option<String>, kind| Alert {
+    let alert = |who: Viewer, kind| Alert {
         id: uuid::Uuid::now_v7().to_string(),
-        user_id: Some("simulator".into()),
-        user_login: Some("simulator".into()),
-        user_name,
+        user_id: Some(who.id),
+        user_login: Some(who.login),
+        user_name: Some(who.name),
         kind,
         occurred_at: now.clone(),
     };
@@ -139,13 +219,10 @@ fn simulated_alerts(body: SimulatedAlert) -> Result<Vec<Alert>, &'static str> {
         AlertKind::Gift { count, .. } => count,
         _ => 0,
     };
-    let mut alerts = vec![alert(
-        Some(if name.is_empty() { "Simulator" } else { name }.into()),
-        kind,
-    )];
-    alerts.extend((1..=recipients).map(|n| {
+    let mut alerts = vec![alert(viewer(name), kind)];
+    alerts.extend((1..=recipients).map(|_| {
         alert(
-            Some(format!("Recipient{n}")),
+            viewer(""),
             AlertKind::Subscribe {
                 tier: 1,
                 gifted: true,
@@ -221,11 +298,7 @@ pub(crate) fn send_checkin(
     user_name: &str,
     stamps: u32,
 ) -> Result<(), &'static str> {
-    let name: String = match user_name.trim() {
-        "" => "Simulator".into(),
-        name => name.chars().take(25).collect(),
-    };
-    if s.checkin.simulate_card(&name, stamps) {
+    if s.checkin.simulate_card(&viewer(user_name).name, stamps) {
         Ok(())
     } else {
         Err("simulate.invalid_stamps")
@@ -235,6 +308,18 @@ pub(crate) fn send_checkin(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_viewer_list_goes_round_and_a_given_name_stays_the_simulator() {
+        assert_ne!(listed(0).name, listed(1).name);
+        assert_eq!(listed(10).login, listed(0).login);
+        assert!(listed(3).color.is_some());
+        let named = viewer(" Tester ");
+        assert_eq!(
+            (named.id.as_str(), named.name.as_str(), named.color),
+            ("simulator", "Tester", None)
+        );
+    }
 
     fn simulate(json: serde_json::Value) -> Result<Vec<Alert>, &'static str> {
         simulated_alerts(serde_json::from_value(json).unwrap())
@@ -285,8 +370,16 @@ mod tests {
                 tier: 1,
                 gifted: true
             }));
+        // A blank name takes a viewer from the list, with its own account; so does each gift recipient.
         let follow = simulate(serde_json::json!({"kind":"follow","userName":"  "})).unwrap();
-        assert_eq!(follow[0].user_name.as_deref(), Some("Simulator"));
+        let name = follow[0].user_name.clone().unwrap();
+        assert!(VIEWERS.iter().any(|v| v.1 == name), "{name}");
+        assert!(follow[0].user_id.as_deref().unwrap().starts_with("sim-"));
+        assert!(
+            gift[1..]
+                .iter()
+                .all(|a| a.user_id.as_deref().unwrap().starts_with("sim-"))
+        );
 
         for (json, code) in [
             (

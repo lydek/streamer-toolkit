@@ -2,13 +2,15 @@
   <AppDrawer id="chat" :title="title" full-page="/chat">
     <template #actions>
       <ObsStatusLink overlay="/overlay/chat/" />
-      <form @submit.prevent="sendChat">
+      <form @submit.prevent="sendChat()">
         <p>{{ t('simulate.hint') }}</p>
         <label for="sim-user">{{ t('simulate.userName') }}</label>
         <InputText id="sim-user" v-model="simUser" autocomplete="off" maxlength="25" />
         <label for="sim-text">{{ t('simulate.text') }}</label>
         <InputText id="sim-text" v-model="simText" autocomplete="off" maxlength="500" required />
         <Button type="submit" :label="t('simulate.send')" icon="pi pi-send" :disabled="busy" />
+        <!-- The message, then lines from other viewers one after another, to see a busy chat. -->
+        <Button :label="t('simulate.burst')" icon="pi pi-comments" outlined :disabled="busy || !simText.trim()" @click="sendChat(BURST)" />
       </form>
       <DrawerNotice />
     </template>
@@ -29,7 +31,7 @@ import ChatNow from './ChatNow.vue'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
-import { simulateChat } from './simulate'
+import { BURST, simulateChat } from './simulate'
 
 defineProps<{ title: string; broadcasterId?: string; disconnected: boolean }>()
 // Kept by the home page, so messages keep arriving while the drawer is closed.
@@ -39,9 +41,10 @@ const { busy, run, notify } = useHomeDrawer()
 const simUser = ref('')
 const simText = ref('')
 
-const sendChat = () =>
+const sendChat = (count = 1) =>
   run(async () => {
-    await simulateChat({ userName: simUser.value, text: simText.value })
+    // One message keeps the plain request; 連送 adds how many.
+    await simulateChat({ userName: simUser.value, text: simText.value, ...(count > 1 ? { count } : {}) })
     simText.value = ''
     notify(t('simulate.sent'), false)
   })
