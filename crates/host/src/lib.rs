@@ -378,6 +378,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         helix: config.twitch.helix.clone(),
         http: http.clone(),
         twitch: twitch.clone(),
+        data_dir: config.data_dir.clone(),
     });
     let viewers = Arc::new(viewers::start(config.db.clone(), profiles.clone()));
     let clips = Arc::new(clips::ClipsService::new(

@@ -2,10 +2,7 @@
 
 use sqlx::{SqliteConnection, SqlitePool, migrate::Migrator};
 
-use crate::{
-    application::{Recorded, RepositoryError, ViewerRepository},
-    domain::Sighting,
-};
+use crate::application::{Pending, Recorded, RepositoryError, ViewerRepository};
 use toolkit_core::time::{self, Timestamp};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
@@ -25,39 +22,82 @@ fn storage(e: impl std::fmt::Display) -> RepositoryError {
 }
 
 impl ViewerRepository for SqliteViewers {
-    async fn record(
-        &self,
-        sightings: &[(Sighting, Timestamp)],
-    ) -> Result<Vec<Recorded>, RepositoryError> {
+    async fn record(&self, sightings: &[Pending]) -> Result<Vec<Recorded>, RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
         let mut results = Vec::with_capacity(sightings.len());
-        for (sighting, at) in sightings {
-            results.push(record_sighting(&mut tx, sighting, *at).await?);
+        for pending in sightings {
+            results.push(record_sighting(&mut tx, pending).await?);
         }
         tx.commit().await.map_err(storage)?;
         Ok(results)
     }
 
     async fn set_avatar(&self, user_id: &str, url: &str) -> Result<(), RepositoryError> {
-        sqlx::query("UPDATE viewers SET avatar_url = ? WHERE twitch_user_id = ?")
-            .bind(url)
-            .bind(user_id)
-            .execute(&self.pool)
-            .await
-            .map_err(storage)?;
+        sqlx::query(
+            "UPDATE viewers SET avatar_url = ?, next_attempt_at = NULL WHERE twitch_user_id = ?",
+        )
+        .bind(url)
+        .bind(user_id)
+        .execute(&self.pool)
+        .await
+        .map_err(storage)?;
         Ok(())
+    }
+
+    async fn due_avatars(
+        &self,
+        now: Timestamp,
+        limit: u32,
+    ) -> Result<Vec<String>, RepositoryError> {
+        // Never tried first (NULL), then the longest overdue.
+        sqlx::query_scalar(
+            "SELECT twitch_user_id FROM viewers WHERE avatar_url IS NULL \
+             AND (next_attempt_at IS NULL OR next_attempt_at <= ?) \
+             ORDER BY next_attempt_at, rowid LIMIT ?",
+        )
+        .bind(time::micros(now))
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)
+    }
+
+    async fn postpone_avatars(
+        &self,
+        ids: &[String],
+        until: Timestamp,
+    ) -> Result<(), RepositoryError> {
+        let mut q =
+            sqlx::QueryBuilder::<sqlx::Sqlite>::new("UPDATE viewers SET next_attempt_at = ");
+        q.push_bind(time::micros(until));
+        q.push(" WHERE twitch_user_id IN (");
+        let mut list = q.separated(", ");
+        for id in ids {
+            list.push_bind(id);
+        }
+        q.push(")");
+        q.build().execute(&self.pool).await.map_err(storage)?;
+        Ok(())
+    }
+
+    async fn next_avatar_at(&self) -> Result<Option<Timestamp>, RepositoryError> {
+        let next: Option<String> =
+            sqlx::query_scalar("SELECT MIN(next_attempt_at) FROM viewers WHERE avatar_url IS NULL")
+                .fetch_one(&self.pool)
+                .await
+                .map_err(storage)?;
+        Ok(next.and_then(|t| t.parse().ok()))
     }
 }
 
 async fn record_sighting(
     conn: &mut SqliteConnection,
-    s: &Sighting,
-    at: Timestamp,
+    pending: &Pending,
 ) -> Result<Recorded, RepositoryError> {
-    let at = time::micros(at);
+    let s = &pending.sighting;
     let role = |f: fn(&crate::domain::Roles) -> bool| s.roles.as_ref().map(f);
     // A NULL role (not shown by this event) keeps the stored one; a new viewer starts without roles.
-    // A new row's first sighting is this one; an existing row keeps its earlier first sighting.
+    // A new row's first sighting is the entry's earliest; an existing row keeps its earlier first sighting.
     // The caller holds a transaction. Two sightings can have the same timestamp.
     // Read before the update below changes it: the chat bot's 回訪 counts from it.
     let last_seen: Option<String> =
@@ -69,7 +109,7 @@ async fn record_sighting(
     let no_avatar: bool = sqlx::query_scalar(
             "INSERT INTO viewers (twitch_user_id, login, display_name, broadcaster, moderator, vip, subscriber, \
              first_seen_at, last_seen_at) \
-             VALUES (?1, ?2, ?3, COALESCE(?4, 0), COALESCE(?5, 0), COALESCE(?6, 0), COALESCE(?7, 0), ?8, ?8) \
+             VALUES (?1, ?2, ?3, COALESCE(?4, 0), COALESCE(?5, 0), COALESCE(?6, 0), COALESCE(?7, 0), ?8, ?9) \
              ON CONFLICT (twitch_user_id) DO UPDATE SET login = excluded.login, \
              display_name = excluded.display_name, last_seen_at = excluded.last_seen_at, \
              broadcaster = COALESCE(?4, broadcaster), moderator = COALESCE(?5, moderator), \
@@ -83,7 +123,8 @@ async fn record_sighting(
         .bind(role(|r| r.moderator))
         .bind(role(|r| r.vip))
         .bind(role(|r| r.subscriber))
-        .bind(at)
+        .bind(time::micros(pending.first))
+        .bind(time::micros(pending.last))
         .fetch_one(conn)
         .await
         .map_err(storage)?;
@@ -184,12 +225,15 @@ fn name((twitch_user_id, login, display_name): (String, String, String)) -> View
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infrastructure::start;
+    use crate::{application::ViewerService, domain::Sighting, infrastructure::start};
     use sqlx::sqlite::SqlitePoolOptions;
     use std::{
         future::Future,
         pin::Pin,
-        sync::{Arc, Mutex},
+        sync::{
+            Arc, Mutex,
+            atomic::{AtomicBool, Ordering},
+        },
         time::Duration,
     };
     use toolkit_core::{
@@ -367,11 +411,12 @@ mod tests {
     async fn identical_timestamps_only_mark_one_sighting_new() {
         let repo = SqliteViewers::new(pool().await);
         let at = Timestamp::now();
-        let sighting = Sighting::from_chat(&chat("fan", "Fan", vec![]));
-        let results = repo
-            .record(&[(sighting.clone(), at), (sighting, at)])
-            .await
-            .unwrap();
+        let pending = Pending {
+            sighting: Sighting::from_chat(&chat("fan", "Fan", vec![])),
+            first: at,
+            last: at,
+        };
+        let results = repo.record(&[pending.clone(), pending]).await.unwrap();
         assert!(results[0].new);
         assert!(!results[1].new);
     }
@@ -521,5 +566,119 @@ mod tests {
         );
         let now = settle(&pool, |r| r.len() == 2).await;
         assert_eq!(now[1].0, "redeemer");
+    }
+
+    /// The real repository, failing every write while `down`.
+    struct Flaky {
+        inner: SqliteViewers,
+        down: Arc<AtomicBool>,
+    }
+
+    impl ViewerRepository for Flaky {
+        async fn record(&self, sightings: &[Pending]) -> Result<Vec<Recorded>, RepositoryError> {
+            if self.down.load(Ordering::SeqCst) {
+                return Err(RepositoryError("locked".into()));
+            }
+            self.inner.record(sightings).await
+        }
+        async fn set_avatar(&self, id: &str, url: &str) -> Result<(), RepositoryError> {
+            self.inner.set_avatar(id, url).await
+        }
+        async fn due_avatars(
+            &self,
+            now: Timestamp,
+            limit: u32,
+        ) -> Result<Vec<String>, RepositoryError> {
+            self.inner.due_avatars(now, limit).await
+        }
+        async fn postpone_avatars(
+            &self,
+            ids: &[String],
+            until: Timestamp,
+        ) -> Result<(), RepositoryError> {
+            self.inner.postpone_avatars(ids, until).await
+        }
+        async fn next_avatar_at(&self) -> Result<Option<Timestamp>, RepositoryError> {
+            self.inner.next_avatar_at().await
+        }
+    }
+
+    #[tokio::test]
+    async fn sightings_during_a_failing_database_are_kept_and_merged() {
+        let pool = pool().await;
+        let down = Arc::new(AtomicBool::new(true));
+        let viewers = ViewerService::start(
+            Flaky {
+                inner: SqliteViewers::new(pool.clone()),
+                down: down.clone(),
+            },
+            Arc::new(Stuck),
+        );
+        let before = time::micros(Timestamp::now());
+        // Answered with nothing as soon as the write fails, not after the database is back.
+        let m = chat("fan", "Fan", vec![ChatBadge::Moderator]);
+        let seen = viewers.receive_chat_seen(&m, Source::Twitch).await;
+        assert_eq!(seen, crate::ChatSeen::default());
+        let between = time::micros(Timestamp::now());
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        viewers.receive_chat(&chat("newfan", "NewFan", vec![]), Source::Twitch);
+        down.store(false, Ordering::SeqCst);
+
+        let mut now = rows(&pool).await;
+        for _ in 0..300 {
+            if now.first().is_some_and(|r| r.0 == "newfan") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            now = rows(&pool).await;
+        }
+        assert_eq!(
+            (now.len(), now[0].1.as_str(), now[0].3),
+            (1, "NewFan", false)
+        );
+        let (first, last): (String, String) =
+            sqlx::query_as("SELECT first_seen_at, last_seen_at FROM viewers")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(before <= first && first <= between, "the earliest sighting");
+        assert!(last > between, "the latest sighting");
+    }
+
+    #[tokio::test]
+    async fn a_scheduled_lookup_survives_a_restart_and_chatting_does_not_bring_it_forward() {
+        let pool = pool().await;
+        let repo = SqliteViewers::new(pool.clone());
+        let at = Timestamp::now();
+        let seen = |id: &str| {
+            let mut m = chat(id, id, vec![]);
+            m.user_id = id.into();
+            Pending {
+                sighting: Sighting::from_chat(&m),
+                first: at,
+                last: at,
+            }
+        };
+        repo.record(&[seen("1"), seen("2")]).await.unwrap();
+        let later = at + Duration::from_secs(3600);
+        repo.postpone_avatars(&["1".into()], later).await.unwrap();
+        repo.record(&[seen("1")]).await.unwrap();
+        // A new repository over the same database, as after a restart.
+        let repo = SqliteViewers::new(pool.clone());
+        assert_eq!(repo.due_avatars(at, 100).await.unwrap(), ["2"]);
+        assert_eq!(repo.due_avatars(later, 100).await.unwrap(), ["2", "1"]);
+        repo.set_avatar("2", AVATAR).await.unwrap();
+        assert_eq!(
+            repo.next_avatar_at().await.unwrap().map(time::micros),
+            Some(time::micros(later))
+        );
+
+        let profiles = Arc::new(Fixed {
+            url: AVATAR,
+            asked: Mutex::default(),
+        });
+        let _viewers = start(pool.clone(), profiles.clone());
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(profiles.asked.lock().unwrap().is_empty(), "not due yet");
     }
 }
