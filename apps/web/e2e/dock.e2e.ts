@@ -279,3 +279,16 @@ test('with chat docked at 1280px the home drawer floats over the tiles instead o
   const [m2, a2] = await Promise.all([main.boundingBox(), aside.boundingBox()])
   expect(a2!.x).toBeGreaterThanOrEqual(m2!.x + m2!.width - 1)
 })
+
+test('at 340px wide every chat filter shows whole, wrapping to a second line instead of being cut off', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { open: true, width: 340 })
+  const filters = panel(page).locator('.filters')
+  await expect(filters.getByRole('button').first()).toBeVisible()
+  const cut = await filters.evaluate((row) => {
+    const edge = row.getBoundingClientRect().right
+    return [...row.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > edge + 0.5).map((b) => b.textContent)
+  })
+  expect(cut).toEqual([])
+  expect(await filters.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true)
+})

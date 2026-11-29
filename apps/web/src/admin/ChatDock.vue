@@ -350,11 +350,11 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--p-surface-800);
 }
 
+/* Wraps rather than scrolls: a row cut at the edge hid the last filter (as the prototype). */
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .filters button {
