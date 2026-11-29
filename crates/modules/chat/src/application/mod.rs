@@ -1,6 +1,6 @@
 //! Receives chat messages from Twitch or the simulator and hands them on while the module is enabled; stores the
 //! ones from Twitch with the stream session they arrived in, clears what moderators take down, and marks a viewer's
-//! first message in the channel.
+//! first message in the channel. What was received but not saved is recorded as a gap, never dropped silently.
 
 use std::{
     collections::VecDeque,
@@ -58,7 +58,42 @@ pub struct Removal {
     pub since: Option<Timestamp>,
 }
 
+/// A time range in which received chat may not be saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gap {
+    pub from: Timestamp,
+    pub to: Timestamp,
+    pub messages: u64,
+    pub removals: u64,
+    pub first_marks: u64,
+    /// A run ended without having saved everything: the range is a guess and nothing was counted.
+    pub estimated: bool,
+}
+
+/// What a missed write would have saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lost {
+    Message,
+    Removal,
+    FirstMark,
+}
+
 pub(crate) trait ChatRepository: Send + Sync + 'static {
+    /// Starts a run at `now`. When the last one did not finish, records an estimated gap from what it had saved
+    /// to `now`.
+    fn begin_run(&self, now: Timestamp)
+    -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Saves `gap` and that everything received up to `through` is now saved or in a gap.
+    fn checkpoint(
+        &self,
+        gap: Option<Gap>,
+        through: Timestamp,
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Saves `gap` and removes the run's mark, together: nothing received before is left unsaved.
+    fn finish_run(
+        &self,
+        gap: Option<Gap>,
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
     /// Stores messages in one transaction; one already stored (same Twitch message ID) is left as it is.
     fn store(
         &self,
@@ -100,14 +135,58 @@ struct Firsts {
     early: VecDeque<String>,
 }
 
-/// Whether storage is behind, and a tick whenever that or the missed-write count changes.
+/// Whether storage is behind, what was missed and is not yet saved as a gap, and a tick whenever delayed or the
+/// missed-write count changes.
 #[derive(Default)]
 struct WriteState {
     delayed: AtomicBool,
+    /// The run is marked in the database.
+    begun: tokio::sync::watch::Sender<bool>,
+    unsaved_gap: Mutex<Option<Gap>>,
     changes: tokio::sync::watch::Sender<()>,
 }
 
 impl WriteState {
+    fn unsaved_gap(&self) -> Option<Gap> {
+        *self.unsaved_gap.lock().unwrap()
+    }
+
+    fn add_to_gap(&self, lost: Lost) {
+        let now = Timestamp::now();
+        let mut gap = self.unsaved_gap.lock().unwrap();
+        let gap = gap.get_or_insert(Gap {
+            from: now,
+            to: now,
+            messages: 0,
+            removals: 0,
+            first_marks: 0,
+            estimated: false,
+        });
+        gap.to = now;
+        match lost {
+            Lost::Message => gap.messages += 1,
+            Lost::Removal => gap.removals += 1,
+            Lost::FirstMark => gap.first_marks += 1,
+        }
+    }
+
+    /// `saved` is now in the database; what was added to the gap since stays.
+    fn gap_saved(&self, saved: Option<Gap>) {
+        let Some(saved) = saved else {
+            return;
+        };
+        let mut gap = self.unsaved_gap.lock().unwrap();
+        if let Some(left) = gap.as_mut() {
+            left.from = saved.to;
+            left.messages -= saved.messages;
+            left.removals -= saved.removals;
+            left.first_marks -= saved.first_marks;
+            if left.messages + left.removals + left.first_marks == 0 {
+                *gap = None;
+            }
+        }
+    }
+
     fn set_delayed(&self, delayed: bool) {
         if self.delayed.swap(delayed, Ordering::Relaxed) != delayed {
             self.changes.send_replace(());
@@ -122,8 +201,9 @@ pub struct ChatService {
     publish_first: PublishFirst,
     firsts: Mutex<Firsts>,
     write_state: Arc<WriteState>,
-    /// The storage worker and the session question; absent when nothing is stored (tests).
-    storage: Option<(mpsc::Sender<Job>, SessionAsk)>,
+    /// The storage worker (each job with when it was received) and the session question; absent when nothing is
+    /// stored (tests).
+    storage: Option<(mpsc::Sender<(Timestamp, Job)>, SessionAsk)>,
     missed_writes: AtomicU64,
     stopping: AtomicBool,
     moderation: tokio::sync::Mutex<()>,
@@ -151,44 +231,73 @@ impl ChatService {
     }
 
     /// Also stores messages from Twitch and applies removals in `repo`, in arrival order, a batch per write; needs a
-    /// Tokio runtime.
+    /// Tokio runtime. A run that does not end with [`Self::drain`] is reported as an estimated gap by the next one.
     pub(crate) fn storing<R: ChatRepository>(mut self, repo: R, ask: SessionAsk) -> Self {
-        let (tx, mut rx) = mpsc::channel::<Job>(STORAGE_CAPACITY);
-        let delayed = self.write_state.clone();
+        let (tx, mut rx) = mpsc::channel::<(Timestamp, Job)>(STORAGE_CAPACITY);
+        let state = self.write_state.clone();
+        let started = Timestamp::now();
         tokio::spawn(async move {
+            retry(&state, "chat run not started", || repo.begin_run(started)).await;
+            state.begun.send_replace(true);
+            let mut through = started;
             while let Some(first) = rx.recv().await {
                 let mut jobs = vec![first];
                 let deadline = Instant::now() + BATCH_WINDOW;
-                while jobs.len() < BATCH && matches!(jobs.last(), Some(Job::Store(..))) {
+                while jobs.len() < BATCH && matches!(jobs.last(), Some((_, Job::Store(..)))) {
                     match timeout_at(deadline, rx.recv()).await {
                         Ok(Some(job)) => jobs.push(job),
                         _ => break,
                     }
                 }
                 let mut batch = Vec::new();
-                for job in jobs {
+                let mut drained = None;
+                for (at, job) in jobs {
+                    through = through.max(at);
                     match job {
                         Job::Store(message, session, first) => {
                             batch.push((*message, session.await, first));
                         }
                         Job::Remove(removal) => {
-                            flush(&repo, &mut batch, &delayed).await;
-                            retry(&delayed, "deleted chat not cleared", || {
-                                repo.remove(&removal)
-                            })
-                            .await;
+                            flush(&repo, &mut batch, &state).await;
+                            retry(&state, "deleted chat not cleared", || repo.remove(&removal))
+                                .await;
                         }
                         Job::First(id) => {
-                            flush(&repo, &mut batch, &delayed).await;
-                            retry(&delayed, "first chat not marked", || repo.mark_first(&id)).await;
+                            flush(&repo, &mut batch, &state).await;
+                            retry(&state, "first chat not marked", || repo.mark_first(&id)).await;
                         }
-                        Job::Drained(done) => {
-                            flush(&repo, &mut batch, &delayed).await;
-                            let _ = done.send(());
-                        }
+                        Job::Drained(done) => drained = Some(done),
                     }
                 }
-                flush(&repo, &mut batch, &delayed).await;
+                flush(&repo, &mut batch, &state).await;
+                // After the writes, so what was refused while they ran is saved before the progress passes it.
+                if let Some(done) = drained {
+                    // One write ends the run: what is missed so far is saved and the mark removed together, so
+                    // the mark stays while any of it cannot be saved. What it takes is the cut-off.
+                    let mut gap = None;
+                    retry(&state, "chat run not ended", || {
+                        gap = state.unsaved_gap();
+                        repo.finish_run(gap)
+                    })
+                    .await;
+                    state.gap_saved(gap);
+                    // What arrived during that write is past the cut-off: tried once, never holding up the quit.
+                    if let Some(late) = state.unsaved_gap() {
+                        match repo.checkpoint(Some(late), through).await {
+                            Ok(()) => state.gap_saved(Some(late)),
+                            Err(e) => tracing::warn!(error = %e, gap = ?late,
+                                "chat that arrived as the run ended was not recorded"),
+                        }
+                    }
+                    let _ = done.send(());
+                } else {
+                    let gap = state.unsaved_gap();
+                    retry(&state, "chat progress not stored", || {
+                        repo.checkpoint(gap, through)
+                    })
+                    .await;
+                    state.gap_saved(gap);
+                }
             }
         });
         self.storage = Some((tx, ask));
@@ -203,6 +312,9 @@ impl ChatService {
         // Held until the message is queued and published, so a first-chat mark for it can only follow both.
         let mut firsts = self.firsts.lock().unwrap();
         if self.stopping.load(Ordering::Relaxed) {
+            if source == Source::Twitch {
+                self.record_missed_write(Lost::Message);
+            }
             return;
         }
         let early = firsts.early.iter().position(|id| *id == message.id);
@@ -220,10 +332,13 @@ impl ChatService {
             // Asked now, not when stored, so a stream start that arrived just before counts.
             if tx.capacity() <= MODERATION_RESERVE
                 || tx
-                    .try_send(Job::Store(Box::new(message.clone()), ask(), first))
+                    .try_send((
+                        Timestamp::now(),
+                        Job::Store(Box::new(message.clone()), ask(), first),
+                    ))
                     .is_err()
             {
-                self.record_missed_write();
+                self.record_missed_write(Lost::Message);
             }
         }
         (self.publish)(message, source, first);
@@ -236,14 +351,18 @@ impl ChatService {
         // Held while publishing and queueing, as in `receive`, so the mark never overtakes its message.
         let mut firsts = self.firsts.lock().unwrap();
         if self.stopping.load(Ordering::Relaxed) {
+            if firsts.shown.contains(&id) {
+                self.record_missed_write(Lost::FirstMark);
+            }
             return;
         }
         if firsts.shown.contains(&id) {
             (self.publish_first)(&id);
             if let Some((tx, _)) = &self.storage
-                && (tx.capacity() <= MODERATION_RESERVE || tx.try_send(Job::First(id)).is_err())
+                && (tx.capacity() <= MODERATION_RESERVE
+                    || tx.try_send((Timestamp::now(), Job::First(id))).is_err())
             {
-                self.record_missed_write();
+                self.record_missed_write(Lost::FirstMark);
             }
         } else if !firsts.early.contains(&id) {
             if firsts.early.len() == EARLY_MARKS {
@@ -253,9 +372,13 @@ impl ChatService {
         }
     }
 
-    fn record_missed_write(&self) {
+    fn record_missed_write(&self, lost: Lost) {
+        if self.storage.is_none() {
+            return;
+        }
+        self.write_state.add_to_gap(lost);
         if self.missed_writes.fetch_add(1, Ordering::Relaxed) == 0 {
-            tracing::error!("chat storage queue exhausted; some changes could not be saved");
+            tracing::error!("some chat could not be saved; recording it as a gap");
         }
         self.write_state.changes.send_replace(());
     }
@@ -268,6 +391,24 @@ impl ChatService {
         self.write_state.delayed.load(Ordering::Relaxed)
     }
 
+    /// Waits until this run is marked in the database. Chat received before that would leave no trace if the program
+    /// were killed, so the caller connects to Twitch after it. Pending for as long as the database cannot be written.
+    pub async fn ready(&self) {
+        if self.storage.is_some() {
+            let _ = self
+                .write_state
+                .begun
+                .subscribe()
+                .wait_for(|begun| *begun)
+                .await;
+        }
+    }
+
+    /// What was missed and is not yet in the database (it is saved with the next write).
+    pub(crate) fn unsaved_gap(&self) -> Option<Gap> {
+        self.write_state.unsaved_gap()
+    }
+
     /// Ticks whenever [`Self::write_delayed`] or [`Self::missed_writes`] changes.
     pub fn write_changes(&self) -> tokio::sync::watch::Receiver<()> {
         self.write_state.changes.subscribe()
@@ -276,9 +417,13 @@ impl ChatService {
     /// A moderator took chat down in `channel` (the broadcaster's user ID): overlays and the admin window drop it,
     /// and the stored text is cleared, whether or not the module is enabled.
     pub async fn remove(&self, channel: String, removal: ChatRemoval) {
+        // Asked before waiting too: a drain holds the lock until it is done.
+        if self.stopping.load(Ordering::Relaxed) {
+            return self.record_missed_write(Lost::Removal);
+        }
         let _moderation = self.moderation.lock().await;
         if self.stopping.load(Ordering::Relaxed) {
-            return;
+            return self.record_missed_write(Lost::Removal);
         }
         let since = match removal {
             ChatRemoval::Message { .. } => None,
@@ -291,14 +436,18 @@ impl ChatService {
         };
         (self.publish_removal)(&removal);
         if let Some((tx, _)) = &self.storage
-            && tx.send(Job::Remove(removal)).await.is_err()
+            && tx
+                .send((Timestamp::now(), Job::Remove(removal)))
+                .await
+                .is_err()
         {
-            self.record_missed_write();
+            self.record_missed_write(Lost::Removal);
         }
     }
 
-    /// Stops taking chat updates and waits up to `within` for all accepted writes to finish; `false` when some are
-    /// still pending (a database that keeps failing is retried forever) or the worker is gone.
+    /// Stops taking chat updates (what still arrives is recorded as a gap) and waits up to `within` for all accepted
+    /// writes to finish and the run to end; `false` when some are still pending (a database that keeps failing is
+    /// retried forever) or the worker is gone.
     pub async fn drain(&self, within: Duration) -> bool {
         tokio::time::timeout(within, async {
             let _moderation = self.moderation.lock().await;
@@ -310,19 +459,22 @@ impl ChatService {
                 return true;
             };
             let (done, drained) = oneshot::channel();
-            tx.send(Job::Drained(done)).await.is_ok() && drained.await.is_ok()
+            tx.send((Timestamp::now(), Job::Drained(done)))
+                .await
+                .is_ok()
+                && drained.await.is_ok()
         })
         .await
         .unwrap_or(false)
     }
 }
 
-async fn flush<R: ChatRepository>(repo: &R, batch: &mut Vec<ToStore>, delayed: &WriteState) {
+async fn flush<R: ChatRepository>(repo: &R, batch: &mut Vec<ToStore>, state: &WriteState) {
     if batch.is_empty() {
         return;
     }
     let messages = &*batch;
-    retry(delayed, "chat messages not stored", || repo.store(messages)).await;
+    retry(state, "chat messages not stored", || repo.store(messages)).await;
     batch.clear();
 }
 
@@ -358,14 +510,39 @@ mod tests {
         atomic::{AtomicU32, Ordering},
     };
 
+    type Hook = Box<dyn FnMut() + Send>;
+
     /// Records what reaches storage, in order; the first `fail` writes fail.
     #[derive(Clone, Default)]
     struct FakeRepo {
         fail: Arc<AtomicU32>,
         log: Arc<Mutex<Vec<String>>>,
+        fail_begin: Arc<AtomicU32>,
+        /// The messages of each saved gap, and `None` for the end of the run, in order.
+        ending: Arc<Mutex<Vec<Option<u64>>>>,
+        fail_gaps: Arc<AtomicBool>,
+        /// Runs inside every write that ends the run or saves a gap: something arrives during each.
+        during_ending: Arc<Mutex<Option<Hook>>>,
     }
 
     impl FakeRepo {
+        /// A write of a gap or of the end of the run.
+        fn end_write(&self, gap: Option<Gap>, ends: bool) -> Result<(), RepositoryError> {
+            if gap.is_some() && self.fail_gaps.load(Ordering::SeqCst) {
+                return Err(RepositoryError("locked".into()));
+            }
+            let mut ending = self.ending.lock().unwrap();
+            ending.extend(gap.map(|g| Some(g.messages)));
+            if ends {
+                ending.push(None);
+            }
+            drop(ending);
+            if let Some(during) = self.during_ending.lock().unwrap().as_mut() {
+                during();
+            }
+            Ok(())
+        }
+
         fn write(&self, what: String) -> Result<(), RepositoryError> {
             let failing = self
                 .fail
@@ -380,6 +557,24 @@ mod tests {
     }
 
     impl ChatRepository for FakeRepo {
+        async fn begin_run(&self, _: Timestamp) -> Result<(), RepositoryError> {
+            match self
+                .fail_begin
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            {
+                Ok(_) => Err(RepositoryError("locked".into())),
+                Err(_) => Ok(()),
+            }
+        }
+        async fn checkpoint(&self, gap: Option<Gap>, _: Timestamp) -> Result<(), RepositoryError> {
+            match gap {
+                Some(_) => self.end_write(gap, false),
+                None => Ok(()),
+            }
+        }
+        async fn finish_run(&self, gap: Option<Gap>) -> Result<(), RepositoryError> {
+            self.end_write(gap, true)
+        }
         async fn store(&self, messages: &[ToStore]) -> Result<(), RepositoryError> {
             let ids: Vec<&str> = messages.iter().map(|(m, ..)| m.id.as_str()).collect();
             self.write(format!("store {}", ids.join(",")))
@@ -572,6 +767,82 @@ mod tests {
             reach >= CLEAR_REACH && reach < CLEAR_REACH + SignedDuration::from_secs(5),
             "{reach}"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn chat_that_keeps_arriving_never_holds_up_the_end_of_the_run() {
+        let (dir, modules) = modules("late");
+        let repo = FakeRepo::default();
+        let chat = Arc::new(
+            ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
+                .storing(repo.clone(), Arc::new(|| Box::pin(async { None }))),
+        );
+        let late = chat.clone();
+        *repo.during_ending.lock().unwrap() = Some(Box::new(move || {
+            late.receive(message("late"), Source::Twitch);
+        }));
+        assert!(chat.drain(Duration::from_secs(5)).await);
+        // The end, then what arrived during it, once; what arrived during that is only counted.
+        assert_eq!(*repo.ending.lock().unwrap(), [None, Some(1)]);
+        assert_eq!(chat.missed_writes(), 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ready_waits_until_the_run_is_marked() {
+        let (dir, modules) = modules("ready");
+        let repo = FakeRepo::default();
+        repo.fail_begin.store(2, Ordering::SeqCst);
+        let chat = ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
+            .storing(repo.clone(), Arc::new(|| Box::pin(async { None })));
+        let early = tokio::time::timeout(Duration::from_millis(100), chat.ready()).await;
+        assert!(early.is_err(), "the mark is not written yet");
+        tokio::time::timeout(Duration::from_secs(10), chat.ready())
+            .await
+            .unwrap();
+        assert_eq!(repo.fail_begin.load(Ordering::SeqCst), 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_run_is_not_ended_while_a_gap_cannot_be_saved() {
+        let (dir, modules) = modules("keep-mark");
+        let repo = FakeRepo::default();
+        repo.fail_begin.store(u32::MAX, Ordering::SeqCst);
+        repo.fail_gaps.store(true, Ordering::SeqCst);
+        let chat = Arc::new(
+            ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
+                .storing(repo.clone(), Arc::new(|| Box::pin(async { None }))),
+        );
+        let draining = tokio::spawn({
+            let chat = chat.clone();
+            async move { chat.drain(Duration::from_secs(60)).await }
+        });
+        tokio::task::yield_now().await;
+        chat.receive(message("late"), Source::Twitch);
+        repo.fail_begin.store(0, Ordering::SeqCst);
+        assert!(!draining.await.unwrap());
+        assert!(repo.ending.lock().unwrap().is_empty(), "the mark stays");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn past_the_end_of_the_run_a_gap_that_cannot_be_saved_does_not_hold_up_the_quit() {
+        let (dir, modules) = modules("past-end");
+        let repo = FakeRepo::default();
+        let chat = Arc::new(
+            ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
+                .storing(repo.clone(), Arc::new(|| Box::pin(async { None }))),
+        );
+        let (late, fail) = (chat.clone(), repo.fail_gaps.clone());
+        *repo.during_ending.lock().unwrap() = Some(Box::new(move || {
+            fail.store(true, Ordering::SeqCst);
+            late.receive(message("late"), Source::Twitch);
+        }));
+        assert!(chat.drain(Duration::from_secs(5)).await);
+        assert_eq!(*repo.ending.lock().unwrap(), [None]);
+        assert_eq!(chat.missed_writes(), 1, "still counted");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

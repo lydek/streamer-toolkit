@@ -80,6 +80,9 @@ pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use clip_lookup::TwitchClips;
 pub(crate) use twitch_account::{TwitchProfiles, TwitchStatusEvent, publish_twitch_status};
 
+/// How long the Twitch connections wait for the chat module to mark this run.
+const CHAT_READY_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
 pub(crate) struct AdminState {
     token: SecretString,
     data_dir: PathBuf,
@@ -356,7 +359,11 @@ impl AdminState {
             deliver: Arc::new(move |id| first_chats.first_chat(id)),
             connected: irc_connected,
         };
+        let chat = self.chat.clone();
         let task = tokio::spawn(async move {
+            // Chat is taken in only after its run is marked, so a kill leaves a trace. A database that cannot be
+            // written does not keep Twitch disconnected for ever.
+            let _ = tokio::time::timeout(CHAT_READY_WAIT, chat.ready()).await;
             tokio::join!(eventsub.run(), check.run(), irc.run());
         });
         if let Some(old) = self.eventsub.lock().unwrap().replace(task.abort_handle()) {

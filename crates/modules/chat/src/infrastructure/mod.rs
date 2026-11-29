@@ -328,12 +328,13 @@ fn publish_removal(
 /// Every chat type for the Host's OpenAPI document.
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(http::messages),
+    paths(http::messages, http::gaps),
     components(schemas(
         ChatMessageEvent,
         ChatRemovedEvent,
         ChatFirstEvent,
-        http::StoredChatMessage
+        http::StoredChatMessage,
+        http::ChatGap
     ))
 )]
 struct ChatApi;

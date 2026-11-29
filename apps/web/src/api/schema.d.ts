@@ -341,6 +341,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest 200 recorded gaps, oldest first, then what was missed and is not in the database yet. */
+        get: operations["gaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat/log": {
         parameters: {
             query?: never;
@@ -383,8 +400,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The latest streams, newest first, with the chat between them; stretches between streams with no chat are left
-         *     out.
+         * The latest streams, newest first, with the chat between them; stretches between streams with no chat and nothing
+         *     missing are left out.
          */
         get: operations["periods"];
         put?: never;
@@ -3684,6 +3701,30 @@ export interface components {
             text: string;
             /** @enum {string} */
             type: "emote";
+        };
+        /** @description A time range in which chat received from Twitch may not be saved. */
+        ChatGap: {
+            /** @description A run ended without having saved everything: the range is a guess and the counts are all zero. */
+            estimated: boolean;
+            /**
+             * Format: int64
+             * @description First-chat marks not saved.
+             */
+            firstMarks: number;
+            /** @description RFC 3339. */
+            from: string;
+            /**
+             * Format: int64
+             * @description Messages not saved.
+             */
+            messages: number;
+            /**
+             * Format: int64
+             * @description Takedowns not applied to the stored chat: text a moderator removed may still be there.
+             */
+            removals: number;
+            /** @description RFC 3339. */
+            to: string;
         };
         ChatLogBody: {
             /** @description Oldest first. */
@@ -7393,6 +7434,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    gaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatGap"][];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

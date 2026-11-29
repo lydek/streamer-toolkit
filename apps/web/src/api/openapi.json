@@ -1169,6 +1169,38 @@
         }
       }
     },
+    "/api/admin/chat/gaps": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The latest 200 recorded gaps, oldest first, then what was missed and is not in the database yet.",
+        "operationId": "gaps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChatGap"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat/log": {
       "get": {
         "tags": [
@@ -1264,7 +1296,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The latest streams, newest first, with the chat between them; stretches between streams with no chat are left\nout.",
+        "summary": "The latest streams, newest first, with the chat between them; stretches between streams with no chat and nothing\nmissing are left out.",
         "operationId": "periods",
         "responses": {
           "200": {
@@ -11711,6 +11743,50 @@
             }
           }
         ]
+      },
+      "ChatGap": {
+        "type": "object",
+        "description": "A time range in which chat received from Twitch may not be saved.",
+        "required": [
+          "from",
+          "to",
+          "messages",
+          "removals",
+          "firstMarks",
+          "estimated"
+        ],
+        "properties": {
+          "estimated": {
+            "type": "boolean",
+            "description": "A run ended without having saved everything: the range is a guess and the counts are all zero."
+          },
+          "firstMarks": {
+            "type": "integer",
+            "format": "int64",
+            "description": "First-chat marks not saved.",
+            "minimum": 0
+          },
+          "from": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "messages": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Messages not saved.",
+            "minimum": 0
+          },
+          "removals": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Takedowns not applied to the stored chat: text a moderator removed may still be there.",
+            "minimum": 0
+          },
+          "to": {
+            "type": "string",
+            "description": "RFC 3339."
+          }
+        }
       },
       "ChatLogBody": {
         "type": "object",

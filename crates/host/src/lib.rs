@@ -564,7 +564,8 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         records(),
     ));
     let activity_routes = activity::routes(config.db.clone(), config.data_dir.clone(), records());
-    let chat_routes = chat::routes(config.db.clone()).merge(chat_log::routes(config.db.clone()));
+    let chat_routes =
+        chat::routes(config.db.clone(), chat.clone()).merge(chat_log::routes(config.db.clone()));
     let launched_at = Timestamp::now();
     let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
     let ranks = leaderboard::LeaderboardState {

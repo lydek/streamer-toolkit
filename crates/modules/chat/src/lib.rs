@@ -5,13 +5,13 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::ChatService;
+pub use application::{ChatService, Gap};
 pub use infrastructure::{
     ChatFirstEvent, ChatMessageEvent, ChatMessagePayload, ChatRemovedEvent,
     db::{
-        ChatRecords, MIGRATOR, StoredMessage, count_between, messages_between, recent_messages,
-        session_chat_counts, top_chatters,
+        ChatRecords, MIGRATOR, StoredMessage, count_between, gaps, messages_between,
+        recent_messages, session_chat_counts, top_chatters,
     },
-    http::{StoredChatMessage, routes},
+    http::{ChatGap, StoredChatMessage, routes},
     openapi, start,
 };
