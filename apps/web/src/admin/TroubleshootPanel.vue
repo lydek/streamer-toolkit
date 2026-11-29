@@ -1,7 +1,7 @@
 <template>
-  <div class="stack">
-    <PerformancePanel />
-    <section class="stack" aria-labelledby="ts-connections">
+  <!-- Three cards, as the other settings sections: connections first, then performance, then the log. -->
+  <div class="stack cards">
+    <section class="stack card" aria-labelledby="ts-connections">
       <div class="head">
         <h3 id="ts-connections">{{ t('troubleshoot.connections') }}</h3>
         <Button :label="t('troubleshoot.check')" icon="pi pi-refresh" text :disabled="checking" @click="check" />
@@ -42,7 +42,9 @@
       </dl>
     </section>
 
-    <section class="stack" aria-labelledby="ts-log">
+    <PerformancePanel class="card" />
+
+    <section class="stack card" aria-labelledby="ts-log">
       <div class="head">
         <h3 id="ts-log">{{ t('troubleshoot.log') }}</h3>
         <Select
@@ -151,14 +153,34 @@ void loadLog()
 </script>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
+.cards {
   gap: 1rem;
 }
 
-.head h3 {
+/* The look of the settings cards (SettingsView .conn-card). */
+.card {
+  align-self: stretch;
+  max-width: 52rem;
+  padding: 1rem 1.25rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.card :deep(h3) {
   margin: 0;
+  font-size: 1rem;
+}
+
+/* The heading, and its button or picker at the right. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.head > :last-child {
+  margin-left: auto;
 }
 
 .facts {
