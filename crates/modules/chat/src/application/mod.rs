@@ -100,13 +100,28 @@ struct Firsts {
     early: VecDeque<String>,
 }
 
+/// Whether storage is behind, and a tick whenever that or the missed-write count changes.
+#[derive(Default)]
+struct WriteState {
+    delayed: AtomicBool,
+    changes: tokio::sync::watch::Sender<()>,
+}
+
+impl WriteState {
+    fn set_delayed(&self, delayed: bool) {
+        if self.delayed.swap(delayed, Ordering::Relaxed) != delayed {
+            self.changes.send_replace(());
+        }
+    }
+}
+
 pub struct ChatService {
     modules: Arc<Modules>,
     publish: Publish,
     publish_removal: PublishRemoval,
     publish_first: PublishFirst,
     firsts: Mutex<Firsts>,
-    write_delayed: Arc<AtomicBool>,
+    write_state: Arc<WriteState>,
     /// The storage worker and the session question; absent when nothing is stored (tests).
     storage: Option<(mpsc::Sender<Job>, SessionAsk)>,
     missed_writes: AtomicU64,
@@ -127,7 +142,7 @@ impl ChatService {
             publish_removal: Box::new(publish_removal),
             publish_first: Box::new(publish_first),
             firsts: Mutex::default(),
-            write_delayed: Arc::default(),
+            write_state: Arc::default(),
             storage: None,
             missed_writes: AtomicU64::new(0),
             stopping: AtomicBool::new(false),
@@ -139,7 +154,7 @@ impl ChatService {
     /// Tokio runtime.
     pub(crate) fn storing<R: ChatRepository>(mut self, repo: R, ask: SessionAsk) -> Self {
         let (tx, mut rx) = mpsc::channel::<Job>(STORAGE_CAPACITY);
-        let delayed = self.write_delayed.clone();
+        let delayed = self.write_state.clone();
         tokio::spawn(async move {
             while let Some(first) = rx.recv().await {
                 let mut jobs = vec![first];
@@ -242,6 +257,7 @@ impl ChatService {
         if self.missed_writes.fetch_add(1, Ordering::Relaxed) == 0 {
             tracing::error!("chat storage queue exhausted; some changes could not be saved");
         }
+        self.write_state.changes.send_replace(());
     }
 
     pub fn missed_writes(&self) -> u64 {
@@ -249,7 +265,12 @@ impl ChatService {
     }
 
     pub fn write_delayed(&self) -> bool {
-        self.write_delayed.load(Ordering::Relaxed)
+        self.write_state.delayed.load(Ordering::Relaxed)
+    }
+
+    /// Ticks whenever [`Self::write_delayed`] or [`Self::missed_writes`] changes.
+    pub fn write_changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.write_state.changes.subscribe()
     }
 
     /// A moderator took chat down in `channel` (the broadcaster's user ID): overlays and the admin window drop it,
@@ -296,7 +317,7 @@ impl ChatService {
     }
 }
 
-async fn flush<R: ChatRepository>(repo: &R, batch: &mut Vec<ToStore>, delayed: &AtomicBool) {
+async fn flush<R: ChatRepository>(repo: &R, batch: &mut Vec<ToStore>, delayed: &WriteState) {
     if batch.is_empty() {
         return;
     }
@@ -308,7 +329,7 @@ async fn flush<R: ChatRepository>(repo: &R, batch: &mut Vec<ToStore>, delayed: &
 /// Runs `write` until it succeeds, with a capped backoff in between, so a database that is
 /// briefly locked or failing loses nothing; the jobs behind it wait and keep their order.
 async fn retry<T, F: Future<Output = Result<T, RepositoryError>>>(
-    delayed: &AtomicBool,
+    delayed: &WriteState,
     what: &str,
     mut write: impl FnMut() -> F,
 ) {
@@ -316,11 +337,11 @@ async fn retry<T, F: Future<Output = Result<T, RepositoryError>>>(
     loop {
         match write().await {
             Ok(_) => {
-                delayed.store(false, Ordering::Relaxed);
+                delayed.set_delayed(false);
                 return;
             }
             Err(e) => {
-                delayed.store(true, Ordering::Relaxed);
+                delayed.set_delayed(true);
                 tracing::error!(error = %e, retry_in = ?wait, "{what}; trying again");
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(MAX_RETRY);

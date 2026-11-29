@@ -118,11 +118,18 @@ impl OverlayKind {
 fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
     match kind {
         Some(kind) => kind.reads().contains(&event_type),
-        None => !["chat.", "checkin.", "redemption."]
-            .iter()
-            .any(|area| event_type.starts_with(area)),
+        None => {
+            !["chat.", "checkin.", "redemption."]
+                .iter()
+                .any(|area| event_type.starts_with(area))
+                && !ADMIN_ONLY.contains(&event_type)
+        }
     }
 }
+
+/// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), the alert list with viewer names and
+/// overlay connection counts. Overlays with a kind never list them; this keeps them from pages without one too.
+const ADMIN_ONLY: &[&str] = &["twitch.status", "alert.recent", "overlay.connections"];
 
 impl From<Stage> for OverlayKind {
     fn from(stage: Stage) -> Self {
@@ -430,6 +437,9 @@ struct SnapshotPayload {
     /// At most one: the latest poll.
     #[serde(rename = "twitch.contest")]
     twitch_contest: Vec<crate::contests::ContestEvent>,
+    /// At most one: the Twitch overview. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "twitch.status", default)]
+    twitch_status: Vec<crate::admin::TwitchStatusEvent>,
 }
 
 #[cfg(test)]
@@ -454,6 +464,9 @@ mod tests {
         ];
         for kind in kinds {
             for private in [
+                "twitch.status",
+                "alert.recent",
+                "overlay.connections",
                 "chat.first",
                 "checkin.changed",
                 "redemption.changed",
@@ -482,6 +495,9 @@ mod tests {
             assert!(sends(None, kept), "{kept}");
         }
         for dropped in [
+            "twitch.status",
+            "alert.recent",
+            "overlay.connections",
             "chat.message",
             "chat.removed",
             "chat.first",
@@ -588,6 +604,19 @@ mod tests {
         bus.retain("screen.appearance", 1);
         bus.retain("leaderboard.update", 1);
         bus.retain("twitch.contest", 1);
+        bus.retain("twitch.status", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "ts".into(),
+            event_type: "twitch.status",
+            version: 1,
+            occurred_at: "2026-11-29T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({
+                "client_id": "cid", "status": { "state": "signed_in", "user_id": "42", "login": "me" },
+                "eventsub_connected": true, "irc_connected": false, "scopes": ["chat:read"],
+                "chat_missed_writes": 2
+            }),
+        });
         bus.publish(toolkit_core::bus::Event {
             id: "v".into(),
             event_type: "twitch.contest",

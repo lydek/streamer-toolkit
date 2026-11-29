@@ -176,6 +176,50 @@ async fn only_the_chat_overlay_and_the_admin_window_get_chat() {
     }
 }
 
+/// The latest retained `event_type` in `snapshot`, or the next such event when the snapshot came before it.
+async fn latest(
+    socket: &mut Socket,
+    snapshot: &serde_json::Value,
+    event_type: &str,
+) -> serde_json::Value {
+    if let Some(last) = snapshot["payload"][event_type]
+        .as_array()
+        .and_then(|l| l.last())
+    {
+        return last.clone();
+    }
+    loop {
+        let Some(WsMessage::Text(text)) = next(socket).await else {
+            panic!("no {event_type}");
+        };
+        let event: serde_json::Value = serde_json::from_str(&text).unwrap();
+        if event["type"] == event_type {
+            return event;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_twitch_status_goes_to_the_admin_window_only() {
+    let port = serve().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    let first = snapshot(&mut admin).await;
+    let status = latest(&mut admin, &first, "twitch.status").await;
+    assert_eq!(status["payload"]["status"]["state"], "signed_out");
+    assert_eq!(status["payload"]["client_id"], "");
+    for path in ["/ws/overlay", "/ws/overlay?kind=chat"] {
+        let mut overlay = connect(port, path).await;
+        let first = snapshot(&mut overlay).await;
+        assert!(
+            first["payload"]["twitch.status"]
+                .as_array()
+                .is_none_or(Vec::is_empty),
+            "{path}: {first}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer() {
     let port = serve().await;

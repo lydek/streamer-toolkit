@@ -1,6 +1,6 @@
 // The app bar: sticky top, group tabs, categories, page tabs and "More" (docs/decisions.md 管理 UI 版面), with the API mocked.
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, openAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
+import { mockAdmin, openAdmin, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label })
 const tab = (page: Page, group: string) => tabs(page).getByRole('link', { name: zh.nav.groups[group] })
@@ -232,7 +232,7 @@ test('when every connection is fine, a narrower bar shows one "connected" light'
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   const obs = { id: 'o1', type: 'obs.status', version: 1, seq: 1, occurredAt: '2026-11-18T10:00:00.000Z', source: 'obs', payload: { state: 'connected', reason: null } }
   await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
-    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [obs], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } })),
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [obs], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], 'twitch.status': [twitchStatus({ client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } })] } })),
   )
   await page.goto('/admin/')
   const all = light(page, zh.nav.connections)

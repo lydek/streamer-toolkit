@@ -175,7 +175,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { acceptAlert } from './alertFeed'
 import { drawerId, useDrawer } from './drawer'
-import { clockText, errorToast, isDown, obsLight, servicesDown, twitchLight, twitchOverview, useLiveEvents } from './home'
+import { clockText, errorToast, isDown, obsLight, servicesDown, twitchLight, twitchOverview, followTwitch, useLiveEvents } from './home'
 import PendingCount from './PendingCount.vue'
 import { usePendingCounts } from './pendingCounts'
 import StatusLight from './StatusLight.vue'
@@ -197,13 +197,15 @@ const toast = useToast()
 // shortcut: home polls the same Twitch status and opens its own /ws/overlay for its tiles and drawers; share one
 // source when more pages need these values.
 const overview = twitchOverview
-const overviewFailed = ref(false)
 // The tabs' waiting counts follow the same live messages (`pending` is set up once the hidden pages are known).
 // The app bar stays mounted, so it also keeps the alert list the chat panel shows (alertFeed.ts).
 const live = useLiveEvents(2000, (msg) => {
   pending.onMessage(msg)
   acceptAlert(msg)
 })
+// The Twitch status follows `twitch.status`; losing the Host's own connection shows as failed.
+followTwitch(live)
+const overviewFailed = computed(() => live.value.status === 'failed')
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
 const now = ref(Date.now())
@@ -239,15 +241,6 @@ const problems = computed(() =>
     { name: 'OBS', section: 'obs' as const, light: obs.value },
   ].filter((c) => !unused.value.includes(c.section) && (c.light.state === 'error' || c.light.state === 'reconnecting')),
 )
-
-async function pollTwitch() {
-  try {
-    overview.value = await api(client.GET('/api/admin/twitch'))
-    overviewFailed.value = false
-  } catch {
-    overviewFailed.value = true
-  }
-}
 
 // On home the lights open the connections drawer; elsewhere they go to that section of settings.
 const lightAttrs = computed(() =>
@@ -437,13 +430,10 @@ watch([pinned, () => tabBar.position, pending.counts], () => void fit())
 const bar = ref<HTMLElement>()
 const scrolled = ref(false)
 const onScroll = () => (scrolled.value = window.scrollY > 0)
-let timer: number | undefined
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 
 onMounted(() => {
-  void pollTwitch()
-  timer = window.setInterval(pollTwitch, 2000)
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
   barObserver = new ResizeObserver(() =>
@@ -460,7 +450,6 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.clearInterval(clock)
-  window.clearInterval(timer)
   window.removeEventListener('scroll', onScroll)
   barObserver?.disconnect()
   tabsObserver?.disconnect()

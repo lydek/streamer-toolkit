@@ -103,12 +103,12 @@ import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { errorToast, successToast, twitchOverview } from './home'
+import { errorToast, followTwitch, successToast, twitchOverview, useLiveEvents } from './home'
 import { OVERLAYS } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
@@ -126,6 +126,8 @@ const heading = ref<HTMLElement>()
 const busy = ref(false)
 // The shared state, as the app bar keeps it outside setup: the permission list reads what is granted from it.
 const overview = twitchOverview
+// No app bar here: this page follows `twitch.status` itself, so a sign-in finished in the browser shows up.
+followTwitch(useLiveEvents())
 const obs = reactive({ host: '127.0.0.1', port: '4455', password: '' })
 const clientId = ref('')
 const clientIdError = ref('')
@@ -227,10 +229,7 @@ async function finish() {
   }
 }
 
-// Polled so a sign-in finished in the browser shows up, as in Settings.
-let timer = 0
 onMounted(async () => {
-  timer = window.setInterval(() => void refreshTwitch().catch(() => {}), 2000)
   await refreshTwitch().catch(report)
   const saved = await api(client.GET('/api/admin/obs')).catch(() => undefined)
   if (saved) Object.assign(obs, { host: saved.host, port: String(saved.port) })
@@ -242,7 +241,6 @@ onMounted(async () => {
     !o?.client_id ? 'register' : o.status.state !== 'signed_in' ? 'signIn' : saved?.status.state !== 'connected' ? 'obs' : 'overlays',
   )
 })
-onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 
 <style scoped>

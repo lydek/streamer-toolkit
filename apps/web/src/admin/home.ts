@@ -1,10 +1,21 @@
-import { onScopeDispose, reactive, shallowRef, watch } from 'vue'
+import { type ShallowRef, onScopeDispose, reactive, shallowRef, watch } from 'vue'
 import { removes, type Incoming } from '../overlay/chat/chat'
 import { adminToken, type Schemas } from './api'
 import { SOON_PAGES } from './tabs'
 
-/** The Twitch status the app bar polls every 2 s (undefined until its first answer); read it instead of polling again. */
+/** The Twitch status, kept on the latest `twitch.status` by the app bar (and the setup page); undefined until the first one. */
 export const twitchOverview = shallowRef<Schemas['Overview']>()
+
+/** Keeps `twitchOverview` on the latest `twitch.status` `live` brings (the snapshot after every reconnect too). */
+export function followTwitch(live: ShallowRef<LiveState>) {
+  watch(
+    () => live.value.twitch,
+    (overview) => {
+      if (overview) twitchOverview.value = overview
+    },
+    { immediate: true },
+  )
+}
 
 /**
  * Whether Twitch or OBS is down right now, set by the app bar from its lights. Unknown (still loading) is not down,
@@ -169,6 +180,8 @@ export interface LiveState {
   lastChat?: Schemas['ChatMessageEvent']
   /** Since this connection opened: alerts are not in snapshots. */
   lastAlert?: Schemas['AlertEvent']
+  /** The Twitch sign-in and connections, as `GET /api/admin/twitch` gives them. */
+  twitch?: Schemas['Overview']
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -187,6 +200,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       warnings: msg.payload['screen.warnings'].at(-1)?.payload,
       appearance: msg.payload['screen.appearance'].at(-1)?.payload,
       lastChat: msg.payload['chat.message'].at(-1),
+      twitch: msg.payload['twitch.status']?.at(-1)?.payload,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -205,6 +219,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'chat.message') next.lastChat = msg
   if (msg.type === 'chat.removed' && next.lastChat && removes(msg.payload, next.lastChat)) next.lastChat = undefined
   if (msg.type === 'alert') next.lastAlert = msg
+  if (msg.type === 'twitch.status') next.twitch = msg.payload
   return next
 }
 

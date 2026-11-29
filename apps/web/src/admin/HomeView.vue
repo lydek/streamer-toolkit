@@ -281,6 +281,7 @@ import {
   stageDefaults,
   type Stage,
   type Tile,
+  twitchOverview,
   useLiveEvents,
 } from './home'
 import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
@@ -304,8 +305,8 @@ const toast = useToast()
 // Set once: the app shell renders the target before any page (absent when a test mounts home alone).
 const skipLinks = !!document.getElementById('skip-links')
 
-const overview = ref<Schemas['Overview']>()
-const overviewFailed = ref(false)
+// Kept on the latest `twitch.status` by the app bar.
+const overview = twitchOverview
 const modules = ref<Schemas['ModuleState'][]>()
 const loadFailed = ref(false)
 const busy = ref(false)
@@ -505,18 +506,7 @@ function statsLine(): Line {
 
 const moduleName = (id: string) => tileName(id, t, te)
 
-async function refreshOverview() {
-  try {
-    overview.value = await api(client.GET('/api/admin/twitch'))
-    overviewFailed.value = false
-  } catch (e) {
-    overviewFailed.value = true
-    throw e
-  }
-}
-
 async function refresh() {
-  await refreshOverview()
   if (!modules.value) {
     const [before, live, after] = await Promise.all(
       STAGES.map((stage) => api(client.GET('/api/admin/home-tiles', { params: { query: { stage } } }))),
@@ -613,11 +603,11 @@ onMounted(async () => {
   if (topEl.value) topObserver?.observe(topEl.value)
   addEventListener('resize', setTopHeight)
   document.addEventListener('keydown', onKeydown, true)
-  // Statuses and the template are polled, so a lost sign-in or a broken template edit shows up without a reload.
+  // The template is polled, so a broken template edit shows up without a reload (the Twitch status is pushed).
   // Until the first full load succeeds, retry all of it, so one startup failure does not leave the tiles empty.
   // Started before any await: leaving the page before the first load ends must still stop it.
   timer = window.setInterval(() => {
-    const poll = modules.value ? Promise.all([refreshOverview(), refreshTemplate()]) : refresh()
+    const poll = modules.value ? refreshTemplate() : refresh()
     poll.catch(() => {})
   }, 2000)
   await run(async () => {})

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import type { Locator, Page, Route } from '@playwright/test'
+import type { Locator, Page, Route, WebSocketRoute } from '@playwright/test'
 import type { components } from '../src/api/schema'
 
 type Schemas = components['schemas']
@@ -163,9 +163,40 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     seq: 0,
     payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
   }
-  await page.routeWebSocket(hostPath, (ws) => ws.send(JSON.stringify(snapshot)))
+  // The Twitch status is pushed (`twitch.status`), taken from `s.overview` as each socket connects.
+  const sockets: WebSocketRoute[] = []
+  adminSockets.set(page, sockets)
+  await page.routeWebSocket(hostPath, (ws) => {
+    sockets.push(ws)
+    ws.send(JSON.stringify({ ...snapshot, payload: { ...snapshot.payload, 'twitch.status': [twitchStatus(s.overview)] } }))
+  })
   return s
 }
+
+const adminSockets = new WeakMap<Page, WebSocketRoute[]>()
+
+/** Sends `event` on every socket `mockAdmin` served, as the Host pushes it; waits until one is open. */
+export async function pushAdmin(page: Page, event: unknown) {
+  for (let i = 0; i < 100 && !adminSockets.get(page)?.length; i++) await page.waitForTimeout(50)
+  for (const ws of adminSockets.get(page) ?? []) {
+    try {
+      ws.send(JSON.stringify(event))
+    } catch {
+      // Closed (its page went away): the others still get it.
+    }
+  }
+}
+
+/** A `twitch.status` event for `overview` (`eventsub_connected` defaults to whether it is signed in). */
+export const twitchStatus = (overview: AdminState['overview'], seq = 0): Schemas['TwitchStatusEvent'] => ({
+  id: `twitch-${seq}`,
+  type: 'twitch.status',
+  version: 1,
+  seq,
+  occurredAt: '2026-11-29T10:00:00.000Z',
+  source: 'system',
+  payload: { eventsub_connected: overview.status.state === 'signed_in', irc_connected: false, scopes: [], ...overview },
+})
 
 /** Opens the admin home with mocks in place and waits until its tiles have loaded. */
 export async function openAdmin(page: Page, state: Partial<AdminState> = {}) {

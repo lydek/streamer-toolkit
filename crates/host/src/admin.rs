@@ -71,7 +71,7 @@ use simulate::{simulate_alert, simulate_chat, simulate_checkin};
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
-pub(crate) use twitch_account::TwitchProfiles;
+pub(crate) use twitch_account::{TwitchProfiles, TwitchStatusEvent, publish_twitch_status};
 
 pub(crate) struct AdminState {
     token: SecretString,
@@ -100,6 +100,9 @@ pub(crate) struct AdminState {
     eventsub_connected: Arc<Mutex<(u64, bool)>>,
     /// The same for the anonymous IRC connection that reads Twitch's first-chat mark.
     irc_connected: Arc<Mutex<(u64, bool)>>,
+    /// Woken when something in the Twitch overview changed that has no signal of its own (a connection coming up or
+    /// going down, a new Client ID), so `twitch.status` is published again.
+    status_changed: Arc<tokio::sync::Notify>,
     /// 投票與預測: the latest poll, from EventSub and Helix answers.
     contests: Arc<crate::contests::Contests>,
     /// 聊天機器人: answers chat; the send box's messages count toward its rate.
@@ -159,6 +162,7 @@ impl AdminState {
             eventsub: Mutex::new(None),
             eventsub_connected: Arc::new(Mutex::new((0, false))),
             irc_connected: Arc::new(Mutex::new((0, false))),
+            status_changed: Arc::default(),
             contests,
             bot,
             songs,
@@ -191,6 +195,7 @@ impl AdminState {
                 let mut c = state.lock().unwrap();
                 *c = (c.0 + 1, false);
             }
+            self.status_changed.notify_one();
             // Nothing tells whether the stream is live any more: not "still live" from before.
             self.stream.receive(StreamChange::SignedOut);
             return;
@@ -220,15 +225,18 @@ impl AdminState {
         // A replaced task may still report before it is aborted; only the newest one counts.
         let reporter = |state: &Arc<Mutex<(u64, bool)>>| -> Arc<dyn Fn(bool) + Send + Sync> {
             let state = state.clone();
+            let changed = self.status_changed.clone();
             let generation = {
                 let mut c = state.lock().unwrap();
                 *c = (c.0 + 1, false);
                 c.0
             };
+            changed.notify_one();
             Arc::new(move |up| {
                 let mut c = state.lock().unwrap();
-                if c.0 == generation {
+                if c.0 == generation && c.1 != up {
                     c.1 = up;
+                    changed.notify_one();
                 }
             })
         };

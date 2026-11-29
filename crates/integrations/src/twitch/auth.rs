@@ -54,7 +54,7 @@ pub struct DeviceLogin {
 }
 
 /// What the admin UI may see; never contains tokens.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum AuthStatus {
     SignedOut,
@@ -165,6 +165,8 @@ struct Inner {
     helix_resets: Mutex<HashMap<String, tokio::time::Instant>>,
     /// Signed-in user ID; adapters such as EventSub watch it to connect after login and stop after logout.
     account: tokio::sync::watch::Sender<Option<String>>,
+    /// Ticks whenever `status` or the token may have changed (a sign-in step, a refresh, a logout).
+    changes: tokio::sync::watch::Sender<()>,
 }
 
 #[derive(Clone)]
@@ -201,6 +203,7 @@ impl TwitchAuth {
             refresh_lock: tokio::sync::Mutex::new(()),
             helix_resets: Mutex::default(),
             account,
+            changes: tokio::sync::watch::Sender::new(()),
         }))
     }
 
@@ -211,6 +214,15 @@ impl TwitchAuth {
     /// Changes whenever the user signs in or out.
     pub fn account(&self) -> tokio::sync::watch::Receiver<Option<String>> {
         self.0.account.subscribe()
+    }
+
+    /// Ticks whenever [`Self::status`], the token or its scopes may have changed.
+    pub fn changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.0.changes.subscribe()
+    }
+
+    fn changed(&self) {
+        self.0.changes.send_replace(());
     }
 
     pub fn token(&self) -> Option<Token> {
@@ -284,6 +296,7 @@ impl TwitchAuth {
             state.status_override = None;
             state.generation
         };
+        self.changed();
         let scope_list = scopes.join(" ");
         let (status, body) = self
             .form(
@@ -316,6 +329,7 @@ impl TwitchAuth {
                     .map_or(0, |d| d.as_millis() as u64),
             });
         }
+        self.changed();
         let auth = self.clone();
         tokio::spawn(async move {
             let result = auth
@@ -333,6 +347,8 @@ impl TwitchAuth {
                     code: e.to_string(),
                 });
             }
+            drop(state);
+            auth.changed();
         });
         Ok(login)
     }
@@ -398,6 +414,7 @@ impl TwitchAuth {
                     state.token = Some(token);
                 }
                 self.0.account.send_replace(Some(user_id));
+                self.changed();
                 return Ok(());
             }
             let error: ErrorResponse = serde_json::from_slice(&body).unwrap_or(ErrorResponse {
@@ -442,6 +459,7 @@ impl TwitchAuth {
                 }
                 drop(state);
                 self.0.account.send_replace(None);
+                self.changed();
             }
             return Err(AuthError::SignInRequired);
         }
@@ -462,6 +480,7 @@ impl TwitchAuth {
             // The old refresh token is already spent: keep the new pair in memory even if persisting fails.
             state.token = Some(updated.clone());
         }
+        self.changed();
         let persisted = self.persist(&updated).await;
         self.undo_write(&self.0.state.lock().unwrap());
         persisted
@@ -487,6 +506,7 @@ impl TwitchAuth {
         let deleted = self.0.store.delete();
         drop(state);
         self.0.account.send_replace(None);
+        self.changed();
         deleted.map_err(|e| {
             tracing::error!(code = "twitch.storage_failed", error = %e, "stored token not deleted");
             AuthError::StorageFailed

@@ -1,6 +1,13 @@
 // The docked chat panel: docked and saved on wide windows, a slide-in panel below 1000px (API and `/ws/admin` mocked).
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
+import { mockAdmin, scrollsSideways, toLiveHome, twitchStatus, zh } from './fixtures'
+import type { WebSocketRoute } from '@playwright/test'
+
+const ME = { client_id: 'cid', status: { state: 'signed_in' as const, user_id: '42', login: 'me' } }
+/** The Twitch status every snapshot here carries: signed in as `me`. */
+const STATUS = { 'twitch.status': [twitchStatus(ME)] }
+/** The `/ws/admin` sockets `open` served, for pushing later events. */
+let sockets: WebSocketRoute[] = []
 
 const chat = (seq: number, userName: string, text: string) => ({
   id: `c${seq}`,
@@ -22,16 +29,18 @@ async function open(page: Page, saved: { open: boolean; width: number } | null =
     puts.push(saved)
     return r.fulfill({ status: 204 })
   })
-  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+  sockets = []
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
+    sockets.push(ws)
     ws.send(
       JSON.stringify({
         type: 'snapshot',
         version: 1,
         seq: 2,
-        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone'), chat(2, 'Kai', '@me can you sing')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone'), chat(2, 'Kai', '@me can you sing')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS },
       }),
-    ),
-  )
+    )
+  })
   await page.goto('/admin/')
   await toLiveHome(page)
   return puts
@@ -112,10 +121,9 @@ test('"mentions me" follows signing in to another account without a reload', asy
   await panel(page).getByRole('button', { name: zh.dock.filter.mentions }).click()
   await expect(panel(page).getByText('@me can you sing')).toBeVisible()
 
-  // Routes added later win: the next status poll answers with another account.
-  await page.route('**/api/admin/twitch', (r) =>
-    r.fulfill({ json: { client_id: 'cid', status: { state: 'signed_in', user_id: '7', login: 'other' } } }),
-  )
+  // The Host pushes the new sign-in.
+  const other = twitchStatus({ client_id: 'cid', status: { state: 'signed_in', user_id: '7', login: 'other' } }, 50)
+  for (const ws of sockets) ws.send(JSON.stringify(other))
   await expect(panel(page).getByText('@me can you sing')).toHaveCount(0)
 })
 
@@ -225,7 +233,7 @@ test('badge images, shared chat with 只看本頻道, and display settings that 
         type: 'snapshot',
         version: 1,
         seq: 2,
-        payload: { 'chat.message': [mod, shared], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+        payload: { 'chat.message': [mod, shared], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS },
       }),
     ),
   )
@@ -452,7 +460,7 @@ test('chat shows Twitch badge and emote images, a coloured initial circle withou
     ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 3, payload: { 'chat.message': [
       line(1, '42', 'me', null, [{ type: 'text', text: 'hi ' }, { type: 'emote', text: 'Kappa', emoteId: '25' }, { type: 'text', text: ' all' }], [{ setId: 'broadcaster', id: '1', info: '' }]),
       line(2, '7', '小魚', '#FFFF00', [{ type: 'emote', text: 'BrokenEmote', emoteId: '404' }, { type: 'emote', text: 'Odd', emoteId: '../x' }], [{ setId: 'vip', id: '1', info: '' }]),
-    ], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } })),
+    ], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS } })),
   )
   await page.goto('/admin/')
   await toLiveHome(page)

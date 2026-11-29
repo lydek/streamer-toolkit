@@ -1,7 +1,7 @@
 use super::*;
 use std::time::Duration;
 
-#[derive(Serialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub(crate) struct Overview {
     client_id: String,
     status: AuthStatus,
@@ -22,8 +22,12 @@ pub(crate) struct Overview {
 
 #[utoipa::path(get, path = "/api/admin/twitch", tag = "admin", responses((status = 200, body = Overview)))]
 pub(super) async fn twitch_overview(State(s): State<Arc<AdminState>>) -> Json<Overview> {
+    Json(overview(&s).await)
+}
+
+async fn overview(s: &AdminState) -> Overview {
     let twitch = s.twitch.read().await;
-    Json(Overview {
+    Overview {
         client_id: twitch.client_id().to_owned(),
         status: twitch.status(),
         eventsub_connected: s.eventsub_connected.lock().unwrap().1,
@@ -31,7 +35,68 @@ pub(super) async fn twitch_overview(State(s): State<Arc<AdminState>>) -> Json<Ov
         scopes: twitch.token().map(|t| t.scopes).unwrap_or_default(),
         chat_write_delayed: s.chat.write_delayed().then_some(true),
         chat_missed_writes: Some(s.chat.missed_writes()).filter(|n| *n > 0),
-    })
+    }
+}
+
+const STATUS_EVENT: &str = "twitch.status";
+const STATUS_VERSION: u32 = 1;
+/// A burst of changes (many missed chat writes at once) becomes one event.
+const STATUS_SETTLE: Duration = Duration::from_millis(100);
+
+/// A `twitch.status` event exactly as `/ws/admin` sends it whenever the Twitch overview changes (the same body as
+/// `GET /api/admin/twitch`). Admin only: overlay sockets never get it.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TwitchStatusEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: TwitchStatusType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: Overview,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum TwitchStatusType {
+    #[serde(rename = "twitch.status")]
+    TwitchStatus,
+}
+
+/// Publishes `twitch.status` now and again whenever the overview changes: a sign-in step, a refresh or logout
+/// (`TwitchAuth::changes`), chat storage falling behind (`ChatService::write_changes`), a connection or the Client ID
+/// (`AdminState::status_changed`). Retained, so every snapshot carries the latest. Needs a Tokio runtime.
+pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::bus::EventBus>) {
+    bus.retain(STATUS_EVENT, 1);
+    tokio::spawn(async move {
+        let mut chat = s.chat.write_changes();
+        let mut last: Option<Overview> = None;
+        loop {
+            // Subscribed before reading, so a change while reading is not missed.
+            let mut auth = s.twitch.read().await.changes();
+            let now = overview(&s).await;
+            if last.as_ref() != Some(&now) {
+                bus.publish(toolkit_core::bus::Event {
+                    id: uuid::Uuid::now_v7().to_string(),
+                    event_type: STATUS_EVENT,
+                    version: STATUS_VERSION,
+                    occurred_at: toolkit_core::time::millis(toolkit_core::time::Timestamp::now()),
+                    source: Source::System,
+                    payload: serde_json::to_value(&now).expect("overview serializes"),
+                });
+                last = Some(now);
+            }
+            // A replaced sign-in ends its signal at once; the next turn follows the new one.
+            tokio::select! {
+                _ = auth.changed() => {}
+                _ = chat.changed() => {}
+                () = s.status_changed.notified() => {}
+            }
+            tokio::time::sleep(STATUS_SETTLE).await;
+        }
+    });
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -91,6 +156,7 @@ pub(super) async fn set_client_id(
         s.secrets.clone(),
     );
     s.start_eventsub(twitch.clone());
+    s.status_changed.notify_one();
     StatusCode::NO_CONTENT.into_response()
 }
 

@@ -316,7 +316,7 @@ import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import { pendingGrant, requestScopes, signIn } from './scopes'
 import { GROUPS, showUnbuilt } from './tabs'
-import { errorToast, useLiveEvents } from './home'
+import { errorToast, twitchOverview, useLiveEvents } from './home'
 import TwitchSignIn from './TwitchSignIn.vue'
 import { TEXT_SIZE, saveTextSize, useTextSize } from './textsize'
 
@@ -352,7 +352,8 @@ watch([section, () => route.hash], ([s, hash]) =>
   }),
 )
 
-const overview = ref<Schemas['Overview']>()
+// Kept on the latest `twitch.status` by the app bar; read again after own actions (`refresh`).
+const overview = twitchOverview
 const modules = ref<Schemas['ModuleState'][]>()
 const loadFailed = ref(false)
 const busy = ref(false)
@@ -587,7 +588,6 @@ async function load() {
     checkSaved.value === undefined && loadUpdateCheck(),
     hostSaved.value === undefined && loadObs(),
     modules.value === undefined && refreshModules(),
-    refreshTwitch(),
   ])
   const failed = results.find((r) => r.status === 'rejected')
   if (failed) {
@@ -796,8 +796,8 @@ onMounted(async () => {
   revealSection()
   window.addEventListener('focus', reloadGeneral)
   document.addEventListener('visibilitychange', reloadGeneral)
-  // Polled so a sign-in finished in the browser shows up, and so groups that failed to load retry. Started before
-  // the first await: leaving the page before the first load ends must still stop it.
+  // Groups that failed to load retry (each loads once; the Twitch status is pushed). Started before the first
+  // await: leaving the page before the first load ends must still stop it.
   timer = window.setInterval(() => void load().catch(() => {}), 2000)
   await load().catch(report)
 })
