@@ -419,7 +419,7 @@ pub(crate) async fn revoke_all(State(console): State<Arc<Console>>) -> Response 
 fn router(state: ConsoleState, actions: Router) -> Router {
     Router::new()
         .route("/", get(page))
-        .route("/console.js", get(script))
+        .route("/assets/{file}", get(asset))
         .route(
             "/pair",
             post(pair).layer(DefaultBodyLimit::max(PAIR_BODY_LIMIT)),
@@ -436,7 +436,7 @@ fn router(state: ConsoleState, actions: Router) -> Router {
 /// Routes anyone who passed the Host, Origin and header checks may reach without a session.
 fn public(method: &Method, path: &str) -> bool {
     match *method {
-        Method::GET => matches!(path, "/" | "/console.js"),
+        Method::GET => path == "/" || path.starts_with("/assets/"),
         Method::POST => path == "/pair",
         _ => false,
     }
@@ -499,16 +499,45 @@ async fn headers(req: Request, next: Next) -> Response {
     res
 }
 
-/// Until the console page exists: pairs the device and says whether it is paired.
-async fn page() -> Html<&'static str> {
-    Html(include_str!("console/page.html"))
+const PAGE: &str = "console/index.html";
+
+/// The console page (apps/web/console, built with the rest of the frontend). The main listener never serves it.
+async fn page() -> Response {
+    match crate::Web::get(PAGE) {
+        Some(file) => Html(file.data.into_owned()).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
-async fn script() -> impl IntoResponse {
+/// The build files the console page names (its script, the chunks it preloads, its style sheet): nothing else of
+/// the build, so the admin UI's and overlays' own code is never served here.
+/// Read from the page each time: it is small, and a debug build reads a rebuilt frontend from disk.
+fn page_assets() -> Vec<String> {
+    let Some(file) = crate::Web::get(PAGE) else {
+        return Vec::new();
+    };
+    let html = String::from_utf8_lossy(&file.data).into_owned();
+    html.split("\"/assets/")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .map(str::to_owned)
+        .collect()
+}
+
+async fn asset(Path(file): Path<String>) -> Response {
+    if !page_assets().contains(&file) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let path = format!("assets/{file}");
+    let Some(found) = crate::Web::get(&path) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mime = mime_guess::from_path(&path).first_or_octet_stream();
     (
-        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-        include_str!("console/page.js"),
+        [(header::CONTENT_TYPE, mime.as_ref().to_owned())],
+        found.data.into_owned(),
     )
+        .into_response()
 }
 
 #[derive(Deserialize)]
