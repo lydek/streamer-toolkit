@@ -1,4 +1,4 @@
-<!-- source: docs/design/pairing.md source-sha256: 6a760df1a63e313dd89a4095ebb57781a60ccc865983b9c172afe6dbc6fa8874 -->
+<!-- source: docs/design/pairing.md source-sha256: b894e55c1af074943d2f4f4c8ea717d5678cee74a102dd89e033a5ddb38dfdc3 -->
 [繁體中文](pairing.md) | **English**
 
 # Pairing: phone console and OBS dock
@@ -80,7 +80,18 @@ The cost is one more port setting, and the Host has to start a second listener.
 
 The URL always uses `127.0.0.1` (`localhost` has a separate set of cookies). The URL holds no credential, so seeing it is useless.
 
-According to the OBS source (`frontend/widgets/OBSBasic_Browser.cpp`, read 2026-11-29), dock cookies are stored per OBS profile in `obs_profile_cookies/<id>`, separate from browser sources. Inference: switching OBS profile may require pairing again, and an action that clears dock cookies also removes the pairing. **Not yet verified on a real installation**; the first implementation step confirms that the cookie survives restarting OBS.
+Dock cookies are stored in `%APPDATA%\obs-studio\plugin_config\obs-browser\obs_profile_cookies`. Checked in a real OBS on 2026-11-30 with a dev build (console port `47821`):
+
+| Action | Result |
+|---|---|
+| Enter the pairing code in the dock | Paired; a wrong code shows an error message |
+| Restart OBS | Stays paired |
+| Restart the toolkit | Stays paired; the dock first says it cannot connect and recovers once the toolkit is back |
+| Switch OBS profile | The dock is still there and stays paired |
+| Revoke every device | The dock returns to the pairing screen |
+| Move `obs_profile_cookies` away while OBS is closed | Has to pair again |
+
+The OBS source (`frontend/widgets/OBSBasic_Browser.cpp`) had suggested cookies are kept per profile, so that switching profile would require pairing again; in practice switching profile does not affect pairing.
 
 ### Phone (after LAN access exists)
 
