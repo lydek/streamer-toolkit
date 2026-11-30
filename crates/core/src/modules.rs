@@ -45,6 +45,8 @@ pub const BOT: &str = "bot";
 pub const SONGS: &str = "songs";
 /// SO clips: a queue of Twitch clips played on their own overlay.
 pub const CLIPS: &str = "clips";
+/// 揪團: starting and canceling a raid on Twitch; the switch only shows or hides its page.
+pub const RAIDS: &str = "raids";
 pub const ALL: &[&str] = &[
     CHAT,
     ALERTS,
@@ -65,10 +67,11 @@ pub const ALL: &[&str] = &[
     BOT,
     SONGS,
     CLIPS,
+    RAIDS,
 ];
 
 /// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first.
-pub const OFF_BY_DEFAULT: &[&str] = &[STREAM_INFO, REWARDS, POLLS, BOT];
+pub const OFF_BY_DEFAULT: &[&str] = &[STREAM_INFO, REWARDS, POLLS, BOT, RAIDS];
 
 /// Modules split out of another one, with the one they came from: each starts in that one's state (off, closed).
 const SPLIT: &[(&str, &str)] = &[

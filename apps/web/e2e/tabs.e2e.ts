@@ -270,7 +270,7 @@ test('a group with no page to open has a grey tab that goes nowhere, and an unbu
   const sub = page.getByRole('navigation', { name: zh.nav.sub })
   await expect(sub.locator('[aria-disabled="true"]', { hasText: zh.nav.categories.viewers })).toBeVisible()
   await expect(sub.getByRole('link', { name: zh.nav.categories.viewers })).toHaveCount(0)
-  await page.goto('/admin/raids')
+  await page.goto('/admin/roles')
   await expect(page).toHaveURL(/\/admin\/$/)
 })
 

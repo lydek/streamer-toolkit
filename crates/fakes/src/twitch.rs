@@ -26,6 +26,7 @@ use crate::metrics::{self, Call, Recorder};
 mod channel;
 mod chat;
 mod contests;
+mod raids;
 mod rewards;
 pub use channel::{CATEGORIES, Channel};
 pub use contests::{PollView, PredictionView};
@@ -126,6 +127,8 @@ struct World {
     chat: std::collections::VecDeque<chat::Line>,
     /// The pinned one; it lasts until unpinned, replaced or the stream ends.
     pinned: Option<chat::Line>,
+    /// When the raid counting down now started.
+    raid: Option<Instant>,
     next_id: u64,
     /// Access tokens this fake issued; any other is an unknown token.
     tokens: HashSet<String>,
@@ -180,6 +183,7 @@ impl FakeTwitch {
                 last_chat: None,
                 chat: Default::default(),
                 pinned: None,
+                raid: None,
                 next_id: 0,
                 tokens: HashSet::from([PRELOADED_TOKEN.to_owned()]),
             }),
@@ -237,6 +241,7 @@ impl FakeTwitch {
                     .post(contests::create_prediction)
                     .patch(contests::end_prediction),
             )
+            .route("/helix/raids", post(raids::start).delete(raids::cancel))
             .route("/helix/chat/badges/global", get(badges))
             .route("/helix/chat/badges", get(badges))
             .route(

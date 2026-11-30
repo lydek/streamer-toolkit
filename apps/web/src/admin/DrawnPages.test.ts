@@ -6,7 +6,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import SingingBoothPage from './SingingBoothPage.vue'
-import RaidsPage from './RaidsPage.vue'
 import CreditsPage from './CreditsPage.vue'
 import ModesPage from './ModesPage.vue'
 import ViewersPage from './ViewersPage.vue'
@@ -43,17 +42,6 @@ describe('練唱台', () => {
     expect(w.get('h1').text()).toBe(t('pages.singingBooth.name'))
     expect(w.get('.embed-body').text()).toBe(t('singingBooth.body'))
     expect(button(w, t('singingBooth.openOwn')).attributes('disabled')).toBeDefined()
-  })
-})
-
-describe('揪團', () => {
-  it('shows the raid form and the random pick, with every raid action disabled', async () => {
-    const w = await page(RaidsPage, '/raids')
-    expect(w.get('h1').text()).toBe(t('pages.raids.name'))
-    expect(w.find('#raid-channel').exists()).toBe(true)
-    expect(w.get('.empty-cell').text()).toBe(t('raids.randomHint'))
-    for (const label of [t('raids.start'), t('raids.cancel'), t('raids.pick')])
-      expect(button(w, label).attributes('disabled')).toBeDefined()
   })
 })
 

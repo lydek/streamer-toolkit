@@ -6525,6 +6525,210 @@
         }
       }
     },
+    "/api/admin/raids": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "start_raid",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRaid"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The raid is counting down on Twitch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids), or not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `channel:manage:raids`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`raids.not_found`: no such channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`raids.already`: a raid is already counting down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`raids.too_many`: over Twitch's raid limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "cancel_raid",
+        "responses": {
+          "204": {
+            "description": "The raid was canceled"
+          },
+          "400": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`raids.none`: no raid is counting down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/raids/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "raid_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_raid_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaidSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaidSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`raids.invalid`: the message is empty or over 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/records/expired": {
       "get": {
         "tags": [
@@ -17183,6 +17387,35 @@
           }
         }
       },
+      "RaidSettings": {
+        "type": "object",
+        "description": "揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name.",
+        "properties": {
+          "message": {
+            "type": "string",
+            "default": "我們要揪團去 {頻道} 囉，大家一起來！"
+          }
+        }
+      },
+      "RaidStarted": {
+        "type": "object",
+        "required": [
+          "display_name"
+        ],
+        "properties": {
+          "announce_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the chat message did not go out (an error code), when it was asked for; the raid started anyway."
+          },
+          "display_name": {
+            "type": "string",
+            "description": "The target's display name."
+          }
+        }
+      },
       "RecentAlertBody": {
         "type": "object",
         "description": "One alert in 最近事件.",
@@ -19180,6 +19413,23 @@
           "checkin",
           "sound"
         ]
+      },
+      "StartRaid": {
+        "type": "object",
+        "required": [
+          "channel",
+          "announce"
+        ],
+        "properties": {
+          "announce": {
+            "type": "boolean",
+            "description": "Say the saved message in chat first."
+          },
+          "channel": {
+            "type": "string",
+            "description": "The target's Twitch login; an `@` in front is fine."
+          }
+        }
       },
       "Stopped": {
         "type": "object",

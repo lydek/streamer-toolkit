@@ -604,3 +604,19 @@ async fn a_chat_message_is_pinned_replaced_and_unpinned_until_the_stream_ends() 
     fake.notify("stream.offline", json!({}), None);
     assert_eq!(shown().await, None);
 }
+
+#[tokio::test]
+async fn one_raid_counts_down_until_canceled() {
+    let fake = FakeTwitch::default();
+    let helix = helix(&fake).await;
+    let raid =
+        |to: &str| format!("/raids?from_broadcaster_id={BROADCASTER_ID}&to_broadcaster_id={to}");
+    let cancel = format!("/raids?broadcaster_id={BROADCASTER_ID}");
+
+    assert_eq!(refused(helix.delete(&cancel).await), 404);
+    assert_eq!(refused(helix.post(&raid(BROADCASTER_ID)).await), 400);
+    helix.post(&raid("2000001")).await.unwrap();
+    assert_eq!(refused(helix.post(&raid("2000002")).await), 409);
+    helix.delete(&cancel).await.unwrap();
+    helix.post(&raid("2000002")).await.unwrap();
+}

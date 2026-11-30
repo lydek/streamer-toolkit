@@ -58,6 +58,10 @@ struct Fake {
     polls: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
     /// Prediction requests: method, body.
     predictions: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+    /// Raid requests: method, query.
+    raids: Arc<Mutex<Vec<(String, String)>>>,
+    /// Status raid requests answer with; 0: done.
+    raid_status: Arc<Mutex<u16>>,
 }
 
 /// A Helix prediction; `status` as Helix spells it.
@@ -245,6 +249,40 @@ async fn fake_helix(fake: Fake) -> String {
                     let winner = body["winning_outcome_id"].as_str().map(str::to_owned);
                     f.predictions.lock().unwrap().push((method.to_string(), body));
                     Json(serde_json::json!({ "data": [helix_prediction(&status, winner.as_deref())] }))
+                },
+            ),
+        )
+        // Every login is a channel (the broadcaster's is `me`, `42`) except `nobody`.
+        .route(
+            "/users",
+            get(|Query(q): Query<HashMap<String, String>>| async move {
+                let data = match q["login"].as_str() {
+                    "nobody" => serde_json::json!([]),
+                    "me" => serde_json::json!([{ "id": "42", "login": "me", "display_name": "Me" }]),
+                    login => serde_json::json!([{ "id": "77", "login": login, "display_name": "鋼琴貓" }]),
+                };
+                Json(serde_json::json!({ "data": data }))
+            }),
+        )
+        .route(
+            "/raids",
+            axum::routing::any(
+                |AxumState(f): AxumState<Fake>,
+                 method: Method,
+                 axum::extract::RawQuery(q): axum::extract::RawQuery| async move {
+                    use axum::response::IntoResponse;
+                    f.raids
+                        .lock()
+                        .unwrap()
+                        .push((method.to_string(), q.unwrap_or_default()));
+                    match (*f.raid_status.lock().unwrap(), method) {
+                        (0, Method::DELETE) => StatusCode::NO_CONTENT.into_response(),
+                        (0, _) => Json(serde_json::json!({ "data": [{
+                            "created_at": "2026-11-30T12:00:00Z", "is_mature": false
+                        }] }))
+                        .into_response(),
+                        (code, _) => StatusCode::from_u16(code).unwrap().into_response(),
+                    }
                 },
             ),
         )
@@ -1108,6 +1146,162 @@ async fn the_bot_reads_a_viewers_follow_date() {
     assert_eq!(follow("42").await, Ok(None));
     // Only digits reach the query.
     assert!(follow("7&broadcaster_id=1").await.is_err());
+}
+
+fn start_raid(channel: &str, announce: bool) -> Request {
+    req(
+        Method::POST,
+        "/api/admin/raids",
+        Some(serde_json::json!({ "channel": channel, "announce": announce })),
+    )
+}
+
+#[tokio::test]
+async fn a_raid_is_started_after_the_chat_message_and_canceled() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let app = signed_in_with("raids", &fake, &["channel:manage:raids", "user:write:chat"]).await;
+
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::PUT,
+            "/api/admin/raids/settings",
+            Some(serde_json::json!({ "message": " 揪團去 {頻道}！ " })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({ "message": "揪團去 {頻道}！" })
+    );
+    let res = app
+        .clone()
+        .oneshot(start_raid("@PianoCat", true))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({ "display_name": "鋼琴貓", "announce_error": null })
+    );
+    assert_eq!(
+        fake.sent.lock().unwrap().as_slice(),
+        [
+            serde_json::json!({ "broadcaster_id": "42", "sender_id": "42", "message": "揪團去 鋼琴貓！" })
+        ]
+    );
+    assert_eq!(
+        fake.raids.lock().unwrap().as_slice(),
+        [(
+            "POST".to_owned(),
+            "from_broadcaster_id=42&to_broadcaster_id=77".to_owned()
+        )]
+    );
+
+    // A message that does not go out still raids, and says why.
+    *fake.is_sent.lock().unwrap() = false;
+    let res = app
+        .clone()
+        .oneshot(start_raid("pianocat", true))
+        .await
+        .unwrap();
+    assert_eq!(json(res).await["announce_error"], "chat.send_dropped");
+    assert_eq!(fake.raids.lock().unwrap().len(), 2);
+    // Without the message, nothing is said.
+    app.clone()
+        .oneshot(start_raid("pianocat", false))
+        .await
+        .unwrap();
+    assert_eq!(fake.sent.lock().unwrap().len(), 2);
+
+    for (channel, status, code) in [
+        ("a b", StatusCode::BAD_REQUEST, "raids.invalid"),
+        ("nobody", StatusCode::NOT_FOUND, "raids.not_found"),
+        ("me", StatusCode::BAD_REQUEST, "raids.self"),
+    ] {
+        let res = app
+            .clone()
+            .oneshot(start_raid(channel, true))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), status);
+        assert_eq!(json(res).await["code"], code);
+    }
+    assert_eq!(fake.raids.lock().unwrap().len(), 3);
+
+    // Twitch's refusals keep their reason.
+    for (twitch, status, code) in [
+        (400, StatusCode::BAD_REQUEST, "raids.refused"),
+        (409, StatusCode::CONFLICT, "raids.already"),
+    ] {
+        *fake.raid_status.lock().unwrap() = twitch;
+        let res = app
+            .clone()
+            .oneshot(start_raid("pianocat", false))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), status);
+        assert_eq!(json(res).await["code"], code);
+    }
+
+    *fake.raid_status.lock().unwrap() = 0;
+    let res = app
+        .clone()
+        .oneshot(req(Method::DELETE, "/api/admin/raids", None))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        fake.raids.lock().unwrap().last().unwrap(),
+        &("DELETE".to_owned(), "broadcaster_id=42".to_owned())
+    );
+    *fake.raid_status.lock().unwrap() = 404;
+    let res = app
+        .oneshot(req(Method::DELETE, "/api/admin/raids", None))
+        .await
+        .unwrap();
+    assert_eq!(json(res).await["code"], "raids.none");
+}
+
+#[tokio::test]
+async fn a_raid_needs_its_scope_and_the_message_needs_the_chat_one() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let app = signed_in_with("raids-no-chat", &fake, &["channel:manage:raids"]).await;
+    let res = app.oneshot(start_raid("pianocat", true)).await.unwrap();
+    assert_eq!(json(res).await["announce_error"], "twitch.scope_required");
+    assert!(fake.sent.lock().unwrap().is_empty());
+    assert_eq!(fake.raids.lock().unwrap().len(), 1);
+
+    let app = signed_in_with("raids-no-scope", &fake, &["user:write:chat"]).await;
+    for request in [
+        start_raid("pianocat", true),
+        req(Method::DELETE, "/api/admin/raids", None),
+    ] {
+        let res = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(res.status(), StatusCode::FORBIDDEN);
+        assert_eq!(json(res).await["code"], "twitch.scope_required");
+    }
+    assert!(fake.sent.lock().unwrap().is_empty());
+    assert_eq!(fake.raids.lock().unwrap().len(), 1);
+
+    for message in ["  ".to_owned(), "字".repeat(501)] {
+        let res = app
+            .clone()
+            .oneshot(req(
+                Method::PUT,
+                "/api/admin/raids/settings",
+                Some(serde_json::json!({ "message": message })),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(json(res).await["code"], "raids.invalid");
+    }
 }
 
 /// The player task applies commands on its own, so the state is read until it gets there.
