@@ -17,6 +17,16 @@
       "invalid_buffer": "切換緩衝是 0 到 30 秒。",
       "content_labels": "這個頻道有內容分級標籤，OBS 會先顯示警告頁，已略過。"
     },
+    "shoutout": {
+      "invalid_channel": "請輸入 Twitch 帳號或頻道網址。",
+      "channel_not_found": "Twitch 找不到這個頻道。",
+      "not_found": "找不到這筆 SO。",
+      "no_clip": "這筆 SO 沒有 Clip。",
+      "invalid_settings": "Clip 最長是 5 到 60 秒，天數是 1 到 365 天。",
+      "storage_failed": "SO 紀錄儲存失敗。",
+      "cooldown": "Twitch 的 SO 還在冷卻中（每 2 分鐘一次，同一個頻道每小時一次）。",
+      "refused": "Twitch 不接受這次 SO：對方沒在開台，或是你自己的頻道。"
+    },
     "settings": {
       "save_failed": "設定儲存失敗。"
     },

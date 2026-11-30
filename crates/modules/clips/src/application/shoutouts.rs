@@ -1,0 +1,244 @@
+//! Shoutouts from the SO page: a Twitch shoutout and the channel's most viewed recent clip in the queue, both at
+//! once. Twitch refusing the shoutout never stops the clip. Each one is kept with the stream session it was made in.
+
+use std::{future::Future, io, path::PathBuf, pin::Pin, sync::Arc};
+
+use toolkit_core::{settings, time};
+
+use super::{ClipsService, LookupError};
+use crate::domain::{Clip, parse_login, pick_clip};
+
+type Answer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Shortest and longest clip length the broadcaster can set, in seconds (Twitch clips are at most 60 s).
+const MAX_SECS: std::ops::RangeInclusive<u32> = 5..=60;
+/// Fewest and most days back a clip may come from.
+const DAYS: std::ops::RangeInclusive<u32> = 1..=365;
+
+/// A Twitch channel. `display_name` is third-party text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Channel {
+    pub id: String,
+    pub login: String,
+    pub display_name: String,
+}
+
+/// Twitch for shoutouts; the host implements it with Helix and the broadcaster's sign-in.
+pub trait ShoutoutTwitch: Send + Sync + 'static {
+    /// The channel with this login (Get Users); `None` when Twitch has none.
+    fn channel<'a>(&'a self, login: &'a str) -> Answer<'a, Result<Option<Channel>, LookupError>>;
+    /// The channel's clips made in the last `days` days, each with its view count (Get Clips).
+    fn recent_clips<'a>(
+        &'a self,
+        broadcaster_id: &'a str,
+        days: u32,
+    ) -> Answer<'a, Result<Vec<(Clip, u64)>, LookupError>>;
+    /// Sends a Twitch shoutout to the channel; `Err` holds the code of why it did not go out.
+    fn shoutout<'a>(&'a self, to_broadcaster_id: &'a str) -> Answer<'a, Result<(), String>>;
+}
+
+/// The clip a shoutout queued. `title` is third-party text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShoutoutClip {
+    pub id: String,
+    pub title: String,
+    pub duration_ms: u64,
+}
+
+/// One shoutout as it is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shoutout {
+    /// UUID v7.
+    pub id: String,
+    /// The stream session it was made in; `None` before the first stream.
+    pub session: Option<String>,
+    /// RFC 3339 with milliseconds.
+    pub at: String,
+    pub channel: Channel,
+    /// `None` when the channel had no clip that fits, or it could not be queued.
+    pub clip: Option<ShoutoutClip>,
+    /// `None` when the Twitch shoutout went out, else the code of why it did not.
+    pub shoutout_error: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct RepositoryError(pub String);
+
+pub trait ShoutoutRepository: Send + Sync + 'static {
+    fn insert(&self, s: &Shoutout) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// The shoutouts of `session` (`None`: made before any stream), newest first.
+    fn list(
+        &self,
+        session: Option<&str>,
+    ) -> impl Future<Output = Result<Vec<Shoutout>, RepositoryError>> + Send;
+    fn get(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<Option<Shoutout>, RepositoryError>> + Send;
+}
+
+/// The stream session now (the live one, or the last one after it ended; `None` before any).
+pub type CurrentSession =
+    Box<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ShoutoutError {
+    #[error("shoutout.invalid_channel")]
+    InvalidChannel,
+    #[error("shoutout.channel_not_found")]
+    ChannelNotFound,
+    #[error("shoutout.not_found")]
+    NotFound,
+    #[error("shoutout.no_clip")]
+    NoClip,
+    #[error("shoutout.invalid_settings")]
+    InvalidSettings,
+    #[error("settings.save_failed")]
+    SaveFailed(#[from] io::Error),
+    #[error("shoutout.storage_failed")]
+    Storage(#[from] RepositoryError),
+    #[error("{code}")]
+    Twitch { status: u16, code: String },
+    #[error("{0}")]
+    Clip(#[from] super::ClipError),
+}
+
+impl From<LookupError> for ShoutoutError {
+    fn from(e: LookupError) -> Self {
+        match e {
+            LookupError::NotFound => Self::ChannelNotFound,
+            LookupError::Twitch { status, code } => Self::Twitch { status, code },
+        }
+    }
+}
+
+/// What a shoutout did; `clip_error` says why no clip was queued when looking or queueing failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sent {
+    pub shoutout: Shoutout,
+    pub clip_error: Option<String>,
+}
+
+/// Called after a shoutout is kept, so the SO page reads its list again.
+pub type Changed = Box<dyn Fn() + Send + Sync>;
+
+pub struct ShoutoutService<R> {
+    repo: R,
+    twitch: Arc<dyn ShoutoutTwitch>,
+    clips: Arc<ClipsService>,
+    session: CurrentSession,
+    data_dir: PathBuf,
+    changed: Changed,
+}
+
+impl<R: ShoutoutRepository> ShoutoutService<R> {
+    pub fn new(
+        repo: R,
+        twitch: Arc<dyn ShoutoutTwitch>,
+        clips: Arc<ClipsService>,
+        session: CurrentSession,
+        data_dir: PathBuf,
+        changed: Changed,
+    ) -> Self {
+        Self {
+            repo,
+            twitch,
+            clips,
+            session,
+            data_dir,
+            changed,
+        }
+    }
+
+    /// Sends a shoutout to the channel `input` names and queues its most viewed clip that fits the settings. A
+    /// refused shoutout is kept in `shoutout_error`; the clip plays all the same.
+    pub async fn send(&self, input: &str) -> Result<Sent, ShoutoutError> {
+        let login = parse_login(input).ok_or(ShoutoutError::InvalidChannel)?;
+        // The session and time when asked, not after Twitch answers: a stream starting meanwhile is not this one's.
+        let session = (self.session)();
+        let at = time::millis(time::Timestamp::now());
+        let channel = self
+            .twitch
+            .channel(&login)
+            .await?
+            .ok_or(ShoutoutError::ChannelNotFound)?;
+        let (max_secs, days) = self.settings();
+        let (sent, clips) = tokio::join!(
+            self.twitch.shoutout(&channel.id),
+            self.twitch.recent_clips(&channel.id, days)
+        );
+        let shoutout_error = sent.err();
+        if let Some(code) = &shoutout_error {
+            tracing::warn!(code = %code, "shoutout not sent; the clip still plays");
+        }
+        let (clip, clip_error) = match clips {
+            Ok(clips) => match pick_clip(clips, u64::from(max_secs) * 1000) {
+                Some(c) => match self.clips.add(&c.id).await {
+                    Ok(entry) => (
+                        Some(ShoutoutClip {
+                            id: entry.clip.id,
+                            title: entry.clip.title,
+                            duration_ms: entry.clip.duration_ms,
+                        }),
+                        None,
+                    ),
+                    Err(e) => (None, Some(e.to_string())),
+                },
+                None => (None, None),
+            },
+            Err(e) => (None, Some(ShoutoutError::from(e).to_string())),
+        };
+        let shoutout = Shoutout {
+            id: uuid::Uuid::now_v7().to_string(),
+            session: session.await,
+            at,
+            channel,
+            clip,
+            shoutout_error,
+        };
+        self.repo.insert(&shoutout).await?;
+        (self.changed)();
+        Ok(Sent {
+            shoutout,
+            clip_error,
+        })
+    }
+
+    /// This stream session's shoutouts, newest first.
+    pub async fn list(&self) -> Result<Vec<Shoutout>, ShoutoutError> {
+        let session = (self.session)().await;
+        Ok(self.repo.list(session.as_deref()).await?)
+    }
+
+    /// Queues the clip of shoutout `id` again; no shoutout is sent.
+    pub async fn replay(&self, id: &str) -> Result<(), ShoutoutError> {
+        let shoutout = self.repo.get(id).await?.ok_or(ShoutoutError::NotFound)?;
+        let clip = shoutout.clip.ok_or(ShoutoutError::NoClip)?;
+        self.clips.add(&clip.id).await?;
+        Ok(())
+    }
+
+    /// Longest clip in seconds and how many days back, as saved.
+    pub fn settings(&self) -> (u32, u32) {
+        let s = settings::load(&self.data_dir).clips;
+        (
+            s.so_max_secs.clamp(*MAX_SECS.start(), *MAX_SECS.end()),
+            s.so_days.clamp(*DAYS.start(), *DAYS.end()),
+        )
+    }
+
+    pub fn set_settings(&self, max_secs: u32, days: u32) -> Result<(), ShoutoutError> {
+        if !MAX_SECS.contains(&max_secs) || !DAYS.contains(&days) {
+            return Err(ShoutoutError::InvalidSettings);
+        }
+        settings::update(&self.data_dir, |s| {
+            s.clips.so_max_secs = max_secs;
+            s.clips.so_days = days;
+        })?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

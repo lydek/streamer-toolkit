@@ -138,6 +138,7 @@ const ADMIN_ONLY: &[&str] = &[
     "overlay.connections",
     "template.status",
     "console.devices",
+    "clips.shoutouts",
 ];
 
 impl From<Stage> for OverlayKind {
@@ -722,6 +723,7 @@ mod tests {
             "template.status",
             "checkin.outbox",
             "console.devices",
+            "clips.shoutouts",
             "chat.message",
             "chat.removed",
             "chat.first",

@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
+import { twitchOverview } from './home'
 import ShoutoutsPage from './ShoutoutsPage.vue'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -38,13 +39,29 @@ const t = i18n.global.t
 
 let current: Schemas['ClipQueue']
 let settings: Schemas['ClipSettings']
+let history: Schemas['ShoutoutInfo'][]
+const shoutout = (over: Partial<Schemas['ShoutoutInfo']> = {}): Schemas['ShoutoutInfo'] => ({
+  id: 'so1',
+  at: '2026-11-30T13:37:00.000Z',
+  channelLogin: 'nightowl_tw',
+  channelName: '<b>nightowl</b>',
+  clip: { id: 'Clip9', title: '<i>神操作</i>', durationMs: 30_000 },
+  shoutoutError: null,
+  ...over,
+})
+const overview = (scopes: string[]) =>
+  ({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } }) as never
 
 beforeEach(() => {
   vi.useFakeTimers()
   current = queue()
   settings = { bufferSecs: 2, skipLabeled: true, videoMode: false }
+  history = []
+  twitchOverview.value = overview(['moderator:manage:shoutouts'])
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/clips') return ok(current)
+    if (path === '/api/admin/shoutouts') return ok(history)
+    if (path === '/api/admin/shoutouts/settings') return ok({ maxClipSecs: 60, clipDays: 90 })
     return path === '/api/admin/clips/settings' ? ok(settings) : ok([])
   })
   client.POST.mockResolvedValue(ok(undefined, 204))
@@ -106,14 +123,14 @@ describe('ShoutoutsPage', () => {
     const wrapper = await page()
     const input = wrapper.get(`input[aria-label="${t('shoutouts.input')}"]`)
     await input.setValue(' https://clips.twitch.tv/Clip3 ')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form[data-add-clip]').trigger('submit')
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/clips', { body: { input: 'https://clips.twitch.tv/Clip3' } })
     expect((input.element as HTMLInputElement).value).toBe('')
 
     client.POST.mockResolvedValueOnce(fail('clip.not_found', 404))
     await input.setValue('GoneClip')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form[data-add-clip]').trigger('submit')
     await flushPromises()
     expect(toastAdd.mock.calls.at(-1)![0].summary).toBe(t('errors.clip.not_found'))
     expect((input.element as HTMLInputElement).value).toBe('GoneClip')
@@ -134,8 +151,8 @@ describe('ShoutoutsPage', () => {
     client.POST.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve(ok(undefined, 204)))))
     const input = wrapper.get(`input[aria-label="${t('shoutouts.input')}"]`)
     await input.setValue('OneClip')
-    await wrapper.get('form').trigger('submit')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form[data-add-clip]').trigger('submit')
+    await wrapper.get('form[data-add-clip]').trigger('submit')
     expect(input.attributes('disabled')).toBeUndefined()
     finish()
     await flushPromises()
@@ -220,11 +237,72 @@ describe('ShoutoutsPage', () => {
     expect((skipSwitch(wrapper).element as HTMLInputElement).checked).toBe(true)
   })
 
+  it('sends a shoutout, says why Twitch refused it and lists it with its clip', async () => {
+    const wrapper = await page()
+    expect(wrapper.text()).toContain(t('shoutouts.emptyHistory'))
+    client.POST.mockResolvedValueOnce(ok({ shoutout: shoutout({ shoutoutError: 'shoutout.cooldown' }), clipError: null }))
+    history = [shoutout({ shoutoutError: 'shoutout.cooldown' })]
+    await wrapper.get(`input[aria-label="${t('shoutouts.soChannel')}"]`).setValue(' @nightowl_tw ')
+    await wrapper.get('form[data-shoutout]').trigger('submit')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/shoutouts', { body: { channel: '@nightowl_tw' } })
+    const summaries = toastAdd.mock.calls.map((c) => c[0].summary)
+    expect(summaries).toContain(t('shoutouts.notSentReason', { reason: t('errors.shoutout.cooldown') }))
+    expect(summaries).toContain(t('shoutouts.clipQueued'))
+
+    const row = wrapper.get('[aria-labelledby="so-history"] tbody tr')
+    expect(row.text()).toContain('<b>nightowl</b>')
+    expect(row.text()).toContain('<i>神操作</i> · 0:30')
+    expect(row.text()).toContain(t('shoutouts.notSent'))
+    expect(row.find('b, i:not([class])').exists()).toBe(false)
+    await row.get('button').trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/shoutouts/{id}/replay', { params: { path: { id: 'so1' } } })
+  })
+
+  it('lists a shoutout without a clip and offers no replay for it', async () => {
+    history = [shoutout({ clip: null })]
+    const wrapper = await page()
+    const row = wrapper.get('[aria-labelledby="so-history"] tbody tr')
+    expect(row.text()).toContain(t('shoutouts.noClip'))
+    expect(row.find('button').exists()).toBe(false)
+  })
+
+  it('without the shoutout permission only plays the clip and offers to add it', async () => {
+    twitchOverview.value = overview([])
+    const wrapper = await page()
+    expect(wrapper.get('[data-no-scope]').text()).toContain(t('shoutouts.noScope'))
+    expect(button(wrapper, t('shoutouts.clipOnly'))).toBeTruthy()
+    expect(wrapper.findAll('button').some((b) => b.text() === t('shoutouts.send'))).toBe(false)
+  })
+
+  it("reads this stream's SO again when a shoutout is kept or a new stream starts", async () => {
+    const wrapper = await page()
+    expect(wrapper.text()).not.toContain('nightowl')
+    history = [shoutout({ clip: null })]
+    live.push!({ type: 'clips.shoutouts' } as Incoming)
+    await flushPromises()
+    expect(wrapper.text()).toContain('<b>nightowl</b>')
+    history = []
+    live.push!({ type: 'stream.status' } as Incoming)
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('nightowl')
+  })
+
+  it('saves the clip length and days for shoutouts', async () => {
+    const wrapper = await page()
+    const days = wrapper.get('#so-days')
+    await days.setValue('7')
+    await days.trigger('blur')
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 7 } })
+  })
+
   it('shows why a labelled channel was skipped', async () => {
     const wrapper = await page()
     client.POST.mockResolvedValueOnce(fail('clip.content_labels', 409))
     await wrapper.get(`input[aria-label="${t('shoutouts.input')}"]`).setValue('LabelledClip')
-    await wrapper.get('form').trigger('submit')
+    await wrapper.get('form[data-add-clip]').trigger('submit')
     await flushPromises()
     expect(toastAdd.mock.calls.at(-1)![0].summary).toBe(t('errors.clip.content_labels'))
   })
