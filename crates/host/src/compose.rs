@@ -8,10 +8,10 @@ use toolkit_core::time::Timestamp;
 
 use crate::{
     ChatService, Guard, HostConfig, HostError, admin, admin_csp, after_numbers, backup, bot_ports,
-    card_packs, chat_display, chat_dock, chat_log, console, contests, diagnostics, event_feed,
-    home_tiles, image_sizes, leaderboard, mixer, obs, overlay, overlay_test, performance, queue,
-    rehearsal, services, settings, song_events, source_settings, stream_events, stream_summary,
-    tab_bar, templates, text_size, update,
+    card_packs, chat_display, chat_dock, chat_log, console, contests, credits, diagnostics,
+    event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay, overlay_test,
+    performance, queue, rehearsal, services, settings, song_events, source_settings, stream_events,
+    stream_summary, tab_bar, templates, text_size, update,
 };
 
 /// What the router is built from.
@@ -349,6 +349,9 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         chat::routes(config.db.clone(), chat.clone()).merge(chat_log::routes(config.db.clone()));
     let launched_at = Timestamp::now();
     let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
+    let credits_routes = credits::routes(credits::CreditsState {
+        pool: config.db.clone(),
+    });
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),
         checkin: checkin.clone(),
@@ -500,6 +503,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         sound::routes(sounds.clone()),
         clips::routes(clips),
         clips::shoutout_routes(shoutouts),
+        credits_routes,
         bgm::routes(music.clone(), player, bus.clone()),
         counter::routes(counters),
         bot::routes(chat_bot),

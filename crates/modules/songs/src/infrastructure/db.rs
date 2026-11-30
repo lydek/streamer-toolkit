@@ -333,11 +333,83 @@ impl RequestRepository for SqliteSongs {
     }
 }
 
+/// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once by the name of
+/// their first request, first request first. The streamer's own picks (`by_hand`) and removed requests are left out;
+/// simulated chat never queues.
+pub async fn requesters_between(
+    pool: &SqlitePool,
+    from: Timestamp,
+    until: Option<Timestamp>,
+) -> Result<Vec<String>, sqlx::Error> {
+    // SQLite takes the bare `viewer_name` from the row `MIN` picks.
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT viewer_name, MIN(requested_at) FROM songs_requests WHERE NOT by_hand AND state <> 'removed' \
+         AND viewer_id IS NOT NULL AND viewer_name IS NOT NULL \
+         AND requested_at >= ?1 AND (?2 IS NULL OR requested_at < ?2) \
+         GROUP BY viewer_id ORDER BY MIN(requested_at)",
+    )
+    .bind(time(from))
+    .bind(until.map(time))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(name, _)| name).collect())
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
     use std::str::FromStr;
+
+    #[tokio::test]
+    async fn requesters_are_viewers_from_chat_whose_requests_were_not_removed() {
+        let pool = pool().await;
+        // (viewer_id, name, by_hand, state, minute)
+        for (i, (viewer, name, by_hand, state, minute)) in [
+            (Some("1"), "小魚", false, "sung", 5),
+            (Some("2"), "橘子", false, "queued", 3),
+            (Some("1"), "小魚改名", false, "queued", 7),
+            (Some("3"), "阿凱", true, "sung", 4),
+            (None, "手動", true, "sung", 4),
+            (Some("4"), "取消", false, "removed", 6),
+            (Some("5"), "太早", false, "sung", 0),
+            (Some("6"), "太晚", false, "queued", 30),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            sqlx::query(
+                "INSERT INTO songs_requests (id, title, viewer_id, viewer_name, by_hand, state, position, requested_at) \
+                 VALUES (?, 'song', ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(i.to_string())
+            .bind(viewer)
+            .bind(name)
+            .bind(by_hand)
+            .bind(state)
+            .bind(i as i64)
+            .bind(format!("2026-11-21T10:{minute:02}:00.000000Z"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let at = |minute: u32| {
+            format!("2026-11-21T10:{minute:02}:00Z")
+                .parse::<Timestamp>()
+                .unwrap()
+        };
+        assert_eq!(
+            requesters_between(&pool, at(1), Some(at(20)))
+                .await
+                .unwrap(),
+            ["橘子", "小魚"]
+        );
+        assert_eq!(
+            requesters_between(&pool, at(1), None).await.unwrap(),
+            ["橘子", "小魚", "太晚"],
+            "a live stream has no end yet"
+        );
+    }
 
     /// A migrated database in memory, with foreign keys on as the Host opens it.
     pub(crate) async fn pool() -> SqlitePool {

@@ -3866,6 +3866,43 @@
         }
       }
     },
+    "/api/admin/credits": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Who to thank for the latest stream session, by kind; `null` before the first stream.",
+        "operationId": "get_credits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Credits"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`credits.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/diagnostics/connections": {
       "get": {
         "tags": [
@@ -14282,6 +14319,111 @@
         "properties": {
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "CreditName": {
+        "type": "object",
+        "description": "One viewer to thank. `name` is viewer text: render it as text.",
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Raiders for a raid, bits for a cheer, messages for a chatter; `null` for the other kinds.",
+            "minimum": 0
+          }
+        }
+      },
+      "Credits": {
+        "type": "object",
+        "description": "Each kind lists a viewer once, in the order they first showed up (chatters: most messages first).",
+        "required": [
+          "startedAt",
+          "endedAt",
+          "total",
+          "raids",
+          "subs",
+          "bits",
+          "follows",
+          "redemptions",
+          "songs",
+          "chatters"
+        ],
+        "properties": {
+          "bits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "Cheerers, with their bits (anonymous cheers are left out)."
+          },
+          "chatters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "The 3 most active chatters (known chat bots left out), with their messages."
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` while live."
+          },
+          "follows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            }
+          },
+          "raids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "Raiders, with the viewers they brought."
+          },
+          "redemptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "Viewers who redeemed a channel points reward."
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "Viewers who requested songs from chat; the streamer's own picks and removed requests are left out."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "RFC 3339, UTC."
+          },
+          "subs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditName"
+            },
+            "description": "New subs, resubs and gifters (not the viewers a gift handed subs to; anonymous gifts are left out)."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Different names across every kind.",
+            "minimum": 0
           }
         }
       },

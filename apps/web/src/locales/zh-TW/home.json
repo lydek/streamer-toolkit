@@ -304,10 +304,17 @@
       "songs": "點歌",
       "chatters": "最活躍"
     },
+    "values": {
+      "raids": "{name}（{n} 人）",
+      "bits": "{name}（{n}）",
+      "chatters": "{name}（{n} 則）"
+    },
     "none": "這場還沒有。",
     "backgrounds": "背景圖：放幾張圖片，每次隨機挑一張。",
     "manageBackgrounds": "管理背景圖",
-    "total": "本場 {n} 位要感謝"
+    "total": "本場 {n} 位要感謝",
+    "totalLast": "上一場 {n} 位要感謝",
+    "noStream": "還沒開過台"
   },
   "viewers": {
     "history": "異動紀錄",

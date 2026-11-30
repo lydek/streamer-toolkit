@@ -58,6 +58,9 @@
       "invalid": "名稱不能空白，長度要在 10 分鐘以內。",
       "save_failed": "無法儲存影片或 GIF。"
     },
+    "credits": {
+      "storage_failed": "讀不到感謝名單的資料。"
+    },
     "leaderboard": {
       "storage_failed": "讀不到排行榜的資料。"
     },

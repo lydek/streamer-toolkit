@@ -6,7 +6,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import SingingBoothPage from './SingingBoothPage.vue'
-import CreditsPage from './CreditsPage.vue'
 import ModesPage from './ModesPage.vue'
 import ViewersPage from './ViewersPage.vue'
 import RolesPage from './RolesPage.vue'
@@ -42,16 +41,6 @@ describe('練唱台', () => {
     expect(w.get('h1').text()).toBe(t('pages.singingBooth.name'))
     expect(w.get('.embed-body').text()).toBe(t('singingBooth.body'))
     expect(button(w, t('singingBooth.openOwn')).attributes('disabled')).toBeDefined()
-  })
-})
-
-describe('感謝名單', () => {
-  it('shows every kind empty, with playing the lists disabled', async () => {
-    const w = await page(CreditsPage, '/credits')
-    expect(w.get('h1').text()).toBe(t('pages.credits.name'))
-    expect(w.findAll('.empty-cell')).toHaveLength(7)
-    for (const label of [t('credits.playThanks'), t('credits.playEnd'), t('credits.manageBackgrounds')])
-      expect(button(w, label).attributes('disabled')).toBeDefined()
   })
 })
 

@@ -1,17 +1,19 @@
 <template>
-  <!-- 感謝名單: who to thank this stream, by kind. Drawn ahead of its backend (dev mode only). -->
-  <FullPage :status="preview ? t('credits.total', { n: preview.creditsTotal }) : undefined">
+  <!-- 感謝名單: who to thank for this stream (or the last one), by kind. -->
+  <FullPage :status="status">
     <template #actions>
       <Button :label="t('credits.playThanks')" icon="pi pi-play" severity="secondary" disabled />
       <Button :label="t('credits.playEnd')" icon="pi pi-play" disabled />
     </template>
-    <div class="credits">
+    <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-else-if="credits === undefined">{{ t('app.loading') }}</p>
+    <div v-else class="credits">
       <div class="kinds">
         <section v-for="k in KINDS" :key="k" class="tbl-wrap" :aria-labelledby="`credits-${k}`">
           <h3 :id="`credits-${k}`" class="tbl-head">
-            {{ t(`credits.kinds.${k}`) }} <span v-if="preview" class="count">{{ preview.credits[k].count }}</span>
+            {{ t(`credits.kinds.${k}`) }} <span v-if="credits?.[k].length" class="count">{{ credits[k].length }}</span>
           </h3>
-          <p v-if="preview" class="names">{{ preview.credits[k].names }}</p>
+          <p v-if="credits?.[k].length" class="names">{{ names(k) }}</p>
           <p v-else class="empty-cell">{{ t('credits.none') }}</p>
         </section>
       </div>
@@ -25,16 +27,48 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import { shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './home'
 
-const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters']
+const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
+type Kind = (typeof KINDS)[number]
 
 const { t } = useI18n()
-const preview = shallowRef<typeof import('./preview/viewers')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
+/** `null` before the first stream. */
+const credits = shallowRef<Schemas['Credits'] | null>()
+const failed = ref('')
+
+const status = computed(() => {
+  const c = credits.value
+  if (c === undefined) return undefined
+  if (c === null) return t('credits.noStream')
+  return t(c.endedAt ? 'credits.totalLast' : 'credits.total', { n: c.total })
+})
+
+// Viewer names are plain text; the template's interpolation escapes them.
+const names = (k: Kind) =>
+  credits.value![k]
+    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString() })))
+    .join('、')
+
+async function load() {
+  try {
+    credits.value = await api(client.GET('/api/admin/credits'))
+    failed.value = ''
+  } catch (e) {
+    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+  }
+}
+
+void load()
+// A stream starting or ending changes which one this is; a reconnect may have missed that.
+useLiveEvents(2000, (msg) => {
+  if (msg.type === 'stream.status' || msg.type === 'snapshot') void load()
+})
 </script>
 
 <style scoped>

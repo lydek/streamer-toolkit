@@ -68,7 +68,7 @@ export const FEATURES: Feature[] = [
   { id: 'roles', group: 'viewers', icon: 'pi pi-tags', pages: ['/roles'], requires: ['viewers'] },
   { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
   { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips' },
-  { id: 'credits', group: 'viewers', icon: 'pi pi-list', pages: ['/credits'] },
+  { id: 'credits', group: 'viewers', icon: 'pi pi-list', pages: ['/credits'], fixed: true },
   { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: ['channel:manage:raids'] },
 ]
 

@@ -9,7 +9,6 @@ import { SOON_PAGES, closedPageTarget, showUnbuilt } from './tabs'
 // Unbuilt pages drawn ahead of their backend (UI-G), opened in dev mode only; lazy, so release never loads them.
 export const DRAWN: Record<string, () => Promise<unknown>> = {
   '/singing-booth': () => import('./SingingBoothPage.vue'),
-  '/credits': () => import('./CreditsPage.vue'),
   '/modes': () => import('./ModesPage.vue'),
   '/viewers': () => import('./ViewersPage.vue'),
   '/roles': () => import('./RolesPage.vue'),
@@ -54,6 +53,7 @@ export const router = createRouter({
     { path: '/marathon', component: () => import('./MarathonPage.vue') },
     { path: '/rehearsal', component: () => import('./RehearsalPage.vue') },
     { path: '/leaderboard', component: () => import('./LeaderboardPage.vue') },
+    { path: '/credits', component: () => import('./CreditsPage.vue') },
     { path: '/image-sizes', component: () => import('./ImageSizesPage.vue') },
     { path: '/screen-tools', component: () => import('./ScreenToolsPage.vue') },
     { path: '/warnings', component: () => import('./WarningsPage.vue') },

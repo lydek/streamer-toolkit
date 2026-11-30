@@ -787,3 +787,23 @@ async fn the_leaderboard_ranks_each_module_s_records_without_bots() {
         "what came after the latest stream ended is not counted for it"
     );
 }
+
+#[tokio::test]
+async fn credits_need_the_token() {
+    let mut config = test_config();
+    config.db = db::memory_migrated().await;
+    let app = router(config).unwrap();
+    let req = |token: bool| {
+        let mut b = get_req("/api/admin/credits", "127.0.0.1:47810");
+        if token {
+            b = b.header(header::AUTHORIZATION, format!("Bearer {TOKEN}"));
+        }
+        b.body(Body::empty()).unwrap()
+    };
+    let res = app.clone().oneshot(req(false)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let res = app.oneshot(req(true)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+    assert_eq!(&bytes[..], b"null", "before the first stream");
+}
