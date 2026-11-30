@@ -111,6 +111,8 @@ pub struct Settings {
     pub dismissed_version: Option<String>,
     /// SO clip playback; the clips module checks it.
     pub clips: ClipsSettings,
+    /// 揪團.
+    pub raids: RaidSettings,
 }
 
 /// Whether the admin UI docks the chat on wide windows, how wide (CSS pixels; the Host checks the range) and on
@@ -411,6 +413,21 @@ pub struct ClipsSettings {
     pub so_on_raid: bool,
 }
 
+/// 揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct RaidSettings {
+    pub message: String,
+}
+
+impl Default for RaidSettings {
+    fn default() -> Self {
+        Self {
+            message: "我們要揪團去 {頻道} 囉，大家一起來！".into(),
+        }
+    }
+}
+
 impl Default for ClipsSettings {
     fn default() -> Self {
         Self {
@@ -530,6 +547,7 @@ impl Default for Settings {
             twitch_client_id: String::new(),
             twitch_scopes: Vec::new(),
             clips: ClipsSettings::default(),
+            raids: RaidSettings::default(),
             disabled_modules: Vec::new(),
             closed_modules: Vec::new(),
             modules_split: false,

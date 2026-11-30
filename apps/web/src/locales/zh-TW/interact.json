@@ -478,6 +478,14 @@
     "randomHint": "從你追隨的頻道裡正在直播的挑；可以排除最近揪過的。",
     "scopes": "需要 Twitch 權限 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。",
     "liveLine": "{category} · {n} 人",
-    "choose": "選這台"
+    "choose": "選這台",
+    "tile": "發起或取消揪團",
+    "needScopes": "目前的 Twitch 登入缺少權限：{scopes}",
+    "grant": "補權限",
+    "message": "聊天室訊息",
+    "messageHint": "{'{'}頻道{'}'} 會換成對方的名稱。",
+    "started": "揪團到 {name} 準備中，90 秒後出發。",
+    "canceled": "已取消揪團。",
+    "announceFailed": "聊天室訊息沒有送出，揪團照常進行：{reason}"
   }
 }

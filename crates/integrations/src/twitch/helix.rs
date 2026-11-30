@@ -85,6 +85,11 @@ impl Helix {
             .map(|_| ())
     }
 
+    /// `path` includes its query; no body (e.g. Start a Raid).
+    pub async fn post(&self, path: &str) -> Result<(), HelixError> {
+        self.send(Method::POST, path, None).await.map(|_| ())
+    }
+
     /// `path` includes its query; no body (e.g. Pin Chat Message).
     pub async fn put(&self, path: &str) -> Result<(), HelixError> {
         self.send(Method::PUT, path, None).await.map(|_| ())

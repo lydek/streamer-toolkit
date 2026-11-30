@@ -2032,6 +2032,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/raids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_raid"];
+        delete: operations["cancel_raid"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/raids/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["raid_settings"];
+        put: operations["set_raid_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/records/expired": {
         parameters: {
             query?: never;
@@ -5620,6 +5652,17 @@ export interface components {
             /** @description In the order they will play. */
             waiting: components["schemas"]["Waiting"][];
         };
+        /** @description 揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name. */
+        RaidSettings: {
+            /** @default 我們要揪團去 {頻道} 囉，大家一起來！ */
+            message: string;
+        };
+        RaidStarted: {
+            /** @description Why the chat message did not go out (an error code), when it was asked for; the raid started anyway. */
+            announce_error?: string | null;
+            /** @description The target's display name. */
+            display_name: string;
+        };
         /** @description One alert in 最近事件. */
         RecentAlertBody: {
             id: string;
@@ -6320,6 +6363,12 @@ export interface components {
          * @enum {string}
          */
         Stage: "alerts" | "checkin" | "sound";
+        StartRaid: {
+            /** @description Say the saved message in chat first. */
+            announce: boolean;
+            /** @description The target's Twitch login; an `@` in front is fine. */
+            channel: string;
+        };
         Stopped: {
             /** @description Waiting items that will not play. */
             cancelled: number;
@@ -12265,6 +12314,195 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Stopped"];
+                };
+            };
+        };
+    };
+    start_raid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRaid"];
+            };
+        };
+        responses: {
+            /** @description The raid is counting down on Twitch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaidStarted"];
+                };
+            };
+            /** @description `raids.invalid` (not a Twitch login), `raids.self`, `raids.refused` (e.g. the channel does not take raids), or not signed in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: the sign-in lacks `channel:manage:raids` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `raids.not_found`: no such channel */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `raids.already`: a raid is already counting down */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `raids.too_many`: over Twitch's raid limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_raid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The raid was canceled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `raids.none`: no raid is counting down */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    raid_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaidSettings"];
+                };
+            };
+        };
+    };
+    set_raid_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RaidSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaidSettings"];
+                };
+            };
+            /** @description `raids.invalid`: the message is empty or over 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

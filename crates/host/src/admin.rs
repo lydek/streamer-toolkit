@@ -54,6 +54,7 @@ pub(super) mod checkin_admin;
 mod clip_lookup;
 pub(super) mod general_settings;
 pub(super) mod polls;
+pub(super) mod raids;
 pub(super) mod rewards;
 pub(super) mod simulate;
 pub(super) mod stream_info;
@@ -67,6 +68,7 @@ use polls::{
     current_polls, end_poll, end_prediction, poll_templates, set_poll_templates, start_poll,
     start_prediction,
 };
+use raids::{cancel_raid, raid_settings, set_raid_settings, start_raid};
 use rewards::{
     auto_settle, create_reward, delete_reward, list_rewards, set_auto_settle,
     set_redemption_status, take_over_reward, update_reward,
@@ -416,6 +418,11 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route("/api/admin/polls", get(current_polls).post(start_poll))
         .route("/api/admin/polls/{id}/end", post(end_poll))
         .route("/api/admin/predictions", post(start_prediction))
+        .route("/api/admin/raids", post(start_raid).delete(cancel_raid))
+        .route(
+            "/api/admin/raids/settings",
+            get(raid_settings).put(set_raid_settings),
+        )
         .route("/api/admin/predictions/{id}/end", post(end_prediction))
         .route(
             "/api/admin/polls/templates",

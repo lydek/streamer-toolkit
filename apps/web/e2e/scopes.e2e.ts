@@ -24,7 +24,7 @@ test('signing in opens the permission list first, and sends exactly what is tick
   await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.polls.name) })).toBeChecked()
   const bot = list.getByRole('checkbox', { name: new RegExp(zh.features.bot.name) })
   await expect(bot).not.toBeChecked()
-  await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.raids.name) })).toBeDisabled()
+  await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.viewers.name) })).toBeDisabled()
   expect(sent).toEqual([])
 
   await bot.check()

@@ -234,6 +234,11 @@
         <p v-if="lines.shoutouts.state === 'ready'">{{ lines.shoutouts.text }}</p>
       </template>
     </AppDrawer>
+    <AppDrawer id="raids" :title="moduleName('raids')" full-page="/raids">
+      <template #now>
+        <p>{{ t('raids.tile') }}</p>
+      </template>
+    </AppDrawer>
     <BgmDrawer :title="moduleName('bgm')" :live="live" :playlists="playlists" />
   </div>
 </template>
