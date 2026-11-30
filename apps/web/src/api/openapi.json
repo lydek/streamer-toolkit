@@ -3903,6 +3903,58 @@
         }
       }
     },
+    "/api/admin/credits/play": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole\nscreen as end credits.",
+        "operationId": "play_credits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditsPlay"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`credits.invalid_mode`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`credits.no_stream`: there has been no stream yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`credits.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/diagnostics/connections": {
       "get": {
         "tags": [
@@ -14427,6 +14479,86 @@
           }
         }
       },
+      "CreditsMode": {
+        "type": "string",
+        "description": "How the overlay plays the list.",
+        "enum": [
+          "rolling",
+          "end"
+        ]
+      },
+      "CreditsPlay": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/CreditsMode"
+          }
+        }
+      },
+      "CreditsPlayEvent": {
+        "type": "object",
+        "description": "A `credits.play` event exactly as `/ws/overlay` sends it: the credits overlay plays the list once. Not kept in\nsnapshots.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CreditsPlayPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/CreditsPlayType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "CreditsPlayPayload": {
+        "type": "object",
+        "required": [
+          "mode",
+          "credits"
+        ],
+        "properties": {
+          "credits": {
+            "$ref": "#/components/schemas/Credits"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/CreditsMode"
+          }
+        }
+      },
+      "CreditsPlayType": {
+        "type": "string",
+        "enum": [
+          "credits.play"
+        ]
+      },
       "DeductBody": {
         "type": "object",
         "required": [
@@ -16473,6 +16605,7 @@
           "leaderboard",
           "polls",
           "clip",
+          "credits",
           "other"
         ],
         "properties": {
@@ -16501,6 +16634,10 @@
             "minimum": 0
           },
           "counter": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "credits": {
             "type": "integer",
             "minimum": 0
           },

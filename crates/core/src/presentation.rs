@@ -276,6 +276,22 @@ impl Presenter {
         (playing, cancelled)
     }
 
+    /// How many emergency stops there have been; give it to [`Self::unless_stopped_since`].
+    pub fn stops(&self) -> u64 {
+        *self.stops.borrow()
+    }
+
+    /// Runs `announce` (e.g. publishing a play) unless an emergency stop came after `stops` was read; checked under the
+    /// same lock as [`Self::stop`], so a stop is never followed by a play started before it. Returns whether it ran.
+    pub fn unless_stopped_since(&self, stops: u64, announce: impl FnOnce()) -> bool {
+        let _state = self.state.lock().unwrap();
+        if *self.stops.borrow() != stops {
+            return false;
+        }
+        announce();
+        true
+    }
+
     fn publish(&self, state: &State) {
         self.status.send_replace(QueueStatus {
             current: state.current.clone(),

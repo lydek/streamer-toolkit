@@ -295,6 +295,8 @@
   "credits": {
     "playThanks": "播感謝名單",
     "playEnd": "播片尾名單",
+    "playingThanks": "開始播放感謝名單。",
+    "playingEnd": "開始播放片尾名單。",
     "kinds": {
       "raids": "揪團",
       "subs": "訂閱",

@@ -38,6 +38,7 @@ export type Incoming =
   | components['schemas']['AppearanceEvent']
   | components['schemas']['MediaPlayEvent']
   | components['schemas']['LeaderboardEvent']
+  | components['schemas']['CreditsPlayEvent']
   | components['schemas']['ShoutoutsChangedEvent']
   | components['schemas']['ContestEvent']
   | components['schemas']['BotReturningEvent']

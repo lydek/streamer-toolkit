@@ -2,8 +2,9 @@
   <!-- 感謝名單: who to thank for this stream (or the last one), by kind. -->
   <FullPage :status="status">
     <template #actions>
-      <Button :label="t('credits.playThanks')" icon="pi pi-play" severity="secondary" disabled />
-      <Button :label="t('credits.playEnd')" icon="pi pi-play" disabled />
+      <ObsStatusLink overlay="/overlay/credits/" />
+      <Button :label="t('credits.playThanks')" icon="pi pi-play" severity="secondary" :disabled="!credits" @click="play('rolling')" />
+      <Button :label="t('credits.playEnd')" icon="pi pi-play" :disabled="!credits" @click="play('end')" />
     </template>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="credits === undefined">{{ t('app.loading') }}</p>
@@ -27,17 +28,20 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
+import { useToast } from 'primevue/usetoast'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { useLiveEvents } from './home'
+import { errorToast, successToast, useLiveEvents } from './home'
+import ObsStatusLink from './ObsStatusLink.vue'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]
 
 const { t } = useI18n()
+const toast = useToast()
 /** `null` before the first stream. */
 const credits = shallowRef<Schemas['Credits'] | null>()
 const failed = ref('')
@@ -61,6 +65,16 @@ async function load() {
     failed.value = ''
   } catch (e) {
     failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+  }
+}
+
+/** Plays the list once on the credits overlay. */
+async function play(mode: Schemas['CreditsMode']) {
+  try {
+    await api(client.POST('/api/admin/credits/play', { body: { mode } }))
+    toast.add(successToast(t(mode === 'end' ? 'credits.playingEnd' : 'credits.playingThanks')))
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
 }
 

@@ -351,6 +351,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
     let credits_routes = credits::routes(credits::CreditsState {
         pool: config.db.clone(),
+        presenter: presenter.clone(),
+        bus: bus.clone(),
     });
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),

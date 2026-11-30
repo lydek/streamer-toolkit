@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS, and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
@@ -48,6 +48,7 @@ pub(crate) enum OverlayKind {
     Leaderboard,
     Polls,
     Clip,
+    Credits,
 }
 
 impl OverlayKind {
@@ -66,6 +67,7 @@ impl OverlayKind {
             "leaderboard" => Some(Self::Leaderboard),
             "polls" => Some(Self::Polls),
             "clip" => Some(Self::Clip),
+            "credits" => Some(Self::Credits),
             _ => None,
         }
     }
@@ -112,6 +114,7 @@ impl OverlayKind {
             Self::Leaderboard => &["leaderboard.update", APPEARANCE],
             Self::Polls => &["twitch.contest", APPEARANCE],
             Self::Clip => &["clip.state"],
+            Self::Credits => &["credits.play", STOPPED],
         }
     }
 }
@@ -165,6 +168,7 @@ pub(crate) struct OverlayConnections {
     leaderboard: AtomicUsize,
     polls: AtomicUsize,
     clip: AtomicUsize,
+    credits: AtomicUsize,
     other: AtomicUsize,
     /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
     leaderboard_pages: AtomicUsize,
@@ -190,6 +194,7 @@ impl Default for OverlayConnections {
             leaderboard: AtomicUsize::default(),
             polls: AtomicUsize::default(),
             clip: AtomicUsize::default(),
+            credits: AtomicUsize::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
             leaderboard_arrivals: AtomicU64::default(),
@@ -213,6 +218,7 @@ impl OverlayConnections {
             Some(OverlayKind::Leaderboard) => &self.leaderboard,
             Some(OverlayKind::Polls) => &self.polls,
             Some(OverlayKind::Clip) => &self.clip,
+            Some(OverlayKind::Credits) => &self.credits,
             None => &self.other,
         }
     }
@@ -279,6 +285,7 @@ impl OverlayConnections {
             leaderboard: load(&self.leaderboard),
             polls: load(&self.polls),
             clip: load(&self.clip),
+            credits: load(&self.credits),
             other: load(&self.other),
         }
     }
@@ -344,6 +351,7 @@ pub(crate) struct OverlayCounts {
     leaderboard: usize,
     polls: usize,
     clip: usize,
+    credits: usize,
     other: usize,
 }
 
@@ -680,6 +688,7 @@ mod tests {
             Warnings,
             Leaderboard,
             Polls,
+            Credits,
         ];
         for kind in kinds {
             for private in [
@@ -705,6 +714,7 @@ mod tests {
         assert!(sends(Some(Checkin), "checkin.stamped"));
         assert!(sends(Some(Sound), "presentation.stopped"));
         assert!(sends(Some(Polls), APPEARANCE) && !sends(Some(Bgm), APPEARANCE));
+        assert!(sends(Some(Credits), "credits.play") && !sends(Some(Leaderboard), "credits.play"));
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
             "alert",
@@ -789,6 +799,7 @@ mod tests {
                 leaderboard: 0,
                 polls: 0,
                 clip: 0,
+                credits: 0,
                 other: 2
             }
         );
@@ -814,6 +825,7 @@ mod tests {
                 leaderboard: 0,
                 polls: 0,
                 clip: 0,
+                credits: 0,
                 other: 0
             }
         );

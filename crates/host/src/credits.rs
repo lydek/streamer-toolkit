@@ -1,36 +1,125 @@
 //! 感謝名單: who to thank for the latest stream session (live, or the last one until the next starts), by kind. The
 //! activity, chat, redemption and song request modules each answer for their own table; nothing joins across them.
-//! Simulated events are never stored, so never here. Admin routes; the caller adds the token check.
+//! Simulated events are never stored, so never here. Playing the list once on `/overlay/credits/` publishes
+//! `credits.play` with the list; it is not kept in snapshots, so a page opened later does not replay it. Admin routes;
+//! the caller adds the token check.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
+use toolkit_core::{
+    bus::{Event, EventBus},
+    events::Source,
+    presentation::Presenter,
+};
 use utoipa::ToSchema;
 
 use crate::admin::{ErrorBody, error};
 use crate::leaderboard::BOTS;
-use toolkit_core::time;
+use toolkit_core::time::{self, Timestamp};
 
 /// How many of the most active chatters are thanked.
 const TOP_CHATTERS: u32 = 3;
+const PLAY: &str = "credits.play";
+const PLAY_VERSION: u32 = 1;
 
 #[derive(Clone)]
 pub(crate) struct CreditsState {
     pub(crate) pool: SqlitePool,
+    /// Its emergency stop also drops a play still reading the list.
+    pub(crate) presenter: Arc<Presenter>,
+    pub(crate) bus: Arc<EventBus>,
 }
 
 pub(crate) fn routes(state: CreditsState) -> Router {
     Router::new()
         .route("/api/admin/credits", get(get_credits))
+        .route("/api/admin/credits/play", post(play_credits))
         .with_state(state)
+}
+
+/// How the overlay plays the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum CreditsMode {
+    /// 感謝名單: the list rolls up a panel at the side.
+    Rolling,
+    /// 片尾名單: the list rolls up the whole screen.
+    End,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct CreditsPlay {
+    mode: CreditsMode,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+pub(crate) struct CreditsPlayPayload {
+    pub(crate) mode: CreditsMode,
+    pub(crate) credits: Credits,
+}
+
+/// A `credits.play` event exactly as `/ws/overlay` sends it: the credits overlay plays the list once. Not kept in
+/// snapshots.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CreditsPlayEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: CreditsPlayType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: CreditsPlayPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum CreditsPlayType {
+    #[serde(rename = "credits.play")]
+    CreditsPlay,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum PlayError {
+    /// There has been no stream to thank anyone for.
+    #[error("credits.no_stream")]
+    NoStream,
+    #[error("credits.storage_failed")]
+    Storage(#[from] sqlx::Error),
+}
+
+impl CreditsState {
+    /// Plays the latest stream's list once on the credits overlay (the raid page ends a stream with it too). An
+    /// emergency stop while the list or background is read drops the play.
+    pub(crate) async fn play(&self, mode: CreditsMode) -> Result<(), PlayError> {
+        let stops = self.presenter.stops();
+        let credits = credits(&self.pool).await?.ok_or(PlayError::NoStream)?;
+        let event = Event {
+            id: uuid::Uuid::now_v7().to_string(),
+            event_type: PLAY,
+            version: PLAY_VERSION,
+            occurred_at: time::millis(Timestamp::now()),
+            source: Source::System,
+            payload: serde_json::to_value(CreditsPlayPayload { mode, credits })
+                .expect("credits serialize"),
+        };
+        if !self.presenter.unless_stopped_since(stops, || {
+            self.bus.publish(event);
+        }) {
+            tracing::info!("credits not played: emergency stop while reading them");
+        }
+        Ok(())
+    }
 }
 
 /// One viewer to thank. `name` is viewer text: render it as text.
@@ -158,6 +247,37 @@ pub(crate) async fn get_credits(State(s): State<CreditsState>) -> Response {
         Ok(c) => Json(c).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "credits not read");
+            error(StatusCode::INTERNAL_SERVER_ERROR, "credits.storage_failed")
+        }
+    }
+}
+
+/// Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole
+/// screen as end credits.
+#[utoipa::path(
+    post,
+    path = "/api/admin/credits/play",
+    tag = "admin",
+    request_body = CreditsPlay,
+    responses(
+        (status = 204),
+        (status = 400, description = "`credits.invalid_mode`", body = ErrorBody),
+        (status = 409, description = "`credits.no_stream`: there has been no stream yet", body = ErrorBody),
+        (status = 500, description = "`credits.storage_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn play_credits(
+    State(s): State<CreditsState>,
+    body: Result<Json<CreditsPlay>, JsonRejection>,
+) -> Response {
+    let Ok(Json(CreditsPlay { mode })) = body else {
+        return error(StatusCode::BAD_REQUEST, "credits.invalid_mode");
+    };
+    match s.play(mode).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(PlayError::NoStream) => error(StatusCode::CONFLICT, "credits.no_stream"),
+        Err(PlayError::Storage(e)) => {
+            tracing::error!(error = %e, "credits not played");
             error(StatusCode::INTERNAL_SERVER_ERROR, "credits.storage_failed")
         }
     }
