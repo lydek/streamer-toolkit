@@ -470,6 +470,7 @@ const BUILT_TILES: Tile[] = [
   { id: 'polls', icon: 'pi pi-chart-bar', tint: 'blue' },
   { id: 'commands', module: 'bot', icon: 'pi pi-reply', tint: 'green' },
   { id: 'songs', icon: 'pi pi-microphone', tint: 'primary' },
+  { id: 'credits', icon: 'pi pi-list', tint: 'primary', always: true },
   { id: 'shoutouts', module: 'clips', icon: 'pi pi-video', tint: 'blue' },
   { id: 'raids', icon: 'pi pi-send', tint: 'blue' },
 ]
@@ -499,7 +500,7 @@ export function homeTiles(modules: Schemas['ModuleState'][], tiles = TILES) {
 export const STAGE_DEFAULTS: Record<Stage, string[]> = {
   before: ['checklist', 'scene', 'mixer', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
   live: ['pending', 'chat', 'alerts', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin'],
-  after: ['summary', 'counter', 'redemption', 'checkin', 'chat'],
+  after: ['summary', 'credits', 'counter', 'redemption', 'checkin', 'chat'],
 }
 export const stageDefaults = (stage: Stage, tiles = TILES) =>
   STAGE_DEFAULTS[stage].flatMap((id) => tiles.find((t) => t.id === id) ?? [])

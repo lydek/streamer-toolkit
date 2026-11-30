@@ -239,6 +239,7 @@
         <p>{{ t('raids.tile') }}</p>
       </template>
     </AppDrawer>
+    <CreditsDrawer :title="moduleName('credits')" :credits="credits" />
     <BgmDrawer :title="moduleName('bgm')" :live="live" :playlists="playlists" />
   </div>
 </template>
@@ -265,6 +266,7 @@ import CheckinDrawer from './CheckinDrawer.vue'
 import CommandsDrawer from './CommandsDrawer.vue'
 import ConnectionsDrawer from './ConnectionsDrawer.vue'
 import CounterDrawer from './CounterDrawer.vue'
+import CreditsDrawer from './CreditsDrawer.vue'
 import ImageSizesDrawer from './ImageSizesDrawer.vue'
 import MixerDrawer from './MixerDrawer.vue'
 import RedemptionDrawer from './RedemptionDrawer.vue'
@@ -305,7 +307,7 @@ import { mixSections, useMic } from './mixer'
 import { obsReady } from './scenes'
 import { stepCounter } from './counters'
 import { hideBreak, showBreak } from './screenTools'
-import { changesFeed, feedResult, feedText } from './feed'
+import { changesCredits, changesFeed, feedResult, feedText } from './feed'
 import { changesRecords } from './redemptions'
 import { useHomeData } from './homeData'
 import { tileLines, tileName } from './homeLines'
@@ -351,7 +353,7 @@ const drawer = useDrawer()
 watch(drawer.current, () => (notice.value = undefined))
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon } = useHomeData(
+const { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )
@@ -361,6 +363,7 @@ const live = useLiveEvents(2000, (msg) => {
   if (msg.type === 'chat.message' || msg.type === 'chat.removed' || msg.type === 'alert') triggerRef(live)
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()
+  if (changesCredits(msg.type)) reloadCreditsSoon()
   chatLog.value = applyChat(chatLog.value, msg)
   if (changesRecords(msg)) void loadRecent()
   if (changesCheckins(msg)) void loadCheckinToday()
@@ -445,7 +448,7 @@ const pending = computed<{ id: string; text: string; to?: string; drawer?: strin
 
 const lines = computed(() =>
   tileLines(
-    { live: live.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, stats: statsLine(), mixer: mixerLine() },
+    { live: live.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, stats: statsLine(), mixer: mixerLine() },
     t,
   ),
 )
@@ -631,6 +634,7 @@ onMounted(async () => {
   }, 2000)
   await run(async () => {})
   void loadSounds()
+  void loadCredits()
   await focusReturnTarget()
 })
 onBeforeUnmount(() => {

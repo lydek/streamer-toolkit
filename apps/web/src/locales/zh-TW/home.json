@@ -115,7 +115,8 @@
       "sound": "個音效",
       "feed": "件",
       "redemption": "筆最近兌換",
-      "queue": "個排隊中"
+      "queue": "個排隊中",
+      "credits": "位要感謝"
     },
     "status": {
       "connected": "已連線",
@@ -321,7 +322,10 @@
     "importFailed": "{file}：{reason}",
     "total": "本場 {n} 位要感謝",
     "totalLast": "上一場 {n} 位要感謝",
-    "noStream": "還沒開過台"
+    "noStream": "還沒開過台",
+    "thisStream": "本場直播",
+    "lastStream": "上一場直播",
+    "loadFailed": "無法載入感謝名單。"
   },
   "viewers": {
     "history": "異動紀錄",

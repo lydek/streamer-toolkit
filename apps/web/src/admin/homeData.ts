@@ -6,7 +6,7 @@ import { RECENT, type RedemptionRecord, noFilters, redemptionQuery } from './red
 
 /**
  * What the home page reads for its tiles and drawers: the latest redemptions, today's check-ins, the sound
- * library, the music playlists and this stream's feed. The page reloads them from its live messages; a drawer
+ * library, the music playlists, this stream's feed and who it has to thank. The page reloads them from its live messages; a drawer
  * opening reloads its own. `onError` reports a failed playlist read in the open drawer.
  */
 export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: unknown) => void) {
@@ -81,7 +81,32 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
       if (mine === feedRequest) feed.value = { state: 'failed' }
     }
   }
+  // Who the latest stream has to thank (`null` before the first stream), for the credits tile and drawer; read when
+  // home opens, again (at most once a second) when a live message may have changed it, and when the drawer opens.
+  const credits = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; credits: Schemas['Credits'] | null }>({
+    state: 'loading',
+  })
+  let creditsRequest = 0
+  async function loadCredits() {
+    const mine = ++creditsRequest
+    try {
+      const list = await api(client.GET('/api/admin/credits'))
+      if (mine === creditsRequest) credits.value = { state: 'ready', credits: list }
+    } catch {
+      if (mine === creditsRequest) credits.value = { state: 'failed' }
+    }
+  }
+  watch(drawer.current, (id) => id === 'credits' && void loadCredits())
+  let creditsTimer: ReturnType<typeof setTimeout> | undefined
+  const reloadCreditsSoon = () =>
+    (creditsTimer ??= setTimeout(() => {
+      creditsTimer = undefined
+      void loadCredits()
+    }, 1000))
   const reloadFeedSoon = () => (feedTimer ??= setTimeout(() => void loadFeed(), 1000))
-  onBeforeUnmount(() => clearTimeout(feedTimer))
-  return { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon }
+  onBeforeUnmount(() => {
+    clearTimeout(feedTimer)
+    clearTimeout(creditsTimer)
+  })
+  return { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
 }
