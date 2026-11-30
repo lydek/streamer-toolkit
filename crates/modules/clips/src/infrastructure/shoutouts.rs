@@ -135,6 +135,8 @@ pub struct ShoutoutInfo {
     /// own) or another `twitch.*` code.
     #[schema(required)]
     pub shoutout_error: Option<String>,
+    /// Sent by itself for a raid.
+    pub raid: bool,
 }
 
 impl From<Shoutout> for ShoutoutInfo {
@@ -150,6 +152,7 @@ impl From<Shoutout> for ShoutoutInfo {
                 duration_ms: c.duration_ms,
             }),
             shoutout_error: s.shoutout_error,
+            raid: s.raid,
         }
     }
 }
@@ -176,6 +179,8 @@ pub struct ShoutoutSettings {
     pub max_clip_secs: u32,
     /// How many days back the clip may be from, 1–365.
     pub clip_days: u32,
+    /// A raid from Twitch gets a shoutout and its clip by itself (simulated raids never do).
+    pub auto_on_raid: bool,
 }
 
 pub fn shoutout_routes(service: Arc<Shoutouts>) -> Router {
@@ -278,6 +283,7 @@ pub(crate) async fn shoutout_settings(State(s): State<Arc<Shoutouts>>) -> Json<S
     Json(ShoutoutSettings {
         max_clip_secs,
         clip_days,
+        auto_on_raid: s.auto_on_raid(),
     })
 }
 
@@ -299,7 +305,7 @@ pub(crate) async fn set_shoutout_settings(
     let Ok(Json(b)) = body else {
         return shoutout_error(ShoutoutError::InvalidSettings);
     };
-    match s.set_settings(b.max_clip_secs, b.clip_days) {
+    match s.set_settings(b.max_clip_secs, b.clip_days, b.auto_on_raid) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => shoutout_error(e),
     }

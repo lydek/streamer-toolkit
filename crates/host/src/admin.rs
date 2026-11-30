@@ -122,6 +122,8 @@ pub(crate) struct AdminState {
     /// 置頂訊息: who is watching, and when to read it again.
     pub(crate) pins: chat_pin::Pins,
     clips: Arc<ClipsService>,
+    /// SO: raids get a shoutout by itself when switched on.
+    shoutouts: Arc<clips::Shoutouts>,
 }
 
 impl AdminState {
@@ -151,6 +153,7 @@ impl AdminState {
         bot: Arc<bot::BotService>,
         songs: Arc<songs::Requests>,
         clips: Arc<ClipsService>,
+        shoutouts: Arc<clips::Shoutouts>,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -182,6 +185,7 @@ impl AdminState {
             songs,
             pins: Default::default(),
             clips,
+            shoutouts,
         };
         state.start_eventsub(current);
         state
@@ -245,6 +249,7 @@ impl AdminState {
         let chat_bot = self.bot.clone();
         let song_requests = self.songs.clone();
         let thanks = self.bot.clone();
+        let raid_shoutouts = self.shoutouts.clone();
         // A replaced task may still report before it is aborted; only the newest one counts.
         let reporter = |state: &Arc<Mutex<(u64, bool)>>| -> Arc<dyn Fn(bool) + Send + Sync> {
             let state = state.clone();
@@ -319,6 +324,7 @@ impl AdminState {
                 alert_viewers.receive_alert(&a, Source::Twitch);
                 thanks.receive_alert(&a, Source::Twitch);
                 marathon.receive_alert(&a, Source::Twitch);
+                raid_shoutouts.receive_alert(&a, Source::Twitch);
                 activity.receive(a.clone(), Source::Twitch);
                 alerts.receive(a, Source::Twitch)
             }),

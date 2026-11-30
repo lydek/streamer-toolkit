@@ -342,6 +342,11 @@ impl ClipsService {
         settings::load(&self.0.data_dir).clips.skip_labeled
     }
 
+    /// The clips module is turned on.
+    pub fn enabled(&self) -> bool {
+        self.0.modules.is_enabled(modules::CLIPS)
+    }
+
     pub fn video_mode(&self) -> bool {
         settings::load(&self.0.data_dir).clips.video_mode
     }

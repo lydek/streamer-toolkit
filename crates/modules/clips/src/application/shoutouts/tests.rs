@@ -4,7 +4,7 @@ use std::sync::{
     Mutex,
     atomic::{AtomicUsize, Ordering},
 };
-use toolkit_core::modules::Modules;
+use toolkit_core::modules::{self, Modules};
 
 /// Knows the channel `twitch` only; its clips are `clips`, and the shoutout fails with `refuse` when set.
 struct FakeTwitch {
@@ -87,7 +87,7 @@ fn clip(id: &str, secs: u64) -> Clip {
 }
 
 struct Setup {
-    service: ShoutoutService<Arc<MemoryRepo>>,
+    service: Arc<ShoutoutService<Arc<MemoryRepo>>>,
     twitch: Arc<FakeTwitch>,
     clips: Arc<ClipsService>,
     session: Arc<Mutex<Option<String>>>,
@@ -113,7 +113,7 @@ fn setup(name: &str) -> Setup {
     let count = changed.clone();
     let session = Arc::new(Mutex::new(Some("s1".to_owned())));
     let current = session.clone();
-    let service = ShoutoutService::new(
+    let service = Arc::new(ShoutoutService::new(
         Arc::new(MemoryRepo::default()),
         twitch.clone(),
         clips.clone(),
@@ -125,7 +125,7 @@ fn setup(name: &str) -> Setup {
         Box::new(move || {
             count.fetch_add(1, Ordering::SeqCst);
         }),
-    );
+    ));
     Setup {
         service,
         twitch,
@@ -144,6 +144,7 @@ async fn a_shoutout_queues_the_most_viewed_clip_and_is_kept_for_the_session() {
     assert_eq!(shoutout.channel.display_name, "Twitch");
     assert_eq!(shoutout.session.as_deref(), Some("s1"));
     assert_eq!(shoutout.shoutout_error, None);
+    assert!(!shoutout.raid);
     assert_eq!(shoutout.clip.as_ref().unwrap().id, KNOWN);
     settle().await;
     let playing = s.clips.playback().clip.unwrap();
@@ -225,12 +226,67 @@ async fn settle() {
 async fn the_clip_settings_are_checked() {
     let s = setup("settings");
     assert_eq!(s.service.settings(), (60, 90));
+    assert!(!s.service.auto_on_raid(), "off by default");
     for (secs, days) in [(4, 90), (61, 90), (60, 0), (60, 366)] {
-        let e = s.service.set_settings(secs, days).unwrap_err();
+        let e = s.service.set_settings(secs, days, true).unwrap_err();
         assert_eq!(e.to_string(), "shoutout.invalid_settings", "{secs} {days}");
     }
-    s.service.set_settings(30, 7).unwrap();
+    s.service.set_settings(30, 7, true).unwrap();
     assert_eq!(s.service.settings(), (30, 7));
+    assert!(s.service.auto_on_raid());
+}
+
+fn alert(kind: AlertKind) -> Alert {
+    Alert {
+        id: "a1".into(),
+        user_id: Some("12826".into()),
+        user_login: Some("twitch".into()),
+        user_name: Some("Twitch".into()),
+        kind,
+        occurred_at: "2026-11-30T12:00:00Z".into(),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn raids_get_a_shoutout_only_while_switched_on_and_never_simulated() {
+    let s = setup("raid");
+    let raid = alert(AlertKind::Raid { viewers: 42 });
+    s.service.receive_alert(&raid, Source::Twitch);
+    settle().await;
+    assert!(s.service.list().await.unwrap().is_empty(), "off by default");
+    assert_eq!(s.twitch.calls.load(Ordering::SeqCst), 0);
+
+    s.service.set_settings(60, 90, true).unwrap();
+    s.service.receive_alert(&raid, Source::Simulation);
+    s.service
+        .receive_alert(&alert(AlertKind::Follow), Source::Twitch);
+    settle().await;
+    assert!(
+        s.service.list().await.unwrap().is_empty(),
+        "simulated raids and follows send nothing"
+    );
+    assert_eq!(s.twitch.calls.load(Ordering::SeqCst), 0);
+
+    s.service.receive_alert(&raid, Source::Twitch);
+    settle().await;
+    let list = s.service.list().await.unwrap();
+    assert_eq!(list.len(), 1);
+    assert!(list[0].raid);
+    assert_eq!(list[0].clip.as_ref().unwrap().id, KNOWN);
+    assert!(s.clips.playback().clip.is_some(), "the clip plays");
+
+    s.clips
+        .0
+        .modules
+        .set_enabled(modules::CLIPS, false)
+        .unwrap();
+    s.service.receive_alert(&raid, Source::Twitch);
+    settle().await;
+    assert_eq!(
+        s.service.list().await.unwrap().len(),
+        1,
+        "nothing while the module is off"
+    );
 }
 
 #[tokio::test(start_paused = true)]

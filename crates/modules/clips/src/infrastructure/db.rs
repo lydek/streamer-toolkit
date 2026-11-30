@@ -22,7 +22,7 @@ impl SqliteShoutouts {
 macro_rules! columns {
     () => {
         "id, session, at, channel_id, channel_login, channel_name, clip_id, clip_title, clip_duration_ms, \
-         shoutout_error"
+         shoutout_error, raid"
     };
 }
 
@@ -39,6 +39,7 @@ struct Row {
     clip_title: Option<String>,
     clip_duration_ms: Option<i64>,
     shoutout_error: Option<String>,
+    raid: bool,
 }
 
 impl From<Row> for Shoutout {
@@ -62,6 +63,7 @@ impl From<Row> for Shoutout {
             },
             clip,
             shoutout_error: r.shoutout_error,
+            raid: r.raid,
         }
     }
 }
@@ -75,7 +77,7 @@ impl ShoutoutRepository for SqliteShoutouts {
         sqlx::query(concat!(
             "INSERT INTO clip_shoutouts (",
             columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         ))
         .bind(&s.id)
         .bind(&s.session)
@@ -87,6 +89,7 @@ impl ShoutoutRepository for SqliteShoutouts {
         .bind(s.clip.as_ref().map(|c| &c.title))
         .bind(s.clip.as_ref().map(|c| c.duration_ms as i64))
         .bind(&s.shoutout_error)
+        .bind(s.raid)
         .execute(&self.pool)
         .await
         .map_err(storage)?;
@@ -152,6 +155,7 @@ pub(crate) mod tests {
                 duration_ms: 30_000,
             }),
             shoutout_error: (!clip).then(|| "shoutout.cooldown".into()),
+            raid: !clip,
         }
     }
 

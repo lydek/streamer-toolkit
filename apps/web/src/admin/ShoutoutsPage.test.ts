@@ -47,6 +47,7 @@ const shoutout = (over: Partial<Schemas['ShoutoutInfo']> = {}): Schemas['Shoutou
   channelName: '<b>nightowl</b>',
   clip: { id: 'Clip9', title: '<i>神操作</i>', durationMs: 30_000 },
   shoutoutError: null,
+  raid: false,
   ...over,
 })
 const overview = (scopes: string[]) =>
@@ -61,7 +62,7 @@ beforeEach(() => {
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/clips') return ok(current)
     if (path === '/api/admin/shoutouts') return ok(history)
-    if (path === '/api/admin/shoutouts/settings') return ok({ maxClipSecs: 60, clipDays: 90 })
+    if (path === '/api/admin/shoutouts/settings') return ok({ maxClipSecs: 60, clipDays: 90, autoOnRaid: false })
     return path === '/api/admin/clips/settings' ? ok(settings) : ok([])
   })
   client.POST.mockResolvedValue(ok(undefined, 204))
@@ -295,7 +296,19 @@ describe('ShoutoutsPage', () => {
     await days.setValue('7')
     await days.trigger('blur')
     await flushPromises()
-    expect(client.PUT).toHaveBeenCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 7 } })
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 7, autoOnRaid: false } })
+  })
+
+  it('saves the raid switch and marks raid shoutouts, reloading them on clip.state', async () => {
+    const wrapper = await page()
+    await wrapper.get('input[aria-labelledby="so-auto-raid"]').setValue(true)
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 90, autoOnRaid: true } })
+
+    history = [shoutout({ raid: true })]
+    live.push!({ type: 'clip.state', seq: 3 } as unknown as Incoming)
+    await flushPromises()
+    expect(wrapper.get('[aria-labelledby="so-history"] tbody tr').text()).toContain(t('shoutouts.raidTag'))
   })
 
   it('shows why a labelled channel was skipped', async () => {

@@ -448,6 +448,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         chat_bot.clone(),
         song_requests.clone(),
         clips.clone(),
+        shoutouts.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());

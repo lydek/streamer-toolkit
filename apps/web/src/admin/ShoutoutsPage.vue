@@ -79,7 +79,11 @@
           <tbody>
             <tr v-for="s in history" :key="s.id">
               <td>{{ clock(s.at) }}</td>
-              <td>{{ s.channelName }} <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" /></td>
+              <td>
+                {{ s.channelName }}
+                <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
+                <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
+              </td>
               <td>{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
               <td class="end">
                 <Button
@@ -110,6 +114,9 @@
         <!-- Only the official embed opens Twitch's warning; in video mode the switch still counts when a video falls back to it. -->
         <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
           <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
+        </FormRow>
+        <FormRow :label="t('shoutouts.autoOnRaid')" label-id="so-auto-raid" end>
+          <ToggleSwitch v-model="autoOnRaid" aria-labelledby="so-auto-raid" @update:model-value="commitAutoOnRaid" />
         </FormRow>
         <FormRow :label="t('shoutouts.maxClipSecs')" input-id="so-max-secs" end>
           <span class="unit-field">
@@ -293,16 +300,23 @@ const { value: skipLabeled, commit: commitSkipLabeled } = useDrawerSetting(saved
 const { value: videoMode, commit: commitVideoMode } = useDrawerSetting(savedVideoMode, (v) => save({ videoMode: v }), queue)
 const savedMaxClipSecs = ref(60)
 const savedClipDays = ref(90)
+const savedAutoOnRaid = ref(false)
 const saveShoutout = (patch: Partial<Schemas['ShoutoutSettings']>) =>
-  api(client.PUT('/api/admin/shoutouts/settings', { body: { maxClipSecs: savedMaxClipSecs.value, clipDays: savedClipDays.value, ...patch } }))
+  api(
+    client.PUT('/api/admin/shoutouts/settings', {
+      body: { maxClipSecs: savedMaxClipSecs.value, clipDays: savedClipDays.value, autoOnRaid: savedAutoOnRaid.value, ...patch },
+    }),
+  )
 const { value: maxClipSecs, commit: commitMaxClipSecs } = useDrawerSetting(savedMaxClipSecs, (v) => saveShoutout({ maxClipSecs: v }), queue)
 const { value: clipDays, commit: commitClipDays } = useDrawerSetting(savedClipDays, (v) => saveShoutout({ clipDays: v }), queue)
+const { value: autoOnRaid, commit: commitAutoOnRaid } = useDrawerSetting(savedAutoOnRaid, (v) => saveShoutout({ autoOnRaid: v }), queue)
 
 async function loadSettings() {
   try {
     const [s, so] = await Promise.all([api(client.GET('/api/admin/clips/settings')), api(client.GET('/api/admin/shoutouts/settings'))])
     savedMaxClipSecs.value = so.maxClipSecs
     savedClipDays.value = so.clipDays
+    savedAutoOnRaid.value = so.autoOnRaid
     savedBuffer.value = s.bufferSecs
     savedSkipLabeled.value = s.skipLabeled
     savedVideoMode.value = s.videoMode
@@ -314,8 +328,11 @@ async function loadSettings() {
 
 // The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
 useLiveEvents(2000, (msg) => {
-  if (msg.type === 'clip.state' || msg.type === 'snapshot') void load()
-  // A kept shoutout (with or without a clip) and a new stream change this stream's SO.
+  if (msg.type === 'clip.state' || msg.type === 'snapshot') {
+    void load()
+    void loadHistory()
+  }
+  // A kept shoutout (with or without a clip, from chat or a raid too) and a new stream change this stream's SO.
   if (msg.type === 'clips.shoutouts' || msg.type === 'stream.status') void loadHistory()
   // A reconnect also retries settings that never loaded.
   if (msg.type === 'snapshot' && !loaded.value) void loadSettings()

@@ -407,6 +407,8 @@ pub struct ClipsSettings {
     pub so_max_secs: u32,
     /// Made in the last this many days, 1–365.
     pub so_days: u32,
+    /// A raid from Twitch gets a shoutout (and its clip) by itself.
+    pub so_on_raid: bool,
 }
 
 impl Default for ClipsSettings {
@@ -417,6 +419,7 @@ impl Default for ClipsSettings {
             video_mode: true,
             so_max_secs: 60,
             so_days: 90,
+            so_on_raid: false,
         }
     }
 }
