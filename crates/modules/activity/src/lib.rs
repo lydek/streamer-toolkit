@@ -9,7 +9,7 @@ pub use application::ActivityService;
 pub use infrastructure::{
     db::{
         ActivityEntry, MIGRATOR, OtherRecords, Ranking, SessionCounts, activity_between, ranking,
-        session_counts, session_entries,
+        session_counts, session_entries, session_supporters,
     },
     http::routes,
     openapi, start,

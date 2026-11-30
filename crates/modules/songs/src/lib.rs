@@ -8,7 +8,7 @@ mod infrastructure;
 pub use application::requests::{COMMANDS, Changed, Say};
 pub use infrastructure::{
     Songs,
-    db::MIGRATOR,
+    db::{MIGRATOR, requesters_between},
     openapi,
     requests::{Requests, request_routes, start_requests},
     routes, start,

@@ -195,7 +195,7 @@ export const GROUPS: TabGroup[] = [
       pages: [
         { path: '/shoutouts', label: 'pages.shoutouts.name', icon: 'pi pi-video', tint: 'blue' },
         { path: '/raids', label: 'pages.raids.name', icon: 'pi pi-send', tint: 'blue' },
-        soon('/credits', 'credits', 'pi pi-list', true),
+        { path: '/credits', label: 'pages.credits.name', icon: 'pi pi-list', tint: 'primary' },
       ],
     },
   ]),

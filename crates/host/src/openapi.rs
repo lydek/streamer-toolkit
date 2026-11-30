@@ -4,10 +4,10 @@
 use utoipa::OpenApi;
 
 use crate::{
-    admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, diagnostics,
-    event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay, overlay_test,
-    performance, queue, rehearsal, services, source_settings, stream_summary, tab_bar, templates,
-    text_size, update,
+    admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, credits,
+    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
+    overlay_test, performance, queue, rehearsal, services, source_settings, stream_summary,
+    tab_bar, templates, text_size, update,
 };
 
 #[derive(OpenApi)]
@@ -109,6 +109,7 @@ use crate::{
         image_sizes::make_sizes,
         performance::performance,
         leaderboard::leaderboard,
+        credits::get_credits,
         leaderboard::bots,
         rehearsal::run_script,
         rehearsal::stop_script,

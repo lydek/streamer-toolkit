@@ -1208,6 +1208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who to thank for the latest stream session, by kind; `null` before the first stream. */
+        get: operations["get_credits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/diagnostics/connections": {
         parameters: {
             query?: never;
@@ -4579,6 +4596,40 @@ export interface components {
         CounterValuesType: "counter.values";
         CreatedReward: {
             id: string;
+        };
+        /** @description One viewer to thank. `name` is viewer text: render it as text. */
+        CreditName: {
+            name: string;
+            /**
+             * Format: int64
+             * @description Raiders for a raid, bits for a cheer, messages for a chatter; `null` for the other kinds.
+             */
+            value: number | null;
+        };
+        /** @description Each kind lists a viewer once, in the order they first showed up (chatters: most messages first). */
+        Credits: {
+            /** @description Cheerers, with their bits (anonymous cheers are left out). */
+            bits: components["schemas"]["CreditName"][];
+            /** @description The 3 most active chatters (known chat bots left out), with their messages. */
+            chatters: components["schemas"]["CreditName"][];
+            /** @description `null` while live. */
+            endedAt: string | null;
+            follows: components["schemas"]["CreditName"][];
+            /** @description Raiders, with the viewers they brought. */
+            raids: components["schemas"]["CreditName"][];
+            /** @description Viewers who redeemed a channel points reward. */
+            redemptions: components["schemas"]["CreditName"][];
+            /** @description Viewers who requested songs from chat; the streamer's own picks and removed requests are left out. */
+            songs: components["schemas"]["CreditName"][];
+            /** @description RFC 3339, UTC. */
+            startedAt: string;
+            /** @description New subs, resubs and gifters (not the viewers a gift handed subs to; anonymous gifts are left out). */
+            subs: components["schemas"]["CreditName"][];
+            /**
+             * Format: int32
+             * @description Different names across every kind.
+             */
+            total: number;
         };
         DeductBody: {
             /**
@@ -10102,6 +10153,34 @@ export interface operations {
                 };
             };
             /** @description `counter.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_credits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Credits"] | null;
+                };
+            };
+            /** @description `credits.storage_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

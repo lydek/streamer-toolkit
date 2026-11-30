@@ -11,6 +11,7 @@ mod chat_log;
 mod compose;
 mod console;
 mod contests;
+mod credits;
 pub mod db;
 mod diagnostics;
 mod event_feed;
