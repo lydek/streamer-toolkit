@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import { twitchOverview } from './home'
+import { useObsSources } from './obsSources'
 import RaidsPage from './RaidsPage.vue'
 import { picking } from './scopes'
 import { testRouter } from './testRouter'
@@ -192,4 +193,75 @@ it('disables the list without the follows scope', async () => {
   expect(w.get('.empty-cell').text()).toBe(t('raids.followsNeeded'))
   expect(button(w, t('raids.pick')).attributes('disabled')).toBeDefined()
   expect(w.get('.grant').text()).toContain('user:read:follows')
+})
+
+it('plays 片尾名單 first and raids once it has rolled, or not at all when canceled before then', async () => {
+  vi.useFakeTimers()
+  try {
+    // The credits overlay is in OBS; 1 raider makes a 8.4 s roll.
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok(
+        path === '/api/admin/obs/sources'
+          ? { connected: true, live_scene: null, sources: [{ overlay: '/overlay/credits/', scenes: ['結尾'] }] }
+          : path === '/api/admin/raids/live'
+            ? live
+            : { message: '揪團去 {頻道}！', exclude_days: 7 },
+      )) as never)
+    const played = { startedAt: '', endedAt: null, total: 1, raids: [{ name: 'nightowl_tw', value: 12 }], subs: [], bits: [], follows: [], redemptions: [], songs: [], chatters: [] }
+    // The raid request answers only on release(), so the test can act while it is out.
+    let release = () => {}
+    const post = vi.fn((path: string) =>
+      path === '/api/admin/credits/play'
+        ? ok(played)
+        : new Promise((resolve) => (release = () => resolve(ok({ display_name: '鋼琴貓', announce_error: null })))),
+    )
+    vi.spyOn(client, 'POST').mockImplementation(post as never)
+    const del = vi.spyOn(client, 'DELETE')
+    useObsSources(true)
+    const w = await open(ALL)
+    expect(w.text()).not.toContain(t('raids.creditsNotInObs'))
+    await w.get('#raid-channel').setValue('pianocat')
+    await w.get('#raid-credits').setValue(true)
+    await button(w, t('raids.start')).trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/credits/play', { body: { mode: 'end' } })
+    expect(post, 'waits for the roll').not.toHaveBeenCalledWith('/api/admin/raids', expect.anything())
+    expect(w.get('.waiting').text()).toBe(t('raids.waiting', { name: 'pianocat' }))
+    await vi.advanceTimersByTimeAsync(8_400)
+    expect(post).toHaveBeenCalledWith('/api/admin/raids', { body: { channel: 'pianocat', announce: true } })
+    // While the raid request is out, a cancel would race it and a second start would raid twice.
+    expect(button(w, t('raids.cancel')).attributes('disabled')).toBeDefined()
+    expect(button(w, t('raids.start')).attributes('disabled')).toBeDefined()
+    await button(w, t('raids.cancel')).trigger('click')
+    await flushPromises()
+    expect(del).not.toHaveBeenCalled()
+    release()
+    await flushPromises()
+    expect(w.find('.waiting').exists()).toBe(false)
+    expect(button(w, t('raids.start')).attributes('disabled')).toBeUndefined()
+
+    post.mockClear()
+    await button(w, t('raids.start')).trigger('click')
+    await flushPromises()
+    await button(w, t('raids.cancel')).trigger('click')
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(post).not.toHaveBeenCalledWith('/api/admin/raids', expect.anything())
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('raids.waitCanceled') }))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('says when the credits overlay is not in OBS and raids straight away', async () => {
+  const post = vi.fn(() => ok({ display_name: '鋼琴貓', announce_error: null }))
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  useObsSources(true) // OBS not connected: the list cannot be in it
+  const w = await open(ALL)
+  expect(w.text()).toContain(t('raids.creditsNotInObs'))
+  expect(w.get('#raid-credits').attributes('disabled')).toBeDefined()
+  await w.get('#raid-channel').setValue('pianocat')
+  await button(w, t('raids.start')).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(post).toHaveBeenCalledWith('/api/admin/raids', expect.anything())
 })

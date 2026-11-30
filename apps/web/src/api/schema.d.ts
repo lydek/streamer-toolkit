@@ -1271,7 +1271,7 @@ export interface paths {
         put?: never;
         /**
          * Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole
-         *     screen as end credits.
+         *     screen as end credits. Answers with the list played; how long it rolls follows from it (the overlay's own rule).
          */
         post: operations["play_credits"];
         delete?: never;
@@ -10447,11 +10447,14 @@ export interface operations {
             };
         };
         responses: {
-            204: {
+            /** @description The list played */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Credits"];
+                };
             };
             /** @description `credits.invalid_mode` */
             400: {
@@ -10462,7 +10465,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `credits.no_stream`: there has been no stream yet */
+            /** @description `credits.no_stream`: there has been no stream yet; `credits.stopped`: an emergency stop came first */
             409: {
                 headers: {
                     [name: string]: unknown;

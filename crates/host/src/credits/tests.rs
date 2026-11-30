@@ -227,9 +227,23 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
     assert!(rx.try_recv().is_err(), "nothing played");
 
     seed(&pool, false).await;
-    let res = app.oneshot(play(r#"{"mode":"rolling"}"#)).await.unwrap();
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = app
+        .clone()
+        .oneshot(play(r#"{"mode":"rolling"}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let played: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(res.into_body(), 1 << 20)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
     let event: serde_json::Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+    assert_eq!(
+        played, event["payload"]["credits"],
+        "answers with the list it played"
+    );
     assert_eq!(event["type"], "credits.play");
     assert_eq!(event["payload"]["mode"], "rolling");
     assert_eq!(

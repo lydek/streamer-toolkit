@@ -119,14 +119,17 @@ pub(crate) enum PlayError {
     /// There has been no stream to thank anyone for.
     #[error("credits.no_stream")]
     NoStream,
+    /// An emergency stop came while the list or background was read; nothing played.
+    #[error("credits.stopped")]
+    Stopped,
     #[error("credits.storage_failed")]
     Storage(#[from] sqlx::Error),
 }
 
 impl CreditsState {
-    /// Plays the latest stream's list once on the credits overlay (the raid page ends a stream with it too). An
-    /// emergency stop while the list or background is read drops the play.
-    pub(crate) async fn play(&self, mode: CreditsMode) -> Result<(), PlayError> {
+    /// Plays the latest stream's list once on the credits overlay and returns it, so the raid page can wait for it
+    /// to roll before raiding. An emergency stop while the list or background is read drops the play.
+    pub(crate) async fn play(&self, mode: CreditsMode) -> Result<Credits, PlayError> {
         let stops = self.presenter.stops();
         let credits = credits(&self.pool, (self.broadcaster)().as_deref())
             .await?
@@ -143,7 +146,7 @@ impl CreditsState {
             source: Source::System,
             payload: serde_json::to_value(CreditsPlayPayload {
                 mode,
-                credits,
+                credits: credits.clone(),
                 background,
             })
             .expect("credits serialize"),
@@ -152,8 +155,9 @@ impl CreditsState {
             self.bus.publish(event);
         }) {
             tracing::info!("credits not played: emergency stop while reading them");
+            return Err(PlayError::Stopped);
         }
-        Ok(())
+        Ok(credits)
     }
 }
 
@@ -293,16 +297,16 @@ pub(crate) async fn get_credits(State(s): State<CreditsState>) -> Response {
 }
 
 /// Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole
-/// screen as end credits.
+/// screen as end credits. Answers with the list played; how long it rolls follows from it (the overlay's own rule).
 #[utoipa::path(
     post,
     path = "/api/admin/credits/play",
     tag = "admin",
     request_body = CreditsPlay,
     responses(
-        (status = 204),
+        (status = 200, description = "The list played", body = Credits),
         (status = 400, description = "`credits.invalid_mode`", body = ErrorBody),
-        (status = 409, description = "`credits.no_stream`: there has been no stream yet", body = ErrorBody),
+        (status = 409, description = "`credits.no_stream`: there has been no stream yet; `credits.stopped`: an emergency stop came first", body = ErrorBody),
         (status = 500, description = "`credits.storage_failed`", body = ErrorBody),
     )
 )]
@@ -314,8 +318,9 @@ pub(crate) async fn play_credits(
         return error(StatusCode::BAD_REQUEST, "credits.invalid_mode");
     };
     match s.play(mode).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(credits) => Json(credits).into_response(),
         Err(PlayError::NoStream) => error(StatusCode::CONFLICT, "credits.no_stream"),
+        Err(PlayError::Stopped) => error(StatusCode::CONFLICT, "credits.stopped"),
         Err(PlayError::Storage(e)) => {
             tracing::error!(error = %e, "credits not played");
             error(StatusCode::INTERNAL_SERVER_ERROR, "credits.storage_failed")

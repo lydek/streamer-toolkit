@@ -4043,7 +4043,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole\nscreen as end credits.",
+        "summary": "Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole\nscreen as end credits. Answers with the list played; how long it rolls follows from it (the overlay's own rule).",
         "operationId": "play_credits",
         "requestBody": {
           "content": {
@@ -4056,7 +4056,16 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "200": {
+            "description": "The list played",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credits"
+                }
+              }
+            }
+          },
           "400": {
             "description": "`credits.invalid_mode`",
             "content": {
@@ -4068,7 +4077,7 @@
             }
           },
           "409": {
-            "description": "`credits.no_stream`: there has been no stream yet",
+            "description": "`credits.no_stream`: there has been no stream yet; `credits.stopped`: an emergency stop came first",
             "content": {
               "application/json": {
                 "schema": {
