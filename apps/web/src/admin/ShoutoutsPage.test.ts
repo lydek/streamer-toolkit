@@ -31,18 +31,21 @@ const queue = (over: Partial<Schemas['ClipQueue']> = {}): Schemas['ClipQueue'] =
   sessionId: 's1',
   current: clip(1),
   elapsedMs: 12_400,
+  media: 'embed',
   ...over,
 })
 const t = i18n.global.t
 
 let current: Schemas['ClipQueue']
+let settings: Schemas['ClipSettings']
 
 beforeEach(() => {
   vi.useFakeTimers()
   current = queue()
+  settings = { bufferSecs: 2, skipLabeled: true, videoMode: false }
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/clips') return ok(current)
-    return path === '/api/admin/clips/settings' ? ok({ bufferSecs: 2, skipLabeled: true }) : ok([])
+    return path === '/api/admin/clips/settings' ? ok(settings) : ok([])
   })
   client.POST.mockResolvedValue(ok(undefined, 204))
   client.PUT.mockResolvedValue(ok(undefined, 204))
@@ -65,6 +68,8 @@ async function page() {
 }
 
 const button = (wrapper: Awaited<ReturnType<typeof page>>, label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
+const skipSwitch = (wrapper: Awaited<ReturnType<typeof page>>) => wrapper.get('input[aria-labelledby="so-skip-labeled"]')
+const videoSwitch = (wrapper: Awaited<ReturnType<typeof page>>) => wrapper.get('input[aria-labelledby="so-video-mode"]')
 
 describe('ShoutoutsPage', () => {
   it('shows the estimated state, a falling remaining time and the queue as text', async () => {
@@ -72,6 +77,7 @@ describe('ShoutoutsPage', () => {
     const state = wrapper.get('[data-clip-state]').text()
     expect(state).toContain(t('shoutouts.state.estimated_playing'))
     expect(state).toContain(t('shoutouts.remaining', { s: 18 }))
+    expect(state).toContain(t('shoutouts.media.embed'))
     expect(wrapper.text()).toContain('<i>Clip 1</i>')
     expect(wrapper.text()).toContain('<i>Clip 2</i>')
     expect(wrapper.find('i:not([class])').exists()).toBe(false)
@@ -174,18 +180,44 @@ describe('ShoutoutsPage', () => {
     const wrapper = await page()
     expect(wrapper.text().split(t('shoutouts.labeledHint')).length - 1).toBe(2)
 
-    await wrapper.get('input[role="switch"]').setValue(false)
+    await skipSwitch(wrapper).setValue(false)
     await flushPromises()
-    expect(client.PUT).toHaveBeenCalledWith('/api/admin/clips/settings', { body: { bufferSecs: 2, skipLabeled: false } })
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/clips/settings', {
+      body: { bufferSecs: 2, skipLabeled: false, videoMode: false },
+    })
+  })
+
+  it('says the clip plays from its video file, drops the labelled hints and keeps the skip switch for fallbacks', async () => {
+    settings = { ...settings, videoMode: true }
+    const labeled = { ...clip(1), labels: ['Gambling'] }
+    current = queue({ current: labeled, media: 'video', queue: [{ entry: 'e2', ...clip(2), labels: ['Gambling'] }] })
+    const wrapper = await page()
+    const state = wrapper.get('[data-clip-state]').text()
+    expect(state).toContain(t('shoutouts.media.video'))
+    expect(state).not.toContain(t('shoutouts.media.embed'))
+    expect(wrapper.text()).not.toContain(t('shoutouts.labeledHint'))
+    expect((skipSwitch(wrapper).element as HTMLInputElement).disabled, 'it still decides what a failed video does').toBe(false)
+
+    current = queue({ current: labeled, media: 'resolving', state: 'loading', elapsedMs: null })
+    live.push!({ type: 'clip.state', seq: 2 } as unknown as Incoming)
+    await flushPromises()
+    expect(wrapper.get('[data-clip-state]').text()).toBe(['Twitch', t('shoutouts.state.loading')].join(' · '))
+
+    await videoSwitch(wrapper).setValue(false)
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/clips/settings', {
+      body: { bufferSecs: 2, skipLabeled: true, videoMode: false },
+    })
+    expect((skipSwitch(wrapper).element as HTMLInputElement).disabled).toBe(false)
   })
 
   it('puts the switch back and says why when saving it fails', async () => {
     const wrapper = await page()
     client.PUT.mockResolvedValueOnce(fail('settings.save_failed', 500))
-    await wrapper.get('input[role="switch"]').setValue(false)
+    await skipSwitch(wrapper).setValue(false)
     await flushPromises()
     expect(wrapper.get('.page-error').text()).toBe(t('errors.settings.save_failed'))
-    expect((wrapper.get('input[role="switch"]').element as HTMLInputElement).checked).toBe(true)
+    expect((skipSwitch(wrapper).element as HTMLInputElement).checked).toBe(true)
   })
 
   it('shows why a labelled channel was skipped', async () => {

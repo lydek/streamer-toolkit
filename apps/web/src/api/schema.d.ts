@@ -4219,7 +4219,7 @@ export interface components {
             id: string;
             /**
              * @description The channel's content classification labels when the clip was queued; with any of them the embed may open
-             *     with a warning that needs a click in OBS. Only queued when `skipLabeled` is off.
+             *     with a warning that needs a click in OBS. Refused while `skipLabeled` is on and `videoMode` off.
              */
             labels: string[];
             title: string;
@@ -4231,6 +4231,13 @@ export interface components {
              */
             input: string;
         };
+        /**
+         * @description How `/overlay/clip/` shows the current clip: `resolving` while video mode looks the video file up (the overlay
+         *     waits), `video` from the clip's video file, `embed` through the official embed (video mode off or the lookup
+         *     failed). The overlay may still fall back from `video` to the embed by itself; the Host is not told.
+         * @enum {string}
+         */
+        ClipMedia: "resolving" | "video" | "embed";
         ClipQueue: {
             current: components["schemas"]["ClipInfo"] | null;
             /**
@@ -4238,6 +4245,8 @@ export interface components {
              * @description Estimated: counted from the start of `estimated_playing`, the clip's length in `transitioning`, else `null`.
              */
             elapsedMs: number | null;
+            /** @description How the current or last clip plays; `embed` before the first clip. */
+            media: components["schemas"]["ClipMedia"];
             /** @description Waiting clips in play order, at most 50; the current clip is not among them. */
             queue: components["schemas"]["QueueEntry"][];
             /** @description New for every play; kept in `idle` and `stopped`; `null` only before the first clip. */
@@ -4260,8 +4269,16 @@ export interface components {
              * @description Seconds between a clip's estimated end and the next clip, 0–30.
              */
             bufferSecs: number;
-            /** @description Refuse clips from channels with content classification labels (`clip.content_labels`). */
+            /**
+             * @description Refuse clips from channels with content classification labels (`clip.content_labels`); only while
+             *     `videoMode` is off, since the warning comes with the official embed.
+             */
             skipLabeled: boolean;
+            /**
+             * @description Play clips from their video file, looked up anonymously on Twitch's undocumented web GQL; any failure plays
+             *     the official embed instead.
+             */
+            videoMode: boolean;
         };
         /**
          * @description A `clip.state` event exactly as `/ws/overlay` sends it. The latest one is kept in snapshots, so a reloaded
@@ -4278,11 +4295,19 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
-        /** @description The `payload` of a `clip.state` event: what `/overlay/clip/` needs to show the embed and its caption. */
+        /** @description The `payload` of a `clip.state` event: what `/overlay/clip/` needs to show the clip and its caption. */
         ClipStatePayload: {
             clip: components["schemas"]["ClipRef"] | null;
+            /**
+             * @description Whether the overlay may switch a video that cannot play to the official embed; `false` for a labelled clip
+             *     while labelled clips are skipped (the embed would wait at Twitch's warning), so it shows nothing instead.
+             */
+            embedFallback: boolean;
+            media: components["schemas"]["ClipMedia"];
             sessionId: string | null;
             state: components["schemas"]["PlaybackState"];
+            /** @description The clip's signed video file URL on Twitch's clip CDN when `media` is `video`, else `null`. */
+            videoUrl: string | null;
         };
         /** @enum {string} */
         ClipStateType: "clip.state";
@@ -8795,7 +8820,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `clip.queue_full` (50 clips), `clip.content_labels` (the channel has content classification labels and `skipLabeled` is on), `twitch.client_id_required` or `twitch.sign_in_required` */
+            /** @description `clip.queue_full` (50 clips), `clip.content_labels` (the channel has content classification labels, `skipLabeled` is on and `videoMode` off), `twitch.client_id_required` or `twitch.sign_in_required` */
             409: {
                 headers: {
                     [name: string]: unknown;

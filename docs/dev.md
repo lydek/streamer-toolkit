@@ -142,7 +142,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 - 使用者樣板與 Overlay 絕不在管理視窗裡直接渲染；預覽放在只設 `sandbox="allow-scripts"` 的 iframe，資料用 `postMessage` 傳入。
 - 聊天內容、暱稱等觀眾輸入一律 escape，防 XSS。
 - Token 存在 Windows Credential Manager（項目依資料夾分開），程式內用 `SecretString` 包起來；不寫進記錄檔、明文檔案或備份檔。
-- Repo 公開：不得 commit 任何 secret、Token 或個人資料。Twitch 用 Device Code Flow，不需要 client secret；Client ID 由每位使用者自己註冊並存在設定，不內建在 repo。
+- Repo 公開：不得 commit 任何 secret、Token 或個人資料。Twitch 用 Device Code Flow，不需要 client secret；Client ID 由每位使用者自己註冊並存在設定，不內建在 repo。唯一例外是 SO Clip 影片模式：它匿名查詢 Twitch 未公開的 GQL，只帶 Twitch 網頁播放器公開的 Client-ID，不帶使用者的 token，任何失敗都改用官方嵌入；這違反 Twitch 的使用條款，隨時可能失效（見 [architecture.md](architecture.md)「SO 剪輯佇列」）。
 - 兌換事件依 Twitch 兌換 ID 去重。
 - migration 前自動備份資料庫；任何操作都不能無聲刪除資料。
 - 時間一律存 UTC；「每日」類功能（如打卡）依實況主設定的時區判斷。
