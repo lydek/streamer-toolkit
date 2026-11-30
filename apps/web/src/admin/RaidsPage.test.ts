@@ -22,10 +22,14 @@ const overview = (scopes: string[]) => ({
   scopes,
   status: { state: 'signed_in', user_id: '1', login: 'me' },
 })
-const BOTH = ['channel:manage:raids', 'user:write:chat']
+const ALL = ['channel:manage:raids', 'user:write:chat', 'user:read:follows']
+const channel = (id: string, login: string, display_name: string, category: string, viewers: number) => ({ id, login, display_name, category, viewers })
+let live: { channels: ReturnType<typeof channel>[]; excluded: number }
 
 beforeEach(() => {
-  vi.spyOn(client, 'GET').mockImplementation((() => ok({ message: '揪團去 {頻道}！' })) as never)
+  live = { channels: [channel('88', 'nightowl_tw', '夜貓', 'Just Chatting', 32), channel('77', 'pianocat', '鋼琴貓', '', 9)], excluded: 0 }
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/raids/live' ? live : { message: '揪團去 {頻道}！', exclude_days: 7 })) as never)
   vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown }) => ok(init.body)) as never)
 })
 enableAutoUnmount(afterEach)
@@ -51,7 +55,7 @@ it('starts a raid with the chat message first, and cancels it', async () => {
   const del = vi.fn(() => ok())
   vi.spyOn(client, 'POST').mockImplementation(post as never)
   vi.spyOn(client, 'DELETE').mockImplementation(del as never)
-  const w = await open(BOTH)
+  const w = await open(ALL)
   expect(w.find('.grant').exists()).toBe(false)
   expect(w.get('#raid-credits').attributes('disabled')).toBeDefined()
   expect((w.get('.message').element as HTMLInputElement).value).toBe('揪團去 {頻道}！')
@@ -74,13 +78,13 @@ it('starts a raid with the chat message first, and cancels it', async () => {
 })
 
 it('saves the message as it changes', async () => {
-  const put = vi.fn(() => ok({ message: '出發 {頻道}' }))
+  const put = vi.fn(() => ok({ message: '出發 {頻道}', exclude_days: 7 }))
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
-  const w = await open(BOTH)
+  const w = await open(ALL)
   await w.get('.message').setValue('出發 {頻道}')
   await w.get('.message').trigger('change')
   await flushPromises()
-  expect(put).toHaveBeenCalledWith('/api/admin/raids/settings', { body: { message: '出發 {頻道}' } })
+  expect(put).toHaveBeenCalledWith('/api/admin/raids/settings', { body: { message: '出發 {頻道}', exclude_days: 7 } })
 })
 
 it('saves the message on screen before the raid posts it, and starts no raid when that save fails', async () => {
@@ -102,7 +106,7 @@ it('saves the message on screen before the raid posts it, and starts no raid whe
   })
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
   vi.spyOn(client, 'POST').mockImplementation(post as never)
-  const w = await open(BOTH)
+  const w = await open(ALL)
   await w.get('#raid-channel').setValue('pianocat')
   await w.get('.message').setValue('出發 {頻道}')
   await w.get('.message').trigger('change')
@@ -112,7 +116,7 @@ it('saves the message on screen before the raid posts it, and starts no raid whe
   finish()
   await flushPromises()
   expect(order.at(-1), 'posts after every save').toBe('post')
-  expect(put).toHaveBeenLastCalledWith('/api/admin/raids/settings', { body: { message: '出發 {頻道}' } })
+  expect(put).toHaveBeenLastCalledWith('/api/admin/raids/settings', { body: { message: '出發 {頻道}', exclude_days: 7 } })
 
   put.mockImplementationOnce(() => refused('raids.invalid_message'))
   await button(w, t('raids.start')).trigger('click')
@@ -123,7 +127,7 @@ it('saves the message on screen before the raid posts it, and starts no raid whe
 it("says why Twitch refused the raid, and warns when the message did not go out", async () => {
   const post = vi.fn().mockReturnValueOnce(refused('raids.refused')).mockReturnValueOnce(ok({ display_name: '鋼琴貓', announce_error: 'chat.send_dropped' }))
   vi.spyOn(client, 'POST').mockImplementation(post as never)
-  const w = await open(BOTH)
+  const w = await open(ALL)
   await w.get('#raid-channel').setValue('pianocat')
   await button(w, t('raids.start')).trigger('click')
   await flushPromises()
@@ -143,12 +147,49 @@ it('disables raiding without its scope and the message without the chat one, and
   expect(w.get('#raid-announce').attributes('disabled')).toBeDefined()
   expect(w.get('.grant').text()).toContain('channel:manage:raids')
   await button(w, t('raids.grant')).trigger('click')
-  expect(picking.value?.pre).toEqual(BOTH)
+  expect(picking.value?.pre).toEqual(ALL)
 
-  const chatless = await open(['channel:manage:raids'])
+  const chatless = await open(['channel:manage:raids', 'user:read:follows'])
   await chatless.get('#raid-channel').setValue('pianocat')
   expect(button(chatless, t('raids.start')).attributes('disabled')).toBeUndefined()
   expect(chatless.get('#raid-announce').attributes('disabled')).toBeDefined()
   expect(chatless.get('.message').attributes('disabled')).toBeDefined()
   expect(chatless.get('.grant').text()).not.toContain('channel:manage:raids')
+})
+
+it('lists the live followed channels to choose from or pick at random', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.9)
+  const w = await open(ALL)
+  const rows = w.findAll('.live li')
+  expect(rows.map((r) => r.text())).toEqual([
+    expect.stringContaining(t('raids.liveLine', { category: 'Just Chatting', n: 32 })),
+    expect.stringContaining(t('raids.viewers', { n: 9 })),
+  ])
+  await rows[0]!.get('button').trigger('click')
+  expect((w.get('#raid-channel').element as HTMLInputElement).value).toBe('nightowl_tw')
+
+  await button(w, t('raids.pick')).trigger('click')
+  await flushPromises()
+  expect((w.get('#raid-channel').element as HTMLInputElement).value).toBe('pianocat')
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('raids.picked', { name: '鋼琴貓' }) }))
+})
+
+it('says when nobody is live, and when everyone live was raided lately', async () => {
+  live = { channels: [], excluded: 0 }
+  expect((await open(ALL)).get('.empty-cell').text()).toBe(t('raids.noneLive'))
+  live = { channels: [], excluded: 2 }
+  const w = await open(ALL)
+  expect(w.get('.empty-cell').text()).toBe(t('raids.allExcluded', { n: 2 }))
+  await button(w, t('raids.pick')).trigger('click')
+  await flushPromises()
+  expect((w.get('#raid-channel').element as HTMLInputElement).value).toBe('')
+})
+
+it('disables the list without the follows scope', async () => {
+  const get = vi.mocked(client.GET)
+  const w = await open(['channel:manage:raids', 'user:write:chat'])
+  expect(get).not.toHaveBeenCalledWith('/api/admin/raids/live')
+  expect(w.get('.empty-cell').text()).toBe(t('raids.followsNeeded'))
+  expect(button(w, t('raids.pick')).attributes('disabled')).toBeDefined()
+  expect(w.get('.grant').text()).toContain('user:read:follows')
 })

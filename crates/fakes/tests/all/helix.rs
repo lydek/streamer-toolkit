@@ -620,3 +620,26 @@ async fn one_raid_counts_down_until_canceled() {
     helix.delete(&cancel).await.unwrap();
     helix.post(&raid("2000002")).await.unwrap();
 }
+
+#[tokio::test]
+async fn followed_live_channels_are_listed_for_the_broadcaster_only() {
+    let fake = FakeTwitch::default();
+    let helix = helix(&fake).await;
+    let live = helix
+        .get_json(&format!(
+            "/streams/followed?user_id={BROADCASTER_ID}&first=100"
+        ))
+        .await
+        .unwrap();
+    let logins: Vec<&str> = live["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["user_login"].as_str().unwrap())
+        .collect();
+    assert_eq!(logins, ["pianocat", "nightowl_tw", "momo_0802"]);
+    assert_eq!(
+        refused(helix.get_json("/streams/followed?user_id=1").await),
+        401
+    );
+}

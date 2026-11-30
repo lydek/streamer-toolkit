@@ -69,7 +69,7 @@ export const FEATURES: Feature[] = [
   { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
   { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips' },
   { id: 'credits', group: 'viewers', icon: 'pi pi-list', pages: ['/credits'], fixed: true },
-  { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: ['channel:manage:raids'] },
+  { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: ['channel:manage:raids', 'user:read:follows'] },
 ]
 
 /** On: always-on, or a built feature whose module is enabled. A feature not built yet is never on. */

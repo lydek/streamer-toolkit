@@ -1,5 +1,6 @@
 <template>
-  <!-- 揪團: start or cancel a raid on Twitch, optionally saying the saved message in chat first. -->
+  <!-- 揪團: start or cancel a raid on Twitch, optionally saying the saved message in chat once it is on; the followed
+       channels that are live (without the ones raided lately) fill in the channel, one by one or at random. -->
   <FullPage :status="t('raids.summary')">
     <div class="raids">
       <p v-if="missing.length" class="grant">
@@ -48,15 +49,31 @@
         <section class="tbl-wrap" aria-labelledby="raid-random">
           <div class="tbl-top">
             <h3 id="raid-random" class="tbl-head">{{ t('raids.random') }}</h3>
-            <Button :label="t('raids.pick')" severity="secondary" disabled />
+            <Button :label="t('raids.pick')" icon="pi pi-sync" severity="secondary" :disabled="!canFollow || drawing" @click="pick" />
           </div>
-          <ul v-if="preview" class="live">
-            <li v-for="c in preview.liveChannels" :key="c.login">
-              <span><b>{{ c.login }}</b> <span class="muted">· {{ t('raids.liveLine', { category: c.category, n: c.viewers }) }}</span></span>
-              <Button :label="t('raids.choose')" text size="small" disabled />
+          <ul v-if="live?.channels.length" class="live">
+            <li v-for="c in live.channels" :key="c.id">
+              <span>
+                <b>{{ c.display_name }}</b>
+                <span class="muted"> · {{ c.category ? t('raids.liveLine', { category: c.category, n: c.viewers }) : t('raids.viewers', { n: c.viewers }) }}</span>
+              </span>
+              <Button :label="t('raids.choose')" text size="small" @click="choose(c)" />
             </li>
           </ul>
-          <p :class="preview ? 'note pad' : 'empty-cell'">{{ t('raids.randomHint') }}</p>
+          <p v-else-if="emptyText" class="empty-cell">{{ emptyText }}</p>
+          <div v-if="settings" class="exclude">
+            <label for="raid-exclude">{{ t('raids.exclude') }}</label>
+            <InputNumber
+              v-model="settings.exclude_days"
+              input-id="raid-exclude"
+              :min="0"
+              :max="EXCLUDE_MAX"
+              :use-grouping="false"
+              input-class="days"
+              :suffix="t('raids.days')"
+              @blur="saveExclude"
+            />
+          </div>
         </section>
       </div>
       <p class="note">{{ t('raids.scopes') }}</p>
@@ -67,9 +84,10 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
+import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -82,9 +100,11 @@ import { requestScopes } from './scopes'
 
 const RAID_SCOPE = 'channel:manage:raids'
 const CHAT_SCOPE = 'user:write:chat'
+const FOLLOWS_SCOPE = 'user:read:follows'
 // The Host's limits, checked again there (a login is up to 25 characters, plus an optional `@`).
 const CHANNEL_MAX = 26
 const MESSAGE_MAX = 500
+const EXCLUDE_MAX = 90
 
 const { t } = useI18n()
 const toast = useToast()
@@ -93,16 +113,23 @@ const channel = ref('')
 const announce = ref(true)
 const busy = ref(false)
 const settings = ref<Schemas['RaidSettings']>()
+const live = ref<Schemas['LiveChannels']>()
+const liveFailed = ref('')
+const drawing = ref(false)
 
 const granted = computed(() => new Set(twitchOverview.value?.scopes ?? []))
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
 const canRaid = computed(() => signedIn.value && granted.value.has(RAID_SCOPE))
 const canChat = computed(() => signedIn.value && granted.value.has(CHAT_SCOPE))
-const missing = computed(() => (signedIn.value ? [RAID_SCOPE, CHAT_SCOPE].filter((s) => !granted.value.has(s)) : []))
-
-const preview = shallowRef<typeof import('./preview/viewers')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
+const canFollow = computed(() => signedIn.value && granted.value.has(FOLLOWS_SCOPE))
+const missing = computed(() => (signedIn.value ? [RAID_SCOPE, CHAT_SCOPE, FOLLOWS_SCOPE].filter((s) => !granted.value.has(s)) : []))
+/** What the list says when it lists nobody; empty while it loads. */
+const emptyText = computed(() => {
+  if (!canFollow.value) return t('raids.followsNeeded')
+  if (liveFailed.value) return liveFailed.value
+  if (!live.value) return ''
+  return live.value.excluded ? t('raids.allExcluded', { n: live.value.excluded }) : t('raids.noneLive')
+})
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
@@ -128,6 +155,41 @@ async function saveNow() {
     report(e)
     await load().catch(() => {})
     return false
+  }
+}
+
+/** The followed channels that are live now, without the ones raided lately. */
+async function loadLive() {
+  if (!canFollow.value) return
+  try {
+    live.value = await api(client.GET('/api/admin/raids/live'))
+    liveFailed.value = ''
+  } catch (e) {
+    live.value = undefined
+    liveFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+  }
+}
+
+async function saveExclude() {
+  if (await save()) await loadLive()
+}
+
+function choose(c: Schemas['LiveChannel']) {
+  channel.value = c.login
+}
+
+/** Reads the list again and fills in one of them at random. */
+async function pick() {
+  drawing.value = true
+  try {
+    await loadLive()
+    const list = live.value?.channels ?? []
+    const c = list[Math.floor(Math.random() * list.length)]
+    if (!c) return
+    choose(c)
+    toast.add(successToast(t('raids.picked', { name: c.display_name })))
+  } finally {
+    drawing.value = false
   }
 }
 
@@ -173,6 +235,7 @@ async function grant() {
 }
 
 load().catch(report)
+void loadLive()
 </script>
 
 <style scoped>
@@ -196,8 +259,17 @@ load().catch(report)
   color: var(--p-text-muted-color);
 }
 
-.pad {
-  padding: 0 0.75rem 0.75rem;
+.exclude {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.exclude :deep(.days) {
+  width: 5.5rem;
 }
 
 .raids {

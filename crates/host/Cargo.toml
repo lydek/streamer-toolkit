@@ -18,6 +18,7 @@ integrations = { version = "0.1.0", path = "../integrations" }
 mime_guess = "2.0.5"
 redemption = { version = "0.1.0", path = "../modules/redemption" }
 stream = { version = "0.1.0", path = "../modules/stream" }
+raids = { version = "0.1.0", path = "../modules/raids" }
 activity = { version = "0.1.0", path = "../modules/activity" }
 viewers = { version = "0.1.0", path = "../modules/viewers" }
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }

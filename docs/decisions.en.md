@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: 447b4a319a49d8a68a5384a906ae917aac72d4ea3f572040922fea9ce8f0e993 -->
+<!-- source: docs/decisions.md source-sha256: 7e65d7d4486bbe9a4f57abb0010aea7a35ed98c24f1923c58308815160ecf817 -->
 [繁體中文](decisions.md) | **English**
 
 # Technical decisions
@@ -147,3 +147,4 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | 2026-11-26 | Dev builds open only directories they created (`dev-folder` marker) and default to port `47811` in a new directory | In-progress migrations applied to a release database make the release build refuse it; a dev build on `47810` puts in-progress screens into OBS |
 | 2026-11-26 | Add the test fakes `crates/fakes`, so the full flow runs without OBS or Twitch | Simulated events (`source=simulation`) never reach business records, so connections, redemption records and deduplication go untested; the fakes go through the real connection flow |
 | 2026-11-29 | Twitch scopes are ticked in one list before signing in, so one sign-in grants them all | Each page lacking a scope used to need its own sign-in, so nothing could be granted at once; Twitch's consent page cannot untick a scope, so the list lives in the toolkit |
+| 2026-11-30 | Add `user:read:follows` to the feature scopes | The raids page lists the followed channels that are live (Helix Get Followed Streams); it is ticked with raids in the permission list |

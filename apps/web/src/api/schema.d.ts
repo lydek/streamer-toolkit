@@ -2120,6 +2120,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/raids/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["live_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/raids/settings": {
         parameters: {
             query?: never;
@@ -5023,6 +5039,21 @@ export interface components {
         };
         /** @enum {string} */
         LeaderboardType: "leaderboard.update";
+        LiveChannel: {
+            /** @description The stream's category; empty when none is set. */
+            category: string;
+            display_name: string;
+            id: string;
+            login: string;
+            /** Format: int64 */
+            viewers: number;
+        };
+        LiveChannels: {
+            /** @description Followed channels that are live and were not raided lately, as Twitch orders them (most viewers first). */
+            channels: components["schemas"]["LiveChannel"][];
+            /** @description Live ones left out because they were raided lately. */
+            excluded: number;
+        };
         /**
          * @description A follow, sub, resub, gift, cheer, raid or redemption, placed among the messages by its time. Fields the kind
          *     does not have are left out; names and texts are raw viewer text.
@@ -5796,9 +5827,18 @@ export interface components {
             /** @description In the order they will play. */
             waiting: components["schemas"]["Waiting"][];
         };
-        /** @description 揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name. */
+        /** @description 揪團. */
         RaidSettings: {
-            /** @default 我們要揪團去 {頻道} 囉，大家一起來！ */
+            /**
+             * Format: int32
+             * @description Channels raided within this many days are left out of the live list; 0 leaves none out.
+             * @default 7
+             */
+            exclude_days: number;
+            /**
+             * @description Said in chat before a raid, with `{頻道}` filled with the target's display name.
+             * @default 我們要揪團去 {頻道} 囉，大家一起來！
+             */
             message: string;
         };
         RaidStarted: {
@@ -6508,7 +6548,7 @@ export interface components {
          */
         Stage: "alerts" | "checkin" | "sound";
         StartRaid: {
-            /** @description Say the saved message in chat first. */
+            /** @description Say the saved message in chat once Twitch takes the raid. */
             announce: boolean;
             /** @description The target's Twitch login; an `@` in front is fine. */
             channel: string;
@@ -12778,6 +12818,60 @@ export interface operations {
             };
         };
     };
+    live_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannels"];
+                };
+            };
+            /** @description Not signed in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: the sign-in lacks `user:read:follows` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `raids.storage_failed`: the started raids could not be read */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     raid_settings: {
         parameters: {
             query?: never;
@@ -12818,7 +12912,7 @@ export interface operations {
                     "application/json": components["schemas"]["RaidSettings"];
                 };
             };
-            /** @description `raids.invalid`: the message is empty or over 500 characters */
+            /** @description `raids.invalid`: the message is empty or over 500 characters, or over 90 days */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -1,5 +1,5 @@
 //! `POST`/`DELETE /helix/raids`: one raid counts down at a time (90 s, as on Twitch), from the signed-in
-//! broadcaster only.
+//! broadcaster only. `GET /helix/streams/followed`: three followed channels are live.
 
 use std::{
     collections::HashMap,
@@ -14,7 +14,14 @@ use axum::{
 };
 use serde_json::json;
 
-use super::{BROADCASTER_ID, FakeTwitch, now, rejected};
+use super::{BROADCASTER_ID, FakeTwitch, id_for, now, rejected};
+
+/// Followed channels that are live: `(login, display name, category, viewers)`.
+const LIVE_FOLLOWED: &[(&str, &str, &str, u32)] = &[
+    ("pianocat", "鋼琴貓", "Music", 32),
+    ("nightowl_tw", "夜貓", "Just Chatting", 18),
+    ("momo_0802", "momo_0802", "Art", 9),
+];
 
 const COUNTDOWN: Duration = Duration::from_secs(90);
 
@@ -60,4 +67,24 @@ pub(super) async fn cancel(
         );
     }
     StatusCode::NO_CONTENT.into_response()
+}
+
+/// `GET /helix/streams/followed`: the channels the broadcaster follows that are live, most viewers first.
+pub(super) async fn followed(Query(query): Query<HashMap<String, String>>) -> Response {
+    if query.get("user_id").map(String::as_str) != Some(BROADCASTER_ID) {
+        return rejected(
+            StatusCode::UNAUTHORIZED,
+            "The user must be the signed-in user.",
+        );
+    }
+    let started_at = now();
+    let data: Vec<_> = LIVE_FOLLOWED
+        .iter()
+        .map(|(login, name, category, viewers)| {
+            json!({"id": format!("live-{login}"), "user_id": id_for(login), "user_login": login, "user_name": name,
+                   "game_id": "", "game_name": category, "type": "live", "title": "", "tags": [],
+                   "viewer_count": viewers, "started_at": started_at, "language": "zh", "thumbnail_url": ""})
+        })
+        .collect();
+    Json(json!({"data": data, "pagination": {}})).into_response()
 }

@@ -264,6 +264,17 @@ async fn fake_helix(fake: Fake) -> String {
                 Json(serde_json::json!({ "data": data }))
             }),
         )
+        // Two followed channels are live: `77` (the one every raid here goes to) and `88`.
+        .route(
+            "/streams/followed",
+            get(|Query(q): Query<HashMap<String, String>>| async move {
+                assert_eq!(q["user_id"], "42");
+                Json(serde_json::json!({ "data": [
+                    { "user_id": "88", "user_login": "nightowl_tw", "user_name": "夜貓", "game_name": "Just Chatting", "viewer_count": 32 },
+                    { "user_id": "77", "user_login": "pianocat", "user_name": "鋼琴貓", "game_name": "", "viewer_count": 9 },
+                ] }))
+            }),
+        )
         .route(
             "/raids",
             axum::routing::any(
@@ -1157,7 +1168,7 @@ fn start_raid(channel: &str, announce: bool) -> Request {
 }
 
 #[tokio::test]
-async fn a_raid_is_started_after_the_chat_message_and_canceled() {
+async fn a_raid_is_started_then_said_in_chat_and_canceled() {
     let fake = Fake {
         is_sent: Arc::new(Mutex::new(true)),
         ..Fake::default()
@@ -1169,13 +1180,13 @@ async fn a_raid_is_started_after_the_chat_message_and_canceled() {
         .oneshot(req(
             Method::PUT,
             "/api/admin/raids/settings",
-            Some(serde_json::json!({ "message": " 揪團去 {頻道}！ " })),
+            Some(serde_json::json!({ "message": " 揪團去 {頻道}！ ", "exclude_days": 7 })),
         ))
         .await
         .unwrap();
     assert_eq!(
         json(res).await,
-        serde_json::json!({ "message": "揪團去 {頻道}！" })
+        serde_json::json!({ "message": "揪團去 {頻道}！", "exclude_days": 7 })
     );
     let res = app
         .clone()
@@ -1232,7 +1243,8 @@ async fn a_raid_is_started_after_the_chat_message_and_canceled() {
     }
     assert_eq!(fake.raids.lock().unwrap().len(), 3);
 
-    // Twitch's refusals keep their reason.
+    // Twitch's refusals keep their reason, and chat never hears of a raid that did not happen.
+    let said = fake.sent.lock().unwrap().len();
     for (twitch, status, code) in [
         (400, StatusCode::BAD_REQUEST, "raids.refused"),
         (409, StatusCode::CONFLICT, "raids.already"),
@@ -1240,12 +1252,30 @@ async fn a_raid_is_started_after_the_chat_message_and_canceled() {
         *fake.raid_status.lock().unwrap() = twitch;
         let res = app
             .clone()
-            .oneshot(start_raid("pianocat", false))
+            .oneshot(start_raid("pianocat", true))
             .await
             .unwrap();
         assert_eq!(res.status(), status);
         assert_eq!(json(res).await["code"], code);
     }
+    assert_eq!(
+        fake.sent.lock().unwrap().len(),
+        said,
+        "nothing said for a refused raid"
+    );
+
+    // A body that is not the form says so in the error body.
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::PUT,
+            "/api/admin/raids/settings",
+            Some(serde_json::json!({ "message": "揪團去 {頻道}", "exclude_days": null })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(json(res).await["code"], "raids.invalid");
 
     *fake.raid_status.lock().unwrap() = 0;
     let res = app
@@ -1302,6 +1332,68 @@ async fn a_raid_needs_its_scope_and_the_message_needs_the_chat_one() {
             .unwrap();
         assert_eq!(json(res).await["code"], "raids.invalid");
     }
+}
+
+#[tokio::test]
+async fn live_followed_channels_leave_out_the_ones_raided_lately() {
+    let fake = Fake::default();
+    let app = signed_in_with(
+        "raids-live",
+        &fake,
+        &["channel:manage:raids", "user:read:follows"],
+    )
+    .await;
+    let live = || req(Method::GET, "/api/admin/raids/live", None);
+    let nightowl = serde_json::json!({ "id": "88", "login": "nightowl_tw", "display_name": "夜貓", "category": "Just Chatting", "viewers": 32 });
+    let res = app.clone().oneshot(live()).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({ "channels": [
+            nightowl,
+            { "id": "77", "login": "pianocat", "display_name": "鋼琴貓", "category": "", "viewers": 9 },
+        ], "excluded": 0 })
+    );
+
+    app.clone()
+        .oneshot(start_raid("pianocat", false))
+        .await
+        .unwrap();
+    let res = app.clone().oneshot(live()).await.unwrap();
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({ "channels": [nightowl], "excluded": 1 })
+    );
+    // A canceled raid puts the channel back.
+    app.clone()
+        .oneshot(req(Method::DELETE, "/api/admin/raids", None))
+        .await
+        .unwrap();
+    let res = app.clone().oneshot(live()).await.unwrap();
+    assert_eq!(json(res).await["excluded"], 0);
+    app.clone()
+        .oneshot(start_raid("pianocat", false))
+        .await
+        .unwrap();
+
+    // 0 days leaves nobody out; over 90 is refused.
+    let set = |days: u16| {
+        req(
+            Method::PUT,
+            "/api/admin/raids/settings",
+            Some(serde_json::json!({ "message": "揪團去 {頻道}", "exclude_days": days })),
+        )
+    };
+    let res = app.clone().oneshot(set(91)).await.unwrap();
+    assert_eq!(json(res).await["code"], "raids.invalid");
+    app.clone().oneshot(set(0)).await.unwrap();
+    let res = app.clone().oneshot(live()).await.unwrap();
+    assert_eq!(json(res).await["excluded"], 0);
+
+    let app = signed_in_with("raids-live-no-scope", &fake, &["channel:manage:raids"]).await;
+    let res = app.oneshot(live()).await.unwrap();
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    assert_eq!(json(res).await["code"], "twitch.scope_required");
 }
 
 /// The player task applies commands on its own, so the state is read until it gets there.

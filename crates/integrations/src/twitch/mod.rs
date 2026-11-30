@@ -30,4 +30,5 @@ pub const FEATURE_SCOPES: &[&str] = &[
     "channel:read:vips",
     "moderator:manage:shoutouts",
     "channel:manage:raids",
+    "user:read:follows",
 ];

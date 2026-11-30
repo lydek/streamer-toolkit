@@ -1,13 +1,17 @@
 //! 揪團: starting and canceling a raid through Helix (`channel:manage:raids`), with an optional chat message sent
-//! first as the streamer (`user:write:chat`). The message lives in `settings.json`.
+//! as the streamer once Twitch takes the raid (`user:write:chat`), and the followed channels that are live (`user:read:follows`) to pick
+//! from, without the ones raided lately (the raids module keeps the started raids). The message and how many days
+//! count as lately live in `settings.json`.
 
 use super::chat_send::{Posted, post_chat};
 use super::rewards::broadcaster_with;
 use super::*;
-use toolkit_core::settings::RaidSettings;
+use axum::extract::rejection::JsonRejection;
+use toolkit_core::{settings::RaidSettings, time::Timestamp};
 
 const SCOPE: &str = "channel:manage:raids";
 const CHAT_SCOPE: &str = "user:write:chat";
+const FOLLOWS_SCOPE: &str = "user:read:follows";
 /// Twitch's limit for one chat message.
 const MESSAGE_MAX_CHARS: usize = 500;
 const LOGIN_MAX_CHARS: usize = 25;
@@ -36,7 +40,7 @@ fn announcement(template: &str, channel: &str) -> String {
 pub(crate) struct StartRaid {
     /// The target's Twitch login; an `@` in front is fine.
     channel: String,
-    /// Say the saved message in chat first.
+    /// Say the saved message in chat once Twitch takes the raid.
     announce: bool,
 }
 
@@ -66,19 +70,28 @@ pub(super) async fn raid_settings(State(s): State<Arc<AdminState>>) -> Json<Raid
     request_body = RaidSettings,
     responses(
         (status = 200, body = RaidSettings),
-        (status = 400, description = "`raids.invalid`: the message is empty or over 500 characters", body = ErrorBody),
+        (status = 400, description = "`raids.invalid`: the message is empty or over 500 characters, or over 90 days", body = ErrorBody),
         (status = 500, body = ErrorBody),
     )
 )]
 pub(super) async fn set_raid_settings(
     State(s): State<Arc<AdminState>>,
-    Json(body): Json<RaidSettings>,
+    body: Result<Json<RaidSettings>, JsonRejection>,
 ) -> Response {
-    let message = body.message.trim().to_owned();
-    if message.is_empty() || message.chars().count() > MESSAGE_MAX_CHARS {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "raids.invalid");
+    };
+    let raids = RaidSettings {
+        message: body.message.trim().to_owned(),
+        exclude_days: body.exclude_days,
+    };
+    if raids.message.is_empty()
+        || raids.message.chars().count() > MESSAGE_MAX_CHARS
+        || raids.exclude_days > ::raids::EXCLUDE_DAYS_MAX
+    {
         return error(StatusCode::BAD_REQUEST, "raids.invalid");
     }
-    match settings::update(&s.data_dir, |set| set.raids.message = message) {
+    match settings::update(&s.data_dir, |set| set.raids = raids) {
         Ok(saved) => Json(saved.raids).into_response(),
         Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed"),
     }
@@ -139,8 +152,11 @@ async fn announce(s: &AdminState, helix: &Helix, id: &str, display_name: &str) -
 )]
 pub(super) async fn start_raid(
     State(s): State<Arc<AdminState>>,
-    Json(body): Json<StartRaid>,
+    body: Result<Json<StartRaid>, JsonRejection>,
 ) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "raids.invalid");
+    };
     let Some(login) = login(&body.channel) else {
         return error(StatusCode::BAD_REQUEST, "raids.invalid");
     };
@@ -161,29 +177,37 @@ pub(super) async fn start_raid(
     else {
         return error(StatusCode::NOT_FOUND, "raids.not_found");
     };
-    if !target_id.bytes().all(|b| b.is_ascii_digit()) {
+    if target_id.is_empty() || !target_id.bytes().all(|b| b.is_ascii_digit()) {
         return auth_error(AuthError::InvalidResponse);
     }
     if target_id == id {
         return error(StatusCode::BAD_REQUEST, "raids.self");
     }
-    // Said first, so chat hears it before everyone leaves; the raid starts whatever became of it.
-    let announce_error = if body.announce {
-        announce(&s, &helix, &id, display_name).await
-    } else {
-        None
-    };
     match helix
         .post(&format!(
             "/raids?from_broadcaster_id={id}&to_broadcaster_id={target_id}"
         ))
         .await
     {
-        Ok(()) => Json(RaidStarted {
-            display_name: display_name.to_owned(),
-            announce_error,
-        })
-        .into_response(),
+        Ok(()) => {
+            // Noted before the message goes out, so a cancel meanwhile finds it. The raid is on either way; a lost
+            // note only lets the channel back into the live list early.
+            if let Err(e) = ::raids::record_raid(&s.db, target_id, Timestamp::now()).await {
+                tracing::warn!(error = %e, "raids: the started raid was not noted");
+            }
+            // Said once Twitch took the raid, so chat never hears of one that did not happen; the countdown leaves
+            // time to read it. The raid stays on whatever became of the message.
+            let announce_error = if body.announce {
+                announce(&s, &helix, &id, display_name).await
+            } else {
+                None
+            };
+            Json(RaidStarted {
+                display_name: display_name.to_owned(),
+                announce_error,
+            })
+            .into_response()
+        }
         Err(e) => raid_error(e),
     }
 }
@@ -208,10 +232,106 @@ pub(super) async fn cancel_raid(State(s): State<Arc<AdminState>>) -> Response {
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
     match helix.delete(&format!("/raids?broadcaster_id={id}")).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(()) => {
+            // A canceled raid does not count as raided lately: the channel goes back into the live list.
+            let since = Timestamp::now()
+                .checked_sub(::raids::COUNTDOWN)
+                .unwrap_or(Timestamp::UNIX_EPOCH);
+            if let Err(e) = ::raids::forget_latest_raid(&s.db, since).await {
+                tracing::warn!(error = %e, "raids: the canceled raid is still noted");
+            }
+            StatusCode::NO_CONTENT.into_response()
+        }
         Err(HelixError::Refused(404)) => error(StatusCode::NOT_FOUND, "raids.none"),
         Err(e) => raid_error(e),
     }
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct LiveChannel {
+    id: String,
+    login: String,
+    display_name: String,
+    /// The stream's category; empty when none is set.
+    category: String,
+    viewers: u64,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct LiveChannels {
+    /// Followed channels that are live and were not raided lately, as Twitch orders them (most viewers first).
+    channels: Vec<LiveChannel>,
+    /// Live ones left out because they were raided lately.
+    excluded: usize,
+}
+
+/// One live stream of a Get Followed Streams answer; `None` when a field is missing or the ID is not plain digits.
+fn live_channel(stream: &serde_json::Value) -> Option<LiveChannel> {
+    let text = |key: &str| stream[key].as_str().map(str::to_owned);
+    let id =
+        text("user_id").filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))?;
+    Some(LiveChannel {
+        id,
+        login: text("user_login")?,
+        display_name: text("user_name")?,
+        category: text("game_name").unwrap_or_default(),
+        viewers: stream["viewer_count"].as_u64().unwrap_or_default(),
+    })
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/admin/raids/live",
+    tag = "admin",
+    responses(
+        (status = 200, body = LiveChannels),
+        (status = 400, description = "Not signed in", body = ErrorBody),
+        (status = 403, description = "`twitch.scope_required`: the sign-in lacks `user:read:follows`", body = ErrorBody),
+        (status = 500, description = "`raids.storage_failed`: the started raids could not be read", body = ErrorBody),
+        (status = 502, body = ErrorBody),
+    )
+)]
+pub(super) async fn live_channels(State(s): State<Arc<AdminState>>) -> Response {
+    let twitch = s.twitch.read().await.clone();
+    let id = match broadcaster_with(&twitch, FOLLOWS_SCOPE) {
+        Ok(id) => id,
+        Err(denied) => return denied.response(),
+    };
+    let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
+    // shortcut: the first 100 live channels only (Helix's page size); follow the cursor if anyone follows more live.
+    let answer = match helix
+        .get_json(&format!("/streams/followed?user_id={id}&first=100"))
+        .await
+    {
+        Ok(answer) => answer,
+        Err(HelixError::Auth(e)) => return auth_error(e),
+        Err(HelixError::Refused(401 | 403)) => {
+            return error(StatusCode::FORBIDDEN, "twitch.scope_required");
+        }
+        Err(e) => return error(StatusCode::BAD_GATEWAY, &e.to_string()),
+    };
+    let Some(streams) = answer["data"].as_array() else {
+        return auth_error(AuthError::InvalidResponse);
+    };
+    let days = settings::load(&s.data_dir).raids.exclude_days;
+    let recent = match ::raids::raided_within(&s.db, days, Timestamp::now()).await {
+        Ok(recent) => recent,
+        Err(e) => {
+            tracing::warn!(error = %e, "raids: the started raids could not be read");
+            return error(StatusCode::INTERNAL_SERVER_ERROR, "raids.storage_failed");
+        }
+    };
+    let live: Vec<LiveChannel> = streams.iter().filter_map(live_channel).collect();
+    let total = live.len();
+    let channels: Vec<LiveChannel> = live
+        .into_iter()
+        .filter(|c| !recent.contains(&c.id))
+        .collect();
+    Json(LiveChannels {
+        excluded: total - channels.len(),
+        channels,
+    })
+    .into_response()
 }
 
 #[cfg(test)]
