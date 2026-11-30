@@ -223,6 +223,15 @@ impl CommandTable {
         Ok(())
     }
 
+    /// How to name the other command that has `key`'s name (e.g. one saved before `key` was declared); `None` when
+    /// the name is free.
+    pub fn clash(&self, key: &str) -> Option<String> {
+        match self.check_free(key, &self.get(key).name) {
+            Err(CommandError::Taken { label, .. }) => Some(label),
+            _ => None,
+        }
+    }
+
     /// Removes the command for `key` (e.g. a deleted counter's).
     pub fn remove(&self, key: &str) -> Result<(), CommandError> {
         let _writer = self.one_writer();

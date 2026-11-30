@@ -250,6 +250,7 @@ impl AdminState {
         let song_requests = self.songs.clone();
         let thanks = self.bot.clone();
         let raid_shoutouts = self.shoutouts.clone();
+        let so_commands = self.shoutouts.clone();
         // A replaced task may still report before it is aborted; only the newest one counts.
         let reporter = |state: &Arc<Mutex<(u64, bool)>>| -> Arc<dyn Fn(bool) + Send + Sync> {
             let state = state.clone();
@@ -313,9 +314,10 @@ impl AdminState {
                 });
                 checkin.receive_chat(&m, Source::Twitch);
                 chat_bot.receive_chat(&m, Source::Twitch);
-                // The chat bot's replies never request a song.
+                // The chat bot's replies never request a song or give a shoutout.
                 if !chat_bot.is_own(&m) {
                     song_requests.receive_chat(&m, Source::Twitch);
+                    so_commands.receive_chat(&m, Source::Twitch);
                 }
                 counters.receive_chat(&m, Source::Twitch);
                 chat.receive(m, Source::Twitch)

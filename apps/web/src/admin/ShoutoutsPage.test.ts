@@ -311,6 +311,12 @@ describe('ShoutoutsPage', () => {
     expect(wrapper.get('[aria-labelledby="so-history"] tbody tr').text()).toContain(t('shoutouts.raidTag'))
   })
 
+  it('lists the moderator chat commands', async () => {
+    const wrapper = await page()
+    const commands = wrapper.get('[data-commands]').findAll('code').map((c) => c.text())
+    expect(commands).toEqual([`!so ${t('shoutouts.account')}`, '!replay', '!stop'])
+  })
+
   it('shows why a labelled channel was skipped', async () => {
     const wrapper = await page()
     client.POST.mockResolvedValueOnce(fail('clip.content_labels', 409))

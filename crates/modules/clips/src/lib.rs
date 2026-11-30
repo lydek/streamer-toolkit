@@ -7,7 +7,7 @@ mod infrastructure;
 
 pub use application::{
     ClipError, ClipLookup, ClipsService, LookupError,
-    shoutouts::{Channel, ShoutoutTwitch},
+    shoutouts::{COMMANDS, Channel, ShoutoutTwitch},
 };
 pub use domain::{Clip, ClipId};
 pub use infrastructure::{

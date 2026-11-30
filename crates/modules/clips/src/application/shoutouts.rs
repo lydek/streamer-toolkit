@@ -4,12 +4,33 @@
 use std::{future::Future, io, path::PathBuf, pin::Pin, sync::Arc};
 
 use toolkit_core::{
-    events::{Alert, AlertKind, Source},
-    settings, time,
+    commands::{Allowed, CommandTable, Declared},
+    events::{Alert, AlertKind, ChatMessage, Source},
+    modules, settings, time,
 };
 
 use super::{ClipsService, LookupError};
-use crate::domain::{Clip, parse_login, pick_clip};
+use crate::domain::{ChatCommand, Clip, chat_command, parse_login, pick_clip};
+
+/// The moderator commands, declared so no other feature takes their names. Their names and who may use them are
+/// fixed: the broadcaster and moderators only.
+pub const COMMANDS: &[Declared] = &[
+    Declared {
+        key: "clips.so",
+        module: modules::CLIPS,
+        default_name: "so",
+    },
+    Declared {
+        key: "clips.replay",
+        module: modules::CLIPS,
+        default_name: "replay",
+    },
+    Declared {
+        key: "clips.stop",
+        module: modules::CLIPS,
+        default_name: "stop",
+    },
+];
 
 type Answer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -135,6 +156,8 @@ pub struct ShoutoutService<R> {
     session: CurrentSession,
     data_dir: PathBuf,
     changed: Changed,
+    /// Keys of the chat commands left off because another command already had their name.
+    off: Vec<&'static str>,
 }
 
 impl<R: ShoutoutRepository> ShoutoutService<R> {
@@ -153,7 +176,20 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
             session,
             data_dir,
             changed,
+            off: Vec::new(),
         }
+    }
+
+    /// Leaves off each chat command whose name another command already has (saved before these were declared, e.g. a
+    /// bot command `!so`), so that command keeps doing only what it did.
+    pub fn without_clashing_commands(mut self, commands: &CommandTable) -> Self {
+        for d in COMMANDS {
+            if let Some(other) = commands.clash(d.key) {
+                tracing::warn!(command = d.key, other = %other, "SO chat command off: another command has its name");
+                self.off.push(d.key);
+            }
+        }
+        self
     }
 
     /// Sends a shoutout to the channel `input` names and queues its most viewed clip that fits the settings. A
@@ -233,6 +269,45 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
                 tracing::warn!(code = %e, "raid shoutout failed");
             }
         });
+    }
+
+    /// `!so <login>`, `!replay` and `!stop` from the broadcaster or a moderator of this channel; anyone else, a
+    /// shared chat's other channel and simulated chat are ignored. Nothing is said back in chat, so an unknown
+    /// channel only shows in the log.
+    pub fn receive_chat(self: &Arc<Self>, message: &ChatMessage, source: Source) {
+        if source == Source::Simulation || message.shared_from.is_some() || !self.clips.enabled() {
+            return;
+        }
+        let Some(command) = chat_command(&message.text) else {
+            return;
+        };
+        let key = match command {
+            ChatCommand::Shoutout(_) => "clips.so",
+            ChatCommand::Replay => "clips.replay",
+            ChatCommand::Stop => "clips.stop",
+        };
+        if self.off.contains(&key) {
+            return;
+        }
+        if !Allowed::Moderator.permits(message) {
+            return;
+        }
+        match command {
+            ChatCommand::Shoutout(login) => {
+                let service = self.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = service.send(&login).await {
+                        tracing::warn!(code = %e, "chat shoutout failed");
+                    }
+                });
+            }
+            ChatCommand::Replay => {
+                if let Some(session) = self.clips.playback().session_id {
+                    self.clips.replay(&session);
+                }
+            }
+            ChatCommand::Stop => self.clips.stop(),
+        }
     }
 
     /// This stream session's shoutouts, newest first.
