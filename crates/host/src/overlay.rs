@@ -842,6 +842,14 @@ mod tests {
         > {
             Box::pin(async { Ok(Vec::new()) })
         }
+
+        fn video_url<'a>(
+            &'a self,
+            _: &'a clips::ClipId,
+        ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, clips::LookupError>> + Send + 'a>>
+        {
+            Box::pin(async { Err(clips::LookupError::NotFound) })
+        }
     }
 
     #[tokio::test]

@@ -8,7 +8,8 @@ export const ADMIN_CSP =
   "script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; " +
   "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:"
 export const OVERLAY_CSP = "script-src 'self'; object-src 'none'"
-export const CLIP_OVERLAY_CSP = "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv"
+export const CLIP_OVERLAY_CSP =
+  "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv; media-src https://d1ndex63qxojbr.cloudfront.net"
 export const PREVIEW_PATHS = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/']
 
 /** The admin CSP for a page served as `host`: only the template preview pages may be framed, as the Host does. */

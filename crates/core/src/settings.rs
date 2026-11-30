@@ -399,7 +399,10 @@ pub struct ClipsSettings {
     /// Seconds between a clip's estimated end and the next clip, 0–30.
     pub buffer_secs: u32,
     /// Refuse clips from channels with content classification labels: their embed opens with a warning to click.
+    /// Only checked while `video_mode` is off.
     pub skip_labeled: bool,
+    /// Play clips from their video file (looked up on Twitch's web GQL), falling back to the official embed.
+    pub video_mode: bool,
 }
 
 impl Default for ClipsSettings {
@@ -407,6 +410,7 @@ impl Default for ClipsSettings {
         Self {
             buffer_secs: 2,
             skip_labeled: true,
+            video_mode: true,
         }
     }
 }

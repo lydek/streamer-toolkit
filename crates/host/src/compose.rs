@@ -186,6 +186,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.data_dir.clone(),
         Arc::new(admin::TwitchClips {
             helix: config.twitch.helix.clone(),
+            gql: config.twitch.gql.clone(),
             http: http.clone(),
             twitch: twitch.clone(),
         }),

@@ -20,6 +20,7 @@ fn the_fake_twitch_must_be_on_this_machine() {
     assert_eq!(fake.helix, "http://127.0.0.1:4467/helix");
     assert_eq!(fake.eventsub, "ws://127.0.0.1:4467/eventsub");
     assert_eq!(fake.irc, "ws://127.0.0.1:4467/irc");
+    assert_eq!(fake.gql, "http://127.0.0.1:4467/gql");
     assert!(TwitchEndpoints::fake("localhost:4467").is_some());
     for bad in [
         "localhost.evil.com:4467",
@@ -75,6 +76,7 @@ fn test_config() -> HostConfig {
             helix: "http://127.0.0.1:1".into(),
             eventsub: "ws://127.0.0.1:1".into(),
             irc: "ws://127.0.0.1:1".into(),
+            gql: "http://127.0.0.1:1".into(),
         },
         obs_secrets: Arc::new(NoSecrets),
         alert_timing: AlertTiming::default(),
