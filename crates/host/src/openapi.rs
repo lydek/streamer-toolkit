@@ -53,6 +53,7 @@ use crate::{
         admin::polls::set_poll_templates,
         admin::raids::start_raid,
         admin::raids::cancel_raid,
+        admin::raids::live_channels,
         admin::raids::raid_settings,
         admin::raids::set_raid_settings,
         admin::checkin_admin::checkin_outbox,

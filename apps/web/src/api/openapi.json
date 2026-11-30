@@ -6888,6 +6888,64 @@
         }
       }
     },
+    "/api/admin/raids/live": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "live_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveChannels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: the sign-in lacks `user:read:follows`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`raids.storage_failed`: the started raids could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/raids/settings": {
       "get": {
         "tags": [
@@ -6932,7 +6990,7 @@
             }
           },
           "400": {
-            "description": "`raids.invalid`: the message is empty or over 500 characters",
+            "description": "`raids.invalid`: the message is empty or over 500 characters, or over 90 days",
             "content": {
               "application/json": {
                 "schema": {
@@ -15584,6 +15642,57 @@
           "leaderboard.update"
         ]
       },
+      "LiveChannel": {
+        "type": "object",
+        "required": [
+          "id",
+          "login",
+          "display_name",
+          "category",
+          "viewers"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "The stream's category; empty when none is set."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "LiveChannels": {
+        "type": "object",
+        "required": [
+          "channels",
+          "excluded"
+        ],
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveChannel"
+            },
+            "description": "Followed channels that are live and were not raided lately, as Twitch orders them (most viewers first)."
+          },
+          "excluded": {
+            "type": "integer",
+            "description": "Live ones left out because they were raided lately.",
+            "minimum": 0
+          }
+        }
+      },
       "LogEvent": {
         "type": "object",
         "description": "A follow, sub, resub, gift, cheer, raid or redemption, placed among the messages by its time. Fields the kind\ndoes not have are left out; names and texts are raw viewer text.",
@@ -17828,10 +17937,18 @@
       },
       "RaidSettings": {
         "type": "object",
-        "description": "揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name.",
+        "description": "揪團.",
         "properties": {
+          "exclude_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Channels raided within this many days are left out of the live list; 0 leaves none out.",
+            "default": 7,
+            "minimum": 0
+          },
           "message": {
             "type": "string",
+            "description": "Said in chat before a raid, with `{頻道}` filled with the target's display name.",
             "default": "我們要揪團去 {頻道} 囉，大家一起來！"
           }
         }
@@ -19862,7 +19979,7 @@
         "properties": {
           "announce": {
             "type": "boolean",
-            "description": "Say the saved message in chat first."
+            "description": "Say the saved message in chat once Twitch takes the raid."
           },
           "channel": {
             "type": "string",

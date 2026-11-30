@@ -54,6 +54,7 @@ pub const PRELOADED_SCOPES: &[&str] = &[
     "channel:read:vips",
     "moderator:manage:shoutouts",
     "channel:manage:raids",
+    "user:read:follows",
 ];
 const BROADCASTER_NAME: &str = "Fake_Streamer";
 const TIMESTAMP: &str = "2026-11-26T12:00:00Z";
@@ -207,6 +208,7 @@ impl FakeTwitch {
             .route("/oauth2/validate", get(validate))
             .route("/helix/users", get(users))
             .route("/helix/streams", get(streams))
+            .route("/helix/streams/followed", get(raids::followed))
             .route(
                 "/helix/channels",
                 get(channel::get_channel).patch(channel::patch_channel),

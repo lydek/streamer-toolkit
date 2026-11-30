@@ -60,6 +60,7 @@ pub(super) mod simulate;
 pub(super) mod stream_info;
 pub(super) mod twitch_account;
 
+use self::raids::{cancel_raid, live_channels, raid_settings, set_raid_settings, start_raid};
 use chat_pin::{pin_chat, unpin_chat};
 use chat_send::chat_send;
 use checkin_admin::{checkin_outbox, checkin_rewards, retry_dead_letter, skip_dead_letter};
@@ -68,7 +69,6 @@ use polls::{
     current_polls, end_poll, end_prediction, poll_templates, set_poll_templates, start_poll,
     start_prediction,
 };
-use raids::{cancel_raid, raid_settings, set_raid_settings, start_raid};
 use rewards::{
     auto_settle, create_reward, delete_reward, list_rewards, set_auto_settle,
     set_redemption_status, take_over_reward, update_reward,
@@ -126,6 +126,8 @@ pub(crate) struct AdminState {
     clips: Arc<ClipsService>,
     /// SO: raids get a shoutout by itself when switched on.
     shoutouts: Arc<clips::Shoutouts>,
+    /// 揪團: the started raids (the raids module's table).
+    db: sqlx::SqlitePool,
 }
 
 impl AdminState {
@@ -156,6 +158,7 @@ impl AdminState {
         songs: Arc<songs::Requests>,
         clips: Arc<ClipsService>,
         shoutouts: Arc<clips::Shoutouts>,
+        db: sqlx::SqlitePool,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -188,6 +191,7 @@ impl AdminState {
             pins: Default::default(),
             clips,
             shoutouts,
+            db,
         };
         state.start_eventsub(current);
         state
@@ -419,6 +423,7 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route("/api/admin/polls/{id}/end", post(end_poll))
         .route("/api/admin/predictions", post(start_prediction))
         .route("/api/admin/raids", post(start_raid).delete(cancel_raid))
+        .route("/api/admin/raids/live", get(live_channels))
         .route(
             "/api/admin/raids/settings",
             get(raid_settings).put(set_raid_settings),

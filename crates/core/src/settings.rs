@@ -413,17 +413,21 @@ pub struct ClipsSettings {
     pub so_on_raid: bool,
 }
 
-/// 揪團: what is said in chat before a raid, with `{頻道}` filled with the target's display name.
+/// 揪團.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(default)]
 pub struct RaidSettings {
+    /// Said in chat before a raid, with `{頻道}` filled with the target's display name.
     pub message: String,
+    /// Channels raided within this many days are left out of the live list; 0 leaves none out.
+    pub exclude_days: u16,
 }
 
 impl Default for RaidSettings {
     fn default() -> Self {
         Self {
             message: "我們要揪團去 {頻道} 囉，大家一起來！".into(),
+            exclude_days: 7,
         }
     }
 }
