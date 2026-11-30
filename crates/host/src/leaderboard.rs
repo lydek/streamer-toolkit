@@ -3,7 +3,8 @@
 //! 本月 starts with the check-in business day (time zone and reset hour); 全部 is whatever the record retention kept,
 //! except check-ins, whose 全部 is the lifetime total the check-in page shows. Known chat bots are left out, and
 //! simulated events are never stored. The boards are announced as `leaderboard.update` for the overlay when they
-//! change, worked out again after the events that change them; admin routes need the token (the caller adds it).
+//! change, worked out again after the events that change them while something shows them (the overlay, a page
+//! without a known kind or the admin leaderboard page); admin routes need the token (the caller adds it).
 
 use std::{sync::Arc, time::Duration};
 
@@ -17,14 +18,20 @@ use axum::{
 use checkin::CheckinService;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use tokio::sync::broadcast::{Receiver, error::RecvError};
+use tokio::sync::{
+    broadcast::{Receiver, error::RecvError},
+    watch,
+};
 use toolkit_core::{
     bus::{Event, EventBus, Published},
     events::Source,
 };
 use utoipa::ToSchema;
 
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    overlay::OverlayConnections,
+};
 use toolkit_core::time::{self, Timestamp};
 
 /// Common chat bots, left out of the leaderboard and hidden by the chat log's 隱藏機器人.
@@ -176,15 +183,28 @@ pub(crate) async fn boards(
     Ok(LeaderboardPayload { boards })
 }
 
-/// Announces the boards now and whenever they change: worked out again shortly after the events that change them
-/// ([`TRIGGERS`]), and at least every [`FALLBACK`]. Needs a Tokio runtime.
-pub(crate) fn start(state: LeaderboardState, bus: Arc<EventBus>) {
+/// Announces the boards whenever they change while something shows them: worked out again as soon as a watcher
+/// comes (the kept boards may be stale), shortly after the events that change them ([`TRIGGERS`]), and at
+/// least every [`FALLBACK`]. Nothing is worked out while nothing shows them. Needs a Tokio runtime.
+pub(crate) fn start(
+    state: LeaderboardState,
+    bus: Arc<EventBus>,
+    watchers: Arc<OverlayConnections>,
+) {
     bus.retain(UPDATE, 1);
     // Subscribed before the first count, so nothing between the two is missed.
     let (_, mut events) = bus.subscribe();
+    let mut changes = watchers.changes();
     tokio::spawn(async move {
         let mut last = None;
         loop {
+            // Triggers that came meanwhile stay queued: one may name a record still being written, so they get
+            // their own turn after this one.
+            if !until(&mut changes, || watchers.leaderboard_watched()).await {
+                return;
+            }
+            // Read before working them out: one coming meanwhile gets another turn.
+            let arrivals = watchers.leaderboard_arrivals();
             match boards(&state, Timestamp::now()).await {
                 Ok(next) if last.as_ref() != Some(&next) => {
                     bus.publish(Event {
@@ -200,20 +220,43 @@ pub(crate) fn start(state: LeaderboardState, bus: Arc<EventBus>) {
                 Ok(_) => {}
                 Err(e) => tracing::warn!(error = %e, "leaderboard not worked out"),
             }
-            if !wait_for_change(&mut events).await {
+            // A new watcher: the boards may have changed without a trigger. Compared by count, not by watched
+            // turning true: a close and a reopen between two looks come as one notice, still watched.
+            let arrived = until(&mut changes, || watchers.leaderboard_arrivals() != arrivals);
+            if !wait_for_change(&mut events, arrived).await {
                 return;
             }
         }
     });
 }
 
+/// Waits until `holds` does, looked at now and after each socket opening or closing (it reads counts, so changes
+/// that come together are not missed); `false` once the Host is gone.
+async fn until(changes: &mut watch::Receiver<()>, holds: impl Fn() -> bool) -> bool {
+    loop {
+        if holds() {
+            return true;
+        }
+        if changes.changed().await.is_err() {
+            return false;
+        }
+    }
+}
+
 /// Waits for a trigger and then for a quiet moment ([`QUIET`], at most [`MOST_WAIT`] in all), or for [`FALLBACK`]
-/// without any. `false` once the bus is gone.
-async fn wait_for_change(events: &mut Receiver<Published>) -> bool {
-    match tokio::time::timeout(FALLBACK, next_trigger(events)).await {
-        Err(_) => return true,
-        Ok(false) => return false,
-        Ok(true) => {}
+/// without any, or for `interrupt` before the first trigger (what it returns); once a trigger came, the quiet moment
+/// is always waited out, since its record may still be being written. `false` once the bus is gone.
+async fn wait_for_change(
+    events: &mut Receiver<Published>,
+    interrupt: impl std::future::Future<Output = bool>,
+) -> bool {
+    tokio::select! {
+        woke = tokio::time::timeout(FALLBACK, next_trigger(events)) => match woke {
+            Err(_) => return true,
+            Ok(false) => return false,
+            Ok(true) => {}
+        },
+        more = interrupt => return more,
     }
     let deadline = tokio::time::Instant::now() + MOST_WAIT;
     loop {
@@ -312,7 +355,7 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(18)).await;
             }
         });
-        assert!(wait_for_change(&mut events).await);
+        assert!(wait_for_change(&mut events, std::future::pending()).await);
         let woke = start.elapsed();
         // The burst ran from 5 s to about 5.9 s: one wake, 2 s after its first message at most.
         assert!(
@@ -321,12 +364,67 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn it_waits_until_the_condition_holds_even_when_changes_come_together() {
+        let (tx, mut changes) = watch::channel(());
+        let count = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let seen = count.clone();
+        let waiting = tokio::spawn(async move {
+            until(&mut changes, || {
+                seen.load(std::sync::atomic::Ordering::Relaxed) == 2
+            })
+            .await
+        });
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+        count.store(1, std::sync::atomic::Ordering::Relaxed);
+        tx.send_replace(());
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished(), "not yet");
+        // A watcher leaving and another coming without a look in between: one notice, the count still tells.
+        count.store(2, std::sync::atomic::Ordering::Relaxed);
+        tx.send_replace(());
+        tx.send_replace(());
+        assert!(waiting.await.unwrap());
+
+        let (tx, mut changes) = watch::channel(());
+        drop(tx);
+        assert!(!until(&mut changes, || false).await, "the Host is gone");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_watcher_wakes_it_at_once_but_never_cuts_a_quiet_moment_short() {
+        let bus = Arc::new(EventBus::default());
+        let (_, mut events) = bus.subscribe();
+        let start = tokio::time::Instant::now();
+        let soon = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            true
+        };
+        assert!(wait_for_change(&mut events, soon).await);
+        assert_eq!(
+            start.elapsed(),
+            Duration::from_millis(100),
+            "no trigger yet"
+        );
+
+        // A chat message whose record is still being written, then a watcher 100 ms later.
+        let start = tokio::time::Instant::now();
+        event(&bus, "chat.message");
+        let soon = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            true
+        };
+        assert!(wait_for_change(&mut events, soon).await);
+        assert_eq!(start.elapsed(), QUIET);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn without_triggers_it_wakes_only_for_the_fallback() {
         let bus = Arc::new(EventBus::default());
         let (_, mut events) = bus.subscribe();
         let start = tokio::time::Instant::now();
-        assert!(wait_for_change(&mut events).await);
+        assert!(wait_for_change(&mut events, std::future::pending()).await);
         assert_eq!(start.elapsed(), FALLBACK);
     }
 
@@ -337,7 +435,7 @@ mod tests {
         for trigger in TRIGGERS {
             let start = tokio::time::Instant::now();
             event(&bus, trigger);
-            assert!(wait_for_change(&mut events).await);
+            assert!(wait_for_change(&mut events, std::future::pending()).await);
             assert_eq!(start.elapsed(), QUIET, "{trigger}");
         }
     }

@@ -78,15 +78,20 @@ async function load() {
 }
 
 void load()
-// The Host works the boards out again every 30 s; follow it.
-useLiveEvents(2000, (msg) => {
-  if (msg.type === 'leaderboard.update') boards.value = msg.payload
-  // A reconnect's snapshot holds the boards as they are now, which may have changed while it was cut off.
-  if (msg.type === 'snapshot') {
-    const latest = msg.payload['leaderboard.update']?.at(-1)
-    if (latest) boards.value = latest.payload
-  }
-})
+// The Host works the boards out again only while something shows them: this page says so on a socket of its own,
+// on every reconnect too, and follows the updates.
+useLiveEvents(
+  2000,
+  (msg) => {
+    if (msg.type === 'leaderboard.update') boards.value = msg.payload
+    // A reconnect's snapshot holds the boards as they are now, which may have changed while it was cut off.
+    if (msg.type === 'snapshot') {
+      const latest = msg.payload['leaderboard.update']?.at(-1)
+      if (latest) boards.value = latest.payload
+    }
+  },
+  (send) => send(JSON.stringify({ action: 'subscribe', topic: 'leaderboard' })),
+)
 </script>
 
 <style scoped>

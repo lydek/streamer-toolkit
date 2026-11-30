@@ -549,7 +549,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
         checkin: checkin.clone(),
         launched_at,
     };
-    leaderboard::start(ranks.clone(), bus.clone());
+    leaderboard::start(ranks.clone(), bus.clone(), overlays.clone());
     let leaderboard_routes = leaderboard::routes(ranks);
     let feed = event_feed::routes(event_feed::FeedState {
         pool: config.db.clone(),
@@ -707,6 +707,7 @@ fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), Ho
                             let obs = obs.clone();
                             Arc::new(move || obs.input_meters())
                         },
+                        connections: overlays.clone(),
                     }),
             )
             .merge(

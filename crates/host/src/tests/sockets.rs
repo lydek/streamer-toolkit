@@ -14,9 +14,21 @@ pub(super) type Socket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// Serves the whole Host router on a free port; requests still name the configured port, as the guard expects.
 async fn serve() -> u16 {
+    serve_router(app()).await
+}
+
+/// As [`serve`], with every table in place (the boards read records), and the database.
+async fn serve_migrated() -> (u16, db::SqlitePool) {
+    let mut config = test_config();
+    let pool = db::memory_migrated().await;
+    config.db = pool.clone();
+    (serve_router(router(config).unwrap()).await, pool)
+}
+
+async fn serve_router(app: Router) -> u16 {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    tokio::spawn(async move { axum::serve(listener, app()).await });
+    tokio::spawn(async move { axum::serve(listener, app).await });
     port
 }
 
@@ -314,6 +326,108 @@ async fn an_admin_socket_gets_the_meters_once_it_asks_and_an_overlay_never() {
     assert!(
         !meters_soon(&mut overlay).await,
         "an overlay socket cannot ask"
+    );
+}
+
+#[tokio::test]
+async fn the_leaderboard_is_worked_out_only_once_something_shows_it() {
+    let (port, pool) = serve_migrated().await;
+    let mut admin = connect(port, "/ws/admin").await;
+    admin.send(WsMessage::text(TOKEN)).await.unwrap();
+    let first = snapshot(&mut admin).await;
+    assert!(
+        first["payload"]["leaderboard.update"]
+            .as_array()
+            .is_none_or(Vec::is_empty),
+        "nothing shows the boards: not worked out at start"
+    );
+    // Nor after a chat message, however long the quiet moment after it.
+    let chat = r#"{"text":"hi","userName":"Tester"}"#;
+    http(port, "POST", "/api/admin/simulate/chat", chat).await;
+    let until = tokio::time::Instant::now() + Duration::from_millis(2500);
+    while tokio::time::Instant::now() < until {
+        if let Some(t) = next_type(&mut admin).await {
+            assert_ne!(t, "leaderboard.update", "nor later");
+        }
+    }
+    let subscribe = r#"{"action":"subscribe","topic":"leaderboard"}"#;
+    admin.send(WsMessage::text(subscribe)).await.unwrap();
+    let boards = latest(&mut admin, &serde_json::Value::Null, "leaderboard.update").await;
+    assert_eq!(boards["payload"]["boards"].as_array().unwrap().len(), 12);
+    // The chat message's record lands only now (still in its write batch when the page opened): the queued
+    // message gets the boards worked out once more.
+    sqlx::query(
+        "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, bits, occurred_at)          VALUES ('c1', 'm1', 'cheer', 'u1', 'fish', '小魚', 100, '2026-11-19T10:30:00.000000Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let again = tokio::time::timeout(
+        Duration::from_secs(3),
+        latest(&mut admin, &serde_json::Value::Null, "leaderboard.update"),
+    )
+    .await
+    .expect("worked out again within 3 s");
+    assert!(again.to_string().contains("小魚"), "{again}");
+
+    // An overlay socket cannot say it shows the page; the leaderboard overlay itself counts.
+    let (fresh, _) = serve_migrated().await;
+    let mut other = connect(fresh, "/ws/overlay?kind=chat").await;
+    snapshot(&mut other).await;
+    other.send(WsMessage::text(subscribe)).await.unwrap();
+    let mut watcher = connect(fresh, "/ws/admin").await;
+    watcher.send(WsMessage::text(TOKEN)).await.unwrap();
+    snapshot(&mut watcher).await;
+    while let Some(t) = next_type(&mut watcher).await {
+        assert_ne!(
+            t, "leaderboard.update",
+            "a chat overlay does not show the boards"
+        );
+    }
+    let mut overlay = connect(fresh, "/ws/overlay?kind=leaderboard").await;
+    let own = snapshot(&mut overlay).await;
+    latest(&mut overlay, &own, "leaderboard.update").await;
+}
+
+#[tokio::test]
+async fn the_leaderboard_is_worked_out_again_for_each_watcher_that_comes() {
+    let (port, pool) = serve_migrated().await;
+    let bits = |event: &serde_json::Value| {
+        event["payload"]["boards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["board"] == "bits" && b["period"] == "all")
+            .unwrap()["entries"]
+            .clone()
+    };
+    let mut page = connect(port, "/ws/admin").await;
+    page.send(WsMessage::text(TOKEN)).await.unwrap();
+    snapshot(&mut page).await;
+    let subscribe = r#"{"action":"subscribe","topic":"leaderboard"}"#;
+    page.send(WsMessage::text(subscribe)).await.unwrap();
+    let first = latest(&mut page, &serde_json::Value::Null, "leaderboard.update").await;
+    assert_eq!(bits(&first), serde_json::json!([]));
+    // The page closes; then a record changes with no event to say so (as a check-in page edit would).
+    drop(page);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    sqlx::query(
+        "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, bits, occurred_at)          VALUES ('c1', 'm1', 'cheer', 'u1', 'fish', '小魚', 100, '2026-11-19T10:30:00.000000Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut overlay = connect(port, "/ws/overlay?kind=leaderboard").await;
+    let own = snapshot(&mut overlay).await;
+    assert_eq!(
+        bits(&latest(&mut overlay, &own, "leaderboard.update").await),
+        serde_json::json!([]),
+        "the kept one first"
+    );
+    let fresh = latest(&mut overlay, &serde_json::Value::Null, "leaderboard.update").await;
+    assert_eq!(
+        bits(&fresh),
+        serde_json::json!([{"name": "小魚", "value": 100}])
     );
 }
 
