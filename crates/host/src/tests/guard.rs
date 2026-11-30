@@ -236,3 +236,101 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         .unwrap();
     assert_eq!(res.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
 }
+
+/// The routes outside the admin API, each with what it answers. A path that exists answers a method it does not serve
+/// with 405, where a lost route would fall through to the static files (404); none needs the token, and the token
+/// changes nothing.
+#[tokio::test]
+async fn public_routes_answer_the_same_with_or_without_the_token() {
+    use StatusCode as S;
+    let file = |path| {
+        [
+            (Method::GET, path, S::NOT_FOUND),
+            (Method::POST, path, S::METHOD_NOT_ALLOWED),
+        ]
+    };
+    let routes = [
+        vec![
+            (Method::GET, "/api/health", S::OK),
+            (Method::POST, "/api/health", S::METHOD_NOT_ALLOWED),
+            // Not upgrades, but answered by the socket handlers.
+            (Method::GET, "/ws/overlay", S::BAD_REQUEST),
+            (Method::GET, "/ws/admin", S::BAD_REQUEST),
+            (Method::GET, "/admin", S::OK),
+            (Method::GET, "/overlay/chat", S::OK),
+            (Method::GET, "/console", S::NOT_FOUND),
+            (Method::GET, "/nope", S::NOT_FOUND),
+        ],
+        file("/checkin/x.png").to_vec(),
+        file("/sounds/x").to_vec(),
+        file("/music/x").to_vec(),
+        file("/media/x").to_vec(),
+        file("/templates/checkin/x/index.html").to_vec(),
+        file("/templates/chat/x/index.html").to_vec(),
+        file("/templates/built-in/chat/x/index.html").to_vec(),
+        file("/templates/alerts/x/index.html").to_vec(),
+        file("/templates/built-in/alerts/x/index.html").to_vec(),
+    ]
+    .concat();
+    for (method, uri, expected) in routes {
+        for token in [None, Some(TOKEN)] {
+            let mut req = get_req(uri, "127.0.0.1:47810")
+                .method(method.clone())
+                .header(header::ORIGIN, "http://127.0.0.1:47810");
+            if let Some(token) = token {
+                req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+            }
+            assert_eq!(
+                status(req.body(Body::empty()).unwrap()).await,
+                expected,
+                "{method} {uri}, token: {}",
+                token.is_some()
+            );
+        }
+    }
+}
+
+/// With the token, each documented admin path answers a method it does not document with 405: the route is there,
+/// behind the token check (without the token the same request is 401), not lost to the static files (404).
+#[tokio::test]
+async fn every_admin_route_is_served_behind_the_token() {
+    let doc = openapi::openapi();
+    for (path, item) in doc.paths.paths.iter() {
+        if !path.starts_with("/api/admin/") {
+            continue;
+        }
+        let uri = path
+            .split('/')
+            .map(|s| if s.starts_with('{') { "x" } else { s })
+            .collect::<Vec<_>>()
+            .join("/");
+        let Some(method) = [
+            (Method::GET, item.get.is_some()),
+            (Method::PUT, item.put.is_some()),
+            (Method::POST, item.post.is_some()),
+            (Method::DELETE, item.delete.is_some()),
+            (Method::PATCH, item.patch.is_some()),
+        ]
+        .into_iter()
+        .find_map(|(m, documented)| (!documented).then_some(m)) else {
+            continue;
+        };
+        for (token, expected) in [
+            (None, StatusCode::UNAUTHORIZED),
+            (Some(TOKEN), StatusCode::METHOD_NOT_ALLOWED),
+        ] {
+            let mut req = get_req(&uri, "127.0.0.1:47810")
+                .method(method.clone())
+                .header(header::ORIGIN, "http://127.0.0.1:47810");
+            if let Some(token) = token {
+                req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+            }
+            assert_eq!(
+                status(req.body(Body::empty()).unwrap()).await,
+                expected,
+                "{method} {path}, token: {}",
+                token.is_some()
+            );
+        }
+    }
+}
