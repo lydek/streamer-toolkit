@@ -1,17 +1,19 @@
 //! 感謝名單: who to thank for the latest stream session (live, or the last one until the next starts), by kind. The
 //! activity, chat, redemption and song request modules each answer for their own table; nothing joins across them.
 //! Simulated events are never stored, so never here. Playing the list once on `/overlay/credits/` publishes
-//! `credits.play` with the list; it is not kept in snapshots, so a page opened later does not replay it. Admin routes;
-//! the caller adds the token check.
+//! `credits.play` with the list and a random background; it is not kept in snapshots, so a page opened later does not
+//! replay it. Admin routes; the caller adds the token check (the background files are [`file_routes`]).
 
-use std::{collections::HashSet, sync::Arc};
+pub(crate) mod backgrounds;
+
+use std::{collections::HashSet, path::PathBuf, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -37,13 +39,33 @@ pub(crate) struct CreditsState {
     /// Its emergency stop also drops a play still reading the list.
     pub(crate) presenter: Arc<Presenter>,
     pub(crate) bus: Arc<EventBus>,
+    pub(crate) data_dir: PathBuf,
+    /// The signed-in broadcaster's login, left out of the chatters: nobody thanks themselves.
+    pub(crate) broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
 pub(crate) fn routes(state: CreditsState) -> Router {
     Router::new()
         .route("/api/admin/credits", get(get_credits))
         .route("/api/admin/credits/play", post(play_credits))
+        .route(
+            "/api/admin/credits/backgrounds",
+            get(backgrounds::list_backgrounds)
+                .post(backgrounds::import_background)
+                .layer(DefaultBodyLimit::max(backgrounds::MAX_BYTES)),
+        )
+        .route(
+            "/api/admin/credits/backgrounds/{name}",
+            delete(backgrounds::delete_background),
+        )
         .with_state(state)
+}
+
+/// The read-only background files the overlay shows: `GET /media/credits/{name}`, no token.
+pub(crate) fn file_routes(data_dir: PathBuf) -> Router {
+    Router::new()
+        .route("/media/credits/{name}", get(backgrounds::background_file))
+        .with_state(data_dir)
 }
 
 /// How the overlay plays the list.
@@ -65,6 +87,9 @@ pub(crate) struct CreditsPlay {
 pub(crate) struct CreditsPlayPayload {
     pub(crate) mode: CreditsMode,
     pub(crate) credits: Credits,
+    /// A background picked at random, as `/media/credits/{name}`; `null` when there is none (a plain color then).
+    #[schema(required)]
+    pub(crate) background: Option<String>,
 }
 
 /// A `credits.play` event exactly as `/ws/overlay` sends it: the credits overlay plays the list once. Not kept in
@@ -103,15 +128,25 @@ impl CreditsState {
     /// emergency stop while the list or background is read drops the play.
     pub(crate) async fn play(&self, mode: CreditsMode) -> Result<(), PlayError> {
         let stops = self.presenter.stops();
-        let credits = credits(&self.pool).await?.ok_or(PlayError::NoStream)?;
+        let credits = credits(&self.pool, (self.broadcaster)().as_deref())
+            .await?
+            .ok_or(PlayError::NoStream)?;
+        let data_dir = self.data_dir.clone();
+        let background = tokio::task::spawn_blocking(move || backgrounds::pick(&data_dir))
+            .await
+            .unwrap_or(None);
         let event = Event {
             id: uuid::Uuid::now_v7().to_string(),
             event_type: PLAY,
             version: PLAY_VERSION,
             occurred_at: time::millis(Timestamp::now()),
             source: Source::System,
-            payload: serde_json::to_value(CreditsPlayPayload { mode, credits })
-                .expect("credits serialize"),
+            payload: serde_json::to_value(CreditsPlayPayload {
+                mode,
+                credits,
+                background,
+            })
+            .expect("credits serialize"),
         };
         if !self.presenter.unless_stopped_since(stops, || {
             self.bus.publish(event);
@@ -170,7 +205,11 @@ fn add(list: &mut Vec<CreditName>, name: String, value: Option<u64>) {
 }
 
 /// Who to thank for the latest stream session; `None` before the first stream.
-pub(crate) async fn credits(pool: &SqlitePool) -> Result<Option<Credits>, sqlx::Error> {
+/// `broadcaster`: the streamer's login, never among the chatters thanked.
+pub(crate) async fn credits(
+    pool: &SqlitePool,
+    broadcaster: Option<&str>,
+) -> Result<Option<Credits>, sqlx::Error> {
     let Some(session) = stream::latest_session(pool).await? else {
         return Ok(None);
     };
@@ -196,7 +235,8 @@ pub(crate) async fn credits(pool: &SqlitePool) -> Result<Option<Credits>, sqlx::
     for name in songs::requesters_between(pool, from, until).await? {
         add(&mut requesters, name, None);
     }
-    let chatters = chat::top_chatters(pool, Some(from), until, &BOTS, TOP_CHATTERS)
+    let exclude: Vec<&str> = BOTS.iter().copied().chain(broadcaster).collect();
+    let chatters = chat::top_chatters(pool, Some(from), until, &exclude, TOP_CHATTERS)
         .await?
         .into_iter()
         .map(|(name, n)| CreditName {
@@ -243,7 +283,7 @@ pub(crate) async fn credits(pool: &SqlitePool) -> Result<Option<Credits>, sqlx::
     )
 )]
 pub(crate) async fn get_credits(State(s): State<CreditsState>) -> Response {
-    match credits(&s.pool).await {
+    match credits(&s.pool, (s.broadcaster)().as_deref()).await {
         Ok(c) => Json(c).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "credits not read");

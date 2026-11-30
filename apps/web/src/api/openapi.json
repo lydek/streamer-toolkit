@@ -3903,6 +3903,141 @@
         }
       }
     },
+    "/api/admin/credits/backgrounds": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The stored backgrounds, oldest first.",
+        "operationId": "list_backgrounds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CreditsBackground"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Copies a PNG, JPG, GIF or WebP picture (at most 10 MB, no SVG) in as a background. The body is the file itself.",
+        "operationId": "import_background",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The original file name: its extension must match the content.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The image file",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditsBackground"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`credits.unsupported_image`: not a PNG, JPG, GIF or WebP file (by extension and content)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`credits.image_too_large`: larger than 10 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`credits.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/credits/backgrounds/{name}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Removes a background.",
+        "operationId": "delete_background",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`credits.background_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`credits.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/credits/play": {
       "post": {
         "tags": [
@@ -14479,6 +14614,23 @@
           }
         }
       },
+      "CreditsBackground": {
+        "type": "object",
+        "description": "A stored background.",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the overlay and the page read it."
+          }
+        }
+      },
       "CreditsMode": {
         "type": "string",
         "description": "How the overlay plays the list.",
@@ -14542,9 +14694,17 @@
         "type": "object",
         "required": [
           "mode",
-          "credits"
+          "credits",
+          "background"
         ],
         "properties": {
+          "background": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A background picked at random, as `/media/credits/{name}`; `null` when there is none (a plain color then)."
+          },
           "credits": {
             "$ref": "#/components/schemas/Credits"
           },

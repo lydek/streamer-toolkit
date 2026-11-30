@@ -61,7 +61,11 @@
     "credits": {
       "storage_failed": "讀不到感謝名單的資料。",
       "invalid_mode": "播放方式不正確。",
-      "no_stream": "還沒開過台，沒有要感謝的人。"
+      "no_stream": "還沒開過台，沒有要感謝的人。",
+      "unsupported_image": "只能上傳 PNG、JPG、GIF 或 WebP，而且副檔名要和檔案內容一致。",
+      "image_too_large": "圖片超過 10 MB。",
+      "save_failed": "無法儲存或刪除背景圖。",
+      "background_not_found": "找不到這張背景圖。"
     },
     "leaderboard": {
       "storage_failed": "讀不到排行榜的資料。"

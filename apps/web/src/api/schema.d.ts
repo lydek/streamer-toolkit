@@ -1225,6 +1225,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/credits/backgrounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stored backgrounds, oldest first. */
+        get: operations["list_backgrounds"];
+        put?: never;
+        /** Copies a PNG, JPG, GIF or WebP picture (at most 10 MB, no SVG) in as a background. The body is the file itself. */
+        post: operations["import_background"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/credits/backgrounds/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a background. */
+        delete: operations["delete_background"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/credits/play": {
         parameters: {
             query?: never;
@@ -4651,6 +4686,12 @@ export interface components {
              */
             total: number;
         };
+        /** @description A stored background. */
+        CreditsBackground: {
+            name: string;
+            /** @description Where the overlay and the page read it. */
+            url: string;
+        };
         /**
          * @description How the overlay plays the list.
          * @enum {string}
@@ -4675,6 +4716,8 @@ export interface components {
             version: number;
         };
         CreditsPlayPayload: {
+            /** @description A background picked at random, as `/media/credits/{name}`; `null` when there is none (a plain color then). */
+            background: string | null;
             credits: components["schemas"]["Credits"];
             mode: components["schemas"]["CreditsMode"];
         };
@@ -10231,6 +10274,116 @@ export interface operations {
                 };
             };
             /** @description `credits.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_backgrounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsBackground"][];
+                };
+            };
+        };
+    };
+    import_background: {
+        parameters: {
+            query: {
+                /** @description The original file name: its extension must match the content. */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The image file */
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsBackground"];
+                };
+            };
+            /** @description `credits.unsupported_image`: not a PNG, JPG, GIF or WebP file (by extension and content) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `credits.image_too_large`: larger than 10 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `credits.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_background: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `credits.background_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `credits.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -353,7 +353,14 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         pool: config.db.clone(),
         presenter: presenter.clone(),
         bus: bus.clone(),
+        data_dir: config.data_dir.clone(),
+        broadcaster: {
+            let twitch = twitch.clone();
+            // Never waits: a sign-in being written leaves the broadcaster in this once.
+            Arc::new(move || Some(twitch.try_read().ok()?.token()?.login))
+        },
     });
+    let credits_files = credits::file_routes(config.data_dir.clone());
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),
         checkin: checkin.clone(),
@@ -567,6 +574,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         sound::file_routes(sounds),
         bgm::file_routes(music),
         overlays::media_file_routes(screen_tools),
+        credits_files,
         card_pack_files,
         Router::new()
             .route("/templates/chat/{*path}", get(templates::serve))

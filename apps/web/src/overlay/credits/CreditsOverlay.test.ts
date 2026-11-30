@@ -36,8 +36,8 @@ const credits = {
   chatters: [],
 }
 const send = (msg: object) => socket.onmessage!({ data: JSON.stringify(msg) })
-const play = (seq: number, mode: string) =>
-  send({ id: `p${seq}`, type: 'credits.play', version: 1, seq, occurredAt: '', source: 'system', payload: { mode, credits } })
+const play = (seq: number, mode: string, background: string | null = null) =>
+  send({ id: `p${seq}`, type: 'credits.play', version: 1, seq, occurredAt: '', source: 'system', payload: { mode, credits, background } })
 
 it('rolls the list once per play, names as text, and only kinds with someone in them', async () => {
   const wrapper = mount(CreditsOverlay, { global: { plugins: [i18n] } })
@@ -68,6 +68,16 @@ it('rolls the list once per play, names as text, and only kinds with someone in 
   play(3, 'end')
   await flushPromises()
   expect(wrapper.find('[data-credits]').exists(), 'an old event is not replayed').toBe(false)
+})
+
+it('shows the background the Host picked, or a plain color without one', async () => {
+  const wrapper = mount(CreditsOverlay, { global: { plugins: [i18n] } })
+  play(1, 'end')
+  await flushPromises()
+  expect(wrapper.find('.bg').exists()).toBe(false)
+  play(2, 'rolling', '/media/credits/0190a1b2-0000-7000-8000-000000000001.png')
+  await flushPromises()
+  expect(wrapper.get('.bg').attributes('src')).toBe('/media/credits/0190a1b2-0000-7000-8000-000000000001.png')
 })
 
 it('stops playing when it reconnects after missing events, since a stop may have been one of them', async () => {

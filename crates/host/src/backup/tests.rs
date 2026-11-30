@@ -78,6 +78,10 @@ pub(super) async fn sample_folder(name: &str) -> (PathBuf, SqlitePool) {
         "checkin/0190a1b2-0000-7000-8000-000000000004.png",
         "PNG card",
     );
+    write(
+        "credits/0190a1b2-0000-7000-8000-000000000005.jpg",
+        "JPG background",
+    );
     write("logs/streamer-toolkit.2026-11-17.log", "log line");
     write("cache/thing", "cached");
     write("WebView2/Default/Cookies", "cookies");
@@ -131,6 +135,7 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
         names,
         [
             "checkin/0190a1b2-0000-7000-8000-000000000004.png",
+            "credits/0190a1b2-0000-7000-8000-000000000005.jpg",
             MANIFEST,
             "media/0190a1b2-0000-7000-8000-000000000003.gif",
             "music/0190a1b2-0000-7000-8000-000000000002.ogg",
@@ -153,7 +158,7 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
         (manifest.records.redemptions, manifest.records.checkins),
         (2, 0)
     );
-    assert_eq!(manifest.files.len(), 7);
+    assert_eq!(manifest.files.len(), 8);
     for file in &manifest.files {
         let (_, content) = entries.iter().find(|(n, _)| *n == file.path).unwrap();
         assert_eq!(file.size, content.len() as u64);
@@ -1346,10 +1351,17 @@ async fn sizes_count_the_data_and_the_media_apart() {
     let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
     let (status, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
     assert_eq!(status, StatusCode::OK);
-    let media: u64 = ["templates", "sounds", "music", "media", "checkin"]
-        .iter()
-        .flat_map(|f| walk(&dir.join(f)))
-        .sum();
+    let media: u64 = [
+        "templates",
+        "sounds",
+        "music",
+        "media",
+        "checkin",
+        "credits",
+    ]
+    .iter()
+    .flat_map(|f| walk(&dir.join(f)))
+    .sum();
     assert_eq!(sizes["media"].as_u64(), Some(media));
     assert!(sizes["data"].as_u64().unwrap() > fs::metadata(dir.join(SETTINGS)).unwrap().len());
     pool.close().await;
@@ -1372,7 +1384,14 @@ fn walk(dir: &Path) -> Vec<u64> {
 #[tokio::test]
 async fn a_media_only_backup_of_no_media_still_restores() {
     let (dir, pool) = sample_folder("no-media").await;
-    for folder in ["templates", "sounds", "music", "media", "checkin"] {
+    for folder in [
+        "templates",
+        "sounds",
+        "music",
+        "media",
+        "checkin",
+        "credits",
+    ] {
         let _ = fs::remove_dir_all(dir.join(folder));
     }
     let bytes = export_of(&pool, &dir, "1.2.3", &[Content::Media])

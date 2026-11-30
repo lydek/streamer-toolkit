@@ -1,5 +1,7 @@
 <template>
   <div v-if="show" :key="show.id" class="credits" :class="show.mode" data-credits>
+    <!-- A background the Host picked at random; without one the plain color shows. -->
+    <img v-if="show.background" class="bg" :src="show.background" alt="" />
     <div class="roll" :style="{ animationDuration: `${seconds}s` }" @animationend="show = undefined">
       <h1 v-if="show.mode === 'end'" class="title">{{ t('overlay.credits.title') }}</h1>
       <section v-for="k in kinds" :key="k">
@@ -96,6 +98,15 @@ body {
   inset: 0;
   width: auto;
   background: #111;
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
 }
 
 .roll {

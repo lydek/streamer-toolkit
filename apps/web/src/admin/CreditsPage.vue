@@ -20,8 +20,16 @@
       </div>
       <p class="note">
         {{ t('credits.backgrounds') }}
-        <Button :label="t('credits.manageBackgrounds')" text size="small" disabled />
+        <Button
+          :label="t('credits.manageBackgrounds')"
+          text
+          size="small"
+          :aria-expanded="managing"
+          aria-controls="credits-backgrounds"
+          @click="managing = !managing"
+        />
       </p>
+      <CreditsBackgrounds v-if="managing" id="credits-backgrounds" />
     </div>
   </FullPage>
 </template>
@@ -35,6 +43,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { errorToast, successToast, useLiveEvents } from './home'
+import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
@@ -45,6 +54,7 @@ const toast = useToast()
 /** `null` before the first stream. */
 const credits = shallowRef<Schemas['Credits'] | null>()
 const failed = ref('')
+const managing = ref(false)
 
 const status = computed(() => {
   const c = credits.value
