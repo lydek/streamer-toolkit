@@ -417,6 +417,8 @@
     "replayOf": "再播一次「{channel}」的 Clip",
     "maxClipSecs": "Clip 最長",
     "clipDays": "從最近幾天的 Clip 挑",
+    "autoOnRaid": "有人揪團時自動 SO",
+    "raidTag": "揪團自動",
     "days": "天",
     "player": "正在播",
     "input": "Clip 網址",

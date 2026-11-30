@@ -18193,7 +18193,8 @@
           "channelLogin",
           "channelName",
           "clip",
-          "shoutoutError"
+          "shoutoutError",
+          "raid"
         ],
         "properties": {
           "at": {
@@ -18220,6 +18221,10 @@
           "id": {
             "type": "string"
           },
+          "raid": {
+            "type": "boolean",
+            "description": "Sent by itself for a raid."
+          },
           "shoutoutError": {
             "type": [
               "string",
@@ -18245,9 +18250,14 @@
         "type": "object",
         "required": [
           "maxClipSecs",
-          "clipDays"
+          "clipDays",
+          "autoOnRaid"
         ],
         "properties": {
+          "autoOnRaid": {
+            "type": "boolean",
+            "description": "A raid from Twitch gets a shoutout and its clip by itself (simulated raids never do)."
+          },
           "clipDays": {
             "type": "integer",
             "format": "int32",

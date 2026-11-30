@@ -3,7 +3,10 @@
 
 use std::{future::Future, io, path::PathBuf, pin::Pin, sync::Arc};
 
-use toolkit_core::{settings, time};
+use toolkit_core::{
+    events::{Alert, AlertKind, Source},
+    settings, time,
+};
 
 use super::{ClipsService, LookupError};
 use crate::domain::{Clip, parse_login, pick_clip};
@@ -59,6 +62,8 @@ pub struct Shoutout {
     pub clip: Option<ShoutoutClip>,
     /// `None` when the Twitch shoutout went out, else the code of why it did not.
     pub shoutout_error: Option<String>,
+    /// Sent by itself for a raid.
+    pub raid: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -154,6 +159,10 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
     /// Sends a shoutout to the channel `input` names and queues its most viewed clip that fits the settings. A
     /// refused shoutout is kept in `shoutout_error`; the clip plays all the same.
     pub async fn send(&self, input: &str) -> Result<Sent, ShoutoutError> {
+        self.send_as(input, false).await
+    }
+
+    async fn send_as(&self, input: &str, raid: bool) -> Result<Sent, ShoutoutError> {
         let login = parse_login(input).ok_or(ShoutoutError::InvalidChannel)?;
         // The session and time when asked, not after Twitch answers: a stream starting meanwhile is not this one's.
         let session = (self.session)();
@@ -196,6 +205,7 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
             channel,
             clip,
             shoutout_error,
+            raid,
         };
         self.repo.insert(&shoutout).await?;
         (self.changed)();
@@ -203,6 +213,26 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
             shoutout,
             clip_error,
         })
+    }
+
+    /// A raid from Twitch gets a shoutout by itself while `so_on_raid` is on and the module is enabled. Simulated
+    /// raids never do: no real shoutout, no record. Runs beside the caller; a failure is only logged.
+    pub fn receive_alert(self: &Arc<Self>, alert: &Alert, source: Source) {
+        let AlertKind::Raid { .. } = alert.kind else {
+            return;
+        };
+        if source != Source::Twitch || !self.auto_on_raid() || !self.clips.enabled() {
+            return;
+        }
+        let Some(login) = alert.user_login.clone() else {
+            return;
+        };
+        let service = self.clone();
+        tokio::spawn(async move {
+            if let Err(e) = service.send_as(&login, true).await {
+                tracing::warn!(code = %e, "raid shoutout failed");
+            }
+        });
     }
 
     /// This stream session's shoutouts, newest first.
@@ -228,13 +258,24 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
         )
     }
 
-    pub fn set_settings(&self, max_secs: u32, days: u32) -> Result<(), ShoutoutError> {
+    /// Raids get a shoutout by itself.
+    pub fn auto_on_raid(&self) -> bool {
+        settings::load(&self.data_dir).clips.so_on_raid
+    }
+
+    pub fn set_settings(
+        &self,
+        max_secs: u32,
+        days: u32,
+        on_raid: bool,
+    ) -> Result<(), ShoutoutError> {
         if !MAX_SECS.contains(&max_secs) || !DAYS.contains(&days) {
             return Err(ShoutoutError::InvalidSettings);
         }
         settings::update(&self.data_dir, |s| {
             s.clips.so_max_secs = max_secs;
             s.clips.so_days = days;
+            s.clips.so_on_raid = on_raid;
         })?;
         Ok(())
     }

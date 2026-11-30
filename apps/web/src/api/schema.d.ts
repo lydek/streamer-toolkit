@@ -5978,6 +5978,8 @@ export interface components {
             channelName: string;
             clip: components["schemas"]["ShoutoutClipInfo"] | null;
             id: string;
+            /** @description Sent by itself for a raid. */
+            raid: boolean;
             /**
              * @description `null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no
              *     `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.refused` (the channel is not live, or it is your
@@ -5990,6 +5992,8 @@ export interface components {
             channel: string;
         };
         ShoutoutSettings: {
+            /** @description A raid from Twitch gets a shoutout and its clip by itself (simulated raids never do). */
+            autoOnRaid: boolean;
             /**
              * Format: int32
              * @description How many days back the clip may be from, 1–365.
