@@ -450,6 +450,72 @@ describe('HomeView tiles', () => {
   })
 })
 
+describe('HomeView credits', () => {
+  const names = (...list: string[]) => list.map((name) => ({ name, value: null }))
+  const credits = {
+    startedAt: '2026-11-30T12:00:00Z',
+    endedAt: null,
+    total: 4,
+    raids: names('揪團王'),
+    subs: names('小明', '小華'),
+    bits: [],
+    follows: names('新朋友'),
+    redemptions: [],
+    songs: [],
+    chatters: names('小明'),
+  }
+  const withCredits = (list: unknown) =>
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok({ ...responses, '/api/admin/home-tiles': ['credits'], '/api/admin/credits': list }[path])) as never)
+  const tile = () => document.querySelector<HTMLButtonElement>('[data-drawer-tile="credits"]')!
+  const button = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('.drawer-content button')].find((b) => b.textContent?.trim() === label)!
+
+  it('shows how many to thank on the tile, the counts by kind in the drawer, and plays either list', async () => {
+    withCredits(credits)
+    const post = vi.fn(() => ok(undefined))
+    vi.spyOn(client, 'POST').mockImplementation(post as never)
+    await home()
+    expect(tile().textContent?.replace(/\s+/g, '')).toContain(`${t('pages.credits.name')}4${t('home.units.credits')}${t('credits.thisStream')}`)
+
+    tile().click()
+    await flushPromises()
+    expect(drawer.current.value).toBe('credits')
+    const kinds = [...document.querySelectorAll('.drawer-content dl > div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent])
+    expect(kinds).toEqual(
+      [['raids', 1], ['subs', 2], ['bits', 0], ['follows', 1], ['redemptions', 0], ['songs', 0], ['chatters', 1]].map(([k, n]) => [t(`credits.kinds.${k}`), String(n)]),
+    )
+    expect(document.querySelector('.drawer-content a[href="/credits"]')).not.toBeNull()
+
+    button(t('credits.playEnd')).click()
+    await flushPromises()
+    expect(post).toHaveBeenLastCalledWith('/api/admin/credits/play', { body: { mode: 'end' } })
+    button(t('credits.playThanks')).click()
+    await flushPromises()
+    expect(post).toHaveBeenLastCalledWith('/api/admin/credits/play', { body: { mode: 'rolling' } })
+  })
+
+  it('says so before the first stream, with nothing to play', async () => {
+    withCredits(null)
+    await home()
+    expect(tile().textContent).toContain(t('credits.noStream'))
+    tile().click()
+    await flushPromises()
+    expect(document.querySelector('.drawer-content')?.textContent).toContain(t('credits.noStream'))
+    expect(button(t('credits.playEnd')).disabled).toBe(true)
+    expect(button(t('credits.playThanks')).disabled).toBe(true)
+  })
+
+  it('tells the last stream from this one', async () => {
+    withCredits({ ...credits, endedAt: '2026-11-30T14:00:00Z' })
+    await home()
+    expect(tile().textContent).toContain(t('credits.lastStream'))
+    tile().click()
+    await flushPromises()
+    expect(document.querySelector('.drawer-content')?.textContent).toContain(t('credits.totalLast', { n: 4 }))
+  })
+})
+
 describe('HomeView skip link', () => {
   const skip = () => document.querySelector<HTMLAnchorElement>('a.skip-link')!
 

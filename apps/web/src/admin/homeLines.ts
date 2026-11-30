@@ -67,6 +67,18 @@ export function recentLine(r: Loaded<{ items: RedemptionRecord[] }>, t: T): Line
   }
 }
 
+/** The 感謝名單 tile: how many viewers the latest stream has to thank, and whether it is this one or the last. */
+export function creditsLine(c: Loaded<{ credits: Schemas['Credits'] | null }>, t: T): Line {
+  if (c.state !== 'ready') return { state: c.state }
+  if (!c.credits) return { state: 'ready', text: t('credits.noStream') }
+  return {
+    state: 'ready',
+    num: count(c.credits.total),
+    unit: t('home.units.credits'),
+    text: t(c.credits.endedAt ? 'credits.lastStream' : 'credits.thisStream'),
+  }
+}
+
 /** What the tiles' lines are drawn from; 本場直播 and 音訊混音 come ready-made from the page. */
 export interface TileData {
   live: LiveState
@@ -75,6 +87,7 @@ export interface TileData {
   sounds: Loaded<{ items: Schemas['Sound'][] }>
   playlists: Schemas['MusicPlaylist'][]
   feed: Loaded<{ items: FeedItem[] }>
+  credits: Loaded<{ credits: Schemas['Credits'] | null }>
   stats: Line
   mixer: Line
 }
@@ -128,6 +141,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     polls: { state: 'ready', text: t('polls.tile') },
     commands: { state: 'ready', text: t('bot.tile') },
     songs: { state: 'ready', text: t('songs.tile') },
+    credits: creditsLine(d.credits, t),
     shoutouts:
       status === 'open' && d.live.clip
         ? { state: 'ready', text: t(`shoutouts.state.${d.live.clip.state}`) }

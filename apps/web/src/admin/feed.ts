@@ -65,3 +65,7 @@ export const changesFeed = (type: string) =>
     'sound.play',
     'presentation.queue',
   ].includes(type)
+
+/** Live messages after which the latest stream's credits may have changed: a new event, a song request, or the stream
+ *  starting or ending. Chat is left out (too often); the drawer reads them again when it opens. */
+export const changesCredits = (type: string) => changesFeed(type) || type === 'songs.changed' || type === 'stream.status'
