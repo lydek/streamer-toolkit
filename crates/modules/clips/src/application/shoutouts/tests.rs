@@ -236,6 +236,160 @@ async fn the_clip_settings_are_checked() {
     assert!(s.service.auto_on_raid());
 }
 
+fn chat(text: &str, badges: Vec<toolkit_core::events::ChatBadge>) -> ChatMessage {
+    ChatMessage {
+        id: "m1".into(),
+        broadcaster_id: "1".into(),
+        user_id: "2".into(),
+        user_login: "someone".into(),
+        user_name: "Someone".into(),
+        color: None,
+        text: text.into(),
+        fragments: Vec::new(),
+        badges,
+        highlighted: false,
+        bits: 0,
+        reply: None,
+        twitch_badges: Vec::new(),
+        shared_from: None,
+        sent_at: "2026-11-30T12:00:00Z".into(),
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
+    use toolkit_core::events::{ChatBadge, SharedChannel};
+    let s = setup("chat");
+    let so = |badges| chat("!so @twitch", badges);
+    s.service.receive_chat(
+        &so(vec![ChatBadge::Vip, ChatBadge::Subscriber]),
+        Source::Twitch,
+    );
+    s.service
+        .receive_chat(&so(vec![ChatBadge::Moderator]), Source::Simulation);
+    let mut shared = so(vec![ChatBadge::Moderator]);
+    shared.shared_from = Some(SharedChannel {
+        user_id: "9".into(),
+        login: "other".into(),
+        name: "Other".into(),
+    });
+    s.service.receive_chat(&shared, Source::Twitch);
+    settle().await;
+    assert_eq!(
+        s.twitch.calls.load(Ordering::SeqCst),
+        0,
+        "viewers, simulated and shared chat do nothing"
+    );
+
+    s.service.receive_chat(
+        &chat("!so nobody", vec![ChatBadge::Moderator]),
+        Source::Twitch,
+    );
+    settle().await;
+    assert!(
+        s.service.list().await.unwrap().is_empty(),
+        "an unknown channel does nothing"
+    );
+
+    s.service
+        .receive_chat(&so(vec![ChatBadge::Moderator]), Source::Twitch);
+    settle().await;
+    assert_eq!(s.service.list().await.unwrap().len(), 1);
+    let first = s.clips.playback();
+    assert_eq!(first.clip.as_ref().unwrap().id, KNOWN);
+
+    let mut broadcaster = chat("!stop", Vec::new());
+    broadcaster.user_id = "1".into();
+    s.service
+        .receive_chat(&chat("!stop", Vec::new()), Source::Twitch);
+    settle().await;
+    assert_eq!(
+        s.clips.playback().state,
+        crate::application::State::Loading,
+        "a viewer cannot stop"
+    );
+    s.service.receive_chat(&broadcaster, Source::Twitch);
+    settle().await;
+    assert_eq!(s.clips.playback().state, crate::application::State::Stopped);
+
+    s.service
+        .receive_chat(&chat("!replay", vec![ChatBadge::Moderator]), Source::Twitch);
+    settle().await;
+    let again = s.clips.playback();
+    assert_eq!(again.state, crate::application::State::Loading);
+    assert_ne!(
+        again.session_id, first.session_id,
+        "replayed in a new session"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_kept_shoutout_tells_the_page_even_without_a_clip() {
+    let s = setup("changed");
+    s.twitch.clips.lock().unwrap().clear();
+    let sent = s.service.send("twitch").await.unwrap();
+    assert_eq!(sent.shoutout.clip, None);
+    assert_eq!(s.changed.load(Ordering::SeqCst), 1);
+    assert!(s.service.send("nobody").await.is_err());
+    assert_eq!(
+        s.changed.load(Ordering::SeqCst),
+        1,
+        "nothing kept, nothing said"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_shoutout_belongs_to_the_session_it_was_asked_in() {
+    let s = setup("session");
+    *s.twitch.starts_meanwhile.lock().unwrap() = Some((s.session.clone(), "s2".into()));
+    let sent = s.service.send("twitch").await.unwrap();
+    assert_eq!(sent.shoutout.session.as_deref(), Some("s1"));
+    assert_eq!(
+        s.session.lock().unwrap().as_deref(),
+        Some("s2"),
+        "a stream started meanwhile"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_chat_command_whose_name_another_command_had_first_stays_off() {
+    use toolkit_core::{
+        commands::{Allowed, CommandEntry, CommandTable},
+        events::ChatBadge,
+    };
+    let s = setup("clash");
+    let dir = data_dir("so-clash-table");
+    settings::update(&dir, |st| {
+        st.chat_commands.insert(
+            "bot.custom.so".into(),
+            CommandEntry {
+                name: "SO".into(),
+                allowed: Allowed::Everyone,
+                module: modules::BOT.into(),
+                label: None,
+            },
+        );
+    })
+    .unwrap();
+    let table = CommandTable::load(dir, COMMANDS.to_vec());
+    let service = Arc::new(
+        Arc::into_inner(s.service)
+            .unwrap()
+            .without_clashing_commands(&table),
+    );
+    service.receive_chat(
+        &chat("!so twitch", vec![ChatBadge::Moderator]),
+        Source::Twitch,
+    );
+    settle().await;
+    assert_eq!(
+        s.twitch.calls.load(Ordering::SeqCst),
+        0,
+        "the bot's !so keeps it"
+    );
+    assert_eq!(service.off, vec!["clips.so"], "the others stay on");
+}
+
 fn alert(kind: AlertKind) -> Alert {
     Alert {
         id: "a1".into(),
@@ -286,33 +440,5 @@ async fn raids_get_a_shoutout_only_while_switched_on_and_never_simulated() {
         s.service.list().await.unwrap().len(),
         1,
         "nothing while the module is off"
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn each_kept_shoutout_tells_the_page_even_without_a_clip() {
-    let s = setup("changed");
-    s.twitch.clips.lock().unwrap().clear();
-    let sent = s.service.send("twitch").await.unwrap();
-    assert_eq!(sent.shoutout.clip, None);
-    assert_eq!(s.changed.load(Ordering::SeqCst), 1);
-    assert!(s.service.send("nobody").await.is_err());
-    assert_eq!(
-        s.changed.load(Ordering::SeqCst),
-        1,
-        "nothing kept, nothing said"
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_shoutout_belongs_to_the_session_it_was_asked_in() {
-    let s = setup("session");
-    *s.twitch.starts_meanwhile.lock().unwrap() = Some((s.session.clone(), "s2".into()));
-    let sent = s.service.send("twitch").await.unwrap();
-    assert_eq!(sent.shoutout.session.as_deref(), Some("s1"));
-    assert_eq!(
-        s.session.lock().unwrap().as_deref(),
-        Some("s2"),
-        "a stream started meanwhile"
     );
 }

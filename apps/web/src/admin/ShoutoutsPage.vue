@@ -139,6 +139,9 @@
           </span>
         </FormRow>
       </FormPanel>
+      <p class="muted commands" data-commands>
+        {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>、<code>!stop</code>
+      </p>
     </div>
   </FullPage>
 </template>
@@ -379,6 +382,10 @@ void loadHistory()
 
 .hint {
   justify-self: start;
+}
+
+.commands {
+  margin: 0;
 }
 
 .scope-hint {

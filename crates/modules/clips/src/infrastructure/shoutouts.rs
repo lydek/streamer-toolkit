@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use toolkit_core::{
     bus::{Event, EventBus},
+    commands::CommandTable,
     events::Source,
 };
 use utoipa::{OpenApi, ToSchema};
@@ -29,7 +30,7 @@ const CHANGED: &str = "clips.shoutouts";
 const CHANGED_VERSION: u32 = 1;
 
 /// The shoutout service on the shared database; `session` gives the stream session now. Each kept shoutout publishes
-/// `clips.shoutouts` on `bus`.
+/// `clips.shoutouts` on `bus`; the chat commands whose names `commands` already gives another command stay off.
 pub fn start_shoutouts<F>(
     pool: SqlitePool,
     twitch: Arc<dyn ShoutoutTwitch>,
@@ -37,6 +38,7 @@ pub fn start_shoutouts<F>(
     session: impl Fn() -> F + Send + Sync + 'static,
     data_dir: PathBuf,
     bus: Arc<EventBus>,
+    commands: &CommandTable,
 ) -> Arc<Shoutouts>
 where
     F: Future<Output = Option<String>> + Send + 'static,
@@ -51,14 +53,17 @@ where
             payload: serde_json::json!({}),
         });
     };
-    Arc::new(ShoutoutService::new(
-        SqliteShoutouts::new(pool),
-        twitch,
-        clips,
-        Box::new(move || Box::pin(session())),
-        data_dir,
-        Box::new(changed),
-    ))
+    Arc::new(
+        ShoutoutService::new(
+            SqliteShoutouts::new(pool),
+            twitch,
+            clips,
+            Box::new(move || Box::pin(session())),
+            data_dir,
+            Box::new(changed),
+        )
+        .without_clashing_commands(commands),
+    )
 }
 
 /// A `clips.shoutouts` event exactly as `/ws/admin` sends it whenever a shoutout is kept, so the SO page reads this

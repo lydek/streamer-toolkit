@@ -192,15 +192,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.data_dir.clone(),
         clip_twitch.clone(),
     ));
-    let shoutout_sessions = stream.clone();
-    let shoutouts = clips::start_shoutouts(
-        config.db.clone(),
-        clip_twitch,
-        clips.clone(),
-        move || shoutout_sessions.session_after_pending(),
-        config.data_dir.clone(),
-        bus.clone(),
-    );
     let queue_routes = queue::routes(presenter.clone(), bus.clone(), clips.clone());
     let chat_display = chat_display::routes(
         config.data_dir.clone(),
@@ -212,8 +203,18 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     // Every module's chat commands in one table; a name belongs to one of them.
     let commands = Arc::new(toolkit_core::commands::CommandTable::load(
         config.data_dir.clone(),
-        [checkin::COMMANDS, songs::COMMANDS].concat(),
+        [checkin::COMMANDS, songs::COMMANDS, clips::COMMANDS].concat(),
     ));
+    let shoutout_sessions = stream.clone();
+    let shoutouts = clips::start_shoutouts(
+        config.db.clone(),
+        clip_twitch,
+        clips.clone(),
+        move || shoutout_sessions.session_after_pending(),
+        config.data_dir.clone(),
+        bus.clone(),
+        &commands,
+    );
     let checkin = Arc::new(checkin::start(
         config.db.clone(),
         bus.clone(),

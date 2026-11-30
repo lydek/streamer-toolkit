@@ -86,6 +86,29 @@ pub(crate) fn parse_login(input: &str) -> Option<String> {
     valid.then(|| login.to_ascii_lowercase())
 }
 
+/// A moderator chat command of the SO page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum ChatCommand {
+    /// `!so <login>`: a shoutout and the channel's clip.
+    Shoutout(String),
+    /// `!replay`: the current or last clip again.
+    Replay,
+    /// `!stop`: stops the playing clip.
+    Stop,
+}
+
+/// The command `text` starts with (ignoring case); `!so` needs a valid login after it. `None` for anything else.
+pub(crate) fn chat_command(text: &str) -> Option<ChatCommand> {
+    let mut words = text.split_whitespace();
+    let first = words.next()?.strip_prefix('!')?.to_lowercase();
+    match first.as_str() {
+        "so" => parse_login(words.next()?).map(ChatCommand::Shoutout),
+        "replay" => Some(ChatCommand::Replay),
+        "stop" => Some(ChatCommand::Stop),
+        _ => None,
+    }
+}
+
 /// The most viewed clip no longer than `max_ms`; the first listed wins a tie.
 pub(crate) fn pick_clip(clips: Vec<(Clip, u64)>, max_ms: u64) -> Option<Clip> {
     clips
@@ -174,6 +197,31 @@ mod tests {
             "@@twitch",
         ] {
             assert_eq!(parse_login(input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn chat_commands_parse() {
+        assert_eq!(
+            chat_command("!so @NightOwl_TW thanks"),
+            Some(ChatCommand::Shoutout("nightowl_tw".into()))
+        );
+        assert_eq!(
+            chat_command("!SO twitch"),
+            Some(ChatCommand::Shoutout("twitch".into()))
+        );
+        assert_eq!(chat_command("!replay"), Some(ChatCommand::Replay));
+        assert_eq!(chat_command("  !Stop now"), Some(ChatCommand::Stop));
+        for text in [
+            "!so",
+            "!so bad&name",
+            "so twitch",
+            "!soon twitch",
+            "!replaying",
+            "hello !stop",
+            "",
+        ] {
+            assert_eq!(chat_command(text), None, "{text}");
         }
     }
 
