@@ -2370,6 +2370,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoutouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This stream's shoutouts (the live one, or the last one until the next starts), newest first. */
+        get: operations["list_shoutouts"];
+        put?: never;
+        /**
+         * Sends a Twitch shoutout and queues the channel's most viewed clip of the last `clipDays` days no longer than
+         *     `maxClipSecs`. A refused shoutout is in `shoutoutError`; the clip plays all the same.
+         */
+        post: operations["send_shoutout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoutouts/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shoutout_settings"];
+        put: operations["set_shoutout_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoutouts/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queues the shoutout's clip again; no shoutout is sent. */
+        post: operations["replay_shoutout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/simulate/alert": {
         parameters: {
             query?: never;
@@ -5885,6 +5939,11 @@ export interface components {
             duration_ms: number;
             steps: number;
         };
+        SentShoutout: {
+            /** @description Why no clip was queued when looking it up or queueing it failed (`clip.*` or `twitch.*`), else `null`. */
+            clipError: string | null;
+            shoutout: components["schemas"]["ShoutoutInfo"];
+        };
         /**
          * @description Twitch or OBS not used at all (設定 › 功能): `unused` lists them; `parked` are the modules that were on and were
          *     turned off because of it, so turning the service back on turns exactly those on again.
@@ -5904,6 +5963,63 @@ export interface components {
             /** @description Raw text. */
             userName: string;
         };
+        /** @description A clip a shoutout queued. `title` is Twitch text: render it as text. */
+        ShoutoutClipInfo: {
+            /** Format: int64 */
+            durationMs: number;
+            id: string;
+            title: string;
+        };
+        /** @description A shoutout of this stream. `channelName` is Twitch text: render it as text. */
+        ShoutoutInfo: {
+            /** @description RFC 3339 with milliseconds. */
+            at: string;
+            channelLogin: string;
+            channelName: string;
+            clip: components["schemas"]["ShoutoutClipInfo"] | null;
+            id: string;
+            /**
+             * @description `null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no
+             *     `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.refused` (the channel is not live, or it is your
+             *     own) or another `twitch.*` code.
+             */
+            shoutoutError: string | null;
+        };
+        ShoutoutInput: {
+            /** @description A Twitch login (`name`, `@name`) or channel URL (`twitch.tv/name`). */
+            channel: string;
+        };
+        ShoutoutSettings: {
+            /**
+             * Format: int32
+             * @description How many days back the clip may be from, 1–365.
+             */
+            clipDays: number;
+            /**
+             * Format: int32
+             * @description The longest clip a shoutout queues, 5–60 seconds.
+             */
+            maxClipSecs: number;
+        };
+        /**
+         * @description A `clips.shoutouts` event exactly as `/ws/admin` sends it whenever a shoutout is kept, so the SO page reads this
+         *     stream's list again. Admin only: overlay sockets never get it, and snapshots do not keep it.
+         */
+        ShoutoutsChangedEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["ShoutoutsChangedPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ShoutoutsChangedType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description Nothing: the page reads the list from `GET /api/admin/shoutouts`. */
+        ShoutoutsChangedPayload: Record<string, never>;
+        /** @enum {string} */
+        ShoutoutsChangedType: "clips.shoutouts";
         /** @description Shows the card: give `minutes` (1–1440) or `until` (UTC, RFC 3339, within the next 24 hours). */
         ShowBreakBody: {
             /** Format: int32 */
@@ -13334,6 +13450,206 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_shoutouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoutoutInfo"][];
+                };
+            };
+            /** @description `shoutout.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_shoutout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoutoutInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentShoutout"];
+                };
+            };
+            /** @description `shoutout.invalid_channel`, or a `twitch.*` sign-in code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `shoutout.channel_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.client_id_required` or `twitch.sign_in_required` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `shoutout.storage_failed` or `twitch.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.request_refused`, `twitch.rate_limited` or `twitch.unreachable` */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    shoutout_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoutoutSettings"];
+                };
+            };
+        };
+    };
+    set_shoutout_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShoutoutSettings"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `shoutout.invalid_settings`: out of range, or a field is missing */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    replay_shoutout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `shoutout.not_found`, or `clip.not_found` (Twitch no longer has the clip) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `shoutout.no_clip`, `clip.queue_full` or `clip.content_labels` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description a `twitch.*` code */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

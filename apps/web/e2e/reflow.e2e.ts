@@ -31,6 +31,11 @@ test('a queued clip with long names stays inside a 360px page', async ({ page })
     r.fulfill({ json: { queue: [{ entry: 'e1', ...clip }], state: 'stopped', sessionId: 's1', current: clip, elapsedMs: null, media: 'embed' } }),
   )
   await page.route('**/api/admin/clips/settings', (r) => r.fulfill({ json: { bufferSecs: 2, skipLabeled: false, videoMode: false } }))
+  const shoutout = { id: 's1', at: '2026-11-30T13:37:00.000Z', channelLogin: 'b', channelName: clip.broadcasterName }
+  await page.route('**/api/admin/shoutouts', (r) =>
+    r.fulfill({ json: [{ ...shoutout, clip: { id: 'Clip', title: clip.title, durationMs: 30_000 }, shoutoutError: 'shoutout.cooldown' }] }),
+  )
+  await page.route('**/api/admin/shoutouts/settings', (r) => r.fulfill({ json: { maxClipSecs: 60, clipDays: 90 } }))
   await page.setViewportSize({ width: 360, height: 700 })
   await page.goto('/admin/shoutouts')
   const remove = page.getByRole('button', { name: zh.shoutouts.removeOf.replace('{clip}', clip.title) })

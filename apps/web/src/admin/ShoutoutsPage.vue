@@ -2,7 +2,15 @@
   <!-- SO: the clip queue played on `/overlay/clip/`. Durations and states are the Host's estimates. -->
   <FullPage overlay="clip">
     <div class="shoutouts">
-      <form class="add" @submit.prevent="add">
+      <form class="add" data-shoutout @submit.prevent="sendShoutout">
+        <InputText v-model="channel" :placeholder="t('shoutouts.soHint')" :aria-label="t('shoutouts.soChannel')" />
+        <Button type="submit" :label="noScope ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending || !channel.trim()" />
+      </form>
+      <p v-if="noScope" class="scope-hint" data-no-scope>
+        {{ t('shoutouts.noScope') }}
+        <Button :label="t('shoutouts.grant')" text size="small" @click="grant" />
+      </p>
+      <form class="add" data-add-clip @submit.prevent="add">
         <InputText v-model="input" :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" />
         <Button type="submit" :label="t('shoutouts.add')" :disabled="busy || !input.trim()" />
       </form>
@@ -56,6 +64,39 @@
         </section>
       </template>
 
+      <section class="tbl-wrap" aria-labelledby="so-history">
+        <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
+        <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
+        <table v-if="history.length" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('shoutouts.time') }}</th>
+              <th scope="col">{{ t('shoutouts.channel') }}</th>
+              <th scope="col">{{ t('shoutouts.clip') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('shoutouts.replayClip') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in history" :key="s.id">
+              <td>{{ clock(s.at) }}</td>
+              <td>{{ s.channelName }} <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" /></td>
+              <td>{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
+              <td class="end">
+                <Button
+                  v-if="s.clip"
+                  :label="t('shoutouts.replayClip')"
+                  text
+                  size="small"
+                  :aria-label="t('shoutouts.replayOf', { channel: s.channelName })"
+                  @click="replayShoutout(s.id)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="empty-cell">{{ t('shoutouts.emptyHistory') }}</p>
+      </section>
+
       <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
         <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
           <span class="unit-field">
@@ -69,6 +110,26 @@
         <!-- Only the official embed opens Twitch's warning; in video mode the switch still counts when a video falls back to it. -->
         <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
           <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
+        </FormRow>
+        <FormRow :label="t('shoutouts.maxClipSecs')" input-id="so-max-secs" end>
+          <span class="unit-field">
+            <InputNumber
+              v-model="maxClipSecs"
+              input-id="so-max-secs"
+              :min="5"
+              :max="60"
+              :allow-empty="false"
+              :use-grouping="false"
+              @update:model-value="commitMaxClipSecs"
+            />
+            <span>{{ t('shoutouts.seconds') }}</span>
+          </span>
+        </FormRow>
+        <FormRow :label="t('shoutouts.clipDays')" input-id="so-days" end>
+          <span class="unit-field">
+            <InputNumber v-model="clipDays" input-id="so-days" :min="1" :max="365" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
+            <span>{{ t('shoutouts.days') }}</span>
+          </span>
         </FormRow>
       </FormPanel>
     </div>
@@ -84,15 +145,20 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast, useLiveEvents } from './home'
+import { errorToast, successToast, twitchOverview, useLiveEvents } from './home'
+import { requestScopes } from './scopes'
 
 type Command = 'play' | 'replay' | 'skip' | 'stop'
+
+/** Sending a Twitch shoutout needs it; without it a shoutout only queues the clip. */
+const SCOPE = 'moderator:manage:shoutouts'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -108,6 +174,8 @@ onBeforeUnmount(() => clearInterval(ticker))
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const seconds = (ms: number) => Math.round(ms / 1000)
+const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(seconds(ms) % 60).padStart(2, '0')}`
+const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
 const canPlay = computed(() => !!clips.value && !active.value && clips.value.queue.length > 0)
 const remaining = computed(() => {
@@ -165,6 +233,38 @@ async function add() {
   })
   busy.value = false
 }
+// 送出 SO: the Twitch shoutout and the channel's clip; Twitch refusing the shoutout still plays the clip.
+const router = useRouter()
+const channel = ref('')
+const sending = ref(false)
+const history = ref<Schemas['ShoutoutInfo'][]>([])
+const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPE))
+const grant = () => requestScopes([SCOPE], router).catch((e) => toast.add(errorToast(message(e))))
+
+async function loadHistory() {
+  try {
+    history.value = await api(client.GET('/api/admin/shoutouts'))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+async function sendShoutout() {
+  if (sending.value) return
+  sending.value = true
+  await change(async () => {
+    const { shoutout, clipError } = await api(client.POST('/api/admin/shoutouts', { body: { channel: channel.value.trim() } }))
+    channel.value = ''
+    if (shoutout.shoutoutError) toast.add(errorToast(t('shoutouts.notSentReason', { reason: errorMessage(shoutout.shoutoutError) })))
+    if (clipError) toast.add(errorToast(t('shoutouts.noClipReason', { reason: errorMessage(clipError) })))
+    if (!shoutout.shoutoutError) toast.add(successToast(t(shoutout.clip ? 'shoutouts.sentClip' : 'shoutouts.sent')))
+    else if (shoutout.clip) toast.add(successToast(t('shoutouts.clipQueued')))
+  })
+  await loadHistory()
+  sending.value = false
+}
+const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/shoutouts/{id}/replay', { params: { path: { id } } })))
+
 const remove = (entry: string) => change(() => api(client.DELETE('/api/admin/clips/{entry}', { params: { path: { entry } } })))
 const clear = () => change(() => api(client.DELETE('/api/admin/clips')))
 function command(name: Command) {
@@ -191,10 +291,18 @@ const queue = settingQueue()
 const { value: buffer, commit: commitBuffer } = useDrawerSetting(savedBuffer, (bufferSecs) => save({ bufferSecs }), queue)
 const { value: skipLabeled, commit: commitSkipLabeled } = useDrawerSetting(savedSkipLabeled, (v) => save({ skipLabeled: v }), queue)
 const { value: videoMode, commit: commitVideoMode } = useDrawerSetting(savedVideoMode, (v) => save({ videoMode: v }), queue)
+const savedMaxClipSecs = ref(60)
+const savedClipDays = ref(90)
+const saveShoutout = (patch: Partial<Schemas['ShoutoutSettings']>) =>
+  api(client.PUT('/api/admin/shoutouts/settings', { body: { maxClipSecs: savedMaxClipSecs.value, clipDays: savedClipDays.value, ...patch } }))
+const { value: maxClipSecs, commit: commitMaxClipSecs } = useDrawerSetting(savedMaxClipSecs, (v) => saveShoutout({ maxClipSecs: v }), queue)
+const { value: clipDays, commit: commitClipDays } = useDrawerSetting(savedClipDays, (v) => saveShoutout({ clipDays: v }), queue)
 
 async function loadSettings() {
   try {
-    const s = await api(client.GET('/api/admin/clips/settings'))
+    const [s, so] = await Promise.all([api(client.GET('/api/admin/clips/settings')), api(client.GET('/api/admin/shoutouts/settings'))])
+    savedMaxClipSecs.value = so.maxClipSecs
+    savedClipDays.value = so.clipDays
     savedBuffer.value = s.bufferSecs
     savedSkipLabeled.value = s.skipLabeled
     savedVideoMode.value = s.videoMode
@@ -207,11 +315,14 @@ async function loadSettings() {
 // The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
 useLiveEvents(2000, (msg) => {
   if (msg.type === 'clip.state' || msg.type === 'snapshot') void load()
+  // A kept shoutout (with or without a clip) and a new stream change this stream's SO.
+  if (msg.type === 'clips.shoutouts' || msg.type === 'stream.status') void loadHistory()
   // A reconnect also retries settings that never loaded.
   if (msg.type === 'snapshot' && !loaded.value) void loadSettings()
 })
 void load()
 void loadSettings()
+void loadHistory()
 </script>
 
 <style scoped>
@@ -251,6 +362,14 @@ void loadSettings()
 
 .hint {
   justify-self: start;
+}
+
+.scope-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
 }
 
 .muted {

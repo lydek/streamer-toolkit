@@ -22,6 +22,11 @@ use crate::{
     domain::Clip,
 };
 
+pub(crate) mod db;
+mod shoutouts;
+
+pub use shoutouts::{Shoutouts, ShoutoutsChangedEvent, shoutout_routes, start_shoutouts};
+
 const CLIP_STATE: &str = "clip.state";
 const CLIP_STATE_VERSION: u32 = 1;
 
@@ -31,11 +36,11 @@ pub struct ErrorBody {
     code: String,
 }
 
-fn error(status: StatusCode, code: &str) -> Response {
+pub(crate) fn error(status: StatusCode, code: &str) -> Response {
     (status, Json(ErrorBody { code: code.into() })).into_response()
 }
 
-fn clip_error(e: ClipError) -> Response {
+pub(crate) fn clip_error(e: ClipError) -> Response {
     let status = match &e {
         ClipError::InvalidInput | ClipError::InvalidBuffer => StatusCode::BAD_REQUEST,
         ClipError::NotFound => StatusCode::NOT_FOUND,
@@ -503,7 +508,9 @@ struct ClipsApi;
 
 /// This module's part of the Host's OpenAPI document.
 pub fn openapi() -> utoipa::openapi::OpenApi {
-    ClipsApi::openapi()
+    let mut doc = ClipsApi::openapi();
+    doc.merge(shoutouts::ShoutoutsApi::openapi());
+    doc
 }
 
 #[cfg(test)]

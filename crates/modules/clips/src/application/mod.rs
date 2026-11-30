@@ -21,6 +21,8 @@ use toolkit_core::{
 
 use crate::domain::{Clip, ClipId, QUEUE_MAX, parse_clip_id};
 
+pub mod shoutouts;
+
 /// Time the overlay gets to load the embed before the clip's duration starts counting.
 const LOAD_ALLOWANCE: Duration = Duration::from_secs(3);
 /// Pause on a clip that no longer exists before the next one.

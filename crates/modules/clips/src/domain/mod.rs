@@ -59,6 +59,45 @@ pub(crate) fn parse_clip_id(input: &str) -> Option<ClipId> {
     ClipId::new(id)
 }
 
+/// A Twitch login (`twitch`, `@twitch` or `twitch.tv/twitch`, with or without `https://`), lowercased: 1–25
+/// letters, digits and `_`, so it is safe in a URL query as is. `None` for anything else.
+pub(crate) fn parse_login(input: &str) -> Option<String> {
+    let input = input.trim();
+    let rest = input
+        .strip_prefix("https://")
+        .or_else(|| input.strip_prefix("http://"))
+        .unwrap_or(input);
+    let login = match rest.split_once('/') {
+        Some((host, path))
+            if matches!(
+                host.to_ascii_lowercase().as_str(),
+                "twitch.tv" | "www.twitch.tv" | "m.twitch.tv"
+            ) =>
+        {
+            path.strip_suffix('/').unwrap_or(path)
+        }
+        Some(_) => return None,
+        None => rest.strip_prefix('@').unwrap_or(rest),
+    };
+    let valid = (1..=25).contains(&login.len())
+        && login
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    valid.then(|| login.to_ascii_lowercase())
+}
+
+/// The most viewed clip no longer than `max_ms`; the first listed wins a tie.
+pub(crate) fn pick_clip(clips: Vec<(Clip, u64)>, max_ms: u64) -> Option<Clip> {
+    clips
+        .into_iter()
+        .filter(|(clip, _)| clip.duration_ms <= max_ms)
+        .fold(None::<(Clip, u64)>, |best, (clip, views)| match best {
+            Some(b) if b.1 >= views => Some(b),
+            _ => Some((clip, views)),
+        })
+        .map(|(clip, _)| clip)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -110,5 +149,52 @@ mod tests {
         ] {
             assert_eq!(parse_clip_id(&input), None, "{input}");
         }
+    }
+
+    #[test]
+    fn logins_parse_from_names_and_channel_urls() {
+        for input in [
+            "Twitch_01",
+            " @twitch_01 ",
+            "twitch.tv/twitch_01",
+            "https://www.twitch.tv/Twitch_01/",
+            "http://m.twitch.tv/twitch_01",
+        ] {
+            assert_eq!(parse_login(input).as_deref(), Some("twitch_01"), "{input}");
+        }
+        for input in [
+            "",
+            "@",
+            "has space",
+            "a&b=1",
+            &"a".repeat(26),
+            "https://example.com/twitch",
+            "https://www.twitch.tv/twitch/clip/x",
+            "twitch.tv/",
+            "@@twitch",
+        ] {
+            assert_eq!(parse_login(input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn the_most_viewed_clip_that_fits_is_picked() {
+        let clip = |id: &str, secs: u64| Clip {
+            id: id.into(),
+            title: id.into(),
+            broadcaster_name: "b".into(),
+            broadcaster_id: "1".into(),
+            duration_ms: secs * 1000,
+            labels: Vec::new(),
+        };
+        let clips = vec![
+            (clip("short", 20), 10),
+            (clip("long", 61), 999),
+            (clip("popular", 60), 50),
+            (clip("tied", 30), 50),
+        ];
+        assert_eq!(pick_clip(clips.clone(), 60_000).unwrap().id, "popular");
+        assert_eq!(pick_clip(clips, 20_000).unwrap().id, "short");
+        assert_eq!(pick_clip(Vec::new(), 60_000), None);
     }
 }
