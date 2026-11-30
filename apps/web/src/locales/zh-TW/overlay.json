@@ -68,6 +68,23 @@
     "counter": {
       "test": "測試"
     },
+    "credits": {
+      "title": "感謝收看",
+      "kinds": {
+        "raids": "揪團",
+        "subs": "訂閱",
+        "bits": "小奇點",
+        "follows": "新追隨",
+        "redemptions": "兌換",
+        "songs": "點歌",
+        "chatters": "最活躍"
+      },
+      "values": {
+        "raids": "{n} 人",
+        "bits": "{n}",
+        "chatters": "{n} 則"
+      }
+    },
     "leaderboard": {
       "bits": "小奇點",
       "gifts": "送禮訂閱",

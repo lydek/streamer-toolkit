@@ -1225,6 +1225,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/credits/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plays the latest stream's list once on `/overlay/credits/` (`credits.play`): rolling up a side panel, or the whole
+         *     screen as end credits.
+         */
+        post: operations["play_credits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/diagnostics/connections": {
         parameters: {
             query?: never;
@@ -4631,6 +4651,35 @@ export interface components {
              */
             total: number;
         };
+        /**
+         * @description How the overlay plays the list.
+         * @enum {string}
+         */
+        CreditsMode: "rolling" | "end";
+        CreditsPlay: {
+            mode: components["schemas"]["CreditsMode"];
+        };
+        /**
+         * @description A `credits.play` event exactly as `/ws/overlay` sends it: the credits overlay plays the list once. Not kept in
+         *     snapshots.
+         */
+        CreditsPlayEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["CreditsPlayPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["CreditsPlayType"];
+            /** Format: int32 */
+            version: number;
+        };
+        CreditsPlayPayload: {
+            credits: components["schemas"]["Credits"];
+            mode: components["schemas"]["CreditsMode"];
+        };
+        /** @enum {string} */
+        CreditsPlayType: "credits.play";
         DeductBody: {
             /**
              * Format: int32
@@ -5378,6 +5427,7 @@ export interface components {
             checkin: number;
             clip: number;
             counter: number;
+            credits: number;
             leaderboard: number;
             marathon: number;
             other: number;
@@ -10178,6 +10228,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Credits"] | null;
+                };
+            };
+            /** @description `credits.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    play_credits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditsPlay"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `credits.invalid_mode` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `credits.no_stream`: there has been no stream yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description `credits.storage_failed` */

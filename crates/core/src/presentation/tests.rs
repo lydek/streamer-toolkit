@@ -607,3 +607,17 @@ fn reporting_records_the_outcome_then_reports_what_played_once_connected() {
         }]
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_play_started_before_an_emergency_stop_never_goes_out_after_it() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let seen = presenter.stops();
+    let ran = AtomicBool::new(false);
+    assert!(presenter.unless_stopped_since(seen, || ran.store(true, Ordering::SeqCst)));
+    assert!(ran.swap(false, Ordering::SeqCst));
+
+    presenter.stop(|_, _| {});
+    assert!(!presenter.unless_stopped_since(seen, || ran.store(true, Ordering::SeqCst)));
+    assert!(!ran.load(Ordering::SeqCst), "stopped since: dropped");
+    assert!(presenter.unless_stopped_since(presenter.stops(), || ()));
+}

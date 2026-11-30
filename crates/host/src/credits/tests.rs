@@ -1,4 +1,5 @@
 use super::*;
+use toolkit_core::presentation::Presenter;
 
 /// An earlier stream `old` and the latest `s1` (ended at 12:00, or live), each with something to thank for.
 // One tuple per stored event reads more plainly than a struct made only for this seed.
@@ -174,4 +175,58 @@ async fn a_live_stream_counts_until_now() {
     assert_eq!(names(&c.redemptions).last(), Some(&("下播後", None)));
     assert_eq!(names(&c.songs).last(), Some(&("下播後", None)));
     assert_eq!(names(&c.chatters)[0], ("下播後", Some(9)));
+}
+
+#[tokio::test]
+async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    let pool = crate::db::memory_migrated().await;
+    let bus = Arc::new(EventBus::default());
+    let app = routes(CreditsState {
+        pool: pool.clone(),
+        presenter: Presenter::start(std::time::Duration::ZERO, |_| true),
+        bus: bus.clone(),
+    });
+    let play = |body: &str| {
+        Request::post("/api/admin/credits/play")
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_owned()))
+            .unwrap()
+    };
+    let (_, mut rx) = bus.subscribe();
+
+    let res = app
+        .clone()
+        .oneshot(play(r#"{"mode":"end"}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::CONFLICT, "no stream yet");
+    let res = app
+        .clone()
+        .oneshot(play(r#"{"mode":"credits"}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert!(rx.try_recv().is_err(), "nothing played");
+
+    seed(&pool, false).await;
+    let res = app.oneshot(play(r#"{"mode":"rolling"}"#)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let event: serde_json::Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+    assert_eq!(event["type"], "credits.play");
+    assert_eq!(event["payload"]["mode"], "rolling");
+    assert_eq!(
+        event["payload"]["credits"]["raids"][0]["name"],
+        "nightowl_tw"
+    );
+    let typed: CreditsPlayEvent = serde_json::from_value(event.clone()).unwrap();
+    assert_eq!(
+        serde_json::to_value(typed).unwrap(),
+        event,
+        "the schema type matches the bus"
+    );
+    let (snapshot, _) = bus.subscribe();
+    assert!(!snapshot.contains("credits.play"), "never replayed");
 }

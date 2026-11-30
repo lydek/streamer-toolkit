@@ -196,6 +196,7 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         "/overlay/break",
         "/overlay/warnings",
         "/overlay/leaderboard",
+        "/overlay/credits",
     ] {
         let res = app()
             .oneshot(

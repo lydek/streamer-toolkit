@@ -8,6 +8,8 @@ import CreditsPage from './CreditsPage.vue'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
+const toasts = vi.hoisted(() => [] as { summary: string }[])
+vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: (m: { summary: string }) => toasts.push(m) }) }))
 
 const CREDITS: Schemas['Credits'] = {
   startedAt: '2026-11-21T10:00:00.000Z',
@@ -69,4 +71,24 @@ it('says live streams are this one, and shows an empty state before the first st
   const none = await mountPage()
   expect(none.get('.status').text()).toBe(t('credits.noStream'))
   expect(none.findAll('.empty-cell')).toHaveLength(7)
+})
+
+it('plays either list on the overlay, and not before the first stream', async () => {
+  respond(CREDITS)
+  const post = vi.spyOn(client, 'POST').mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) } as never)
+  const w = await mountPage()
+  expect(w.find('.obs-status').exists()).toBe(true)
+  const button = (label: string) => w.findAll('button').find((b) => b.text() === label)!
+  await button(t('credits.playEnd')).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/credits/play', { body: { mode: 'end' } })
+  expect(toasts.at(-1)?.summary).toBe(t('credits.playingEnd'))
+  await button(t('credits.playThanks')).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenLastCalledWith('/api/admin/credits/play', { body: { mode: 'rolling' } })
+  w.unmount()
+
+  respond(null)
+  const none = await mountPage()
+  expect(none.findAll('button').find((b) => b.text() === t('credits.playEnd'))!.attributes('disabled')).toBeDefined()
 })

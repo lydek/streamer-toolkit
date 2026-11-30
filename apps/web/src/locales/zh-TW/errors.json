@@ -59,7 +59,9 @@
       "save_failed": "無法儲存影片或 GIF。"
     },
     "credits": {
-      "storage_failed": "讀不到感謝名單的資料。"
+      "storage_failed": "讀不到感謝名單的資料。",
+      "invalid_mode": "播放方式不正確。",
+      "no_stream": "還沒開過台，沒有要感謝的人。"
     },
     "leaderboard": {
       "storage_failed": "讀不到排行榜的資料。"

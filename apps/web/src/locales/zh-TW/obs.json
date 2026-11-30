@@ -373,7 +373,8 @@
       "break": "卡片會出現兩張",
       "warnings": "警語會出現兩份",
       "leaderboard": "排行榜會出現兩份",
-      "shoutouts": "Clip 會同時播兩份"
+      "shoutouts": "Clip 會同時播兩份",
+      "credits": "感謝名單會同時播兩份"
     }
   },
   "avatar": {

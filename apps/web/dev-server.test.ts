@@ -69,6 +69,7 @@ it('picks the CSP the Host sends for each page', () => {
   expect(devCsp('/admin/', 'localhost:5173')).toBe(admin)
   expect(devCsp('/port/', 'localhost:5173')).toBe(admin)
   expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(OVERLAY_CSP)
+  expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(OVERLAY_CSP)
   expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(CLIP_OVERLAY_CSP)
   // Clip video only from Twitch's clip CDN; no other overlay plays outside media.
   expect(CLIP_OVERLAY_CSP.split('; ').filter((d) => d.startsWith('media-src'))).toEqual([
