@@ -492,6 +492,10 @@
     "messageHint": "{'{'}頻道{'}'} 會換成對方的名稱。",
     "started": "揪團到 {name} 準備中，90 秒後出發。",
     "canceled": "已取消揪團。",
-    "announceFailed": "聊天室訊息沒有送出，揪團照常進行：{reason}"
+    "announceFailed": "聊天室訊息沒有送出，揪團照常進行：{reason}",
+    "creditsNotInObs": "片尾名單 Overlay 不在 OBS，會直接出發。",
+    "afterCredits": "片尾名單開始播放，約 {s} 秒後出發。",
+    "waiting": "片尾名單播完後揪團到 {name}",
+    "waitCanceled": "已取消，不會出發。"
   }
 }

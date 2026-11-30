@@ -21,10 +21,10 @@
           <FormRow :label="t('raids.before')" label-id="raid-before" top>
             <div class="checks" role="group" aria-labelledby="raid-before">
               <span class="check">
-                <!-- 先播片尾名單 waits for the credits overlay (RA-3). -->
-                <Checkbox input-id="raid-credits" binary disabled :model-value="false" />
+                <Checkbox v-model="withCredits" input-id="raid-credits" binary :disabled="!creditsInObs" />
                 <label for="raid-credits">{{ t('raids.beforeItems.credits') }}</label>
               </span>
+              <span v-if="!creditsInObs" class="muted">{{ t('raids.creditsNotInObs') }}</span>
               <span class="check">
                 <Checkbox v-model="announce" input-id="raid-announce" binary :disabled="!canChat" />
                 <label for="raid-announce">{{ t('raids.beforeItems.announce') }}</label>
@@ -41,9 +41,15 @@
             />
             <template #hint>{{ t('raids.messageHint') }}</template>
           </FormRow>
+          <p v-if="waiting" class="waiting">{{ t('raids.waiting', { name: waiting.channel }) }}</p>
           <template #foot>
-            <Button :label="t('raids.cancel')" severity="secondary" :disabled="!canRaid || busy" @click="cancel" />
-            <Button :label="t('raids.start')" icon="pi pi-send" :disabled="!canRaid || busy || !channel.trim()" @click="start" />
+            <Button
+              :label="t('raids.cancel')"
+              severity="secondary"
+              :disabled="waiting ? !!waiting.starting : !canRaid || busy"
+              @click="cancel"
+            />
+            <Button :label="t('raids.start')" icon="pi pi-send" :disabled="!canRaid || busy || !!waiting || !channel.trim()" @click="start" />
           </template>
         </FormPanel>
         <section class="tbl-wrap" aria-labelledby="raid-random">
@@ -95,7 +101,10 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { rollSeconds } from '../overlay/credits/roll'
 import { errorToast, successToast, twitchOverview } from './home'
+import { obsPresence, useObsSources } from './obsSources'
+import { cancelWait, waitThen, waiting } from './raidAfterCredits'
 import { requestScopes } from './scopes'
 
 const RAID_SCOPE = 'channel:manage:raids'
@@ -111,6 +120,10 @@ const toast = useToast()
 const router = useRouter()
 const channel = ref('')
 const announce = ref(true)
+const withCredits = ref(false)
+const obsSources = useObsSources()
+/** 片尾名單 only plays where the credits overlay is in OBS; otherwise the raid starts straight away. */
+const creditsInObs = computed(() => ['in', 'duplicate'].includes(obsPresence('/overlay/credits/', obsSources.value).kind))
 const busy = ref(false)
 const settings = ref<Schemas['RaidSettings']>()
 const live = ref<Schemas['LiveChannels']>()
@@ -193,19 +206,35 @@ async function pick() {
   }
 }
 
-async function start() {
-  if (!canRaid.value || busy.value || !channel.value.trim()) return
-  busy.value = true
+/** Starts the raid on Twitch; a refusal says why. */
+async function raid(target: string, announcing: boolean) {
   try {
-    const announcing = canChat.value && announce.value
-    // The Host posts the saved message, so the one on screen is saved first; a failed save starts no raid.
-    if (announcing && !(await save())) return
-    const started = await api(
-      client.POST('/api/admin/raids', { body: { channel: channel.value.trim(), announce: announcing } }),
-    )
+    const started = await api(client.POST('/api/admin/raids', { body: { channel: target, announce: announcing } }))
     toast.add(successToast(t('raids.started', { name: started.display_name })))
     if (started.announce_error)
       toast.add({ severity: 'warn', summary: t('raids.announceFailed', { reason: errorMessage(started.announce_error) }), life: 8000 })
+  } catch (e) {
+    report(e)
+  }
+}
+
+async function start() {
+  if (!canRaid.value || busy.value || waiting.value || !channel.value.trim()) return
+  busy.value = true
+  try {
+    const target = channel.value.trim()
+    const announcing = canChat.value && announce.value
+    // The Host posts the saved message, so the one on screen is saved first; a failed save starts no raid.
+    if (announcing && !(await save())) return
+    if (withCredits.value && creditsInObs.value) {
+      // 片尾名單 rolls first; the raid starts once it has rolled, unless canceled meanwhile.
+      const played = await api(client.POST('/api/admin/credits/play', { body: { mode: 'end' } }))
+      const seconds = rollSeconds(played)
+      waitThen(target, seconds * 1000, () => raid(target, announcing))
+      toast.add(successToast(t('raids.afterCredits', { s: Math.round(seconds) })))
+      return
+    }
+    await raid(target, announcing)
   } catch (e) {
     report(e)
   } finally {
@@ -214,6 +243,10 @@ async function start() {
 }
 
 async function cancel() {
+  if (waiting.value) {
+    if (cancelWait()) toast.add(successToast(t('raids.waitCanceled')))
+    return
+  }
   if (!canRaid.value || busy.value) return
   busy.value = true
   try {

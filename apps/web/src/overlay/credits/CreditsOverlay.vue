@@ -20,24 +20,17 @@ import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
+import { KINDS, rollSeconds } from './roll'
 
 type Play = components['schemas']['CreditsPlayPayload'] & { id: string }
 
 // `/overlay/credits/`: plays the list once each time the Host says so (感謝名單 or 片尾名單), then shows nothing.
 const RETRY_MS = 2000
-const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
-/** Seconds to roll: a moment to start, then this long per line, and never longer than the cap. */
-const START_S = 6
-const LINE_S = 0.8
-const MAX_S = 180
 
 const { t } = useI18n()
 const show = shallowRef<Play>()
 const kinds = computed(() => KINDS.filter((k) => show.value?.credits[k].length))
-const seconds = computed(() => {
-  const lines = kinds.value.reduce((n, k) => n + 2 + show.value!.credits[k].length, 0)
-  return Math.min(MAX_S, START_S + lines * LINE_S)
-})
+const seconds = computed(() => rollSeconds(show.value!.credits))
 let lastSeq = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
