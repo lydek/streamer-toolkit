@@ -10,6 +10,7 @@ import { testRouter } from './testRouter'
 const t = i18n.global.t
 
 vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'token') }))
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -26,27 +27,40 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('takes the boards from a reconnect snapshot', async () => {
-  const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+it('says it shows the boards on a socket of its own and takes them from a reconnect snapshot', async () => {
+  type Fake = { sent: string[]; onopen?: () => void; onmessage?: (e: { data: string }) => void }
+  const sockets: Fake[] = []
   vi.stubGlobal(
     'WebSocket',
     class {
+      readonly OPEN = 1
+      readyState = 1
+      sent: string[] = []
+      onopen?: () => void
       onmessage?: (e: { data: string }) => void
       constructor() {
         sockets.push(this)
+      }
+      send(text: string) {
+        this.sent.push(text)
       }
       close() {}
     },
   )
   const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
   await flushPromises()
+  sockets.forEach((s) => s.onopen?.())
+  await flushPromises()
+  const subscribe = JSON.stringify({ action: 'subscribe', topic: 'leaderboard' })
+  const own = sockets.find((s) => s.sent.includes(subscribe))!
+  expect(own.sent).toEqual(['token', subscribe])
   await wrapper.findAll('[aria-labelledby="lb-period"] button').find((b) => b.text() === t('leaderboard.periods.all'))!.trigger('click')
   const boards = { boards: [{ board: 'checkins', period: 'all', entries: [{ name: '莓莓', value: 50 }] }] }
   const update = { id: 'u', type: 'leaderboard.update', version: 1, seq: 7, occurredAt: '', source: 'system', payload: boards }
   const kinds = ['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player']
   const more = ['counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.text_size']
   const payload = { ...Object.fromEntries([...kinds, ...more].map((k) => [k, []])), 'clip.state': [], 'leaderboard.update': [update] }
-  sockets[0]!.onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload }) })
+  own.onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload }) })
   await flushPromises()
   expect(wrapper.text()).toContain('莓莓')
   expect(wrapper.text()).not.toContain('小魚')

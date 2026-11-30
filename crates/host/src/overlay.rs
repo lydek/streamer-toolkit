@@ -7,7 +7,7 @@
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -165,6 +165,11 @@ pub(crate) struct OverlayConnections {
     polls: AtomicUsize,
     clip: AtomicUsize,
     other: AtomicUsize,
+    /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
+    leaderboard_pages: AtomicUsize,
+    /// Counts every socket that came to show the leaderboard, so a watcher that comes and goes between two looks is
+    /// still seen.
+    leaderboard_arrivals: AtomicU64,
     /// Ticks whenever a socket opens or closes.
     changes: watch::Sender<()>,
 }
@@ -185,6 +190,8 @@ impl Default for OverlayConnections {
             polls: AtomicUsize::default(),
             clip: AtomicUsize::default(),
             other: AtomicUsize::default(),
+            leaderboard_pages: AtomicUsize::default(),
+            leaderboard_arrivals: AtomicU64::default(),
             changes: watch::channel(()).0,
         }
     }
@@ -215,18 +222,44 @@ impl OverlayConnections {
         self.counter(Some(kind)).load(Ordering::Relaxed)
     }
 
+    /// Whether anything shows the leaderboard: its overlay, a page without a known kind (it gets the boards too) or
+    /// the admin leaderboard page.
+    pub(crate) fn leaderboard_watched(&self) -> bool {
+        [&self.leaderboard, &self.other, &self.leaderboard_pages]
+            .iter()
+            .any(|c| c.load(Ordering::Relaxed) > 0)
+    }
+
+    /// How many sockets came to show the leaderboard so far; it only grows.
+    pub(crate) fn leaderboard_arrivals(&self) -> u64 {
+        self.leaderboard_arrivals.load(Ordering::Relaxed)
+    }
+
     /// Follows sockets opening and closing (the presentation queue shows which overlays are open).
     pub(crate) fn changes(&self) -> watch::Receiver<()> {
         self.changes.subscribe()
     }
 
+    fn slot(&self, slot: Slot) -> &AtomicUsize {
+        match slot {
+            Slot::Overlay(kind) => self.counter(kind),
+            Slot::LeaderboardPage => &self.leaderboard_pages,
+        }
+    }
+
     /// Counts a socket until the returned guard drops.
-    fn open(self: &Arc<Self>, kind: Option<OverlayKind>) -> Open {
-        self.counter(kind).fetch_add(1, Ordering::Relaxed);
+    fn open(self: &Arc<Self>, slot: Slot) -> Open {
+        self.slot(slot).fetch_add(1, Ordering::Relaxed);
+        if matches!(
+            slot,
+            Slot::LeaderboardPage | Slot::Overlay(None | Some(OverlayKind::Leaderboard))
+        ) {
+            self.leaderboard_arrivals.fetch_add(1, Ordering::Relaxed);
+        }
         self.changes.send_replace(());
         Open {
             connections: self.clone(),
-            kind,
+            slot,
         }
     }
 
@@ -250,15 +283,22 @@ impl OverlayConnections {
     }
 }
 
+/// What an open socket counts as.
+#[derive(Clone, Copy)]
+enum Slot {
+    Overlay(Option<OverlayKind>),
+    LeaderboardPage,
+}
+
 struct Open {
     connections: Arc<OverlayConnections>,
-    kind: Option<OverlayKind>,
+    slot: Slot,
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
         self.connections
-            .counter(self.kind)
+            .slot(self.slot)
             .fetch_sub(1, Ordering::Relaxed);
         self.connections.changes.send_replace(());
     }
@@ -282,7 +322,7 @@ pub(crate) async fn ws(
 ) -> Response {
     let kind = OverlayKind::parse(query.kind.as_deref());
     ws.on_upgrade(move |socket| async move {
-        let _open = s.connections.open(kind);
+        let _open = s.connections.open(Slot::Overlay(kind));
         serve(socket, s.bus, |event_type| sends(kind, event_type), None).await;
     })
 }
@@ -393,13 +433,15 @@ pub(crate) struct AdminSocketState {
     pub(crate) bus: Arc<EventBus>,
     pub(crate) admin: Arc<AdminState>,
     pub(crate) meters: Meters,
+    pub(crate) connections: Arc<OverlayConnections>,
 }
 
 /// At most this often an admin socket that asked for the meters gets them.
 const METERS_EVERY: Duration = Duration::from_millis(100);
 
-/// What an admin socket may send after the token: asking for the volume meters while the mixer shows. It gets them
-/// until the socket closes; the mixer closes its own socket when it no longer shows.
+/// What an admin socket may send after the token: asking for the volume meters while the mixer shows, or saying the
+/// leaderboard page shows (the Host works the boards out only while something shows them). It holds until the socket
+/// closes; the page closes its own socket when it no longer shows.
 #[derive(Deserialize)]
 #[serde(tag = "action", content = "topic", rename_all = "snake_case")]
 enum AdminRequest {
@@ -410,6 +452,8 @@ enum AdminRequest {
 enum Topic {
     #[serde(rename = "obs.meters")]
     ObsMeters,
+    #[serde(rename = "leaderboard")]
+    Leaderboard,
 }
 
 /// An `obs.meters` message exactly as `/ws/admin` sends it to a socket that subscribed (at most 10 a second, only
@@ -467,17 +511,17 @@ pub(crate) async fn admin_ws(ws: WebSocketUpgrade, State(s): State<AdminSocketSt
             return;
         }
         let _watching = s.admin.pins.watch();
-        serve(socket, s.bus, |_| true, Some(s.meters)).await;
+        serve(socket, s.bus.clone(), |_| true, Some(&s)).await;
     })
 }
 
-/// The snapshot, then live events, both limited to the types `wanted` accepts. With `meters` (admin sockets only),
-/// the socket may also subscribe to `obs.meters`; overlay sockets ignore everything they are sent.
+/// The snapshot, then live events, both limited to the types `wanted` accepts. With `admin` (admin sockets only),
+/// the socket may also subscribe to `obs.meters` and `leaderboard`; overlay sockets ignore everything they are sent.
 async fn serve(
     mut socket: WebSocket,
     bus: Arc<EventBus>,
     wanted: impl Fn(&str) -> bool,
-    meters: Option<Meters>,
+    admin: Option<&AdminSocketState>,
 ) {
     let (snapshot, mut events) = bus.subscribe_for(&wanted);
     if socket.send(Message::Text(snapshot.into())).await.is_err() {
@@ -485,14 +529,15 @@ async fn serve(
     }
     // The subscription lives with this socket: it ends with it, however it ends.
     let mut subscribed = false;
+    let mut _showing_leaderboard: Option<Open> = None;
     let mut last_sent: Option<Vec<toolkit_core::streaming::InputMeter>> = None;
     let mut tick = tokio::time::interval(METERS_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
             _ = tick.tick(), if subscribed => {
-                let Some(read) = &meters else { continue };
-                let now = read();
+                let Some(admin) = admin else { continue };
+                let now = (admin.meters)();
                 if last_sent.as_ref() != Some(&now) {
                     if socket.send(Message::Text(meters_message(now.clone()).into())).await.is_err() {
                         return;
@@ -510,16 +555,18 @@ async fn serve(
                 // Lagged: close so the overlay reconnects and resyncs from a fresh snapshot.
                 Err(_) => return,
             },
-            // Overlay sockets are read-only: what they send is ignored. Admin sockets may ask for the meters.
+            // Overlay sockets are read-only: what they send is ignored. Admin sockets may ask for the meters or say
+            // the leaderboard page shows.
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return,
-                Some(Ok(Message::Text(text))) if meters.is_some() => {
-                    if let Ok(AdminRequest::Subscribe(Topic::ObsMeters)) =
-                        serde_json::from_str::<AdminRequest>(text.as_str())
-                    {
-                        subscribed = true;
+                Some(Ok(Message::Text(text))) => match (admin, serde_json::from_str::<AdminRequest>(text.as_str())) {
+                    (Some(_), Ok(AdminRequest::Subscribe(Topic::ObsMeters))) => subscribed = true,
+                    (Some(admin), Ok(AdminRequest::Subscribe(Topic::Leaderboard))) => {
+                        _showing_leaderboard
+                            .get_or_insert_with(|| admin.connections.open(Slot::LeaderboardPage));
                     }
-                }
+                    _ => {}
+                },
                 Some(Ok(_)) => {}
             },
         }
@@ -688,15 +735,43 @@ mod tests {
     }
 
     #[test]
+    fn the_leaderboard_is_watched_by_its_overlay_a_page_without_a_kind_or_the_admin_page() {
+        let connections = Arc::new(OverlayConnections::default());
+        let _chat = connections.open(Slot::Overlay(Some(OverlayKind::Chat)));
+        assert!(
+            !connections.leaderboard_watched(),
+            "other overlays do not count"
+        );
+        assert_eq!(connections.leaderboard_arrivals(), 0);
+        for (n, slot) in [
+            Slot::Overlay(Some(OverlayKind::Leaderboard)),
+            Slot::Overlay(None),
+            Slot::LeaderboardPage,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let open = connections.open(slot);
+            assert!(connections.leaderboard_watched());
+            assert_eq!(connections.leaderboard_arrivals(), n as u64 + 1);
+            drop(open);
+            assert!(!connections.leaderboard_watched());
+        }
+        // The admin page is not an overlay: the overlay counts leave it out.
+        let _page = connections.open(Slot::LeaderboardPage);
+        assert_eq!(connections.counts().other, 0);
+    }
+
+    #[test]
     fn sockets_count_per_kind_until_they_close() {
         let connections = Arc::new(OverlayConnections::default());
-        let chat = connections.open(OverlayKind::parse(Some("chat")));
-        let chat2 = connections.open(OverlayKind::parse(Some("chat")));
-        let sound = connections.open(OverlayKind::parse(Some("sound")));
-        let bgm = connections.open(OverlayKind::parse(Some("bgm")));
+        let chat = connections.open(Slot::Overlay(OverlayKind::parse(Some("chat"))));
+        let chat2 = connections.open(Slot::Overlay(OverlayKind::parse(Some("chat"))));
+        let sound = connections.open(Slot::Overlay(OverlayKind::parse(Some("sound"))));
+        let bgm = connections.open(Slot::Overlay(OverlayKind::parse(Some("bgm"))));
         // Old pages and the admin window send no kind; a kind this Host does not know counts the same.
-        let old = connections.open(OverlayKind::parse(None));
-        let unknown = connections.open(OverlayKind::parse(Some("nope")));
+        let old = connections.open(Slot::Overlay(OverlayKind::parse(None)));
+        let unknown = connections.open(Slot::Overlay(OverlayKind::parse(Some("nope"))));
         assert_eq!(
             connections.counts(),
             OverlayCounts {
@@ -809,7 +884,7 @@ mod tests {
         bus.retain("chat.pinned", 1);
         bus.retain("twitch.status", 1);
         let connections = Arc::new(OverlayConnections::default());
-        let _chat = connections.open(Some(OverlayKind::Chat));
+        let _chat = connections.open(Slot::Overlay(Some(OverlayKind::Chat)));
         bus.retain(CONNECTIONS_EVENT, 1);
         bus.retain("checkin.outbox", 1);
         bus.publish(toolkit_core::bus::Event {
