@@ -314,6 +314,11 @@
     "none": "這場還沒有。",
     "backgrounds": "背景圖：放幾張圖片，每次隨機挑一張。",
     "manageBackgrounds": "管理背景圖",
+    "addBackgrounds": "加入圖片",
+    "backgroundHint": "PNG、JPG、GIF、WebP，最多 10 MB",
+    "noBackgrounds": "還沒有背景圖，播放時用純色背景。",
+    "removeBackground": "刪除這張背景圖",
+    "importFailed": "{file}：{reason}",
     "total": "本場 {n} 位要感謝",
     "totalLast": "上一場 {n} 位要感謝",
     "noStream": "還沒開過台"

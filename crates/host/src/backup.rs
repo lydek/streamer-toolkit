@@ -33,7 +33,14 @@ const FORMAT_VERSION: u32 = 2;
 const MANIFEST: &str = "manifest.json";
 const SETTINGS: &str = "settings.json";
 /// Data folder subfolders taken whole (the media). Never `logs/`, `cache/`, `WebView2/`, `backups/` or `instance-id`.
-const FOLDERS: [&str; 5] = ["templates", "sounds", "music", "media", "checkin"];
+const FOLDERS: [&str; 6] = [
+    "templates",
+    "sounds",
+    "music",
+    "media",
+    "checkin",
+    "credits",
+];
 /// What a restore accepts (unpacked size and files); an export beyond these is refused, so every backup restores.
 const MAX_EXPANDED_BYTES: u64 = 20 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 100_000;

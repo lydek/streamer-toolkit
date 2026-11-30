@@ -1,4 +1,5 @@
 use super::*;
+use axum::http::header;
 use toolkit_core::presentation::Presenter;
 
 /// An earlier stream `old` and the latest `s1` (ended at 12:00, or live), each with something to thank for.
@@ -132,9 +133,9 @@ fn names(list: &[CreditName]) -> Vec<(&str, Option<u64>)> {
 #[tokio::test]
 async fn the_latest_stream_lists_each_kind_from_its_own_module() {
     let pool = crate::db::memory_migrated().await;
-    assert_eq!(credits(&pool).await.unwrap(), None, "no stream yet");
+    assert_eq!(credits(&pool, None).await.unwrap(), None, "no stream yet");
     seed(&pool, false).await;
-    let c = credits(&pool).await.unwrap().unwrap();
+    let c = credits(&pool, None).await.unwrap().unwrap();
     assert_eq!(
         (c.started_at.as_str(), c.ended_at.as_deref()),
         ("2026-11-21T10:00:00.000Z", Some("2026-11-21T12:00:00.000Z"))
@@ -167,10 +168,22 @@ async fn the_latest_stream_lists_each_kind_from_its_own_module() {
 }
 
 #[tokio::test]
+async fn the_broadcaster_is_not_thanked_for_chatting() {
+    let pool = crate::db::memory_migrated().await;
+    seed(&pool, false).await;
+    let c = credits(&pool, Some("fish")).await.unwrap().unwrap();
+    assert_eq!(
+        names(&c.chatters),
+        [("阿凱", Some(3)), ("莓莓", Some(2)), ("橘子", Some(1))],
+        "the most active, after the streamer's own login is left out"
+    );
+}
+
+#[tokio::test]
 async fn a_live_stream_counts_until_now() {
     let pool = crate::db::memory_migrated().await;
     seed(&pool, true).await;
-    let c = credits(&pool).await.unwrap().unwrap();
+    let c = credits(&pool, None).await.unwrap().unwrap();
     assert_eq!(c.ended_at, None);
     assert_eq!(names(&c.redemptions).last(), Some(&("下播後", None)));
     assert_eq!(names(&c.songs).last(), Some(&("下播後", None)));
@@ -188,6 +201,8 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
         pool: pool.clone(),
         presenter: Presenter::start(std::time::Duration::ZERO, |_| true),
         bus: bus.clone(),
+        data_dir: std::env::temp_dir().join(format!("st-credits-play-{}", std::process::id())),
+        broadcaster: Arc::new(|| None),
     });
     let play = |body: &str| {
         Request::post("/api/admin/credits/play")
@@ -221,6 +236,11 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
         event["payload"]["credits"]["raids"][0]["name"],
         "nightowl_tw"
     );
+    assert_eq!(
+        event["payload"]["background"],
+        serde_json::Value::Null,
+        "no backgrounds: a plain color"
+    );
     let typed: CreditsPlayEvent = serde_json::from_value(event.clone()).unwrap();
     assert_eq!(
         serde_json::to_value(typed).unwrap(),
@@ -229,4 +249,131 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
     );
     let (snapshot, _) = bus.subscribe();
     assert!(!snapshot.contains("credits.play"), "never replayed");
+}
+
+#[tokio::test]
+async fn backgrounds_are_pictures_under_the_limit_and_each_play_picks_one() {
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    let dir = std::env::temp_dir().join(format!("st-credits-bg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let pool = crate::db::memory_migrated().await;
+    seed(&pool, false).await;
+    let bus = Arc::new(EventBus::default());
+    let state = CreditsState {
+        pool,
+        presenter: Presenter::start(std::time::Duration::ZERO, |_| true),
+        bus: bus.clone(),
+        data_dir: dir.clone(),
+        broadcaster: Arc::new(|| None),
+    };
+    let app = routes(state.clone()).merge(file_routes(dir.clone()));
+    let send = |method: &str, uri: &str, body: Vec<u8>| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/octet-stream")
+            .body(Body::from(body))
+            .unwrap()
+    };
+    let json = |res: Response| async move {
+        let bytes = axum::body::to_bytes(res.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+    };
+    let png = b"\x89PNG\r\n\x1a\n...".to_vec();
+
+    for (uri, body, status, code) in [
+        (
+            "/api/admin/credits/backgrounds?name=a.svg",
+            b"<svg>".to_vec(),
+            StatusCode::BAD_REQUEST,
+            "credits.unsupported_image",
+        ),
+        (
+            "/api/admin/credits/backgrounds?name=a.jpg",
+            png.clone(),
+            StatusCode::BAD_REQUEST,
+            "credits.unsupported_image",
+        ),
+        (
+            "/api/admin/credits/backgrounds",
+            png.clone(),
+            StatusCode::BAD_REQUEST,
+            "credits.unsupported_image",
+        ),
+        (
+            "/api/admin/credits/backgrounds?name=a.png",
+            [png.clone(), vec![0; backgrounds::MAX_BYTES]].concat(),
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "credits.image_too_large",
+        ),
+    ] {
+        let res = app.clone().oneshot(send("POST", uri, body)).await.unwrap();
+        assert_eq!(res.status(), status, "{uri}");
+        assert_eq!(json(res).await["code"], code, "{uri}");
+    }
+    assert!(!dir.join("credits").exists(), "nothing stored");
+
+    let res = app
+        .clone()
+        .oneshot(send(
+            "POST",
+            "/api/admin/credits/backgrounds?name=Photo.PNG",
+            png.clone(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let stored = json(res).await;
+    let name = stored["name"].as_str().unwrap().to_owned();
+    assert!(name.ends_with(".png"));
+    assert_eq!(stored["url"], format!("/media/credits/{name}"));
+    let res = app
+        .clone()
+        .oneshot(send("GET", "/api/admin/credits/backgrounds", vec![]))
+        .await
+        .unwrap();
+    assert_eq!(json(res).await, serde_json::json!([stored]));
+
+    // The overlay reads it as an image, never sniffed; nothing else in the folder is served.
+    let res = app
+        .clone()
+        .oneshot(send("GET", &format!("/media/credits/{name}"), vec![]))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(res.headers()[header::CONTENT_TYPE], "image/png");
+    assert_eq!(res.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+    std::fs::write(dir.join("credits").join("notes.txt"), "x").unwrap();
+    for uri in [
+        "/media/credits/notes.txt",
+        "/media/credits/..%2Fsettings.json",
+    ] {
+        let res = app.clone().oneshot(send("GET", uri, vec![])).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri}");
+    }
+
+    let (_, mut rx) = bus.subscribe();
+    state.play(CreditsMode::End).await.unwrap();
+    let event: serde_json::Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
+    assert_eq!(event["payload"]["background"], stored["url"]);
+
+    let delete = |name: &str| {
+        send(
+            "DELETE",
+            &format!("/api/admin/credits/backgrounds/{name}"),
+            vec![],
+        )
+    };
+    let res = app.clone().oneshot(delete("notes.txt")).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let res = app.clone().oneshot(delete(&name)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = app.clone().oneshot(delete(&name)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert_eq!(backgrounds::list(&dir), []);
+    let _ = std::fs::remove_dir_all(dir);
 }
