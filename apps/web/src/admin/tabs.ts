@@ -79,7 +79,7 @@ export const GROUPS: TabGroup[] = [
       pages: [
         { path: '/chat-log', label: 'pages.chatLog.name', icon: 'pi pi-list' },
         { path: '/chat', label: 'pages.chatTemplates.name', icon: 'pi pi-palette' },
-        soon('/chat-window', 'chatWindow', 'pi pi-window-maximize'),
+        { path: '/chat-window', label: 'pages.chatWindow.name', icon: 'pi pi-window-maximize' },
         soon('/chat-filter', 'chatFilter', 'pi pi-filter', true),
       ],
     },

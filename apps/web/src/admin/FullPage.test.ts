@@ -88,7 +88,7 @@ describe('FullPage page tabs', () => {
     expect(off.element.tagName).toBe('SPAN')
     expect(off.attributes('aria-disabled')).toBe('true')
     expect(off.attributes('tabindex')).toBeUndefined()
-    expect(off.text()).toContain(t('pages.chatWindow.name'))
+    expect(off.text()).toContain(t('pages.chatFilter.name'))
   })
 
   it('links a page not built yet in dev mode', async () => {
@@ -96,7 +96,7 @@ describe('FullPage page tabs', () => {
     try {
       const nav = (await at('/chat-log')).get('nav.page-tabs')
       expect(nav.find('.off').exists()).toBe(false)
-      expect(nav.findAll('a').map((a) => a.text())).toContain(t('pages.chatWindow.name'))
+      expect(nav.findAll('a').map((a) => a.text())).toContain(t('pages.chatFilter.name'))
     } finally {
       vi.unstubAllEnvs()
     }

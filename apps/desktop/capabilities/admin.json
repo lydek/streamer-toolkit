@@ -10,6 +10,7 @@
     "allow-open-twitch-chat",
     "allow-open-logs-folder",
     "allow-close-hint",
+    "allow-open-chat-window",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

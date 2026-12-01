@@ -4,8 +4,8 @@
 use utoipa::OpenApi;
 
 use crate::{
-    admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, credits,
-    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
+    admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
+    credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, shoutout_suggestions, source_settings,
     stream_summary, tab_bar, templates, text_size, update,
 };
@@ -74,6 +74,8 @@ use crate::{
         home_tiles::set_home_tiles,
         chat_dock::chat_dock,
         chat_dock::set_chat_dock,
+        chat_window::chat_window,
+        chat_window::set_chat_window,
         after_numbers::after_numbers,
         after_numbers::set_after_numbers,
         mixer::mic,
@@ -184,6 +186,7 @@ use crate::{
         image_sizes::Fit,
         templates::TemplateChangedEvent,
         templates::ChatTextSizeEvent,
+        chat_window::ChatWindowChangedEvent,
         checkin::CheckinChangedEvent,
         checkin::CheckinStampedEvent
     )),

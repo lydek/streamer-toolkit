@@ -8,10 +8,11 @@ use toolkit_core::time::Timestamp;
 
 use crate::{
     ChatService, Guard, HostConfig, HostError, admin, admin_csp, after_numbers, backup, bot_ports,
-    card_packs, chat_display, chat_dock, chat_log, console, contests, credits, diagnostics,
-    event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay, overlay_test,
-    performance, queue, rehearsal, services, settings, shoutout_suggestions, song_events,
-    source_settings, stream_events, stream_summary, tab_bar, templates, text_size, update,
+    card_packs, chat_display, chat_dock, chat_log, chat_window, console, contests, credits,
+    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
+    overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
+    song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
+    update,
 };
 
 /// What the router is built from.
@@ -401,6 +402,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     ));
     let home_tiles = home_tiles::routes(config.data_dir.clone());
     let chat_dock = chat_dock::routes(config.data_dir.clone());
+    let chat_window = chat_window::routes(config.data_dir.clone(), bus.clone());
     let after_numbers = after_numbers::routes(config.data_dir.clone());
     let mixer = mixer::routes(config.data_dir.clone());
     let services_dir = config.data_dir.clone();
@@ -526,6 +528,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlay_test_routes,
         home_tiles,
         chat_dock,
+        chat_window,
         after_numbers,
         mixer,
         services,

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "chat-window-dev",
+  "description": "Always-on-top chat window in dev (local origin through devUrl): a read-only page that may only drag and close itself. Release builds create a remote capability for the bound port at runtime instead.",
+  "windows": ["chat-window"],
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-close"]
+}

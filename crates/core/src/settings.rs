@@ -60,6 +60,8 @@ pub struct Settings {
     /// The admin UI's docked chat panel. `None`: never changed, the admin UI shows its defaults (closed).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_dock: Option<ChatDock>,
+    /// 桌面置頂聊天室: the always-on-top chat window's look and where it was left.
+    pub chat_window: ChatWindow,
     /// How the admin UI shows chat. `None`: never changed, the admin UI's defaults.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_display: Option<ChatDisplay>,
@@ -124,6 +126,39 @@ pub struct ChatDock {
     /// Missing in settings saved before the choice existed: the right side.
     #[serde(default)]
     pub side: DockSide,
+}
+
+/// The always-on-top chat window (桌面置頂聊天室). The admin UI changes the look (the Host checks the ranges); the
+/// desktop app keeps where the window was left. Each side writes only its own fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChatWindow {
+    /// Background opacity in percent, 20-100; the text stays solid.
+    pub opacity: u16,
+    /// Page zoom in percent, 50-200 in steps of 10.
+    pub zoom: u16,
+    /// `None` until the window was moved or resized: the system places it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<WindowBounds>,
+}
+
+impl Default for ChatWindow {
+    fn default() -> Self {
+        Self {
+            opacity: 70,
+            zoom: 100,
+            bounds: None,
+        }
+    }
+}
+
+/// A window's outer position and inner size in physical pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowBounds {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -563,6 +598,7 @@ impl Default for Settings {
             home_tiles_after: None,
             home_tiles_version: 0,
             chat_dock: None,
+            chat_window: ChatWindow::default(),
             chat_display: None,
             after_numbers: None,
             mixer_mic: None,

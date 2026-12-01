@@ -102,6 +102,9 @@
       "mic": "麥克風靜音中",
       "twitch": "Twitch 連線中斷"
     },
+    "chatWindow": {
+      "close": "關閉"
+    },
     "status": {
       "connecting": "連線中……",
       "closed": "已斷線，正在重新連線……"

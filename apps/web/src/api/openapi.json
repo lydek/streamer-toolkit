@@ -1123,6 +1123,64 @@
         }
       }
     },
+    "/api/admin/chat-window": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The window's look.",
+        "operationId": "chat_window",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatWindowLook"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the window's look and applies it to an open window; where the window is stays as it was.",
+        "operationId": "set_chat_window",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatWindowLook"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat/badges": {
       "get": {
         "tags": [
@@ -13208,6 +13266,74 @@
           "chat.text_size"
         ]
       },
+      "ChatWindowChangedEvent": {
+        "type": "object",
+        "description": "A `chat_window.changed` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so the\nwindow has its look as soon as it connects.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ChatWindowLook"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChatWindowChangedType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatWindowChangedType": {
+        "type": "string",
+        "enum": [
+          "chat_window.changed"
+        ]
+      },
+      "ChatWindowLook": {
+        "type": "object",
+        "description": "The window's look as the admin UI edits it.",
+        "required": [
+          "opacity",
+          "zoom"
+        ],
+        "properties": {
+          "opacity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Background opacity in percent, 20-100; the text stays solid.",
+            "minimum": 0
+          },
+          "zoom": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Page zoom in percent, 50-200 in steps of 10.",
+            "minimum": 0
+          }
+        }
+      },
       "CheckBody": {
         "type": "object",
         "required": [
@@ -19411,6 +19537,13 @@
               "$ref": "#/components/schemas/ChatTextSizeEvent"
             },
             "description": "At most one: the chat overlay's text size."
+          },
+          "chat_window.changed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatWindowChangedEvent"
+            },
+            "description": "At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots."
           },
           "checkin.outbox": {
             "type": "array",

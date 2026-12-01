@@ -19,7 +19,6 @@ export const DRAWN: Record<string, () => Promise<unknown>> = {
   '/captions': () => import('./CaptionsPage.vue'),
   '/goals': () => import('./GoalsPage.vue'),
   '/music-requests': () => import('./MusicRequestsPage.vue'),
-  '/chat-window': () => import('./ChatWindowPage.vue'),
   '/song-rules': () => import('./SongRulesPage.vue'),
 }
 
@@ -34,6 +33,7 @@ export const router = createRouter({
     { path: '/settings/:section(general|connections|console|features|profiles|hotkeys|debug|backup|about)', component: () => import('./SettingsView.vue') },
     { path: '/chat-log', component: () => import('./ChatLogPage.vue') },
     { path: '/chat', component: () => import('./ChatPage.vue') },
+    { path: '/chat-window', component: () => import('./ChatWindowPage.vue') },
     { path: '/alerts', component: () => import('./AlertsPage.vue') },
     { path: '/alert-events', component: () => import('./AlertEventsPage.vue') },
     { path: '/alert-log', component: () => import('./AlertLogPage.vue') },
