@@ -161,7 +161,7 @@ apps/
 - **聊天指令**（`core` 的 `commands`，Host 組合）：各功能的聊天指令存在同一張表，`settings.json` 的 `chat_commands`。每筆以指令的 key 對應名稱、「誰能用」、所屬模組，以及實況主取的稱呼（`label`，例如計數器的名稱）；沒存過的用宣告的預設名稱、所有人可用。固定的指令由模組宣告（key、所屬模組、預設名稱），Host 把所有宣告組合成一張表交給各模組；實況主新增的指令（例如計數器的，key `counter.<ID>`）直接存進表，刪除時一併移除。模組只透過這張表存取自己的指令，不讀別的模組的資料。
   - 撞名：存檔時名稱和表裡其他指令（存過的，以及宣告了但沒存過的）相同（英文不分大小寫）就拒絕，不存任何東西；管理 API 回 409 `commands.taken`，並帶 `module`（用到它的模組）與 `label`（它的稱呼，沒有稱呼時是 `!<名稱>`），管理 UI 寫成：已被計數器的「死亡次數」使用。
   - 誰能用：所有人、訂閱者、VIP、管理員，所有功能用同一個判斷（看 Twitch 聊天徽章顯示的身分）。每一級也包含上面的級別（訂閱者 < VIP < 管理員），實況主本人永遠可以用所有指令。
-  - 固定的指令目前只有打卡（key `checkin`）。舊版存在 `checkin.command` 的指令，在啟動時搬進表一次，之後不再寫入原位置；更早存的項目沒有所屬模組時，載入時依宣告補上。
+  - 固定的指令有打卡（key `checkin`）、點歌（`songs.request`）與 SO 的三個（`clips.so`、`clips.replay`、`clips.stop`；名稱固定，只開放給實況主與管理員，見 SO）。舊版存在 `checkin.command` 的指令，在啟動時搬進表一次，之後不再寫入原位置；更早存的項目沒有所屬模組時，載入時依宣告補上。
 - **音效庫**（sound 模組）：管理 API `GET`／`POST /api/admin/sounds`、`PUT`／`DELETE /api/admin/sounds/{id}`。
   - 匯入：body 就是檔案本身，`?name=` 帶原始檔名；上限 10 MB（`DefaultBodyLimit`，超過回 413 `sound.too_large`）。副檔名與檔案開頭的 magic bytes 必須是同一種格式：MP3（`ID3` 或 MPEG frame sync）、WAV（`RIFF`…`WAVE`）或 OGG（`OggS`），否則回 400 `sound.unsupported_type`。
   - 檔案複製到資料夾的 `sounds/`，以 UUID v7 命名；原始檔名只當名稱（以文字顯示），不當路徑。名稱、音量（0–100%）與格式記在 `settings.json` 的 `sound.library`。刪除時先從 `settings.json` 移除，再刪檔案。
