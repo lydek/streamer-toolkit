@@ -7,13 +7,18 @@
     </div>
     <p v-if="status !== 'open'" class="status" role="status">{{ t(`overlay.status.${status}`) }}</p>
     <ol class="lines">
-      <li v-for="m in state.messages" :key="m.id">
-        <b :style="m.payload.color ? { color: m.payload.color } : undefined">{{ m.payload.userName }}</b> <span>
-          <template v-for="(part, i) in parts(m)" :key="i">
-            <img v-if="part.url" class="chat-emote" :src="part.url" :alt="part.text" :title="part.text" @error="failed.add(part.url)" />
-            <template v-else>{{ part.text }}</template>
-          </template>
-        </span>
+      <li v-for="line in lines" :key="line.event.id" :class="line.kind">
+        <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
+        <template v-if="line.kind === 'chat'">
+          <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
+          <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span>
+            <template v-for="(part, i) in parts(line.event)" :key="i">
+              <img v-if="part.url" class="chat-emote" :src="part.url" :alt="part.text" :title="part.text" @error="failed.add(part.url)" />
+              <template v-else>{{ part.text }}</template>
+            </template>
+          </span>
+        </template>
+        <span v-else>{{ itemText(line.event.payload) }}</span>
       </li>
     </ol>
   </div>
@@ -21,11 +26,15 @@
 
 <script setup lang="ts">
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { emoteUrl } from '../../emote'
-import { type ChatEvent, type ChatState, type Incoming, apply } from '../chat/chat'
+import { alertTitle } from '../alerts/alerts'
+import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, apply } from '../chat/chat'
+
+type Item = components['schemas']['ChatWindowItemEvent']
+type Line = { kind: 'chat'; event: ChatEvent } | { kind: 'item'; event: Item }
 
 const RETRY_MS = 2000
 
@@ -34,7 +43,14 @@ const inApp = '__TAURI_INTERNALS__' in window
 const status = ref<'connecting' | 'open' | 'closed'>('connecting')
 const state = shallowRef<ChatState>({ messages: [], lastSeq: 0 })
 // The defaults until the snapshot brings the saved look.
-const look = ref<components['schemas']['ChatWindowLook']>({ opacity: 70, zoom: 100 })
+const look = ref<components['schemas']['ChatWindowLook']>({
+  opacity: 70,
+  zoom: 100,
+  show: { time: true, firstChat: true, redemptions: true, support: false },
+})
+const items = shallowRef<Item[]>([])
+/** Messages a later `chat.first` marked 第一次聊天. */
+const firsts = reactive(new Set<string>())
 /** Emote images that failed to load show their name instead. */
 const failed = reactive(new Set<string>())
 let ws: WebSocket | undefined
@@ -50,12 +66,40 @@ function parts({ payload: { text, fragments } }: ChatEvent): { text: string; url
   })
 }
 
+const isFirst = (m: ChatEvent) => m.payload.firstChat || firsts.has(m.id)
+
+/** Chat, redemptions and subs, cheers and raids in the order they happened; the newest `MAX_MESSAGES`. */
+const lines = computed<Line[]>(() => {
+  const { redemptions, support } = look.value.show
+  const shown = items.value.filter((i) => (i.payload.kind === 'redemption' ? redemptions : support))
+  return [
+    ...state.value.messages.map((event): Line => ({ kind: 'chat', event })),
+    ...shown.map((event): Line => ({ kind: 'item', event })),
+  ]
+    .sort((a, b) => Date.parse(a.event.occurredAt) - Date.parse(b.event.occurredAt) || a.event.seq - b.event.seq)
+    .slice(-MAX_MESSAGES)
+})
+
+const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+
+function itemText(p: Item['payload']): string {
+  if (p.kind === 'redemption') {
+    return t('overlay.chatWindow.redemption', { name: p.userName ?? '', reward: p.rewardTitle ?? '' })
+  }
+  return alertTitle({ ...p, kind: p.kind })
+}
+
 function receive(msg: Incoming) {
   if (msg.type === 'snapshot') {
     const saved = msg.payload['chat_window.changed']?.at(-1)
     if (saved) look.value = saved.payload
+    items.value = (msg.payload['chat_window.item'] ?? []).slice(-MAX_MESSAGES)
+    firsts.clear()
+  } else if (msg.seq > state.value.lastSeq) {
+    if (msg.type === 'chat_window.changed') look.value = msg.payload
+    if (msg.type === 'chat_window.item') items.value = [...items.value, msg].slice(-MAX_MESSAGES)
+    if (msg.type === 'chat.first') firsts.add(msg.payload.messageId)
   }
-  if (msg.type === 'chat_window.changed') look.value = msg.payload
   state.value = apply(state.value, msg)
 }
 
@@ -141,6 +185,24 @@ body {
 .close:hover,
 .close:focus-visible {
   background: #c42b1c;
+}
+
+.lines time {
+  margin-right: 0.375rem;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: #0e7490;
+  font-size: 0.75rem;
+}
+
+.item {
+  color: #fca5a5;
 }
 
 .status {

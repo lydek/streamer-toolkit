@@ -1,6 +1,7 @@
 //! 桌面置頂聊天室: the always-on-top chat window's look, kept in `settings.json` and sent to the window as
-//! `chat_window.changed`. Where the window was left is the desktop app's; these routes never touch it. Admin routes;
-//! the caller adds the token check.
+//! `chat_window.changed`, and the redemptions, subs, cheers and raids it shows among the chat as `chat_window.item`.
+//! Where the window was left is the desktop app's; these routes never touch it. Admin routes; the caller adds the
+//! token check.
 
 use std::{
     path::PathBuf,
@@ -15,9 +16,10 @@ use axum::{
     routing::get,
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::broadcast::error::RecvError;
 use toolkit_core::{
     bus::{Event, EventBus},
-    events::Source,
+    events::{ChannelPointsRedemption, RedemptionChange, Source},
     settings,
     time::{self, Timestamp},
 };
@@ -27,6 +29,10 @@ use crate::admin::{ErrorBody, error};
 
 const CHANGED_EVENT: &str = "chat_window.changed";
 const CHANGED_VERSION: u32 = 1;
+const ITEM_EVENT: &str = "chat_window.item";
+const ITEM_VERSION: u32 = 1;
+/// Items kept for snapshots, as many as the chat messages shown with them.
+const ITEMS: usize = 50;
 const OPACITY: std::ops::RangeInclusive<u16> = 20..=100;
 const ZOOM: std::ops::RangeInclusive<u16> = 50..=200;
 
@@ -37,6 +43,7 @@ pub(crate) struct ChatWindowLook {
     opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     zoom: u16,
+    show: settings::ChatWindowShow,
 }
 
 impl ChatWindowLook {
@@ -44,6 +51,7 @@ impl ChatWindowLook {
         Self {
             opacity: saved.opacity,
             zoom: saved.zoom,
+            show: saved.show,
         }
     }
 
@@ -145,6 +153,7 @@ pub(crate) async fn set_chat_window(
     let saved = settings::update(&s.data_dir, |settings| {
         settings.chat_window.opacity = look.opacity;
         settings.chat_window.zoom = look.zoom;
+        settings.chat_window.show = look.show;
     });
     if saved.is_err() {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
@@ -164,15 +173,261 @@ fn publish(bus: &EventBus, look: ChatWindowLook) {
     });
 }
 
+/// What a `chat_window.item` is: a redemption, or the alert kind it came from (follows are not shown).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ChatWindowItemKind {
+    Redemption,
+    Subscribe,
+    Resubscribe,
+    Gift,
+    Cheer,
+    Raid,
+}
+
+/// The `payload` of a `chat_window.item`. Fields the kind does not have are left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChatWindowItemPayload {
+    kind: ChatWindowItemKind,
+    /// Raw viewer text, or for a raid the raiding channel; `null` for an anonymous gift or cheer. The window escapes
+    /// it.
+    #[schema(required)]
+    user_name: Option<String>,
+    /// Raw Twitch text: `redemption`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reward_title: Option<String>,
+    /// Months subscribed in total: `resubscribe`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    months: Option<u32>,
+    /// Subs gifted: `gift`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    count: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bits: Option<u32>,
+    /// Raiders: `raid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    viewers: Option<u32>,
+}
+
+/// A `chat_window.item` event exactly as `/ws/overlay` sends it, only to the chat window: published as the
+/// redemption or alert arrives, whether or not anything plays it. The snapshot keeps the latest ones, so the window
+/// shows them among the chat when it opens.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ChatWindowItemEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: ChatWindowItemType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: ChatWindowItemPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum ChatWindowItemType {
+    #[serde(rename = "chat_window.item")]
+    ChatWindowItem,
+}
+
+/// Hands the chat window its redemptions (from the Twitch delivery) and its subs, cheers and raids (from
+/// `alert.received`, so simulated ones show too).
+#[derive(Clone)]
+pub(crate) struct ChatWindowItems {
+    bus: Arc<EventBus>,
+}
+
+impl ChatWindowItems {
+    pub(crate) fn start(bus: Arc<EventBus>) -> Self {
+        bus.retain(ITEM_EVENT, ITEMS);
+        let (_, mut events) = bus.subscribe();
+        let items = Self { bus };
+        let alerts = items.clone();
+        tokio::spawn(async move {
+            loop {
+                match events.recv().await {
+                    Ok(e) if e.event_type == "alert.received" => {
+                        if let Some((envelope, payload)) = from_alert(&e.text) {
+                            alerts.publish(envelope, payload);
+                        }
+                    }
+                    Ok(_) | Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => return,
+                }
+            }
+        });
+        items
+    }
+
+    /// A new redemption; status changes are not shown.
+    pub(crate) fn redemption(&self, r: &ChannelPointsRedemption, source: Source) {
+        if r.change != RedemptionChange::Added {
+            return;
+        }
+        let envelope = Envelope {
+            id: r.id.clone(),
+            occurred_at: r.redeemed_at.clone(),
+            source,
+        };
+        self.publish(
+            envelope,
+            ChatWindowItemPayload {
+                kind: ChatWindowItemKind::Redemption,
+                user_name: Some(r.user_name.clone()),
+                reward_title: Some(r.reward_title.clone()),
+                months: None,
+                count: None,
+                bits: None,
+                viewers: None,
+            },
+        );
+    }
+
+    fn publish(&self, envelope: Envelope, payload: ChatWindowItemPayload) {
+        self.bus.publish(Event {
+            id: envelope.id,
+            event_type: ITEM_EVENT,
+            version: ITEM_VERSION,
+            occurred_at: envelope.occurred_at,
+            source: envelope.source,
+            payload: serde_json::to_value(payload).expect("an item serializes"),
+        });
+    }
+}
+
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct Envelope {
+    id: String,
+    occurred_at: String,
+    source: Source,
+}
+
+/// The item for an `alert.received` event's text; `None` for a follow (or anything that does not parse).
+fn from_alert(text: &str) -> Option<(Envelope, ChatWindowItemPayload)> {
+    #[derive(Deserialize)]
+    struct Received {
+        #[serde(flatten)]
+        envelope: Envelope,
+        payload: serde_json::Value,
+    }
+    let received: Received = serde_json::from_str(text).ok()?;
+    // The alert payload names the fields an item keeps the same way; a follow's kind is no item kind.
+    let payload = serde_json::from_value(received.payload).ok()?;
+    Some((received.envelope, payload))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn ranges() {
-        let look = |opacity, zoom| ChatWindowLook { opacity, zoom };
+        let look = |opacity, zoom| ChatWindowLook {
+            opacity,
+            zoom,
+            show: Default::default(),
+        };
         assert!(look(20, 50).valid() && look(100, 200).valid() && look(70, 110).valid());
         assert!(!look(19, 100).valid() && !look(101, 100).valid());
         assert!(!look(70, 40).valid() && !look(70, 210).valid() && !look(70, 105).valid());
+    }
+
+    #[test]
+    fn subs_cheers_and_raids_become_items_but_follows_do_not() {
+        let alert = |payload: serde_json::Value| {
+            serde_json::json!({
+                "id": "a1", "type": "alert.received", "version": 1, "seq": 3,
+                "occurredAt": "2026-12-01T10:00:00Z", "source": "simulation", "payload": payload
+            })
+            .to_string()
+        };
+        let (envelope, item) = from_alert(&alert(serde_json::json!({
+            "kind": "resubscribe", "userId": "7", "userLogin": "fish", "userName": "小魚", "tier": 1,
+            "months": 12, "message": "hi", "durationMs": 6000, "sound": { "type": "silent" }
+        })))
+        .unwrap();
+        assert_eq!(
+            envelope,
+            Envelope {
+                id: "a1".into(),
+                occurred_at: "2026-12-01T10:00:00Z".into(),
+                source: Source::Simulation
+            }
+        );
+        assert_eq!(
+            serde_json::to_value(item).unwrap(),
+            serde_json::json!({ "kind": "resubscribe", "userName": "小魚", "months": 12 })
+        );
+        let (_, anonymous) = from_alert(&alert(serde_json::json!({
+            "kind": "cheer", "userId": null, "userLogin": null, "userName": null, "bits": 100,
+            "durationMs": 6000, "sound": { "type": "silent" }
+        })))
+        .unwrap();
+        assert_eq!(
+            serde_json::to_value(anonymous).unwrap(),
+            serde_json::json!({ "kind": "cheer", "userName": null, "bits": 100 })
+        );
+        assert!(
+            from_alert(&alert(serde_json::json!({
+                "kind": "follow", "userId": "7", "userLogin": "fish", "userName": "小魚",
+                "durationMs": 6000, "sound": { "type": "silent" }
+            })))
+            .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_new_redemption_and_an_arriving_alert_become_items_kept_for_the_snapshot() {
+        let bus = Arc::new(EventBus::default());
+        let items = ChatWindowItems::start(bus.clone());
+        let redemption = |change| ChannelPointsRedemption {
+            id: "r1".into(),
+            change,
+            user_id: "7".into(),
+            user_login: "orange".into(),
+            user_name: "橘子".into(),
+            reward_id: "w".into(),
+            reward_title: "喝水提醒".into(),
+            reward_cost: 100,
+            user_input: String::new(),
+            status: toolkit_core::events::RedemptionStatus::Unfulfilled,
+            redeemed_at: "2026-12-01T10:00:00Z".into(),
+        };
+        items.redemption(&redemption(RedemptionChange::Updated), Source::Twitch);
+        items.redemption(&redemption(RedemptionChange::Added), Source::Twitch);
+        bus.publish(Event {
+            id: "a1".into(),
+            event_type: "alert.received",
+            version: 1,
+            occurred_at: "2026-12-01T10:01:00Z".into(),
+            source: Source::Simulation,
+            payload: serde_json::json!({ "kind": "raid", "userId": "8", "userLogin": "cat", "userName": "貓",
+                "viewers": 12, "durationMs": 6000, "sound": { "type": "silent" } }),
+        });
+        // The alert is handed over by the task following the bus.
+        let mut kept = Vec::new();
+        for _ in 0..100 {
+            let snapshot: serde_json::Value = serde_json::from_str(&bus.subscribe().0).unwrap();
+            kept = snapshot["payload"][ITEM_EVENT].as_array().unwrap().clone();
+            if kept.len() == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(kept.len(), 2, "the status change is not an item");
+        assert_eq!(kept[0]["id"], "r1");
+        assert_eq!(
+            kept[0]["payload"],
+            serde_json::json!({ "kind": "redemption", "userName": "橘子", "rewardTitle": "喝水提醒" })
+        );
+        assert_eq!(kept[1]["source"], "simulation");
+        assert_eq!(
+            kept[1]["payload"],
+            serde_json::json!({ "kind": "raid", "userName": "貓", "viewers": 12 })
+        );
     }
 }

@@ -4195,6 +4195,57 @@ export interface components {
         };
         /** @enum {string} */
         ChatWindowChangedType: "chat_window.changed";
+        /**
+         * @description A `chat_window.item` event exactly as `/ws/overlay` sends it, only to the chat window: published as the
+         *     redemption or alert arrives, whether or not anything plays it. The snapshot keeps the latest ones, so the window
+         *     shows them among the chat when it opens.
+         */
+        ChatWindowItemEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["ChatWindowItemPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ChatWindowItemType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /**
+         * @description What a `chat_window.item` is: a redemption, or the alert kind it came from (follows are not shown).
+         * @enum {string}
+         */
+        ChatWindowItemKind: "redemption" | "subscribe" | "resubscribe" | "gift" | "cheer" | "raid";
+        /** @description The `payload` of a `chat_window.item`. Fields the kind does not have are left out. */
+        ChatWindowItemPayload: {
+            /** Format: int32 */
+            bits?: number | null;
+            /**
+             * Format: int32
+             * @description Subs gifted: `gift`.
+             */
+            count?: number | null;
+            kind: components["schemas"]["ChatWindowItemKind"];
+            /**
+             * Format: int32
+             * @description Months subscribed in total: `resubscribe`.
+             */
+            months?: number | null;
+            /** @description Raw Twitch text: `redemption`. */
+            rewardTitle?: string | null;
+            /**
+             * @description Raw viewer text, or for a raid the raiding channel; `null` for an anonymous gift or cheer. The window escapes
+             *     it.
+             */
+            userName: string | null;
+            /**
+             * Format: int32
+             * @description Raiders: `raid`.
+             */
+            viewers?: number | null;
+        };
+        /** @enum {string} */
+        ChatWindowItemType: "chat_window.item";
         /** @description The window's look as the admin UI edits it. */
         ChatWindowLook: {
             /**
@@ -4202,11 +4253,35 @@ export interface components {
              * @description Background opacity in percent, 20-100; the text stays solid.
              */
             opacity: number;
+            show: components["schemas"]["ChatWindowShow"];
             /**
              * Format: int32
              * @description Page zoom in percent, 50-200 in steps of 10.
              */
             zoom: number;
+        };
+        /** @description What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults. */
+        ChatWindowShow: {
+            /**
+             * @description The 第一次聊天 tag.
+             * @default true
+             */
+            firstChat: boolean;
+            /**
+             * @description Channel points redemptions.
+             * @default true
+             */
+            redemptions: boolean;
+            /**
+             * @description Subscriptions, gifted subs, cheers and raids.
+             * @default false
+             */
+            support: boolean;
+            /**
+             * @description Each line's time.
+             * @default true
+             */
+            time: boolean;
         };
         CheckBody: {
             enabled: boolean;
@@ -6388,6 +6463,11 @@ export interface components {
             "chat.text_size": components["schemas"]["ChatTextSizeEvent"][];
             /** @description At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots. */
             "chat_window.changed"?: components["schemas"]["ChatWindowChangedEvent"][];
+            /**
+             * @description The latest redemptions, subs, cheers and raids, oldest first. Only the chat window reads them, so empty in
+             *     other snapshots.
+             */
+            "chat_window.item"?: components["schemas"]["ChatWindowItemEvent"][];
             /** @description At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots. */
             "checkin.outbox"?: components["schemas"]["CheckinOutboxEvent"][];
             /** @description At most one: the clip player's latest state, published once at start. */

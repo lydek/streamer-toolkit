@@ -128,6 +128,8 @@ pub(crate) struct AdminState {
     shoutouts: Arc<clips::Shoutouts>,
     /// 揪團: the started raids (the raids module's table).
     db: sqlx::SqlitePool,
+    /// 桌面置頂聊天室: shows new redemptions among the chat.
+    chat_window: crate::chat_window::ChatWindowItems,
 }
 
 impl AdminState {
@@ -159,6 +161,7 @@ impl AdminState {
         clips: Arc<ClipsService>,
         shoutouts: Arc<clips::Shoutouts>,
         db: sqlx::SqlitePool,
+        chat_window: crate::chat_window::ChatWindowItems,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -192,6 +195,7 @@ impl AdminState {
             clips,
             shoutouts,
             db,
+            chat_window,
         };
         state.start_eventsub(current);
         state
@@ -243,6 +247,7 @@ impl AdminState {
         let marathon = self.counters.clone();
         let sounds = self.sounds.clone();
         let media = self.screen_tools.clone();
+        let chat_window = self.chat_window.clone();
         let settle_dir = self.data_dir.clone();
         // One handle per delivery: chat, alerts and redemptions each record their viewer.
         let (chat_viewers, alert_viewers, redemption_viewers) = (
@@ -339,6 +344,7 @@ impl AdminState {
             // Reward sounds take the in-memory path, not the outbox: a sound played late is worse than none.
             deliver_redemption: Arc::new(move |r| {
                 redemption_viewers.receive_redemption(&r, Source::Twitch);
+                chat_window.redemption(&r, Source::Twitch);
                 let parts = u8::from(sounds.receive_redemption(&r))
                     + u8::from(media.receive_redemption(&r));
                 // Settled by what it plays only when switched on as it arrives.

@@ -187,6 +187,7 @@ use crate::{
         templates::TemplateChangedEvent,
         templates::ChatTextSizeEvent,
         chat_window::ChatWindowChangedEvent,
+        chat_window::ChatWindowItemEvent,
         checkin::CheckinChangedEvent,
         checkin::CheckinStampedEvent
     )),

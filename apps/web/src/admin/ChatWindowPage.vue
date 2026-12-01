@@ -4,38 +4,63 @@
     <template #actions>
       <Button :label="t('chatWindow.open')" icon="pi pi-external-link" @click="openWindow" />
     </template>
-    <FormPanel class="chat-window">
-      <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
-        <span class="range">
-          <input id="cw-opacity" v-model.number="look.opacity" type="range" min="20" max="100" :disabled="!loaded" @change="save" />
-          <output for="cw-opacity">{{ look.opacity }}%</output>
-        </span>
-      </FormRow>
-      <FormRow :label="t('chatWindow.zoom')" input-id="cw-zoom">
-        <span class="range">
-          <input id="cw-zoom" v-model.number="look.zoom" type="range" min="50" max="200" step="10" :disabled="!loaded" @change="save" />
-          <output for="cw-zoom">{{ look.zoom }}%</output>
-        </span>
-      </FormRow>
-      <FormRow :label="t('chatWindow.clickThrough')" label-id="cw-through" end>
-        <ToggleSwitch disabled aria-labelledby="cw-through" />
-        <template #hint>{{ t('chatWindow.clickThroughHint') }}</template>
-      </FormRow>
-      <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
-        <span class="keys">
-          <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
-          <Button :label="t('chatWindow.rebind')" text size="small" disabled />
-        </span>
-      </FormRow>
-      <FormRow :label="t('chatWindow.show')" label-id="cw-show" top>
-        <div class="checks" role="group" aria-labelledby="cw-show">
-          <span v-for="s in SHOW" :key="s" class="check">
-            <Checkbox v-model="shown" :input-id="`cw-${s}`" :value="s" disabled />
-            <label :for="`cw-${s}`">{{ t(`chatWindow.items.${s}`) }}</label>
+    <div class="split">
+      <FormPanel>
+        <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
+          <span class="range">
+            <input id="cw-opacity" v-model.number="look.opacity" type="range" min="20" max="100" :disabled="!loaded" @change="save" />
+            <output for="cw-opacity">{{ look.opacity }}%</output>
           </span>
+        </FormRow>
+        <FormRow :label="t('chatWindow.zoom')" input-id="cw-zoom">
+          <span class="range">
+            <input id="cw-zoom" v-model.number="look.zoom" type="range" min="50" max="200" step="10" :disabled="!loaded" @change="save" />
+            <output for="cw-zoom">{{ look.zoom }}%</output>
+          </span>
+        </FormRow>
+        <FormRow :label="t('chatWindow.clickThrough')" label-id="cw-through" end>
+          <ToggleSwitch disabled aria-labelledby="cw-through" />
+          <template #hint>{{ t('chatWindow.clickThroughHint') }}</template>
+        </FormRow>
+        <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
+          <span class="keys">
+            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
+            <Button :label="t('chatWindow.rebind')" text size="small" disabled />
+          </span>
+        </FormRow>
+        <FormRow :label="t('chatWindow.show')" label-id="cw-show" top>
+          <div class="checks" role="group" aria-labelledby="cw-show">
+            <span v-for="s in SHOW" :key="s" class="check">
+              <Checkbox
+                :model-value="look.show[s]"
+                binary
+                :input-id="`cw-${s}`"
+                :disabled="!loaded"
+                @update:model-value="(on: boolean) => toggle(s, on)"
+              />
+              <label :for="`cw-${s}`">{{ t(`chatWindow.items.${s}`) }}</label>
+            </span>
+          </div>
+        </FormRow>
+      </FormPanel>
+      <!-- Sample lines in the window's look; no viewer data. -->
+      <section class="preview" aria-labelledby="cw-preview">
+        <h2 id="cw-preview">{{ t('chatWindow.preview') }}</h2>
+        <div class="desk">
+          <ol class="win" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
+            <li v-for="line in sample" :key="line.id" :class="{ item: line.item }">
+              <time v-if="look.show.time">{{ line.time }}</time>
+              <template v-if="line.item">{{ line.text }}</template>
+              <template v-else>
+                <b :style="{ color: line.color }">{{ line.name }}</b>
+                <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
+                {{ line.text }}
+              </template>
+            </li>
+          </ol>
         </div>
-      </FormRow>
-    </FormPanel>
+      </section>
+    </div>
   </FullPage>
 </template>
 
@@ -45,7 +70,7 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -54,15 +79,29 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './home'
 
-const SHOW = ['time', 'firstChat', 'redemptions', 'support']
+type Show = Schemas['ChatWindowShow']
+const SHOW: (keyof Show)[] = ['time', 'firstChat', 'redemptions', 'support']
 
 const { t } = useI18n()
 const toast = useToast()
 // The Host's defaults until the saved look loads.
-const look = ref<Schemas['ChatWindowLook']>({ opacity: 70, zoom: 100 })
+const look = ref<Schemas['ChatWindowLook']>({
+  opacity: 70,
+  zoom: 100,
+  show: { time: true, firstChat: true, redemptions: true, support: false },
+})
 const loaded = ref(false)
-// The prototype's defaults: everything but subs, bits and raids.
-const shown = ref(['time', 'firstChat', 'redemptions'])
+
+const sample = computed(() => {
+  const { redemptions, support } = look.value.show
+  return [
+    { id: 1, time: '21:04', name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
+    { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true },
+    ...(redemptions ? [{ id: 3, time: '21:05', item: true, text: t('chatWindow.sample.redemption') }] : []),
+    ...(support ? [{ id: 4, time: '21:05', item: true, text: t('chatWindow.sample.sub') }] : []),
+    { id: 5, time: '21:06', name: t('chatWindow.sample.berry'), color: '#f9a8d4', text: t('chatWindow.sample.berrySays') },
+  ]
+})
 
 const failed = (e: unknown) => toast.add(errorToast(errorMessage(e instanceof ApiError ? e.code : String(e))))
 
@@ -75,7 +114,12 @@ api(client.GET('/api/admin/chat-window'))
 
 /** Saves the look; an open window follows at once. */
 function save() {
-  api(client.PUT('/api/admin/chat-window', { body: { ...look.value } })).catch(failed)
+  api(client.PUT('/api/admin/chat-window', { body: { ...look.value, show: { ...look.value.show } } })).catch(failed)
+}
+
+function toggle(item: keyof Show, on: boolean) {
+  look.value.show[item] = on
+  save()
 }
 
 async function openWindow() {
@@ -88,8 +132,12 @@ async function openWindow() {
 </script>
 
 <style scoped>
-.chat-window {
-  max-width: 60rem;
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+  max-width: 64rem;
 }
 
 .range,
@@ -117,5 +165,48 @@ kbd {
   border-radius: 4px;
   font: inherit;
   font-size: 0.8125rem;
+}
+
+.preview h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+/* Stands in for a game or the desktop behind the window. */
+.desk {
+  padding: 2rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1f4b5a, #3a2f5a);
+  overflow: hidden;
+}
+
+.win {
+  display: grid;
+  gap: 0.375rem;
+  max-width: 22rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  list-style: none;
+  color: #fff;
+  font-size: 0.875rem;
+}
+
+.win time {
+  margin-right: 0.375rem;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  margin: 0 0.25rem 0 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: #0e7490;
+  font-size: 0.75rem;
+}
+
+.item {
+  color: #fca5a5;
 }
 </style>

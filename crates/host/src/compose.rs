@@ -438,6 +438,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         free_space: backup::free_space,
     });
     let console_dir = config.data_dir.clone();
+    let chat_window_items = chat_window::ChatWindowItems::start(bus.clone());
     let admin = Arc::new(admin::AdminState::new(
         config.admin_token,
         config.data_dir,
@@ -464,6 +465,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clips.clone(),
         shoutouts.clone(),
         config.db.clone(),
+        chat_window_items,
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());

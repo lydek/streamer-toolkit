@@ -103,7 +103,9 @@
       "twitch": "Twitch 連線中斷"
     },
     "chatWindow": {
-      "close": "關閉"
+      "close": "關閉",
+      "firstChat": "第一次聊天",
+      "redemption": "{name} 兌換了「{reward}」"
     },
     "status": {
       "connecting": "連線中……",
