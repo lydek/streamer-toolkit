@@ -4248,6 +4248,8 @@ export interface components {
         ChatWindowItemType: "chat_window.item";
         /** @description The window's look as the admin UI edits it. */
         ChatWindowLook: {
+            /** @description Clicks go through the window; Ctrl+Shift+L unlocks it for a moment. */
+            clickThrough: boolean;
             /**
              * Format: int32
              * @description Background opacity in percent, 20-100; the text stays solid.

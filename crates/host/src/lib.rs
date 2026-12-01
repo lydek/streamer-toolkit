@@ -121,6 +121,9 @@ pub struct HostConfig {
     pub latest_release_url: Option<String>,
     /// Restarts the app; a confirmed restore is applied on the next start.
     pub restart: Arc<dyn Fn() + Send + Sync>,
+    /// Told the chat window's click-through setting each time it is saved; the desktop app applies it to an open
+    /// window.
+    pub chat_window_click_through: Arc<dyn Fn(bool) + Send + Sync>,
     /// The remote console's port unless the broadcaster saved another ([`CONSOLE_DEFAULT_PORT`] in release builds;
     /// 0 in tests: any free port).
     pub console_default_port: u16,

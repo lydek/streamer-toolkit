@@ -19,7 +19,7 @@
           </span>
         </FormRow>
         <FormRow :label="t('chatWindow.clickThrough')" label-id="cw-through" end>
-          <ToggleSwitch disabled aria-labelledby="cw-through" />
+          <ToggleSwitch v-model="look.clickThrough" :disabled="!loaded" aria-labelledby="cw-through" @update:model-value="save" />
           <template #hint>{{ t('chatWindow.clickThroughHint') }}</template>
         </FormRow>
         <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
@@ -27,6 +27,7 @@
             <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
             <Button :label="t('chatWindow.rebind')" text size="small" disabled />
           </span>
+          <template v-if="hotkeyTaken" #hint><span class="taken" role="status">{{ t('chatWindow.hotkeyTaken') }}</span></template>
         </FormRow>
         <FormRow :label="t('chatWindow.show')" label-id="cw-show" top>
           <div class="checks" role="group" aria-labelledby="cw-show">
@@ -89,8 +90,17 @@ const look = ref<Schemas['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
   show: { time: true, firstChat: true, redemptions: true, support: false },
+  clickThrough: false,
 })
 const loaded = ref(false)
+const hotkeyTaken = ref(false)
+type Look = Schemas['ChatWindowLook']
+const copy = (l: Look): Look => ({ ...l, show: { ...l.show } })
+/** The last look the Host saved; a failed save goes back to it. */
+let saved = copy(look.value)
+/** Saves go one after another, so the last change is the one kept. */
+let write: Promise<void> = Promise.resolve()
+let revision = 0
 
 const sample = computed(() => {
   const { redemptions, support } = look.value.show
@@ -106,15 +116,39 @@ const sample = computed(() => {
 const failed = (e: unknown) => toast.add(errorToast(errorMessage(e instanceof ApiError ? e.code : String(e))))
 
 api(client.GET('/api/admin/chat-window'))
-  .then((saved) => {
-    look.value = saved
+  .then((initial) => {
+    look.value = copy(initial)
+    saved = copy(initial)
     loaded.value = true
   })
   .catch(failed)
+void checkHotkey()
+
+/** Whether another program holds the unlock hotkey; the desktop app knows once the window clicks through. */
+async function checkHotkey() {
+  try {
+    hotkeyTaken.value = await invoke<boolean>('chat_window_hotkey_taken')
+  } catch {
+    // Outside the desktop app: nothing to say.
+  }
+}
 
 /** Saves the look; an open window follows at once. */
 function save() {
-  api(client.PUT('/api/admin/chat-window', { body: { ...look.value, show: { ...look.value.show } } })).catch(failed)
+  const next = copy(look.value)
+  const version = ++revision
+  const request = write.then(async () => {
+    await api(client.PUT('/api/admin/chat-window', { body: next }))
+    saved = next
+  })
+  write = request.catch(() => {})
+  request
+    .catch((e: unknown) => {
+      // Only when nothing newer was changed meanwhile: that change is still on its way.
+      if (revision === version) look.value = copy(saved)
+      failed(e)
+    })
+    .finally(checkHotkey)
 }
 
 function toggle(item: keyof Show, on: boolean) {
@@ -128,6 +162,7 @@ async function openWindow() {
   } catch (code) {
     failed(code)
   }
+  await checkHotkey()
 }
 </script>
 
@@ -208,5 +243,9 @@ kbd {
 
 .item {
   color: #fca5a5;
+}
+
+.taken {
+  color: var(--p-yellow-400);
 }
 </style>

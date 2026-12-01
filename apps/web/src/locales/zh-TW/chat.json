@@ -311,6 +311,7 @@
     "clickThroughHint": "點擊會穿過視窗，按快捷鍵暫時解鎖",
     "unlock": "解鎖快捷鍵",
     "rebind": "重新設定",
+    "hotkeyTaken": "Ctrl+Shift+L 被其他程式佔用，無法解鎖視窗；要點視窗時請先關掉滑鼠穿透。",
     "show": "顯示",
     "items": {
       "time": "時間",

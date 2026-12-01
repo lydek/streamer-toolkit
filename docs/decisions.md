@@ -91,6 +91,7 @@
 | 前端 lint | ESLint（flat config＋`eslint-plugin-vue`＋`@vue/eslint-config-typescript`），只用正確性規則，不含排版規則 |
 | UI 字串 | `vue-i18n`＋`@intlify/unplugin-vue-i18n`：資源檔在建置時預先編譯，執行期不需要 `unsafe-eval` |
 | 單一實例 | `tauri-plugin-single-instance` |
+| 全域快捷鍵 | `tauri-plugin-global-shortcut`（MIT/Apache-2.0），只在 Rust 端註冊與處理，不授權任何視窗它的指令；目前只有桌面置頂聊天室的解鎖鍵，只在視窗開著且滑鼠穿透開啟時註冊 |
 | 開啟外部網址 | `tauri-plugin-opener`，只在 Rust 端呼叫，於系統瀏覽器開外部網址：管理視窗要開的每個外部網址（Twitch 驗證頁、新版下載頁等）各做一個指令，網址寫死在 Rust 端；需要帶的值（Twitch 帳號、登入代碼）只收格式驗證過的那一段，格式不對就不開，絕不收網址；缺少 WebView2 時由啟動流程直接開微軟下載頁。不做接受網址參數的通用指令，也不授予任何視窗 opener plugin 的權限 |
 | 散布 | 只出可攜版 zip（`tauri build --no-bundle` 產生執行檔，再打包成 zip），不出安裝檔；程式不簽章，說明文件附 SmartScreen「仍要執行」與 zip「解除封鎖」的步驟；更新：正式版啟動時與之後每 24 小時查 GitHub Releases 的最新正式版（`releases/latest`，不含草稿與 pre-release；固定的 User-Agent、不帶使用者資料、有逾時，失敗時不提示也不顯示錯誤），比目前版本新就在管理 UI 首頁提示，並附按鈕開啟下載頁（網址寫死的指令，不使用回應裡的任何網址），使用者自己解壓縮覆蓋；「這版先不要」記在 `settings.json`，到更新的版本才再提示；設定「一般」可關掉檢查，關掉後不連線；zip 絕不包含 `data` 資料夾，覆蓋時不會動到資料；只能升級，舊版程式遇到較新的資料時拒絕開啟 |
 | WebView2 | 使用系統的 Evergreen WebView2 Runtime（Windows 11 內建）；啟動時偵測，缺少就顯示說明並開啟微軟下載頁，Host、Overlay 與系統匣照常運作；不隨附固定版 |
@@ -147,3 +148,4 @@
 | 2026-11-26 | 新增測試用假服務 `crates/fakes`，不連 OBS 與 Twitch 也能跑完整流程 | 模擬事件（`source=simulation`）不寫入正式紀錄，測不到連線、兌換紀錄與去重；假服務走真的連線流程 |
 | 2026-11-29 | Twitch 權限改成登入前在一份清單裡勾選，登入一次就授權全部 | 原本每開一個缺權限的頁面就要重新登入一次，無法一次開通；Twitch 的授權頁不能個別取消，所以清單做在工具裡 |
 | 2026-11-30 | 功能權限加上 `user:read:follows` | 揪團頁要列出追隨中正在直播的頻道（Helix Get Followed Streams）；跟著揪團一起在權限清單勾選 |
+| 2026-12-02 | 加入 `tauri-plugin-global-shortcut` | 桌面置頂聊天室開著滑鼠穿透時點不到視窗，要在遊戲裡按一組鍵暫時解鎖；從系統匣或管理頁解鎖都得先離開遊戲 |

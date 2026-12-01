@@ -84,6 +84,7 @@ fn test_config() -> HostConfig {
         app_version: "0.0.0-test".into(),
         latest_release_url: None,
         restart: Arc::new(|| {}),
+        chat_window_click_through: Arc::new(|_| {}),
         console_default_port: 0,
     }
 }

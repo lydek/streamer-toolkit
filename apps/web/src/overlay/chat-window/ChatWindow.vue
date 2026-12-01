@@ -5,7 +5,6 @@
     <div v-if="inApp" class="bar" data-tauri-drag-region>
       <button type="button" class="close" :aria-label="t('overlay.chatWindow.close')" @click="close">×</button>
     </div>
-    <p v-if="status !== 'open'" class="status" role="status">{{ t(`overlay.status.${status}`) }}</p>
     <ol class="lines">
       <li v-for="line in lines" :key="line.event.id" :class="line.kind">
         <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
@@ -21,6 +20,8 @@
         <span v-else>{{ itemText(line.event.payload) }}</span>
       </li>
     </ol>
+    <!-- After the list: lines that do not fit go off the top, so this always shows. -->
+    <p v-if="status !== 'open'" class="status" role="status">{{ t(`overlay.status.${status}`) }}</p>
   </div>
 </template>
 
@@ -47,6 +48,7 @@ const look = ref<components['schemas']['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
   show: { time: true, firstChat: true, redemptions: true, support: false },
+  clickThrough: false,
 })
 const items = shallowRef<Item[]>([])
 /** Messages a later `chat.first` marked 第一次聊天. */
@@ -169,8 +171,15 @@ body {
 }
 
 .win:hover .bar,
-.bar:focus-within {
+.bar:focus-within,
+:root[data-unlocked] .bar {
   opacity: 1;
+}
+
+/* Unlocked from click-through for a moment (the desktop app sets the mark): a frame shows it can be moved. */
+:root[data-unlocked] .win {
+  outline: 2px solid #38bdf8;
+  outline-offset: -2px;
 }
 
 .close {
@@ -206,7 +215,7 @@ body {
 }
 
 .status {
-  margin: 0 0 0.25rem;
+  margin: 0.25rem 0 0;
   color: #fcd34d;
 }
 

@@ -30,6 +30,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_opener::OpenerExt;
 use tracing_appender::{non_blocking::WorkerGuard, rolling};
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
@@ -72,6 +73,7 @@ struct AppState {
     close_hint: Mutex<close_hint::CloseHint>,
     /// Tells the chat window's saver it moved; started with the first move.
     chat_window_moves: OnceLock<mpsc::Sender<()>>,
+    click_through: chat_window::ClickThrough,
 }
 
 fn main() {
@@ -116,6 +118,18 @@ fn main() {
             show_main_window(app)
         }))
         .plugin(tauri_plugin_opener::init())
+        // Registered from Rust only, while the chat window clicks through; no window is granted its commands.
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, shortcut, event| {
+                    if event.state() == ShortcutState::Pressed
+                        && *shortcut == chat_window::unlock_hotkey()
+                    {
+                        chat_window::on_unlock_hotkey(app);
+                    }
+                })
+                .build(),
+        )
         .setup(move |app| {
             CredentialManager::init()?;
             // After the single-instance lock, so a second copy on this folder never migrates under the first;
@@ -182,6 +196,7 @@ fn main() {
                 db,
                 close_hint: Mutex::default(),
                 chat_window_moves: OnceLock::new(),
+                click_through: chat_window::ClickThrough::default(),
             });
             create_tray(app.handle())?;
             let handle = app.handle().clone();
@@ -221,7 +236,8 @@ fn main() {
             open_twitch_chat,
             open_logs_folder,
             close_hint,
-            chat_window::open_chat_window
+            chat_window::open_chat_window,
+            chat_window::chat_window_hotkey_taken
         ])
         .build(context)
         .unwrap_or_else(|e| fail(&e.to_string()));
@@ -241,6 +257,11 @@ fn main() {
             event: WindowEvent::CloseRequested { .. },
             ..
         } if label == chat_window::LABEL => chat_window::save(app),
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Destroyed,
+            ..
+        } if label == chat_window::LABEL => chat_window::closed(app),
         RunEvent::WindowEvent {
             label,
             event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
@@ -649,6 +670,10 @@ fn host_config(app: &AppHandle, port: u16) -> HostConfig {
             let app = app.clone();
             move || finish_with_chat(&app, true)
         }),
+        chat_window_click_through: Arc::new({
+            let app = app.clone();
+            move |on| chat_window::set_click_through(&app, on)
+        }),
         console_default_port: if cfg!(dev) {
             DEV_CONSOLE_PORT
         } else {
@@ -724,6 +749,7 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .permission("allow-open-logs-folder")
                 .permission("allow-close-hint")
                 .permission("allow-open-chat-window")
+                .permission("allow-chat-window-hotkey-taken")
                 // Receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
                 .permission("core:event:allow-listen")
                 .permission("core:event:allow-unlisten"),
