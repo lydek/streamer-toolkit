@@ -11,6 +11,7 @@
     "allow-open-logs-folder",
     "allow-close-hint",
     "allow-open-chat-window",
+    "allow-chat-window-hotkey-taken",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

@@ -138,6 +138,8 @@ pub struct ChatWindow {
     /// Page zoom in percent, 50-200 in steps of 10.
     pub zoom: u16,
     pub show: ChatWindowShow,
+    /// Clicks go through the window; a hotkey unlocks it for a moment.
+    pub click_through: bool,
     /// `None` until the window was moved or resized: the system places it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bounds: Option<WindowBounds>,
@@ -149,6 +151,7 @@ impl Default for ChatWindow {
             opacity: 70,
             zoom: 100,
             show: ChatWindowShow::default(),
+            click_through: false,
             bounds: None,
         }
     }

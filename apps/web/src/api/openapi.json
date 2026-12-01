@@ -13438,9 +13438,14 @@
         "required": [
           "opacity",
           "zoom",
-          "show"
+          "show",
+          "clickThrough"
         ],
         "properties": {
+          "clickThrough": {
+            "type": "boolean",
+            "description": "Clicks go through the window; Ctrl+Shift+L unlocks it for a moment."
+          },
           "opacity": {
             "type": "integer",
             "format": "int32",

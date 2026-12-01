@@ -19,7 +19,7 @@ const refused = (code: string) => Promise.resolve({ error: { code }, response: n
 
 beforeEach(() => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, show: { ...SHOWN } } : [])) as never)
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, show: { ...SHOWN }, clickThrough: false } : [])) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -49,7 +49,7 @@ it('shows the saved look and saves a change when the slider is let go', async ()
   await opacity.trigger('input')
   expect(put).not.toHaveBeenCalled()
   await opacity.trigger('change')
-  expect(put).toHaveBeenCalledWith('/api/admin/chat-window', { body: { opacity: 55, zoom: 120, show: SHOWN } })
+  expect(put).toHaveBeenCalledWith('/api/admin/chat-window', { body: { opacity: 55, zoom: 120, show: SHOWN, clickThrough: false } })
   expect(w.get('output[for="cw-opacity"]').text()).toBe('55%')
 })
 
@@ -81,13 +81,15 @@ it('saves what the window shows, and the preview follows', async () => {
   expect(w.findAll('.win time').length).toBe(lines().length)
   expect(w.find('.win .tag').exists()).toBe(true)
   await w.get('#cw-support').setValue(true)
-  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: { ...SHOWN, support: true } } })
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', {
+    body: { opacity: 40, zoom: 120, show: { ...SHOWN, support: true }, clickThrough: false },
+  })
   expect(lines().some((l) => l.text().includes(t('chatWindow.sample.sub')))).toBe(true)
   await w.get('#cw-time').setValue(false)
   await w.get('#cw-firstChat').setValue(false)
   await w.get('#cw-redemptions').setValue(false)
   expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', {
-    body: { opacity: 40, zoom: 120, show: { time: false, firstChat: false, redemptions: false, support: true } },
+    body: { opacity: 40, zoom: 120, show: { time: false, firstChat: false, redemptions: false, support: true }, clickThrough: false },
   })
   expect(w.find('.win time').exists()).toBe(false)
   expect(w.find('.win .tag').exists()).toBe(false)
@@ -95,8 +97,47 @@ it('saves what the window shows, and the preview follows', async () => {
   expect(w.get<HTMLElement>('.win').element.style.zoom).toBe('1.2')
 })
 
-it('keeps click-through and rebinding the hotkey disabled', async () => {
+it('saves click-through, and says when another program holds the unlock hotkey', async () => {
+  const put = vi.fn(() => ok())
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  vi.mocked(invoke).mockResolvedValue(false)
   const w = await open()
-  expect(w.get('[role="switch"]').attributes('disabled')).toBeDefined()
+  expect(invoke).toHaveBeenCalledWith('chat_window_hotkey_taken')
+  expect(w.text()).not.toContain(t('chatWindow.hotkeyTaken'))
+  // The desktop app registers the hotkey as click-through is applied, before the save answers.
+  vi.mocked(invoke).mockResolvedValue(true)
+  await w.get('input[role="switch"]').setValue(true)
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: SHOWN, clickThrough: true } })
+  expect(w.get('[role="status"]').text()).toBe(t('chatWindow.hotkeyTaken'))
+  // Rebinding belongs to the hotkeys page.
   expect(button(w, t('chatWindow.rebind')).attributes('disabled')).toBeDefined()
+})
+
+it('saves one change after another, so the last one is kept', async () => {
+  const answers: (() => void)[] = []
+  const put = vi.fn(() => new Promise((resolve) => answers.push(() => resolve({ data: undefined, response: new Response(null, { status: 204 }) }))))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  const opacity = w.get<HTMLInputElement>('#cw-opacity')
+  for (const v of ['71', '72']) {
+    opacity.element.value = v
+    await opacity.trigger('input')
+    await opacity.trigger('change')
+  }
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(1)
+  answers[0]()
+  await flushPromises()
+  expect(put).toHaveBeenCalledTimes(2)
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: expect.objectContaining({ opacity: 72 }) })
+})
+
+it('goes back to the saved look when a save fails', async () => {
+  vi.spyOn(client, 'PUT').mockImplementation((() => refused('settings.save_failed')) as never)
+  const w = await open()
+  await w.get('input[role="switch"]').setValue(true)
+  await flushPromises()
+  expect(w.get<HTMLInputElement>('input[role="switch"]').element.checked).toBe(false)
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: errorMessage('settings.save_failed') }))
 })

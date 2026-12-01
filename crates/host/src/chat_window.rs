@@ -38,12 +38,15 @@ const ZOOM: std::ops::RangeInclusive<u16> = 50..=200;
 
 /// The window's look as the admin UI edits it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ChatWindowLook {
     /// Background opacity in percent, 20-100; the text stays solid.
     opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     zoom: u16,
     show: settings::ChatWindowShow,
+    /// Clicks go through the window; Ctrl+Shift+L unlocks it for a moment.
+    click_through: bool,
 }
 
 impl ChatWindowLook {
@@ -52,6 +55,7 @@ impl ChatWindowLook {
             opacity: saved.opacity,
             zoom: saved.zoom,
             show: saved.show,
+            click_through: saved.click_through,
         }
     }
 
@@ -88,11 +92,16 @@ pub(crate) struct ChatWindowState {
     bus: Arc<EventBus>,
     /// Saving and publishing in one step, so the last event is the saved look.
     saving: Arc<Mutex<()>>,
+    click_through: Arc<dyn Fn(bool) + Send + Sync>,
 }
 
 /// Starts keeping the latest look for snapshots, with the saved one (an edited file's out-of-range values mean the
 /// defaults).
-pub(crate) fn routes(data_dir: PathBuf, bus: Arc<EventBus>) -> Router {
+pub(crate) fn routes(
+    data_dir: PathBuf,
+    bus: Arc<EventBus>,
+    click_through: Arc<dyn Fn(bool) + Send + Sync>,
+) -> Router {
     bus.retain(CHANGED_EVENT, 1);
     let saved = ChatWindowLook::of(&settings::load(&data_dir).chat_window);
     publish(
@@ -112,6 +121,7 @@ pub(crate) fn routes(data_dir: PathBuf, bus: Arc<EventBus>) -> Router {
             data_dir,
             bus,
             saving: Arc::default(),
+            click_through,
         })
 }
 
@@ -154,11 +164,13 @@ pub(crate) async fn set_chat_window(
         settings.chat_window.opacity = look.opacity;
         settings.chat_window.zoom = look.zoom;
         settings.chat_window.show = look.show;
+        settings.chat_window.click_through = look.click_through;
     });
     if saved.is_err() {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
     }
     publish(&s.bus, look);
+    (s.click_through)(look.click_through);
     StatusCode::NO_CONTENT.into_response()
 }
 
@@ -330,6 +342,7 @@ mod tests {
             opacity,
             zoom,
             show: Default::default(),
+            click_through: false,
         };
         assert!(look(20, 50).valid() && look(100, 200).valid() && look(70, 110).valid());
         assert!(!look(19, 100).valid() && !look(101, 100).valid());

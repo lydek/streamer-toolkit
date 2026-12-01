@@ -11,6 +11,7 @@ fn main() {
             "open_logs_folder",
             "close_hint",
             "open_chat_window",
+            "chat_window_hotkey_taken",
         ]),
     ))
     .expect("failed to run tauri-build");

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-window-hotkey-taken"
+description = "Enables the chat_window_hotkey_taken command without any pre-configured scope."
+commands.allow = ["chat_window_hotkey_taken"]
+
+[[permission]]
+identifier = "deny-chat-window-hotkey-taken"
+description = "Denies the chat_window_hotkey_taken command without any pre-configured scope."
+commands.deny = ["chat_window_hotkey_taken"]

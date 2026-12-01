@@ -68,6 +68,7 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
         app_version: "0.0.0-test".into(),
         latest_release_url: None,
         restart: Arc::new(|| {}),
+        chat_window_click_through: Arc::new(|_| {}),
         console_default_port: 0,
     })
     .unwrap();
@@ -1302,9 +1303,12 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
     };
     // The desktop app saved where the window was left.
     toolkit_core::settings::update(&dir, |s| s.chat_window.bounds = Some(bounds)).unwrap();
+    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
+        let told = told.clone();
+        config.chat_window_click_through = Arc::new(move |on| told.lock().unwrap().push(on));
         router(config).unwrap()
     };
     let put = |body: &str| {
@@ -1334,12 +1338,12 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
     let app = app_for(&dir);
     assert_eq!(
         get(app.clone()).await,
-        serde_json::json!({ "opacity": 70, "zoom": 100, "show": { "time": true, "firstChat": true, "redemptions": true, "support": false } })
+        serde_json::json!({ "opacity": 70, "zoom": 100, "show": { "time": true, "firstChat": true, "redemptions": true, "support": false }, "clickThrough": false })
     );
     let res = app
         .clone()
         .oneshot(put(
-            r#"{"opacity":40,"zoom":130,"show":{"time":false,"firstChat":true,"redemptions":false,"support":true}}"#,
+            r#"{"opacity":40,"zoom":130,"show":{"time":false,"firstChat":true,"redemptions":false,"support":true},"clickThrough":true}"#,
         ))
         .await
         .unwrap();
@@ -1347,7 +1351,12 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
     // A new router on the same data folder stands in for a restart.
     assert_eq!(
         get(app_for(&dir)).await,
-        serde_json::json!({ "opacity": 40, "zoom": 130, "show": { "time": false, "firstChat": true, "redemptions": false, "support": true } })
+        serde_json::json!({ "opacity": 40, "zoom": 130, "show": { "time": false, "firstChat": true, "redemptions": false, "support": true }, "clickThrough": true })
+    );
+    assert_eq!(
+        *told.lock().unwrap(),
+        [true],
+        "the desktop app applies click-through"
     );
     assert_eq!(
         toolkit_core::settings::load(&dir).chat_window.bounds,
@@ -1355,9 +1364,9 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
         "changing the look leaves where the window is"
     );
     for bad in [
-        r#"{"opacity":10,"zoom":100,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true}}"#,
-        r#"{"opacity":70,"zoom":105,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true}}"#,
-        r#"{"opacity":70,"zoom":300,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true}}"#,
+        r#"{"opacity":10,"zoom":100,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
+        r#"{"opacity":70,"zoom":105,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
+        r#"{"opacity":70,"zoom":300,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
         r#"{"opacity":70}"#,
         r#"{"opacity":70,"zoom":100}"#,
         "nope",

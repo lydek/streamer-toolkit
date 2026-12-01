@@ -126,3 +126,11 @@ it('shows redemptions and subs, cheers and raids among the chat by time, and the
   expect(w.find('.tag').exists()).toBe(false)
   expect(texts().some((t) => t.includes('喝水提醒'))).toBe(false)
 })
+
+it('shows the connection state below the chat, where lines that do not fit cannot push it out', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.send({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [chat(1, 'hi')] } })
+  await flushPromises()
+  expect(w.get('.win').element.lastElementChild?.classList.contains('status')).toBe(true)
+})

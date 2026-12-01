@@ -1,14 +1,22 @@
 //! 桌面置頂聊天室: the always-on-top chat window. It shows the read-only `/overlay/chat-window/` page, so it gets no
 //! admin token and no app command; its capability only lets it drag and close itself. Tauri resizes the undecorated
 //! window from its edges natively. Where the window was left is kept in `settings.json`, in physical pixels.
+//! With click-through on, clicks go through the window until the unlock hotkey (registered from Rust only; no page
+//! gets the global shortcut plugin) unlocks it for a moment.
 
 use std::{
-    sync::mpsc::{self, RecvTimeoutError},
-    time::Duration,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc::{self, RecvTimeoutError},
+    },
+    time::{Duration, Instant},
 };
 
 use host::settings::{self, WindowBounds};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder,
+};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
 use crate::{AppState, text};
 
@@ -19,6 +27,10 @@ const PATH: &str = "/overlay/chat-window/";
 const SAVE_AFTER: Duration = Duration::from_millis(500);
 /// At least this much of a saved window (physical pixels each way) must be on a monitor, or the system places it.
 const VISIBLE: i64 = 48;
+/// How often an unlocked window checks where the cursor is.
+const WATCH_EVERY: Duration = Duration::from_millis(200);
+/// An unlocked window locks again once the cursor has been off it this long.
+const RELOCK_AFTER: Duration = Duration::from_secs(3);
 
 /// Opens the window, or brings it to the front when it is open. Async: creating a window from a sync command
 /// deadlocks on Windows.
@@ -49,9 +61,11 @@ fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .expect("valid chat window URL"),
         )
     };
-    let saved = settings::load(&app.state::<AppState>().data_dir)
-        .chat_window
-        .bounds;
+    let saved = settings::load(&app.state::<AppState>().data_dir).chat_window;
+    app.state::<AppState>()
+        .click_through
+        .on
+        .store(saved.click_through, Ordering::Relaxed);
     let window = WebviewWindowBuilder::new(app, LABEL, url)
         .title(text::CHAT_WINDOW)
         .inner_size(360.0, 480.0)
@@ -79,11 +93,13 @@ fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
             )
         })
         .collect();
-    if let Some(b) = saved.filter(|b| on_screen(b, &monitors)) {
+    if let Some(b) = saved.bounds.filter(|b| on_screen(b, &monitors)) {
         window.set_position(PhysicalPosition::new(b.x, b.y))?;
         window.set_size(PhysicalSize::new(b.width, b.height))?;
     }
-    window.show()
+    window.show()?;
+    apply(app);
+    Ok(())
 }
 
 /// Only the chat window's own page on the app's origin.
@@ -155,9 +171,163 @@ pub fn save(app: &AppHandle) {
     }
 }
 
+/// Click-through: whether it is on (saved in settings.json), unlocked for now, and whether the unlock hotkey was
+/// taken by another program. Atomics, not a lock: the window and hotkey calls wait for the main thread, which runs
+/// the hotkey handler.
+#[derive(Default)]
+pub struct ClickThrough {
+    on: AtomicBool,
+    unlocked: AtomicBool,
+    taken: AtomicBool,
+    /// Bumped on each unlock, so only the newest unlock's watcher may lock again.
+    unlocks: AtomicU64,
+}
+
+/// Ctrl+Shift+L unlocks the window for a moment; rebinding it belongs to the hotkeys page (phase 9).
+pub fn unlock_hotkey() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyL)
+}
+
+/// The Host saved click-through: applies it to an open window.
+pub fn set_click_through(app: &AppHandle, on: bool) {
+    app.state::<AppState>()
+        .click_through
+        .on
+        .store(on, Ordering::Relaxed);
+    apply(app);
+}
+
+/// Clicks go through the window while click-through is on and it is not unlocked. The unlock hotkey is registered
+/// only then, so it never takes Ctrl+Shift+L from other programs otherwise.
+fn apply(app: &AppHandle) {
+    let state = &app.state::<AppState>().click_through;
+    let window = app.get_webview_window(LABEL);
+    let on = window.is_some() && state.on.load(Ordering::Relaxed);
+    if !on {
+        state.unlocked.store(false, Ordering::Relaxed);
+    }
+    if let Some(w) = &window {
+        show_unlocked(w, state.unlocked.load(Ordering::Relaxed));
+        let _ = w.set_ignore_cursor_events(on && !state.unlocked.load(Ordering::Relaxed));
+    }
+    let shortcuts = app.global_shortcut();
+    let registered = shortcuts.is_registered(unlock_hotkey());
+    if on && !registered {
+        let taken = shortcuts.register(unlock_hotkey()).is_err();
+        if taken {
+            tracing::warn!(
+                code = "chat_window.hotkey_taken",
+                "the unlock hotkey is taken by another program"
+            );
+        }
+        state.taken.store(taken, Ordering::Relaxed);
+    } else if !on {
+        if registered {
+            let _ = shortcuts.unregister(unlock_hotkey());
+        }
+        state.taken.store(false, Ordering::Relaxed);
+    }
+}
+
+/// The window closed: clicks and the hotkey are given back.
+pub fn closed(app: &AppHandle) {
+    let state = &app.state::<AppState>().click_through;
+    state.unlocked.store(false, Ordering::Relaxed);
+    state.taken.store(false, Ordering::Relaxed);
+    let _ = app.global_shortcut().unregister(unlock_hotkey());
+}
+
+/// The unlock hotkey: unlocks the window, or locks it again when pressed while unlocked.
+pub fn on_unlock_hotkey(app: &AppHandle) {
+    let state = &app.state::<AppState>().click_through;
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    if !state.on.load(Ordering::Relaxed) {
+        return;
+    }
+    if state.unlocked.swap(false, Ordering::Relaxed) {
+        apply(app);
+        return;
+    }
+    state.unlocked.store(true, Ordering::Relaxed);
+    let unlock = state.unlocks.fetch_add(1, Ordering::Relaxed) + 1;
+    show_unlocked(&window, true);
+    let _ = window.set_ignore_cursor_events(false);
+    let app = app.clone();
+    std::thread::spawn(move || watch_unlocked(&app, unlock));
+}
+
+/// Locks the window again once the cursor has been outside it for `RELOCK_AFTER`; dragging or resizing keeps the
+/// cursor on it. Polled, since a window that clicks went through never saw the cursor arrive.
+fn watch_unlocked(app: &AppHandle, unlock: u64) {
+    let mut last_inside = Instant::now();
+    loop {
+        std::thread::sleep(WATCH_EVERY);
+        let state = &app.state::<AppState>().click_through;
+        if !state.unlocked.load(Ordering::Relaxed)
+            || state.unlocks.load(Ordering::Relaxed) != unlock
+        {
+            return;
+        }
+        let Some(window) = app.get_webview_window(LABEL) else {
+            return;
+        };
+        let (Ok(cursor), Ok(position), Ok(size)) = (
+            app.cursor_position(),
+            window.outer_position(),
+            window.outer_size(),
+        ) else {
+            continue;
+        };
+        if inside(
+            (cursor.x, cursor.y),
+            (position.x, position.y),
+            (size.width, size.height),
+        ) {
+            last_inside = Instant::now();
+        } else if last_inside.elapsed() >= RELOCK_AFTER {
+            state.unlocked.store(false, Ordering::Relaxed);
+            apply(app);
+            return;
+        }
+    }
+}
+
+/// Marks the page while unlocked, so it shows its frame and drag bar; set from here, the page needs no permission.
+fn show_unlocked(window: &tauri::WebviewWindow, unlocked: bool) {
+    let _ = window.eval(if unlocked {
+        "document.documentElement.setAttribute('data-unlocked', '')"
+    } else {
+        "document.documentElement.removeAttribute('data-unlocked')"
+    });
+}
+
+/// Whether the cursor (physical pixels) is on the window at `position` of `size`.
+fn inside(cursor: (f64, f64), position: (i32, i32), size: (u32, u32)) -> bool {
+    let (x, y) = (f64::from(position.0), f64::from(position.1));
+    (x..x + f64::from(size.0)).contains(&cursor.0) && (y..y + f64::from(size.1)).contains(&cursor.1)
+}
+
+/// Whether another program holds the unlock hotkey, so the admin page can say so; known once the window is open
+/// with click-through on.
+#[tauri::command]
+pub fn chat_window_hotkey_taken(state: State<'_, AppState>) -> bool {
+    state.click_through.taken.load(Ordering::Relaxed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cursor_is_on_the_window_inside_its_edges() {
+        let on = |x, y| inside((x, y), (-1200, 40), (400, 600));
+        assert!(on(-1200.0, 40.0) && on(-801.0, 639.0) && on(-1000.5, 300.0));
+        assert!(
+            !on(-800.0, 300.0) && !on(-1000.0, 640.0) && !on(-1201.0, 300.0) && !on(-1000.0, 39.0)
+        );
+    }
 
     #[test]
     fn the_window_stays_on_its_own_page() {

@@ -402,7 +402,11 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     ));
     let home_tiles = home_tiles::routes(config.data_dir.clone());
     let chat_dock = chat_dock::routes(config.data_dir.clone());
-    let chat_window = chat_window::routes(config.data_dir.clone(), bus.clone());
+    let chat_window = chat_window::routes(
+        config.data_dir.clone(),
+        bus.clone(),
+        config.chat_window_click_through.clone(),
+    );
     let after_numbers = after_numbers::routes(config.data_dir.clone());
     let mixer = mixer::routes(config.data_dir.clone());
     let services_dir = config.data_dir.clone();
