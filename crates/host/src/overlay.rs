@@ -118,7 +118,13 @@ impl OverlayKind {
             Self::Polls => &["twitch.contest", APPEARANCE],
             Self::Clip => &["clip.state"],
             Self::Credits => &["credits.play", STOPPED],
-            Self::ChatWindow => &["chat.message", "chat.removed", "chat_window.changed"],
+            Self::ChatWindow => &[
+                "chat.message",
+                "chat.removed",
+                "chat.first",
+                "chat_window.changed",
+                "chat_window.item",
+            ],
         }
     }
 }
@@ -659,6 +665,10 @@ struct SnapshotPayload {
     /// At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots.
     #[serde(rename = "chat_window.changed", default)]
     chat_window_changed: Vec<crate::chat_window::ChatWindowChangedEvent>,
+    /// The latest redemptions, subs, cheers and raids, oldest first. Only the chat window reads them, so empty in
+    /// other snapshots.
+    #[serde(rename = "chat_window.item", default)]
+    chat_window_item: Vec<crate::chat_window::ChatWindowItemEvent>,
     /// At most one: the Twitch overview. Admin only, so absent from overlay snapshots.
     #[serde(rename = "twitch.status", default)]
     twitch_status: Vec<crate::admin::TwitchStatusEvent>,
@@ -710,7 +720,6 @@ mod tests {
                 "template.status",
                 "checkin.outbox",
                 "console.devices",
-                "chat.first",
                 "checkin.changed",
                 "redemption.changed",
                 "presentation.queue",
@@ -725,11 +734,10 @@ mod tests {
                 matches!(kind, Chat | ChatWindow),
                 "{kind:?}"
             );
-            assert_eq!(
-                sends(Some(kind), "chat_window.changed"),
-                kind == ChatWindow,
-                "{kind:?}"
-            );
+            // The chat window marks 第一次聊天 too; no OBS overlay does.
+            for own in ["chat.first", "chat_window.changed", "chat_window.item"] {
+                assert_eq!(sends(Some(kind), own), kind == ChatWindow, "{kind:?} {own}");
+            }
             assert_eq!(sends(Some(kind), "alert"), kind == Alerts, "{kind:?}");
         }
         assert!(sends(Some(Checkin), "checkin.stamped"));
@@ -763,6 +771,7 @@ mod tests {
             "checkin.changed",
             "redemption.changed",
             "chat_window.changed",
+            "chat_window.item",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }
@@ -1041,7 +1050,18 @@ mod tests {
             version: 1,
             occurred_at: "2026-12-01T10:00:00.000Z".into(),
             source: Source::System,
-            payload: serde_json::json!({ "opacity": 70, "zoom": 100 }),
+            payload: serde_json::json!({ "opacity": 70, "zoom": 100, "show": {
+                "time": true, "firstChat": true, "redemptions": true, "support": false
+            } }),
+        });
+        bus.retain("chat_window.item", 50);
+        bus.publish(toolkit_core::bus::Event {
+            id: "ci".into(),
+            event_type: "chat_window.item",
+            version: 1,
+            occurred_at: "2026-12-01T10:00:00.000Z".into(),
+            source: Source::Twitch,
+            payload: serde_json::json!({ "kind": "redemption", "userName": "橘子", "rewardTitle": "喝水提醒" }),
         });
         bus.publish(toolkit_core::bus::Event {
             id: "m".into(),
@@ -1189,6 +1209,10 @@ mod tests {
         let look = &wire["payload"]["chat_window.changed"][0];
         assert_required("ChatWindowChangedEvent", look);
         assert_required("ChatWindowLook", &look["payload"]);
+        assert_required("ChatWindowShow", &look["payload"]["show"]);
+        let item = &wire["payload"]["chat_window.item"][0];
+        assert_required("ChatWindowItemEvent", item);
+        assert_required("ChatWindowItemPayload", &item["payload"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

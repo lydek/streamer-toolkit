@@ -14,11 +14,12 @@ vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
+const SHOWN = { time: true, firstChat: true, redemptions: true, support: false }
 const refused = (code: string) => Promise.resolve({ error: { code }, response: new Response(null, { status: 400 }) })
 
 beforeEach(() => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120 } : [])) as never)
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, show: { ...SHOWN } } : [])) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -48,7 +49,7 @@ it('shows the saved look and saves a change when the slider is let go', async ()
   await opacity.trigger('input')
   expect(put).not.toHaveBeenCalled()
   await opacity.trigger('change')
-  expect(put).toHaveBeenCalledWith('/api/admin/chat-window', { body: { opacity: 55, zoom: 120 } })
+  expect(put).toHaveBeenCalledWith('/api/admin/chat-window', { body: { opacity: 55, zoom: 120, show: SHOWN } })
   expect(w.get('output[for="cw-opacity"]').text()).toBe('55%')
 })
 
@@ -70,11 +71,32 @@ it('opens the window through the desktop app, and reports when it cannot', async
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: errorMessage('chat_window.open_failed') }))
 })
 
-it('keeps what is not built yet disabled', async () => {
+it('saves what the window shows, and the preview follows', async () => {
+  const put = vi.fn(() => ok())
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  const lines = () => w.findAll('.win li')
+  expect(lines().some((l) => l.text().includes(t('chatWindow.sample.redemption')))).toBe(true)
+  expect(lines().some((l) => l.text().includes(t('chatWindow.sample.sub')))).toBe(false)
+  expect(w.findAll('.win time').length).toBe(lines().length)
+  expect(w.find('.win .tag').exists()).toBe(true)
+  await w.get('#cw-support').setValue(true)
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: { ...SHOWN, support: true } } })
+  expect(lines().some((l) => l.text().includes(t('chatWindow.sample.sub')))).toBe(true)
+  await w.get('#cw-time').setValue(false)
+  await w.get('#cw-firstChat').setValue(false)
+  await w.get('#cw-redemptions').setValue(false)
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', {
+    body: { opacity: 40, zoom: 120, show: { time: false, firstChat: false, redemptions: false, support: true } },
+  })
+  expect(w.find('.win time').exists()).toBe(false)
+  expect(w.find('.win .tag').exists()).toBe(false)
+  expect(lines().some((l) => l.text().includes(t('chatWindow.sample.redemption')))).toBe(false)
+  expect(w.get<HTMLElement>('.win').element.style.zoom).toBe('1.2')
+})
+
+it('keeps click-through and rebinding the hotkey disabled', async () => {
   const w = await open()
   expect(w.get('[role="switch"]').attributes('disabled')).toBeDefined()
   expect(button(w, t('chatWindow.rebind')).attributes('disabled')).toBeDefined()
-  const items = w.findAll('[role="group"] input[type="checkbox"]')
-  expect(items).toHaveLength(4)
-  for (const item of items) expect(item.attributes('disabled')).toBeDefined()
 })

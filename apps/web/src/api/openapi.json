@@ -13312,12 +13312,133 @@
           "chat_window.changed"
         ]
       },
+      "ChatWindowItemEvent": {
+        "type": "object",
+        "description": "A `chat_window.item` event exactly as `/ws/overlay` sends it, only to the chat window: published as the\nredemption or alert arrives, whether or not anything plays it. The snapshot keeps the latest ones, so the window\nshows them among the chat when it opens.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ChatWindowItemPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChatWindowItemType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatWindowItemKind": {
+        "type": "string",
+        "description": "What a `chat_window.item` is: a redemption, or the alert kind it came from (follows are not shown).",
+        "enum": [
+          "redemption",
+          "subscribe",
+          "resubscribe",
+          "gift",
+          "cheer",
+          "raid"
+        ]
+      },
+      "ChatWindowItemPayload": {
+        "type": "object",
+        "description": "The `payload` of a `chat_window.item`. Fields the kind does not have are left out.",
+        "required": [
+          "kind",
+          "userName"
+        ],
+        "properties": {
+          "bits": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Subs gifted: `gift`.",
+            "minimum": 0
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatWindowItemKind"
+          },
+          "months": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Months subscribed in total: `resubscribe`.",
+            "minimum": 0
+          },
+          "rewardTitle": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raw Twitch text: `redemption`."
+          },
+          "userName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Raw viewer text, or for a raid the raiding channel; `null` for an anonymous gift or cheer. The window escapes\nit."
+          },
+          "viewers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Raiders: `raid`.",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatWindowItemType": {
+        "type": "string",
+        "enum": [
+          "chat_window.item"
+        ]
+      },
       "ChatWindowLook": {
         "type": "object",
         "description": "The window's look as the admin UI edits it.",
         "required": [
           "opacity",
-          "zoom"
+          "zoom",
+          "show"
         ],
         "properties": {
           "opacity": {
@@ -13326,11 +13447,46 @@
             "description": "Background opacity in percent, 20-100; the text stays solid.",
             "minimum": 0
           },
+          "show": {
+            "$ref": "#/components/schemas/ChatWindowShow"
+          },
           "zoom": {
             "type": "integer",
             "format": "int32",
             "description": "Page zoom in percent, 50-200 in steps of 10.",
             "minimum": 0
+          }
+        }
+      },
+      "ChatWindowShow": {
+        "type": "object",
+        "description": "What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults.",
+        "required": [
+          "time",
+          "firstChat",
+          "redemptions",
+          "support"
+        ],
+        "properties": {
+          "firstChat": {
+            "type": "boolean",
+            "description": "The 第一次聊天 tag.",
+            "default": true
+          },
+          "redemptions": {
+            "type": "boolean",
+            "description": "Channel points redemptions.",
+            "default": true
+          },
+          "support": {
+            "type": "boolean",
+            "description": "Subscriptions, gifted subs, cheers and raids.",
+            "default": false
+          },
+          "time": {
+            "type": "boolean",
+            "description": "Each line's time.",
+            "default": true
           }
         }
       },
@@ -19544,6 +19700,13 @@
               "$ref": "#/components/schemas/ChatWindowChangedEvent"
             },
             "description": "At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots."
+          },
+          "chat_window.item": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatWindowItemEvent"
+            },
+            "description": "The latest redemptions, subs, cheers and raids, oldest first. Only the chat window reads them, so empty in\nother snapshots."
           },
           "checkin.outbox": {
             "type": "array",

@@ -137,6 +137,7 @@ pub struct ChatWindow {
     pub opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     pub zoom: u16,
+    pub show: ChatWindowShow,
     /// `None` until the window was moved or resized: the system places it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bounds: Option<WindowBounds>,
@@ -147,7 +148,37 @@ impl Default for ChatWindow {
         Self {
             opacity: 70,
             zoom: 100,
+            show: ChatWindowShow::default(),
             bounds: None,
+        }
+    }
+}
+
+/// What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ChatWindowShow {
+    /// Each line's time.
+    #[schema(required)]
+    pub time: bool,
+    /// The 第一次聊天 tag.
+    #[schema(required)]
+    pub first_chat: bool,
+    /// Channel points redemptions.
+    #[schema(required)]
+    pub redemptions: bool,
+    /// Subscriptions, gifted subs, cheers and raids.
+    #[schema(required)]
+    pub support: bool,
+}
+
+impl Default for ChatWindowShow {
+    fn default() -> Self {
+        Self {
+            time: true,
+            first_chat: true,
+            redemptions: true,
+            support: false,
         }
     }
 }

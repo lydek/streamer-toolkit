@@ -27,14 +27,24 @@ const chat = (seq: number, text: string, extra: object = {}) => ({
   source: 'twitch',
   payload: { userId: '7', userLogin: 'fish', userName: '小魚', color: '#7DD3FC', text, badges: [], ...extra },
 })
-const look = (seq: number, opacity: number, zoom: number) => ({
+const SHOW = { time: false, firstChat: true, redemptions: true, support: false }
+const look = (seq: number, opacity: number, zoom: number, show: Partial<typeof SHOW> = {}) => ({
   id: `l${seq}`,
   type: 'chat_window.changed',
   version: 1,
   seq,
   occurredAt: '',
   source: 'system',
-  payload: { opacity, zoom },
+  payload: { opacity, zoom, show: { ...SHOW, ...show } },
+})
+const item = (seq: number, at: string, payload: object) => ({
+  id: `i${seq}`,
+  type: 'chat_window.item',
+  version: 1,
+  seq,
+  occurredAt: at,
+  source: 'twitch',
+  payload,
 })
 
 beforeEach(() => vi.stubGlobal('WebSocket', FakeSocket))
@@ -72,4 +82,47 @@ it('has no drag bar or close button outside the desktop window', () => {
   const w = mount(ChatWindow, { global: { plugins: [i18n] } })
   expect(w.get('.bar').attributes()).toHaveProperty('data-tauri-drag-region')
   expect(w.get('.close').attributes('aria-label')).toBe(i18n.global.t('overlay.chatWindow.close'))
+})
+
+it('shows redemptions and subs, cheers and raids among the chat by time, and the first chat tag, as chosen', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  const at = (min: number) => `2026-12-01T10:0${min}:00Z`
+  socket.send({
+    type: 'snapshot',
+    version: 1,
+    seq: 5,
+    payload: {
+      'chat.message': [{ ...chat(1, '早安', { firstChat: true }), occurredAt: at(1) }, { ...chat(4, '好耶'), occurredAt: at(4) }],
+      'chat_window.changed': [look(2, 70, 100)],
+      'chat_window.item': [
+        item(3, at(2), { kind: 'redemption', userName: '<b>橘子</b>', rewardTitle: '喝水提醒' }),
+        item(5, at(3), { kind: 'raid', userName: '貓', viewers: 12 }),
+      ],
+    },
+  })
+  await flushPromises()
+  const texts = () => w.findAll('li').map((l) => l.text())
+  expect(texts()).toEqual([
+    `小魚${i18n.global.t('overlay.chatWindow.firstChat')} 早安`,
+    '<b>橘子</b> 兌換了「喝水提醒」',
+    '小魚 好耶',
+  ])
+  expect(w.find('li b b').exists()).toBe(false)
+  // Subs, cheers and raids show once chosen; a later 第一次聊天 mark tags the message it names.
+  socket.send(look(6, 70, 100, { support: true, time: true }))
+  socket.send({ id: 'f', type: 'chat.first', version: 1, seq: 7, occurredAt: '', source: 'twitch', payload: { messageId: 'm4' } })
+  socket.send(item(8, at(5), { kind: 'cheer', userName: null, bits: 100 }))
+  await flushPromises()
+  expect(w.findAll('li')).toHaveLength(5)
+  expect(texts()[2]).toContain(i18n.global.t('alerts.text.raid', { name: '貓', viewers: 12 }))
+  expect(texts()[3]).toContain(i18n.global.t('overlay.chatWindow.firstChat'))
+  expect(texts()[4]).toContain(i18n.global.t('alerts.text.cheer', { name: i18n.global.t('alerts.anonymous'), bits: 100 }))
+  expect(w.findAll('li time')).toHaveLength(5)
+  expect(w.get('li time').text()).toMatch(/^\d\d:\d\d$/)
+  // Turned off: the tag and the redemptions go.
+  socket.send(look(9, 70, 100, { firstChat: false, redemptions: false }))
+  await flushPromises()
+  expect(w.find('.tag').exists()).toBe(false)
+  expect(texts().some((t) => t.includes('喝水提醒'))).toBe(false)
 })
