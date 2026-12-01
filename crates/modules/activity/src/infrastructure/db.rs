@@ -197,6 +197,52 @@ pub async fn session_supporters(
     .await
 }
 
+/// A channel that raided in a session. `user_name` is Twitch text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Raider {
+    pub user_id: String,
+    pub user_login: String,
+    pub user_name: String,
+    /// Every raid of the session added up.
+    pub viewers: u32,
+}
+
+/// The channels that raided in `session_id`, one each (by user ID, with the latest login and name), latest raid
+/// first. Simulated events are never stored, so never here; rows without a user ID or login are skipped.
+pub async fn session_raiders(
+    pool: &SqlitePool,
+    session_id: &str,
+) -> Result<Vec<Raider>, sqlx::Error> {
+    let rows: Vec<(String, String, Option<String>, Option<u32>)> = sqlx::query_as(
+        "SELECT user_id, user_login, user_name, viewers FROM activity_events          WHERE session_id = ? AND kind = 'raid' AND user_id IS NOT NULL AND user_login IS NOT NULL          ORDER BY occurred_at, id",
+    )
+    .bind(session_id)
+    .fetch_all(pool)
+    .await?;
+    let mut raiders: Vec<Raider> = Vec::new();
+    for (user_id, user_login, user_name, viewers) in rows {
+        let viewers = viewers.unwrap_or(0);
+        let user_name = user_name
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| user_login.clone());
+        let total = match raiders.iter().position(|r| r.user_id == user_id) {
+            Some(i) => raiders.remove(i).viewers.saturating_add(viewers),
+            None => viewers,
+        };
+        // The latest raid goes to the front, with that raid's login and name.
+        raiders.insert(
+            0,
+            Raider {
+                user_id,
+                user_login,
+                user_name,
+                viewers: total,
+            },
+        );
+    }
+    Ok(raiders)
+}
+
 /// Counts what is stored for `session_id` (simulated events never are).
 pub async fn session_counts(
     pool: &SqlitePool,
@@ -329,6 +375,79 @@ pub(crate) mod tests {
             }
         );
         assert_eq!(session_counts(&pool, "s2").await.unwrap().raids, 1);
+    }
+
+    #[tokio::test]
+    async fn session_raiders_are_one_each_latest_first_with_the_viewers_added_up() {
+        let pool = pool().await;
+        // (user ID, login, name, viewers, session, time); the same channel raids twice under a new name.
+        type Raid<'a> = (
+            Option<&'a str>,
+            Option<&'a str>,
+            Option<&'a str>,
+            Option<u32>,
+            &'a str,
+            &'a str,
+        );
+        let rows: [Raid; 6] = [
+            (
+                Some("1"),
+                Some("nightowl"),
+                Some("夜貓"),
+                Some(12),
+                "s1",
+                "10:00",
+            ),
+            (Some("2"), Some("pianocat"), None, Some(3), "s1", "10:05"),
+            (
+                Some("1"),
+                Some("nightowl_tw"),
+                Some("夜貓TW"),
+                Some(8),
+                "s1",
+                "10:10",
+            ),
+            (None, Some("ghost"), Some("Ghost"), Some(1), "s1", "10:15"),
+            (Some("4"), None, Some("NoLogin"), Some(1), "s1", "10:20"),
+            (
+                Some("5"),
+                Some("other"),
+                Some("Other"),
+                Some(1),
+                "s2",
+                "10:25",
+            ),
+        ];
+        for (i, (id, login, name, viewers, session, at)) in rows.into_iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, viewers,                  gifted, session_id, occurred_at) VALUES (?, ?, 'raid', ?, ?, ?, ?, 0, ?, ?)",
+            )
+            .bind(i.to_string())
+            .bind(format!("m{i}"))
+            .bind(id)
+            .bind(login)
+            .bind(name)
+            .bind(viewers)
+            .bind(session)
+            .bind(format!("2026-12-01T{at}:00.000000Z"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let raider = |id: &str, login: &str, name: &str, viewers| Raider {
+            user_id: id.into(),
+            user_login: login.into(),
+            user_name: name.into(),
+            viewers,
+        };
+        assert_eq!(
+            session_raiders(&pool, "s1").await.unwrap(),
+            vec![
+                raider("1", "nightowl_tw", "夜貓TW", 20),
+                raider("2", "pianocat", "pianocat", 3),
+            ]
+        );
+        assert_eq!(session_raiders(&pool, "s3").await.unwrap(), vec![]);
     }
 
     #[tokio::test]

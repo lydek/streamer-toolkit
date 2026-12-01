@@ -87,6 +87,79 @@ async function page() {
 const button = (wrapper: Awaited<ReturnType<typeof page>>, label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
 
 describe('ShoutoutsPage', () => {
+  it("suggests this stream's raiders, then channels shouted out before, and picking one only fills in its login", async () => {
+    const base = client.GET.getMockImplementation()!
+    const suggestions: Schemas['ShoutoutSuggestions'] = {
+      raiders: [{ login: 'nightowl_tw', name: '<b>夜貓</b>', viewers: 12 }],
+      past: [{ login: 'pianocat', name: 'PianoCat', count: 3, lastAt: '2026-11-30T12:00:00.000Z' }],
+    }
+    client.GET.mockImplementation(async (path: string) => (path === '/api/admin/shoutouts/suggestions' ? ok(suggestions) : base(path)))
+    const wrapper = await page()
+    const input = wrapper.get(`input[aria-label="${t('shoutouts.soChannel')}"]`)
+    const texts = (selector: string) => [...document.body.querySelectorAll(selector)].map((e) => e.textContent ?? '')
+
+    await input.trigger('focus')
+    await flushPromises()
+    expect(client.GET).toHaveBeenCalledWith('/api/admin/shoutouts/suggestions')
+    expect(texts('.p-autocomplete-option-group')).toEqual([t('shoutouts.suggestRaiders'), t('shoutouts.suggestPast')])
+    const [raider, past] = texts('.p-autocomplete-option')
+    expect(raider, 'the name is text, not markup').toContain('<b>夜貓</b>')
+    expect(raider).toContain('nightowl_tw')
+    expect(raider).toContain(t('shoutouts.raidViewers', { n: 12 }))
+    expect(past).toContain(t('shoutouts.soCount', { n: 3 }))
+    expect(past, 'a name that only differs in case from the login shows once').not.toContain('pianocat')
+
+    // Typing filters on the login or the name, ignoring case and a leading @.
+    await input.setValue('@PIANO')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(texts('.p-autocomplete-option')).toHaveLength(1)
+    expect(texts('.p-autocomplete-option-group')).toEqual([t('shoutouts.suggestPast')])
+
+    ;(document.body.querySelector('.p-autocomplete-option') as HTMLElement).click()
+    await flushPromises()
+    expect((input.element as HTMLInputElement).value).toBe('pianocat')
+    expect(client.POST).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('shows only the latest query and reads the suggestions again on each focus, keeping the text', async () => {
+    const base = client.GET.getMockImplementation()!
+    const past = [
+      { login: 'pianocat', name: 'PianoCat', count: 1, lastAt: '2026-11-30T12:00:00.000Z' },
+      { login: 'nightowl', name: 'NightOwl', count: 1, lastAt: '2026-11-29T12:00:00.000Z' },
+    ]
+    let answer: Schemas['ShoutoutSuggestions'] = { raiders: [], past }
+    let release = () => {}
+    client.GET.mockImplementation(async (path: string) => {
+      if (path !== '/api/admin/shoutouts/suggestions') return base(path)
+      const now = answer
+      return new Promise((resolve) => (release = () => resolve(ok(now))))
+    })
+    const wrapper = await page()
+    const input = wrapper.get(`input[aria-label="${t('shoutouts.soChannel')}"]`)
+    const texts = (selector: string) => [...document.body.querySelectorAll(selector)].map((e) => e.textContent ?? '')
+
+    // Typing while the read on focus is still out: the empty query answering late must not list everything.
+    await input.trigger('focus')
+    await input.setValue('piano')
+    await vi.advanceTimersByTimeAsync(300)
+    release()
+    await flushPromises()
+    expect(texts('.p-autocomplete-option')).toHaveLength(1)
+    expect(texts('.p-autocomplete-option')[0]).toContain('PianoCat')
+
+    // PianoCat raids meanwhile; focusing again with the text kept reads the suggestions again.
+    await input.trigger('blur')
+    answer = { raiders: [{ login: 'pianocat', name: 'PianoCat', viewers: 4 }], past: past.slice(1) }
+    await input.trigger('focus')
+    release()
+    await flushPromises()
+    expect(client.GET.mock.calls.filter(([path]) => path === '/api/admin/shoutouts/suggestions')).toHaveLength(2)
+    expect(texts('.p-autocomplete-option-group')).toEqual([t('shoutouts.suggestRaiders')])
+    expect(texts('.p-autocomplete-option')[0]).toContain(t('shoutouts.raidViewers', { n: 4 }))
+    wrapper.unmount()
+  })
+
   it('shows the estimated state, a falling remaining time and the queue as text', async () => {
     const wrapper = await page()
     const state = wrapper.get('[data-clip-state]').text()

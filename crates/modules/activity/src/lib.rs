@@ -8,8 +8,8 @@ mod infrastructure;
 pub use application::ActivityService;
 pub use infrastructure::{
     db::{
-        ActivityEntry, MIGRATOR, OtherRecords, Ranking, SessionCounts, activity_between, ranking,
-        session_counts, session_entries, session_supporters,
+        ActivityEntry, MIGRATOR, OtherRecords, Raider, Ranking, SessionCounts, activity_between,
+        ranking, session_counts, session_entries, session_raiders, session_supporters,
     },
     http::routes,
     openapi, start,

@@ -8640,6 +8640,36 @@
         }
       }
     },
+    "/api/admin/shoutouts/suggestions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Channels to suggest on the SO page: the latest stream's raiders not shouted out in it yet, then up to 50 channels\nshouted out before.",
+        "operationId": "get_suggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoutoutSuggestions"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`shoutout.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/shoutouts/{id}/replay": {
       "post": {
         "tags": [
@@ -19034,6 +19064,28 @@
           }
         }
       },
+      "ShoutoutSuggestions": {
+        "type": "object",
+        "description": "Raiders first, latest raid first; then channels shouted out before (not among the raiders), latest first.",
+        "required": [
+          "raiders",
+          "past"
+        ],
+        "properties": {
+          "past": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedChannel"
+            }
+          },
+          "raiders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedRaider"
+            }
+          }
+        }
+      },
       "ShoutoutsChangedEvent": {
         "type": "object",
         "description": "A `clips.shoutouts` event exactly as `/ws/admin` sends it whenever a shoutout is kept, so the SO page reads this\nstream's list again. Admin only: overlay sockets never get it, and snapshots do not keep it.",
@@ -20436,6 +20488,57 @@
           }
         ],
         "description": "What an item is, as the queue area names it; names are raw text."
+      },
+      "SuggestedChannel": {
+        "type": "object",
+        "description": "A channel shouted out before, with its latest login and name. `name` is Twitch text: render it as text.",
+        "required": [
+          "login",
+          "name",
+          "count",
+          "lastAt"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Every shoutout kept, including ones Twitch refused.",
+            "minimum": 0
+          },
+          "lastAt": {
+            "type": "string",
+            "description": "RFC 3339 with milliseconds."
+          },
+          "login": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SuggestedRaider": {
+        "type": "object",
+        "description": "A channel that raided this stream and is not shouted out in it yet. `name` is Twitch text: render it as text.",
+        "required": [
+          "login",
+          "name",
+          "viewers"
+        ],
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "viewers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "This stream's raids from the channel added up.",
+            "minimum": 0
+          }
+        }
       },
       "TabBar": {
         "type": "object",
