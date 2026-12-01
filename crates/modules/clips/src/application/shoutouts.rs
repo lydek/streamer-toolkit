@@ -87,6 +87,16 @@ pub struct Shoutout {
     pub raid: bool,
 }
 
+/// A channel shouted out before, with its latest login and name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShoutoutChannel {
+    pub channel: Channel,
+    /// Every shoutout kept, including ones Twitch refused.
+    pub count: u32,
+    /// RFC 3339 with milliseconds.
+    pub last_at: String,
+}
+
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct RepositoryError(pub String);
@@ -102,6 +112,11 @@ pub trait ShoutoutRepository: Send + Sync + 'static {
         &self,
         id: &str,
     ) -> impl Future<Output = Result<Option<Shoutout>, RepositoryError>> + Send;
+    /// The channels shouted out in any session, one each (by ID), latest shoutout first; at most `limit`.
+    fn channels(
+        &self,
+        limit: u32,
+    ) -> impl Future<Output = Result<Vec<ShoutoutChannel>, RepositoryError>> + Send;
 }
 
 /// The stream session now (the live one, or the last one after it ended; `None` before any).
@@ -314,6 +329,11 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
     pub async fn list(&self) -> Result<Vec<Shoutout>, ShoutoutError> {
         let session = (self.session)().await;
         Ok(self.repo.list(session.as_deref()).await?)
+    }
+
+    /// The channels shouted out in any session, latest shoutout first; at most `limit`.
+    pub async fn channels(&self, limit: u32) -> Result<Vec<ShoutoutChannel>, ShoutoutError> {
+        Ok(self.repo.channels(limit).await?)
     }
 
     /// Queues the clip of shoutout `id` again; no shoutout is sent.

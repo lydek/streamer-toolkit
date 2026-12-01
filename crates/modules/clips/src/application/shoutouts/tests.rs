@@ -73,6 +73,10 @@ impl ShoutoutRepository for Arc<MemoryRepo> {
     async fn get(&self, id: &str) -> Result<Option<Shoutout>, RepositoryError> {
         Ok(self.0.lock().unwrap().iter().find(|s| s.id == id).cloned())
     }
+
+    async fn channels(&self, _limit: u32) -> Result<Vec<ShoutoutChannel>, RepositoryError> {
+        unimplemented!("covered by the SQLite tests")
+    }
 }
 
 fn clip(id: &str, secs: u64) -> Clip {

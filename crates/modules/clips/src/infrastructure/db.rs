@@ -3,7 +3,7 @@
 use sqlx::{SqlitePool, migrate::Migrator};
 
 use crate::application::shoutouts::{
-    Channel, RepositoryError, Shoutout, ShoutoutClip, ShoutoutRepository,
+    Channel, RepositoryError, Shoutout, ShoutoutChannel, ShoutoutClip, ShoutoutRepository,
 };
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
@@ -122,6 +122,29 @@ impl ShoutoutRepository for SqliteShoutouts {
         .map_err(storage)?;
         Ok(row.map(Into::into))
     }
+
+    async fn channels(&self, limit: u32) -> Result<Vec<ShoutoutChannel>, RepositoryError> {
+        // UUID v7: the largest ID is the latest shoutout, whose login and name are the channel's latest.
+        let rows: Vec<(String, String, String, String, i64)> = sqlx::query_as(
+            "SELECT s.channel_id, s.channel_login, s.channel_name, s.at, g.n              FROM (SELECT channel_id, MAX(id) AS last_id, COUNT(*) AS n FROM clip_shoutouts                    GROUP BY channel_id ORDER BY last_id DESC LIMIT ?) g              JOIN clip_shoutouts s ON s.id = g.last_id ORDER BY g.last_id DESC",
+        )
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, login, display_name, last_at, n)| ShoutoutChannel {
+                channel: Channel {
+                    id,
+                    login,
+                    display_name,
+                },
+                count: u32::try_from(n).unwrap_or(u32::MAX),
+                last_at,
+            })
+            .collect())
+    }
 }
 
 #[cfg(test)]
@@ -180,5 +203,55 @@ pub(crate) mod tests {
         assert_eq!(repo.list(Some("s3")).await.unwrap(), vec![]);
         assert_eq!(repo.get("01b").await.unwrap(), Some(b));
         assert_eq!(repo.get("nope").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn channels_are_one_each_with_the_latest_name_latest_first() {
+        let repo = SqliteShoutouts::new(pool().await);
+        let renamed = |id: &str, login: &str, at: &str| Shoutout {
+            at: at.into(),
+            channel: Channel {
+                id: "12826".into(),
+                login: login.into(),
+                display_name: login.to_uppercase(),
+            },
+            ..shoutout(id, Some("s1"), true)
+        };
+        let other = Shoutout {
+            channel: Channel {
+                id: "999".into(),
+                login: "pianocat".into(),
+                display_name: "鋼琴貓".into(),
+            },
+            ..shoutout("01b", None, false)
+        };
+        for s in [
+            &renamed("01a", "twitch", "2026-11-30T12:00:00.000Z"),
+            &other,
+            &renamed("01c", "twitch_tw", "2026-12-01T12:00:00.000Z"),
+        ] {
+            repo.insert(s).await.unwrap();
+        }
+        let list = repo.channels(50).await.unwrap();
+        assert_eq!(
+            list,
+            vec![
+                ShoutoutChannel {
+                    channel: Channel {
+                        id: "12826".into(),
+                        login: "twitch_tw".into(),
+                        display_name: "TWITCH_TW".into(),
+                    },
+                    count: 2,
+                    last_at: "2026-12-01T12:00:00.000Z".into(),
+                },
+                ShoutoutChannel {
+                    channel: other.channel.clone(),
+                    count: 1,
+                    last_at: other.at.clone(),
+                },
+            ]
+        );
+        assert_eq!(repo.channels(1).await.unwrap(), list[..1]);
     }
 }

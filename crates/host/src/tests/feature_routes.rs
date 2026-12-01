@@ -807,3 +807,102 @@ async fn credits_need_the_token() {
     let bytes = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
     assert_eq!(&bytes[..], b"null", "before the first stream");
 }
+
+#[tokio::test]
+async fn shoutout_suggestions_list_up_to_50_past_channels_after_leaving_out_the_raiders() {
+    let mut config = test_config();
+    config.db = db::memory_migrated().await;
+    let pool = config.db.clone();
+    sqlx::query(
+        "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at) VALUES          ('s1', 't1', '2026-11-30T09:00:00.000000Z', '2026-11-30T12:00:00.000000Z'),          ('s2', 't2', '2026-12-01T09:00:00.000000Z', NULL)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Cat raided this stream; its shoutout in s1 is the latest of 53, so 50 of the other 52 fill the list.
+    sqlx::query(
+        "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, viewers, gifted,          session_id, occurred_at) VALUES ('a1', 'm1', 'raid', 'cat', 'cat', 'Cat', 2, 0, 's2',          '2026-12-01T10:00:00.000000Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for i in 0..=52 {
+        let channel = if i == 52 {
+            "cat".to_string()
+        } else {
+            format!("c{i:02}")
+        };
+        sqlx::query(
+            "INSERT INTO clip_shoutouts (id, session, at, channel_id, channel_login, channel_name)              VALUES (?, 's1', '2026-11-30T10:00:00.000Z', ?, ?, ?)",
+        )
+        .bind(format!("01{i:02}"))
+        .bind(&channel)
+        .bind(&channel)
+        .bind(&channel)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let app = router(config).unwrap();
+    let req = get_req("/api/admin/shoutouts/suggestions", "127.0.0.1:47810")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(res.into_body(), 65536).await.unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        body["raiders"],
+        serde_json::json!([{ "login": "cat", "name": "Cat", "viewers": 2 }])
+    );
+    let past: Vec<&str> = body["past"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["login"].as_str().unwrap())
+        .collect();
+    let expected: Vec<String> = (2..=51).rev().map(|i| format!("c{i:02}")).collect();
+    assert_eq!(past, expected, "latest first, without Cat, cut at 50");
+}
+
+#[tokio::test]
+async fn shoutout_suggestions_put_this_streams_raiders_not_shouted_out_first() {
+    let mut config = test_config();
+    config.db = db::memory_migrated().await;
+    let pool = config.db.clone();
+    // s2 is the latest stream. Owl raided it twice and was shouted out in it; Cat raided it and was shouted out
+    // only in s1, so Cat is a raider, not a past channel; Dog was shouted out in s1 only.
+    for sql in [
+        "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at) VALUES \
+         ('s1', 't1', '2026-11-30T09:00:00.000000Z', '2026-11-30T12:00:00.000000Z'), \
+         ('s2', 't2', '2026-12-01T09:00:00.000000Z', NULL)",
+        "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, viewers, gifted,          session_id, occurred_at) VALUES          ('a1', 'm1', 'raid', '1', 'owl', '貓頭鷹', 5, 0, 's2', '2026-12-01T10:00:00.000000Z'),          ('a2', 'm2', 'raid', '2', 'cat', '貓', 7, 0, 's2', '2026-12-01T10:05:00.000000Z'),          ('a3', 'm3', 'raid', '1', 'owl', '貓頭鷹', 3, 0, 's2', '2026-12-01T10:10:00.000000Z'),          ('a4', 'm4', 'raid', '3', 'dog', 'Dog', 9, 0, 's1', '2026-11-30T10:00:00.000000Z')",
+        "INSERT INTO clip_shoutouts (id, session, at, channel_id, channel_login, channel_name) VALUES          ('01a', 's1', '2026-11-30T10:01:00.000Z', '3', 'dog', 'Dog'),          ('01b', 's1', '2026-11-30T10:02:00.000Z', '2', 'cat', '貓'),          ('01c', 's2', '2026-12-01T10:11:00.000Z', '1', 'owl', '貓頭鷹')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    let app = router(config).unwrap();
+    let req = |token: bool| {
+        let mut b = get_req("/api/admin/shoutouts/suggestions", "127.0.0.1:47810");
+        if token {
+            b = b.header(header::AUTHORIZATION, format!("Bearer {TOKEN}"));
+        }
+        b.body(Body::empty()).unwrap()
+    };
+    let res = app.clone().oneshot(req(false)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let res = app.oneshot(req(true)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+        serde_json::json!({
+            "raiders": [{ "login": "cat", "name": "貓", "viewers": 7 }],
+            "past": [
+                { "login": "owl", "name": "貓頭鷹", "count": 1, "lastAt": "2026-12-01T10:11:00.000Z" },
+                { "login": "dog", "name": "Dog", "count": 1, "lastAt": "2026-11-30T10:01:00.000Z" },
+            ],
+        })
+    );
+}

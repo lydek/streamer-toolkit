@@ -2527,6 +2527,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoutouts/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channels to suggest on the SO page: the latest stream's raiders not shouted out in it yet, then up to 50 channels
+         *     shouted out before.
+         */
+        get: operations["get_suggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shoutouts/{id}/replay": {
         parameters: {
             query?: never;
@@ -6207,6 +6227,11 @@ export interface components {
              */
             maxClipSecs: number;
         };
+        /** @description Raiders first, latest raid first; then channels shouted out before (not among the raiders), latest first. */
+        ShoutoutSuggestions: {
+            past: components["schemas"]["SuggestedChannel"][];
+            raiders: components["schemas"]["SuggestedRaider"][];
+        };
         /**
          * @description A `clips.shoutouts` event exactly as `/ws/admin` sends it whenever a shoutout is kept, so the SO page reads this
          *     stream's list again. Admin only: overlay sockets never get it, and snapshots do not keep it.
@@ -6676,6 +6701,28 @@ export interface components {
             kind: "media";
             media: string;
             viewer: string;
+        };
+        /** @description A channel shouted out before, with its latest login and name. `name` is Twitch text: render it as text. */
+        SuggestedChannel: {
+            /**
+             * Format: int32
+             * @description Every shoutout kept, including ones Twitch refused.
+             */
+            count: number;
+            /** @description RFC 3339 with milliseconds. */
+            lastAt: string;
+            login: string;
+            name: string;
+        };
+        /** @description A channel that raided this stream and is not shouted out in it yet. `name` is Twitch text: render it as text. */
+        SuggestedRaider: {
+            login: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description This stream's raids from the channel added up.
+             */
+            viewers: number;
         };
         /**
          * @description Which tab groups the admin UI pins in its tab bar, in order (the rest go into "More"; `[]` pins none), and
@@ -14247,6 +14294,34 @@ export interface operations {
                 };
             };
             /** @description `settings.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShoutoutSuggestions"];
+                };
+            };
+            /** @description `shoutout.storage_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

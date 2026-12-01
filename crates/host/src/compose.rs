@@ -10,8 +10,8 @@ use crate::{
     ChatService, Guard, HostConfig, HostError, admin, admin_csp, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_log, console, contests, credits, diagnostics,
     event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay, overlay_test,
-    performance, queue, rehearsal, services, settings, song_events, source_settings, stream_events,
-    stream_summary, tab_bar, templates, text_size, update,
+    performance, queue, rehearsal, services, settings, shoutout_suggestions, song_events,
+    source_settings, stream_events, stream_summary, tab_bar, templates, text_size, update,
 };
 
 /// What the router is built from.
@@ -511,6 +511,10 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         checkin::routes(config.db.clone(), checkin.clone()),
         sound::routes(sounds.clone()),
         clips::routes(clips),
+        shoutout_suggestions::routes(shoutout_suggestions::SuggestionsState {
+            pool: config.db.clone(),
+            shoutouts: shoutouts.clone(),
+        }),
         clips::shoutout_routes(shoutouts),
         credits_routes,
         bgm::routes(music.clone(), player, bus.clone()),

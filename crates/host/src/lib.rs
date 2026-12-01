@@ -28,6 +28,7 @@ mod queue;
 mod rehearsal;
 mod router;
 mod services;
+mod shoutout_suggestions;
 mod song_events;
 mod source_settings;
 mod stream_events;

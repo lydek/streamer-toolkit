@@ -2,8 +2,31 @@
   <!-- SO: the clip queue played on `/overlay/clip/`. Durations and states are the Host's estimates. -->
   <FullPage overlay="clip">
     <div class="shoutouts">
-      <form class="add" data-shoutout @submit.prevent="sendShoutout">
-        <InputText v-model="channel" :placeholder="t('shoutouts.soHint')" :aria-label="t('shoutouts.soChannel')" />
+      <!-- Focus is caught on the way down, before the box lists the suggestions, so they are read again first. -->
+      <form class="add" data-shoutout @submit.prevent="sendShoutout" @focus.capture="readAgain">
+        <!-- Suggestions: this stream's raiders not shouted out yet, then channels shouted out before. Picking one fills
+             in its login only; 送出 SO still sends. Names are Twitch text: text interpolation only. -->
+        <AutoComplete
+          v-model="channel"
+          :suggestions="shown"
+          option-group-label="label"
+          option-group-children="items"
+          complete-on-focus
+          :show-empty-message="false"
+          fluid
+          :placeholder="t('shoutouts.soHint')"
+          :aria-label="t('shoutouts.soChannel')"
+          @complete="suggest($event.query)"
+        >
+          <template #optiongroup="{ option }">{{ option.label }}</template>
+          <template #option="{ option }">
+            <span class="suggestion">
+              <span>{{ known.get(option)?.name ?? option }}</span>
+              <span v-if="known.get(option)?.name.toLowerCase() !== option" class="muted">{{ option }}</span>
+              <span class="muted">{{ known.get(option)?.note }}</span>
+            </span>
+          </template>
+        </AutoComplete>
         <Button type="submit" :label="noScope ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending || !channel.trim()" />
       </form>
       <p v-if="noScope" class="scope-hint" data-no-scope>
@@ -143,6 +166,7 @@
 </template>
 
 <script setup lang="ts">
+import AutoComplete from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
@@ -244,6 +268,41 @@ const history = ref<Schemas['ShoutoutInfo'][]>([])
 const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPE))
 const grant = () => requestScopes([SCOPE], router).catch((e) => toast.add(errorToast(message(e))))
 
+const suggestions = ref<Schemas['ShoutoutSuggestions']>()
+/** Each suggested login's name and what is known of it, for the dropdown. */
+const known = computed(
+  () =>
+    new Map([
+      ...(suggestions.value?.past ?? []).map((c) => [c.login, { name: c.name, note: t('shoutouts.soCount', { n: c.count }) }] as const),
+      ...(suggestions.value?.raiders ?? []).map((c) => [c.login, { name: c.name, note: t('shoutouts.raidViewers', { n: c.viewers }) }] as const),
+    ]),
+)
+const shown = ref<{ label: string; items: string[] }[]>([])
+
+/** The read the next queries share; dropped when the box gets focus or a shoutout goes out, so the next one reads again. */
+let reading: Promise<Schemas['ShoutoutSuggestions'] | undefined> | undefined
+let latestQuery = 0
+const readAgain = () => (reading = undefined)
+
+/** Lists the suggestions matching `query` by login or name; only the latest query's answer is shown. */
+async function suggest(query: string) {
+  const n = ++latestQuery
+  reading ??= api(client.GET('/api/admin/shoutouts/suggestions')).catch((e) => {
+    toast.add(errorToast(message(e)))
+    return undefined
+  })
+  const read = await reading
+  if (n !== latestQuery) return
+  if (read) suggestions.value = read
+  const q = query.trim().replace(/^@/, '').toLowerCase()
+  const hit = (c: { login: string; name: string }) => !q || c.login.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+  const s = suggestions.value
+  shown.value = [
+    { label: t('shoutouts.suggestRaiders'), items: (s?.raiders ?? []).filter(hit).map((c) => c.login) },
+    { label: t('shoutouts.suggestPast'), items: (s?.past ?? []).filter(hit).map((c) => c.login) },
+  ].filter((g) => g.items.length)
+}
+
 async function loadHistory() {
   try {
     history.value = await api(client.GET('/api/admin/shoutouts'))
@@ -264,6 +323,8 @@ async function sendShoutout() {
     else if (shoutout.clip) toast.add(successToast(t('shoutouts.clipQueued')))
   })
   await loadHistory()
+  // A raider shouted out moves down.
+  readAgain()
   sending.value = false
 }
 const replayShoutout = (id: string) => change(() => api(client.POST('/api/admin/shoutouts/{id}/replay', { params: { path: { id } } })))
@@ -350,6 +411,12 @@ void loadHistory()
 
 .add > :first-child {
   flex: 1;
+}
+
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
 }
 
 .playing {
