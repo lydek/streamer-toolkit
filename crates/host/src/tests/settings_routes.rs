@@ -1288,3 +1288,89 @@ async fn chat_dock_persists_and_rejects_bad_bodies() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window_is() {
+    let dir = std::env::temp_dir().join(format!("st-host-chat-window-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let bounds = toolkit_core::settings::WindowBounds {
+        x: -1200,
+        y: 40,
+        width: 420,
+        height: 600,
+    };
+    // The desktop app saved where the window was left.
+    toolkit_core::settings::update(&dir, |s| s.chat_window.bounds = Some(bounds)).unwrap();
+    let app_for = |dir: &PathBuf| {
+        let mut config = test_config();
+        config.data_dir = dir.clone();
+        router(config).unwrap()
+    };
+    let put = |body: &str| {
+        get_req("/api/admin/chat-window", "127.0.0.1:47810")
+            .method(Method::PUT)
+            .header(header::ORIGIN, "http://127.0.0.1:47810")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_owned()))
+            .unwrap()
+    };
+    let get = |app: Router| async move {
+        let res = app
+            .oneshot(
+                get_req("/api/admin/chat-window", "127.0.0.1:47810")
+                    .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+    };
+
+    let app = app_for(&dir);
+    assert_eq!(
+        get(app.clone()).await,
+        serde_json::json!({ "opacity": 70, "zoom": 100 })
+    );
+    let res = app
+        .clone()
+        .oneshot(put(r#"{"opacity":40,"zoom":130}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    // A new router on the same data folder stands in for a restart.
+    assert_eq!(
+        get(app_for(&dir)).await,
+        serde_json::json!({ "opacity": 40, "zoom": 130 })
+    );
+    assert_eq!(
+        toolkit_core::settings::load(&dir).chat_window.bounds,
+        Some(bounds),
+        "changing the look leaves where the window is"
+    );
+    for bad in [
+        r#"{"opacity":10,"zoom":100}"#,
+        r#"{"opacity":70,"zoom":105}"#,
+        r#"{"opacity":70,"zoom":300}"#,
+        r#"{"opacity":70}"#,
+        "nope",
+    ] {
+        let res = app.clone().oneshot(put(bad)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{bad}");
+        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["code"], "chat_window.invalid", "{bad}");
+    }
+    let unauthorized = get_req("/api/admin/chat-window", "127.0.0.1:47810")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        app.oneshot(unauthorized).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

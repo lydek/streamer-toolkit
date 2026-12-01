@@ -1,6 +1,6 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits`; the Host counts open sockets per kind so it
-//! knows whether an overlay is in OBS, and sends each kind only the events its page reads. Sockets without a known
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|chatwindow`; the Host counts open sockets per kind so it
+//! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
 
@@ -49,6 +49,8 @@ pub(crate) enum OverlayKind {
     Polls,
     Clip,
     Credits,
+    /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
+    ChatWindow,
 }
 
 impl OverlayKind {
@@ -68,6 +70,7 @@ impl OverlayKind {
             "polls" => Some(Self::Polls),
             "clip" => Some(Self::Clip),
             "credits" => Some(Self::Credits),
+            "chatwindow" => Some(Self::ChatWindow),
             _ => None,
         }
     }
@@ -115,17 +118,18 @@ impl OverlayKind {
             Self::Polls => &["twitch.contest", APPEARANCE],
             Self::Clip => &["clip.state"],
             Self::Credits => &["credits.play", STOPPED],
+            Self::ChatWindow => &["chat.message", "chat.removed", "chat_window.changed"],
         }
     }
 }
 
 /// Whether a socket of `kind` gets events of `event_type`. Without a known kind (older or custom pages) everything
-/// but viewers' chat, check-ins and redemptions; how much further to go is a product decision.
+/// but viewers' chat, check-ins, redemptions and the chat window's events; how much further to go is a product decision.
 fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
     match kind {
         Some(kind) => kind.reads().contains(&event_type),
         None => {
-            !["chat.", "checkin.", "redemption."]
+            !["chat.", "checkin.", "redemption.", "chat_window."]
                 .iter()
                 .any(|area| event_type.starts_with(area))
                 && !ADMIN_ONLY.contains(&event_type)
@@ -169,6 +173,8 @@ pub(crate) struct OverlayConnections {
     polls: AtomicUsize,
     clip: AtomicUsize,
     credits: AtomicUsize,
+    /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
+    chat_window: AtomicUsize,
     other: AtomicUsize,
     /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
     leaderboard_pages: AtomicUsize,
@@ -195,6 +201,7 @@ impl Default for OverlayConnections {
             polls: AtomicUsize::default(),
             clip: AtomicUsize::default(),
             credits: AtomicUsize::default(),
+            chat_window: AtomicUsize::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
             leaderboard_arrivals: AtomicU64::default(),
@@ -219,6 +226,7 @@ impl OverlayConnections {
             Some(OverlayKind::Polls) => &self.polls,
             Some(OverlayKind::Clip) => &self.clip,
             Some(OverlayKind::Credits) => &self.credits,
+            Some(OverlayKind::ChatWindow) => &self.chat_window,
             None => &self.other,
         }
     }
@@ -648,6 +656,9 @@ struct SnapshotPayload {
     /// At most one: the latest poll.
     #[serde(rename = "twitch.contest")]
     twitch_contest: Vec<crate::contests::ContestEvent>,
+    /// At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots.
+    #[serde(rename = "chat_window.changed", default)]
+    chat_window_changed: Vec<crate::chat_window::ChatWindowChangedEvent>,
     /// At most one: the Twitch overview. Admin only, so absent from overlay snapshots.
     #[serde(rename = "twitch.status", default)]
     twitch_status: Vec<crate::admin::TwitchStatusEvent>,
@@ -689,6 +700,7 @@ mod tests {
             Leaderboard,
             Polls,
             Credits,
+            ChatWindow,
         ];
         for kind in kinds {
             for private in [
@@ -708,7 +720,16 @@ mod tests {
             ] {
                 assert!(!sends(Some(kind), private), "{kind:?} gets {private}");
             }
-            assert_eq!(sends(Some(kind), "chat.message"), kind == Chat, "{kind:?}");
+            assert_eq!(
+                sends(Some(kind), "chat.message"),
+                matches!(kind, Chat | ChatWindow),
+                "{kind:?}"
+            );
+            assert_eq!(
+                sends(Some(kind), "chat_window.changed"),
+                kind == ChatWindow,
+                "{kind:?}"
+            );
             assert_eq!(sends(Some(kind), "alert"), kind == Alerts, "{kind:?}");
         }
         assert!(sends(Some(Checkin), "checkin.stamped"));
@@ -741,6 +762,7 @@ mod tests {
             "checkin.stamped",
             "checkin.changed",
             "redemption.changed",
+            "chat_window.changed",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }
@@ -1012,6 +1034,15 @@ mod tests {
             source: Source::System,
             payload: serde_json::json!({ "textSize": 32 }),
         });
+        bus.retain("chat_window.changed", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "cw".into(),
+            event_type: "chat_window.changed",
+            version: 1,
+            occurred_at: "2026-12-01T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "opacity": 70, "zoom": 100 }),
+        });
         bus.publish(toolkit_core::bus::Event {
             id: "m".into(),
             event_type: "counter.marathon",
@@ -1155,6 +1186,9 @@ mod tests {
         let size = &wire["payload"]["chat.text_size"][0];
         assert_required("ChatTextSizeEvent", size);
         assert_required("ChatTextSizePayload", &size["payload"]);
+        let look = &wire["payload"]["chat_window.changed"][0];
+        assert_required("ChatWindowChangedEvent", look);
+        assert_required("ChatWindowLook", &look["payload"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

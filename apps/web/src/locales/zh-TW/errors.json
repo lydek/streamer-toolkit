@@ -36,6 +36,10 @@
     "chat_dock": {
       "invalid": "聊天室的寬度不正確。"
     },
+    "chat_window": {
+      "invalid": "桌面置頂聊天室的不透明度或縮放不正確。",
+      "open_failed": "無法開啟桌面置頂聊天室。"
+    },
     "services": {
       "invalid": "使用的服務設定格式不正確。"
     },

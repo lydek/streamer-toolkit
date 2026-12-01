@@ -304,6 +304,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat-window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The window's look. */
+        get: operations["chat_window"];
+        /** Saves the window's look and applies it to an open window; where the window is stays as it was. */
+        put: operations["set_chat_window"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat/badges": {
         parameters: {
             query?: never;
@@ -4160,6 +4178,36 @@ export interface components {
         };
         /** @enum {string} */
         ChatTextSizeType: "chat.text_size";
+        /**
+         * @description A `chat_window.changed` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so the
+         *     window has its look as soon as it connects.
+         */
+        ChatWindowChangedEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["ChatWindowLook"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ChatWindowChangedType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        ChatWindowChangedType: "chat_window.changed";
+        /** @description The window's look as the admin UI edits it. */
+        ChatWindowLook: {
+            /**
+             * Format: int32
+             * @description Background opacity in percent, 20-100; the text stays solid.
+             */
+            opacity: number;
+            /**
+             * Format: int32
+             * @description Page zoom in percent, 50-200 in steps of 10.
+             */
+            zoom: number;
+        };
         CheckBody: {
             enabled: boolean;
         };
@@ -6338,6 +6386,8 @@ export interface components {
             "chat.removed": components["schemas"]["ChatRemovedEvent"][];
             /** @description At most one: the chat overlay's text size. */
             "chat.text_size": components["schemas"]["ChatTextSizeEvent"][];
+            /** @description At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots. */
+            "chat_window.changed"?: components["schemas"]["ChatWindowChangedEvent"][];
             /** @description At most one: the check-in backlog and dead letters. Admin only, so absent from overlay snapshots. */
             "checkin.outbox"?: components["schemas"]["CheckinOutboxEvent"][];
             /** @description At most one: the clip player's latest state, published once at start. */
@@ -7922,6 +7972,62 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatDock"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chat_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatWindowLook"];
+                };
+            };
+        };
+    };
+    set_chat_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatWindowLook"];
             };
         };
         responses: {

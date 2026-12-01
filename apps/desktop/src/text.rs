@@ -4,6 +4,7 @@
 pub const APP_NAME: &str = "Streamer Toolkit";
 pub const TRAY_OPEN: &str = "開啟 Streamer Toolkit";
 pub const TRAY_QUIT: &str = "結束";
+pub const CHAT_WINDOW: &str = "桌面置頂聊天室";
 
 pub fn data_folder_unusable(dir: &str, error: &str) -> String {
     format!(

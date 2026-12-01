@@ -1,6 +1,7 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chat_window;
 mod close_hint;
 mod data_folder;
 mod text;
@@ -8,8 +9,9 @@ mod text;
 use std::{
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
 };
 
@@ -68,6 +70,8 @@ struct AppState {
     exiting: AtomicBool,
     db: host::db::SqlitePool,
     close_hint: Mutex<close_hint::CloseHint>,
+    /// Tells the chat window's saver it moved; started with the first move.
+    chat_window_moves: OnceLock<mpsc::Sender<()>>,
 }
 
 fn main() {
@@ -177,6 +181,7 @@ fn main() {
                 exiting: AtomicBool::default(),
                 db,
                 close_hint: Mutex::default(),
+                chat_window_moves: OnceLock::new(),
             });
             create_tray(app.handle())?;
             let handle = app.handle().clone();
@@ -215,7 +220,8 @@ fn main() {
             open_download_page,
             open_twitch_chat,
             open_logs_folder,
-            close_hint
+            close_hint,
+            chat_window::open_chat_window
         ])
         .build(context)
         .unwrap_or_else(|e| fail(&e.to_string()));
@@ -229,6 +235,17 @@ fn main() {
             api.prevent_close();
             admin_close_requested(app);
         }
+        // Before it goes, so a move made just before closing is kept.
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::CloseRequested { .. },
+            ..
+        } if label == chat_window::LABEL => chat_window::save(app),
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Moved(_) | WindowEvent::Resized(_),
+            ..
+        } if label == chat_window::LABEL => chat_window::moved(app),
         // Keep running in the tray when the port page is closed.
         RunEvent::ExitRequested {
             code: None, api, ..
@@ -706,23 +723,23 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .permission("allow-open-twitch-chat")
                 .permission("allow-open-logs-folder")
                 .permission("allow-close-hint")
+                .permission("allow-open-chat-window")
                 // Receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
                 .permission("core:event:allow-listen")
                 .permission("core:event:allow-unlisten"),
         )?;
+        // The chat window shows a read-only page of the same origin: it may only drag and close itself.
+        app.add_capability(
+            CapabilityBuilder::new("chat-window-remote")
+                .remote(format!("http://127.0.0.1:{port}"))
+                .window(chat_window::LABEL)
+                .permission("core:window:allow-start-dragging")
+                .permission("core:window:allow-close"),
+        )?;
         let host_url = format!("http://127.0.0.1:{port}/admin");
         WebviewUrl::External(host_url.parse().expect("valid admin URL"))
     };
-    let allowed_origin = if cfg!(dev) {
-        app.config()
-            .build
-            .dev_url
-            .as_ref()
-            .map(|u| u.origin().ascii_serialization())
-            .unwrap_or_default()
-    } else {
-        format!("http://127.0.0.1:{port}")
-    };
+    let allowed_origin = app_origin(app, port);
     WebviewWindowBuilder::new(app, ADMIN, url)
         .title(text::APP_NAME)
         .inner_size(1100.0, 720.0)
@@ -737,6 +754,20 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()?;
     Ok(())
+}
+
+/// The origin the app's windows load: the Host's, or in dev the Vite origin (devUrl).
+fn app_origin(app: &AppHandle, port: u16) -> String {
+    if cfg!(dev) {
+        app.config()
+            .build
+            .dev_url
+            .as_ref()
+            .map(|u| u.origin().ascii_serialization())
+            .unwrap_or_default()
+    } else {
+        format!("http://127.0.0.1:{port}")
+    }
 }
 
 /// Only /admin pages on the app's own origin: the Host's, or in dev the Vite origin (devUrl).

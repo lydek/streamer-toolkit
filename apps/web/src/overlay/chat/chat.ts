@@ -47,6 +47,7 @@ export type Incoming =
   | components['schemas']['MarathonTestEvent']
   | components['schemas']['BgmTestEvent']
   | components['schemas']['ChatTextSizeEvent']
+  | components['schemas']['ChatWindowChangedEvent']
 
 /**
  * Sets the chat overlay's text size, which the templates read as the CSS variable `--chat-text-size`; `null` keeps

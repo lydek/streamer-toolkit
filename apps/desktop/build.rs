@@ -10,6 +10,7 @@ fn main() {
             "open_twitch_chat",
             "open_logs_folder",
             "close_hint",
+            "open_chat_window",
         ]),
     ))
     .expect("failed to run tauri-build");

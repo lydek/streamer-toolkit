@@ -8,6 +8,7 @@ mod card_packs;
 mod chat_display;
 mod chat_dock;
 mod chat_log;
+mod chat_window;
 mod compose;
 mod console;
 mod contests;
