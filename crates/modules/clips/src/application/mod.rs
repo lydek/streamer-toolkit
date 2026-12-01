@@ -1,6 +1,6 @@
 //! The clip queue and its player. Clips are looked up when added and wait in memory (a restart empties the queue).
 //! One player task owns the timing: it estimates each clip's end from its Helix duration, because the official
-//! clip embed reports nothing back (no start, end or error events) and the overlay stays read-only in video mode too.
+//! clip embed reports nothing back (no start, end or error events).
 
 use std::{
     collections::VecDeque,
@@ -55,12 +55,6 @@ pub trait ClipLookup: Send + Sync + 'static {
         &'a self,
         broadcaster_id: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<String>, LookupError>> + Send + 'a>>;
-
-    /// The clip's signed video file URL, for video mode. Any error means the official embed plays.
-    fn video_url<'a>(
-        &'a self,
-        id: &'a ClipId,
-    ) -> Pin<Box<dyn Future<Output = Result<String, LookupError>> + Send + 'a>>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -124,17 +118,6 @@ impl State {
     }
 }
 
-/// How the overlay shows the current clip.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Media {
-    /// Video mode is looking the video file up; the overlay waits.
-    Resolving,
-    /// The clip's video file; the overlay falls back to the embed by itself if it does not play.
-    Video(String),
-    /// The official embed: video mode is off or the lookup failed.
-    Embed,
-}
-
 /// The player's state for the admin UI and the overlays.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Playback {
@@ -145,11 +128,6 @@ pub struct Playback {
     pub clip: Option<Clip>,
     /// Estimated, from the start of `EstimatedPlaying`; the clip's duration in `Transitioning`; else `None`.
     pub elapsed_ms: Option<u64>,
-    /// How the current or last clip plays; `Embed` before the first clip.
-    pub media: Media,
-    /// Whether a video that cannot play may fall back to the official embed: not for a labelled clip while labelled
-    /// clips are skipped, since the embed would wait at Twitch's warning.
-    pub embed_fallback: bool,
 }
 
 /// Hands the player's state to the overlays; `infrastructure` publishes it on the bus.
@@ -167,11 +145,6 @@ enum Command {
         session: String,
         result: Result<Clip, LookupError>,
     },
-    /// The video file lookup made when a clip starts in video mode; dropped when its session is over.
-    Video {
-        session: String,
-        result: Result<String, LookupError>,
-    },
 }
 
 struct Shared {
@@ -180,7 +153,6 @@ struct Shared {
     session_id: Option<String>,
     /// The current clip, or the last one played; replay plays it again.
     clip: Option<Clip>,
-    media: Media,
     phase_started: Instant,
 }
 
@@ -205,14 +177,11 @@ impl Inner {
             (State::Transitioning, Some(clip)) => Some(clip.duration_ms),
             _ => None,
         };
-        let labeled = s.clip.as_ref().is_some_and(|c| !c.labels.is_empty());
         Playback {
             state: s.state,
             session_id: s.session_id.clone(),
             clip: (s.state != State::Idle).then(|| s.clip.clone()).flatten(),
             elapsed_ms,
-            media: s.media.clone(),
-            embed_fallback: !(labeled && settings::load(&self.data_dir).clips.skip_labeled),
         }
     }
 
@@ -250,7 +219,6 @@ impl ClipsService {
                 state: State::Idle,
                 session_id: None,
                 clip: None,
-                media: Media::Embed,
                 phase_started: Instant::now(),
             }),
             commands,
@@ -262,7 +230,6 @@ impl ClipsService {
                 deadline: None,
                 loaded: false,
                 looked: false,
-                resolved: false,
             }
             .run(receiver),
         );
@@ -286,9 +253,7 @@ impl ClipsService {
         }
         let mut clip = self.0.lookup.clip(&id).await?;
         clip.labels = self.0.lookup.labels(&clip.broadcaster_id).await?;
-        // Twitch's warning only comes with the embed; video mode plays the file without it.
-        let settings = settings::load(&self.0.data_dir).clips;
-        if !clip.labels.is_empty() && settings.skip_labeled && !settings.video_mode {
+        if !clip.labels.is_empty() && self.skip_labeled() {
             return Err(ClipError::ContentLabels);
         }
         let entry = Entry {
@@ -347,23 +312,13 @@ impl ClipsService {
         self.0.modules.is_enabled(modules::CLIPS)
     }
 
-    pub fn video_mode(&self) -> bool {
-        settings::load(&self.0.data_dir).clips.video_mode
-    }
-
-    pub fn set_settings(
-        &self,
-        buffer_secs: u32,
-        skip_labeled: bool,
-        video_mode: bool,
-    ) -> Result<(), ClipError> {
+    pub fn set_settings(&self, buffer_secs: u32, skip_labeled: bool) -> Result<(), ClipError> {
         if buffer_secs > BUFFER_MAX {
             return Err(ClipError::InvalidBuffer);
         }
         settings::update(&self.0.data_dir, |s| {
             s.clips.buffer_secs = buffer_secs;
             s.clips.skip_labeled = skip_labeled;
-            s.clips.video_mode = video_mode;
         })?;
         Ok(())
     }
@@ -377,8 +332,6 @@ struct Player {
     loaded: bool,
     /// The lookup of the current clip has answered.
     looked: bool,
-    /// The video file lookup of the current clip has answered, or none was needed.
-    resolved: bool,
 }
 
 impl Player {
@@ -407,16 +360,7 @@ impl Player {
         }
         s.phase_started = Instant::now();
         drop(s);
-        self.publish();
-    }
-
-    fn publish(&self) {
         (self.inner.publish)(&self.inner.playback());
-    }
-
-    /// Playing starts once the load allowance is over and both lookups have answered.
-    fn ready(&self) -> bool {
-        self.loaded && self.looked && self.resolved
     }
 
     fn state(&self) -> State {
@@ -462,43 +406,8 @@ impl Player {
                     // The saved duration stays; only a deleted clip changes anything.
                     Ok(_) => {}
                 }
-                if self.ready() {
+                if self.loaded {
                     self.playing();
-                }
-            }
-            Command::Video { session, result }
-                if state == State::Loading && self.current_session(&session) =>
-            {
-                self.resolved = true;
-                let media = match result {
-                    Ok(url) => Media::Video(url),
-                    Err(e) => {
-                        let code = match e {
-                            LookupError::NotFound => "clip.not_found".to_owned(),
-                            LookupError::Twitch { code, .. } => code,
-                        };
-                        tracing::warn!(code = %code, "clip video lookup failed; playing the official embed");
-                        // The embed would stop at Twitch's warning for a labelled channel: skip it as an add would.
-                        let labeled = self
-                            .inner
-                            .shared()
-                            .clip
-                            .as_ref()
-                            .is_some_and(|c| !c.labels.is_empty());
-                        if labeled && settings::load(&self.inner.data_dir).clips.skip_labeled {
-                            tracing::info!(
-                                "labelled clip skipped: its embed would wait at Twitch's warning"
-                            );
-                            return self.next();
-                        }
-                        Media::Embed
-                    }
-                };
-                self.inner.shared().media = media;
-                if self.ready() {
-                    self.playing();
-                } else {
-                    self.publish();
                 }
             }
             _ => {}
@@ -509,7 +418,7 @@ impl Player {
         match self.state() {
             State::Loading => {
                 self.loaded = true;
-                if self.ready() {
+                if self.looked {
                     self.playing();
                 }
             }
@@ -558,26 +467,12 @@ impl Player {
         self.loaded = false;
         self.deadline = Some(Instant::now() + LOAD_ALLOWANCE);
         let id = parse_clip_id(&clip.id);
-        let video = id.is_some() && settings::load(&self.inner.data_dir).clips.video_mode;
         self.looked = id.is_none();
-        self.resolved = !video;
-        self.inner.shared().media = if video {
-            Media::Resolving
-        } else {
-            Media::Embed
-        };
         self.set(State::Loading, Some(clip), true);
         let Some(id) = id else { return };
         let session = self.inner.shared().session_id.clone().unwrap_or_default();
-        // The lookups run beside the loop, so skip and stop never wait for Twitch.
+        // The lookup runs beside the loop, so skip and stop never wait for Twitch.
         let inner = self.inner.clone();
-        if video {
-            let (inner, id, session) = (inner.clone(), id.clone(), session.clone());
-            tokio::spawn(async move {
-                let result = inner.lookup.video_url(&id).await;
-                inner.send(Command::Video { session, result });
-            });
-        }
         tokio::spawn(async move {
             let result = inner.lookup.clip(&id).await;
             inner.send(Command::Looked { session, result });

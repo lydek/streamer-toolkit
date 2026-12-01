@@ -18,7 +18,7 @@ use toolkit_core::{
 use utoipa::{OpenApi, ToSchema};
 
 use crate::{
-    application::{self, ClipError, ClipLookup, ClipsService, Entry, Media, Playback},
+    application::{self, ClipError, ClipLookup, ClipsService, Entry, Playback},
     domain::Clip,
 };
 
@@ -82,27 +82,6 @@ impl From<application::State> for PlaybackState {
     }
 }
 
-/// How `/overlay/clip/` shows the current clip: `resolving` while video mode looks the video file up (the overlay
-/// waits), `video` from the clip's video file, `embed` through the official embed (video mode off or the lookup
-/// failed). The overlay may still fall back from `video` to the embed by itself; the Host is not told.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ClipMedia {
-    Resolving,
-    Video,
-    Embed,
-}
-
-impl From<&Media> for ClipMedia {
-    fn from(m: &Media) -> Self {
-        match m {
-            Media::Resolving => Self::Resolving,
-            Media::Video(_) => Self::Video,
-            Media::Embed => Self::Embed,
-        }
-    }
-}
-
 /// A clip with its Twitch text. `title` and `broadcasterName` are Twitch text: render them as text.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -113,7 +92,7 @@ pub struct ClipInfo {
     pub broadcaster_name: String,
     pub duration_ms: u64,
     /// The channel's content classification labels when the clip was queued; with any of them the embed may open
-    /// with a warning that needs a click in OBS. Refused while `skipLabeled` is on and `videoMode` off.
+    /// with a warning that needs a click in OBS. Only queued when `skipLabeled` is off.
     pub labels: Vec<String>,
 }
 
@@ -163,8 +142,6 @@ pub struct ClipQueue {
     /// Estimated: counted from the start of `estimated_playing`, the clip's length in `transitioning`, else `null`.
     #[schema(required)]
     pub elapsed_ms: Option<u64>,
-    /// How the current or last clip plays; `embed` before the first clip.
-    pub media: ClipMedia,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -186,15 +163,11 @@ pub struct SessionInput {
 pub struct ClipSettings {
     /// Seconds between a clip's estimated end and the next clip, 0–30.
     pub buffer_secs: u32,
-    /// Refuse clips from channels with content classification labels (`clip.content_labels`); only while
-    /// `videoMode` is off, since the warning comes with the official embed.
+    /// Refuse clips from channels with content classification labels (`clip.content_labels`).
     pub skip_labeled: bool,
-    /// Play clips from their video file, looked up anonymously on Twitch's undocumented web GQL; any failure plays
-    /// the official embed instead.
-    pub video_mode: bool,
 }
 
-/// The `payload` of a `clip.state` event: what `/overlay/clip/` needs to show the clip and its caption.
+/// The `payload` of a `clip.state` event: what `/overlay/clip/` needs to show the embed and its caption.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ClipStatePayload {
@@ -204,13 +177,6 @@ pub struct ClipStatePayload {
     /// `null` when `idle`.
     #[schema(required)]
     pub clip: Option<ClipRef>,
-    pub media: ClipMedia,
-    /// The clip's signed video file URL on Twitch's clip CDN when `media` is `video`, else `null`.
-    #[schema(required)]
-    pub video_url: Option<String>,
-    /// Whether the overlay may switch a video that cannot play to the official embed; `false` for a labelled clip
-    /// while labelled clips are skipped (the embed would wait at Twitch's warning), so it shows nothing instead.
-    pub embed_fallback: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -257,12 +223,6 @@ fn state_payload(p: &Playback) -> ClipStatePayload {
             broadcaster_name: c.broadcaster_name.clone(),
             duration_ms: c.duration_ms,
         }),
-        media: (&p.media).into(),
-        video_url: match &p.media {
-            Media::Video(url) => Some(url.clone()),
-            _ => None,
-        },
-        embed_fallback: p.embed_fallback,
     }
 }
 
@@ -322,7 +282,6 @@ pub(crate) async fn list_clips(State(s): State<Arc<ClipsService>>) -> Json<ClipQ
         session_id: p.session_id,
         current: p.clip.map(Into::into),
         elapsed_ms: p.elapsed_ms,
-        media: (&p.media).into(),
     })
 }
 
@@ -336,7 +295,7 @@ pub(crate) async fn list_clips(State(s): State<Arc<ClipsService>>) -> Json<ClipQ
         (status = 200, body = QueueEntry),
         (status = 400, description = "`clip.invalid_input`: not a Twitch clip URL or ID; other `twitch.*` sign-in codes such as `twitch.sign_in_expired` or `twitch.invalid_response`", body = ErrorBody),
         (status = 404, description = "`clip.not_found`: Twitch has no such clip", body = ErrorBody),
-        (status = 409, description = "`clip.queue_full` (50 clips), `clip.content_labels` (the channel has content classification labels, `skipLabeled` is on and `videoMode` off), `twitch.client_id_required` or `twitch.sign_in_required`", body = ErrorBody),
+        (status = 409, description = "`clip.queue_full` (50 clips), `clip.content_labels` (the channel has content classification labels and `skipLabeled` is on), `twitch.client_id_required` or `twitch.sign_in_required`", body = ErrorBody),
         (status = 500, description = "`twitch.storage_failed`", body = ErrorBody),
         (status = 502, description = "`twitch.request_refused`, `twitch.rate_limited` or `twitch.unreachable`", body = ErrorBody),
     )
@@ -460,7 +419,6 @@ pub(crate) async fn clip_settings(State(s): State<Arc<ClipsService>>) -> Json<Cl
     Json(ClipSettings {
         buffer_secs: s.buffer_secs(),
         skip_labeled: s.skip_labeled(),
-        video_mode: s.video_mode(),
     })
 }
 
@@ -482,7 +440,7 @@ pub(crate) async fn set_clip_settings(
     let Ok(Json(b)) = body else {
         return clip_error(ClipError::InvalidBuffer);
     };
-    match s.set_settings(b.buffer_secs, b.skip_labeled, b.video_mode) {
+    match s.set_settings(b.buffer_secs, b.skip_labeled) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => clip_error(e),
     }
@@ -518,7 +476,7 @@ mod tests {
     use super::*;
     use crate::application::{
         LookupError,
-        tests::{FakeLookup, KNOWN, VIDEO_URL, data_dir},
+        tests::{FakeLookup, KNOWN, data_dir},
     };
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
@@ -583,7 +541,6 @@ mod tests {
         assert_eq!(list["current"]["id"], KNOWN);
         assert!(list["sessionId"].is_string());
         assert_eq!(list["elapsedMs"], serde_json::Value::Null);
-        assert_eq!(list["media"], "video");
         assert_eq!(list["queue"].as_array().unwrap().len(), 2);
         assert_eq!(list["queue"][0], second);
 
@@ -632,13 +589,6 @@ mod tests {
             serde_json::json!({ "id": KNOWN, "title": "F1 2017 E3 Gameplay!",
                                 "broadcasterName": "Twitch", "durationMs": 30_000 })
         );
-        assert_eq!(payload["media"], "resolving");
-        assert_eq!(payload["videoUrl"], serde_json::Value::Null);
-        let resolved: serde_json::Value =
-            serde_json::from_str(&events.recv().await.unwrap()).unwrap();
-        assert_eq!(resolved["payload"]["state"], "loading");
-        assert_eq!(resolved["payload"]["media"], "video");
-        assert_eq!(resolved["payload"]["videoUrl"], VIDEO_URL);
         let session = payload["sessionId"].as_str().unwrap().to_owned();
 
         let skip = format!(r#"{{"sessionId":"{session}"}}"#);
@@ -686,26 +636,22 @@ mod tests {
         let get = || empty("GET", "/api/admin/clips/settings");
         assert_eq!(
             send(&app, get()).await.1,
-            serde_json::json!({ "bufferSecs": 2, "skipLabeled": true, "videoMode": true })
+            serde_json::json!({ "bufferSecs": 2, "skipLabeled": true })
         );
         let put = |body: &str| json("PUT", "/api/admin/clips/settings", body);
         assert_eq!(
-            send(
-                &app,
-                put(r#"{"bufferSecs":5,"skipLabeled":false,"videoMode":false}"#)
-            )
-            .await
-            .0,
+            send(&app, put(r#"{"bufferSecs":5,"skipLabeled":false}"#))
+                .await
+                .0,
             StatusCode::NO_CONTENT
         );
         assert_eq!(
             send(&app, get()).await.1,
-            serde_json::json!({ "bufferSecs": 5, "skipLabeled": false, "videoMode": false })
+            serde_json::json!({ "bufferSecs": 5, "skipLabeled": false })
         );
         for body in [
-            r#"{"bufferSecs":31,"skipLabeled":true,"videoMode":true}"#,
-            r#"{"bufferSecs":-1,"skipLabeled":true,"videoMode":true}"#,
-            r#"{"bufferSecs":2,"skipLabeled":true}"#,
+            r#"{"bufferSecs":31,"skipLabeled":true}"#,
+            r#"{"bufferSecs":-1,"skipLabeled":true}"#,
             r#"{"bufferSecs":2}"#,
             "{}",
         ] {
@@ -723,10 +669,6 @@ mod tests {
     #[tokio::test]
     async fn refusals_carry_their_codes() {
         let (app, _) = app("refusals", None);
-        // Labeled channels are only refused for the official embed.
-        let embed_only = r#"{"bufferSecs":2,"skipLabeled":true,"videoMode":false}"#;
-        let res = send(&app, json("PUT", "/api/admin/clips/settings", embed_only)).await;
-        assert_eq!(res.0, StatusCode::NO_CONTENT);
         for (body, status, code) in [
             (
                 r#"{"input":"https://example.com/clip"}"#,

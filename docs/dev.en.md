@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: eafe01b1db28e14b718d50a44c459825e5c56eac4867940ec9e57d776dbf7d39 -->
+<!-- source: docs/dev.md source-sha256: 40a370834b83f0df5d015633e1fe0a853ed46fecdab9be3b32e97778f5b1b0fe -->
 [繁體中文](dev.md) | **English**
 
 # Development
@@ -143,7 +143,7 @@ A soft limit, not checked in CI. Whether to split a file depends on how many rea
 - User templates and overlays are never rendered directly in the admin window; previews go in an iframe with only `sandbox="allow-scripts"` and receive data via `postMessage`.
 - Escape all viewer input, such as chat messages and display names, to prevent XSS.
 - Tokens are stored in Windows Credential Manager (entries kept separate per data directory) and wrapped in `SecretString` in code; never in logs, plaintext files or backups.
-- The repo is public: never commit secrets, tokens or personal data. Twitch uses the Device Code Flow, so no client secret is needed; each user registers their own Client ID and stores it in settings; it is never built into the repo. The one exception is SO clip video mode: it queries Twitch's undocumented GQL anonymously with the public Client-ID of Twitch's web player, never with the user's token, and plays the official embed on any failure; this breaks Twitch's terms and can stop working at any time (see "SO clip queue" in [architecture.en.md](architecture.en.md)).
+- The repo is public: never commit secrets, tokens or personal data. Twitch uses the Device Code Flow, so no client secret is needed; each user registers their own Client ID and stores it in settings; it is never built into the repo.
 - Redemption events are deduplicated by Twitch redemption ID.
 - Back up the database automatically before migrations; no operation may silently delete data.
 - Times are always stored in UTC; "daily" features (such as check-ins) use the time zone set by the streamer.

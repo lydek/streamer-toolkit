@@ -19,7 +19,7 @@ Streamer Toolkit: a local-first Twitch streaming toolkit for Windows. Goal: feat
 - Simulated events (`source=simulation`) never go into real business records (redemption records, check-in records).
 - No silent data loss. Back up the database before running migrations.
 - Licenses: the project is MIT. Never add a GPL, LGPL or AGPL dependency; new Rust dependencies must pass `cargo deny check`, and frontend dependencies must be checked with `pnpm licenses list`. Bundled assets need a redistributable license recorded in `assets/CREDITS.md`.
-- The repo is public. Never commit secrets, tokens or personal data. Twitch auth uses the Device Code Flow, so there is no client secret; each user registers their own Twitch app and stores the Client ID in settings, so never hard-code one. Exception: SO clip playback may query Twitch's undocumented web GQL anonymously with Twitch's public web Client-ID (never with the user's token) to get a clip's video URL; it must fall back to the official embed on any failure. This breaks Twitch's terms and can stop working at any time (`docs/architecture.md`).
+- The repo is public. Never commit secrets, tokens or personal data. Twitch auth uses the Device Code Flow, so there is no client secret; each user registers their own Twitch app and stores the Client ID in settings, so never hard-code one.
 
 ## Conventions
 - Docs: `README.md` and everything under `docs/` (except `docs/archive/`) are written in Traditional Chinese (`zh-TW`), which is authoritative. Each has an English translation `<name>.en.md`. This file is English only.

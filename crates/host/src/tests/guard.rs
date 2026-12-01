@@ -223,18 +223,6 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         res.headers()[header::CONTENT_SECURITY_POLICY],
         CLIP_OVERLAY_CSP
     );
-    // Video only from the one host clip video URLs are accepted from.
-    let media: Vec<&str> = CLIP_OVERLAY_CSP
-        .split("; ")
-        .filter(|d| d.starts_with("media-src"))
-        .collect();
-    assert_eq!(
-        media,
-        [format!(
-            "media-src https://{}",
-            integrations::twitch::gql::CLIP_CDN_HOST
-        )]
-    );
 
     let asset = Web::iter()
         .find(|p| p.starts_with("assets/"))

@@ -1,19 +1,12 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Knows `KNOWN` (30 s long) only; `failure` overrides every answer from then on. Video files are looked up
-/// in `video_delay` of paused time and fail with `video_failure` when set.
+/// Knows `KNOWN` (30 s long) only; `failure` overrides every answer from then on.
 pub(crate) struct FakeLookup {
     failure: Mutex<Option<LookupError>>,
-    video_failure: Mutex<Option<LookupError>>,
-    video_delay: Mutex<Duration>,
     pub(crate) calls: AtomicUsize,
     label_calls: AtomicUsize,
-    video_calls: AtomicUsize,
 }
-
-pub(crate) const VIDEO_URL: &str =
-    "https://d1ndex63qxojbr.cloudfront.net/nauth/a/index.mp4?sig=1&token=t";
 
 pub(crate) const KNOWN: &str = "CrispyJollyGullHassaanChop-nPlLKGxGRcBj37e4";
 /// From a channel with a content classification label.
@@ -24,24 +17,13 @@ impl FakeLookup {
     pub(crate) fn new(failure: Option<LookupError>) -> Arc<Self> {
         Arc::new(Self {
             failure: Mutex::new(failure),
-            video_failure: Mutex::new(None),
-            video_delay: Mutex::new(Duration::ZERO),
             calls: AtomicUsize::new(0),
             label_calls: AtomicUsize::new(0),
-            video_calls: AtomicUsize::new(0),
         })
     }
 
     fn fail(&self, e: LookupError) {
         *self.failure.lock().unwrap() = Some(e);
-    }
-
-    fn fail_video(&self, e: LookupError) {
-        *self.video_failure.lock().unwrap() = Some(e);
-    }
-
-    fn delay_video(&self, ms: u64) {
-        *self.video_delay.lock().unwrap() = Duration::from_millis(ms);
     }
 }
 
@@ -84,21 +66,6 @@ impl ClipLookup for FakeLookup {
                 LABELED_CHANNEL => vec!["Gambling".into()],
                 _ => Vec::new(),
             })
-        })
-    }
-
-    fn video_url<'a>(
-        &'a self,
-        _id: &'a ClipId,
-    ) -> Pin<Box<dyn Future<Output = Result<String, LookupError>> + Send + 'a>> {
-        self.video_calls.fetch_add(1, Ordering::SeqCst);
-        Box::pin(async move {
-            let delay = *self.video_delay.lock().unwrap();
-            tokio::time::sleep(delay).await;
-            match self.video_failure.lock().unwrap().clone() {
-                Some(e) => Err(e),
-                None => Ok(VIDEO_URL.into()),
-            }
         })
     }
 }
@@ -284,14 +251,11 @@ async fn clips_switch_after_load_duration_and_buffer() {
     use State::*;
     assert_eq!(
         states,
-        // Each `Loading` is published again once the video file is found.
         [
             Idle,
             Loading,
-            Loading,
             EstimatedPlaying,
             Transitioning,
-            Loading,
             Loading,
             EstimatedPlaying,
             Transitioning,
@@ -322,10 +286,10 @@ async fn the_buffer_setting_is_checked_and_used() {
     let (service, _) = service("buffer", FakeLookup::new(None));
     assert_eq!(service.buffer_secs(), 2);
     assert_eq!(
-        service.set_settings(31, true, true),
+        service.set_settings(31, true),
         Err(ClipError::InvalidBuffer)
     );
-    service.set_settings(0, true, true).unwrap();
+    service.set_settings(0, true).unwrap();
     assert_eq!(service.buffer_secs(), 0);
     service.add(KNOWN).await.unwrap();
     after(33_001).await;
@@ -341,23 +305,11 @@ async fn labeled_channels_are_refused_unless_allowed() {
     let (service, _) = service("labels", FakeLookup::new(None));
     service.stop(); // keep the queue still: nothing is playing yet
     assert!(service.skip_labeled(), "on by default");
-    assert!(service.video_mode(), "on by default");
-    let video = service.add(LABELED).await.unwrap();
-    assert_eq!(
-        video.clip.labels,
-        ["Gambling"],
-        "video mode plays without the warning"
-    );
-
-    service.set_settings(2, true, false).unwrap();
-    assert!(!service.video_mode());
-    after(1).await; // the first clip started and left the queue
-    let queued = service.list();
     assert_eq!(service.add(LABELED).await, Err(ClipError::ContentLabels));
-    assert_eq!(service.list(), queued);
+    assert!(service.list().is_empty());
     service.add(KNOWN).await.unwrap();
 
-    service.set_settings(2, false, false).unwrap();
+    service.set_settings(2, false).unwrap();
     assert!(!service.skip_labeled());
     let entry = service.add(LABELED).await.unwrap();
     assert_eq!(entry.clip.labels, ["Gambling"]);
@@ -370,128 +322,9 @@ async fn starting_a_clip_looks_up_the_clip_only() {
     service.add(KNOWN).await.unwrap();
     after(3_001).await;
     assert_eq!(service.playback().state, State::EstimatedPlaying);
-    // Adding asked for the clip and its labels; starting it asked for the clip again and its video, not the labels.
+    // Adding asked for the clip and its labels; starting it asked for the clip again, not the labels.
     assert_eq!(lookup.calls.load(Ordering::SeqCst), 2);
     assert_eq!(lookup.label_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(lookup.video_calls.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test(start_paused = true)]
-async fn video_mode_publishes_the_video_url_or_falls_back_to_the_embed() {
-    let lookup = FakeLookup::new(None);
-    let (service, published) = service("video", lookup.clone());
-    service.add(KNOWN).await.unwrap();
-    service.add(KNOWN).await.unwrap();
-    after(1).await;
-    let media: Vec<Media> = published.lock().unwrap()[1..]
-        .iter()
-        .map(|p| p.media.clone())
-        .collect();
-    assert_eq!(
-        media,
-        [Media::Resolving, Media::Video(VIDEO_URL.into())],
-        "the overlay waits for the lookup"
-    );
-    assert_eq!(service.playback().state, State::Loading);
-
-    lookup.fail_video(LookupError::Twitch {
-        status: 502,
-        code: "twitch.invalid_response".into(),
-    });
-    service.skip(&session(&service));
-    after(1).await;
-    assert_eq!(
-        service.playback().media,
-        Media::Embed,
-        "a failure plays the embed"
-    );
-    after(3_000).await;
-    assert_eq!(service.playback().state, State::EstimatedPlaying);
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_labelled_clip_whose_video_cannot_be_found_is_skipped_while_skipping_is_on() {
-    let lookup = FakeLookup::new(None);
-    let (service, _) = service("video-labeled", lookup.clone());
-    lookup.fail_video(LookupError::Twitch {
-        status: 502,
-        code: "twitch.invalid_response".into(),
-    });
-    service.add(LABELED).await.unwrap();
-    service.add(KNOWN).await.unwrap();
-    after(1).await;
-    let playing = service.playback();
-    assert_eq!(
-        playing.clip.unwrap().id,
-        KNOWN,
-        "the labelled one is skipped"
-    );
-    assert_eq!(playing.media, Media::Embed);
-
-    service.set_settings(2, false, true).unwrap();
-    service.add(LABELED).await.unwrap();
-    service.skip(&session(&service));
-    after(1).await;
-    assert_eq!(
-        service.playback().clip.unwrap().labels,
-        ["Gambling"],
-        "with skipping off it plays through the embed"
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_slow_video_lookup_holds_the_clock() {
-    let lookup = FakeLookup::new(None);
-    lookup.delay_video(5_000);
-    let (service, _) = service("video-slow", lookup.clone());
-    service.add(KNOWN).await.unwrap();
-    after(4_000).await;
-    let p = service.playback();
-    assert_eq!((p.state, p.media), (State::Loading, Media::Resolving));
-    after(1_001).await;
-    let p = service.playback();
-    assert_eq!(
-        p.state,
-        State::EstimatedPlaying,
-        "starts once the video is found"
-    );
-    assert_eq!(p.media, Media::Video(VIDEO_URL.into()));
-    assert!(
-        p.elapsed_ms.unwrap() <= 1,
-        "counted from the lookup's answer"
-    );
-
-    // A lookup that answers after its clip was skipped changes nothing.
-    service.add(KNOWN).await.unwrap();
-    service.add(KNOWN).await.unwrap();
-    after(33_000).await; // 30 s clip and 2 s buffer: the next clip started resolving 1 s ago
-    let skipped = session(&service);
-    assert_eq!(service.playback().media, Media::Resolving);
-    service.skip(&skipped);
-    after(4_500).await; // the skipped clip's lookup answered 0.5 s ago
-    let p = service.playback();
-    assert_ne!(p.session_id.as_deref(), Some(skipped.as_str()));
-    assert_eq!((p.state, p.media), (State::Loading, Media::Resolving));
-    after(1_000).await;
-    assert_eq!(service.playback().state, State::EstimatedPlaying);
-}
-
-#[tokio::test(start_paused = true)]
-async fn without_video_mode_the_embed_plays_and_nothing_is_looked_up() {
-    let lookup = FakeLookup::new(None);
-    let (service, published) = service("video-off", lookup.clone());
-    service.set_settings(2, true, false).unwrap();
-    service.add(KNOWN).await.unwrap();
-    after(1).await;
-    assert_eq!(service.playback().media, Media::Embed);
-    after(3_000).await;
-    assert_eq!(service.playback().state, State::EstimatedPlaying);
-    assert_eq!(lookup.video_calls.load(Ordering::SeqCst), 0);
-    let states: Vec<State> = published.lock().unwrap().iter().map(|p| p.state).collect();
-    assert_eq!(
-        states,
-        [State::Idle, State::Loading, State::EstimatedPlaying]
-    );
 }
 
 #[tokio::test(start_paused = true)]
