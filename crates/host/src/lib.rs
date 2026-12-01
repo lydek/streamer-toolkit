@@ -71,9 +71,9 @@ use tokio::net::TcpListener;
 const ADMIN_CSP: &str = "script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:";
 const OVERLAY_CSP: &str = "script-src 'self'; object-src 'none'";
-/// The clip overlay may frame Twitch's official clip embed and play video from Twitch's clip CDN
-/// (`integrations::twitch::gql::CLIP_CDN_HOST`), nothing else.
-const CLIP_OVERLAY_CSP: &str = "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv; media-src https://d1ndex63qxojbr.cloudfront.net";
+/// The clip overlay may frame Twitch's official clip embed and nothing else.
+const CLIP_OVERLAY_CSP: &str =
+    "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv";
 /// The only pages the admin window may frame: the chat and alert overlays as template previews and the stamp card
 /// overlay as the card style preview, which the admin UI puts in `sandbox="allow-scripts"` iframes. The release IPC
 /// capability covers the whole Host origin, so no other same-origin page may be framed.
@@ -132,19 +132,16 @@ pub struct TwitchEndpoints {
     pub eventsub: String,
     /// Anonymous chat over IRC, read only for Twitch's first-chat mark.
     pub irc: String,
-    /// Twitch's undocumented web GQL, asked anonymously for SO clip video files only.
-    pub gql: String,
 }
 
 impl Default for TwitchEndpoints {
     fn default() -> Self {
-        use integrations::twitch::{auth, eventsub, gql, helix, irc};
+        use integrations::twitch::{auth, eventsub, helix, irc};
         Self {
             oauth: auth::OAUTH_BASE.into(),
             helix: helix::HELIX_BASE.into(),
             eventsub: eventsub::EVENTSUB_URL.into(),
             irc: irc::IRC_URL.into(),
-            gql: gql::GQL_URL.into(),
         }
     }
 }
@@ -164,7 +161,6 @@ impl TwitchEndpoints {
             helix: format!("http://{base}/helix"),
             eventsub: format!("ws://{base}/eventsub"),
             irc: format!("ws://{base}/irc"),
-            gql: format!("http://{base}/gql"),
         })
     }
 }

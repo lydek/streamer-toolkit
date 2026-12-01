@@ -182,7 +182,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let viewers = Arc::new(viewers::start(config.db.clone(), profiles.clone()));
     let clip_twitch = Arc::new(admin::TwitchClips {
         helix: config.twitch.helix.clone(),
-        gql: config.twitch.gql.clone(),
         http: http.clone(),
         twitch: twitch.clone(),
     });

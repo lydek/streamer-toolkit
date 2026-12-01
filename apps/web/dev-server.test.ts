@@ -71,11 +71,6 @@ it('picks the CSP the Host sends for each page', () => {
   expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(OVERLAY_CSP)
   expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(OVERLAY_CSP)
   expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(CLIP_OVERLAY_CSP)
-  // Clip video only from Twitch's clip CDN; no other overlay plays outside media.
-  expect(CLIP_OVERLAY_CSP.split('; ').filter((d) => d.startsWith('media-src'))).toEqual([
-    'media-src https://d1ndex63qxojbr.cloudfront.net',
-  ])
-  expect(OVERLAY_CSP).not.toContain('media-src')
   // Nothing from a Host header gets into the policy except a plain host name and port.
   expect(devCsp('/admin/', "x; script-src 'unsafe-inline'")).toBe(`${ADMIN_CSP}; frame-src 'none'`)
   expect(devCsp('/admin/')).toBe(`${ADMIN_CSP}; frame-src 'none'`)

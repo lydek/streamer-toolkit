@@ -59,7 +59,6 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
             helix: "http://127.0.0.1:1".into(),
             eventsub: "ws://127.0.0.1:1".into(),
             irc: "ws://127.0.0.1:1".into(),
-            gql: "http://127.0.0.1:1".into(),
         },
         obs_secrets: Arc::new(NoSecrets),
         alert_timing: AlertTiming::default(),

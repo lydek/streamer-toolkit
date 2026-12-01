@@ -28,9 +28,9 @@ test('a queued clip with long names stays inside a 360px page', async ({ page })
   await mockAdmin(page)
   const clip = { id: 'Clip', title: 'A'.repeat(90), broadcasterName: 'B'.repeat(25), durationMs: 30_000, labels: ['Gambling'] }
   await page.route('**/api/admin/clips', (r) =>
-    r.fulfill({ json: { queue: [{ entry: 'e1', ...clip }], state: 'stopped', sessionId: 's1', current: clip, elapsedMs: null, media: 'embed' } }),
+    r.fulfill({ json: { queue: [{ entry: 'e1', ...clip }], state: 'stopped', sessionId: 's1', current: clip, elapsedMs: null } }),
   )
-  await page.route('**/api/admin/clips/settings', (r) => r.fulfill({ json: { bufferSecs: 2, skipLabeled: false, videoMode: false } }))
+  await page.route('**/api/admin/clips/settings', (r) => r.fulfill({ json: { bufferSecs: 2, skipLabeled: false } }))
   const shoutout = { id: 's1', at: '2026-11-30T13:37:00.000Z', channelLogin: 'b', channelName: clip.broadcasterName }
   await page.route('**/api/admin/shoutouts', (r) =>
     r.fulfill({ json: [{ ...shoutout, clip: { id: 'Clip', title: clip.title, durationMs: 30_000 }, shoutoutError: 'shoutout.cooldown', raid: true }] }),

@@ -50,7 +50,6 @@ async fn main() {
             helix: format!("http://{unreachable}"),
             eventsub: format!("ws://{unreachable}"),
             irc: format!("ws://{unreachable}"),
-            gql: format!("http://{unreachable}"),
         }),
         obs_secrets: Arc::new(InMemory::default()),
         // Short enough for a queue of alerts to play within a test, long enough to see each one.

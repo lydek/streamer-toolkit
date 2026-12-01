@@ -25,7 +25,7 @@
           <div class="playing">
             <b v-if="clips.current">{{ clips.current.title }}</b>
             <span class="muted" data-clip-state>{{ stateLine }}</span>
-            <Tag v-if="clips.current?.labels.length && clips.media === 'embed'" :value="t('shoutouts.labeledHint')" severity="warn" class="hint" />
+            <Tag v-if="clips.current?.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" class="hint" />
           </div>
           <div class="controls">
             <Button :label="t('shoutouts.play')" icon="pi pi-play" text :disabled="!canPlay" @click="command('play')" />
@@ -51,7 +51,7 @@
             </thead>
             <tbody>
               <tr v-for="c in clips.queue" :key="c.entry">
-                <td>{{ c.title }} <Tag v-if="c.labels.length && !savedVideoMode" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
+                <td>{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                 <td>{{ c.broadcasterName }}</td>
                 <td>{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                 <td class="end">
@@ -108,10 +108,6 @@
             <span>{{ t('shoutouts.seconds') }}</span>
           </span>
         </FormRow>
-        <FormRow :label="t('shoutouts.videoMode')" label-id="so-video-mode" end>
-          <ToggleSwitch v-model="videoMode" aria-labelledby="so-video-mode" @update:model-value="commitVideoMode" />
-        </FormRow>
-        <!-- Only the official embed opens Twitch's warning; in video mode the switch still counts when a video falls back to it. -->
         <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
           <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
         </FormRow>
@@ -195,12 +191,9 @@ const remaining = computed(() => {
 })
 const stateLine = computed(() => {
   const c = clips.value!
-  const playing = c.state === 'loading' || c.state === 'estimated_playing'
   return [
     c.current?.broadcasterName,
     t(`shoutouts.state.${c.state}`),
-    // How the overlay plays it; it may still fall back from the video to the embed without telling the Host.
-    playing && c.media !== 'resolving' ? t(`shoutouts.media.${c.media}`) : undefined,
     remaining.value === null ? undefined : t('shoutouts.remaining', { s: remaining.value }),
   ]
     .filter(Boolean)
@@ -285,22 +278,16 @@ function command(name: Command) {
   })
 }
 
-// The settings as saved. PUT takes them all, so each save sends the others as they are now; leaving the page waits
+// The settings as saved. PUT takes them all, so each save sends the other one as it is now; leaving the page waits
 // for a save still running and stays when it fails.
 const loaded = ref(false)
 const savedBuffer = ref(0)
 const savedSkipLabeled = ref(true)
-const savedVideoMode = ref(true)
 const save = (patch: Partial<Schemas['ClipSettings']>) =>
-  api(
-    client.PUT('/api/admin/clips/settings', {
-      body: { bufferSecs: savedBuffer.value, skipLabeled: savedSkipLabeled.value, videoMode: savedVideoMode.value, ...patch },
-    }),
-  )
+  api(client.PUT('/api/admin/clips/settings', { body: { bufferSecs: savedBuffer.value, skipLabeled: savedSkipLabeled.value, ...patch } }))
 const queue = settingQueue()
 const { value: buffer, commit: commitBuffer } = useDrawerSetting(savedBuffer, (bufferSecs) => save({ bufferSecs }), queue)
 const { value: skipLabeled, commit: commitSkipLabeled } = useDrawerSetting(savedSkipLabeled, (v) => save({ skipLabeled: v }), queue)
-const { value: videoMode, commit: commitVideoMode } = useDrawerSetting(savedVideoMode, (v) => save({ videoMode: v }), queue)
 const savedMaxClipSecs = ref(60)
 const savedClipDays = ref(90)
 const savedAutoOnRaid = ref(false)
@@ -322,7 +309,6 @@ async function loadSettings() {
     savedAutoOnRaid.value = so.autoOnRaid
     savedBuffer.value = s.bufferSecs
     savedSkipLabeled.value = s.skipLabeled
-    savedVideoMode.value = s.videoMode
     loaded.value = true
   } catch (e) {
     toast.add(errorToast(message(e)))

@@ -1,5 +1,5 @@
-//! The clip queue's lookup port: Helix for clips and labels, Twitch's web GQL (anonymous) for video files. Also the
-//! shoutout port: channels, recent clips and Twitch shoutouts on Helix.
+//! The clip queue's lookup port: clips and labels on Helix. Also the shoutout port: channels, recent clips and
+//! Twitch shoutouts on Helix.
 
 use std::sync::Arc;
 
@@ -8,7 +8,6 @@ use integrations::{
     tls::HttpsClient,
     twitch::{
         auth::{AuthError, TwitchAuth},
-        gql,
         helix::{Helix, HelixError},
     },
 };
@@ -26,10 +25,9 @@ const SHOUTOUT_SCOPE: &str = "moderator:manage:shoutouts";
 type Answer<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
 
 /// Clips for the SO clip queue, from Helix Get Clips and Get Channel
-/// Information with the broadcaster's sign-in (no scope needed). Video files come from `gql` without it.
+/// Information with the broadcaster's sign-in (no scope needed).
 pub(crate) struct TwitchClips {
     pub(crate) helix: String,
-    pub(crate) gql: String,
     pub(crate) http: HttpsClient,
     pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
 }
@@ -68,23 +66,6 @@ impl clips::ClipLookup for TwitchClips {
                 .await
                 .map_err(lookup_error)?;
             labels_from_helix(&body)
-        })
-    }
-
-    fn video_url<'a>(
-        &'a self,
-        id: &'a clips::ClipId,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<String, clips::LookupError>> + Send + 'a>,
-    > {
-        // Never through `Helix`: it would send the user's token.
-        Box::pin(async move {
-            gql::clip_video_url(&self.http, &self.gql, id.as_str())
-                .await
-                .map_err(|e| clips::LookupError::Twitch {
-                    status: StatusCode::BAD_GATEWAY.as_u16(),
-                    code: e.to_string(),
-                })
         })
     }
 }

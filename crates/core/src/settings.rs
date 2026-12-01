@@ -401,10 +401,7 @@ pub struct ClipsSettings {
     /// Seconds between a clip's estimated end and the next clip, 0–30.
     pub buffer_secs: u32,
     /// Refuse clips from channels with content classification labels: their embed opens with a warning to click.
-    /// Only checked while `video_mode` is off.
     pub skip_labeled: bool,
-    /// Play clips from their video file (looked up on Twitch's web GQL), falling back to the official embed.
-    pub video_mode: bool,
     /// A shoutout queues the channel's most viewed clip no longer than this many seconds, 5–60.
     pub so_max_secs: u32,
     /// Made in the last this many days, 1–365.
@@ -437,7 +434,6 @@ impl Default for ClipsSettings {
         Self {
             buffer_secs: 2,
             skip_labeled: true,
-            video_mode: true,
             so_max_secs: 60,
             so_days: 90,
             so_on_raid: false,
