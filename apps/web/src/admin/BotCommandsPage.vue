@@ -57,13 +57,13 @@
             <template #hint>{{ t('bot.commands.note') }}</template>
           </FormRow>
           <FormRow :label="t('bot.commands.allowed')" input-id="cmd-allowed">
-            <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" />
+            <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" append-to="self" />
           </FormRow>
           <FormRow :label="t('bot.commands.cooldown')" input-id="cmd-cooldown">
-            <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="sharedOptions" option-label="label" option-value="value" />
+            <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="sharedOptions" option-label="label" option-value="value" append-to="self" />
           </FormRow>
           <FormRow :label="t('bot.commands.viewerCooldown')" input-id="cmd-viewer-cooldown">
-            <Select v-model="form.viewer_cooldown_seconds" input-id="cmd-viewer-cooldown" :options="viewerOptions" option-label="label" option-value="value" />
+            <Select v-model="form.viewer_cooldown_seconds" input-id="cmd-viewer-cooldown" :options="viewerOptions" option-label="label" option-value="value" append-to="self" />
           </FormRow>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>

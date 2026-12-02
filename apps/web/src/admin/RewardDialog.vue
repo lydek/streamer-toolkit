@@ -25,7 +25,7 @@
           </div>
         </FormRow>
         <FormRow :label="t('rewards.cooldown')" input-id="rwd-cooldown">
-          <Select v-model="form.cooldown" input-id="rwd-cooldown" :options="cooldowns" option-label="label" option-value="value" />
+          <Select v-model="form.cooldown" input-id="rwd-cooldown" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
         </FormRow>
         <FormRow :label="t('rewards.dialog.maxPerStream')" input-id="rwd-max">
           <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="COUNT_MAX" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
