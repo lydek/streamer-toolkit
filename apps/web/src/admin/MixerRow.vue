@@ -140,9 +140,10 @@ async function setVolume() {
   grid-area: mute;
 }
 
+/* One width whatever is picked, so every row's fader, dB and mute line up; a long choice is cut with an ellipsis. */
 .mix-grid > .p-select {
   grid-area: monitor;
-  max-width: 12rem;
+  width: min(12rem, 40cqi);
 }
 
 .mix-name {
