@@ -18,7 +18,7 @@ import type { components } from '../../api/schema'
 type MediaPlay = components['schemas']['MediaPlayPayload']
 import chimeUrl from './chime.wav'
 import { stylesheetsLoaded } from '../chat/template'
-import { playSound, stopSounds } from '../sound'
+import { fadeOut, playSound, stopSounds } from '../sound'
 import { type AlertTemplate, fillAlert, loadAlertTemplate } from './template'
 
 const RETRY_MS = 2000
@@ -47,6 +47,8 @@ const video = ref<HTMLVideoElement>()
 let hideMedia: ReturnType<typeof setTimeout> | undefined
 /** The alert on screen, kept across a template change. */
 let current: { p: AlertPayload; until: number } | undefined
+/** The alert's sound, until the alert ends. */
+let playing: HTMLAudioElement | undefined
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
 let stopped = false
@@ -82,9 +84,16 @@ async function play(p: AlertPayload) {
   if (!template || mine !== generation) return
   show(p, p.durationMs)
   if (preview) return
+  endSound()
   const { sound } = p
-  if (sound.kind === 'built_in') playSound(chimeUrl, sound.volume)
-  else if (sound.kind === 'file') playSound(sound.url, sound.volume)
+  if (sound.kind === 'built_in') playing = playSound(chimeUrl, sound.volume)
+  else if (sound.kind === 'file') playing = playSound(sound.url, sound.volume)
+}
+
+/** A sound longer than its alert ends with it, so it never runs under the next one. */
+function endSound() {
+  if (playing) fadeOut(playing)
+  playing = undefined
 }
 
 /** Draws `p` in the current template for `ms`. */
@@ -97,6 +106,7 @@ function show(p: AlertPayload, ms: number) {
   hide = setTimeout(() => {
     stage.replaceChildren()
     current = undefined
+    endSound()
     if (preview) hide = setTimeout(() => void play(p), REPLAY_MS)
   }, ms)
 }
@@ -119,6 +129,7 @@ function receive(msg: Incoming) {
     clearTimeout(hide)
     template?.stage.replaceChildren()
     current = undefined
+    playing = undefined
     stopSounds()
     dropMedia()
   } else if (msg.type === 'alert' && (preview || msg.seq > lastSeq)) {
@@ -176,6 +187,7 @@ onBeforeUnmount(() => {
   clearTimeout(retry)
   clearTimeout(hide)
   clearTimeout(hideMedia)
+  stopSounds()
   ws?.close()
   window.removeEventListener('message', onPreviewMessage)
 })
