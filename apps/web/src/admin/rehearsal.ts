@@ -12,7 +12,8 @@ type Step =
   | { type: 'stop'; at: number }
 
 const names = ['小魚', '莓莓', '阿凱', '橘子', 'Kai', '小熊', '毛毛', '阿哲', '小米', '泡芙', '可可', '布丁']
-const seconds = (s: number) => s * 1000
+// Rounded: the Host takes whole milliseconds only, and 1 + 3 * 0.7 seconds is 3099.9999999999995 ms.
+const seconds = (s: number) => Math.round(s * 1000)
 
 export const BUILT_IN = ['checkins', 'raid', 'opening', 'stop'] as const
 export type BuiltIn = (typeof BUILT_IN)[number]
