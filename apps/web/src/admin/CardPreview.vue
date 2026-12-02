@@ -88,6 +88,8 @@ figure {
   border: 0;
   border-radius: 6px;
   background: var(--p-surface-800);
+  /* The overlay's own scheme: with the admin's dark one the browser paints the frame opaque white behind it. */
+  color-scheme: normal;
   pointer-events: none;
 }
 </style>
