@@ -27,6 +27,7 @@ import {
   obsLight,
   successToast,
   tilePosition,
+  warnToast,
   twitchLight,
   useLiveEvents,
   useThrottled,
@@ -593,9 +594,10 @@ describe('tile arrangement', () => {
 })
 
 describe('toasts', () => {
-  it('auto-dismisses success only', () => {
+  it('dismisses every toast by itself, failures and warnings later than success', () => {
     expect(successToast('ok').life).toBeGreaterThan(0)
-    expect(errorToast('no')).not.toHaveProperty('life')
+    expect(errorToast('no').life).toBeGreaterThan(successToast('ok').life)
+    expect(warnToast('hm').life).toBeGreaterThan(successToast('ok').life)
   })
 })
 

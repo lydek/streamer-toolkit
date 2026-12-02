@@ -543,6 +543,7 @@ export function dropTile(arranged: Tile[], id: string, target: string): string[]
 /** 1-based position of tile `id`, for announcements. */
 export const tilePosition = (arranged: Tile[], id: string) => arranged.findIndex((t) => t.id === id) + 1
 
-/** Toast rules: success dismisses itself; failure stays until the user closes it (no `life`). */
+/** Toast rules: every toast dismisses itself, so none is left on screen mid-stream; failures and warnings stay longer. */
 export const successToast = (summary: string) => ({ severity: 'success' as const, summary, life: 3000 })
-export const errorToast = (summary: string) => ({ severity: 'error' as const, summary })
+export const errorToast = (summary: string) => ({ severity: 'error' as const, summary, life: 8000 })
+export const warnToast = (summary: string) => ({ severity: 'warn' as const, summary, life: 8000 })
