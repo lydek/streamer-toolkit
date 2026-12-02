@@ -25,7 +25,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { successToast } from './home'
+import { successToast, warnToast } from './home'
 
 const TITLE_MAX = 45
 
@@ -66,11 +66,11 @@ async function takeOver() {
     const name = reward.title
     if (done.not_moved.length) {
       const uses = done.not_moved.map((u) => t(`rewards.takeover.uses.${u}`)).join('、')
-      toast.add({ severity: 'warn', summary: t('rewards.takeover.partly', { name, uses }) })
+      toast.add(warnToast(t('rewards.takeover.partly', { name, uses })))
     } else {
       toast.add(successToast(t('rewards.takeover.done', { name })))
     }
-    if (done.pause_failed) toast.add({ severity: 'warn', summary: t('rewards.takeover.notPaused', { name: title.value.trim() }) })
+    if (done.pause_failed) toast.add(warnToast(t('rewards.takeover.notPaused', { name: title.value.trim() })))
     dialog.value?.close()
     emit('done')
   } catch (e) {
