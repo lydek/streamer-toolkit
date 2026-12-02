@@ -288,17 +288,28 @@ void load()
 </script>
 
 <style scoped>
+/* As the prototype's editor: the form takes the room, the preview keeps to a column that stays in view with its
+   buttons while the form scrolls. */
 .split {
   display: grid;
-  grid-template-columns: minmax(0, 38rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 30rem);
   gap: 1.5rem;
   align-items: start;
   max-width: none;
 }
 
+.preview-col {
+  position: sticky;
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.75rem);
+}
+
 @container view (max-width: 60rem) {
   .split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-col {
+    position: static;
   }
 }
 
