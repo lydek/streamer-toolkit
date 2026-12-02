@@ -49,6 +49,7 @@
       <div class="group">
         <label :for="`${id}-size`" class="group-label">{{ t('chat.display.textSize') }}</label>
         <Select
+          append-to="self"
           :model-value="chatDisplay.textSize"
           :input-id="`${id}-size`"
           :options="TEXT_SIZES.map((n) => ({ value: n, label: `${n}%` }))"
@@ -100,8 +101,6 @@ function onKeydown(e: KeyboardEvent) {
 function onPointerdown(e: PointerEvent) {
   const target = e.target as Node | null
   if (!open.value || !target || root.value?.contains(target)) return
-  // PrimeVue Select dropdowns teleport to body: clicking an option inside one stays inside the menu.
-  if (target instanceof Element && target.closest('.p-select-overlay')) return
   open.value = false
 }
 

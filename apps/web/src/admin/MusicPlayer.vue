@@ -14,6 +14,7 @@
           <b class="now">{{ status ? playerLine(status) : t('app.loading') }}</b>
           <div class="pl-pick">
             <Select
+              append-to="self"
               v-model="chosen"
               input-id="player-playlist"
               :options="playlists"

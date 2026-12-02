@@ -34,6 +34,7 @@
     />
     <Select
       v-if="!compact"
+      append-to="self"
       :model-value="input.monitor ?? 'off'"
       :options="MONITORS"
       :option-label="(m: Monitor) => t(`mixer.monitor.${m}`)"
