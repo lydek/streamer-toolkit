@@ -33,14 +33,14 @@ const ITEM_EVENT: &str = "chat_window.item";
 const ITEM_VERSION: u32 = 1;
 /// Items kept for snapshots, as many as the chat messages shown with them.
 const ITEMS: usize = 50;
-const OPACITY: std::ops::RangeInclusive<u16> = 20..=100;
+const OPACITY: std::ops::RangeInclusive<u16> = 0..=100;
 const ZOOM: std::ops::RangeInclusive<u16> = 50..=200;
 
 /// The window's look as the admin UI edits it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChatWindowLook {
-    /// Background opacity in percent, 20-100; the text stays solid.
+    /// Background opacity in percent, 0-100; the text stays solid.
     opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     zoom: u16,
@@ -344,8 +344,8 @@ mod tests {
             show: Default::default(),
             click_through: false,
         };
-        assert!(look(20, 50).valid() && look(100, 200).valid() && look(70, 110).valid());
-        assert!(!look(19, 100).valid() && !look(101, 100).valid());
+        assert!(look(0, 50).valid() && look(100, 200).valid() && look(70, 110).valid());
+        assert!(!look(101, 100).valid());
         assert!(!look(70, 40).valid() && !look(70, 210).valid() && !look(70, 105).valid());
     }
 

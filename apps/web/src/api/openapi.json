@@ -13449,7 +13449,7 @@
           "opacity": {
             "type": "integer",
             "format": "int32",
-            "description": "Background opacity in percent, 20-100; the text stays solid.",
+            "description": "Background opacity in percent, 0-100; the text stays solid.",
             "minimum": 0
           },
           "show": {

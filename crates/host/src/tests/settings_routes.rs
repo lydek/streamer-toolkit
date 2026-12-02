@@ -1343,7 +1343,7 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
     let res = app
         .clone()
         .oneshot(put(
-            r#"{"opacity":40,"zoom":130,"show":{"time":false,"firstChat":true,"redemptions":false,"support":true},"clickThrough":true}"#,
+            r#"{"opacity":0,"zoom":130,"show":{"time":false,"firstChat":true,"redemptions":false,"support":true},"clickThrough":true}"#,
         ))
         .await
         .unwrap();
@@ -1351,7 +1351,7 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
     // A new router on the same data folder stands in for a restart.
     assert_eq!(
         get(app_for(&dir)).await,
-        serde_json::json!({ "opacity": 40, "zoom": 130, "show": { "time": false, "firstChat": true, "redemptions": false, "support": true }, "clickThrough": true })
+        serde_json::json!({ "opacity": 0, "zoom": 130, "show": { "time": false, "firstChat": true, "redemptions": false, "support": true }, "clickThrough": true })
     );
     assert_eq!(
         *told.lock().unwrap(),
@@ -1364,7 +1364,7 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
         "changing the look leaves where the window is"
     );
     for bad in [
-        r#"{"opacity":10,"zoom":100,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
+        r#"{"opacity":101,"zoom":100,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
         r#"{"opacity":70,"zoom":105,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
         r#"{"opacity":70,"zoom":300,"show":{"time":true,"firstChat":true,"redemptions":true,"support":true},"clickThrough":false}"#,
         r#"{"opacity":70}"#,
