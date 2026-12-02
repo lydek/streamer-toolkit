@@ -4252,7 +4252,7 @@ export interface components {
             clickThrough: boolean;
             /**
              * Format: int32
-             * @description Background opacity in percent, 20-100; the text stays solid.
+             * @description Background opacity in percent, 0-100; the text stays solid.
              */
             opacity: number;
             show: components["schemas"]["ChatWindowShow"];

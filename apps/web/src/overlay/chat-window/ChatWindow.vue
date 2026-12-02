@@ -155,6 +155,8 @@ body {
   overflow: hidden;
   background: rgb(0 0 0 / var(--bg-alpha));
   color: #fff;
+  /* Still readable over a light desktop with the background turned down to nothing. */
+  text-shadow: 0 0 2px #000, 0 1px 2px #000;
   font: 0.875rem/1.5 system-ui, 'Microsoft JhengHei UI', sans-serif;
 }
 

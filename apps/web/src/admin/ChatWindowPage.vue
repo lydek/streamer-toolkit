@@ -8,7 +8,7 @@
       <FormPanel>
         <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
           <span class="range">
-            <input id="cw-opacity" v-model.number="look.opacity" type="range" min="20" max="100" :disabled="!loaded" @change="save" />
+            <input id="cw-opacity" v-model.number="look.opacity" type="range" min="0" max="100" :disabled="!loaded" @change="save" />
             <output for="cw-opacity">{{ look.opacity }}%</output>
           </span>
         </FormRow>

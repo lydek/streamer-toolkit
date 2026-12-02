@@ -133,7 +133,7 @@ pub struct ChatDock {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChatWindow {
-    /// Background opacity in percent, 20-100; the text stays solid.
+    /// Background opacity in percent, 0-100; the text stays solid.
     pub opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     pub zoom: u16,
