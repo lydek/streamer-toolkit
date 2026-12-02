@@ -19,6 +19,25 @@ export function playSound(url: string, volume: number): HTMLAudioElement {
   return audio
 }
 
+/** Turns `audio` down over `ms`, then stops it as if it had finished. Does nothing once it has ended. */
+export function fadeOut(audio: HTMLAudioElement, ms = 300) {
+  if (!playing.has(audio)) return
+  const from = audio.volume
+  // Monotonic, so a clock change cannot push the volume past 1 (which throws).
+  const began = performance.now()
+  const timer = setInterval(() => {
+    const left = Math.min(1, 1 - (performance.now() - began) / ms)
+    if (left > 0) {
+      audio.volume = from * left
+      return
+    }
+    audio.pause()
+    audio.dispatchEvent(new Event('ended'))
+  }, 30)
+  // Ended on its own, by an emergency stop or by the fade itself, or failed.
+  for (const done of ['ended', 'error']) audio.addEventListener(done, () => clearInterval(timer), { once: true })
+}
+
 /** Emergency stop: silences every sound this page started; each ends as if it had finished. */
 export function stopSounds() {
   for (const audio of [...playing]) {

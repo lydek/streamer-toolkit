@@ -10,7 +10,13 @@ import chimeUrl from './chime.wav'
 const t = i18n.global.t
 
 const played = vi.hoisted(() => [] as [string, number][])
-vi.mock('../sound', () => ({ playSound: (url: string, volume: number) => played.push([url, volume]), stopSounds: () => {} }))
+// What playSound hands back is the `played` entry, so a fade names the sound it ends.
+const faded = vi.hoisted(() => [] as unknown[])
+vi.mock('../sound', () => ({
+  playSound: (url: string, volume: number) => played[played.push([url, volume]) - 1],
+  fadeOut: (audio: unknown) => faded.push(audio),
+  stopSounds: () => {},
+}))
 
 // Each load waits until the test releases it with the stage class it should get.
 const loads = vi.hoisted(() => [] as { base: string; release: (stage: string) => void }[])
@@ -127,6 +133,40 @@ describe('AlertsOverlay', () => {
       [chimeUrl, 70],
       ['/sounds/s1', 40],
     ])
+    wrapper.unmount()
+  })
+
+  it('ends an alert’s sound when the alert ends, not before', async () => {
+    vi.useFakeTimers()
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        onmessage?: (e: { data: string }) => void
+        constructor() {
+          sockets.push(this)
+        }
+        close() {}
+      },
+    )
+    history.replaceState(null, '', '/overlay/alerts/')
+    loads.length = 0
+    played.length = 0
+    faded.length = 0
+    const wrapper = mount(AlertsOverlay, { global: { plugins: [i18n] }, attachTo: document.body })
+    const send = (m: unknown) => sockets[0].onmessage!({ data: JSON.stringify(m) })
+    send({ type: 'snapshot', version: 1, seq: 0, payload: {} })
+    for (const l of loads) l.release('a')
+    await vi.runAllTimersAsync()
+    send(alert(1, 6000))
+    await vi.advanceTimersByTimeAsync(5900)
+    expect(faded).toEqual([])
+    // A template change part way keeps the same sound to end.
+    send({ ...changed, seq: 2 })
+    for (const l of loads.slice(1)) l.release('b')
+    await vi.advanceTimersByTimeAsync(200)
+    expect(titles()).toEqual([])
+    expect(faded).toEqual([played[0]])
     wrapper.unmount()
   })
 
