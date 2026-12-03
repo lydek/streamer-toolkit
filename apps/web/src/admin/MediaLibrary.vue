@@ -48,11 +48,11 @@
             <td class="end">
               <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: item.title })">
                 <Button :label="t('screenTools.media.cancel')" icon="pi pi-times" text @click="cancelDelete(item.id)" />
-                <Button :id="`media-confirm-${item.id}`" :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
+                <Button :ref="confirmButtons.keep(item.id)" :label="t('screenTools.media.confirmDelete')" icon="pi pi-trash" severity="danger" @click="remove(item)" />
               </span>
               <Button
                 v-else
-                :id="`media-delete-${item.id}`"
+                :ref="deleteButtons.keep(item.id)"
                 icon="pi pi-trash"
                 text
                 severity="danger"
@@ -86,6 +86,7 @@ import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import Tag from 'primevue/tag'
 import { nextTick, ref, shallowRef } from 'vue'
+import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import FilePick from './FilePick.vue'
 import { errorMessage } from '../i18n'
@@ -104,15 +105,17 @@ const importErrors = ref<string[]>([])
 const busy = ref(false)
 // The item whose delete waits for a second press.
 const confirming = ref<string>()
+const confirmButtons = useRowRefs()
+const deleteButtons = useRowRefs()
 async function askDelete(id: string) {
   confirming.value = id
   await nextTick()
-  document.getElementById(`media-confirm-${id}`)?.focus()
+  confirmButtons.get(id)?.$el.focus()
 }
 async function cancelDelete(id: string) {
   confirming.value = undefined
   await nextTick()
-  document.getElementById(`media-delete-${id}`)?.focus()
+  deleteButtons.get(id)?.$el.focus()
 }
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))

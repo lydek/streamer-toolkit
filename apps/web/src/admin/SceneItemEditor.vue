@@ -156,6 +156,7 @@
         :options="siblings.filter((o) => o.id !== item.id)"
         :option-label="(o: ItemRow) => o.source"
         :placeholder="t('scene.belowPick')"
+        ref="belowSelect"
         :input-id="`below-${item.id}`"
         :aria-label="t('scene.belowLabel', { item: item.source })"
         :disabled="busy"
@@ -390,7 +391,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import Textarea from 'primevue/textarea'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Cross, Side } from './relativeAlign'
 import { ALIGNS, type Align, BOUNDS, type BoundsKind, CROSSES, type ItemChange, type ItemEditor, RESET, SIDES } from './sceneItemEditor'
@@ -407,6 +408,10 @@ const { item, editor, siblings } = defineProps<{
   local?: boolean
 }>()
 defineEmits<{ change: [what: ItemChange]; move: [to: number]; moveBelow: [other: ItemRow] }>()
+
+const belowSelect = useTemplateRef<{ $el: HTMLElement }>('belowSelect')
+/** Focus the 「放到某項之後」 picker (the page calls it after opening the layout tab). */
+defineExpose({ focusBelow: () => belowSelect.value?.$el.querySelector<HTMLElement>('[role="combobox"]')?.focus() })
 
 const { t } = useI18n()
 const {

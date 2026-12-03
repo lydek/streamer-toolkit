@@ -115,6 +115,7 @@
                     @click="toggleFold(item.source)"
                   />
                   <button
+                    :ref="nameButtons.keep(item.id)"
                     type="button"
                     class="item-name"
                     :aria-expanded="open === item.id"
@@ -179,6 +180,7 @@
               <tr v-if="open === item.id" :id="`editor-${item.id}`" class="editor">
                 <td colspan="7">
                   <SceneItemEditor
+                    :ref="editors.keep(item.id)"
                     :item="item"
                     :editor="editor"
                     :busy="busy.has(item.id)"
@@ -209,6 +211,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRowRefs } from './rowRefs'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'
@@ -322,10 +325,12 @@ async function move(item: ItemRow, to: number) {
   clearTimeout(movedTimer)
   movedTimer = setTimeout(() => (moved.value = null), 1600)
 }
+const nameButtons = useRowRefs<HTMLElement>()
+const editors = useRowRefs<{ focusBelow: () => void }>()
 watch(current, () => {
   if (moved.value === null) return
   const id = moved.value
-  void nextTick(() => document.querySelector<HTMLElement>(`tr[data-item="${id}"] .item-name`)?.focus())
+  void nextTick(() => nameButtons.get(id)?.focus())
 })
 const moveBelow = (item: ItemRow, other: ItemRow) => {
   const items = siblings(item)
@@ -348,7 +353,7 @@ function openMoveMenu(e: Event, item: ItemRow, i: number) {
       command: () => {
         open.value = item.id
         editorTab.value = 'layout'
-        void nextTick(() => document.getElementById(`below-${item.id}`)?.focus())
+        void nextTick(() => editors.get(item.id)?.focusBelow())
       },
     },
   ]

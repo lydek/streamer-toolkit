@@ -18,7 +18,7 @@
       <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-counter-name" v-model="newName" autocomplete="off" maxlength="100" />
+          <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" autocomplete="off" maxlength="100" />
         </div>
         <div class="field">
           <label for="new-counter-command">{{ t('counter.command') }}</label>
@@ -89,7 +89,7 @@
       <form v-show="addingViewer" class="add-panel" @submit.prevent="createViewerCounter">
         <div class="field">
           <label for="new-viewer-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-viewer-counter-name" v-model="newViewerName" autocomplete="off" maxlength="100" />
+          <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" autocomplete="off" maxlength="100" />
         </div>
         <div class="form-actions">
           <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="!newViewerName.trim() || busy" />
@@ -104,7 +104,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -126,6 +126,8 @@ const newCommand = ref('')
 const busy = ref(false)
 const addingCounter = ref(false)
 const addCounterBtn = ref<{ $el: HTMLElement }>()
+const counterNameInput = useTemplateRef<{ $el: HTMLElement }>('counterNameInput')
+const viewerNameInput = useTemplateRef<{ $el: HTMLElement }>('viewerNameInput')
 
 const viewerCounters = shallowRef<Schemas['ViewerCounterBody'][]>()
 const newViewerName = ref('')
@@ -141,7 +143,7 @@ async function toggleAddCounter() {
   addingCounter.value = !addingCounter.value
   if (addingCounter.value) {
     await nextTick()
-    document.getElementById('new-counter-name')?.focus()
+    counterNameInput.value?.$el.focus()
   }
 }
 
@@ -155,7 +157,7 @@ async function toggleAddViewer() {
   addingViewer.value = !addingViewer.value
   if (addingViewer.value) {
     await nextTick()
-    document.getElementById('new-viewer-counter-name')?.focus()
+    viewerNameInput.value?.$el.focus()
   }
 }
 

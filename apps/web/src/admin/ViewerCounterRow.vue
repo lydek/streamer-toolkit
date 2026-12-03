@@ -59,6 +59,7 @@
             <label :for="`viewer-counter-name-${counter.id}`">{{ t('counter.name') }}</label>
             <InputText
               :id="`viewer-counter-name-${counter.id}`"
+              ref="nameInput"
               v-model="name.value.value"
               autocomplete="off"
               maxlength="100"
@@ -77,7 +78,7 @@
 
           <div class="field">
             <label :for="`viewer-search-${counter.id}`">{{ t('counter.viewers.search') }}</label>
-            <InputText :id="`viewer-search-${counter.id}`" v-model="query" type="search" autocomplete="off" @input="searchSoon" />
+            <InputText :id="`viewer-search-${counter.id}`" ref="searchInput" v-model="query" type="search" autocomplete="off" @input="searchSoon" />
           </div>
           <p v-if="query.trim() && found?.length === 0" class="muted">{{ t('counter.viewers.noMatch') }}</p>
           <ul v-if="found?.length" class="viewers">
@@ -124,7 +125,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
@@ -143,13 +144,15 @@ const name = useDrawerSetting(ref(props.counter.name), async (v) => {
 const editing = ref(false)
 const searching = ref(false)
 const searchButton = ref<{ $el: HTMLElement }>()
+const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
+const searchInput = useTemplateRef<{ $el: HTMLElement }>('searchInput')
 const query = ref('')
 
 async function toggleEdit() {
   editing.value = !editing.value
   if (editing.value) {
     await nextTick()
-    document.getElementById(`viewer-counter-name-${props.counter.id}`)?.focus()
+    nameInput.value?.$el.focus()
   }
 }
 
@@ -157,7 +160,7 @@ async function toggleSearch() {
   searching.value = !searching.value
   if (searching.value) {
     await nextTick()
-    document.getElementById(`viewer-search-${props.counter.id}`)?.focus()
+    searchInput.value?.$el.focus()
   } else {
     query.value = ''
     found.value = undefined

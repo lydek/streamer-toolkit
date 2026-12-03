@@ -83,6 +83,7 @@
               </RouterLink>
               <ToggleSwitch
                 :key="`${f.id}-${drawn}`"
+                :ref="switches.keep(f.module)"
                 :input-id="f.module ? `module-${f.module}` : undefined"
                 :model-value="on(f)"
                 :disabled="busy || !f.module || blockedBy(f).length > 0"
@@ -118,6 +119,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
 import { FEATURES, type Feature, type Service, hiddenPages, isOn, servicesOf, turnOffPlan, turnOnPlan, unusedBy } from './features'
@@ -197,6 +199,7 @@ const drawn = ref(0)
 const moduleOf = (f: Feature) => props.modules?.find((m) => m.id === f.module)
 // A switch is disabled while its change saves, which drops its focus; it gets it back once the save is done.
 const lastSwitched = ref<string>()
+const switches = useRowRefs()
 watch(
   () => props.busy,
   (busy) => {
@@ -204,7 +207,7 @@ watch(
     if (busy || !lastSwitched.value) return
     const id = lastSwitched.value
     lastSwitched.value = undefined
-    void nextTick(() => document.getElementById(`module-${id}`)?.focus())
+    void nextTick(() => switches.get(id)?.$el.querySelector('input')?.focus())
   },
 )
 const flip = (fs: Feature[]) => fs.forEach((f) => moduleOf(f) && emit('toggle', moduleOf(f)!))
