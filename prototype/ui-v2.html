@@ -305,13 +305,21 @@ details.more > summary:hover { color: var(--s0); }
 .confirm p { margin: 0 auto 0 0; }
 .btn-danger { background: var(--red); color: #2a0b0b; }
 .slot-list .row { grid-template-columns: minmax(8rem, 14rem) minmax(0, 20rem) auto; }
+/* 特效 › 每種事件: event, sound, volume, display seconds, test. */
+.slot-list.evlist .row, .ev-head { grid-template-columns: 6rem minmax(0, 11rem) minmax(11rem, 1fr) 9rem 5.5rem; gap: 0.25rem 1rem; }
+.ev-head { display: grid; padding: 0.625rem 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--s400); }
+.fp-body > section > .slot-list.evlist { max-width: 58rem; }
+.evlist .vol .play { flex: none; width: 1.75rem; height: 1.75rem; }
+.evlist .vol .play:disabled { opacity: 0.4; cursor: default; }
+.ev-row .select:disabled, .ev-row option:disabled { color: var(--s400); }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .snd { grid-template-columns: auto 1fr auto; }
   .snd .vol, .snd .used { grid-column: 2 / -1; }
   .snd > .icon-btn { grid-column: 3; grid-row: 1; }
-  .slot-list .row { grid-template-columns: 1fr; }
+  .slot-list .row, .slot-list.evlist .row { grid-template-columns: 1fr; }
+  .ev-head { display: none; }
 }
 /* ---------- chat dock (opt-in, off by default) ---------- */
 .app { display: flex; min-height: 100vh; }
@@ -2655,16 +2663,44 @@ primevue 4 — MIT
     </section>
     <section aria-labelledby="alert-snd">
       <div class="sec-head"><h2 id="alert-snd">每種事件</h2><span class="muted">用目前的樣板與音效送一則測試特效</span></div>
-      <div class="card slot-list"><div class="rows">
-        <div class="row"><label for="as1">追隨</label><select id="as1" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「追隨」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as2">新訂閱</label><select id="as2" class="select"><option>叮咚.mp3</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「新訂閱」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as3">續訂</label><select id="as3" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「續訂」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as4">送禮訂閱</label><select id="as4" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「送禮訂閱」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as5">小奇點</label><select id="as5" class="select"><option>靜音</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「小奇點」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as6">揪團</label><select id="as6" class="select"><option>歡呼.wav</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「揪團」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as7">熱力列車</label><select id="as7" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「熱力列車」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as9">共享聊天</label><select id="as9" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「共享聊天」。"><i class="pi pi-play"></i>試播</button></div>
-        <div class="row"><label for="as10">慈善捐款</label><select id="as10" class="select"><option>內建音效</option></select><button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「慈善捐款」。"><i class="pi pi-play"></i>試播</button></div>
+      <div class="card slot-list evlist"><div class="rows">
+        <div class="ev-head" aria-hidden="true"><span>事件</span><span>音效</span><span>音量</span><span>顯示秒數</span><span></span></div>
+        <div class="row ev-row"><label for="as1">追隨</label><select id="as1" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「追隨」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「追隨」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「追隨」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「追隨」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as2">新訂閱</label><select id="as2" class="select ev-snd"><option>內建音效</option><option>靜音</option><option selected>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「新訂閱」的音效"><i class="pi pi-play"></i></button><input type="range" value="80" aria-label="「新訂閱」的音量"><output>80%</output></div>
+          <select class="select ev-dur" aria-label="「新訂閱」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「新訂閱」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as3">續訂</label><select id="as3" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「續訂」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「續訂」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「續訂」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="9" selected>9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「續訂」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as4">送禮訂閱</label><select id="as4" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「送禮訂閱」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「送禮訂閱」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「送禮訂閱」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「送禮訂閱」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as5">小奇點</label><select id="as5" class="select ev-snd"><option>內建音效</option><option selected>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「小奇點」的音效" disabled><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「小奇點」的音量" disabled><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「小奇點」顯示秒數"><option value="sound" disabled>跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="9" selected>9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「小奇點」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as6">揪團</label><select id="as6" class="select ev-snd"><option>內建音效</option><option>靜音</option><option>叮咚</option><option selected>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「揪團」的音效"><i class="pi pi-play"></i></button><input type="range" value="65" aria-label="「揪團」的音量"><output>65%</output></div>
+          <select class="select ev-dur" aria-label="「揪團」顯示秒數"><option value="sound" selected>跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「揪團」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as7">熱力列車</label><select id="as7" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「熱力列車」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「熱力列車」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「熱力列車」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「熱力列車」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as9">共享聊天</label><select id="as9" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「共享聊天」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「共享聊天」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「共享聊天」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「共享聊天」。"><i class="pi pi-play"></i>試播</button></div>
+        <div class="row ev-row"><label for="as10">慈善捐款</label><select id="as10" class="select ev-snd"><option selected>內建音效</option><option>靜音</option><option>叮咚</option><option>歡呼</option><option>喝水</option><option>拍手</option></select>
+          <div class="vol"><button class="play" type="button" aria-label="試聽「慈善捐款」的音效"><i class="pi pi-play"></i></button><input type="range" value="60" aria-label="「慈善捐款」的音量"><output>60%</output></div>
+          <select class="select ev-dur" aria-label="「慈善捐款」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
+          <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「慈善捐款」。"><i class="pi pi-play"></i>試播</button></div>
       </div></div>
     </section>
     <section aria-labelledby="ae-h">
@@ -2826,6 +2862,7 @@ primevue 4 — MIT
     <div><h1>音效</h1><span class="sub">5 個音效</span></div>
   </header>
   <div class="fp-body">
+    <section class="card" aria-label="總音量"><div class="rows"><div class="row"><label for="snd-master">總音量</label><div class="vol" style="max-width:20rem"><input id="snd-master" type="range" value="80"><output>80%</output></div></div></div></section>
     <section aria-label="音效庫">
       <div class="sec-head"><span class="muted">mp3、wav、ogg</span><button class="btn btn-primary" type="button" style="margin-left:auto"><i class="pi pi-plus"></i>匯入音效檔</button></div>
       <ul class="sound-list">
@@ -3530,8 +3567,7 @@ primevue 4 — MIT
         </div>
         <div class="ctrl"><button class="icon-btn" type="button" aria-label="上一首"><i class="pi pi-step-backward"></i></button><button class="play big" type="button" aria-label="暫停"><i class="pi pi-pause"></i></button><button class="icon-btn" type="button" aria-label="下一首"><i class="pi pi-step-forward"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
         <div class="pl-vol">
-          <div class="vol"><span class="muted" style="width:5rem;font-size:.8125rem">背景音樂</span><input type="range" value="50" aria-label="背景音樂音量"><output>50%</output></div>
-          <div class="vol"><span class="muted" style="width:5rem;font-size:.8125rem">音效</span><input type="range" value="80" aria-label="音效音量"><output>80%</output></div>
+          <div class="vol"><i class="pi pi-volume-down muted" aria-hidden="true"></i><input type="range" value="50" aria-label="背景音樂音量"><output>50%</output></div>
         </div>
       </div>
     </section>
@@ -4735,6 +4771,35 @@ document.getElementById('drawer-page').addEventListener('click', () => { const i
 document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { b.closest('li').querySelector('.confirm').hidden = false }))
 document.querySelectorAll('[data-del-cancel]').forEach((b) => b.addEventListener('click', () => { b.closest('.confirm').hidden = true }))
 document.querySelectorAll('.vol input').forEach((r) => r.addEventListener('input', () => { r.nextElementSibling.textContent = r.value + '%' }))
+// 特效 › 每種事件: the slider is the event's own volume for the built-in sound, and the library sound's volume (the same value as on 音效) for a file.
+{
+  const libVol = {}
+  document.querySelectorAll('#view-sound .snd').forEach((s) => { libVol[s.querySelector('.input').value] = s.querySelector('.vol input') })
+  const rows = [...document.querySelectorAll('.ev-row')]
+  rows.forEach((row) => {
+    const sel = row.querySelector('.ev-snd'), vol = row.querySelector('.vol input'), play = row.querySelector('.play'), dur = row.querySelector('.ev-dur')
+    let own = 60
+    const sync = () => {
+      const off = sel.value === '靜音', file = libVol[sel.value]
+      vol.disabled = play.disabled = off
+      if (file) vol.value = file.value; else if (!off) vol.value = own
+      vol.nextElementSibling.textContent = vol.value + '%'
+      dur.querySelector('[value="sound"]').disabled = off
+      if (off && dur.value === 'sound') dur.value = '6'
+    }
+    sel.addEventListener('change', sync)
+    vol.addEventListener('input', () => {
+      const file = libVol[sel.value]
+      if (!file) { own = Number(vol.value); return }
+      file.value = vol.value; file.nextElementSibling.textContent = vol.value + '%'
+      rows.forEach((r) => r.dispatchEvent(new Event('evsync')))
+    })
+    row.addEventListener('evsync', sync)
+    play.addEventListener('click', () => toast('info', `試聽「${sel.value}」，音量 ${vol.value}%。`))
+  })
+  // a change on 音效 shows in every event that uses that sound
+  Object.values(libVol).forEach((v) => v.addEventListener('input', () => rows.forEach((r) => r.dispatchEvent(new Event('evsync')))))
+}
 
 const tabs = [...document.querySelectorAll('[data-section]')]
 tabs.forEach((t) => t.addEventListener('click', () => {
