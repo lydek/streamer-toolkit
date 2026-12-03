@@ -46,7 +46,7 @@
       </section>
     </div>
 
-    <dialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title">
+    <AppDialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title">
       <template v-if="!deleting">
         <h2 id="timer-title">{{ t(editing ? 'bot.timers.editTitle' : 'bot.timers.addTitle') }}</h2>
         <form id="timer-form" @submit.prevent="submit">
@@ -78,7 +78,7 @@
           <Button :label="t('features.cancel')" text @click="deleting = false" />
         </div>
       </template>
-    </dialog>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -92,6 +92,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -113,7 +114,7 @@ const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
 const loadFailed = ref('')
 const busy = ref(false)
 const failed = ref('')
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Timer>()
 const deleting = ref(false)
 const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 5, enabled: true })
@@ -143,7 +144,7 @@ function edit(tm?: Timer) {
   Object.assign(form, tm ? body(tm) : blank())
   deleting.value = false
   failed.value = ''
-  dialog.value!.showModal()
+  dialog.value!.open()
 }
 
 async function save(id: string | undefined, next: Body) {
@@ -158,7 +159,7 @@ async function save(id: string | undefined, next: Body) {
     await load()
     return true
   } catch (e) {
-    if (dialog.value?.open) failed.value = message(e)
+    if (dialog.value?.isOpen) failed.value = message(e)
     else toast.add(errorToast(message(e)))
     return false
   } finally {

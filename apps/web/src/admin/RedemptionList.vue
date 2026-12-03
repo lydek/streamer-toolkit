@@ -42,14 +42,14 @@
       </div>
     </li>
   </ul>
-  <dialog v-if="records.length" ref="refundDialog" class="sheet" aria-labelledby="refund-title" @close="onRefundClose">
+  <AppDialog v-if="records.length" ref="refundDialog" class="sheet" aria-labelledby="refund-title" @close="onRefundClose">
     <h2 id="refund-title">{{ t('redemption.refundTitle', { name: refunding?.user_name, reward: refunding?.reward_title }) }}</h2>
     <p>{{ t('redemption.refundText', { n: refunding?.reward_cost }) }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('redemption.refund')" severity="danger" @click="refundDialog?.close('ok')" />
       <Button :label="t('features.cancel')" text autofocus @click="refundDialog?.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -59,6 +59,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
@@ -115,12 +116,11 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
 }
 
 // Refunding gives the viewer the points back, so it is confirmed first.
-const refundDialog = ref<HTMLDialogElement>()
+const refundDialog = ref<InstanceType<typeof AppDialog>>()
 const refunding = ref<RedemptionRecord>()
 function askRefund(r: RedemptionRecord) {
   refunding.value = r
-  refundDialog.value!.returnValue = ''
-  refundDialog.value!.showModal()
+  refundDialog.value!.open()
 }
 function onRefundClose() {
   const r = refunding.value

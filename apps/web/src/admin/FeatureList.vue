@@ -101,7 +101,7 @@
     </section>
   </template>
 
-  <dialog ref="confirmEl" class="sheet confirm" aria-labelledby="feat-confirm-title" @close="onConfirmClose">
+  <AppDialog ref="confirmEl" class="sheet confirm" aria-labelledby="feat-confirm-title" @close="onConfirmClose">
     <h2 id="feat-confirm-title">{{ confirm?.title }}</h2>
     <p>{{ confirm?.text }}</p>
     <ul>
@@ -111,7 +111,7 @@
       <Button :label="confirm?.ok" autofocus @click="confirmEl?.close('ok')" />
       <Button :label="t('features.cancel')" text @click="confirmEl?.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -119,6 +119,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import AppDialog from './AppDialog.vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
@@ -176,13 +177,11 @@ const shownGroups = computed(() => {
 })
 
 // One confirmation dialog for what a switch takes along (features.ts plans).
-const confirmEl = ref<HTMLDialogElement>()
+const confirmEl = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<{ title: string; text: string; lines: string[]; ok: string; then: () => void }>()
 function ask(c: NonNullable<typeof confirm.value>) {
   confirm.value = c
-  // Esc keeps the last return value, so a new question starts without one.
-  if (confirmEl.value) confirmEl.value.returnValue = ''
-  confirmEl.value?.showModal()
+  confirmEl.value?.open()
 }
 function onConfirmClose() {
   if (confirmEl.value?.returnValue === 'ok') confirm.value?.then()
@@ -190,7 +189,6 @@ function onConfirmClose() {
     lastSwitched.value = undefined
     drawn.value++
   }
-  if (confirmEl.value) confirmEl.value.returnValue = ''
 }
 // A switch keeps the side it was flipped to until its value changes: after a cancel or a save (which may have
 // failed and kept the value), the switches are drawn again from what is saved.

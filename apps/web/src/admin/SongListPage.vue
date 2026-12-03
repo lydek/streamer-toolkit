@@ -8,7 +8,7 @@
         <div class="tbl-top">
           <InputText v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
           <div class="tools">
-            <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="categoryDialog?.showModal()" />
+            <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="categoryDialog?.open()" />
             <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
             <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
           </div>
@@ -61,7 +61,7 @@
       </section>
     </div>
 
-    <dialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title">
+    <AppDialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title">
       <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
       <ul class="categories">
         <li v-for="c in categories" :key="c.id" :data-category="c.id">
@@ -82,9 +82,9 @@
       <div class="buttons sheet-actions">
         <Button :label="t('songList.done')" @click="categoryDialog?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
 
-    <dialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
+    <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
@@ -106,9 +106,9 @@
         <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy || !draft.title.trim()" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
 
-    <dialog ref="importDialog" class="sheet import-dialog" aria-labelledby="import-title">
+    <AppDialog ref="importDialog" class="sheet import-dialog" aria-labelledby="import-title">
       <h2 id="import-title">{{ t('songList.importTitle', { file: picked?.name }) }}</h2>
       <template v-if="preview">
         <p role="status" data-preview>{{ t('songList.importSummary', { added: preview.added, updated: preview.updated, unchanged: preview.unchanged }) }}</p>
@@ -122,7 +122,7 @@
         <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
         <Button :label="t('features.cancel')" text @click="importDialog?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -134,6 +134,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -157,9 +158,9 @@ const busy = ref(false)
 const failed = ref('')
 const query = ref('')
 const newCategory = ref('')
-const songDialog = ref<HTMLDialogElement>()
-const categoryDialog = ref<HTMLDialogElement>()
-const importDialog = ref<HTMLDialogElement>()
+const songDialog = ref<InstanceType<typeof AppDialog>>()
+const categoryDialog = ref<InstanceType<typeof AppDialog>>()
+const importDialog = ref<InstanceType<typeof AppDialog>>()
 const fileInput = ref<HTMLInputElement>()
 const editing = ref<Song>()
 const picked = ref<File>()
@@ -225,7 +226,7 @@ function edit(s?: Song) {
     youtube_url: s?.youtube_url ?? '',
   })
   failed.value = ''
-  songDialog.value!.showModal()
+  songDialog.value!.open()
 }
 
 async function saveSong() {
@@ -280,7 +281,7 @@ async function pick(e: Event) {
   picked.value = file
   preview.value = undefined
   failed.value = ''
-  importDialog.value!.showModal()
+  importDialog.value!.open()
   // The Host refuses a larger body before reading it, without an error code.
   if (file.size > IMPORT_MAX_BYTES) return (failed.value = errorMessage('songs.unreadable_file'))
   try {

@@ -2,7 +2,7 @@
   <FullPage tile="checkin" overlay="checkin">
     <!-- Narrow: 隱藏畫面卡片 stays, the other two go in the ⋮ menu, so the header keeps to one line. -->
     <template #actions>
-      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.showModal()" />
+      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.open()" />
       <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" outlined @click="hideCard" />
       <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" outlined @click="openImport" />
       <Button
@@ -119,14 +119,14 @@
     </nav>
 
     <!-- 異動紀錄 opens from the page's header; closing it returns focus to that button (the browser's dialog). -->
-    <dialog ref="historyEl" class="sheet history" aria-labelledby="deductions-heading">
+    <AppDialog ref="historyEl" class="sheet history" aria-labelledby="deductions-heading">
       <CheckinDeductions ref="log" />
       <div class="sheet-actions">
         <Button :label="t('checkin.import.close')" text autofocus @click="historyEl?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
     <!-- 扣印章: empty each time it opens; Esc or 取消 sends nothing. -->
-    <dialog ref="deductEl" class="sheet deduct" aria-labelledby="deduct-title" @close="deducting = undefined">
+    <AppDialog ref="deductEl" class="sheet deduct" aria-labelledby="deduct-title" @close="deducting = undefined">
       <form v-if="deducting" class="stack" @submit.prevent="deduct(deducting)">
         <h2 id="deduct-title">{{ t('checkin.deduct.for', { name: deducting.user_name }) }}</h2>
         <p>{{ t('checkin.deduct.available', { n: deducting.available }) }}</p>
@@ -146,15 +146,15 @@
           <Button :label="t('checkin.deduct.cancel')" text @click="deductEl?.close()" />
         </div>
       </form>
-    </dialog>
+    </AppDialog>
 
     <!-- A fresh import each time it opens; Esc or 關閉 cancels it. -->
-    <dialog ref="importEl" class="sheet import" aria-labelledby="checkin-import" @close="importing = false">
+    <AppDialog ref="importEl" class="sheet import" aria-labelledby="checkin-import" @close="importing = false">
       <CheckinImport v-if="importing" @imported="imported" />
       <div class="sheet-actions">
         <Button :label="t('checkin.import.close')" text @click="importEl?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -167,6 +167,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import CheckinDeductions from './CheckinDeductions.vue'
 import CheckinImport from './CheckinImport.vue'
@@ -180,11 +181,11 @@ import { pageCount } from './redemptions'
 const { t } = useI18n()
 const toast = useToast()
 
-const importEl = ref<HTMLDialogElement>()
+const importEl = ref<InstanceType<typeof AppDialog>>()
 const importing = ref(false)
 function openImport() {
   importing.value = true
-  importEl.value?.showModal()
+  importEl.value?.open()
 }
 function imported() {
   importEl.value?.close()
@@ -203,12 +204,12 @@ const failed = ref('')
 const busy = ref(false)
 let request = 0
 // The viewer whose deduction form is open.
-const deductEl = ref<HTMLDialogElement>()
+const deductEl = ref<InstanceType<typeof AppDialog>>()
 const deducting = ref<Schemas['CheckinViewer']>()
 const amount = ref(1)
 const reason = ref('')
 const log = ref<InstanceType<typeof CheckinDeductions>>()
-const historyEl = ref<HTMLDialogElement>()
+const historyEl = ref<InstanceType<typeof AppDialog>>()
 const moreMenu = ref<InstanceType<typeof Menu>>()
 const moreButton = useTemplateRef<{ $el: HTMLElement }>('moreButton')
 /** Focus ⋮ first: the dialog gives focus back to what had it, and a clicked menu item is gone by then. */
@@ -217,7 +218,7 @@ const fromMore = (open: () => void) => () => {
   open()
 }
 const moreItems = computed(() => [
-  { label: t('checkin.deduct.log'), icon: 'pi pi-history', command: fromMore(() => historyEl.value?.showModal()) },
+  { label: t('checkin.deduct.log'), icon: 'pi pi-history', command: fromMore(() => historyEl.value?.open()) },
   { label: t('checkin.import.heading'), icon: 'pi pi-upload', command: fromMore(openImport) },
 ])
 /** Up to this many slots the card shows a dot each; more show a bar (docs/modules/checkin.md allows 1–100). */
@@ -318,7 +319,7 @@ function openDeduct(v: Schemas['CheckinViewer']) {
   deducting.value = v
   amount.value = 1
   reason.value = ''
-  deductEl.value?.showModal()
+  deductEl.value?.open()
 }
 
 async function deduct(v: Schemas['CheckinViewer']) {

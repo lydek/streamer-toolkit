@@ -39,14 +39,14 @@
       </template>
     </FormRow>
 
-    <dialog ref="confirmEl" class="sheet" aria-labelledby="retention-confirm-title" @close="onConfirmClose">
+    <AppDialog ref="confirmEl" class="sheet" aria-labelledby="retention-confirm-title" @close="onConfirmClose">
       <h2 id="retention-confirm-title">{{ t('retention.confirmTitle', { days: pending }) }}</h2>
       <p>{{ t('retention.confirmText', { days: pending, count: expired }) }}</p>
       <div class="buttons sheet-actions">
         <Button :label="t('twitch.cancel')" text autofocus @click="confirmEl?.close()" />
         <Button :label="t('retention.confirmOk', { days: pending })" severity="danger" @click="confirmEl?.close('ok')" />
       </div>
-    </dialog>
+    </AppDialog>
   </FormPanel>
 </template>
 
@@ -56,6 +56,7 @@ import { useToast } from 'primevue/usetoast'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -73,7 +74,7 @@ const mode = ref<'days' | 'forever'>('days')
 const days = ref(30)
 const pending = ref(0)
 const expired = ref(0)
-const confirmEl = ref<HTMLDialogElement>()
+const confirmEl = ref<InstanceType<typeof AppDialog>>()
 
 const savedDays = (r: Retention | undefined) => (r && r !== 'forever' ? r.days : undefined)
 
@@ -135,8 +136,7 @@ async function pick(next: 'days' | 'forever') {
     return report(e)
   }
   pending.value = n
-  confirmEl.value!.returnValue = ''
-  confirmEl.value!.showModal()
+  confirmEl.value!.open()
 }
 
 // Esc and Cancel close with an empty return value: nothing changes.
