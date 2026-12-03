@@ -81,3 +81,18 @@ it('imports files, sets a GIF length and deletes after a second press', async ()
   expect(del).toHaveBeenCalledTimes(1)
   expect(wrapper.find('[data-media="g1"]').exists()).toBe(false)
 })
+
+it('moves focus to the confirm button of the row asked about, and back to its delete button on cancel', async () => {
+  items = [structuredClone(gif), structuredClone(video)]
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  await flushPromises()
+  const deleteBtn = () => wrapper.get(`[data-media="v1"] button[aria-label="${t('screenTools.media.delete', { title: '驚嚇' })}"]`)
+  await deleteBtn().trigger('click')
+  await flushPromises()
+  const row = wrapper.get('[data-media="v1"]').element
+  expect(document.activeElement?.textContent).toBe(t('screenTools.media.confirmDelete'))
+  expect(row.contains(document.activeElement)).toBe(true)
+  await wrapper.findAll('[data-media="v1"] button').find((b) => b.text() === t('screenTools.media.cancel'))!.trigger('click')
+  await flushPromises()
+  expect(document.activeElement).toBe(deleteBtn().element)
+})

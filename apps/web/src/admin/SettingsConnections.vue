@@ -94,6 +94,7 @@
         <FormRow :label="t('settings.obs.host')" input-id="obs-host">
           <InputText
             id="obs-host"
+            ref="obsHostInput"
             v-model="obsHost.value.value"
             autocomplete="off"
             @keydown.enter="obsHost.commit()"
@@ -138,7 +139,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
@@ -169,6 +170,7 @@ const loadedObsStatus = ref<Schemas['ObsStatusPayload']>()
 const obsStatus = computed(() => props.obs ?? loadedObsStatus.value)
 const obsEditing = ref(false)
 const obsEditBtn = ref<{ $el: HTMLElement }>()
+const obsHostInput = useTemplateRef<{ $el: HTMLElement }>('obsHostInput')
 
 const twitchDotClass = computed(() => {
   const s = overview.value?.status.state
@@ -210,7 +212,7 @@ const obsSummary = computed(() => {
 async function openObsEdit() {
   obsEditing.value = true
   await nextTick()
-  document.getElementById('obs-host')?.focus()
+  obsHostInput.value?.$el.focus()
 }
 
 async function closeObsEdit() {

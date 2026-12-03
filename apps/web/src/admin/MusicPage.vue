@@ -106,7 +106,7 @@
       <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
-          <InputText id="new-playlist" v-model="newName" autocomplete="off" maxlength="100" />
+          <InputText id="new-playlist" ref="nameInput" v-model="newName" autocomplete="off" maxlength="100" />
         </div>
         <div class="form-actions">
           <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="!newName.trim() || creating" />
@@ -121,7 +121,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { useToast } from 'primevue/usetoast'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -149,12 +149,13 @@ const newName = ref('')
 const creating = ref(false)
 const addingPlaylist = ref(false)
 const addPlaylistBtn = ref<{ $el: HTMLElement }>()
+const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
 
 async function toggleAddPlaylist() {
   addingPlaylist.value = !addingPlaylist.value
   if (addingPlaylist.value) {
     await nextTick()
-    document.getElementById('new-playlist')?.focus()
+    nameInput.value?.$el.focus()
   }
 }
 

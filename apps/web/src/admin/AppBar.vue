@@ -65,6 +65,7 @@
         />
         <Button
           v-if="!hidden.has('/chat')"
+          ref="chatButton"
           icon="pi pi-comments"
           text
           rounded
@@ -167,7 +168,7 @@
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
@@ -180,7 +181,7 @@ import { errorToast } from './toasts'
 import PendingCount from './PendingCount.vue'
 import StatusLight from './StatusLight.vue'
 import { summaryLight } from './services'
-import { DOCK_WIDE_QUERY, saveDock, setOpen, setSheet, useDock } from './dock'
+import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
 import { useModules } from './features'
 import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
@@ -283,6 +284,9 @@ function toggleChat() {
 }
 const simulate = ref<InstanceType<typeof SimulateDialog>>()
 const simulateButton = ref<{ $el: HTMLElement }>()
+const chatButton = useTemplateRef<{ $el: HTMLElement }>('chatButton')
+watch(chatButton, (b) => setChatToggle(b?.$el), { flush: 'post' })
+onBeforeUnmount(() => setChatToggle(undefined))
 const groups = computed(() => GROUPS.filter((g) => g.pages.some((p) => !hidden.value.has(p.path))))
 // The user's tab bar: pinned groups in their order are in the bar; the others are always in "More".
 const tabBar = useTabBar()

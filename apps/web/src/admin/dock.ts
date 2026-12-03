@@ -42,6 +42,12 @@ export const setSheet = (open: boolean) => {
 export const setWidth = (width: number) => {
   state.width = width
 }
+let chatToggle: HTMLElement | undefined
+/** The app bar's chat button registers itself so the panel can give focus back to it when it closes. */
+export const setChatToggle = (el: HTMLElement | undefined) => {
+  chatToggle = el
+}
+export const focusChatToggle = () => chatToggle?.focus()
 /** ChatDock.vue says whether the panel is beside the pages right now. */
 export const setDocked = (docked: boolean) => {
   state.docked = docked

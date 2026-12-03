@@ -49,6 +49,7 @@
         <label :for="`counter-name-${counter.id}`">{{ t('counter.name') }}</label>
         <InputText
           :id="`counter-name-${counter.id}`"
+          ref="nameInput"
           v-model="name.value.value"
           autocomplete="off"
           maxlength="100"
@@ -108,7 +109,7 @@ import InputText from 'primevue/inputtext'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Select from 'primevue/select'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
@@ -147,11 +148,12 @@ const allowedOptions = computed(() =>
 )
 
 const editing = ref(false)
+const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
 async function toggleEdit() {
   editing.value = !editing.value
   if (editing.value) {
     await nextTick()
-    document.getElementById(`counter-name-${props.counter.id}`)?.focus()
+    nameInput.value?.$el.focus()
   }
 }
 const menu = ref<InstanceType<typeof Menu>>()

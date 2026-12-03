@@ -42,6 +42,7 @@
             <label :for="`playlist-name-${playlist.id}`">{{ t('music.playlistName') }}</label>
             <InputText
               :id="`playlist-name-${playlist.id}`"
+              ref="nameInput"
               v-model="name.value.value"
               autocomplete="off"
               maxlength="100"
@@ -72,7 +73,7 @@
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
@@ -89,11 +90,12 @@ const name = useDrawerSetting(nameSaved, async (v) => {
 })
 
 const editing = ref(false)
+const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
 async function toggleEdit() {
   editing.value = !editing.value
   if (editing.value) {
     await nextTick()
-    document.getElementById(`playlist-name-${props.playlist.id}`)?.focus()
+    nameInput.value?.$el.focus()
   }
 }
 const confirming = ref(false)

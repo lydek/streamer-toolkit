@@ -6,7 +6,7 @@
       <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" outlined @click="hideCard" />
       <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" outlined @click="openImport" />
       <Button
-        id="checkin-more-button"
+        ref="moreButton"
         class="narrow-only"
         icon="pi pi-ellipsis-v"
         text
@@ -164,7 +164,7 @@ import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Menu from 'primevue/menu'
 import { useToast } from 'primevue/usetoast'
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -210,9 +210,10 @@ const reason = ref('')
 const log = ref<InstanceType<typeof CheckinDeductions>>()
 const historyEl = ref<HTMLDialogElement>()
 const moreMenu = ref<InstanceType<typeof Menu>>()
+const moreButton = useTemplateRef<{ $el: HTMLElement }>('moreButton')
 /** Focus ⋮ first: the dialog gives focus back to what had it, and a clicked menu item is gone by then. */
 const fromMore = (open: () => void) => () => {
-  document.getElementById('checkin-more-button')?.focus()
+  moreButton.value?.$el.focus()
   open()
 }
 const moreItems = computed(() => [

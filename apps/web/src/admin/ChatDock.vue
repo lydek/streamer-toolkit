@@ -120,7 +120,7 @@ import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
 import { pause, resume, useChatHistory } from './chatLog'
 import { DOCK_FILTERS as FILTERS, FILTER_ICONS, messageMatches } from './chatLogView'
-import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, setDocked, setOpen, setSheet, setWidth, shownWidth, useDock } from './dock'
+import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, focusChatToggle, saveDock, setDocked, setOpen, setSheet, setWidth, shownWidth, useDock } from './dock'
 import { followDrag } from './drag'
 import { useModules } from './features'
 import { errorToast } from './toasts'
@@ -218,7 +218,7 @@ function close() {
     setOpen(false)
     void save()
   } else setSheet(false)
-  document.querySelector<HTMLElement>('[aria-controls="chat-dock"]')?.focus()
+  focusChatToggle()
 }
 
 // Resizing: drag the edge facing the pages, or focus it and use ←/→ (Shift for bigger steps); the arrows move the

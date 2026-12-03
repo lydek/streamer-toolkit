@@ -76,7 +76,7 @@
               <div class="edit-grid">
                 <div class="field">
                   <label :for="`rule-name-${i}`">{{ t('music.rules.name') }}</label>
-                  <InputText :id="`rule-name-${i}`" v-model="rule.name" autocomplete="off" maxlength="100" @change="save" />
+                  <InputText :id="`rule-name-${i}`" :ref="nameInputs.keep(i)" v-model="rule.name" autocomplete="off" maxlength="100" @change="save" />
                 </div>
                 <div class="field wide">
                   <label :for="`rule-scenes-${i}`">{{ t('music.rules.scenes') }}</label>
@@ -153,6 +153,7 @@ import SelectButton from 'primevue/selectbutton'
 import Tag from 'primevue/tag'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 
@@ -168,6 +169,7 @@ const { t } = useI18n()
 
 const draft = ref<Rule[]>([])
 const editing = ref<number | null>(null)
+const nameInputs = useRowRefs()
 watch(() => props.rules, (rules) => (draft.value = structuredClone(rules)), { immediate: true })
 const busy = ref(false)
 let saveQueue: Promise<unknown> = Promise.resolve()
@@ -177,7 +179,7 @@ async function toggleEdit(i: number) {
   editing.value = editing.value === i ? null : i
   if (editing.value === i) {
     await nextTick()
-    document.getElementById(`rule-name-${i}`)?.focus()
+    nameInputs.get(i)?.$el.focus()
   }
 }
 const orders = computed(() => [
