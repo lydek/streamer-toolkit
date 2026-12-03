@@ -522,6 +522,8 @@ dialog.dlg::backdrop { background: #000000b0; }
 .ob-foot .push { margin-left: auto; }
 .urls { display: grid; gap: 0.5rem; }
 .urls .row2 { display: grid; grid-template-columns: 6rem 1fr; gap: 0.75rem; align-items: center; }
+.ob-name { display: grid; }
+.ob-name small { color: var(--s400); font-variant-numeric: tabular-nums; }
 .proto-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px dashed var(--s700); color: var(--s500); font-size: 0.8125rem; }
 .proto-nav button { border: 0; background: none; color: var(--s400); cursor: pointer; text-decoration: underline; padding: 0; font-size: inherit; }
 /* ---------- song requests ---------- */
@@ -994,6 +996,8 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .add-scene-menu { position: absolute; right: 0; z-index: 5; display: grid; gap: 0.25rem; min-width: 11rem; margin-top: 0.25rem; padding: 0.5rem 0.75rem; border-radius: var(--radius); background: var(--s900); border: 1px solid var(--s700); text-align: start; }
 .add-scene-menu label { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .add-scene-menu small { color: var(--green); }
+.add-scene-menu .btn { justify-content: flex-start; padding: 0.25rem 0.375rem; white-space: nowrap; }
+.obs-hint { font-size: 0.8125rem; }
 .obs.scaled .break-card { gap: 0.6cqw; padding: 2cqw 4cqw; border-radius: 1.5cqw; white-space: nowrap; font-size: 3.2cqw; }
 .obs.scaled .break-card .pi { font-size: 3.6cqw; }
 .obs.scaled .bk-num { font-size: 6cqw; }
@@ -3986,7 +3990,7 @@ primevue 4 — MIT
     <div><h1>OBS 來源</h1></div>
   </header>
   <div class="fp-body">
-    <div class="sec-head obs-bar"><label for="obs-scene" class="muted">場景</label><select id="obs-scene" class="select" style="max-width:16rem"><option value="開場">開場</option><option value="遊戲畫面" selected>遊戲畫面（直播中）</option><option value="遊戲畫面（小窗）">遊戲畫面（小窗）</option><option value="聊天">聊天</option><option value="唱歌">唱歌</option><option value="唱歌（無鏡頭）">唱歌（無鏡頭）</option><option value="畫畫">畫畫</option><option value="合作連線">合作連線</option><option value="比賽畫面">比賽畫面</option><option value="休息中">休息中</option><option value="技術問題">技術問題</option><option value="結尾">結尾</option><option value="結尾名單">結尾名單</option><option value="測試用">測試用</option></select><span class="obs-dup" role="alert" title="同一個來源放在多個場景沒關係，同一個場景放兩次才會疊"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>「打卡」有 2 個來源，集點卡會疊兩張<button class="btn btn-text" type="button" data-toast="success:已移除多的那一個。" onclick="this.parentElement.remove()">移除多的</button></span></div>
+    <div class="sec-head obs-bar"><label for="obs-scene" class="muted">場景</label><select id="obs-scene" class="select" style="max-width:16rem"><option value="開場">開場</option><option value="遊戲畫面" selected>遊戲畫面（直播中）</option><option value="遊戲畫面（小窗）">遊戲畫面（小窗）</option><option value="聊天">聊天</option><option value="唱歌">唱歌</option><option value="唱歌（無鏡頭）">唱歌（無鏡頭）</option><option value="畫畫">畫畫</option><option value="合作連線">合作連線</option><option value="比賽畫面">比賽畫面</option><option value="休息中">休息中</option><option value="技術問題">技術問題</option><option value="結尾">結尾</option><option value="結尾名單">結尾名單</option><option value="測試用">測試用</option></select><span class="muted obs-hint">打開開關就加進這個場景，寬高照建議大小</span><span class="obs-dup" role="alert" title="同一個來源放在多個場景沒關係，同一個場景放兩次才會疊"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>「打卡」有 2 個來源，集點卡會疊兩張<button class="btn btn-text" type="button" data-toast="success:已移除多的那一個。" onclick="this.parentElement.remove()">移除多的</button></span></div>
     <div class="tbl-wrap"><table class="tbl two-line obs-src"><thead><tr><th>Overlay</th><th>顯示什麼</th><th id="obs-scene-col">在「遊戲畫面」</th><th>其他場景</th><th>建議大小</th><th></th></tr></thead><tbody id="obs-src-body"></tbody></table></div>
   </div>
 </section>
@@ -4287,12 +4291,18 @@ primevue 4 — MIT
 
     <div class="ob-card" data-step="5" hidden>
       <h1>加到 OBS</h1>
-      <p class="muted" style="margin:0">在 OBS 新增「瀏覽器」來源，網址貼上下面的網址。之後要加其他的，到「畫面與聲音 › OBS 來源」。</p>
-      <div class="urls">
-        <div class="row2"><span>聊天室</span><div class="copyline"><code>http://127.0.0.1:47800/overlay/chat/</code><button class="icon-btn" type="button" aria-label="複製聊天室網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
-        <div class="row2"><span>特效</span><div class="copyline"><code>http://127.0.0.1:47800/overlay/alerts/</code><button class="icon-btn" type="button" aria-label="複製特效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
-        <div class="row2"><span>打卡</span><div class="copyline"><code>http://127.0.0.1:47800/overlay/checkin/</code><button class="icon-btn" type="button" aria-label="複製打卡網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
-        <div class="row2"><span>音效</span><div class="copyline"><code>http://127.0.0.1:47800/overlay/sound/</code><button class="icon-btn" type="button" aria-label="複製音效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
+      <div id="ob-add-live" class="ob-sub">
+        <p class="muted" style="margin:0">OBS 已連上。打開開關就加進目前的場景，寬高照建議大小；也可以複製網址自己加。之後要加其他的，到「畫面與聲音 › OBS 來源」。</p>
+        <div class="tbl-wrap"><table class="tbl obs-src"><thead><tr><th>Overlay</th><th>建議大小</th><th>加進「遊戲畫面」</th><th></th></tr></thead><tbody><tr><td><b>聊天室</b></td><td class="when">400 × 600</td><td><label class="switch"><input type="checkbox" role="switch" aria-label="把「聊天室」加進「遊戲畫面」"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="複製聊天室網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></td></tr><tr><td><b>特效</b></td><td class="when">1920 × 1080</td><td><label class="switch"><input type="checkbox" role="switch" aria-label="把「特效」加進「遊戲畫面」"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="複製特效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></td></tr><tr><td><b>打卡</b></td><td class="when">800 × 400</td><td><label class="switch"><input type="checkbox" role="switch" aria-label="把「打卡」加進「遊戲畫面」"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="複製打卡網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></td></tr><tr><td><b>兌換音效</b></td><td class="when">只有聲音</td><td><label class="switch"><input type="checkbox" role="switch" aria-label="把「兌換音效」加進「遊戲畫面」"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="複製兌換音效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></td></tr></tbody></table></div>
+      </div>
+      <div id="ob-add-manual" class="ob-sub" hidden>
+        <p class="muted" style="margin:0">在 OBS 新增「瀏覽器」來源，貼上網址，寬高照名稱下的大小。之後要加其他的，到「畫面與聲音 › OBS 來源」。</p>
+        <div class="urls">
+        <div class="row2"><span class="ob-name"><b>聊天室</b><small>400 × 600</small></span><div class="copyline"><code>http://127.0.0.1:47800/overlay/chat/</code><button class="icon-btn" type="button" aria-label="複製聊天室網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
+        <div class="row2"><span class="ob-name"><b>特效</b><small>1920 × 1080</small></span><div class="copyline"><code>http://127.0.0.1:47800/overlay/alerts/</code><button class="icon-btn" type="button" aria-label="複製特效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
+        <div class="row2"><span class="ob-name"><b>打卡</b><small>800 × 400</small></span><div class="copyline"><code>http://127.0.0.1:47800/overlay/checkin/</code><button class="icon-btn" type="button" aria-label="複製打卡網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
+        <div class="row2"><span class="ob-name"><b>兌換音效</b><small>只有聲音</small></span><div class="copyline"><code>http://127.0.0.1:47800/overlay/sound/</code><button class="icon-btn" type="button" aria-label="複製兌換音效網址" data-toast="success:已複製 OBS 網址。"><i class="pi pi-copy"></i></button></div></div>
+        </div>
       </div>
     </div>
 
@@ -5075,7 +5085,9 @@ document.getElementById('ob-getcode').addEventListener('click', () => {
   startCode()
 })
 document.getElementById('ob-back').addEventListener('click', () => { obStep = Math.max(1, obStep - 1); renderOb() })
-document.getElementById('ob-skip').addEventListener('click', () => { obStep = 5; renderOb() })
+let obObs = true
+const obAddMode = () => { document.getElementById('ob-add-live').hidden = !obObs; document.getElementById('ob-add-manual').hidden = obObs }
+document.getElementById('ob-skip').addEventListener('click', () => { obObs = false; obAddMode(); obStep = 5; renderOb() })
 // 下一步 on the Client ID asks Twitch first (prototype: an ID shorter than Twitch's 30 characters counts as unknown).
 function checkClientId() {
   const id = document.getElementById('ob-cid').value.trim(), msg = document.getElementById('ob-cid-msg')
@@ -5085,6 +5097,7 @@ function checkClientId() {
 }
 document.getElementById('ob-next').addEventListener('click', () => {
   if (obStep === 2 && !checkClientId()) return
+  if (obStep === 4) { obObs = true; obAddMode() }
   if (obStep === 5) { obStep = 1; show('home') } else obStep++; renderOb()
 })
 // A device code lasts 30 minutes; then it asks for a new one instead of waiting forever.
@@ -7041,7 +7054,7 @@ function renderObsSources() {
     const tr = document.createElement('tr')
     const others = o.scenes.filter((x) => x !== scene)
     const otherCell = others.length
-      ? `<details class="add-scene"><summary class="btn btn-text">另外 ${others.length} 個場景</summary><div class="add-scene-menu">${others.map((x) => `<span>${x}${x === OBS_LIVE ? ' <small>直播中</small>' : ''}</span>`).join('')}</div></details>`
+      ? `<details class="add-scene"><summary class="btn btn-text">另外 ${others.length} 個場景</summary><div class="add-scene-menu">${others.map((x) => `<button class="btn btn-text" type="button" data-goscene="${x}">${x}${x === OBS_LIVE ? ' <small>直播中</small>' : ''}</button>`).join('')}</div></details>`
       : '<span class="muted">—</span>'
     const dup = o.sources > 1 ? ' <span class="chip unfulfilled">2 個來源</span>' : ''
     tr.innerHTML = `<td><b>${o.name}</b>${dup}</td><td class="note">${o.shows}</td>
@@ -7066,6 +7079,11 @@ const OBS_GROUPS = [
   ['觀眾', ['排行榜：小奇點・本場', '排行榜：其他', 'SO', '感謝名單']],
 ]
 document.getElementById('obs-scene').addEventListener('change', renderObsSources)
+// another scene: show it on this page (OBS's live scene does not change)
+document.getElementById('obs-src-body').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-goscene]'); if (!b) return
+  const sel = document.getElementById('obs-scene'); sel.value = b.dataset.goscene; renderObsSources(); sel.focus()
+})
 document.getElementById('obs-src-body').addEventListener('change', (e) => {
   const o = OBS_SRC[e.target.dataset.i], scene = document.getElementById('obs-scene').value
   o.scenes = e.target.checked ? [...o.scenes, scene] : o.scenes.filter((x) => x !== scene)
