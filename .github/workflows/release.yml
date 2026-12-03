@@ -50,9 +50,11 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
 
-      # A build tool, not a dependency; pinned, and its own lockfile pins what it is built from.
+      # A build tool, not a dependency; pinned. Its release build, so it is not compiled on every release.
       - name: Install cargo-about
-        run: cargo install --locked cargo-about --features cli --version 0.9.3
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
       # Before the build: the frontend build embeds it for the settings page's about section.
       - name: Third-party licenses
         run: pnpm licenses:gen
