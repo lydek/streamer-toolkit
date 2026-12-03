@@ -272,15 +272,15 @@ mod tests {
         sent: Arc<Mutex<Vec<SettleRequest>>>,
     }
 
-    async fn settled(name: &str, outcome: SettleOutcome) -> Settled {
+    async fn settled(outcome: SettleOutcome) -> Settled {
         let pool = pool().await;
         let bus = Arc::new(EventBus::default());
         let (settle, sent) = settle_with(outcome);
         let service = start(
             pool.clone(),
             bus.clone(),
-            modules(name),
-            Outbox::new(pool.clone(), modules(&format!("outbox-{name}")), Vec::new()),
+            modules(),
+            Outbox::new(pool.clone(), modules(), Vec::new()),
             settle.clone(),
         );
         let handler = subscriptions(pool.clone(), bus, settle).remove(0).handler;
@@ -298,7 +298,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_redemption_is_fulfilled_once_everything_it_queued_played() {
-        let s = settled("settle-all", SettleOutcome::Done).await;
+        let s = settled(SettleOutcome::Done).await;
         s.service.receive_settling(new_redemption("t-1"), 2);
         // Not settled: it queued nothing.
         s.service.receive(new_redemption("t-2"), Source::Twitch);
@@ -358,7 +358,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_part_not_played_refunds_even_when_its_result_came_first() {
-        let s = settled("settle-refund", SettleOutcome::Done).await;
+        let s = settled(SettleOutcome::Done).await;
         // The sound was turned down before the record was stored.
         s.handler
             .handle(&played_event(
@@ -377,7 +377,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_redemption_already_handled_is_not_settled() {
-        let s = settled("settle-handled", SettleOutcome::Done).await;
+        let s = settled(SettleOutcome::Done).await;
         s.service.receive_settling(
             event("t-1", RedemptionChange::Added, RedemptionStatus::Fulfilled),
             1,
@@ -388,11 +388,7 @@ mod tests {
 
     #[tokio::test]
     async fn twitch_failures_are_retried_and_a_refusal_is_not() {
-        let s = settled(
-            "settle-fail",
-            SettleOutcome::Failed("twitch.unreachable".into()),
-        )
-        .await;
+        let s = settled(SettleOutcome::Failed("twitch.unreachable".into())).await;
         s.service.receive_settling(new_redemption("t-1"), 1);
         settle_down().await;
         s.handler
@@ -416,11 +412,7 @@ mod tests {
         let (_, list) = get(&s.pool, "").await;
         assert_eq!(list["items"][0]["settle_error"], "twitch.unreachable");
 
-        let s = settled(
-            "settle-refused",
-            SettleOutcome::Refused("rewards.not_ours".into()),
-        )
-        .await;
+        let s = settled(SettleOutcome::Refused("rewards.not_ours".into())).await;
         s.service.receive_settling(new_redemption("t-1"), 1);
         settle_down().await;
         s.handler
@@ -469,8 +461,8 @@ mod tests {
         let _service = start(
             pool.clone(),
             Arc::new(EventBus::default()),
-            modules("settle-resume"),
-            Outbox::new(pool.clone(), modules("outbox-resume"), Vec::new()),
+            modules(),
+            Outbox::new(pool.clone(), modules(), Vec::new()),
             settle,
         );
         sent_count(&sent, 1).await;
@@ -506,8 +498,8 @@ mod tests {
         let service = start(
             pool.clone(),
             bus.clone(),
-            modules("announce"),
-            Outbox::new(pool.clone(), modules("outbox-a"), Vec::new()),
+            modules(),
+            Outbox::new(pool.clone(), modules(), Vec::new()),
             no_settle(),
         );
         use RedemptionChange::*;
@@ -542,8 +534,8 @@ mod tests {
         let service = start(
             pool.clone(),
             bus.clone(),
-            modules("played"),
-            Outbox::new(pool.clone(), modules("outbox-p"), Vec::new()),
+            modules(),
+            Outbox::new(pool.clone(), modules(), Vec::new()),
             no_settle(),
         );
         service.receive(
@@ -599,8 +591,8 @@ mod tests {
         let service = start(
             pool.clone(),
             bus,
-            modules("wire"),
-            Outbox::new(pool, modules("outbox-w"), Vec::new()),
+            modules(),
+            Outbox::new(pool, modules(), Vec::new()),
             no_settle(),
         );
         service.receive(
@@ -635,7 +627,7 @@ mod tests {
 
     async fn get(pool: &SqlitePool, query: &str) -> (u16, serde_json::Value) {
         let service =
-            RedemptionService::start(db::tests::repo(pool), db::tests::modules("http"), |_, _| {});
+            RedemptionService::start(db::tests::repo(pool), db::tests::modules(), |_, _| {});
         let res = http::routes(pool.clone(), Arc::new(service))
             .oneshot(
                 Request::get(format!("/api/admin/redemptions{query}"))

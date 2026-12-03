@@ -328,14 +328,13 @@ async fn signed_in_with(name: &str, fake: &Fake, scopes: &'static [&'static str]
 
 /// `prepare` changes the settings before the Host starts.
 async fn signed_in_prepared(
-    name: &str,
+    _name: &str,
     fake: &Fake,
     scopes: &'static [&'static str],
     prepare: impl FnOnce(&mut settings::Settings),
 ) -> Router {
-    let dir =
-        std::env::temp_dir().join(format!("st-host-stream-info-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| {
         s.twitch_client_id = "cid".into();
         prepare(s);
@@ -345,9 +344,10 @@ async fn signed_in_prepared(
     // A real database, so the records written through Twitch's answers can be read back.
     config.db = db::open(&dir).await.unwrap();
     config.data_dir = dir;
+    keep_alive(&mut config, tmp);
     config.twitch_secrets = Arc::new(SignedIn(scopes));
     config.twitch.helix = fake_helix(fake.clone()).await;
-    router(config).unwrap()
+    host_app(config)
 }
 
 fn req(method: Method, uri: &str, body: Option<serde_json::Value>) -> Request {

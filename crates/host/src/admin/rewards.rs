@@ -890,8 +890,8 @@ mod tests {
 
     #[test]
     fn the_check_in_reward_and_a_switch_turned_off_are_not_settled() {
-        let dir = std::env::temp_dir().join(format!("st-host-settles-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         assert!(settles_reward(&dir, "r-1"), "on when never set");
         toolkit_core::settings::update(&dir, |s| s.checkin.reward_id = Some("r-checkin".into()))
             .unwrap();

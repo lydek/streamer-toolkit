@@ -6,13 +6,14 @@ struct Wired {
     pool: SqlitePool,
     service: CheckinService,
     outbox: Arc<Outbox>,
-    dir: PathBuf,
+    _tmp: tempfile::TempDir,
 }
 
 /// The check-in module subscribed to a real outbox, with reward `w-1` checking in.
-async fn wired(name: &str) -> Wired {
+async fn wired() -> Wired {
     let pool = pool().await;
-    let dir = data_dir(name);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let modules = Arc::new(Modules::load(dir.clone()));
     let service = start_quiet(
         pool.clone(),
@@ -40,7 +41,7 @@ async fn wired(name: &str) -> Wired {
         pool,
         service,
         outbox,
-        dir,
+        _tmp: tmp,
     }
 }
 
@@ -77,7 +78,7 @@ async fn rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
 
 #[tokio::test]
 async fn redeeming_the_reward_checks_in_for_the_day_it_happened() {
-    let w = wired("redeem-day").await;
+    let w = wired().await;
     // Redeemed at 23:50 in Taipei on 11-16, delivered (say, after a restart) the next day.
     redeem(&w, "e1", "7", "w-1", "2026-11-16T15:50:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
@@ -85,12 +86,11 @@ async fn redeeming_the_reward_checks_in_for_the_day_it_happened() {
         rows(&w.pool).await,
         [("7".into(), "2026-11-16".into(), "redemption".into())]
     );
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 #[tokio::test]
 async fn one_check_in_per_redemption_and_per_day() {
-    let w = wired("redeem-once").await;
+    let w = wired().await;
     redeem(&w, "e1", "7", "w-1", "2026-11-16T01:00:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
     // Delivered again, e.g. after a crash before the delivery was marked.
@@ -109,12 +109,11 @@ async fn one_check_in_per_redemption_and_per_day() {
             .await
             .unwrap();
     assert_eq!(delivered, 2, "a repeat is handled, not retried");
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 #[tokio::test]
 async fn chat_then_redemption_on_the_same_day_counts_once() {
-    let w = wired("redeem-after-chat").await;
+    let w = wired().await;
     w.service
         .receive_chat(&chat("7", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
     wait_for_count(&w.pool, 1).await;
@@ -124,7 +123,6 @@ async fn chat_then_redemption_on_the_same_day_counts_once() {
         rows(&w.pool).await,
         [("7".into(), "2026-11-16".into(), "chat".into())]
     );
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 async fn delivery_states(pool: &SqlitePool) -> Vec<(String, String, i64)> {
@@ -136,7 +134,7 @@ async fn delivery_states(pool: &SqlitePool) -> Vec<(String, String, i64)> {
 
 #[tokio::test]
 async fn paused_keeps_redemptions_and_applies_them_in_order_after_enabling() {
-    let w = wired("paused").await;
+    let w = wired().await;
     w.modules.set_enabled(modules::CHECKIN, false).unwrap();
     // 23:00 on 11-16 and 00:30 on 11-17 in Taipei, by two viewers and one viewer twice.
     redeem(&w, "e1", "7", "w-1", "2026-11-16T15:00:00Z").await;
@@ -166,12 +164,11 @@ async fn paused_keeps_redemptions_and_applies_them_in_order_after_enabling() {
         ],
         "in order, each on the day it was redeemed"
     );
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 #[tokio::test]
 async fn closed_skips_redemptions_from_the_closed_period() {
-    let w = wired("closed").await;
+    let w = wired().await;
     // Paused first, then switched to closed: what was kept is skipped too.
     w.modules.set_enabled(modules::CHECKIN, false).unwrap();
     redeem(&w, "e1", "7", "w-1", "2026-11-16T01:00:00Z").await;
@@ -192,22 +189,20 @@ async fn closed_skips_redemptions_from_the_closed_period() {
         .map(|d| d.1)
         .collect();
     assert_eq!(states, ["skipped", "skipped", "delivered"]);
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 #[tokio::test]
 async fn the_dispatcher_skips_while_closed() {
-    let w = wired("closed-dispatch").await;
+    let w = wired().await;
     w.modules.close(modules::CHECKIN).unwrap();
     redeem(&w, "e1", "7", "w-1", "2026-11-16T01:00:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
     assert_eq!(delivery_states(&w.pool).await[0].1, "skipped");
-    let _ = std::fs::remove_dir_all(&w.dir);
 }
 
 #[tokio::test]
 async fn other_rewards_or_no_reward_never_check_in() {
-    let w = wired("redeem-other").await;
+    let w = wired().await;
     redeem(&w, "e1", "7", "w-other", "2026-11-16T01:00:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
     w.service
@@ -220,5 +215,4 @@ async fn other_rewards_or_no_reward_never_check_in() {
     redeem(&w, "e2", "7", "w-1", "2026-11-16T01:00:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
     assert_eq!(count(&w.pool).await, 0);
-    let _ = std::fs::remove_dir_all(&w.dir);
 }

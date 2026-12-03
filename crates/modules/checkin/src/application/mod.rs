@@ -892,8 +892,8 @@ mod tests {
 
     #[test]
     fn a_command_saved_by_an_older_version_moves_to_the_command_table() {
-        let dir = std::env::temp_dir().join(format!("st-checkin-move-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("settings.json"),
@@ -908,7 +908,6 @@ mod tests {
         // The old place is no longer written.
         let text = std::fs::read_to_string(dir.join("settings.json")).unwrap();
         assert!(!text.contains("\"command\""), "{text}");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

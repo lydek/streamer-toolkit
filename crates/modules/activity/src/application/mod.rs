@@ -209,10 +209,9 @@ mod tests {
         }
     }
 
-    async fn purged_while_saving(name: &str, then: RecordRetention) -> (u64, Vec<Timestamp>) {
-        let dir =
-            std::env::temp_dir().join(format!("activity-purge-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    async fn purged_while_saving(then: RecordRetention) -> (u64, Vec<Timestamp>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Days(30))
         })
@@ -223,19 +222,18 @@ mod tests {
             cutoffs: Mutex::default(),
         };
         let deleted = purge(&repo, &dir).await.unwrap();
-        let _ = std::fs::remove_dir_all(dir);
         (deleted, repo.cutoffs.into_inner().unwrap())
     }
 
     #[tokio::test]
     async fn a_longer_retention_saved_during_a_clean_up_keeps_what_it_covers() {
-        let (deleted, cutoffs) = purged_while_saving("longer", RecordRetention::Days(90)).await;
+        let (deleted, cutoffs) = purged_while_saving(RecordRetention::Days(90)).await;
         assert_eq!(deleted, 10_000);
         assert!(
             cutoffs[1] < cutoffs[0] - toolkit_core::time::days(59),
             "{cutoffs:?}"
         );
-        let (deleted, cutoffs) = purged_while_saving("forever", RecordRetention::Forever).await;
+        let (deleted, cutoffs) = purged_while_saving(RecordRetention::Forever).await;
         assert_eq!((deleted, cutoffs.len()), (5000, 1), "forever stops it");
     }
 
@@ -267,8 +265,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_retention_change_waits_for_the_batch_under_way_and_stops_the_next() {
-        let dir = std::env::temp_dir().join(format!("activity-purge-wait-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Days(30))
         })
@@ -309,6 +307,5 @@ mod tests {
             1,
             "no batch after forever was saved"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -41,7 +41,8 @@ fn put_client_id(id: &str) -> Request {
 
 #[tokio::test]
 async fn saving_the_same_client_id_keeps_the_sign_in() {
-    let dir = std::env::temp_dir().join(format!("st-host-same-id-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
     let secrets = Arc::new(MemSecrets::default());
     *secrets.0.lock().unwrap() = Some(
@@ -84,14 +85,13 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     assert!(secrets.0.lock().unwrap().is_none(), "a new ID signs out");
     assert_eq!(settings::load(&dir).twitch_client_id, "xyz");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_client_id_twitch_does_not_know_or_cannot_check_is_not_saved() {
     use axum::{Json, routing::post};
-    let dir = std::env::temp_dir().join(format!("st-host-unknown-id-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
     let code = |res: axum::response::Response| async {
         let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
@@ -112,8 +112,7 @@ async fn a_client_id_twitch_does_not_know_or_cannot_check_is_not_saved() {
     config.data_dir = dir.clone();
     config.twitch.oauth = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, oauth).await.unwrap() });
-    let res = router(config)
-        .unwrap()
+    let res = host_app(config)
         .oneshot(put_client_id("mistyped"))
         .await
         .unwrap();
@@ -125,25 +124,24 @@ async fn a_client_id_twitch_does_not_know_or_cannot_check_is_not_saved() {
     let mut config = test_config();
     config.data_dir = dir.clone();
     config.twitch.oauth = "http://127.0.0.1:1".into();
-    let res = router(config)
-        .unwrap()
+    let res = host_app(config)
         .oneshot(put_client_id("other"))
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(code(res).await, "twitch.unreachable");
     assert_eq!(settings::load(&dir).twitch_client_id, "abc");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn obs_commands_need_a_connection_and_something_to_change() {
-    let dir = std::env::temp_dir().join(format!("st-host-obs-cmd-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     // Port 1 refuses at once, so a running OBS on this machine cannot answer.
     settings::update(&dir, |s| s.obs.port = 1).unwrap();
     let mut config = test_config();
     config.data_dir = dir.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let put = |path: &'static str, body: &'static str| {
         get_req(path, "127.0.0.1:47810")
             .method(Method::PUT)
@@ -233,17 +231,17 @@ async fn obs_commands_need_a_connection_and_something_to_change() {
         .await
         .unwrap();
     assert_eq!(code(res).await, "obs.nothing_to_change");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn obs_password_goes_to_the_secret_store_only() {
-    let dir = std::env::temp_dir().join(format!("st-host-obs-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let secrets = Arc::new(MemSecrets::default());
     let mut config = test_config();
     config.data_dir = dir.clone();
     config.obs_secrets = secrets.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let put = |body: &'static str| {
         get_req("/api/admin/obs", "127.0.0.1:47810")
             .method(Method::PUT)
@@ -312,16 +310,16 @@ async fn obs_password_goes_to_the_secret_store_only() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn ask_before_close_is_the_inverse_of_skip_close_hint() {
-    let dir = std::env::temp_dir().join(format!("st-host-general-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.skip_close_hint = true).unwrap();
     let mut config = test_config();
     config.data_dir = dir.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let get = || {
         get_req("/api/admin/general", "127.0.0.1:47810")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
@@ -345,7 +343,6 @@ async fn ask_before_close_is_the_inverse_of_skip_close_hint() {
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     assert!(!settings::load(&dir).skip_close_hint);
     assert_eq!(read(app.oneshot(get()).await.unwrap()).await, true);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// Fake id.twitch.tv: the device code is approved at the first poll and the sign-in grants `granted`. The scopes
@@ -392,11 +389,11 @@ fn login_req(body: &'static str) -> Request {
 
 #[tokio::test]
 async fn feature_scopes_are_kept_only_once_granted_and_unknown_ones_refused() {
-    let dir = std::env::temp_dir().join(format!("st-host-scopes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let mut config = test_config();
     config.data_dir = dir.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let code = |res: axum::response::Response| async {
         let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
         serde_json::from_slice::<serde_json::Value>(&body).unwrap_or_default()["code"].clone()
@@ -432,19 +429,18 @@ async fn feature_scopes_are_kept_only_once_granted_and_unknown_ones_refused() {
         serde_json::from_slice::<serde_json::Value>(&body).unwrap()["scopes"],
         serde_json::json!([])
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_finished_sign_in_keeps_the_feature_scopes_it_granted() {
-    let dir = std::env::temp_dir().join(format!("st-host-scopes-granted-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
     let mut config = test_config();
     config.data_dir = dir.clone();
     // Twitch grants one of the two asked for.
     config.twitch.oauth = fake_oauth(&["channel:manage:broadcast"]).await.0;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let res = app
         .oneshot(login_req(
             r#"{"scopes":["channel:manage:broadcast","user:write:chat"]}"#,
@@ -464,13 +460,12 @@ async fn a_finished_sign_in_keeps_the_feature_scopes_it_granted() {
         settings::load(&dir).twitch_scopes,
         ["channel:manage:broadcast"]
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_sign_in_grants_exactly_the_picked_scopes_and_always_the_base_ones() {
-    let dir = std::env::temp_dir().join(format!("st-host-scopes-picked-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| {
         s.twitch_client_id = "cid".into();
         s.twitch_scopes = vec!["channel:manage:broadcast".into(), "user:write:chat".into()];
@@ -480,7 +475,7 @@ async fn a_sign_in_grants_exactly_the_picked_scopes_and_always_the_base_ones() {
     config.data_dir = dir.clone();
     let (oauth, asked) = fake_oauth(&["user:write:chat"]).await;
     config.twitch.oauth = oauth;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     // Only the bot is picked, and no base scope is listed.
     let res = app
         .oneshot(login_req(r#"{"scopes":["user:write:chat"]}"#))
@@ -507,14 +502,13 @@ async fn a_sign_in_grants_exactly_the_picked_scopes_and_always_the_base_ones() {
         );
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_logout_during_a_sign_in_keeps_the_saved_scopes() {
     use axum::{Json, routing::post};
-    let dir = std::env::temp_dir().join(format!("st-host-scopes-logout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| {
         s.twitch_client_id = "cid".into();
         s.twitch_scopes = vec!["user:write:chat".into()];
@@ -540,7 +534,7 @@ async fn a_logout_during_a_sign_in_keeps_the_saved_scopes() {
     config.data_dir = dir.clone();
     config.twitch.oauth = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, oauth).await.unwrap() });
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let res = app
         .clone()
         .oneshot(login_req(r#"{"scopes":["channel:manage:broadcast"]}"#))
@@ -556,16 +550,15 @@ async fn a_logout_during_a_sign_in_keeps_the_saved_scopes() {
     assert!(app.oneshot(logout).await.unwrap().status().is_success());
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert_eq!(settings::load(&dir).twitch_scopes, ["user:write:chat"]);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn first_run_setup_is_done_once_finished_or_for_an_upgraded_folder() {
-    let dir = std::env::temp_dir().join(format!("st-host-first-run-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let mut config = test_config();
     config.data_dir = dir.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let get = || {
         get_req("/api/admin/first-run", "127.0.0.1:47810")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
@@ -600,18 +593,17 @@ async fn first_run_setup_is_done_once_finished_or_for_an_upgraded_folder() {
     })
     .unwrap();
     assert_eq!(done(app.oneshot(get()).await.unwrap()).await, true);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn broken_settings_are_reported_and_never_saved_over() {
-    let dir = std::env::temp_dir().join(format!("st-host-broken-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let broken = r#"{"skip_close_hint":tru"#;
     std::fs::write(settings::path(&dir), broken).unwrap();
     let mut config = test_config();
     config.data_dir = dir.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let get = get_req("/api/admin/general", "127.0.0.1:47810")
         .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
         .body(Body::empty())
@@ -635,7 +627,6 @@ async fn broken_settings_are_reported_and_never_saved_over() {
         std::fs::read_to_string(settings::path(&dir)).unwrap(),
         broken
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -652,11 +643,12 @@ async fn module_switch_rejects_unknown_modules() {
 
 #[tokio::test]
 async fn home_tiles_persist_and_reject_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-tiles-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/home-tiles", "127.0.0.1:47810")
@@ -841,16 +833,16 @@ async fn home_tiles_persist_and_reject_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn text_size_persists_and_rejects_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-textsize-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/text-size", "127.0.0.1:47810")
@@ -898,16 +890,16 @@ async fn text_size_persists_and_rejects_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn tab_bar_persists_and_rejects_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-tabbar-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/tab-bar", "127.0.0.1:47810")
@@ -987,16 +979,16 @@ async fn tab_bar_persists_and_rejects_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn services_persist_and_reject_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-services-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/services", "127.0.0.1:47810")
@@ -1056,16 +1048,16 @@ async fn services_persist_and_reject_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn after_numbers_persists_and_rejects_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-after-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/after-numbers", "127.0.0.1:47810")
@@ -1132,16 +1124,16 @@ async fn after_numbers_persists_and_rejects_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn mixer_mic_persists_and_rejects_bad_names() {
-    let dir = std::env::temp_dir().join(format!("st-host-mic-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/mixer/mic", "127.0.0.1:47810")
@@ -1206,16 +1198,16 @@ async fn mixer_mic_persists_and_rejects_bad_names() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn chat_dock_persists_and_rejects_bad_bodies() {
-    let dir = std::env::temp_dir().join(format!("st-host-dock-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app_for = |dir: &PathBuf| {
         let mut config = test_config();
         config.data_dir = dir.clone();
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/chat-dock", "127.0.0.1:47810")
@@ -1287,14 +1279,12 @@ async fn chat_dock_persists_and_rejects_bad_bodies() {
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window_is() {
-    let dir = std::env::temp_dir().join(format!("st-host-chat-window-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bounds = toolkit_core::settings::WindowBounds {
         x: -1200,
         y: 40,
@@ -1309,7 +1299,7 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
         config.data_dir = dir.clone();
         let told = told.clone();
         config.chat_window_click_through = Arc::new(move |on| told.lock().unwrap().push(on));
-        router(config).unwrap()
+        host_app(config)
     };
     let put = |body: &str| {
         get_req("/api/admin/chat-window", "127.0.0.1:47810")
@@ -1384,5 +1374,4 @@ async fn chat_window_look_persists_rejects_bad_values_and_keeps_where_the_window
         app.oneshot(unauthorized).await.unwrap().status(),
         StatusCode::UNAUTHORIZED
     );
-    let _ = std::fs::remove_dir_all(dir);
 }

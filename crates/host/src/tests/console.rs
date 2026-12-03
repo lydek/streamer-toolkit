@@ -10,10 +10,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_tungstenite::tungstenite::{self, client::IntoClientRequest};
 use toolkit_core::bus::EventBus;
 
-fn folder(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("st-console-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+fn folder() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
 }
 
 fn switch(dir: &std::path::Path, enabled: bool, port: Option<u16>) {
@@ -39,9 +37,9 @@ async fn start(
 }
 
 /// A console in its own folder, switched on, started.
-async fn console_on(name: &str, port: Option<u16>) -> (Arc<Console>, u16, std::path::PathBuf) {
-    let dir = folder(name);
-    let (console, port) = start(&dir, port, Arc::new(EventBus::default())).await;
+async fn console_on(port: Option<u16>) -> (Arc<Console>, u16, tempfile::TempDir) {
+    let dir = folder();
+    let (console, port) = start(dir.path(), port, Arc::new(EventBus::default())).await;
     (console, port, dir)
 }
 
@@ -157,8 +155,9 @@ async fn admin(
 
 #[tokio::test]
 async fn off_by_default() {
+    let tmp = folder();
     let console = Console::new(
-        folder("off"),
+        tmp.path().to_path_buf(),
         47810,
         0,
         Vec::new(),
@@ -171,7 +170,7 @@ async fn off_by_default() {
 
 #[tokio::test]
 async fn the_page_has_strict_headers_and_no_cors() {
-    let (_console, port, _) = console_on("page", None).await;
+    let (_console, port, _dir) = console_on(None).await;
     // The page and the files it names: its script among them, never another page's.
     let (_, _, html) = request(port, "GET", "/", &[("Host", &host(port))], "").await;
     assert!(!html.contains("<script>"), "no inline script: {html}");
@@ -209,7 +208,7 @@ async fn the_page_has_strict_headers_and_no_cors() {
 
 #[tokio::test]
 async fn a_wrong_host_or_a_missing_origin_or_header_is_refused() {
-    let (_console, port, _) = console_on("checks", None).await;
+    let (_console, port, _dir) = console_on(None).await;
     let h = host(port);
     let origin = format!("http://{h}");
     assert_eq!(
@@ -265,7 +264,7 @@ async fn a_wrong_host_or_a_missing_origin_or_header_is_refused() {
 
 #[tokio::test]
 async fn without_a_session_nothing_but_the_page_answers_and_the_admin_token_counts_for_nothing() {
-    let (_console, port, _) = console_on("session", None).await;
+    let (_console, port, _dir) = console_on(None).await;
     let h = host(port);
     assert_eq!(
         send(port, "GET", "/api/console/session", &[("Host", &h)])
@@ -299,7 +298,7 @@ async fn without_a_session_nothing_but_the_page_answers_and_the_admin_token_coun
 
 #[tokio::test]
 async fn the_admin_ui_overlays_templates_and_admin_api_do_not_exist_here() {
-    let (_console, port, _) = console_on("routes", None).await;
+    let (_console, port, _dir) = console_on(None).await;
     let h = host(port);
     for path in [
         "/admin/",
@@ -324,9 +323,9 @@ async fn the_admin_ui_overlays_templates_and_admin_api_do_not_exist_here() {
 async fn a_port_in_use_or_invalid_is_said_and_switching_off_stops_it() {
     let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let busy = taken.local_addr().unwrap().port();
-    let dir = folder("busy");
+    let dir = folder();
     let console = Console::new(
-        dir.clone(),
+        dir.path().to_path_buf(),
         47810,
         0,
         Vec::new(),
@@ -338,7 +337,7 @@ async fn a_port_in_use_or_invalid_is_said_and_switching_off_stops_it() {
         (80, "console.port_invalid"),
         (47810, "console.port_invalid"),
     ] {
-        switch(&dir, true, Some(port));
+        switch(dir.path(), true, Some(port));
         console.apply().await;
         assert_eq!(
             console.status(),
@@ -350,8 +349,8 @@ async fn a_port_in_use_or_invalid_is_said_and_switching_off_stops_it() {
     }
     drop(taken);
 
-    let (console, port, dir) = console_on("stop", None).await;
-    switch(&dir, false, None);
+    let (console, port, dir) = console_on(None).await;
+    switch(dir.path(), false, None);
     console.apply().await;
     assert_eq!(console.status(), ConsoleStatus::Off);
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -397,7 +396,7 @@ async fn the_admin_api_says_whether_the_console_listens() {
 
 #[tokio::test]
 async fn a_device_pairs_once_with_the_code_and_its_session_names_it() {
-    let (console, port, dir) = console_on("pair", None).await;
+    let (console, port, dir) = console_on(None).await;
     let code = code(&console);
     let (status, head, body) = pair(
         port,
@@ -425,7 +424,7 @@ async fn a_device_pairs_once_with_the_code_and_its_session_names_it() {
     // Used once, gone.
     assert_eq!(pair(port, &code, "Phone").await.0, 401);
     // Only the hash is kept.
-    let saved = std::fs::read_to_string(dir.join("paired-devices.json")).unwrap();
+    let saved = std::fs::read_to_string(dir.path().join("paired-devices.json")).unwrap();
     let value = cookie.split_once('=').unwrap().1;
     assert!(!saved.contains(value), "{saved}");
     assert!(
@@ -436,7 +435,7 @@ async fn a_device_pairs_once_with_the_code_and_its_session_names_it() {
 
 #[tokio::test]
 async fn every_failed_pairing_looks_the_same() {
-    let (console, port, _) = console_on("fail", None).await;
+    let (console, port, _dir) = console_on(None).await;
     let wrong = |code: &str| {
         if code == "00000000" {
             "11111111"
@@ -478,7 +477,7 @@ async fn every_failed_pairing_looks_the_same() {
 
 #[tokio::test]
 async fn two_devices_racing_for_one_code_pair_only_one() {
-    let (console, port, _) = console_on("race", None).await;
+    let (console, port, _dir) = console_on(None).await;
     let code = code(&console);
     let (a, b) = tokio::join!(pair(port, &code, "a"), pair(port, &code, "b"));
     let mut statuses = [a.0, b.0];
@@ -489,7 +488,7 @@ async fn two_devices_racing_for_one_code_pair_only_one() {
 
 #[tokio::test]
 async fn pair_takes_only_small_json_and_checks_the_name_first() {
-    let (console, port, _) = console_on("body", None).await;
+    let (console, port, _dir) = console_on(None).await;
     let (h, origin) = (host(port), format!("http://{}", host(port)));
     let code = code(&console);
     let headers = |content_type| {
@@ -519,7 +518,7 @@ async fn pair_takes_only_small_json_and_checks_the_name_first() {
 
 #[tokio::test]
 async fn a_revoked_device_is_refused_at_once_and_its_socket_closes() {
-    let (console, port, _) = console_on("revoke", None).await;
+    let (console, port, _dir) = console_on(None).await;
     let cookie = paired(&console, port, "OBS").await;
     let other = paired(&console, port, "Phone").await;
     let h = host(port);
@@ -583,20 +582,20 @@ async fn devices_survive_a_restart_but_not_90_idle_days() {
         let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         free.local_addr().unwrap().port()
     };
-    let dir = folder("restart");
-    let (first, _) = start(&dir, Some(port), Arc::new(EventBus::default())).await;
+    let dir = folder();
+    let (first, _) = start(dir.path(), Some(port), Arc::new(EventBus::default())).await;
     let cookie = paired(&first, port, "OBS").await;
-    switch(&dir, false, Some(port));
+    switch(dir.path(), false, Some(port));
     first.apply().await;
     drop(first);
 
-    let (second, _) = start(&dir, Some(port), Arc::new(EventBus::default())).await;
+    let (second, _) = start(dir.path(), Some(port), Arc::new(EventBus::default())).await;
     assert_eq!(session(port, &cookie).await.0, 200);
-    switch(&dir, false, Some(port));
+    switch(dir.path(), false, Some(port));
     second.apply().await;
     drop(second);
 
-    let path = dir.join("paired-devices.json");
+    let path = dir.path().join("paired-devices.json");
     let mut saved: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let long_ago = toolkit_core::time::Timestamp::now()
@@ -604,7 +603,7 @@ async fn devices_survive_a_restart_but_not_90_idle_days() {
         .unwrap();
     saved["devices"][0]["lastUsedAt"] = toolkit_core::time::millis(long_ago).into();
     std::fs::write(&path, saved.to_string()).unwrap();
-    let (third, _) = start(&dir, Some(port), Arc::new(EventBus::default())).await;
+    let (third, _) = start(dir.path(), Some(port), Arc::new(EventBus::default())).await;
     assert_eq!(session(port, &cookie).await.0, 401);
     assert!(third.devices().list().is_empty());
     let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -613,10 +612,10 @@ async fn devices_survive_a_restart_but_not_90_idle_days() {
 
 #[tokio::test]
 async fn an_unreadable_device_file_means_no_devices() {
-    let dir = folder("corrupt");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("paired-devices.json"), "not json").unwrap();
-    let (console, port) = start(&dir, None, Arc::new(EventBus::default())).await;
+    let dir = folder();
+    std::fs::create_dir_all(dir.path()).unwrap();
+    std::fs::write(dir.path().join("paired-devices.json"), "not json").unwrap();
+    let (console, port) = start(dir.path(), None, Arc::new(EventBus::default())).await;
     assert!(console.devices().list().is_empty());
     paired(&console, port, "OBS").await;
     assert_eq!(console.devices().list().len(), 1);
@@ -624,18 +623,18 @@ async fn an_unreadable_device_file_means_no_devices() {
 
 #[tokio::test]
 async fn ten_devices_at_most() {
-    let dir = folder("full");
+    let dir = folder();
     let now = toolkit_core::time::millis(toolkit_core::time::Timestamp::now());
     let devices: Vec<_> = (0..10)
         .map(|i| serde_json::json!({ "id": format!("d{i}"), "name": "x", "createdAt": now, "lastUsedAt": now, "hash": format!("{i}") }))
         .collect();
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(dir.path()).unwrap();
     std::fs::write(
-        dir.join("paired-devices.json"),
+        dir.path().join("paired-devices.json"),
         serde_json::json!({ "devices": devices }).to_string(),
     )
     .unwrap();
-    let (console, _) = start(&dir, None, Arc::new(EventBus::default())).await;
+    let (console, _) = start(dir.path(), None, Arc::new(EventBus::default())).await;
     // Saved before any port was recorded: kept, not revoked as paired elsewhere.
     assert_eq!(console.devices().list().len(), 10);
     let (status, body) = admin(&console, "POST", "/api/admin/console/pairing", None).await;
@@ -653,8 +652,9 @@ async fn ten_devices_at_most() {
 
 #[tokio::test]
 async fn pairing_needs_a_listening_console() {
+    let tmp = folder();
     let console = Console::new(
-        folder("needs"),
+        tmp.path().to_path_buf(),
         47810,
         0,
         Vec::new(),
@@ -671,7 +671,7 @@ async fn pairing_needs_a_listening_console() {
 
 #[tokio::test]
 async fn a_new_port_revokes_every_device_and_voids_the_code() {
-    let (console, port, _) = console_on("move", None).await;
+    let (console, port, _dir) = console_on(None).await;
     let cookie = paired(&console, port, "OBS").await;
     // The same port (the default) only switches it on again: devices stay.
     let (status, view) = admin(
@@ -729,9 +729,9 @@ async fn a_new_port_revokes_every_device_and_voids_the_code() {
 
 #[tokio::test]
 async fn the_admin_window_hears_of_devices_without_their_hashes() {
-    let dir = folder("event");
+    let dir = folder();
     let bus = Arc::new(EventBus::default());
-    let (console, port) = start(&dir, None, bus.clone()).await;
+    let (console, port) = start(dir.path(), None, bus.clone()).await;
     paired(&console, port, "OBS").await;
     let snapshot: serde_json::Value = serde_json::from_str(&bus.subscribe().0).unwrap();
     let event = &snapshot["payload"]["console.devices"][0];
@@ -741,7 +741,7 @@ async fn the_admin_window_hears_of_devices_without_their_hashes() {
 
 #[tokio::test]
 async fn a_device_revoked_while_its_socket_upgrades_is_not_watched() {
-    let (console, port, _) = console_on("upgrade", None).await;
+    let (console, port, _dir) = console_on(None).await;
     paired(&console, port, "OBS").await;
     let id = console.devices().list()[0].id.clone();
     assert!(crate::console::watch_device(console.devices(), &id).is_some());
@@ -757,7 +757,7 @@ fn free_port() -> u16 {
 
 #[tokio::test]
 async fn a_connection_kept_from_a_stopped_listener_gets_nothing_more() {
-    let (console, port, dir) = console_on("stale", None).await;
+    let (console, port, dir) = console_on(None).await;
     let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
         .await
         .unwrap();
@@ -790,7 +790,7 @@ async fn a_connection_kept_from_a_stopped_listener_gets_nothing_more() {
     }
     stream.write_all(get.as_bytes()).await.unwrap();
     assert_eq!(answer(&mut stream).await, Some(200));
-    switch(&dir, false, None);
+    switch(dir.path(), false, None);
     console.apply().await;
     // Closed, or refused if the connection outlived the listener.
     let _ = stream.write_all(get.as_bytes()).await;
@@ -801,28 +801,28 @@ async fn a_connection_kept_from_a_stopped_listener_gets_nothing_more() {
 #[tokio::test]
 async fn devices_paired_on_another_port_are_revoked_when_the_console_moves_without_asking() {
     let (old, new) = (free_port(), free_port());
-    let dir = folder("restored");
-    let (first, _) = start(&dir, Some(old), Arc::new(EventBus::default())).await;
+    let dir = folder();
+    let (first, _) = start(dir.path(), Some(old), Arc::new(EventBus::default())).await;
     let cookie = paired(&first, old, "OBS").await;
-    switch(&dir, false, Some(old));
+    switch(dir.path(), false, Some(old));
     first.apply().await;
     drop(first);
     // A restored settings.json with another port, never through the admin API.
-    let (second, _) = start(&dir, Some(new), Arc::new(EventBus::default())).await;
+    let (second, _) = start(dir.path(), Some(new), Arc::new(EventBus::default())).await;
     assert!(second.devices().list().is_empty());
-    switch(&dir, false, Some(new));
+    switch(dir.path(), false, Some(new));
     second.apply().await;
     drop(second);
     // Moving back does not bring the device back.
-    start(&dir, Some(old), Arc::new(EventBus::default())).await;
+    start(dir.path(), Some(old), Arc::new(EventBus::default())).await;
     assert_eq!(session(old, &cookie).await.0, 401);
 }
 
 #[tokio::test]
 async fn switching_off_voids_a_shown_code_and_refuses_new_ones() {
-    let (console, _, dir) = console_on("off-code", None).await;
+    let (console, _, dir) = console_on(None).await;
     let shown = code(&console);
-    switch(&dir, false, None);
+    switch(dir.path(), false, None);
     console.apply().await;
     assert!(console.devices().pair(&shown, "OBS").is_err());
     let (status, body) = admin(&console, "POST", "/api/admin/console/pairing", None).await;
@@ -834,15 +834,16 @@ async fn switching_off_voids_a_shown_code_and_refuses_new_ones() {
 
 /// The whole Host in its own folder with the console on (any free port): the admin app, the console port and the
 /// cookie of a device paired through the admin API.
-async fn host_with_console(name: &str) -> (Router, u16, String) {
-    let dir = folder(name);
-    switch(&dir, true, None);
-    let app = router(HostConfig {
-        data_dir: dir,
+async fn host_with_console() -> (Router, u16, String) {
+    let dir = folder();
+    switch(dir.path(), true, None);
+    let mut config = HostConfig {
+        data_dir: dir.path().to_path_buf(),
         db: db::memory_migrated().await,
         ..test_config()
-    })
-    .unwrap();
+    };
+    keep_alive(&mut config, dir);
+    let app = host_app(config);
     // The listener starts in the background.
     let mut port = None;
     for _ in 0..250 {
@@ -899,7 +900,7 @@ async fn action(port: u16, cookie: &str, method: &str, path: &str, body: &str) -
 
 #[tokio::test]
 async fn the_console_offers_the_listed_actions_and_nothing_else() {
-    let (_app, port, cookie) = host_with_console("actions").await;
+    let (_app, port, cookie) = host_with_console().await;
     // Each reaches its module's handler: an answer of its own, never the router's empty 404 or 405.
     for (method, path, body) in [
         ("GET", "/api/console/sounds", ""),
@@ -1000,7 +1001,7 @@ async fn next_json(socket: &mut Socket) -> serde_json::Value {
 
 #[tokio::test]
 async fn the_event_stream_sends_only_the_listed_events_and_no_twitch_details() {
-    let (_app, port, cookie) = host_with_console("events").await;
+    let (_app, port, cookie) = host_with_console().await;
     let h = host(port);
     let mut req = format!("ws://{h}/ws/console")
         .into_client_request()

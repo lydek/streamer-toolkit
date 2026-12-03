@@ -11,24 +11,23 @@ struct Rig {
     bus: Arc<EventBus>,
     service: Arc<Overlays>,
     app: Router,
+    /// Owns the data folder; a run restarted in the same folder leaves it to the first.
+    _tmp: Option<tempfile::TempDir>,
 }
 
 async fn rig() -> Rig {
     restart(db::tests::pool().await).await
 }
 
-/// A data folder of its own for each service started (removed with the process's temp files).
-fn data_dir() -> std::path::PathBuf {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("st-overlays-{}-{n}", std::process::id()))
+/// A service on a data folder of its own, removed with the `Rig`.
+async fn restart(pool: SqlitePool) -> Rig {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut rig = restart_in(pool, tmp.path().to_path_buf()).await;
+    rig._tmp = Some(tmp);
+    rig
 }
 
 /// The service again on the same data, as after restarting the app.
-async fn restart(pool: SqlitePool) -> Rig {
-    restart_in(pool, data_dir()).await
-}
-
 async fn restart_in(pool: SqlitePool, dir: std::path::PathBuf) -> Rig {
     let bus = Arc::new(EventBus::default());
     let presenter = Presenter::start(Duration::from_millis(10), |_| true);
@@ -50,6 +49,7 @@ async fn restart_in(pool: SqlitePool, dir: std::path::PathBuf) -> Rig {
         bus,
         app: routes(service.clone()),
         service,
+        _tmp: None,
     }
 }
 

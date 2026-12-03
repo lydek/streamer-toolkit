@@ -250,13 +250,6 @@ mod tests {
         assert_eq!(newer("0.0.0-e2e", Some((0, 1, 0)), None), Some((0, 1, 0)));
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("st-host-update-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
-
     /// A fake GitHub that counts requests and always offers `v9.0.0`.
     async fn fake_github(hits: Arc<AtomicUsize>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -284,7 +277,8 @@ mod tests {
 
     #[tokio::test]
     async fn the_check_off_makes_no_request_and_turning_it_on_checks_at_once() {
-        let dir = temp_dir("off");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| s.update_check = false).unwrap();
         let hits = Arc::new(AtomicUsize::new(0));
         let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
@@ -318,7 +312,8 @@ mod tests {
 
     #[tokio::test]
     async fn dismissing_hides_that_release_and_rejects_non_versions() {
-        let dir = temp_dir("dismiss");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let updates = Arc::new(Updates {
             data_dir: dir.clone(),
             current: "0.1.0".into(),
@@ -356,7 +351,8 @@ mod tests {
 
     #[tokio::test]
     async fn checking_now_answers_what_it_found_without_touching_the_settings() {
-        let dir = temp_dir("now");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| s.update_check = false).unwrap();
         let hits = Arc::new(AtomicUsize::new(0));
         let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
@@ -392,7 +388,7 @@ mod tests {
 
         // Already on the newest.
         let newest = start(
-            temp_dir("now-newest"),
+            tmp.path().join("newest"),
             "9.0.0".into(),
             http.clone(),
             Some(fake_github(hits.clone()).await),
@@ -404,7 +400,7 @@ mod tests {
 
         // Nothing answers: failed. No release source (a dev build): unavailable, and GET says it cannot check.
         let failing = start(
-            temp_dir("now-fail"),
+            tmp.path().join("fail"),
             "0.1.0".into(),
             http.clone(),
             Some("http://127.0.0.1:9/releases/latest".into()),
@@ -413,7 +409,7 @@ mod tests {
             check_now(State(failing)).await.0.result,
             CheckResult::Failed
         );
-        let dev = start(temp_dir("now-dev"), "0.1.0".into(), http, None);
+        let dev = start(tmp.path().join("dev"), "0.1.0".into(), http, None);
         assert_eq!(
             check_now(State(dev.clone())).await.0.result,
             CheckResult::Unavailable

@@ -1,6 +1,5 @@
 use super::*;
 use std::{
-    path::PathBuf,
     sync::atomic::{AtomicU32, Ordering::SeqCst},
     time::Duration,
 };
@@ -99,10 +98,13 @@ impl CounterRepository for Arc<Flaky> {
 }
 
 /// Counter `c1` counts `!die` from everyone; a sub adds 5 marathon minutes.
-async fn start(name: &str) -> (Arc<CounterService<Arc<Flaky>>>, Arc<Flaky>, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("st-counter-retry-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+async fn start() -> (
+    Arc<CounterService<Arc<Flaky>>>,
+    Arc<Flaky>,
+    tempfile::TempDir,
+) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let modules = Arc::new(Modules::load(dir.clone()));
     modules.set_enabled(modules::MARATHON, true).unwrap();
     let commands = Arc::new(CommandTable::load(
@@ -132,7 +134,7 @@ async fn start(name: &str) -> (Arc<CounterService<Arc<Flaky>>>, Arc<Flaky>, Path
     );
     // Let the counters load.
     tokio::time::sleep(Duration::from_millis(10)).await;
-    (service, repo, dir)
+    (service, repo, tmp)
 }
 
 fn die(id: &str) -> ChatMessage {
@@ -180,42 +182,39 @@ async fn settle() {
 
 #[tokio::test(start_paused = true)]
 async fn a_chat_count_that_failed_before_its_commit_is_retried_and_counted_once() {
-    let (service, repo, dir) = start("chat-once").await;
+    let (service, repo, _tmp) = start().await;
     repo.failing.store(1, SeqCst);
     service.receive_chat(&die("m1"), Source::Twitch);
     service.receive_chat(&die("m2"), Source::Twitch);
     settle().await;
     assert_eq!(*repo.value.lock().unwrap(), 2);
     assert_eq!(service.failed_writes(), 0);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_chat_count_still_failing_after_the_retries_is_counted_and_the_next_one_goes_on() {
-    let (service, repo, dir) = start("chat-gave-up").await;
+    let (service, repo, _tmp) = start().await;
     repo.failing.store(1 + RETRY_DELAYS.len() as u32, SeqCst);
     service.receive_chat(&die("m1"), Source::Twitch);
     service.receive_chat(&die("m2"), Source::Twitch);
     settle().await;
     assert_eq!(*repo.value.lock().unwrap(), 1, "only the second");
     assert_eq!(service.failed_writes(), 1);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test(start_paused = true)]
 async fn marathon_time_that_failed_to_save_is_retried_and_added_once() {
-    let (service, repo, dir) = start("marathon-once").await;
+    let (service, repo, _tmp) = start().await;
     repo.failing.store(2, SeqCst);
     service.receive_alert(&sub("a1"), Source::Twitch);
     settle().await;
     assert_eq!(remaining_minutes(&repo), 5);
     assert_eq!(service.failed_writes(), 0);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test(start_paused = true)]
 async fn marathon_time_still_failing_after_the_retries_is_counted_and_added_on_redelivery() {
-    let (service, repo, dir) = start("marathon-gave-up").await;
+    let (service, repo, _tmp) = start().await;
     repo.failing.store(1 + RETRY_DELAYS.len() as u32, SeqCst);
     service.receive_alert(&sub("a1"), Source::Twitch);
     settle().await;
@@ -232,5 +231,4 @@ async fn marathon_time_still_failing_after_the_retries_is_counted_and_added_on_r
         5,
         "a redelivery after it was added adds nothing"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }

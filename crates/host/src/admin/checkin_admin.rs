@@ -278,7 +278,8 @@ mod tests {
     #[tokio::test]
     async fn the_backlog_is_published_at_once_and_again_after_each_change() {
         let pool = crate::db::memory_migrated().await;
-        let dir = std::env::temp_dir().join(format!("st-checkin-outbox-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let outbox = Outbox::new(
             pool,
             Arc::new(toolkit_core::modules::Modules::load(dir)),

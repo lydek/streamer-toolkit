@@ -261,13 +261,6 @@ mod tests {
         )
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("st-db-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     fn backups(dir: &Path) -> Vec<PathBuf> {
         match std::fs::read_dir(dir.join(BACKUP_DIR)) {
             Ok(entries) => entries.map(|e| e.unwrap().path()).collect(),
@@ -293,7 +286,8 @@ mod tests {
 
     #[tokio::test]
     async fn first_start_creates_the_database_without_a_backup() {
-        let dir = temp_dir("fresh");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let pool = open_with(&dir, vec![create_notes()]).await.unwrap();
         assert!(notes(&pool).await.is_empty(), "migration applied");
         pool.close().await;
@@ -304,12 +298,12 @@ mod tests {
         let pool = open_with(&dir, vec![create_notes()]).await.unwrap();
         pool.close().await;
         assert!(backups(&dir).is_empty());
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn new_migration_backs_up_first_and_keeps_the_data() {
-        let dir = temp_dir("upgrade");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let pool = open_with(&dir, vec![create_notes()]).await.unwrap();
         sqlx::query("INSERT INTO test_notes (text) VALUES ('kept')")
             .execute(&pool)
@@ -337,12 +331,12 @@ mod tests {
             "taken before the migration"
         );
         restored.close().await;
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn failed_backup_applies_nothing() {
-        let dir = temp_dir("backup-fails");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         open_with(&dir, vec![create_notes()])
             .await
             .unwrap()
@@ -357,12 +351,12 @@ mod tests {
         let applied = applied_versions(&pool).await.unwrap();
         assert_eq!(applied, HashSet::from([create_notes().version]));
         pool.close().await;
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn database_from_a_newer_version_is_refused() {
-        let dir = temp_dir("newer");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         open_with(&dir, vec![create_notes(), add_column()])
             .await
             .unwrap()
@@ -376,7 +370,6 @@ mod tests {
             ),
             "{result:?}"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

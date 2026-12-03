@@ -269,7 +269,7 @@ mod tests {
         }
     }
 
-    async fn run(failures: u64, name: &str) -> (RedemptionService, u64, Vec<String>) {
+    async fn run(failures: u64) -> (RedemptionService, u64, Vec<String>) {
         let inserts = Arc::new(Mutex::new(0));
         let stored = Arc::new(Mutex::new(Vec::new()));
         let seen = stored.clone();
@@ -277,7 +277,7 @@ mod tests {
             failures: AtomicU64::new(failures),
             inserts: inserts.clone(),
         };
-        let service = RedemptionService::start(repo, modules(name), move |r, _| {
+        let service = RedemptionService::start(repo, modules(), move |r, _| {
             seen.lock().unwrap().push(r.twitch_id.0.clone())
         });
         service.receive(event("r-1", Added, Unfulfilled), Source::Twitch);
@@ -290,7 +290,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_failed_write_is_retried_until_it_goes_through() {
-        let (service, inserts, stored) = run(3, "retry").await;
+        let (service, inserts, stored) = run(3).await;
         assert_eq!(inserts, 4);
         assert_eq!(stored, ["r-1"]);
         assert_eq!(service.failed_writes(), 0);
@@ -298,7 +298,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_write_still_failing_after_the_retries_is_counted() {
-        let (service, inserts, stored) = run(u64::MAX, "gave-up").await;
+        let (service, inserts, stored) = run(u64::MAX).await;
         assert_eq!(inserts, 1 + RETRY_DELAYS.len() as u64);
         assert!(stored.is_empty());
         assert_eq!(service.failed_writes(), 1);

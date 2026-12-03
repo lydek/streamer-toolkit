@@ -405,7 +405,8 @@ mod tests {
 
     #[test]
     fn publishes_only_while_enabled() {
-        let dir = std::env::temp_dir().join(format!("st-chat-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
         let chat = ChatService::new(bus.clone(), modules.clone());
@@ -483,13 +484,12 @@ mod tests {
             let typed: crate::ChatMessageEvent = serde_json::from_value(event.clone()).unwrap();
             assert_eq!(&serde_json::to_value(typed).unwrap(), event);
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn twitch_chat_is_stored_with_its_session_and_removals_reach_overlays_and_storage() {
-        let dir = std::env::temp_dir().join(format!("st-chat-store-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let pool = db::tests::pool().await;
         let chat = start(
@@ -551,13 +551,12 @@ mod tests {
             "simulated chat is never stored"
         );
         assert_eq!(db::session_chat_counts(&pool, "s1").await.unwrap().0, 2);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_first_chat_mark_before_or_after_its_message_marks_it_shown_and_stored() {
-        let dir = std::env::temp_dir().join(format!("st-chat-first-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let pool = db::tests::pool().await;
         let chat = start(
@@ -615,6 +614,5 @@ mod tests {
                 .iter()
                 .all(|m| m.payload.first_chat)
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

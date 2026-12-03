@@ -25,8 +25,9 @@ async fn backup_download_can_be_cancelled_and_retried() {
     use sha2::{Digest, Sha256};
     use std::io::{Read, Seek, Write};
 
-    let dir = tempfile::tempdir().unwrap();
-    let sounds = dir.path().join("sounds");
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
+    let sounds = dir.join("sounds");
     std::fs::create_dir(&sounds).unwrap();
     let mut sound = std::fs::File::create(sounds.join("sample.mp3")).unwrap();
     let mut expected = Sha256::new();
@@ -46,9 +47,10 @@ async fn backup_download_can_be_cancelled_and_retried() {
     drop(sound);
 
     let mut config = test_config();
-    config.data_dir = dir.path().to_owned();
-    config.db = db::open(dir.path()).await.unwrap();
-    let app = router(config).unwrap();
+    config.data_dir = dir.clone();
+    config.db = db::open(&dir).await.unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
     let download = || async {
         let request = get_req("/api/admin/backup", "127.0.0.1:47810")
             .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
@@ -59,7 +61,7 @@ async fn backup_download_can_be_cancelled_and_retried() {
         response.into_body()
     };
     let cache_empty = || {
-        std::fs::read_dir(dir.path().join("cache"))
+        std::fs::read_dir(dir.join("cache"))
             .unwrap()
             .next()
             .is_none()
@@ -75,7 +77,7 @@ async fn backup_download_can_be_cancelled_and_retried() {
     assert!(cache_empty());
 
     let mut body = download().await;
-    let mut saved = tempfile::tempfile_in(dir.path()).unwrap();
+    let mut saved = tempfile::tempfile_in(&dir).unwrap();
     let mut frames = 0;
     while let Some(frame) =
         std::future::poll_fn(|cx| std::pin::Pin::new(&mut body).poll_frame(cx)).await

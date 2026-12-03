@@ -15,7 +15,8 @@ async fn fail_writes(pool: &SqlitePool) {
 #[tokio::test]
 async fn a_failed_check_in_is_retried_recorded_once_and_its_card_shown() {
     let pool = pool().await;
-    let dir = data_dir("retry-once");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let service = start_quiet(
@@ -36,13 +37,13 @@ async fn a_failed_check_in_is_retried_recorded_once_and_its_card_shown() {
     assert_eq!(card["payload"]["total"], 1);
     assert_eq!(count(&pool).await, 1);
     assert_eq!(service.failed_writes(), 0);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn a_check_in_still_failing_after_the_retries_is_counted() {
     let pool = pool().await;
-    let dir = data_dir("retry-gave-up");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let service = Arc::new(start_quiet(
         pool.clone(),
         Arc::new(EventBus::default()),
@@ -65,5 +66,4 @@ async fn a_check_in_still_failing_after_the_retries_is_counted() {
     let app = http::routes(pool.clone(), service.clone());
     let (_, page) = admin_routes::call(&app, "GET", "/api/admin/checkin/viewers", None).await;
     assert_eq!(page["failed_writes"], 2, "the admin UI sees them");
-    let _ = std::fs::remove_dir_all(&dir);
 }

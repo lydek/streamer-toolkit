@@ -34,18 +34,12 @@ struct Fixture {
     modules: Arc<Modules>,
     pool: sqlx::SqlitePool,
     dir: PathBuf,
+    _tmp: tempfile::TempDir,
 }
 
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-async fn fixture(name: &str) -> Fixture {
-    let dir = std::env::temp_dir().join(format!("st-songs-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+async fn fixture() -> Fixture {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let pool = db::tests::pool().await;
     let modules = Arc::new(Modules::load(dir.clone()));
     let said: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -69,6 +63,7 @@ async fn fixture(name: &str) -> Fixture {
         modules,
         pool,
         dir,
+        _tmp: tmp,
     }
 }
 
@@ -142,7 +137,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn chat_requests_queue_what_matches_once_and_the_bot_says_why_not() {
-    let f = fixture("chat").await;
+    let f = fixture().await;
     let open = f.category("華語", true).await;
     let closed = f.category("待練勿點", false).await;
     f.song("晴天", "周杰倫", Some(&open)).await;
@@ -194,7 +189,7 @@ async fn chat_requests_queue_what_matches_once_and_the_bot_says_why_not() {
 
 #[tokio::test]
 async fn a_full_queue_takes_no_more() {
-    let f = fixture("full").await;
+    let f = fixture().await;
     for i in 0..100 {
         let id = f.song(&format!("歌 {i}"), "", None).await;
         f.requests.request_by_hand(&id, None).await.unwrap();
@@ -210,7 +205,7 @@ async fn a_full_queue_takes_no_more() {
 
 #[tokio::test]
 async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
-    let f = fixture("states").await;
+    let f = fixture().await;
     let closed = f.category("待練勿點", false).await;
     let a = f.song("A", "", Some(&closed)).await;
     let b = f.song("B", "", None).await;
@@ -312,7 +307,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
 
 #[tokio::test]
 async fn the_queue_is_reordered_only_with_every_queued_request_once() {
-    let f = fixture("order").await;
+    let f = fixture().await;
     for title in ["A", "B", "C"] {
         let id = f.song(title, "", None).await;
         f.requests.request_by_hand(&id, None).await.unwrap();
@@ -342,7 +337,7 @@ async fn the_queue_is_reordered_only_with_every_queued_request_once() {
 
 #[tokio::test]
 async fn the_page_reads_and_changes_the_queue_through_the_routes() {
-    let f = fixture("routes").await;
+    let f = fixture().await;
     let song = f.song("晴天", "周杰倫", None).await;
     let app = request_routes(f.requests.clone());
     let call = |method: Method, uri: &str, body: Option<serde_json::Value>| {

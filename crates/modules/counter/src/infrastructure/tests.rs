@@ -26,12 +26,8 @@ struct Rig {
     session: Arc<Mutex<Option<String>>>,
     service: Arc<Counters>,
     app: Router,
-}
-
-impl Drop for Rig {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
+    /// Owns the data folder; only the first run of a restarted pair does.
+    _tmp: Option<tempfile::TempDir>,
 }
 
 const CHECKIN: Declared = Declared {
@@ -40,12 +36,13 @@ const CHECKIN: Declared = Declared {
     default_name: "打卡",
 };
 
-async fn rig(name: &str) -> Rig {
-    let dir = std::env::temp_dir().join(format!("st-counter-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+async fn rig() -> Rig {
+    let tmp = tempfile::tempdir().unwrap();
     let pool = db::tests::pool().await;
     let session = Arc::new(Mutex::new(Some("s1".to_owned())));
-    restart(dir, pool, session).await
+    let mut rig = restart(tmp.path().to_path_buf(), pool, session).await;
+    rig._tmp = Some(tmp);
+    rig
 }
 
 /// The service again on the same data, as after restarting the app.
@@ -76,6 +73,7 @@ async fn restart(dir: PathBuf, pool: SqlitePool, session: Arc<Mutex<Option<Strin
         session,
         service,
         app,
+        _tmp: None,
     }
 }
 
@@ -163,7 +161,7 @@ async fn settle() {
 
 #[tokio::test]
 async fn counters_are_created_counted_by_buttons_and_deleted_with_their_command() {
-    let r = rig("crud").await;
+    let r = rig().await;
     let id = create(&r, " 死亡次數 ", "!死亡", true).await;
     let (_, all) = call(&r.app, "GET", "/api/admin/counters", None).await;
     assert_eq!(
@@ -243,7 +241,7 @@ async fn counters_are_created_counted_by_buttons_and_deleted_with_their_command(
 
 #[tokio::test]
 async fn a_command_another_feature_or_counter_has_is_refused_and_names_it() {
-    let r = rig("taken").await;
+    let r = rig().await;
     create(&r, "死亡次數", "死亡", false).await;
     let input = |command: &str| json!({ "name": "被抓包", "command": command, "allowed": "everyone", "per_stream": false });
     for (command, module, label) in [
@@ -280,7 +278,7 @@ async fn a_command_another_feature_or_counter_has_is_refused_and_names_it() {
 
 #[tokio::test]
 async fn chat_commands_count_for_those_allowed_and_never_from_simulations() {
-    let r = rig("chat").await;
+    let r = rig().await;
     let id = create(&r, "死亡次數", "死亡", false).await;
     let input = json!({ "name": "死亡次數", "command": "死亡", "allowed": "moderator", "per_stream": false });
     call(
@@ -317,7 +315,7 @@ async fn chat_commands_count_for_those_allowed_and_never_from_simulations() {
 
 #[tokio::test]
 async fn per_stream_counters_reset_once_per_session_and_never_on_a_restart() {
-    let r = rig("reset").await;
+    let r = rig().await;
     // Created during stream s1: not reset at once.
     let per_stream = create(&r, "死亡次數", "死亡", true).await;
     let kept = create(&r, "總計", "總計", false).await;
@@ -375,7 +373,7 @@ async fn per_stream_counters_reset_once_per_session_and_never_on_a_restart() {
 
 #[tokio::test]
 async fn a_counter_made_before_any_stream_resets_at_the_first() {
-    let r = rig("first").await;
+    let r = rig().await;
     *r.session.lock().unwrap() = None;
     let id = create(&r, "死亡次數", "", true).await;
     add(&r, &id, 1).await;
@@ -415,7 +413,7 @@ async fn seed_viewers(pool: &SqlitePool) {
 
 #[tokio::test]
 async fn per_viewer_counts_rank_the_top_three_and_survive_a_restart() {
-    let r = rig("viewers").await;
+    let r = rig().await;
     seed_viewers(&r.pool).await;
     let (status, created) = call(
         &r.app,
@@ -591,7 +589,7 @@ async fn marathon(r: &Rig) -> Value {
 #[tokio::test]
 async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never() {
     use toolkit_core::events::AlertKind;
-    let r = rig("marathon").await;
+    let r = rig().await;
     let options = |sub: u32, bits: u32, hours: u32| json!({ "sub_minutes": sub, "bits_minutes": bits, "max_hours": hours });
     for bad in [options(5, 2, 0), options(5, 2, 169), options(1441, 2, 2)] {
         assert_eq!(
@@ -718,7 +716,7 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
 
 #[tokio::test]
 async fn the_marathon_is_kept_across_a_restart_and_a_manual_pause_survives_a_stream_start() {
-    let r = rig("marathon-restart").await;
+    let r = rig().await;
     call(
         &r.app,
         "POST",
@@ -775,7 +773,7 @@ async fn the_marathon_is_kept_across_a_restart_and_a_manual_pause_survives_a_str
 
 #[tokio::test]
 async fn a_counter_that_fails_to_save_leaves_its_command_as_it_was() {
-    let r = rig("rollback").await;
+    let r = rig().await;
     let put = |id: &str, command: &str| {
         let (app, uri) = (r.app.clone(), format!("/api/admin/counters/{id}"));
         let body = json!({ "name": "死亡次數", "command": command, "allowed": "moderator", "per_stream": false });
@@ -815,7 +813,7 @@ async fn a_counter_that_fails_to_save_leaves_its_command_as_it_was() {
 
 #[tokio::test]
 async fn counter_changes_and_deletes_wait_for_the_one_before() {
-    let r = rig("one-at-a-time").await;
+    let r = rig().await;
     let id = create(&r, "死亡次數", "死亡", false).await;
     let key = format!("counter.{id}");
     let held = r.service.writes.lock().await;

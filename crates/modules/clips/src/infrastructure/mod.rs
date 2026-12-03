@@ -476,13 +476,14 @@ mod tests {
     use super::*;
     use crate::application::{
         LookupError,
-        tests::{FakeLookup, KNOWN, data_dir},
+        tests::{FakeLookup, KNOWN},
     };
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
 
-    fn app(name: &str, failure: Option<LookupError>) -> (Router, Arc<EventBus>) {
-        let dir = data_dir(&format!("http-{name}"));
+    fn app(failure: Option<LookupError>) -> (Router, Arc<EventBus>, tempfile::TempDir) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let service = ClipsService::new(
             bus.clone(),
@@ -490,7 +491,7 @@ mod tests {
             dir,
             FakeLookup::new(failure),
         );
-        (routes(Arc::new(service)), bus)
+        (routes(Arc::new(service)), bus, tmp)
     }
 
     async fn send(app: &Router, req: Request<Body>) -> (StatusCode, serde_json::Value) {
@@ -525,7 +526,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn add_list_remove_and_clear() {
-        let (app, _) = app("queue", None);
+        let (app, _, _t) = app(None);
         let url = format!(r#"{{"input":"https://www.twitch.tv/twitch/clip/{KNOWN}"}}"#);
         let (status, added) = send(&app, json("POST", "/api/admin/clips", &url)).await;
         assert_eq!(status, StatusCode::OK);
@@ -566,7 +567,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn commands_follow_the_session_and_publish_the_state() {
-        let (app, bus) = app("commands", None);
+        let (app, bus, _t) = app(None);
         let (snapshot, mut events) = bus.subscribe();
         let snapshot: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
         assert_eq!(
@@ -632,7 +633,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_buffer_setting_round_trips() {
-        let (app, _) = app("settings", None);
+        let (app, _, _t) = app(None);
         let get = || empty("GET", "/api/admin/clips/settings");
         assert_eq!(
             send(&app, get()).await.1,
@@ -668,7 +669,7 @@ mod tests {
 
     #[tokio::test]
     async fn refusals_carry_their_codes() {
-        let (app, _) = app("refusals", None);
+        let (app, _, _t) = app(None);
         for (body, status, code) in [
             (
                 r#"{"input":"https://example.com/clip"}"#,
@@ -691,13 +692,10 @@ mod tests {
             assert_eq!(res, (status, serde_json::json!({ "code": code })));
         }
 
-        let (signed_out, _) = self::app(
-            "refusals-out",
-            Some(LookupError::Twitch {
-                status: 409,
-                code: "twitch.sign_in_required".into(),
-            }),
-        );
+        let (signed_out, _, _t) = self::app(Some(LookupError::Twitch {
+            status: 409,
+            code: "twitch.sign_in_required".into(),
+        }));
         let body = format!(r#"{{"input":"{KNOWN}"}}"#);
         let (status, body) = send(&signed_out, json("POST", "/api/admin/clips", &body)).await;
         assert_eq!(status, StatusCode::CONFLICT);

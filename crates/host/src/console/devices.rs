@@ -518,8 +518,8 @@ mod tests {
 
     #[tokio::test]
     async fn a_pairing_that_cannot_be_saved_pairs_nothing_and_is_not_retried_at_once() {
-        let dir = std::env::temp_dir().join(format!("st-devices-unsaved-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         // A folder where the file should be: every write fails.
         std::fs::create_dir_all(dir.join(FILE)).unwrap();
         let devices = Devices::load(&dir, Arc::new(EventBus::default()));
@@ -534,6 +534,5 @@ mod tests {
             devices.lock().written >= before,
             "the failed write counts as the last one"
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

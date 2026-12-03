@@ -489,10 +489,11 @@ fn json_payload(login: &str, name: &str) -> String {
     serde_json::json!({ "userLogin": login, "userName": name, "text": "hi" }).to_string()
 }
 
-fn service(pool: &SqlitePool, name: &str) -> Arc<ChatService> {
-    let dir = std::env::temp_dir().join(format!("chat-gap-{name}-{}", std::process::id()));
-    let service =
-        ChatService::with_publisher(Arc::new(Modules::load(dir)), |_, _, _| {}, |_| {}, |_| {});
+fn service(pool: &SqlitePool) -> Arc<ChatService> {
+    // The module switches are only read, and `load` saves its defaults at once, so the folder can go on return.
+    let tmp = tempfile::tempdir().unwrap();
+    let modules = Arc::new(Modules::load(tmp.path().to_path_buf()));
+    let service = ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {});
     let ask: SessionAsk = Arc::new(|| Box::pin(async { None }));
     Arc::new(service.storing(SqliteChat::new(pool.clone()), ask))
 }
@@ -530,7 +531,7 @@ const SLACK: Duration = Duration::from_millis(1);
 async fn what_a_full_queue_or_a_quit_refuses_is_recorded_as_a_gap() {
     let pool = pool().await;
     let before = Timestamp::now();
-    let chat = service(&pool, "full");
+    let chat = service(&pool);
     saved_through(&pool, before).await;
     // The only connection is held, as by a database that does not answer.
     let held = pool.acquire().await.unwrap();
@@ -565,7 +566,7 @@ async fn what_a_full_queue_or_a_quit_refuses_is_recorded_as_a_gap() {
 
     // The next start still has it and adds nothing: the run ended cleanly.
     let restarted = Timestamp::now();
-    let next = service(&pool, "full");
+    let next = service(&pool);
     saved_through(&pool, restarted).await;
     assert_eq!(gaps(&pool).await.unwrap(), saved);
     drop(next);
@@ -584,10 +585,10 @@ async fn open(path: &Path) -> SqlitePool {
     pool
 }
 
-fn database(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("chat-{name}-{}.db", std::process::id()));
-    let _ = std::fs::remove_file(&path);
-    path
+fn database() -> (tempfile::TempDir, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("chat.db");
+    (tmp, path)
 }
 
 /// Ends a run without draining, by closing its database under it. The next one must report an estimated gap
@@ -596,7 +597,7 @@ async fn restart_after_kill(pool: SqlitePool, path: &Path, saved_at: Timestamp) 
     pool.close().await;
     let killed = Timestamp::now();
     let pool = open(path).await;
-    let next = service(&pool, "killed");
+    let next = service(&pool);
     saved_through(&pool, killed).await;
     let found = gaps(&pool).await.unwrap();
     assert_eq!(found.len(), 1);
@@ -605,7 +606,7 @@ async fn restart_after_kill(pool: SqlitePool, path: &Path, saved_at: Timestamp) 
     assert!(found[0].to >= killed - SLACK);
     assert!(next.drain(Duration::from_secs(5)).await);
     let restarted = Timestamp::now();
-    let last = service(&pool, "killed");
+    let last = service(&pool);
     saved_through(&pool, restarted).await;
     assert_eq!(gaps(&pool).await.unwrap(), found);
     drop(last);
@@ -614,9 +615,9 @@ async fn restart_after_kill(pool: SqlitePool, path: &Path, saved_at: Timestamp) 
 
 #[tokio::test]
 async fn a_full_disk_then_a_quit_that_times_out_leaves_an_estimated_gap() {
-    let path = database("disk-full");
+    let (_tmp, path) = database();
     let pool = open(&path).await;
-    let chat = service(&pool, "disk");
+    let chat = service(&pool);
     let before = Timestamp::now();
     chat.receive(live("kept", "hi"), Source::Twitch);
     saved_through(&pool, before).await;
@@ -641,21 +642,19 @@ async fn a_full_disk_then_a_quit_that_times_out_leaves_an_estimated_gap() {
     let pool = restart_after_kill(pool, &path, before).await;
     assert_eq!(stored(&pool).await, 1, "what was saved stays");
     pool.close().await;
-    let _ = std::fs::remove_file(path);
 }
 
 #[tokio::test]
 async fn a_killed_run_leaves_an_estimated_gap() {
-    let path = database("killed");
+    let (_tmp, path) = database();
     let pool = open(&path).await;
-    let chat = service(&pool, "killed");
+    let chat = service(&pool);
     let before = Timestamp::now();
     chat.receive(live("kept", "hi"), Source::Twitch);
     saved_through(&pool, before).await;
     chat.receive(live("queued", "hi"), Source::Twitch);
     let pool = restart_after_kill(pool, &path, before).await;
     pool.close().await;
-    let _ = std::fs::remove_file(path);
 }
 
 #[tokio::test]

@@ -526,18 +526,11 @@ pub(crate) mod tests {
         domain::BusinessDay,
     };
     use sqlx::sqlite::SqlitePoolOptions;
-    use std::{path::PathBuf, sync::Arc, time::Duration};
+    use std::{sync::Arc, time::Duration};
     use toolkit_core::{
         events::{ChatMessage, Source},
         modules::{self, Modules},
     };
-
-    /// A temporary data folder of its own.
-    pub(crate) fn data_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("st-checkin-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
 
     pub(crate) async fn pool() -> SqlitePool {
         let pool = SqlitePoolOptions::new()
@@ -732,8 +725,9 @@ pub(crate) mod tests {
         assert_eq!((name.as_str(), rows), ("New name", 1));
     }
 
-    pub(crate) fn service(pool: &SqlitePool, name: &str) -> (CheckinService, Arc<Modules>) {
-        let dir = data_dir(name);
+    pub(crate) fn service(pool: &SqlitePool) -> (CheckinService, Arc<Modules>, tempfile::TempDir) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let modules = Arc::new(Modules::load(dir.clone()));
         let config = Arc::new(Config::load(
             dir.clone(),
@@ -745,7 +739,7 @@ pub(crate) mod tests {
             config,
             crate::infrastructure::tests::quiet_screen(),
         );
-        (service, modules)
+        (service, modules, tmp)
     }
 
     pub(crate) async fn wait_for_count(pool: &SqlitePool, n: i64) {
@@ -762,7 +756,7 @@ pub(crate) mod tests {
     async fn only_those_allowed_check_in_and_the_broadcaster_always_may() {
         use toolkit_core::{commands::Allowed, events::ChatBadge};
         let pool = pool().await;
-        let (service, _) = service(&pool, "allowed");
+        let (service, _, _tmp) = service(&pool);
         service
             .config()
             .update(
@@ -797,7 +791,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn chat_command_checks_in_and_simulations_never_do() {
         let pool = pool().await;
-        let (service, _) = service(&pool, "chat");
+        let (service, _, _tmp) = service(&pool);
         service.receive_chat(
             &chat("1", "!打卡", "2026-11-16T01:00:00Z"),
             Source::Simulation,
@@ -842,7 +836,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn disabled_module_drops_chat_commands() {
         let pool = pool().await;
-        let (service, switch) = service(&pool, "disabled");
+        let (service, switch, _tmp) = service(&pool);
         switch.set_enabled(modules::CHECKIN, false).unwrap();
         service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
         switch.set_enabled(modules::CHECKIN, true).unwrap();

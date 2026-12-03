@@ -49,7 +49,8 @@ mod tests {
 
     #[tokio::test]
     async fn status_reaches_the_websocket_snapshot() {
-        let dir = std::env::temp_dir().join(format!("st-obs-snapshot-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = closed.local_addr().unwrap().port();
         drop(closed);
@@ -74,12 +75,12 @@ mod tests {
             assert!(tokio::time::Instant::now() < deadline, "{snapshot}");
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_burst_of_state_changes_goes_out_as_few_events_ending_with_the_latest() {
-        let dir = std::env::temp_dir().join(format!("st-obs-burst-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = closed.local_addr().unwrap().port();
         drop(closed);
@@ -110,13 +111,13 @@ mod tests {
         }
         assert!(states.len() <= 3, "{states:?}");
         assert_eq!(states.last().map(String::as_str), Some("S49"));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn items_in_a_group_take_the_group_as_their_scene() {
         use toolkit_core::streaming::{Scene, SceneItem};
-        let dir = std::env::temp_dir().join(format!("st-obs-group-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = closed.local_addr().unwrap().port();
         drop(closed);
@@ -163,12 +164,12 @@ mod tests {
         assert_eq!(link.check("Cam set", None), Err(StreamingError::NotFound));
         assert_eq!(link.check_items("Cam set"), Ok(()));
         assert_eq!(link.check_items("Nowhere"), Err(StreamingError::NotFound));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn an_unused_obs_gets_no_connection_until_used_again() {
-        let dir = std::env::temp_dir().join(format!("st-obs-unused-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| {
             s.services = Some(toolkit_core::settings::ServiceUse {
                 unused: vec![ExternalService::Obs],
@@ -193,7 +194,6 @@ mod tests {
             link.task.lock().unwrap().is_some(),
             "connects once used again"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

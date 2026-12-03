@@ -788,8 +788,8 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn the_template_status_is_pushed_when_the_folder_template_breaks_or_is_fixed() {
-        let dir = std::env::temp_dir().join(format!("st-tpl-status-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| s.chat_template = "custom".into()).unwrap();
         let bus = Arc::new(EventBus::default());
         let (_, mut events) = bus.subscribe();
@@ -805,13 +805,12 @@ pub(crate) mod tests {
             next_status(&mut events).await["payload"]["error"],
             serde_json::Value::Null
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn switching_saves_and_tells_overlays() {
-        let dir = std::env::temp_dir().join(format!("st-tpl-select-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let t = Templates::start(&dir, bus.clone());
         let (_, mut events) = bus.subscribe();
@@ -824,7 +823,6 @@ pub(crate) mod tests {
         assert_eq!(settings::load(&dir).chat_template, "compact");
         let wire: serde_json::Value = serde_json::from_str(&events.recv().await.unwrap()).unwrap();
         assert_eq!(wire["type"], CHANGED_EVENT);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -856,8 +854,8 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn switching_the_alert_template_saves_and_tells_overlays() {
-        let dir = std::env::temp_dir().join(format!("st-tpl-alerts-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let t = Templates::start(&dir, bus.clone());
         let (_, mut events) = bus.subscribe();
@@ -880,13 +878,12 @@ pub(crate) mod tests {
             *restarted.alert_selected.read().unwrap(),
             AlertTemplate::Banner
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_failed_save_keeps_the_template_and_tells_nobody() {
-        let dir = std::env::temp_dir().join(format!("st-tpl-save-fail-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         // A folder where the temp settings file goes makes the save fail.
         std::fs::create_dir_all(dir.join("settings.json.tmp")).unwrap();
         let bus = Arc::new(EventBus::default());
@@ -899,7 +896,6 @@ pub(crate) mod tests {
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(t.selected(), ChatTemplate::Default);
         assert!(events.try_recv().is_err(), "no template.changed");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -930,8 +926,8 @@ pub(crate) mod tests {
 
     #[test]
     fn check_reports_missing_and_invalid_templates() {
-        let dir = std::env::temp_dir().join(format!("st-tpl-check-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         assert_eq!(check(&dir), Err("template.missing"));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(ENTRY), "<p>no markers</p>").unwrap();
@@ -958,6 +954,5 @@ pub(crate) mod tests {
         );
         std::fs::write(dir.join(ENTRY), misspelled).unwrap();
         assert_eq!(check(&dir), Err("template.invalid"));
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

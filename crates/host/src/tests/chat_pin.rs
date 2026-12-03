@@ -107,7 +107,7 @@ async fn pins(
 }
 
 /// A served Host signed in with `scope`, its router for requests and its port for the admin socket.
-async fn host(name: &str, fake: &Fake, scope: &'static str) -> (Router, u16) {
+async fn host(_name: &str, fake: &Fake, scope: &'static str) -> (Router, u16) {
     let live = fake.live;
     let twitch = Router::new()
         .route("/chat/pins", axum::routing::any(pins))
@@ -155,16 +155,17 @@ async fn host(name: &str, fake: &Fake, scope: &'static str) -> (Router, u16) {
     let helix = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, twitch).await.unwrap() });
 
-    let dir = std::env::temp_dir().join(format!("st-host-chat-pin-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
     let mut config = test_config();
     config.db = db::open(&dir).await.unwrap();
     config.data_dir = dir;
+    keep_alive(&mut config, tmp);
     config.twitch_secrets = Arc::new(SignedIn(scope));
     config.twitch.oauth = helix.clone();
     config.twitch.helix = helix;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let served = app.clone();

@@ -1,5 +1,5 @@
 use super::*;
-use crate::infrastructure::db::tests::{chat, count, data_dir, pool, wait_for_count};
+use crate::infrastructure::db::tests::{chat, count, pool, wait_for_count};
 use axum::{body::Body, http::Request};
 use toolkit_core::{events::Source, outbox::Outbox, settings::CheckinSettings};
 use tower::ServiceExt;

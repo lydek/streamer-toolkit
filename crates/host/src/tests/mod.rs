@@ -51,20 +51,84 @@ impl SecretStore for NoSecrets {
 }
 
 fn app() -> Router {
-    router(test_config()).unwrap()
+    host_app(test_config())
+}
+
+/// The Host built from `config`. Every request also holds `config.restart` until it is answered, so the folders
+/// `keep_alive` tied to it outlive the Router while a request is still running (`oneshot` drops the Router before the
+/// handler runs, and the extractors drop the request's extensions).
+fn host_app(config: HostConfig) -> Router {
+    let folders = config.restart.clone();
+    router(config).unwrap().layer(axum::middleware::from_fn(
+        move |req: axum::extract::Request, next: axum::middleware::Next| {
+            let folders = folders.clone();
+            async move {
+                let res = next.run(req).await;
+                drop(folders);
+                res
+            }
+        },
+    ))
+}
+
+/// Ties `tmp` to `config`: the folder is deleted once the Host built with `host_app` and its requests are gone.
+fn keep_alive(config: &mut HostConfig, tmp: tempfile::TempDir) {
+    let restart = config.restart.clone();
+    config.restart = Arc::new(move || {
+        let _ = &tmp;
+        restart()
+    });
+}
+
+const DB_FOLDER_PREFIX: &str = "st-host-db-";
+
+/// A folder for a database file. The Host's tasks keep the file open until the test's runtime is gone, after the
+/// folder is dropped, and Windows cannot delete an open file; so the first call in each process also removes such
+/// folders left more than an hour ago.
+fn db_tempdir() -> tempfile::TempDir {
+    static SWEEP: std::sync::Once = std::sync::Once::new();
+    SWEEP.call_once(|| {
+        let Some(hour_ago) =
+            std::time::SystemTime::now().checked_sub(std::time::Duration::from_secs(3600))
+        else {
+            return;
+        };
+        for entry in std::fs::read_dir(std::env::temp_dir())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            // The name first: %TEMP% can hold tens of thousands of other entries.
+            if !entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(DB_FOLDER_PREFIX)
+            {
+                continue;
+            }
+            let old = entry
+                .metadata()
+                .is_ok_and(|m| m.is_dir() && m.modified().is_ok_and(|t| t < hour_ago));
+            if old {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    });
+    tempfile::Builder::new()
+        .prefix(DB_FOLDER_PREFIX)
+        .tempdir()
+        .unwrap()
 }
 
 fn test_config() -> HostConfig {
-    let data_dir = std::env::temp_dir().join(format!("st-host-test-{}", std::process::id()));
+    let tmp = tempfile::tempdir().unwrap();
+    let data_dir = tmp.path().to_path_buf();
     // Records are kept forever, so the clean-up on start never deletes test rows whose fixed dates have aged.
-    static KEEP_RECORDS: std::sync::Once = std::sync::Once::new();
-    KEEP_RECORDS.call_once(|| {
-        toolkit_core::settings::update(&data_dir, |s| {
-            s.record_retention = Some(toolkit_core::settings::RecordRetention::Forever)
-        })
-        .unwrap();
-    });
-    HostConfig {
+    toolkit_core::settings::update(&data_dir, |s| {
+        s.record_retention = Some(toolkit_core::settings::RecordRetention::Forever)
+    })
+    .unwrap();
+    let mut config = HostConfig {
         port: 47810,
         extra_origins: vec!["http://localhost:5173".into()],
         admin_token: TOKEN.into(),
@@ -86,7 +150,9 @@ fn test_config() -> HostConfig {
         restart: Arc::new(|| {}),
         chat_window_click_through: Arc::new(|_| {}),
         console_default_port: 0,
-    }
+    };
+    keep_alive(&mut config, tmp);
+    config
 }
 
 fn get_req(uri: &str, host: &str) -> axum::http::request::Builder {

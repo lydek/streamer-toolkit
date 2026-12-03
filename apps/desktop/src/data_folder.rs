@@ -217,8 +217,8 @@ mod tests {
 
     #[test]
     fn folder_state_reads_missing_empty_marked_and_foreign() {
-        let dir = env::temp_dir().join(format!("st-dev-marker-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("data");
         assert_eq!(folder_state(&dir).unwrap(), FolderState::Missing);
         fs::create_dir_all(&dir).unwrap();
         assert_eq!(folder_state(&dir).unwrap(), FolderState::Empty);
@@ -226,20 +226,20 @@ mod tests {
         assert_eq!(folder_state(&dir).unwrap(), FolderState::Foreign);
         mark_dev(&dir).unwrap();
         assert_eq!(folder_state(&dir).unwrap(), FolderState::Marked);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_file_where_the_folder_should_be_is_an_error() {
-        let path = env::temp_dir().join(format!("st-dev-marker-file-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("file");
         fs::write(&path, "x").unwrap();
         assert!(folder_state(&path).is_err());
-        let _ = fs::remove_file(path);
     }
 
     #[test]
     fn instance_id_is_created_once_and_kept() {
-        let dir = env::temp_dir().join(format!("st-instance-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         ensure_writable(&dir).unwrap();
         let first = instance_id(&dir).unwrap();
         assert_eq!(first.len(), 32);
@@ -249,24 +249,22 @@ mod tests {
         let replaced = instance_id(&dir).unwrap();
         assert_ne!(replaced, first);
         assert_eq!(instance_id(&dir).unwrap(), replaced);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_read_error_other_than_missing_never_makes_a_new_id() {
-        let dir = env::temp_dir().join(format!("st-instance-unreadable-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         // Unreadable as a file, but there.
         fs::create_dir_all(dir.join(INSTANCE_FILE)).unwrap();
         assert!(instance_id(&dir).is_err());
         assert!(dir.join(INSTANCE_FILE).is_dir(), "left as it was");
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn copies_starting_together_share_one_id() {
-        let dir = env::temp_dir().join(format!("st-instance-race-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         ensure_writable(&dir).unwrap();
         let start = std::sync::Arc::new(std::sync::Barrier::new(8));
         let ids: Vec<String> = (0..8)
@@ -283,6 +281,5 @@ mod tests {
             .collect();
         assert!(ids.iter().all(|id| *id == ids[0]), "{ids:?}");
         assert_eq!(fs::read_to_string(dir.join(INSTANCE_FILE)).unwrap(), ids[0]);
-        let _ = fs::remove_dir_all(dir);
     }
 }

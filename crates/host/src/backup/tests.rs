@@ -38,18 +38,30 @@ fn a_confirmed_restore_is_pending_until_applied() {
     assert!(!restore_pending(&dir));
     fs::write(dir.join(PENDING), b"id").unwrap();
     assert!(restore_pending(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
-pub(super) fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("st-backup-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+/// A data folder that is deleted when dropped.
+pub(super) struct TestDir(tempfile::TempDir);
+
+impl std::ops::Deref for TestDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl AsRef<Path> for TestDir {
+    fn as_ref(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+pub(super) fn temp_dir(_name: &str) -> TestDir {
+    TestDir(tempfile::tempdir().unwrap())
 }
 
 /// A data folder with something in every place a backup takes or must leave out.
-pub(super) async fn sample_folder(name: &str) -> (PathBuf, SqlitePool) {
+pub(super) async fn sample_folder(name: &str) -> (TestDir, SqlitePool) {
     let dir = temp_dir(name);
     toolkit_core::settings::update(&dir, |s| {
         s.twitch_client_id = "clientid123".into();
@@ -168,7 +180,6 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
     let cache: Vec<_> = std::fs::read_dir(dir.join("cache")).unwrap().collect();
     assert_eq!(cache.len(), 1, "only the sample file");
     pool.close().await;
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -189,7 +200,6 @@ async fn export_holds_no_credentials() {
         assert!(!text.contains("password"), "{name} mentions a password");
     }
     pool.close().await;
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -415,7 +425,6 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
     fs::write(dir.join(PENDING), b"").unwrap();
     assert!(apply_pending(&dir, "1.2.4").await.unwrap());
     assert_eq!(state_of(&dir).await, changed);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -532,7 +541,6 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         StatusCode::CONFLICT
     );
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -556,7 +564,6 @@ async fn a_database_from_a_newer_version_is_refused_even_if_the_manifest_hides_i
     assert!(leftovers(&dir).is_empty());
     assert_eq!(state_of(&dir).await, before);
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 // An open file keeps Windows from moving its folder, which makes the swap fail half-way.
@@ -581,7 +588,6 @@ async fn a_restore_that_fails_half_way_puts_the_data_back() {
     assert!(matches!(e, BackupError::Restore(_)), "{e}");
     assert_eq!(state_of(&dir).await, before);
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -610,7 +616,6 @@ async fn a_restore_cut_short_is_undone_on_the_next_start() {
     assert!(dir.join("templates/old.css").exists());
     assert!(!dir.join("sounds").exists(), "came from the backup");
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -653,7 +658,6 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     fs::write(dir.join(PENDING), "again").unwrap();
     assert!(apply_pending(&dir, "1.2.3").await.unwrap());
     assert_eq!(state_of(&dir).await, changed);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -684,7 +688,6 @@ async fn a_restored_database_whose_migration_fails_is_put_back_in_full() {
     assert!(matches!(e, BackupError::Restore(_)), "{e}");
     assert_eq!(state_of(&dir).await, before);
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
 // A file held without delete sharing cannot be removed on Windows.
@@ -715,7 +718,6 @@ async fn a_marker_that_cannot_be_removed_is_reported_and_never_undoes_the_restor
     assert!(matches!(e, BackupError::NothingStaged), "{e}");
     assert_eq!(state_of(&dir).await, before);
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -728,7 +730,6 @@ async fn a_staged_backup_never_confirmed_is_dropped_on_start() {
     assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
     assert_eq!(state_of(&dir).await, before);
     assert!(leftovers(&dir).is_empty());
-    let _ = fs::remove_dir_all(dir);
 }
 
 /// Sends one request to the backup routes; returns the status and the JSON body (`null` when empty).
@@ -846,7 +847,6 @@ async fn a_backup_uploaded_in_parts_is_checked_from_the_file_and_leaves_no_uploa
     let (status, _) = send(&app, "POST", &check_uri, Body::empty()).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -883,7 +883,6 @@ async fn a_damaged_upload_is_refused_and_removed() {
     assert_eq!(uploads(&dir), 0);
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -939,7 +938,6 @@ async fn a_cancelled_replaced_or_cut_off_upload_leaves_nothing() {
     pool.close().await;
     assert!(!apply_pending(&dir, "1.2.3").await.unwrap());
     assert_eq!(uploads(&dir), 0);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -984,7 +982,6 @@ async fn an_upload_without_room_or_above_the_cap_is_refused_before_anything_is_w
         (StatusCode::PAYLOAD_TOO_LARGE, Some("backup.too_large"))
     );
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1068,7 +1065,6 @@ async fn an_export_above_the_caps_or_without_room_is_refused_and_leaves_nothing(
     assert!(body["needed"].as_u64().unwrap() > 0, "{body}");
     assert_eq!(cache_files(&dir), before);
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1114,7 +1110,6 @@ async fn a_restore_without_room_or_above_the_caps_for_the_current_data_changes_n
         assert!(leftovers(&dir).is_empty(), "{label}: {:?}", leftovers(&dir));
         assert_eq!(saved(), 0, "{label}");
     }
-    let _ = fs::remove_dir_all(dir);
 }
 
 /// Counts the bytes each thread holds, so a test can see how far one call on its thread makes that grow.
@@ -1193,7 +1188,6 @@ async fn unpacking_a_32_mib_file_holds_a_small_fixed_amount_of_memory() {
         BIG as u64
     );
     assert!(grew < 4 << 20, "{grew} bytes held while unpacking {BIG}");
-    let _ = fs::remove_dir_all(dir);
 }
 
 /// The `before-restore-*.stbackup` a restore saved.
@@ -1268,7 +1262,6 @@ async fn a_data_only_restore_keeps_the_media_and_backs_up_only_the_data() {
         "only the data was backed up"
     );
     assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1306,7 +1299,6 @@ async fn a_media_only_restore_keeps_the_data_and_backs_up_only_the_media() {
         saved.files.iter().all(|f| f.path.contains('/')),
         "only the media was backed up"
     );
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1324,7 +1316,6 @@ async fn a_backup_from_before_kinds_restores_as_both() {
     let preview = stage_bytes(&dir, old).await.unwrap();
     assert_eq!(preview.contents, BOTH);
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1342,7 +1333,6 @@ async fn putting_back_a_media_restore_never_touches_the_data() {
     assert!(!dir.join("sounds").exists());
     put_back(&dir, &previous).unwrap();
     assert_eq!(state_of(&dir).await, before);
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -1365,7 +1355,6 @@ async fn sizes_count_the_data_and_the_media_apart() {
     assert_eq!(sizes["media"].as_u64(), Some(media));
     assert!(sizes["data"].as_u64().unwrap() > fs::metadata(dir.join(SETTINGS)).unwrap().len());
     pool.close().await;
-    let _ = fs::remove_dir_all(dir);
 }
 
 /// Sizes of every file under `dir`.
@@ -1405,7 +1394,6 @@ async fn a_media_only_backup_of_no_media_still_restores() {
         dir.join(SETTINGS).exists() && dir.join(db::DB_FILE).exists(),
         "the data stays"
     );
-    let _ = fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1466,5 +1454,4 @@ async fn a_file_of_4_gib_or_more_backs_up_and_checks_out() {
         .find(|f| f.path == "media/big.webm")
         .unwrap();
     assert_eq!(big.size, u64::from(u32::MAX) + 1);
-    let _ = fs::remove_dir_all(dir);
 }
