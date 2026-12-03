@@ -8,9 +8,9 @@ import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
 import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
-import { useServices } from './services'
-import { pendingGrant, picking, signIn } from './scopes'
-import { twitchOverview } from './home'
+import { setServices } from './services'
+import { clearGrant, pendingGrant, picking, signIn } from './scopes'
+import { setTwitchOverview } from './home'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))
@@ -19,7 +19,7 @@ vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api'
 /** A new Twitch status, as the app bar takes it from `twitch.status` (and as a read after an action gets it). */
 const twitchStatus = (overview: unknown) => {
   GETS['/api/admin/twitch'] = overview
-  twitchOverview.value = overview as never
+  setTwitchOverview(overview as never)
 }
 const ok = (data?: unknown) => ({ data, response: new Response(null, { status: data === undefined ? 204 : 200 }) })
 const GETS: Record<string, unknown> = {
@@ -285,7 +285,7 @@ describe('SettingsView', () => {
       )
     } finally {
       twitchStatus({ client_id: '', status: { state: 'signed_out' } })
-      twitchOverview.value = undefined
+      setTwitchOverview(undefined)
       wrapper.unmount()
     }
   })
@@ -315,9 +315,9 @@ describe('SettingsView', () => {
       expect(client.PUT).not.toHaveBeenCalled()
     } finally {
       twitchStatus({ client_id: '', status: { state: 'signed_out' } })
-      twitchOverview.value = undefined
+      setTwitchOverview(undefined)
       GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
-      pendingGrant.value = undefined
+      clearGrant()
       wrapper.unmount()
     }
   })
@@ -427,7 +427,7 @@ describe('SettingsView', () => {
     it('puts all back when turning a feature off for an unused service fails, so switching off retries', async () => {
       GETS['/api/admin/modules'] = ['chat', 'alerts'].map((id) => ({ id, enabled: true, closed: false }))
       GETS['/api/admin/services'] = null
-      Object.assign(useServices(), { unused: [], parked: [] })
+      setServices({ unused: [], parked: [] })
       client.PUT.mockImplementation(((path: string, init: { params?: { path?: { id?: string } }; body?: { enabled?: boolean } }) =>
         Promise.resolve(
           init.params?.path?.id === 'alerts' && init.body?.enabled === false
@@ -451,7 +451,7 @@ describe('SettingsView', () => {
       const before = { unused: ['twitch'], parked: [{ service: 'twitch', id: 'chat' }, { service: 'twitch', id: 'checkin' }] }
       GETS['/api/admin/services'] = before
       // The services choice loads once per window; this one starts with Twitch unused.
-      Object.assign(useServices(), structuredClone(before))
+      setServices(structuredClone(before) as never)
       client.PUT.mockImplementation(((path: string, init: { params?: { path?: { id?: string } } }) =>
         Promise.resolve(
           init.params?.path?.id === 'checkin'

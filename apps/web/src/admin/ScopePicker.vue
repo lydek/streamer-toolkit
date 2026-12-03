@@ -33,7 +33,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SCOPE_ROWS, isOn, pickedElsewhere, useModules } from './features'
 import { twitchOverview } from './home'
-import { picking } from './scopes'
+import { clearPicking, picking } from './scopes'
 
 const { t } = useI18n()
 const { modules } = useModules()
@@ -77,7 +77,7 @@ function confirm() {
 function finish() {
   open.value = false
   const p = picking.value
-  picking.value = undefined
+  clearPicking()
   if (!p) return
   if (!confirmed) return p.done(undefined)
   const chosen = SCOPE_ROWS.filter((f) => ticked.value.includes(f.id))

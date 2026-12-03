@@ -2,7 +2,7 @@ import { type InjectionKey, computed, inject, provide, watchEffect } from 'vue'
 import { acceptAlert } from './alertFeed'
 import { acceptOutbox } from './checkinOutbox'
 import { useModules } from './features'
-import { followTwitch, isDown, obsLight, servicesDown, twitchLight, twitchOverview, useLiveEvents } from './home'
+import { followTwitch, isDown, obsLight, setServicesDown, twitchLight, twitchOverview, useLiveEvents } from './home'
 import { usePendingCounts } from './pendingCounts'
 import { useServices } from './services'
 
@@ -23,8 +23,10 @@ function create() {
   const unused = computed(() => services.unused)
   // Pages and the feature list warn from these (servicesDown, home.ts).
   watchEffect(() => {
-    servicesDown.twitch = !unused.value.includes('twitch') && isDown(twitch.value)
-    servicesDown.obs = !unused.value.includes('obs') && isDown(obs.value)
+    setServicesDown({
+      twitch: !unused.value.includes('twitch') && isDown(twitch.value),
+      obs: !unused.value.includes('obs') && isDown(obs.value),
+    })
   })
   return { live, pending, twitch, obs, unused }
 }

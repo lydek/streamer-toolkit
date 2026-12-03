@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api, client } from './api'
 
 /** The text size range in percent (the Host checks the same). */
@@ -6,6 +6,7 @@ export const TEXT_SIZE = { min: 90, max: 150, step: 10 } as const
 
 // The saved text size (settings.json); 100 until loaded or when never changed.
 const size = ref(100)
+const shown = computed(() => size.value)
 let loading: Promise<void> | undefined
 
 export function useTextSize() {
@@ -16,7 +17,7 @@ export function useTextSize() {
     .catch(() => {
       loading = undefined
     })
-  return size
+  return shown
 }
 
 /** Scales every rem-sized thing in the admin window. */

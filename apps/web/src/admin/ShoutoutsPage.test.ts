@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
-import { twitchOverview } from './home'
+import { setTwitchOverview } from './home'
 import ShoutoutsPage from './ShoutoutsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -57,7 +57,7 @@ beforeEach(() => {
   current = queue()
   settings = { bufferSecs: 2, skipLabeled: true }
   history = []
-  twitchOverview.value = overview(['moderator:manage:shoutouts'])
+  setTwitchOverview(overview(['moderator:manage:shoutouts']))
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/clips') return ok(current)
     if (path === '/api/admin/shoutouts') return ok(history)
@@ -313,7 +313,7 @@ describe('ShoutoutsPage', () => {
   })
 
   it('without the shoutout permission only plays the clip and offers to add it', async () => {
-    twitchOverview.value = overview([])
+    setTwitchOverview(overview([]))
     const wrapper = await page()
     expect(wrapper.get('[data-no-scope]').text()).toContain(t('shoutouts.noScope'))
     expect(button(wrapper, t('shoutouts.clipOnly'))).toBeTruthy()

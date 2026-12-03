@@ -1,4 +1,4 @@
-import { type EffectScope, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { type EffectScope, computed, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { type Schemas, api, client } from './api'
 import { useLiveEvents } from './home'
 
@@ -16,7 +16,11 @@ export const FOLLOW_PREVIEW = '\u0000preview'
 export const FOLLOW_LIVE = '\u0000live'
 
 /** The mixer's pick, kept while the admin window is open: a picked scene sticks until 「跟著直播中」 is picked again. */
-export const mixPick = ref(FOLLOW_LIVE)
+const pick = ref(FOLLOW_LIVE)
+export const mixPick = computed(() => pick.value)
+export const setMixPick = (next: string) => {
+  pick.value = next
+}
 
 /** The scene shown for `pick`: the live one, unless the picked scene (or the preview, in studio mode) exists. */
 export function mixScene(state: State, pick: string): string | undefined {

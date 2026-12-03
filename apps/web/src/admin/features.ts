@@ -150,7 +150,7 @@ export function useModules() {
     loading = undefined
   })
   const services = useServices()
-  return { modules, hidden: computed(() => hiddenPages(modules.value ?? [], FEATURES, services.unused)) }
+  return { modules: computed(() => modules.value), hidden: computed(() => hiddenPages(modules.value ?? [], FEATURES, services.unused)) }
 }
 
 export type Service = Schemas['ExternalService']

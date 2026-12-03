@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, readonly } from 'vue'
 import { type Schemas, api, client } from './api'
 
 /** The docked chat panel's width range in CSS pixels (the Host checks the same range). */
@@ -19,6 +19,7 @@ export const shownWidth = (saved: number, viewport: number) => Math.min(saved, M
  * open. `docked`: the panel is beside the pages right now (ChatDock.vue sets it), so home hides its chat tile.
  */
 const state = reactive({ open: false, width: DOCK_DEFAULT, side: 'right' as Schemas['DockSide'], sheet: false, docked: false })
+const shown = readonly(state)
 let loading: Promise<void> | undefined
 
 export function useDock() {
@@ -29,7 +30,21 @@ export function useDock() {
     .catch(() => {
       loading = undefined
     })
-  return state
+  return shown
+}
+
+export const setOpen = (open: boolean) => {
+  state.open = open
+}
+export const setSheet = (open: boolean) => {
+  state.sheet = open
+}
+export const setWidth = (width: number) => {
+  state.width = width
+}
+/** ChatDock.vue says whether the panel is beside the pages right now. */
+export const setDocked = (docked: boolean) => {
+  state.docked = docked
 }
 
 export const clampWidth = (w: number) => Math.round(Math.min(DOCK_MAX, Math.max(DOCK_MIN, w)))
@@ -37,3 +52,15 @@ export const clampWidth = (w: number) => Math.round(Math.min(DOCK_MAX, Math.max(
 /** Saves the docked state; the caller reports a failure. */
 export const saveDock = () =>
   api(client.PUT('/api/admin/chat-dock', { body: { open: state.open, width: state.width, side: state.side } }))
+
+/** Moves the panel to `side` and saves; a failed save puts the old side back and throws, for the caller to report. */
+export async function setSide(side: Schemas['DockSide']) {
+  const before = state.side
+  state.side = side
+  try {
+    await saveDock()
+  } catch (e) {
+    state.side = before
+    throw e
+  }
+}

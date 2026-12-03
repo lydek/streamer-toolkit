@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { type Schemas, api, client } from './api'
 import type { LoggedChat } from './chatLog'
 
@@ -8,14 +8,15 @@ export const DEFAULT_DISPLAY: ChatDisplay = { style: 'standard', avatars: true, 
 export const TEXT_SIZES = [80, 90, 100, 110, 120, 130, 140, 150]
 
 /** How the admin UI shows chat; shared by the chat log page and the docked panel, loaded once. */
-export const chatDisplay = shallowRef<ChatDisplay>(DEFAULT_DISPLAY)
+const display = shallowRef<ChatDisplay>(DEFAULT_DISPLAY)
+export const chatDisplay = computed(() => display.value)
 let displayLoaded: Promise<void> | undefined
 export function loadChatDisplay(): Promise<void> {
   displayLoaded ??= api(client.GET('/api/admin/chat-display'))
     .then((initial) => {
       if (initial && !revision) {
         saved = initial
-        chatDisplay.value = initial
+        display.value = initial
       }
     })
     .catch((error) => {
@@ -25,15 +26,15 @@ export function loadChatDisplay(): Promise<void> {
   return displayLoaded
 }
 
-let saved = chatDisplay.value
+let saved = display.value
 let write = Promise.resolve()
 let revision = 0
 
 export async function saveChatDisplay(change: Partial<ChatDisplay>): Promise<void> {
   await loadChatDisplay()
-  const next = { ...chatDisplay.value, ...change }
+  const next = { ...display.value, ...change }
   const version = ++revision
-  chatDisplay.value = next
+  display.value = next
   const request = write.then(async () => {
     await api(client.PUT('/api/admin/chat-display', { body: next }))
     saved = next
@@ -42,12 +43,13 @@ export async function saveChatDisplay(change: Partial<ChatDisplay>): Promise<voi
   try {
     await request
   } catch (error) {
-    if (revision === version) chatDisplay.value = saved
+    if (revision === version) display.value = saved
     throw error
   }
 }
 
-export const badgeImages = shallowRef(new Map<string, Schemas['BadgeImage']>())
+const badges = shallowRef(new Map<string, Schemas['BadgeImage']>())
+export const badgeImages = computed<ReadonlyMap<string, Schemas['BadgeImage']>>(() => badges.value)
 let owner: string | undefined
 let badgeRequest = 0
 /** Reads of the badge list for one account before it gives up until the account changes. */
@@ -56,7 +58,7 @@ export function loadBadges(id?: string) {
   if (id === owner) return
   owner = id
   const version = ++badgeRequest
-  badgeImages.value = new Map()
+  badges.value = new Map()
   if (!id) return
   let tries = 0
   async function fetchBadges() {
@@ -65,7 +67,7 @@ export function loadBadges(id?: string) {
     const list = await api(client.GET('/api/admin/chat/badges')).catch(() => [])
     if (version !== badgeRequest) return
     if (list.length) {
-      badgeImages.value = new Map(list.map((b) => [`${b.setId}/${b.id}`, b]))
+      badges.value = new Map(list.map((b) => [`${b.setId}/${b.id}`, b]))
     } else if (tries < BADGE_TRIES) {
       setTimeout(fetchBadges, RETRY_MS)
     }
@@ -77,7 +79,8 @@ export function loadBadges(id?: string) {
  * Avatars by Twitch user ID, asked for in batches as messages show up. The Host looks a new viewer's avatar up in
  * the background, so one not found yet is asked again a little later, a few times.
  */
-export const avatars = shallowRef(new Map<string, string>())
+const avatarMap = shallowRef(new Map<string, string>())
+export const avatars = computed<ReadonlyMap<string, string>>(() => avatarMap.value)
 const asked = new Set<string>()
 const tries = new Map<string, number>()
 const RETRY_MS = 30_000
@@ -122,7 +125,7 @@ function scheduleAvatars() {
         // IDs another reply dropped while this one was on its way stay dropped, so the cap holds.
         const kept = ids.filter((id) => asked.has(id))
         const got = kept.filter((id) => id in found)
-        let next = got.length ? new Map([...avatars.value, ...got.map((id) => [id, found[id]] as const)]) : undefined
+        let next = got.length ? new Map([...avatarMap.value, ...got.map((id) => [id, found[id]] as const)]) : undefined
         for (const id of kept.filter((id) => !(id in found))) {
           const n = (tries.get(id) ?? 0) + 1
           tries.set(id, n)
@@ -130,10 +133,10 @@ function scheduleAvatars() {
         }
         for (const id of trimOldest(asked, AVATAR_LIMIT)) {
           tries.delete(id)
-          next ??= new Map(avatars.value)
+          next ??= new Map(avatarMap.value)
           next.delete(id)
         }
-        if (next) avatars.value = next
+        if (next) avatarMap.value = next
       })
     scheduleAvatars()
   }, 300)
@@ -147,4 +150,11 @@ export function sharedChannels(messages: LoggedChat[]): string[] {
     if (from && !names.includes(from.userName)) names.push(from.userName)
   }
   return names
+}
+
+/** Test-only: sets what readers show, without a request; whatever is left out goes back to its default. */
+export function seedChatState(state: { display?: ChatDisplay; badges?: Map<string, Schemas['BadgeImage']>; avatars?: Map<string, string> } = {}) {
+  display.value = state.display ?? DEFAULT_DISPLAY
+  badges.value = state.badges ?? new Map()
+  avatarMap.value = state.avatars ?? new Map()
 }

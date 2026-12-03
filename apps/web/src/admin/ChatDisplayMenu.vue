@@ -73,7 +73,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas } from './api'
 import { type ChatDisplay, TEXT_SIZES, chatDisplay, saveChatDisplay } from './chatDisplay'
-import { saveDock, useDock } from './dock'
+import { setSide as saveSide, useDock } from './dock'
 import { errorToast } from './home'
 
 type Style = ChatDisplay['style']
@@ -121,12 +121,9 @@ onBeforeUnmount(() => {
 
 const dock = useDock()
 async function setSide(side: Side) {
-  const before = dock.side
-  dock.side = side
   try {
-    await saveDock()
+    await saveSide(side)
   } catch (e) {
-    dock.side = before
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   }
 }

@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, shallowReadonly } from 'vue'
 import { type Schemas, api, client } from './api'
 
 type AfterNumbers = Schemas['AfterNumbers']
@@ -26,7 +26,7 @@ export function useAfterNumbers() {
     .catch(() => {
       loading = undefined
     })
-  return state
+  return shallowReadonly(state)
 }
 
 /**
@@ -48,6 +48,11 @@ export async function saveAfterNumbers(change: Partial<AfterNumbers>) {
     if (mine === latest) Object.assign(state, { mode: held.mode, revealed: [...held.revealed] })
     throw e
   }
+}
+
+/** Shows `change` without saving it (tests set up a state with it). */
+export function setAfterNumbers(change: Partial<AfterNumbers>) {
+  Object.assign(state, change)
 }
 
 /** Whether the number with this ID shows as 「––」. */

@@ -4,12 +4,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { client } from './api'
 import { useAppEvents } from './appEvents'
-import { servicesDown } from './home'
+import { servicesDown, setServicesDown } from './home'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 afterEach(() => {
-  Object.assign(servicesDown, { twitch: false, obs: false })
+  setServicesDown({ twitch: false, obs: false })
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })

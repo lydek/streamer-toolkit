@@ -83,7 +83,7 @@ import SettingsGeneral from './SettingsGeneral.vue'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import { GROUPS, showUnbuilt } from './tabs'
-import { errorToast, twitchOverview, useLiveEvents } from './home'
+import { errorToast, setTwitchOverview, useLiveEvents } from './home'
 
 // Settings apply at once, like a drawer's (no Save button); leaving the page submits a field still being edited.
 const { t } = useI18n()
@@ -118,8 +118,6 @@ watch([section, () => route.hash], ([s, hash]) =>
   }),
 )
 
-// Kept on the latest `twitch.status` by the app bar; read again after own actions (`refresh`).
-const overview = twitchOverview
 const modules = ref<Schemas['ModuleState'][]>()
 const loadFailed = ref(false)
 const busy = ref(false)
@@ -151,7 +149,7 @@ async function run(action: () => Promise<unknown>) {
 }
 
 async function refreshTwitch() {
-  overview.value = await api(client.GET('/api/admin/twitch'))
+  setTwitchOverview(await api(client.GET('/api/admin/twitch')))
 }
 
 async function refreshModules() {

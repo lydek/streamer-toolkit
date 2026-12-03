@@ -120,7 +120,7 @@ import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
 import { pause, resume, useChatHistory } from './chatLog'
 import { DOCK_FILTERS as FILTERS, FILTER_ICONS, messageMatches } from './chatLogView'
-import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, shownWidth, useDock } from './dock'
+import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, setDocked, setOpen, setSheet, setWidth, shownWidth, useDock } from './dock'
 import { followDrag } from './drag'
 import { useModules } from './features'
 import { errorToast, twitchOverview, useLiveEvents } from './home'
@@ -138,7 +138,7 @@ const onResize = () => (viewport.value = window.innerWidth)
 const shownPx = computed(() => shownWidth(dock.width, viewport.value))
 const onWide = () => {
   wide.value = wideQuery.matches
-  dock.sheet = false
+  setSheet(false)
 }
 // Turning the chat feature off in settings removes the panel too.
 // The chat log page shows the chat itself: the panel steps aside there and comes back after, with its saved
@@ -148,7 +148,7 @@ const router = useRouter()
 const shown = computed(
   () => !hidden.value.has('/chat') && route.path !== '/chat-log' && (wide.value ? dock.open : dock.sheet),
 )
-watchEffect(() => (dock.docked = wide.value && shown.value))
+watchEffect(() => setDocked(wide.value && shown.value))
 
 const filter = ref<(typeof FILTERS)[number]>('all')
 const query = ref('')
@@ -167,7 +167,7 @@ function togglePause() {
   else log.value = resume(log.value)
 }
 function openFullPage() {
-  if (!wide.value) dock.sheet = false
+  if (!wide.value) setSheet(false)
   void router.push('/chat-log')
 }
 const { log, accept, historyFailed, pinned } = useChatHistory()
@@ -213,9 +213,9 @@ async function save() {
 
 function close() {
   if (wide.value) {
-    dock.open = false
+    setOpen(false)
     void save()
-  } else dock.sheet = false
+  } else setSheet(false)
   document.querySelector<HTMLElement>('[aria-controls="chat-dock"]')?.focus()
 }
 
@@ -224,7 +224,7 @@ function close() {
 function startResize(e: PointerEvent) {
   followDrag(
     e,
-    (ev) => (dock.width = clampWidth(dock.side === 'left' ? ev.clientX : window.innerWidth - ev.clientX)),
+    (ev) => setWidth(clampWidth(dock.side === 'left' ? ev.clientX : window.innerWidth - ev.clientX)),
     () => void save(),
   )
 }
@@ -233,7 +233,7 @@ function resizeByKey(e: KeyboardEvent) {
   const delta = (dock.side === 'left' ? { ArrowLeft: -step, ArrowRight: step } : { ArrowLeft: step, ArrowRight: -step })[e.key]
   if (!delta) return
   e.preventDefault()
-  dock.width = clampWidth(shownPx.value + delta)
+  setWidth(clampWidth(shownPx.value + delta))
   void save()
 }
 

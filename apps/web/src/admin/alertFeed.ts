@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { alertTitle } from '../overlay/alerts/alerts'
 import type { Incoming } from '../overlay/chat/chat'
 import { type Schemas, api, client } from './api'
@@ -20,9 +20,11 @@ const HOUR_MS = 3_600_000
  * stream's stored ones from before (a restart or reload). The app bar feeds it (it stays mounted), so the chat panel
  * keeps the list while it is closed or reopened.
  */
-export const alertFeed = shallowRef<FeedAlert[]>([])
+const feed = shallowRef<FeedAlert[]>([])
+export const alertFeed = computed(() => feed.value)
 /** The stored alerts could not be read; the next live-state update (`stream.status`, or a reconnect's snapshot) tries again. */
-export const alertHistoryFailed = ref(false)
+const historyFailed = ref(false)
+export const alertHistoryFailed = computed(() => historyFailed.value)
 let seeded = false
 let seeding = false
 
@@ -30,9 +32,9 @@ const byTime = (a: FeedAlert, b: FeedAlert) => Date.parse(a.occurredAt) - Date.p
 
 /** Adds `alerts` to the list, in time order, each ID once, keeping the latest `LIMIT`. */
 function add(alerts: FeedAlert[]) {
-  const known = new Set(alertFeed.value.map((a) => a.id))
+  const known = new Set(feed.value.map((a) => a.id))
   const fresh = alerts.filter((a) => !known.has(a.id))
-  if (fresh.length) alertFeed.value = [...alertFeed.value, ...fresh].sort(byTime).slice(-LIMIT)
+  if (fresh.length) feed.value = [...feed.value, ...fresh].sort(byTime).slice(-LIMIT)
 }
 
 /** Reads the stored alerts since `from` into the list, once. */
@@ -47,9 +49,9 @@ async function seed(from: string) {
       ),
     )
     seeded = true
-    alertHistoryFailed.value = false
+    historyFailed.value = false
   } catch {
-    alertHistoryFailed.value = true
+    historyFailed.value = true
   } finally {
     seeding = false
   }

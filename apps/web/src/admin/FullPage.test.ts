@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { i18n } from '../i18n'
 import FullPage from './FullPage.vue'
 import { client } from './api'
-import { servicesDown, twitchOverview } from './home'
+import { setServicesDown, setTwitchOverview } from './home'
 import { picking } from './scopes'
 import { navOpened } from './page'
 import { testRouter } from './testRouter'
@@ -152,7 +152,7 @@ describe('FullPage page tabs', () => {
 })
 
 describe('FullPage service notice', () => {
-  afterEach(() => Object.assign(servicesDown, { twitch: false, obs: false }))
+  afterEach(() => setServicesDown({ twitch: false, obs: false }))
   const at = async (path: string) => {
     const router = testRouter()
     await router.push(path)
@@ -162,20 +162,20 @@ describe('FullPage service notice', () => {
   }
 
   it("warns on a page whose feature needs a service that is down, linking to that service's settings", async () => {
-    servicesDown.obs = true
+    setServicesDown({ twitch: false, obs: true })
     const wrapper = await at('/scenes')
     const notice = wrapper.get('.service-warn')
     expect(notice.text()).toContain(t('services.banner', { service: 'OBS' }))
     expect(notice.get('a').attributes('href')).toBe('/settings/connections#obs')
     // Twitch down does not concern the scene page; one notice per service, never repeated.
-    servicesDown.twitch = true
+    setServicesDown({ twitch: true, obs: true })
     await flushPromises()
     expect(wrapper.findAll('.service-warn')).toHaveLength(1)
   })
 
   it('stays quiet while the service is up, and on pages that do not need it', async () => {
     expect((await at('/scenes')).find('.service-warn').exists()).toBe(false)
-    servicesDown.obs = true
+    setServicesDown({ twitch: false, obs: true })
     expect((await at('/counters')).find('.service-warn').exists()).toBe(false)
   })
 })
@@ -189,7 +189,7 @@ describe('Twitch scopes a page needs', () => {
     status: { state: 'signed_in' as const, user_id: '1', login: 'me' },
   })
   afterEach(() => {
-    twitchOverview.value = undefined
+    setTwitchOverview(undefined)
     vi.restoreAllMocks()
   })
   const at = async (path: string) => {
@@ -199,7 +199,7 @@ describe('Twitch scopes a page needs', () => {
   }
 
   it('says which scopes are missing while signed in, and signs in again for them', async () => {
-    twitchOverview.value = signedIn(['user:read:chat'])
+    setTwitchOverview(signedIn(['user:read:chat']))
     const post = vi.spyOn(client, 'POST').mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) } as never)
     const { wrapper, router } = await at('/stream-info')
     const banner = wrapper.get('.service-warn')
@@ -214,9 +214,9 @@ describe('Twitch scopes a page needs', () => {
   })
 
   it('says nothing once granted, or while signed out', async () => {
-    twitchOverview.value = signedIn(['channel:manage:broadcast'])
+    setTwitchOverview(signedIn(['channel:manage:broadcast']))
     expect((await at('/stream-info')).wrapper.find('.service-warn').exists()).toBe(false)
-    twitchOverview.value = { ...signedIn([]), status: { state: 'signed_out' } as never }
+    setTwitchOverview({ ...signedIn([]), status: { state: 'signed_out' } as never })
     expect((await at('/stream-info')).wrapper.find('.service-warn').exists()).toBe(false)
   })
 })
