@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: deda666b1f970f31d924a10f76e539e9c9b11e1b7a616cc37f88c4ed3c402162 -->
+<!-- source: docs/decisions.md source-sha256: 941d90ff5b99f76d2d6c2aea38e48822693a3e03b30cc8189e391645bb151859 -->
 [繁體中文](decisions.md) | **English**
 
 # Technical decisions
@@ -23,7 +23,7 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Host lifecycle | Same process as Tauri; closing the window hides it to the system tray; single instance |
 | Architecture enforcement | Crate dependencies + architecture tests (run in CI) |
 | Testing | First version: Unit + Integration (real SQLite) + Contract (generated files up to date) + UI E2E (Playwright + Chromium) |
-| CI | GitHub Actions, built with the skeleton, Windows only, runs on PRs only; also runs `cargo clippy --features tauri/custom-protocol` to check code compiled only in release; UI E2E is a separate workflow, run by hand and before a release |
+| CI | GitHub Actions, built with the skeleton, Windows only, runs on PRs only; also runs `cargo clippy --features tauri/custom-protocol` to check code compiled only in release; UI E2E is a separate workflow, run by hand and before a release; Rust tests run with `cargo-nextest` (one process per test), while the local pre-push hook still uses `cargo test`; nextest skips doc-tests, and there are none yet, so add `cargo test --doc` once there are |
 | Releases | Always built with `tauri build`; never distribute builds without `tauri/custom-protocol` |
 | Overlay customization | First version allows HTML/CSS templates only; the chat and alert templates are picked from built-in styles in the admin UI (alerts have no folder template), with no in-app editing, uploads or font and color adjustments; the admin UI has no entry for the chat's custom template in the data folder (`custom`); it is set by hand in `settings.json` and takes effect after a restart |
 | Platforms | Windows first; macOS to be evaluated later; Linux not supported |
@@ -150,3 +150,4 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | 2026-11-29 | Twitch scopes are ticked in one list before signing in, so one sign-in grants them all | Each page lacking a scope used to need its own sign-in, so nothing could be granted at once; Twitch's consent page cannot untick a scope, so the list lives in the toolkit |
 | 2026-11-30 | Add `user:read:follows` to the feature scopes | The raids page lists the followed channels that are live (Helix Get Followed Streams); it is ticked with raids in the permission list |
 | 2026-12-02 | Add `tauri-plugin-global-shortcut` | With click-through on, the always-on-top chat window cannot be clicked, so a key combination unlocks it for a moment from inside a game; unlocking from the tray or the admin page would mean leaving the game first |
+| 2026-12-03 | CI runs the Rust tests with `cargo-nextest` | One process per test, so tests cannot disturb each other; about twice as fast as `cargo test` locally (about 25 s vs 52 s) |
