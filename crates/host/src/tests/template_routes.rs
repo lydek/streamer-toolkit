@@ -1,25 +1,29 @@
 use super::*;
 
 /// A Host with its own data folder, so template tests can change files without racing each other.
-fn template_app(name: &str) -> (Router, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("st-tpl-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    (template_router(&dir), dir)
+fn template_app() -> (Router, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    (template_router(&dir, Some(tmp)), dir)
 }
 
-fn template_router(dir: &std::path::Path) -> Router {
+/// `tmp` is the folder's owner: it is deleted with the Host built here. `None` for a restart on the same folder.
+fn template_router(dir: &std::path::Path, tmp: Option<tempfile::TempDir>) -> Router {
     let mut config = test_config();
     config.data_dir = dir.to_path_buf();
-    router(config).unwrap()
+    if let Some(tmp) = tmp {
+        keep_alive(&mut config, tmp);
+    }
+    host_app(config)
 }
 
 /// `custom` selected, with a copy of the default template in the data folder.
-fn custom_template_app(name: &str) -> (Router, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("st-tpl-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn custom_template_app() -> (Router, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.chat_template = "custom".into()).unwrap();
     templates::tests::write_default(&dir.join("templates/chat"));
-    (template_router(&dir), dir)
+    (template_router(&dir, Some(tmp)), dir)
 }
 
 #[tokio::test]
@@ -105,7 +109,7 @@ async fn wait_for_error(app: &Router, code: &str) {
 
 #[tokio::test]
 async fn first_run_serves_the_built_in_default_with_overlay_headers() {
-    let (app, dir) = template_app("default");
+    let (app, dir) = template_app();
     assert!(
         !dir.join("templates/chat").exists(),
         "the user folder is not created"
@@ -161,12 +165,11 @@ async fn first_run_serves_the_built_in_default_with_overlay_headers() {
         foreign_host.headers()[header::CONTENT_SECURITY_POLICY],
         OVERLAY_CSP
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn switching_templates_applies_and_survives_a_restart() {
-    let (app, dir) = template_app("switch");
+    let (app, dir) = template_app();
     let mut no_token = put_template("bubble");
     no_token.headers_mut().remove(header::AUTHORIZATION);
     assert_eq!(
@@ -196,20 +199,19 @@ async fn switching_templates_applies_and_survives_a_restart() {
         );
     }
     assert_eq!(settings::load(&dir).chat_template, "bubble");
-    let restarted = template_router(&dir);
+    let restarted = template_router(&dir, None);
     assert_eq!(template_status(&restarted).await["selected"], "bubble");
     // A hand-edited unknown value means the default.
     settings::update(&dir, |s| s.chat_template = "gone".into()).unwrap();
     assert_eq!(
-        template_status(&template_router(&dir)).await["selected"],
+        template_status(&template_router(&dir, None)).await["selected"],
         "default"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn every_built_in_template_is_served_for_previews() {
-    let (app, dir) = template_app("built-in");
+    let (app, _) = template_app();
     for id in ["default", "compact", "bubble"] {
         let (status, headers, body) = get_body(
             &app,
@@ -233,12 +235,11 @@ async fn every_built_in_template_is_served_for_previews() {
         let (status, _, _) = get_body(&app, uri).await;
         assert!(!status.is_success(), "{uri} -> {status}");
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn custom_template_serves_assets_in_subfolders() {
-    let (app, dir) = custom_template_app("assets");
+    let (app, dir) = custom_template_app();
     assert_eq!(
         template_status(&app).await,
         serde_json::json!({ "selected": "custom", "error": null })
@@ -253,12 +254,11 @@ async fn custom_template_serves_assets_in_subfolders() {
     app.clone().oneshot(put_template("compact")).await.unwrap();
     let (status, _, _) = get_body(&app, "/templates/chat/img/logo.svg").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn template_route_never_serves_scripts() {
-    let (app, dir) = custom_template_app("scripts");
+    let (app, dir) = custom_template_app();
     let chat = dir.join("templates/chat");
     for name in ["evil.js", "evil.mjs", "evil.JS", "data.json"] {
         std::fs::write(chat.join(name), "alert(1)").unwrap();
@@ -266,12 +266,11 @@ async fn template_route_never_serves_scripts() {
         assert_eq!(status, StatusCode::NOT_FOUND, "{name}");
         assert!(!body.contains("alert"), "{name}");
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn template_route_rejects_path_escapes() {
-    let (app, dir) = custom_template_app("escape");
+    let (app, dir) = custom_template_app();
     std::fs::write(dir.join("secret.css"), "secret").unwrap();
     std::fs::write(dir.join("templates/secret.css"), "secret").unwrap();
     for uri in [
@@ -288,12 +287,11 @@ async fn template_route_rejects_path_escapes() {
         assert!(!status.is_success(), "{uri} -> {status}");
         assert!(!body.contains("secret"), "{uri}");
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn missing_or_broken_template_falls_back_to_the_default() {
-    let (app, dir) = custom_template_app("fallback");
+    let (app, dir) = custom_template_app();
     let chat = dir.join("templates/chat");
     std::fs::write(chat.join("template.html"), "<p>broken</p>").unwrap();
     std::fs::write(chat.join("style.css"), "user-css").unwrap();
@@ -309,13 +307,12 @@ async fn missing_or_broken_template_falls_back_to_the_default() {
     let (status, _, body) = get_body(&app, "/templates/chat/template.html").await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("data-chat-list"));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn custom_template_change_is_pushed_to_overlays() {
-    let dir = std::env::temp_dir().join(format!("st-tpl-watch-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| s.chat_template = "custom".into()).unwrap();
     templates::tests::write_default(&dir.join("templates/chat"));
     let bus = Arc::new(toolkit_core::bus::EventBus::default());
@@ -330,13 +327,12 @@ async fn custom_template_change_is_pushed_to_overlays() {
     assert_eq!(event["type"], "template.changed");
     assert_eq!(event["source"], "system");
     assert_eq!(event["payload"]["overlay"], "chat");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn user_folder_changes_are_ignored_while_a_built_in_template_is_selected() {
-    let dir = std::env::temp_dir().join(format!("st-tpl-quiet-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     templates::tests::write_default(&dir.join("templates/chat"));
     let bus = Arc::new(toolkit_core::bus::EventBus::default());
     let _templates = templates::Templates::start(&dir, bus.clone());
@@ -345,19 +341,18 @@ async fn user_folder_changes_are_ignored_while_a_built_in_template_is_selected()
     // Two and a half polls.
     let event = tokio::time::timeout(std::time::Duration::from_millis(2500), events.recv()).await;
     assert!(event.is_err(), "no reload for an unused folder: {event:?}");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn an_old_chat_text_size_carries_over_into_the_overlay_text_size_once() {
-    let dir = std::env::temp_dir().join(format!("st-tpl-carry-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     // 36px with the default template (24px) is 150%.
     settings::update(&dir, |s| s.chat_text_size = Some(36)).unwrap();
     let mut config = test_config();
     config.data_dir = dir.clone();
     config.db = db::memory_migrated().await;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     for _ in 0..200 {
         if settings::load(&dir).chat_text_size.is_none() {
             break;
@@ -384,5 +379,4 @@ async fn an_old_chat_text_size_carries_over_into_the_overlay_text_size_once() {
         .unwrap();
     let appearance: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(appearance["textSize"], 150);
-    let _ = std::fs::remove_dir_all(dir);
 }

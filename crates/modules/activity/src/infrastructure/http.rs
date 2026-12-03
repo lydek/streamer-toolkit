@@ -158,12 +158,6 @@ mod tests {
     use toolkit_core::time::{self, Timestamp};
     use tower::ServiceExt;
 
-    fn data_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("st-activity-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
-
     fn follow(id: &str, occurred_at: &str) -> Alert {
         Alert {
             id: id.into(),
@@ -197,7 +191,8 @@ mod tests {
     #[tokio::test]
     async fn twitch_activity_is_stored_once_with_its_session_and_simulations_never() {
         let pool = db::tests::pool().await;
-        let dir = data_dir("store");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let service = start(
             pool.clone(),
             dir.clone(),
@@ -219,13 +214,13 @@ mod tests {
             ],
             "a redelivered notification stores once; a simulated one never"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn shortening_the_retention_deletes_older_records_and_forever_keeps_them() {
         let pool = db::tests::pool().await;
-        let dir = data_dir("retention");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         // Forever first, so the start-up purge keeps the old records this test stores.
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Forever)
@@ -304,12 +299,12 @@ mod tests {
         for bad in [r#"{"days": 0}"#, r#"{"days": 3651}"#, r#""never""#] {
             assert_eq!(send(put(bad)).await.0, StatusCode::BAD_REQUEST, "{bad}");
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn never_changed_means_30_days_and_an_unreadable_file_means_nothing() {
-        let dir = data_dir("default");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         assert_eq!(
             application::retention(&dir),
             Some(RecordRetention::Days(30))
@@ -317,13 +312,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("settings.json"), "{ not json").unwrap();
         assert_eq!(application::retention(&dir), None);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn an_unreadable_settings_file_deletes_nothing_at_start() {
         let pool = db::tests::pool().await;
-        let dir = data_dir("unreadable");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Forever)
         })
@@ -346,13 +341,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_failed_save_deletes_nothing() {
         let pool = db::tests::pool().await;
-        let dir = data_dir("save-fails");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Forever)
         })
@@ -375,12 +370,12 @@ mod tests {
             .unwrap();
         assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(rows(&pool).await.len(), 1, "a failed save deletes nothing");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_delete_that_fails_after_the_save_is_finished_by_the_next_clean_up() {
-        let dir = data_dir("readonly");
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(RecordRetention::Forever)
         })
@@ -423,6 +418,5 @@ mod tests {
         let _restarted = start(writable.clone(), dir.clone(), || async { None }, Vec::new());
         until(&writable, 0).await;
         writable.close().await;
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

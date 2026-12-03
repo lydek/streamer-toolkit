@@ -457,11 +457,9 @@ pub(crate) mod tests {
 
     /// A registry where every module is enabled.
     fn modules() -> Arc<Modules> {
-        Arc::new(Modules::load(std::env::temp_dir().join(format!(
-            "st-outbox-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ))))
+        // Only read at load; the folder goes when `tmp` drops.
+        let tmp = tempfile::tempdir().unwrap();
+        Arc::new(Modules::load(tmp.path().to_path_buf()))
     }
 
     pub(crate) async fn pool() -> SqlitePool {

@@ -17,13 +17,14 @@ struct Rig {
     overlays: watch::Sender<()>,
     playlist: String,
     tracks: Vec<String>,
+    _tmp: tempfile::TempDir,
 }
 
 impl Rig {
     /// A playlist with one track per length; `None` leaves that track unmeasured.
-    fn new(name: &str, lengths: &[Option<u32>], on_air: bool) -> Self {
-        let dir = std::env::temp_dir().join(format!("st-bgm-player-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn new(lengths: &[Option<u32>], on_air: bool) -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let service = Arc::new(BgmService::new(dir.clone()));
         let modules = Arc::new(Modules::load(dir.clone()));
         let playlist = service.create_playlist("Chat").unwrap().id;
@@ -62,6 +63,7 @@ impl Rig {
             overlays,
             playlist,
             tracks,
+            _tmp: tmp,
         }
     }
 
@@ -88,19 +90,13 @@ impl Rig {
     }
 }
 
-impl Drop for Rig {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
 #[tokio::test(start_paused = true)]
 async fn moves_to_the_next_track_at_its_end_and_starts_the_playlist_over() {
-    let rig = Rig::new("order", &[Some(1000), Some(2000), Some(500)], true);
+    let rig = Rig::new(&[Some(1000), Some(2000), Some(500)], true);
     assert_eq!(rig.last().state, PlayState::Stopped, "published at start");
     rig.play().unwrap();
     let t = &rig.tracks;
@@ -121,7 +117,7 @@ async fn moves_to_the_next_track_at_its_end_and_starts_the_playlist_over() {
 
 #[tokio::test(start_paused = true)]
 async fn shuffled_plays_every_track_once_per_round() {
-    let rig = Rig::new("shuffle", &[Some(100); 6], true);
+    let rig = Rig::new(&[Some(100); 6], true);
     rig.player.set_options(50, true).unwrap();
     rig.play().unwrap();
     // Sampled mid-track, never on a track end.
@@ -141,7 +137,7 @@ async fn shuffled_plays_every_track_once_per_round() {
 
 #[tokio::test(start_paused = true)]
 async fn skips_missing_files_and_unmeasured_tracks() {
-    let rig = Rig::new("skip", &[Some(1000), None, Some(1000)], true);
+    let rig = Rig::new(&[Some(1000), None, Some(1000)], true);
     let gone = rig.tracks[0].clone();
     let entry = rig
         .service
@@ -170,7 +166,7 @@ async fn skips_missing_files_and_unmeasured_tracks() {
 
 #[tokio::test(start_paused = true)]
 async fn without_an_overlay_it_reports_off_air_and_holds_the_clock() {
-    let rig = Rig::new("off-air", &[Some(1000), Some(1000)], false);
+    let rig = Rig::new(&[Some(1000), Some(1000)], false);
     rig.play().unwrap();
     let status = rig.last();
     assert_eq!((status.state, status.on_air), (PlayState::Playing, false));
@@ -193,7 +189,7 @@ async fn without_an_overlay_it_reports_off_air_and_holds_the_clock() {
 
 #[tokio::test(start_paused = true)]
 async fn pause_seek_previous_next_and_stop() {
-    let rig = Rig::new("controls", &[Some(10_000), Some(10_000)], true);
+    let rig = Rig::new(&[Some(10_000), Some(10_000)], true);
     let t = &rig.tracks;
     rig.play().unwrap();
     sleep(ms(4000)).await;
@@ -249,7 +245,7 @@ async fn pause_seek_previous_next_and_stop() {
 
 #[tokio::test(start_paused = true)]
 async fn play_needs_a_known_playlist_and_the_feature_on() {
-    let rig = Rig::new("refuse", &[Some(1000)], true);
+    let rig = Rig::new(&[Some(1000)], true);
     assert!(matches!(
         rig.player.command(Command::Play { playlist: None }),
         Err(BgmError::Invalid)
@@ -308,7 +304,7 @@ fn scene(rig: &Rig, name: Option<&str>) {
 
 #[tokio::test(start_paused = true)]
 async fn obs_connecting_applies_the_scene_on_air_and_the_same_scene_does_nothing() {
-    let rig = Rig::new("scene-start", &[Some(10_000), Some(10_000)], true);
+    let rig = Rig::new(&[Some(10_000), Some(10_000)], true);
     let chat = rig.playlist.clone();
     set_rules(&rig, &[("Chat", &["Chat"], &chat, true, true)]);
     scene(&rig, Some("Chat"));
@@ -333,7 +329,7 @@ async fn obs_connecting_applies_the_scene_on_air_and_the_same_scene_does_nothing
 
 #[tokio::test(start_paused = true)]
 async fn scene_rule_options_are_saved_only_when_they_change() {
-    let rig = Rig::new("scene-save", &[Some(10_000)], true);
+    let rig = Rig::new(&[Some(10_000)], true);
     let chat = rig.playlist.clone();
     set_rules(
         &rig,
@@ -361,11 +357,7 @@ async fn scene_rule_options_are_saved_only_when_they_change() {
 
 #[tokio::test(start_paused = true)]
 async fn a_track_in_both_playlists_plays_on_uninterrupted() {
-    let rig = Rig::new(
-        "scene-keep",
-        &[Some(10_000), Some(10_000), Some(10_000)],
-        true,
-    );
+    let rig = Rig::new(&[Some(10_000), Some(10_000), Some(10_000)], true);
     let (chat, t) = (rig.playlist.clone(), rig.tracks.clone());
     let game = rig.service.create_playlist("Game").unwrap().id;
     rig.service
@@ -410,7 +402,7 @@ async fn a_track_in_both_playlists_plays_on_uninterrupted() {
 
 #[tokio::test(start_paused = true)]
 async fn unmapped_scenes_stop_and_autoplay_off_follows_the_scene_left() {
-    let rig = Rig::new("scene-rules", &[Some(60_000)], true);
+    let rig = Rig::new(&[Some(60_000)], true);
     let chat = rig.playlist.clone();
     set_rules(
         &rig,
@@ -444,7 +436,7 @@ async fn unmapped_scenes_stop_and_autoplay_off_follows_the_scene_left() {
 
 #[tokio::test(start_paused = true)]
 async fn without_rules_or_with_the_feature_off_scenes_leave_the_player_alone() {
-    let rig = Rig::new("scene-none", &[Some(60_000)], true);
+    let rig = Rig::new(&[Some(60_000)], true);
     rig.play().unwrap();
     scene(&rig, Some("Chat"));
     scene(&rig, None);
@@ -466,7 +458,7 @@ async fn without_rules_or_with_the_feature_off_scenes_leave_the_player_alone() {
 
 #[tokio::test(start_paused = true)]
 async fn a_test_picks_the_first_playable_track_of_the_last_playlist_and_changes_nothing() {
-    let rig = Rig::new("test", &[None, Some(1000), Some(2000)], true);
+    let rig = Rig::new(&[None, Some(1000), Some(2000)], true);
     let test = || {
         let mut sent = None;
         rig.player.test(|t| sent = Some(t)).map(|()| sent.unwrap())
@@ -502,7 +494,7 @@ async fn a_test_picks_the_first_playable_track_of_the_last_playlist_and_changes_
 
 #[tokio::test(start_paused = true)]
 async fn a_play_command_waits_until_the_test_is_sent() {
-    let rig = Rig::new("test-lock", &[Some(1000)], true);
+    let rig = Rig::new(&[Some(1000)], true);
     rig.play().unwrap();
     rig.player.command(Command::Stop).unwrap();
     let played = Arc::new(AtomicBool::new(false));

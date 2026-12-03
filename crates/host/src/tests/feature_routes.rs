@@ -3,13 +3,13 @@ use toolkit_core::time::{self, SignedDuration, Timestamp};
 
 #[tokio::test]
 async fn checkin_can_be_closed_and_its_dead_letters_handled() {
-    let dir = std::env::temp_dir().join(format!("st-host-close-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
     let mut config = test_config();
     config.data_dir = dir.clone();
     config.db = db::open(&dir).await.unwrap();
-    let app = router(config).unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
     let call = |method: Method, uri: &str, body: Option<serde_json::Value>| {
         let mut b = get_req(uri, "127.0.0.1:47810")
             .method(method)
@@ -70,17 +70,15 @@ async fn checkin_can_be_closed_and_its_dead_letters_handled() {
             (StatusCode::NOT_FOUND, &"outbox.not_found".into())
         );
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn redemption_records_need_the_token() {
-    let dir = std::env::temp_dir().join(format!("st-host-redemption-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = db_tempdir();
     let mut config = test_config();
-    config.db = db::open(&dir).await.unwrap();
-    let app = router(config).unwrap();
+    config.db = db::open(tmp.path()).await.unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
     let req = |token: Option<&str>| {
         let b = get_req("/api/admin/redemptions", "127.0.0.1:47810");
         match token {
@@ -103,17 +101,15 @@ async fn redemption_records_need_the_token() {
         serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
         serde_json::json!({ "items": [], "total": 0, "failed_writes": 0 })
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn the_event_feed_needs_the_token_and_starts_empty() {
-    let dir = std::env::temp_dir().join(format!("st-host-feed-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = db_tempdir();
     let mut config = test_config();
-    config.db = db::open(&dir).await.unwrap();
-    let app = router(config).unwrap();
+    config.db = db::open(tmp.path()).await.unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
     let req = |token: Option<&str>| {
         let b = get_req("/api/admin/feed", "127.0.0.1:47810");
         match token {
@@ -134,7 +130,6 @@ async fn the_event_feed_needs_the_token_and_starts_empty() {
         serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
         serde_json::json!([])
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
@@ -170,7 +165,7 @@ async fn sound_library_needs_the_token_but_sound_files_do_not() {
 async fn media_library_needs_the_token_but_media_files_do_not() {
     let mut config = test_config();
     config.db = db::memory_migrated().await;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     for (token, expected) in [
         (None, StatusCode::UNAUTHORIZED),
         (Some(TOKEN), StatusCode::OK),
@@ -313,7 +308,7 @@ async fn adding_a_clip_needs_a_sign_in() {
 
 #[tokio::test]
 async fn recent_alerts_list_a_simulated_one_and_replay_it_with_the_token() {
-    let app = router(test_config()).unwrap();
+    let app = host_app(test_config());
     let req = |method: Method, path: &str, body: Option<&'static str>, token: bool| {
         let mut b = get_req(path, "127.0.0.1:47810")
             .method(method)
@@ -518,7 +513,7 @@ async fn the_stream_summary_adds_up_the_latest_session_and_needs_the_token() {
     let mut config = test_config();
     config.db = db::memory_migrated().await;
     let pool = config.db.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let req = |token: bool| {
         let mut b = get_req("/api/admin/stream/summary", "127.0.0.1:47810");
         if token {
@@ -577,7 +572,7 @@ async fn a_rehearsal_script_records_nothing_whatever_its_source_says() {
     let mut config = test_config();
     let pool = db::memory_migrated().await;
     config.db = pool.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let post = |uri: &str, body: serde_json::Value| {
         Request::post(uri)
             .header(header::HOST, "127.0.0.1:47810")
@@ -722,7 +717,7 @@ async fn the_leaderboard_ranks_each_module_s_records_without_bots() {
             .await
             .unwrap();
     }
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let fetch = || async {
         let res = app
             .clone()
@@ -792,7 +787,7 @@ async fn the_leaderboard_ranks_each_module_s_records_without_bots() {
 async fn credits_need_the_token() {
     let mut config = test_config();
     config.db = db::memory_migrated().await;
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let req = |token: bool| {
         let mut b = get_req("/api/admin/credits", "127.0.0.1:47810");
         if token {
@@ -843,7 +838,7 @@ async fn shoutout_suggestions_list_up_to_50_past_channels_after_leaving_out_the_
         .await
         .unwrap();
     }
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let req = get_req("/api/admin/shoutouts/suggestions", "127.0.0.1:47810")
         .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
         .body(Body::empty())
@@ -882,7 +877,7 @@ async fn shoutout_suggestions_put_this_streams_raiders_not_shouted_out_first() {
     ] {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let req = |token: bool| {
         let mut b = get_req("/api/admin/shoutouts/suggestions", "127.0.0.1:47810");
         if token {

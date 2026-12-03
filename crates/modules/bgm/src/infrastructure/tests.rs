@@ -7,19 +7,12 @@ use axum::{
     response::Response,
 };
 use serde_json::{Value, json};
-use std::path::PathBuf;
 use toolkit_core::modules::Modules;
 use tower::ServiceExt;
 
 const WAV: &[u8] = b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0";
 const MP3: &[u8] = b"ID3\x04\0\0\0\0\0\0";
 const OGG: &[u8] = b"OggS\0\x02\0\0";
-
-fn data_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("st-bgm-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
-}
 
 fn app(dir: &std::path::Path) -> Router {
     app_on(dir, Arc::new(EventBus::default()))
@@ -76,7 +69,8 @@ async fn library(app: &Router) -> Value {
 
 #[tokio::test]
 async fn imports_mp3_wav_and_ogg_under_new_names() {
-    let dir = data_dir("import");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     for (name, bytes, content_type) in [
         ("..%2F..%2FOpening.MP3", MP3, "audio/mpeg"),
@@ -120,12 +114,12 @@ async fn imports_mp3_wav_and_ogg_under_new_names() {
     );
     // Not the sound library.
     assert!(!dir.join("sounds").exists());
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn refuses_files_whose_content_does_not_match_or_that_are_too_large() {
-    let dir = data_dir("refuse");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     for (name, body) in [
         ("x.mp3", WAV.to_vec()),
@@ -143,12 +137,12 @@ async fn refuses_files_whose_content_does_not_match_or_that_are_too_large() {
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(json(res).await["code"], "music.too_large");
     assert_eq!(library(&app).await["tracks"], json!([]));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_track_whose_file_is_gone_says_so() {
-    let dir = data_dir("missing");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("a.ogg", OGG)).await.1).await["id"]
         .as_str()
@@ -160,12 +154,12 @@ async fn a_track_whose_file_is_gone_says_so() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _) = send(&app, get("/music/0190a5b0-0000-7000-8000-000000000000")).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn titles_and_lengths() {
-    let dir = data_dir("edit");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("a.mp3", MP3)).await.1).await["id"]
         .as_str()
@@ -211,12 +205,12 @@ async fn titles_and_lengths() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(library(&app).await["tracks"][0]["duration_ms"], 188_000);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn tracks_go_into_playlists_and_leave_them_when_deleted() {
-    let dir = data_dir("playlists");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let mut ids = Vec::new();
     for name in ["a.mp3", "b.mp3"] {
@@ -319,12 +313,12 @@ async fn tracks_go_into_playlists_and_leave_them_when_deleted() {
             .0,
         StatusCode::NOT_FOUND
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn music_files_answer_byte_ranges() {
-    let dir = data_dir("range");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("a.wav", WAV)).await.1).await["id"]
         .as_str()
@@ -369,12 +363,12 @@ async fn music_files_answer_byte_ranges() {
     let (status, res) = send(&app, get(&format!("/music/{id}"))).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(res.headers()[header::ACCEPT_RANGES], "bytes");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn the_player_is_controlled_over_the_api_and_reports_on_the_bus() {
-    let dir = data_dir("player");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let app = app_on(&dir, bus.clone());
     let player = |body: Value| with_json("POST", "/api/admin/music/player", body);
@@ -492,12 +486,12 @@ async fn the_player_is_controlled_over_the_api_and_reports_on_the_bus() {
         (p["volume"].clone(), p["shuffle"].clone()),
         (json!(30), json!(true))
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn scene_rules_are_saved_listed_by_what_they_use_and_lose_a_deleted_playlist() {
-    let dir = data_dir("rules");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("a.wav", WAV)).await.1).await["id"]
         .as_str()
@@ -584,12 +578,12 @@ async fn scene_rules_are_saved_listed_by_what_they_use_and_lose_a_deleted_playli
         (Value::Null, json!(false))
     );
     assert_eq!(lib["tracks"][0]["used_by"], json!([]));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_test_reaches_the_music_overlay_as_simulation_and_leaves_the_player_alone() {
-    let dir = data_dir("test");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let app = app_on(&dir, bus.clone());
     let test = || {
@@ -676,5 +670,4 @@ async fn a_test_reaches_the_music_overlay_as_simulation_and_leaves_the_player_al
         !snapshot.contains("bgm.test"),
         "never replayed to an overlay that connects later"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }

@@ -195,13 +195,14 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
 
+    let tmp = tempfile::tempdir().unwrap();
     let pool = crate::db::memory_migrated().await;
     let bus = Arc::new(EventBus::default());
     let app = routes(CreditsState {
         pool: pool.clone(),
         presenter: Presenter::start(std::time::Duration::ZERO, |_| true),
         bus: bus.clone(),
-        data_dir: std::env::temp_dir().join(format!("st-credits-play-{}", std::process::id())),
+        data_dir: tmp.path().to_path_buf(),
         broadcaster: Arc::new(|| None),
     });
     let play = |body: &str| {
@@ -270,8 +271,8 @@ async fn backgrounds_are_pictures_under_the_limit_and_each_play_picks_one() {
     use axum::{body::Body, http::Request};
     use tower::ServiceExt;
 
-    let dir = std::env::temp_dir().join(format!("st-credits-bg-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let pool = crate::db::memory_migrated().await;
     seed(&pool, false).await;
     let bus = Arc::new(EventBus::default());
@@ -389,5 +390,4 @@ async fn backgrounds_are_pictures_under_the_limit_and_each_play_picks_one() {
     let res = app.clone().oneshot(delete(&name)).await.unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
     assert_eq!(backgrounds::list(&dir), []);
-    let _ = std::fs::remove_dir_all(dir);
 }

@@ -70,15 +70,12 @@ impl ClipLookup for FakeLookup {
     }
 }
 
-pub(crate) fn data_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("st-clips-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
-}
-
-/// A service whose published states are recorded.
-fn service(name: &str, lookup: Arc<FakeLookup>) -> (ClipsService, Arc<Mutex<Vec<Playback>>>) {
-    let dir = data_dir(name);
+/// A service whose published states are recorded, and the data folder it needs for as long as the test holds it.
+fn service(
+    lookup: Arc<FakeLookup>,
+) -> (ClipsService, Arc<Mutex<Vec<Playback>>>, tempfile::TempDir) {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let published = Arc::new(Mutex::new(Vec::new()));
     let record = published.clone();
     let service = ClipsService::with_publisher(
@@ -87,7 +84,7 @@ fn service(name: &str, lookup: Arc<FakeLookup>) -> (ClipsService, Arc<Mutex<Vec<
         dir,
         move |p| record.lock().unwrap().push(p.clone()),
     );
-    (service, published)
+    (service, published, tmp)
 }
 
 /// Lets the player task catch up, `ms` of paused time later.
@@ -101,7 +98,7 @@ fn session(service: &ClipsService) -> String {
 
 #[tokio::test(start_paused = true)]
 async fn adds_look_the_clip_up_and_queue_it_in_order() {
-    let (service, _) = service("order", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.stop(); // a stop while idle changes nothing
     let first = service
         .add(&format!("https://clips.twitch.tv/{KNOWN}"))
@@ -124,7 +121,7 @@ async fn adds_look_the_clip_up_and_queue_it_in_order() {
 #[tokio::test(start_paused = true)]
 async fn refused_adds_leave_the_queue_alone() {
     let lookup = FakeLookup::new(None);
-    let (service, _) = service("refused", lookup.clone());
+    let (service, _, _tmp) = service(lookup.clone());
     assert_eq!(
         service.add("https://example.com/x").await,
         Err(ClipError::InvalidInput)
@@ -140,7 +137,7 @@ async fn refused_adds_leave_the_queue_alone() {
         status: 409,
         code: "twitch.sign_in_required".into(),
     };
-    let (signed_out, _) = self::service("refused-out", FakeLookup::new(Some(twitch)));
+    let (signed_out, _, _tmp) = self::service(FakeLookup::new(Some(twitch)));
     let e = signed_out.add(KNOWN).await.unwrap_err();
     assert_eq!(e.to_string(), "twitch.sign_in_required");
     after(1).await;
@@ -151,7 +148,7 @@ async fn refused_adds_leave_the_queue_alone() {
 #[tokio::test(start_paused = true)]
 async fn the_queue_holds_at_most_50() {
     let lookup = FakeLookup::new(None);
-    let (service, _) = service("cap", lookup.clone());
+    let (service, _, _tmp) = service(lookup.clone());
     service.add(KNOWN).await.unwrap(); // starts playing and leaves the queue
     after(1).await;
     for _ in 0..QUEUE_MAX {
@@ -169,7 +166,7 @@ async fn the_queue_holds_at_most_50() {
 
 #[tokio::test(start_paused = true)]
 async fn concurrent_adds_never_pass_the_cap() {
-    let (service, _) = service("concurrent", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap(); // starts playing and leaves the queue
     after(1).await;
     for _ in 0..QUEUE_MAX - 1 {
@@ -192,7 +189,7 @@ async fn concurrent_adds_never_pass_the_cap() {
 
 #[tokio::test(start_paused = true)]
 async fn remove_and_clear_leave_the_playing_clip_alone() {
-    let (service, _) = service("remove", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap();
     after(1).await;
     let a = service.add(KNOWN).await.unwrap();
@@ -208,7 +205,7 @@ async fn remove_and_clear_leave_the_playing_clip_alone() {
 
 #[tokio::test(start_paused = true)]
 async fn clips_switch_after_load_duration_and_buffer() {
-    let (service, published) = service("timeline", FakeLookup::new(None));
+    let (service, published, _tmp) = service(FakeLookup::new(None));
     assert_eq!(
         published.lock().unwrap()[0].state,
         State::Idle,
@@ -266,7 +263,7 @@ async fn clips_switch_after_load_duration_and_buffer() {
 
 #[tokio::test(start_paused = true)]
 async fn replay_after_idle_plays_the_last_clip_again() {
-    let (service, _) = service("replay-idle", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap();
     after(1).await;
     after(40_000).await;
@@ -283,7 +280,7 @@ async fn replay_after_idle_plays_the_last_clip_again() {
 
 #[tokio::test(start_paused = true)]
 async fn the_buffer_setting_is_checked_and_used() {
-    let (service, _) = service("buffer", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     assert_eq!(service.buffer_secs(), 2);
     assert_eq!(
         service.set_settings(31, true),
@@ -302,7 +299,7 @@ async fn the_buffer_setting_is_checked_and_used() {
 
 #[tokio::test(start_paused = true)]
 async fn labeled_channels_are_refused_unless_allowed() {
-    let (service, _) = service("labels", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.stop(); // keep the queue still: nothing is playing yet
     assert!(service.skip_labeled(), "on by default");
     assert_eq!(service.add(LABELED).await, Err(ClipError::ContentLabels));
@@ -318,7 +315,7 @@ async fn labeled_channels_are_refused_unless_allowed() {
 #[tokio::test(start_paused = true)]
 async fn starting_a_clip_looks_up_the_clip_only() {
     let lookup = FakeLookup::new(None);
-    let (service, _) = service("start-lookup", lookup.clone());
+    let (service, _, _tmp) = service(lookup.clone());
     service.add(KNOWN).await.unwrap();
     after(3_001).await;
     assert_eq!(service.playback().state, State::EstimatedPlaying);
@@ -329,7 +326,7 @@ async fn starting_a_clip_looks_up_the_clip_only() {
 
 #[tokio::test(start_paused = true)]
 async fn a_stale_skip_does_nothing_so_a_double_click_skips_once() {
-    let (service, _) = service("skip", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     for _ in 0..3 {
         service.add(KNOWN).await.unwrap();
     }
@@ -348,7 +345,7 @@ async fn a_stale_skip_does_nothing_so_a_double_click_skips_once() {
 
 #[tokio::test(start_paused = true)]
 async fn an_old_deadline_never_restarts_a_stopped_or_replayed_clip() {
-    let (service, _) = service("stop", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap();
     service.add(KNOWN).await.unwrap();
     after(5_000).await;
@@ -395,7 +392,7 @@ async fn an_old_deadline_never_restarts_a_stopped_or_replayed_clip() {
 #[tokio::test(start_paused = true)]
 async fn a_deleted_clip_errors_and_the_queue_moves_on() {
     let lookup = FakeLookup::new(None);
-    let (service, _) = service("deleted", lookup.clone());
+    let (service, _, _tmp) = service(lookup.clone());
     service.add(KNOWN).await.unwrap();
     service.add(KNOWN).await.unwrap();
     after(1).await;
@@ -414,7 +411,7 @@ async fn a_deleted_clip_errors_and_the_queue_moves_on() {
 #[tokio::test(start_paused = true)]
 async fn a_failed_lookup_plays_the_queued_data() {
     let lookup = FakeLookup::new(None);
-    let (service, _) = service("signed-out", lookup.clone());
+    let (service, _, _tmp) = service(lookup.clone());
     service.add(KNOWN).await.unwrap();
     service.add(KNOWN).await.unwrap();
     after(1).await;
@@ -431,7 +428,7 @@ async fn a_failed_lookup_plays_the_queued_data() {
 
 #[tokio::test(start_paused = true)]
 async fn a_disabled_module_stops_and_starts_nothing() {
-    let (service, _) = service("disabled", FakeLookup::new(None));
+    let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap();
     service.add(KNOWN).await.unwrap();
     after(5_000).await;

@@ -7,11 +7,11 @@ use toolkit_core::{
     modules::{self, Modules},
 };
 
-/// A module registry in its own temporary folder (every module enabled).
-pub(crate) fn modules(name: &str) -> std::sync::Arc<Modules> {
-    let dir = std::env::temp_dir().join(format!("st-redemption-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::sync::Arc::new(Modules::load(dir))
+/// A module registry (every module enabled) loaded from a temporary folder that is removed at once: the switches
+/// live in memory, so this is only for tests that never change them.
+pub(crate) fn modules() -> std::sync::Arc<Modules> {
+    let tmp = tempfile::tempdir().unwrap();
+    std::sync::Arc::new(Modules::load(tmp.path().to_path_buf()))
 }
 
 pub(crate) async fn pool() -> SqlitePool {
@@ -34,7 +34,7 @@ pub(crate) async fn pool() -> SqlitePool {
 pub(crate) fn repo(pool: &SqlitePool) -> SqliteRedemptions {
     SqliteRedemptions::new(
         pool.clone(),
-        Outbox::new(pool.clone(), modules("outbox"), Vec::new()),
+        Outbox::new(pool.clone(), modules(), Vec::new()),
     )
 }
 
@@ -450,7 +450,7 @@ async fn wait_for(repo: &SqliteRedemptions, id: &str) {
 #[tokio::test]
 async fn simulated_redemptions_are_never_stored() {
     let pool = pool().await;
-    let service = RedemptionService::start(repo(&pool), modules("sim"), |_, _| {});
+    let service = RedemptionService::start(repo(&pool), modules(), |_, _| {});
     use RedemptionChange::*;
     use RedemptionStatus::*;
     service.receive(event("sim", Added, Unfulfilled), Source::Simulation);
@@ -465,7 +465,9 @@ async fn simulated_redemptions_are_never_stored() {
 #[tokio::test]
 async fn disabled_module_drops_redemptions_and_keeps_the_records() {
     let pool = pool().await;
-    let switch = modules("disabled");
+    // This one is switched, which saves to its folder.
+    let tmp = tempfile::tempdir().unwrap();
+    let switch = std::sync::Arc::new(Modules::load(tmp.path().to_path_buf()));
     let service = RedemptionService::start(repo(&pool), switch.clone(), |_, _| {});
     let repo = repo(&pool);
     use RedemptionChange::*;

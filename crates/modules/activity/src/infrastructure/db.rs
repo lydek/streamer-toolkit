@@ -668,8 +668,8 @@ pub(crate) mod tests {
         .unwrap();
         let repo = SqliteActivity::new(pool.clone(), vec![Arc::new(Other)]);
         // settings.json cannot be written: a folder in its place.
-        let dir = std::env::temp_dir().join(format!("activity-unsaved-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         std::fs::create_dir_all(dir.join("settings.json")).unwrap();
         let set = crate::application::set_retention(
             &repo,
@@ -683,7 +683,6 @@ pub(crate) mod tests {
         );
         let cutoff = Timestamp::now();
         assert_eq!(repo.count_before(cutoff).await.unwrap(), 2);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Makes every insert into the activity table fail until `DROP TRIGGER failing`.
@@ -704,20 +703,22 @@ pub(crate) mod tests {
             .unwrap()
     }
 
-    fn service(pool: &SqlitePool, name: &str) -> crate::application::ActivityService {
-        let dir =
-            std::env::temp_dir().join(format!("activity-retry-{name}-{}", std::process::id()));
+    /// The service and the folder it keeps its settings in, which lives as long as the test holds it.
+    fn service(pool: &SqlitePool) -> (crate::application::ActivityService, tempfile::TempDir) {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         // Records are kept forever, so the clean-up on start never takes the only connection from the test.
         toolkit_core::settings::update(&dir, |s| {
             s.record_retention = Some(toolkit_core::settings::RecordRetention::Forever)
         })
         .unwrap();
         let ask: crate::application::SessionAsk = Arc::new(|| Box::pin(async { None }));
-        crate::application::ActivityService::start(
+        let service = crate::application::ActivityService::start(
             SqliteActivity::new(pool.clone(), Vec::new()),
             dir,
             ask,
-        )
+        );
+        (service, tmp)
     }
 
     fn follow() -> toolkit_core::events::Alert {
@@ -735,7 +736,7 @@ pub(crate) mod tests {
     async fn a_failed_write_is_retried_and_stored_once() {
         let pool = pool().await;
         fail_writes(&pool).await;
-        let service = service(&pool, "once");
+        let (service, _tmp) = service(&pool);
         service.receive(follow(), toolkit_core::events::Source::Twitch);
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         assert_eq!(stored(&pool).await, 0, "the first try failed");
@@ -761,7 +762,7 @@ pub(crate) mod tests {
         // Paused once the pool is open (opening it would time out): skips the retry delays, while the database still
         // works in real time.
         tokio::time::pause();
-        let service = service(&pool, "gave-up");
+        let (service, _tmp) = service(&pool);
         service.receive(follow(), toolkit_core::events::Source::Twitch);
         service.receive(
             toolkit_core::events::Alert {

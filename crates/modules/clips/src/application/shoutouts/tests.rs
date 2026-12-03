@@ -1,5 +1,5 @@
 use super::*;
-use crate::application::tests::{FakeLookup, KNOWN, data_dir};
+use crate::application::tests::{FakeLookup, KNOWN};
 use std::sync::{
     Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -97,10 +97,12 @@ struct Setup {
     session: Arc<Mutex<Option<String>>>,
     /// How many times the SO page was told the list changed.
     changed: Arc<AtomicUsize>,
+    _tmp: tempfile::TempDir,
 }
 
-fn setup(name: &str) -> Setup {
-    let dir = data_dir(&format!("so-{name}"));
+fn setup() -> Setup {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let clips = Arc::new(ClipsService::with_publisher(
         FakeLookup::new(None),
         Arc::new(Modules::load(dir.clone())),
@@ -136,12 +138,13 @@ fn setup(name: &str) -> Setup {
         clips,
         session,
         changed,
+        _tmp: tmp,
     }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_shoutout_queues_the_most_viewed_clip_and_is_kept_for_the_session() {
-    let s = setup("send");
+    let s = setup();
     let sent = s.service.send("@Twitch").await.unwrap();
     assert_eq!(sent.clip_error, None);
     let shoutout = sent.shoutout;
@@ -177,7 +180,7 @@ async fn a_shoutout_queues_the_most_viewed_clip_and_is_kept_for_the_session() {
 
 #[tokio::test(start_paused = true)]
 async fn a_refused_shoutout_still_plays_the_clip() {
-    let s = setup("refused");
+    let s = setup();
     *s.twitch.refuse.lock().unwrap() = Some("shoutout.cooldown".into());
     let sent = s.service.send("twitch").await.unwrap();
     assert_eq!(
@@ -191,7 +194,7 @@ async fn a_refused_shoutout_still_plays_the_clip() {
 
 #[tokio::test(start_paused = true)]
 async fn no_fitting_clip_sends_the_shoutout_only() {
-    let s = setup("no-clip");
+    let s = setup();
     *s.twitch.clips.lock().unwrap() = vec![(clip(KNOWN, 61), 50)];
     let sent = s.service.send("twitch").await.unwrap();
     assert_eq!((sent.shoutout.clip.clone(), sent.clip_error), (None, None));
@@ -211,7 +214,7 @@ async fn no_fitting_clip_sends_the_shoutout_only() {
 
 #[tokio::test(start_paused = true)]
 async fn bad_or_unknown_channels_send_and_keep_nothing() {
-    let s = setup("unknown");
+    let s = setup();
     let bad = s.service.send("not a login").await.unwrap_err();
     assert_eq!(bad.to_string(), "shoutout.invalid_channel");
     assert_eq!(s.twitch.calls.load(Ordering::SeqCst), 0, "not looked up");
@@ -228,7 +231,7 @@ async fn settle() {
 
 #[tokio::test]
 async fn the_clip_settings_are_checked() {
-    let s = setup("settings");
+    let s = setup();
     assert_eq!(s.service.settings(), (60, 90));
     assert!(!s.service.auto_on_raid(), "off by default");
     for (secs, days) in [(4, 90), (61, 90), (60, 0), (60, 366)] {
@@ -263,7 +266,7 @@ fn chat(text: &str, badges: Vec<toolkit_core::events::ChatBadge>) -> ChatMessage
 #[tokio::test(start_paused = true)]
 async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
     use toolkit_core::events::{ChatBadge, SharedChannel};
-    let s = setup("chat");
+    let s = setup();
     let so = |badges| chat("!so @twitch", badges);
     s.service.receive_chat(
         &so(vec![ChatBadge::Vip, ChatBadge::Subscriber]),
@@ -329,7 +332,7 @@ async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
 
 #[tokio::test(start_paused = true)]
 async fn each_kept_shoutout_tells_the_page_even_without_a_clip() {
-    let s = setup("changed");
+    let s = setup();
     s.twitch.clips.lock().unwrap().clear();
     let sent = s.service.send("twitch").await.unwrap();
     assert_eq!(sent.shoutout.clip, None);
@@ -344,7 +347,7 @@ async fn each_kept_shoutout_tells_the_page_even_without_a_clip() {
 
 #[tokio::test(start_paused = true)]
 async fn a_shoutout_belongs_to_the_session_it_was_asked_in() {
-    let s = setup("session");
+    let s = setup();
     *s.twitch.starts_meanwhile.lock().unwrap() = Some((s.session.clone(), "s2".into()));
     let sent = s.service.send("twitch").await.unwrap();
     assert_eq!(sent.shoutout.session.as_deref(), Some("s1"));
@@ -361,8 +364,9 @@ async fn a_chat_command_whose_name_another_command_had_first_stays_off() {
         commands::{Allowed, CommandEntry, CommandTable},
         events::ChatBadge,
     };
-    let s = setup("clash");
-    let dir = data_dir("so-clash-table");
+    let s = setup();
+    let table_tmp = tempfile::tempdir().unwrap();
+    let dir = table_tmp.path().to_path_buf();
     settings::update(&dir, |st| {
         st.chat_commands.insert(
             "bot.custom.so".into(),
@@ -407,7 +411,7 @@ fn alert(kind: AlertKind) -> Alert {
 
 #[tokio::test(start_paused = true)]
 async fn raids_get_a_shoutout_only_while_switched_on_and_never_simulated() {
-    let s = setup("raid");
+    let s = setup();
     let raid = alert(AlertKind::Raid { viewers: 42 });
     s.service.receive_alert(&raid, Source::Twitch);
     settle().await;

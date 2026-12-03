@@ -6,17 +6,11 @@ use axum::{
     http::{Request, StatusCode, header},
     response::Response,
 };
-use std::{collections::BTreeMap, path::PathBuf};
+use std::collections::BTreeMap;
 use toolkit_core::settings::SoundEntry;
 use tower::ServiceExt;
 
 pub(crate) const WAV: &[u8] = b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0";
-
-fn data_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("st-sound-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
-}
 
 fn app(dir: &std::path::Path) -> Router {
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.to_path_buf()));
@@ -52,7 +46,8 @@ fn upload(name: &str, body: impl Into<Body>) -> Request<Body> {
 
 #[tokio::test]
 async fn import_copies_the_file_under_a_new_name() {
-    let dir = data_dir("import");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let (status, res) = send(&app, upload("..%2F..%2Fbell.WAV", WAV)).await;
     assert_eq!(status, StatusCode::OK);
@@ -96,12 +91,12 @@ async fn import_copies_the_file_under_a_new_name() {
     )
     .await;
     assert_eq!(json(res).await["sounds"][0]["id"], id);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn only_mp3_wav_and_ogg_up_to_10_mb_are_taken() {
-    let dir = data_dir("refuse");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     for (name, body) in [
         ("x.mp3", WAV.to_vec()),
@@ -123,12 +118,12 @@ async fn only_mp3_wav_and_ogg_up_to_10_mb_are_taken() {
         StatusCode::OK,
         "exactly 10 MB"
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn rename_change_volume_and_delete() {
-    let dir = data_dir("edit");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("a.wav", WAV)).await.1).await["id"]
         .as_str()
@@ -173,12 +168,12 @@ async fn rename_change_volume_and_delete() {
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(&app, file).await.0, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn the_file_route_serves_library_sounds_only() {
-    let dir = data_dir("route");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("settings.json"), "{}").unwrap();
@@ -205,7 +200,6 @@ async fn the_file_route_serves_library_sounds_only() {
         .body(Body::empty())
         .unwrap();
     assert_eq!(send(&app, req).await.0, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 fn choose(slot: &str, sound: serde_json::Value) -> Request<Body> {
@@ -219,7 +213,8 @@ fn choose(slot: &str, sound: serde_json::Value) -> Request<Body> {
 
 #[tokio::test]
 async fn the_master_volume_applies_to_reward_alert_and_check_in_sounds() {
-    let dir = data_dir("master");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let service = Arc::new(SoundService::new(
         dir.clone(),
@@ -298,12 +293,12 @@ async fn the_master_volume_applies_to_reward_alert_and_check_in_sounds() {
     service.play_test(&id).unwrap();
     let played: serde_json::Value = serde_json::from_str(&events.recv().await.unwrap()).unwrap();
     assert_eq!(played["payload"]["volume"], 50);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
-    let dir = data_dir("slots");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let service = Arc::new(SoundService::new(
         dir.clone(),
@@ -434,12 +429,12 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
         StatusCode::NO_CONTENT
     );
     assert!(service.slots().is_empty());
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn the_admin_window_records_each_sounds_length() {
-    let dir = data_dir("duration");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = app(&dir);
     let id = json(send(&app, upload("bell.wav", WAV)).await.1).await["id"]
         .as_str()
@@ -476,13 +471,13 @@ async fn the_admin_window_records_each_sounds_length() {
     }
     let missing = set("nope", serde_json::json!({"duration_ms": 1500}));
     assert_eq!(send(&app, missing).await.0, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn a_reward_sound_holds_the_queue_for_its_length() {
     use toolkit_core::events::RedemptionChange::Added;
-    let dir = data_dir("reward-length");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let gap = std::time::Duration::from_millis(10);
@@ -511,14 +506,14 @@ async fn a_reward_sound_holds_the_queue_for_its_length() {
         first.elapsed() >= std::time::Duration::from_millis(300),
         "the second waits until the first has played"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn a_reward_sound_whose_file_is_gone_is_marked_and_plays_nothing() {
     use toolkit_core::events::RedemptionChange::Added;
     use toolkit_core::presentation::{Problem, Subject};
-    let dir = data_dir("reward-missing");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let presenter =
@@ -559,7 +554,6 @@ async fn a_reward_sound_whose_file_is_gone_is_marked_and_plays_nothing() {
         }
     );
     assert!(rx.try_recv().is_err(), "nothing sent to the sound overlay");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 fn redemption(
@@ -584,7 +578,8 @@ fn redemption(
 #[tokio::test]
 async fn new_redemptions_of_a_mapped_reward_play_its_sound_once_and_live_only() {
     use toolkit_core::events::RedemptionChange::{Added, Updated};
-    let dir = data_dir("rewards");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let service = Arc::new(SoundService::new(
@@ -693,14 +688,14 @@ async fn new_redemptions_of_a_mapped_reward_play_its_sound_once_and_live_only() 
         library["sounds"][0]["used_by"],
         serde_json::json!([format!("reward.{reward}")])
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test(start_paused = true)]
 async fn reward_sounds_record_what_became_of_each() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use toolkit_core::{events::RedemptionChange::Added, presentation::Outcome};
-    let dir = data_dir("recent");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let open = Arc::new(AtomicBool::new(true));
     let on_air = open.clone();
@@ -794,12 +789,12 @@ async fn reward_sounds_record_what_became_of_each() {
             viewer: "Viewer".into()
         }
     );
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_reward_slot_takes_several_sounds_and_picks_another_each_time() {
-    let dir = data_dir("several");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let service = Arc::new(SoundService::new(
         dir.clone(),
         Arc::new(toolkit_core::modules::Modules::load(dir.clone())),
@@ -928,7 +923,6 @@ async fn a_reward_slot_takes_several_sounds_and_picks_another_each_time() {
     send(&app, delete(&ids[1])).await;
     send(&app, delete(&ids[2])).await;
     assert!(!service.slots().contains_key("reward.r1"));
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

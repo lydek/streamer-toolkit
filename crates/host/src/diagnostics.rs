@@ -258,9 +258,8 @@ mod tests {
 
     #[test]
     fn log_lines_are_read_newest_first_by_level_and_the_report_drops_messages() {
-        let dir = std::env::temp_dir().join(format!("st-diag-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let line = |at: &str, level: &str, code: Option<&str>, message: &str| {
             let mut fields = serde_json::json!({ "message": message });
             if let Some(c) = code {
@@ -317,6 +316,5 @@ mod tests {
         for secret in ["小魚", "12345", "token", "abc"] {
             assert!(!text.contains(secret), "{secret}");
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

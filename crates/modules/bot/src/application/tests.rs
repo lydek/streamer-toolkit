@@ -78,18 +78,13 @@ struct Bot {
     /// 回訪 tags: message ID and days.
     tags: Arc<Mutex<Vec<(String, u64)>>>,
     dir: PathBuf,
-}
-
-impl Drop for Bot {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
+    _tmp: tempfile::TempDir,
 }
 
 /// A bot with these commands (name, who may use it, reply, cooldown seconds, enabled), signed in and on.
-fn bot(name: &str, commands: &[(&str, Allowed, &str, u32, bool)]) -> Bot {
-    let dir = std::env::temp_dir().join(format!("st-bot-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+fn bot(commands: &[(&str, Allowed, &str, u32, bool)]) -> Bot {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let table = Arc::new(CommandTable::load(dir.clone(), vec![]));
     let mut saved = Vec::new();
     for (i, (command, allowed, reply, cooldown, enabled)) in commands.iter().enumerate() {
@@ -134,6 +129,7 @@ fn bot(name: &str, commands: &[(&str, Allowed, &str, u32, bool)]) -> Bot {
         sender,
         tags,
         dir,
+        _tmp: tmp,
     }
 }
 
@@ -150,20 +146,17 @@ fn posted(b: &Bot) -> Vec<String> {
 
 #[tokio::test(start_paused = true)]
 async fn a_command_is_answered_with_its_variables_and_only_for_who_may_use_it() {
-    let b = bot(
-        "answer",
-        &[
-            (
-                "死亡",
-                Allowed::Everyone,
-                "{觀眾}：死了 {計數:死亡次數} 次，開台 {直播時長}",
-                0,
-                true,
-            ),
-            ("mod", Allowed::Moderator, "管理員好", 0, true),
-            ("off", Allowed::Everyone, "停用了", 0, false),
-        ],
-    );
+    let b = bot(&[
+        (
+            "死亡",
+            Allowed::Everyone,
+            "{觀眾}：死了 {計數:死亡次數} 次，開台 {直播時長}",
+            0,
+            true,
+        ),
+        ("mod", Allowed::Moderator, "管理員好", 0, true),
+        ("off", Allowed::Everyone, "停用了", 0, false),
+    ]);
     b.service
         .receive_chat(&message("1", "7", "!死亡 多少", vec![]), Source::Twitch);
     b.service
@@ -186,7 +179,7 @@ async fn a_command_is_answered_with_its_variables_and_only_for_who_may_use_it() 
 
 #[tokio::test(start_paused = true)]
 async fn simulated_chat_never_makes_it_post_and_neither_does_a_bot_that_is_off_or_signed_out() {
-    let b = bot("quiet", &[("hi", Allowed::Everyone, "嗨", 0, true)]);
+    let b = bot(&[("hi", Allowed::Everyone, "嗨", 0, true)]);
     b.service
         .receive_chat(&message("1", "7", "!hi", vec![]), Source::Simulation);
     b.sender.signed_in.store(false, Ordering::SeqCst);
@@ -203,10 +196,7 @@ async fn simulated_chat_never_makes_it_post_and_neither_does_a_bot_that_is_off_o
 
 #[tokio::test(start_paused = true)]
 async fn a_command_waits_out_its_cooldown_for_everyone() {
-    let b = bot(
-        "cooldown",
-        &[("dc", Allowed::Everyone, "discord", 30, true)],
-    );
+    let b = bot(&[("dc", Allowed::Everyone, "discord", 30, true)]);
     b.service
         .receive_chat(&message("1", "7", "!dc", vec![]), Source::Twitch);
     b.service
@@ -222,10 +212,7 @@ async fn a_command_waits_out_its_cooldown_for_everyone() {
 #[tokio::test(start_paused = true)]
 async fn the_bot_never_answers_its_own_messages_even_before_twitch_answers() {
     // A reply with its own command in it.
-    let b = bot(
-        "own",
-        &[("loop", Allowed::Everyone, "打 !loop 試試", 0, true)],
-    );
+    let b = bot(&[("loop", Allowed::Everyone, "打 !loop 試試", 0, true)]);
     b.sender.hold.store(true, Ordering::SeqCst);
     b.service
         .receive_chat(&message("1", "7", "!loop", vec![]), Source::Twitch);
@@ -258,7 +245,7 @@ async fn the_bot_never_answers_its_own_messages_even_before_twitch_answers() {
 
 #[tokio::test(start_paused = true)]
 async fn another_modules_reply_goes_out_as_it_is_and_only_while_the_bot_is_on() {
-    let b = bot("say", &[]);
+    let b = bot(&[]);
     b.service.say("小魚 點了 {計數:死亡次數} {觀眾}".into());
     settle().await;
     assert_eq!(posted(&b), ["小魚 點了 {計數:死亡次數} {觀眾}"]);
@@ -278,7 +265,7 @@ async fn another_modules_reply_goes_out_as_it_is_and_only_while_the_bot_is_on() 
 
 #[tokio::test(start_paused = true)]
 async fn at_most_twenty_go_out_in_thirty_seconds_counting_the_streamer_and_the_rest_wait_or_drop() {
-    let b = bot("rate", &[("hi", Allowed::Everyone, "嗨", 0, true)]);
+    let b = bot(&[("hi", Allowed::Everyone, "嗨", 0, true)]);
     // Five sent by hand use up part of the 30 seconds.
     for _ in 0..5 {
         b.service.note_manual_send();
@@ -309,7 +296,7 @@ async fn at_most_twenty_go_out_in_thirty_seconds_counting_the_streamer_and_the_r
 
 #[tokio::test(start_paused = true)]
 async fn a_message_waiting_over_two_minutes_is_dropped() {
-    let b = bot("expiry", &[("hi", Allowed::Everyone, "嗨", 0, true)]);
+    let b = bot(&[("hi", Allowed::Everyone, "嗨", 0, true)]);
     b.sender.hold.store(true, Ordering::SeqCst);
     b.service
         .receive_chat(&message("1", "7", "!hi", vec![]), Source::Twitch);
@@ -326,8 +313,8 @@ async fn a_message_waiting_over_two_minutes_is_dropped() {
 }
 
 /// A bot with one timer (every `minutes`, at least `lines` chat lines), signed in and on.
-fn timed(name: &str, minutes: u32, lines: u32) -> Bot {
-    let b = bot(name, &[]);
+fn timed(minutes: u32, lines: u32) -> Bot {
+    let b = bot(&[]);
     let timer = BotTimer {
         id: "t1".into(),
         name: "喝水".into(),
@@ -348,7 +335,7 @@ async fn wait_minutes(n: u64) {
 
 #[tokio::test(start_paused = true)]
 async fn a_timer_posts_while_live_only_when_chat_was_not_too_quiet() {
-    let b = timed("timer", 5, 2);
+    let b = timed(5, 2);
     // Not live: nothing is due.
     wait_minutes(10).await;
     assert!(b.service.next_times().is_empty());
@@ -387,7 +374,7 @@ async fn a_timer_posts_while_live_only_when_chat_was_not_too_quiet() {
 
 #[tokio::test(start_paused = true)]
 async fn a_timer_with_no_minimum_posts_every_interval_from_the_stream_start() {
-    let b = timed("timer-every", 5, 0);
+    let b = timed(5, 0);
     // Joined two minutes into the stream: the first one is three minutes away.
     b.service
         .stream_status(Some(Timestamp::now() - SignedDuration::from_mins(2)));
@@ -412,7 +399,7 @@ fn alert(id: &str, name: Option<&str>, kind: AlertKind) -> Alert {
 
 #[tokio::test(start_paused = true)]
 async fn each_twitch_event_is_thanked_once_as_set_and_gifted_subs_are_not() {
-    let b = bot("thanks", &[]);
+    let b = bot(&[]);
     let cheer = |bits| AlertKind::Cheer {
         bits,
         message: String::new(),
@@ -466,7 +453,7 @@ async fn each_twitch_event_is_thanked_once_as_set_and_gifted_subs_are_not() {
 
 #[tokio::test(start_paused = true)]
 async fn a_first_chat_is_greeted_when_its_mark_comes_but_never_the_streamer() {
-    let b = bot("first", &[]);
+    let b = bot(&[]);
     b.service.greetings.write().unwrap().first_chat.enabled = true;
     b.service
         .receive_chat(&message("m1", "7", "大家好", vec![]), Source::Twitch);
@@ -482,7 +469,7 @@ async fn a_first_chat_is_greeted_when_its_mark_comes_but_never_the_streamer() {
 
 #[tokio::test(start_paused = true)]
 async fn a_returning_viewer_is_tagged_once_per_stream_after_the_set_days() {
-    let b = bot("return", &[]);
+    let b = bot(&[]);
     let days_ago = |d: i64| Some(Timestamp::now() - time::days(d) - SignedDuration::from_hours(1));
     let m = message("m1", "7", "我回來了", vec![]);
     // Not live: nothing.
@@ -514,16 +501,13 @@ async fn a_returning_viewer_is_tagged_once_per_stream_after_the_set_days() {
 
 #[tokio::test(start_paused = true)]
 async fn a_command_reply_reads_the_arguments_and_the_follow_date() {
-    let b = bot(
-        "vars",
-        &[(
-            "hug",
-            Allowed::Everyone,
-            "{觀眾} 抱了 {對象}，追了 {追隨時間}",
-            0,
-            true,
-        )],
-    );
+    let b = bot(&[(
+        "hug",
+        Allowed::Everyone,
+        "{觀眾} 抱了 {對象}，追了 {追隨時間}",
+        0,
+        true,
+    )]);
     for (id, user) in [("1", "7"), ("2", "8"), ("3", "9")] {
         let m = message(id, user, "  !HUG   @小明 很緊", vec![]);
         b.service.receive_chat(&m, Source::Twitch);

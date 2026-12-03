@@ -668,10 +668,10 @@ mod tests {
         }
     }
 
-    fn modules(name: &str) -> (std::path::PathBuf, Arc<Modules>) {
-        let dir = std::env::temp_dir().join(format!("st-chat-app-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        (dir.clone(), Arc::new(Modules::load(dir)))
+    fn modules() -> (tempfile::TempDir, Arc<Modules>) {
+        let tmp = tempfile::tempdir().unwrap();
+        let modules = Arc::new(Modules::load(tmp.path().to_path_buf()));
+        (tmp, modules)
     }
 
     async fn wait_for(log: &Mutex<Vec<String>>, n: usize) -> Vec<String> {
@@ -686,7 +686,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_write_that_fails_for_a_while_is_tried_again_in_order() {
-        let (dir, modules) = modules("retry");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail.store(2, Ordering::SeqCst);
         let chat = ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
@@ -700,12 +700,11 @@ mod tests {
             ["store m1", "remove Message { id: \"m1\" }"],
             "nothing lost and the removal still comes after the message"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_first_chat_mark_arriving_while_its_message_is_published_never_overtakes_it() {
-        let (dir, modules) = modules("order");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         let published = Arc::new(Mutex::new(Vec::new()));
         let (on_message, on_first) = (published.clone(), published.clone());
@@ -739,12 +738,11 @@ mod tests {
             "stored before it is marked"
         );
         assert_eq!(*published.lock().unwrap(), ["message m1", "first m1"]);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn storage_backlog_is_bounded_and_reserves_space_for_moderation() {
-        let (dir, modules) = modules("backlog");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail.store(u32::MAX, Ordering::SeqCst);
         let chat = Arc::new(
@@ -792,12 +790,11 @@ mod tests {
             log[first_removal..].iter().all(|e| e == "remove All"),
             "every removal comes after the messages queued before it: {log:?}"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_held_removal_follows_the_stored_messages_and_chat_is_queued_again_after_it() {
-        let (dir, modules) = modules("held");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail.store(u32::MAX, Ordering::SeqCst);
         let chat = Arc::new(
@@ -862,12 +859,11 @@ mod tests {
             "no chat goes ahead of the held removal"
         );
         assert_eq!(stored("late"), None);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn draining_gives_up_when_the_database_keeps_failing() {
-        let (dir, modules) = modules("drain-timeout");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail.store(u32::MAX, Ordering::SeqCst);
         let chat = ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
@@ -877,12 +873,11 @@ mod tests {
             !chat.drain(Duration::from_secs(10)).await,
             "quitting still quits"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn a_viewer_or_whole_chat_removal_reaches_back_a_day_and_one_message_any_age() {
-        let (dir, modules) = modules("since");
+        let (_tmp, modules) = modules();
         let removals = Arc::new(Mutex::new(Vec::new()));
         let seen = removals.clone();
         let chat = ChatService::with_publisher(
@@ -902,12 +897,11 @@ mod tests {
             reach >= CLEAR_REACH && reach < CLEAR_REACH + SignedDuration::from_secs(5),
             "{reach}"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn chat_that_keeps_arriving_never_holds_up_the_end_of_the_run() {
-        let (dir, modules) = modules("late");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         let chat = Arc::new(
             ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
@@ -921,12 +915,11 @@ mod tests {
         // The end, then what arrived during it, once; what arrived during that is only counted.
         assert_eq!(*repo.ending.lock().unwrap(), [None, Some(1)]);
         assert_eq!(chat.missed_writes(), 2);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn ready_waits_until_the_run_is_marked() {
-        let (dir, modules) = modules("ready");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail_begin.store(2, Ordering::SeqCst);
         let chat = ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
@@ -937,12 +930,11 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(repo.fail_begin.load(Ordering::SeqCst), 0);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn the_run_is_not_ended_while_a_gap_cannot_be_saved() {
-        let (dir, modules) = modules("keep-mark");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         repo.fail_begin.store(u32::MAX, Ordering::SeqCst);
         repo.fail_gaps.store(true, Ordering::SeqCst);
@@ -959,12 +951,11 @@ mod tests {
         repo.fail_begin.store(0, Ordering::SeqCst);
         assert!(!draining.await.unwrap());
         assert!(repo.ending.lock().unwrap().is_empty(), "the mark stays");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test]
     async fn past_the_end_of_the_run_a_gap_that_cannot_be_saved_does_not_hold_up_the_quit() {
-        let (dir, modules) = modules("past-end");
+        let (_tmp, modules) = modules();
         let repo = FakeRepo::default();
         let chat = Arc::new(
             ChatService::with_publisher(modules, |_, _, _| {}, |_| {}, |_| {})
@@ -978,6 +969,5 @@ mod tests {
         assert!(chat.drain(Duration::from_secs(5)).await);
         assert_eq!(*repo.ending.lock().unwrap(), [None]);
         assert_eq!(chat.missed_writes(), 1, "still counted");
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

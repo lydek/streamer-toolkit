@@ -51,8 +51,8 @@ async fn json(res: Response) -> serde_json::Value {
 
 #[tokio::test]
 async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feature() {
-    let dir = std::env::temp_dir().join(format!("st-bot-routes-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let table = Arc::new(CommandTable::load(dir.clone(), vec![]));
     // Another feature's command.
     table
@@ -162,5 +162,4 @@ async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feat
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }

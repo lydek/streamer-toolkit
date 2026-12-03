@@ -776,11 +776,8 @@ mod tests {
         assert!(with_obs.setup_finished());
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("st-settings-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        dir
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
     }
 
     fn backups(dir: &Path) -> Vec<String> {
@@ -796,7 +793,8 @@ mod tests {
 
     #[test]
     fn broken_file_is_backed_up_before_defaults_are_used() {
-        let dir = temp_dir("broken");
+        let tmp = temp_dir();
+        let dir = tmp.path().to_path_buf();
         let broken = r#"{"port":"not a number","twitch_client_id":"abc"}"#;
         fs::write(path(&dir), broken).unwrap();
         assert_eq!(load(&dir), Settings::default());
@@ -808,12 +806,12 @@ mod tests {
         fs::write(path(&dir), "{").unwrap();
         assert!(back_up(&path(&dir)), "a different broken file is copied");
         assert_eq!(backups(&dir), ["{", broken], "never over an earlier copy");
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_broken_file_is_never_overwritten_by_a_save() {
-        let dir = temp_dir("never-overwritten");
+        let tmp = temp_dir();
+        let dir = tmp.path().to_path_buf();
         let broken = r#"{"port":5000,"twitch_client_id":"abc""#;
         fs::write(path(&dir), broken).unwrap();
         let e = update(&dir, |s| s.skip_close_hint = true).unwrap_err();
@@ -825,7 +823,6 @@ mod tests {
             "byte for byte"
         );
         assert_eq!(backups(&dir), [broken]);
-        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -850,10 +847,10 @@ mod tests {
 
     #[test]
     fn update_round_trips() {
-        let dir = std::env::temp_dir().join(format!("st-settings-{}", std::process::id()));
+        let tmp = temp_dir();
+        let dir = tmp.path().to_path_buf();
         let saved = update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
         assert_eq!(load(&dir), saved);
-        let _ = fs::remove_dir_all(dir);
     }
 }
 

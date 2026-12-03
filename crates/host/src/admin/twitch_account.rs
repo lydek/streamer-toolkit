@@ -372,8 +372,8 @@ mod tests {
 
     #[tokio::test]
     async fn nothing_is_looked_up_while_twitch_is_not_used() {
-        let dir = std::env::temp_dir().join(format!("profiles-unused-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         std::fs::write(
             dir.join("settings.json"),
             r#"{"services":{"unused":["twitch"],"parked":[]}}"#,
@@ -396,6 +396,5 @@ mod tests {
         // A failed request would ask to wait 30 seconds; this one was never made.
         let batch = checkin::ProfileImages::profile_images(&profiles, &ids).await;
         assert_eq!(batch, Err(Duration::from_secs(60)));
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

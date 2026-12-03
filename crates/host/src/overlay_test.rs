@@ -175,7 +175,8 @@ mod tests {
 
     #[tokio::test]
     async fn test_values_reach_the_overlays_as_simulation_and_are_never_replayed() {
-        let dir = std::env::temp_dir().join(format!("st-overlay-test-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         std::fs::create_dir_all(&dir).unwrap();
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
@@ -240,6 +241,5 @@ mod tests {
             rx.try_recv().is_err(),
             "nothing sent while counters are off"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -113,9 +113,8 @@ fn a_zip_bomb_stops_at_the_unpacked_limit() {
 
 #[tokio::test]
 async fn installed_packs_are_listed_served_and_removed() {
-    let dir = std::env::temp_dir().join(format!("st-card-packs-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let app = routes(dir.clone()).merge(file_routes(dir.clone()));
     let send = |req: axum::http::Request<Body>| {
         let app = app.clone();
@@ -174,5 +173,4 @@ async fn installed_packs_are_listed_served_and_removed() {
     assert_eq!(send(del(&pack.id)).await.0, StatusCode::NO_CONTENT);
     assert!(list(&dir).is_empty());
     assert_eq!(send(del(&pack.id)).await.0, StatusCode::NOT_FOUND);
-    let _ = std::fs::remove_dir_all(dir);
 }

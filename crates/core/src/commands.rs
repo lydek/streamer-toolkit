@@ -313,8 +313,8 @@ mod tests {
 
     #[test]
     fn a_name_belongs_to_one_command_ignoring_case() {
-        let dir = std::env::temp_dir().join(format!("st-commands-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
         assert_eq!(table.get("checkin").name, "打卡", "the default until saved");
         assert_eq!(table.get("checkin").module, "checkin");
@@ -375,13 +375,12 @@ mod tests {
             CommandTable::load(dir.clone(), DECLARED.to_vec()).get("checkin"),
             checkin("死亡")
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn chat_reads_the_table_while_a_change_is_written() {
-        let dir = std::env::temp_dir().join(format!("st-commands-read-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let table = std::sync::Arc::new(CommandTable::load(dir.clone(), DECLARED.to_vec()));
         let entry = CommandEntry {
             name: "簽到".into(),
@@ -403,13 +402,12 @@ mod tests {
             })
             .unwrap();
         assert_eq!(table.get("checkin"), entry);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn of_two_commands_added_with_one_name_at_once_only_one_is_saved() {
-        let dir = std::env::temp_dir().join(format!("st-commands-race-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
         let start = std::sync::Barrier::new(8);
         let saved = std::thread::scope(|s| {
@@ -443,13 +441,12 @@ mod tests {
             same[0].1,
             "the table matches the file"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn a_failed_save_changes_neither_the_table_nor_the_file() {
-        let dir = std::env::temp_dir().join(format!("st-commands-fail-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
         let entry = |name: &str| CommandEntry {
             name: name.into(),
@@ -478,13 +475,12 @@ mod tests {
             settings::load(&dir).chat_commands["checkin"],
             table.get("checkin")
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn an_entry_saved_before_modules_were_kept_gets_its_module() {
-        let dir = std::env::temp_dir().join(format!("st-commands-old-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("settings.json"),
@@ -493,7 +489,6 @@ mod tests {
         .unwrap();
         let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
         assert_eq!(table.get("checkin").module, "checkin");
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

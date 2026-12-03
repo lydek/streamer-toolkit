@@ -22,7 +22,8 @@ async fn send(
 
 #[tokio::test]
 async fn settings_are_validated_saved_and_applied() {
-    let dir = data_dir("http-settings");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let modules = Arc::new(Modules::load(dir.clone()));
     let pool = pool().await;
     let service = start_quiet(
@@ -80,13 +81,13 @@ async fn settings_are_validated_saved_and_applied() {
     }
     let (_, body) = send(&app, "GET", None).await;
     assert_eq!(body["command"], "Sign", "a refused update changes nothing");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
 async fn a_command_name_another_feature_has_is_refused_and_names_it() {
     use toolkit_core::commands::{CommandTable, Declared};
-    let dir = data_dir("http-taken");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let declared = [
         crate::COMMANDS,
         &[Declared {
@@ -119,7 +120,6 @@ async fn a_command_name_another_feature_has_is_refused_and_names_it() {
     }
     let (_, body) = send(&app, "GET", None).await;
     assert_eq!(body["command"], "打卡", "nothing changed");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// A Host-like setup: the module's routes and its bus, with check-ins recorded straight into the database.
@@ -129,11 +129,13 @@ struct Api {
     bus: Arc<EventBus>,
     service: Arc<CheckinService>,
     dir: PathBuf,
+    _tmp: tempfile::TempDir,
 }
 
-async fn api(name: &str) -> Api {
+async fn api() -> Api {
     let pool = pool().await;
-    let dir = data_dir(name);
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let service = Arc::new(start_quiet(
         pool.clone(),
@@ -148,6 +150,7 @@ async fn api(name: &str) -> Api {
         bus,
         service,
         dir,
+        _tmp: tmp,
     }
 }
 
@@ -200,7 +203,7 @@ fn names(page: &serde_json::Value) -> Vec<&str> {
 
 #[tokio::test]
 async fn viewers_are_listed_with_totals_cards_and_search() {
-    let a = api("viewers").await;
+    let a = api().await;
     // Ann checks in on three days, Bob once (latest), <b>Cat</b> once (earliest).
     for at in [
         "2026-11-10T01:00:00Z",
@@ -277,12 +280,11 @@ async fn viewers_are_listed_with_totals_cards_and_search() {
         (&page["items"][0]["stamps"], &page["items"][0]["card_slots"]),
         (&1.into(), &2.into())
     );
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 #[tokio::test]
 async fn manual_check_ins_follow_the_one_per_day_rule() {
-    let a = api("manual").await;
+    let a = api().await;
     let (_, mut rx) = a.bus.subscribe();
     seed(&a.pool, "1", "Ann", "2026-11-01T01:00:00Z").await;
     let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers", None).await;
@@ -359,12 +361,11 @@ async fn manual_check_ins_follow_the_one_per_day_rule() {
             "the schema type matches the bus"
         );
     }
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 #[tokio::test]
 async fn today_counts_the_current_business_day() {
-    let a = api("today").await;
+    let a = api().await;
     let now = Timestamp::now();
     let today = a.service.config().rules().day.day_of(now);
     seed(&a.pool, "1", "Ann", &now.to_string()).await;
@@ -387,12 +388,11 @@ async fn today_counts_the_current_business_day() {
         .map(|r| r["user_name"].as_str().unwrap())
         .collect();
     assert_eq!(recent, ["Bob", "Ann"]);
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 #[tokio::test]
 async fn today_counts_full_cards_and_each_recent_viewers_card_from_the_lifetime_count() {
-    let a = api("today_full").await;
+    let a = api().await;
     let settings = |slots: u32| serde_json::json!({ "command": "打卡", "allowed": "everyone", "time_zone": "Asia/Taipei", "reset_hour": 0, "card_slots": slots, "reward_id": null });
     let now = Timestamp::now();
     // Ann: an older day and today (2 in all); Bob: today only (1).
@@ -444,7 +444,6 @@ async fn today_counts_full_cards_and_each_recent_viewers_card_from_the_lifetime_
     );
     // With one slot every check-in fills a card.
     assert_eq!(today(1).await["full_today"], 2);
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 async fn post_raw(app: &axum::Router, uri: &str, body: String) -> (u16, serde_json::Value) {
@@ -473,7 +472,7 @@ fn viewer_named<'a>(page: &'a serde_json::Value, name: &str) -> &'a serde_json::
 
 #[tokio::test]
 async fn import_previews_then_sets_baselines_once() {
-    let a = api("import").await;
+    let a = api().await;
     seed(&a.pool, "2", "Bob", "2026-11-14T01:00:00Z").await;
     let file = serde_json::json!({
         "1": { "totalCheckIns": 12, "lastName": "<b>Ann</b>", "name": "old", "lastCheckInDate": "2026-10-31", "stamps": 99, "extra": true },
@@ -580,12 +579,11 @@ async fn import_previews_then_sets_baselines_once() {
     assert_eq!(result["result"], "checked_in");
     let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers?search=Ann", None).await;
     assert_eq!(page["items"][0]["total"], 13);
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 #[tokio::test]
 async fn import_refuses_what_is_not_an_object_or_too_large() {
-    let a = api("import-bad").await;
+    let a = api().await;
     for body in ["[1, 2]", "\"text\"", "{not json", ""] {
         for uri in [
             "/api/admin/checkin/import/preview",
@@ -608,12 +606,11 @@ async fn import_refuses_what_is_not_an_object_or_too_large() {
         (status, &error["code"]),
         (413, &"checkin.import_too_large".into())
     );
-    let _ = std::fs::remove_dir_all(&a.dir);
 }
 
 #[tokio::test]
 async fn deductions_take_from_what_is_available_never_below_zero() {
-    let a = api("deduct").await;
+    let a = api().await;
     for at in [
         "2026-11-10T01:00:00Z",
         "2026-11-11T01:00:00Z",
@@ -682,7 +679,7 @@ async fn deductions_take_from_what_is_available_never_below_zero() {
 
 #[tokio::test]
 async fn two_deductions_at_once_never_go_below_zero() {
-    let a = api("deduct-race").await;
+    let a = api().await;
     seed(&a.pool, "1", "Ann", "2026-11-10T01:00:00Z").await;
     let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers", None).await;
     let id = viewer_named(&page, "Ann")["id"]
@@ -704,7 +701,7 @@ async fn two_deductions_at_once_never_go_below_zero() {
 
 #[tokio::test]
 async fn an_import_below_what_was_deducted_shows_zero_and_keeps_the_log() {
-    let a = api("deduct-import").await;
+    let a = api().await;
     let file = serde_json::json!({ "1": { "totalCheckIns": 10, "name": "Ann" } }).to_string();
     post_raw(&a.app, "/api/admin/checkin/import", file).await;
     let (_, page) = call(&a.app, "GET", "/api/admin/checkin/viewers", None).await;
@@ -750,7 +747,7 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n rest";
 
 #[tokio::test]
 async fn the_card_style_is_checked_saved_and_its_images_served() {
-    let a = api("card-style").await;
+    let a = api().await;
     let uri = "/api/admin/checkin/card-style";
     let (status, style) = call(&a.app, "GET", uri, None).await;
     assert_eq!(
@@ -843,7 +840,7 @@ async fn the_card_style_is_checked_saved_and_its_images_served() {
 
 #[tokio::test]
 async fn a_test_card_records_nothing() {
-    let a = api("card-test").await;
+    let a = api().await;
     let (status, _) = call(&a.app, "POST", "/api/admin/checkin/card-style/test", None).await;
     assert_eq!(status, 204);
     assert_eq!(count(&a.pool).await, 0);
@@ -854,7 +851,7 @@ async fn a_test_card_records_nothing() {
 
 #[tokio::test]
 async fn a_pack_preset_needs_the_pack_installed() {
-    let a = api("card-pack").await;
+    let a = api().await;
     let uri = "/api/admin/checkin/card-style";
     let (_, mut style) = call(&a.app, "GET", uri, None).await;
     let id = "0190a1b2-0000-7000-8000-000000000001";
@@ -876,7 +873,7 @@ async fn a_pack_preset_needs_the_pack_installed() {
 
 #[tokio::test]
 async fn the_month_starts_with_the_business_day() {
-    let a = api("month-start").await;
+    let a = api().await;
     let utc = |s: &str| s.parse::<Timestamp>().unwrap();
     // Asia/Taipei, reset at 0: 11/22 09:00 local belongs to November, which began 10/31 16:00 UTC.
     assert_eq!(

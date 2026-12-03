@@ -891,7 +891,8 @@ mod tests {
 
     #[tokio::test]
     async fn snapshot_type_matches_the_bus() {
-        let dir = std::env::temp_dir().join(format!("st-overlay-snapshot-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let chat = ChatService::new(bus.clone(), Arc::new(Modules::load(dir.clone())));
         chat.receive(
@@ -1213,7 +1214,6 @@ mod tests {
         let item = &wire["payload"]["chat_window.item"][0];
         assert_required("ChatWindowItemEvent", item);
         assert_required("ChatWindowItemPayload", &item["payload"]);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn assert_required(schema: &str, value: &serde_json::Value) {

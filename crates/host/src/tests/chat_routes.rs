@@ -26,7 +26,7 @@ async fn the_chat_log_lists_streams_and_the_chat_between_and_one_periods_message
     let mut config = test_config();
     config.db = db::memory_migrated().await;
     let pool = config.db.clone();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     for sql in [
         "INSERT INTO stream_sessions (id, twitch_stream_id, started_at, ended_at) VALUES              ('a', 'ta', '2026-11-18T10:00:00.000000Z', '2026-11-18T12:00:00.000000Z'),              ('b', 'tb', '2026-11-19T10:00:00.000000Z', '2026-11-19T12:00:00.000000Z')",
         "INSERT INTO chat_messages (id, twitch_message_id, session_id, user_id, payload, sent_at) VALUES              ('1', 'before', NULL, 'u', '{\"userId\":\"u\",\"userLogin\":\"u\",\"userName\":\"U\",\"color\":null,\"text\":\"x\",\"fragments\":[],\"badges\":[],\"highlighted\":false}', '2026-11-18T09:00:00.000000Z'),              ('2', 'in-a', 'a', 'u', '{\"userId\":\"u\",\"userLogin\":\"u\",\"userName\":\"U\",\"color\":null,\"text\":\"x\",\"fragments\":[],\"badges\":[],\"highlighted\":false}', '2026-11-18T11:00:00.000000Z'),              ('3', 'between', 'a', 'u', '{\"userId\":\"u\",\"userLogin\":\"u\",\"userName\":\"U\",\"color\":null,\"text\":\"x\",\"fragments\":[],\"badges\":[],\"highlighted\":false}', '2026-11-18T20:00:00.000000Z'),              ('4', 'in-b', 'b', 'u', '{\"userId\":\"u\",\"userLogin\":\"u\",\"userName\":\"U\",\"color\":null,\"text\":\"hi\",\"fragments\":[],\"badges\":[],\"highlighted\":false}', '2026-11-19T11:00:00.000000Z'),              ('5', 'after', 'b', 'u', '{\"userId\":\"u\",\"userLogin\":\"u\",\"userName\":\"U\",\"color\":null,\"text\":\"x\",\"fragments\":[],\"badges\":[],\"highlighted\":false}', '2026-11-19T13:00:00.000000Z')",
@@ -147,7 +147,7 @@ async fn the_chat_log_keeps_exact_bounds_and_says_when_anything_was_left_out() {
         let mut config = test_config();
         config.db = db::memory_migrated().await;
         let pool = config.db.clone();
-        (router(config).unwrap(), pool)
+        (host_app(config), pool)
     };
     let fetch = |app: Router, path: String| async move {
         let req = get_req(&path, "127.0.0.1:47810")
@@ -318,11 +318,9 @@ async fn the_chat_log_keeps_exact_bounds_and_says_when_anything_was_left_out() {
 
 #[tokio::test]
 async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
-    let dir = std::env::temp_dir().join(format!("st-host-chatdisplay-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
     let mut config = test_config();
-    config.data_dir = dir.clone();
+    config.data_dir = tmp.path().to_path_buf();
     config.db = db::memory_migrated().await;
     sqlx::query(
         "INSERT INTO viewers (twitch_user_id, login, display_name, avatar_url, first_seen_at, last_seen_at) VALUES              ('7', 'fan', 'Fan', 'https://static-cdn.jtvnw.net/a.png', 'x', 'x'), ('8', 'kai', 'Kai', NULL, 'x', 'x')",
@@ -330,7 +328,7 @@ async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
     .execute(&config.db)
     .await
     .unwrap();
-    let app = router(config).unwrap();
+    let app = host_app(config);
     let call = |method: Method, uri: &str, body: Option<&'static str>, token: bool| {
         let mut b = get_req(uri, "127.0.0.1:47810")
             .method(method)
@@ -443,5 +441,4 @@ async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
             .unwrap();
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
-    let _ = std::fs::remove_dir_all(dir);
 }

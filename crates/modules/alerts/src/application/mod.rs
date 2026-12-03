@@ -211,15 +211,14 @@ mod tests {
         }
     }
 
-    fn setup(
-        name: &str,
-    ) -> (
-        std::path::PathBuf,
+    fn setup() -> (
+        tempfile::TempDir,
         Arc<Modules>,
         AlertsService,
         broadcast::Receiver<toolkit_core::bus::Published>,
     ) {
-        let dir = std::env::temp_dir().join(format!("st-alerts-{name}-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
         let presenter = Presenter::start(toolkit_core::presentation::DEFAULT_GAP, |_| true);
@@ -237,7 +236,7 @@ mod tests {
             sounds,
         );
         let (_, rx) = bus.subscribe();
-        (dir, modules, alerts, rx)
+        (tmp, modules, alerts, rx)
     }
 
     const SOUND_ID: &str = "0190a5b0-0000-7000-8000-000000000001";
@@ -254,8 +253,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn recent_alerts_keep_what_became_of_each_and_a_replay_plays_again_unannounced() {
-        let dir = std::env::temp_dir().join(format!("st-alerts-recent-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let modules = Arc::new(Modules::load(dir.clone()));
         let presenter = Presenter::start(Duration::from_millis(100), |_| true);
         let (announced, published) = (
@@ -323,13 +322,12 @@ mod tests {
                 ("a2".to_owned(), 1, Some(Outcome::Played)),
             ]
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_replay_queued_while_the_alert_plays_is_not_reported_by_the_earlier_play() {
-        let dir = std::env::temp_dir().join(format!("st-alerts-replay-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let presenter = Presenter::start(Duration::from_millis(100), |_| true);
         let alerts = AlertsService::with_publisher(
             Arc::new(Modules::load(dir.clone())),
@@ -346,13 +344,12 @@ mod tests {
         assert_eq!(alerts.recent()[0].outcome, None);
         tokio::time::sleep(Duration::from_secs(7)).await;
         assert_eq!(alerts.recent()[0].outcome, Some(Outcome::Played));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
     async fn an_alert_whose_sound_file_is_gone_still_plays_and_the_queue_says_so() {
-        let dir = std::env::temp_dir().join(format!("st-alerts-missing-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
         let presenter = Presenter::start(Duration::ZERO, |_| true);
@@ -401,12 +398,12 @@ mod tests {
             playing.problem,
             Some(toolkit_core::presentation::Problem::SoundMissing)
         );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]
     async fn an_alert_is_announced_at_once_even_when_no_overlay_plays_it() {
-        let dir = std::env::temp_dir().join(format!("st-alerts-announce-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
         // No alerts overlay in OBS: nothing plays.
@@ -444,13 +441,12 @@ mod tests {
                 .is_err(),
             "and it never plays"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     // Paused time: the clock jumps ahead whenever every task waits, so the pacing is checked exactly.
     #[tokio::test(start_paused = true)]
     async fn plays_one_at_a_time_in_order_and_a_gift_once() {
-        let (dir, _, alerts, mut rx) = setup("queue");
+        let (_tmp, _, alerts, mut rx) = setup();
         let start = Instant::now();
         alerts.receive(
             alert("follow", Some("Fan"), AlertKind::Follow),
@@ -530,12 +526,11 @@ mod tests {
                 .is_err(),
             "nothing else plays"
         );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[tokio::test(start_paused = true)]
     async fn publishes_each_kind_only_while_enabled() {
-        let (dir, modules, alerts, mut rx) = setup("kinds");
+        let (tmp, modules, alerts, mut rx) = setup();
         let kinds = [
             AlertKind::Follow,
             AlertKind::Subscribe {
@@ -555,7 +550,7 @@ mod tests {
             AlertKind::Raid { viewers: 42 },
         ];
         // Follows play a library sound, cheers none; other kinds keep the built-in one.
-        toolkit_core::settings::update(&dir, |s| {
+        toolkit_core::settings::update(tmp.path(), |s| {
             s.sound.library.push(toolkit_core::settings::SoundEntry {
                 id: SOUND_ID.into(),
                 label: "Ding".into(),
@@ -618,6 +613,5 @@ mod tests {
             let typed: crate::AlertEvent = serde_json::from_value(event.clone()).unwrap();
             assert_eq!(&serde_json::to_value(typed).unwrap(), event);
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -22,7 +22,7 @@ async fn serve_migrated() -> (u16, db::SqlitePool) {
     let mut config = test_config();
     let pool = db::memory_migrated().await;
     config.db = pool.clone();
-    (serve_router(router(config).unwrap()).await, pool)
+    (serve_router(host_app(config)).await, pool)
 }
 
 async fn serve_router(app: Router) -> u16 {

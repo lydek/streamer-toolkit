@@ -246,8 +246,8 @@ impl Modules {
 mod tests {
     #[test]
     fn split_out_modules_start_in_the_state_of_the_one_they_came_from_once() {
-        let dir = std::env::temp_dir().join(format!("st-modules-split-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         settings::update(&dir, |s| {
             s.disabled_modules = vec!["counter".into(), "screen-tools".into()];
             s.closed_modules = vec!["screen-tools".into()];
@@ -261,28 +261,26 @@ mod tests {
         // Turned back on afterwards, it stays on after a restart: the split happens once.
         m.set_enabled(WARNINGS, true).unwrap();
         assert!(Modules::load(dir.clone()).is_enabled(WARNINGS));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     use super::*;
 
     #[test]
     fn modules_needing_a_scope_start_off_once() {
-        let dir =
-            std::env::temp_dir().join(format!("st-modules-default-off-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let m = Modules::load(dir.clone());
         assert!(!m.is_enabled(STREAM_INFO) && !m.is_closed(STREAM_INFO));
         assert!(m.is_enabled(CHAT));
         // Turned on, it stays on after a restart.
         m.set_enabled(STREAM_INFO, true).unwrap();
         assert!(Modules::load(dir.clone()).is_enabled(STREAM_INFO));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
     fn switch_persists_and_rejects_unknown_modules() {
-        let dir = std::env::temp_dir().join(format!("st-modules-{}", std::process::id()));
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
         let modules = Modules::load(dir.clone());
         assert!(modules.is_enabled(CHAT));
 
@@ -311,6 +309,5 @@ mod tests {
         modules.close(CHECKIN).unwrap();
         modules.set_enabled(CHECKIN, true).unwrap();
         assert!(modules.is_enabled(CHECKIN) && !modules.is_closed(CHECKIN));
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

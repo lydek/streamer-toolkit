@@ -59,7 +59,8 @@ fn quick() -> Timing {
 #[tokio::test]
 async fn each_check_in_shows_its_card_once_in_order() {
     let pool = pool().await;
-    let dir = data_dir("cards");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let profiles = Arc::new(FixedProfile {
@@ -147,13 +148,13 @@ async fn each_check_in_shows_its_card_once_in_order() {
         first,
         "the schema type matches the bus"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn only_twitch_images_reach_the_overlay() {
     let pool = pool().await;
-    let dir = data_dir("cards-cdn");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let profiles = Arc::new(FixedProfile {
@@ -182,13 +183,13 @@ async fn only_twitch_images_reach_the_overlay() {
     ] {
         assert!(!application::is_twitch_image(bad), "{bad}");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn simulated_cards_show_and_record_nothing() {
     let pool = pool().await;
-    let dir = data_dir("cards-sim");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let service = start_quiet(
@@ -215,7 +216,6 @@ async fn simulated_cards_show_and_record_nothing() {
         .await
         .unwrap();
     assert_eq!(viewers, 0);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Waits until the recorded outcomes, oldest first, pass `done`.
@@ -243,7 +243,8 @@ async fn stamp_cards_record_what_became_of_each() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use toolkit_core::presentation::{Outcome, Subject};
     let pool = pool().await;
-    let dir = data_dir("recent-cards");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let open = Arc::new(AtomicBool::new(true));
     let on_air = open.clone();
     let presenter = Presenter::start(GAP, move |_| on_air.load(Ordering::Relaxed));
@@ -323,7 +324,8 @@ async fn a_pushed_card_shows_without_a_record_and_hide_clears_it() {
         domain::{BusinessDay, CheckIn, Trigger},
     };
     let pool = pool().await;
-    let dir = data_dir("cards-push");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let service = Arc::new(start_quiet(
@@ -389,13 +391,13 @@ async fn a_pushed_card_shows_without_a_record_and_hide_clears_it() {
     };
     let typed: CheckinHiddenEvent = serde_json::from_value(hidden.clone()).unwrap();
     assert_eq!(serde_json::to_value(typed).unwrap(), hidden);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
 async fn a_repeat_check_in_shows_its_card_only_when_the_style_asks_and_records_nothing() {
     let pool = pool().await;
-    let dir = data_dir("cards-repeat");
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
     let bus = Arc::new(EventBus::default());
     let (_, mut rx) = bus.subscribe();
     let service = Arc::new(start_quiet(
@@ -423,5 +425,4 @@ async fn a_repeat_check_in_shows_its_card_only_when_the_style_asks_and_records_n
     let (again, _) = next_card(&mut rx).await;
     assert_eq!(again["payload"]["total"], 1, "the card as it stands");
     assert_eq!(count(&pool).await, 1, "a repeat records nothing");
-    let _ = std::fs::remove_dir_all(&dir);
 }
