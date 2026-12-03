@@ -234,6 +234,7 @@ details.more > summary:hover { color: var(--s0); }
 .obs { aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; padding: 0.75rem; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.375rem;
   background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem; font-size: 0.8125rem; }
 .obs .msg b { margin-right: 0.375rem; }
+.obs .msg .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
 .obs.bubble .msg { align-self: flex-start; padding: 0.25rem 0.625rem; border-radius: 0.875rem; background: #ffffffe6; color: #1a1a2a; }
 .obs.compact .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .obs.default .msg { padding: 0.25rem 0.5rem; border-radius: 4px; background: #000000a0; }
@@ -929,6 +930,12 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .av-sm { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.25rem; border-radius: 50%; background: #2f4b5a; font-size: 0.6875rem; font-weight: 700; vertical-align: -0.25rem; }
 .native-prev { padding: 2rem; border-radius: var(--radius); background: linear-gradient(135deg, #1f4b5a, #3a2f5a); }
 .native-win { display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: #000000b3; font-size: 0.875rem; max-width: 22rem; }
+.native-win .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
+.native-win.no-bdg .bdg { display: none; }
+/* the chat overlay templates; default drops its per-line backdrop here, the window opacity is the only background */
+.native-win.compact > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.native-win.bubble > div { justify-self: start; padding: 0.25rem 0.625rem; border-radius: 0.875rem; background: #ffffffe6; color: #1a1a2a; }
+.native-win.bubble b[style] { filter: brightness(0.5); } /* name colours made for a dark window, darkened on the white bubble as its template does */
 kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--s600); border-bottom-width: 2px; border-radius: 4px; background: var(--s800); font: 0.8125rem Consolas, monospace; text-align: center; }
 .row.hk { grid-template-columns: minmax(10rem, 1fr) auto auto; }
 .logs { list-style: none; margin: 0; padding: 0 1.25rem; font-size: 0.875rem; }
@@ -2647,20 +2654,21 @@ primevue 4 — MIT
       <section class="card">
         <div class="card-head"><h2>桌面置頂聊天室</h2><button class="btn btn-primary push" type="button" data-toast="success:已開啟桌面置頂聊天室。"><i class="pi pi-external-link"></i>開啟視窗</button></div>
         <div class="rows">
+          <div class="row"><label for="nw-tpl">樣式</label><select id="nw-tpl" class="select" style="max-width:16rem"><option value="obs" selected>和 OBS 聊天室一樣</option><option value="default">預設</option><option value="compact">精簡單行</option><option value="bubble">泡泡</option></select></div>
           <div class="row"><label for="nw-op">不透明度</label><div class="vol"><input id="nw-op" type="range" value="70"><output>70%</output></div></div>
           <div class="row"><label for="nw-sc">縮放</label><div class="vol"><input id="nw-sc" type="range" value="100"><output>100%</output></div></div>
           <div class="row"><span>滑鼠穿透</span><div class="row-switch"><span class="muted" style="font-size:.8125rem">點擊會穿過視窗，按快捷鍵暫時解鎖</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="滑鼠穿透"><span></span></label></div></div>
           <div class="row"><span>解鎖快捷鍵</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> <button class="btn btn-text" type="button">重新設定</button></span></div>
-          <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
+          <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" id="nw-bdg" checked>徽章</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
         </div>
       </section>
       <section aria-label="預覽">
         <div class="sec-head"><h2>預覽</h2><span class="muted">疊在遊戲或桌面上</span></div>
-        <div class="native-prev"><div class="native-win">
-          <div><b style="color:#7dd3fc">小魚</b> 今天唱什麼？</div>
+        <div class="native-prev"><div class="native-win" id="nw-win">
+          <div><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b> 今天唱什麼？</div>
           <div><span class="av-sm">新</span><b>新朋友</b> 第一次來 <span class="tag first-tag">第一次聊天</span></div>
           <div style="color:var(--red)"><i class="pi pi-gift"></i> 橘子 兌換了「喝水提醒」</div>
-          <div><b style="color:#f9a8d4">莓莓</b> 好耶</div>
+          <div><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b> 好耶</div>
         </div></div>
       </section>
     </div>
@@ -2672,23 +2680,23 @@ primevue 4 — MIT
         <label class="tpl"><input type="radio" name="chat-tpl" checked>
           <span class="choice"><span class="radio"></span>預設<span class="applied">使用中</span></span>
           <div class="obs-box"><div class="obs default r-chat pv-on" aria-hidden="true">
-            <div class="msg"><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
+            <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
-            <div class="msg"><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
+            <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="chat-tpl">
           <span class="choice"><span class="radio"></span>精簡單行<span class="applied">使用中</span></span>
           <div class="obs-box"><div class="obs compact r-chat pv-on" aria-hidden="true">
-            <div class="msg"><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
+            <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
-            <div class="msg"><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
+            <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="chat-tpl">
           <span class="choice"><span class="radio"></span>泡泡<span class="applied">使用中</span></span>
           <div class="obs-box"><div class="obs bubble r-chat pv-on" aria-hidden="true">
-            <div class="msg"><b style="color:#0369a1">小魚</b>哈囉！這是預覽用的範例訊息。</div>
+            <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#0369a1">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
-            <div class="msg"><b style="color:#be185d">莓莓</b>OBS 裡的聊天室會長這樣。</div>
+            <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#be185d">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
       </div>
     </section>
@@ -7119,6 +7127,16 @@ const OBS_GROUPS = [
   ['畫面與聲音', ['背景音樂', '觀眾點播', '休息卡片', '警語', '目標條', '即時字幕', '跳跳']],
   ['觀眾', ['排行榜：小奇點・本場', '排行榜：其他', 'SO', '感謝名單']],
 ]
+{
+  const win = document.getElementById('nw-win'), pick = document.getElementById('nw-tpl')
+  const TPLS = ['default', 'compact', 'bubble']
+  const obsTpl = () => TPLS[[...document.querySelectorAll('input[name="chat-tpl"]')].findIndex((r) => r.checked)] || 'default'
+  const apply = () => { win.classList.remove(...TPLS); win.classList.add(pick.value === 'obs' ? obsTpl() : pick.value) }
+  pick.addEventListener('change', apply)
+  document.querySelectorAll('input[name="chat-tpl"]').forEach((r) => r.addEventListener('change', apply))
+  document.getElementById('nw-bdg').addEventListener('change', (e) => win.classList.toggle('no-bdg', !e.target.checked))
+  apply()
+}
 document.getElementById('obs-scene').addEventListener('change', renderObsSources)
 // another scene: show it on this page (OBS's live scene does not change)
 document.getElementById('obs-src-body').addEventListener('click', (e) => {
