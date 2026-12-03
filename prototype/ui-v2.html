@@ -242,6 +242,29 @@ details.more > summary:hover { color: var(--s0); }
 .alert-big strong { display: block; font-size: 1rem; }
 .alert-banner { align-self: stretch; padding: 0.5rem 0.75rem; border-radius: 4px; background: var(--primary); color: var(--on-primary); font-weight: 700; }
 .alert-text { font-size: 1.125rem; font-weight: 700; text-shadow: 0 1px 2px #000; }
+/* preview frames take the ratio of their overlay's suggested OBS size (obsSources.ts): chat 400 x 600, alerts and break 1920 x 1080, check-in 800 x 400 */
+.obs.r-chat { aspect-ratio: 2 / 3; }
+.obs.r-card { aspect-ratio: 2 / 1; }
+/* replay: the button sits beside the frame (the frame is aria-hidden); .pv-on restarts the entrance animation */
+.obs-box { position: relative; }
+.obs-replay { position: absolute; top: 0.375rem; right: 0.375rem; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: var(--radius);
+  background: #000000a0; color: var(--s0); font-size: 0.8125rem; cursor: pointer; }
+.obs-replay:hover { background: #000000d0; }
+.obs-replay:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@keyframes pv-slide { from { transform: translateX(-1.5rem); opacity: 0; } }
+@keyframes pv-fade { from { opacity: 0; } }
+@keyframes pv-pop { from { transform: scale(0.8); opacity: 0; } }
+@keyframes pv-stamp { from { transform: scale(2); opacity: 0; } }
+.obs.pv-on .msg { animation: pv-slide 0.5s ease-out both; }
+.obs.pv-on .msg:nth-child(2) { animation-delay: 0.25s; }
+.obs.pv-on .msg:nth-child(3) { animation-delay: 0.5s; }
+.obs.pv-on .alert-big, .obs.pv-on .alert-text { animation: pv-pop 0.5s ease-out both; }
+.obs.pv-on .alert-banner { animation: pv-slide 0.5s ease-out both; }
+.obs.pv-on .scard[data-anim="slide"] { animation: pv-slide 0.6s ease-out both; }
+.obs.pv-on .scard[data-anim="fade"] { animation: pv-fade 0.8s ease-out both; }
+.obs.pv-on .scard[data-anim="pop"] { animation: pv-pop 0.5s ease-out both; }
+.obs.pv-on .scard:not([data-anim="none"]) .sc-grid i.new { animation: pv-stamp 0.4s 0.7s ease-in both; }
+@media (prefers-reduced-motion: reduce) { .obs.pv-on * { animation: none !important; } }
 
 /* filter bar */
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--s900); }
@@ -1000,6 +1023,18 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .sc-grid i.on { border: 0; background: var(--cst); color: #1a1030; }
 .sc-grid i.new { box-shadow: 0 0 0 3px #ffffffcc; }
 .scard.rep .sc-plus { color: var(--s400); font-size: 0.875rem; }
+.obs.scaled .scard { padding: 2cqw; border-radius: 1.5cqw; }
+.obs.scaled .sc-head { gap: 1.5cqw; margin-bottom: 1.5cqw; }
+.obs.scaled .sc-head b { font-size: 2.6cqw; }
+.obs.scaled .sc-head small { font-size: 1.9cqw; }
+.obs.scaled .sc-head .avatar { width: 5cqw; height: 5cqw; font-size: 2.4cqw; }
+.obs.scaled .sc-plus { font-size: 3.4cqw; }
+.obs.scaled .scard.rep .sc-plus { font-size: 2cqw; }
+/* fit the 2:1 frame (height = 50cqw): a slot is as wide as the columns allow and as tall as the rows allow, whichever is smaller */
+.obs.scaled .scard { width: auto; --s: min(calc((66cqw - (var(--cols) - 1) * 1cqw) / var(--cols)), calc((34cqw - (var(--rows) - 1) * 1cqw) / var(--rows))); }
+.obs.scaled .sc-grid { gap: 1cqw; grid-template-columns: repeat(var(--cols), var(--s)); justify-content: center; }
+.obs.scaled .sc-grid i { box-sizing: border-box; font-size: min(2cqw, calc(var(--s) * 0.5)); border-width: min(0.3cqw, calc(var(--s) * 0.1)); }
+.obs.scaled .sc-grid i.new { box-shadow: 0 0 0 0.5cqw #ffffffcc; }
 .pinned { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: var(--t-primary); font-size: 0.875rem; }
 .pinned span { margin-right: auto; }
 .pinned .pi { color: var(--primary); }
@@ -2618,25 +2653,25 @@ primevue 4 — MIT
       <div class="tpl-grid compact">
         <label class="tpl"><input type="radio" name="chat-tpl" checked>
           <span class="choice"><span class="radio"></span>預設<span class="applied">使用中</span></span>
-          <div class="obs default" aria-hidden="true">
+          <div class="obs-box"><div class="obs default r-chat pv-on" aria-hidden="true">
             <div class="msg"><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
-          </div></label>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="chat-tpl">
           <span class="choice"><span class="radio"></span>精簡單行<span class="applied">使用中</span></span>
-          <div class="obs compact" aria-hidden="true">
+          <div class="obs-box"><div class="obs compact r-chat pv-on" aria-hidden="true">
             <div class="msg"><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
-          </div></label>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="chat-tpl">
           <span class="choice"><span class="radio"></span>泡泡<span class="applied">使用中</span></span>
-          <div class="obs bubble" aria-hidden="true">
+          <div class="obs-box"><div class="obs bubble r-chat pv-on" aria-hidden="true">
             <div class="msg"><b style="color:#0369a1">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><b style="color:#be185d">莓莓</b>OBS 裡的聊天室會長這樣。</div>
-          </div></label>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
       </div>
     </section>
   </div>
@@ -2656,13 +2691,13 @@ primevue 4 — MIT
       <div class="tpl-grid compact" role="radiogroup" aria-labelledby="alert-tpl">
         <label class="tpl"><input type="radio" name="alert-tpl" checked>
           <span class="choice"><span class="radio"></span>預設<span class="applied">使用中</span></span>
-          <div class="obs center" aria-hidden="true"><div class="alert-big"><i class="pi pi-star-fill"></i><strong>阿凱</strong>訂閱了 Tier 1</div></div></label>
+          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-big"><i class="pi pi-star-fill"></i><strong>阿凱</strong>訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="alert-tpl">
           <span class="choice"><span class="radio"></span>橫幅<span class="applied">使用中</span></span>
-          <div class="obs" aria-hidden="true" style="justify-content:flex-start"><div class="alert-banner">阿凱 訂閱了 Tier 1</div></div></label>
+          <div class="obs-box"><div class="obs pv-on" aria-hidden="true" style="justify-content:flex-start"><div class="alert-banner">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
         <label class="tpl"><input type="radio" name="alert-tpl">
           <span class="choice"><span class="radio"></span>純文字<span class="applied">使用中</span></span>
-          <div class="obs center" aria-hidden="true"><div class="alert-text">阿凱 訂閱了 Tier 1</div></div></label>
+          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-text">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
       </div>
     </section>
     <section aria-labelledby="alert-snd">
@@ -2815,14 +2850,14 @@ primevue 4 — MIT
             <div class="row"><label for="ce-bg">背景顏色</label><input id="ce-bg" type="color" value="#1e1b3a" class="input" style="padding:.125rem;height:2.25rem;max-width:5rem"></div>
             <div class="row"><span>印章圖案</span><span><button class="btn btn-secondary" type="button"><i class="pi pi-image"></i>選擇圖片</button> <span class="muted" style="font-size:.8125rem">目前：星星</span></span></div>
             <div class="row"><label for="ce-st">印章顏色</label><input id="ce-st" type="color" value="#d8b7ff" class="input" style="padding:.125rem;height:2.25rem;max-width:5rem"></div>
-            <div class="row"><label for="ce-cols">每排幾格</label><div class="vol"><input id="ce-cols" type="range" min="3" max="10" value="5"><output id="ce-cols-out">5</output></div></div>
+            <div class="row"><label for="ce-cols">每排幾格</label><div class="vol"><input id="ce-cols" type="range" min="1" max="20" value="5"><output id="ce-cols-out">5</output></div></div>
             <div class="row"><label for="ce-title">標題文字</label><input id="ce-title" class="input" value="#觀眾# 的集點卡"></div>
             <div class="row"><label for="ce-sub">說明文字</label><input id="ce-sub" class="input" value="集滿 #格數# 格換一首點歌"><span class="hint">可用：#觀眾# #章數# #次數# #格數#</span></div>
-            <div class="row"><label for="ce-anim">進場動畫</label><select id="ce-anim" class="select"><option>滑入</option><option>漸入</option><option>鏡切</option></select></div>
+            <div class="row"><label for="ce-anim">進場動畫</label><select id="ce-anim" class="select"><option value="slide">滑入</option><option value="fade">淡入</option><option value="pop">彈出</option><option value="none">沒有動畫</option></select></div>
             <div class="row"><span>今天已打過卡時</span><div class="seg" role="radiogroup" aria-label="重複打卡"><label><input type="radio" name="crep" checked><span>顯示「今天已打卡」</span></label><label><input type="radio" name="crep"><span>不顯示</span></label></div></div>
           </div>
           <div class="pack-sec">
-            <div class="sec-head" style="margin:0"><h3 style="margin:0;font-size:1rem">動畫包</h3><span class="muted" style="font-size:.8125rem">只在 OBS 和隔離的預覽框裡執行</span><button class="btn btn-secondary" type="button" style="margin-left:auto"><i class="pi pi-upload"></i>上傳動畫包（zip，最多 10 MB）</button></div>
+            <div class="sec-head" style="margin:0"><h3 style="margin:0;font-size:1rem">動畫包</h3><span class="muted" style="font-size:.8125rem">只在 OBS 和隔離的預覽框裡執行</span><span style="margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem .5rem;justify-content:flex-end"><button class="btn btn-text" type="button" data-dialog="packhelp"><i class="pi pi-book"></i>格式說明</button><button class="btn btn-secondary" type="button" data-pack-sample><i class="pi pi-download"></i>下載範例</button><button class="btn btn-secondary" type="button"><i class="pi pi-upload"></i>上傳動畫包</button></span></div>
             <ul class="pack-list">
               <li><b>夜空</b><span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span><button class="icon-btn" type="button" aria-label="刪除動畫包「夜空」" data-toast="info:「夜空」正在使用，先換成別的樣式再刪除。"><i class="pi pi-trash"></i></button></li>
               <li><b>櫻花飄落</b><button class="icon-btn" type="button" aria-label="刪除動畫包「櫻花飄落」" data-toast="success:已刪除動畫包「櫻花飄落」。"><i class="pi pi-trash"></i></button></li>
@@ -2831,9 +2866,9 @@ primevue 4 — MIT
         </section>
         <section aria-label="預覽" class="ce-prev-wrap">
           <div class="seg" role="radiogroup" aria-label="預覽情境" style="margin-bottom:.75rem"><label><input type="radio" name="cprev" value="new" checked><span>打卡成功 +1</span></label><label><input type="radio" name="cprev" value="rep"><span>今天已打過</span></label></div>
-          <div class="obs" style="aspect-ratio:4/3;justify-content:center;align-items:center">
+          <div class="obs-box"><div class="obs center scaled r-card pv-on" id="scard-frame">
             <div class="scard" id="scard"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b id="sc-title">小魚 的集點卡</b><small id="sc-sub">集滿 10 格換一首點歌</small></div><span class="sc-plus" id="sc-plus">+1</span></div><div class="sc-grid" id="sc-grid"></div></div>
-          </div>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div>
           <div style="display:flex;gap:.5rem;margin-top:.75rem"><button class="btn btn-primary" type="button" data-toast="success:已儲存卡片樣式。">儲存</button><button class="btn btn-secondary" type="button" data-toast="info:已在 OBS 播放一次預覽（測試，不寫紀錄）。"><i class="pi pi-play"></i>在 OBS 試播</button></div>
         </section>
       </div>
@@ -4639,6 +4674,26 @@ primevue 4 — MIT
     <button class="btn btn-primary" type="button" data-close="deduct" data-toast="success:已扣小魚 2 格，還有 10 格可用。">確定扣除</button>
   </div>
 </dialog>
+<dialog class="dlg dlg-wide" id="dlg-packhelp" aria-labelledby="ph-h">
+  <div class="dlg-body">
+    <h2 id="ph-h">動畫包格式</h2>
+    <div class="rows" style="padding:0">
+      <div class="row" style="align-items:start"><span>檔案</span><ul class="stack-sm" style="margin:0;padding-left:1.25rem">
+        <li><code>pack.json</code>：<code>{"name": "夜空"}</code>，名稱 1–100 字</li>
+        <li><code>index.html</code>：用 <code>data-card-stage</code> 和 <code>&lt;template data-card&gt;</code> 標出卡片</li>
+        <li>欄位用 <code>data-field</code> 指定：<code>title</code> <code>description</code> <code>name</code> <code>count</code> <code>banner</code> <code>avatar</code> <code>slots</code></li>
+        <li>CSS、圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）</li>
+      </ul></div>
+      <div class="row" style="align-items:start"><span>不行</span><span><code>.js</code>、<code>&lt;script&gt;</code>、<code>on*</code> 屬性、<code>javascript:</code>、SVG</span></div>
+      <div class="row"><span>大小</span><span>zip 最多 10 MB、200 個檔案，解開後最多 20 MB</span></div>
+      <div class="row"><span>做法</span><span>下載範例，改 <code>index.html</code> 和 CSS，壓回 zip 再上傳，右邊預覽馬上看到</span></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-secondary" type="button" data-close data-pack-sample><i class="pi pi-download"></i>下載範例</button>
+    <button class="btn btn-primary" type="button" data-close autofocus>關閉</button>
+  </div>
+</dialog>
 <dialog class="dlg dlg-wide" id="dlg-audit" aria-labelledby="au-h">
   <div class="dlg-body">
     <h2 id="au-h">異動紀錄</h2>
@@ -5701,12 +5756,7 @@ document.getElementById('estop').addEventListener('click', () => {
   toast('warn', '已停止正在播的 1 個、取消排隊中的 2 個；已記錄的資料不受影響。')
 })
 setInterval(() => { const m = document.getElementById('jp-meter'); if (m && !m.closest('[hidden]')) m.style.width = (15 + Math.random() * 60).toFixed(0) + '%' }, 300)
-const ce = { bg: document.getElementById('ce-bg'), st: document.getElementById('ce-st'), cols: document.getElementById('ce-cols'), title: document.getElementById('ce-title'), sub: document.getElementById('ce-sub') }
-function renderCard() {
-  const card = document.getElementById('scard'), rep = document.querySelector('input[name="cprev"]:checked').value === 'rep'
-  card.style.setProperty('--cbg', ce.bg.value); card.style.setProperty('--cst', ce.st.value); card.style.setProperty('--cols', ce.cols.value)
-  document.getElementById('ce-cols-out').textContent = ce.cols.value
-  // 集點卡 progress from the lifetime count and 集點卡格數 (docs/modules/checkin.md): up to 20 slots as dots, more as a bar; text "stamps/slots" either way
+// 集點卡 progress from the lifetime count and 集點卡格數 (docs/modules/checkin.md): up to 20 slots as dots, more as a bar; text "stamps/slots" either way
 {
   const renderStamps = () => {
     const slots = Math.min(100, Math.max(1, Math.round(+document.getElementById('slots').value) || 10))
@@ -5727,15 +5777,30 @@ function renderCard() {
   renderStamps()
 }
 const fill = (t) => t.replaceAll('#觀眾#', '小魚').replaceAll('#章數#', '7').replaceAll('#次數#', '47').replaceAll('#格數#', '10')
+const ce = { bg: document.getElementById('ce-bg'), st: document.getElementById('ce-st'), cols: document.getElementById('ce-cols'), title: document.getElementById('ce-title'), sub: document.getElementById('ce-sub') }
+function renderCard() {
+  const card = document.getElementById('scard'), rep = document.querySelector('input[name="cprev"]:checked').value === 'rep'
+  card.style.setProperty('--cbg', ce.bg.value); card.style.setProperty('--cst', ce.st.value); card.style.setProperty('--cols', ce.cols.value); card.style.setProperty('--rows', Math.ceil(10 / ce.cols.value))
+  document.getElementById('ce-cols-out').textContent = ce.cols.value
   document.getElementById('sc-title').textContent = fill(ce.title.value)
   document.getElementById('sc-sub').textContent = fill(ce.sub.value)
   card.classList.toggle('rep', rep)
+  card.dataset.anim = document.getElementById('ce-anim').value
   document.getElementById('sc-plus').textContent = rep ? '今天已打卡' : '+1'
   const grid = document.getElementById('sc-grid'); grid.replaceChildren()
   for (let i = 1; i <= 10; i++) { const d = document.createElement('i'); if (i <= 7) d.className = 'on' + (i === 7 && !rep ? ' new' : ''); d.textContent = i <= 7 ? '★' : String(i); grid.append(d) }
 }
 Object.values(ce).forEach((el) => el.addEventListener('input', renderCard))
-document.querySelectorAll('input[name="cprev"]').forEach((r) => r.addEventListener('change', renderCard))
+// replay: restart the entrance animation of the frame next to the button; other form changes update the card without replaying
+function replayPreview(frame) { frame.classList.remove('pv-on'); void frame.offsetWidth; frame.classList.add('pv-on') }
+document.addEventListener('click', (e) => { const b = e.target.closest('.obs-replay'); if (b) replayPreview(b.closest('.obs-box').querySelector('.obs')) })
+document.getElementById('ce-anim').addEventListener('change', () => { renderCard(); replayPreview(document.getElementById('scard-frame')) })
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-pack-sample]')) return
+  const label = document.querySelector('input[name="cstyle"]:checked').nextElementSibling.textContent
+  toast('success', `已下載「${label.startsWith('內建：') ? label.slice(3) : '簡約'}」範例動畫包。`)
+})
+document.querySelectorAll('input[name="cprev"]').forEach((r) => r.addEventListener('change', () => { renderCard(); replayPreview(document.getElementById('scard-frame')) }))
 renderCard()
 // ---- every page change closes the 更多 menu ----
 const baseShow = show
