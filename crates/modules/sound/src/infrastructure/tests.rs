@@ -846,8 +846,8 @@ async fn a_reward_slot_takes_several_sounds_and_picks_another_each_time() {
         "kept as a list"
     );
 
-    // Ten picks: all three come up, never the same twice in a row.
-    let picks: Vec<String> = (0..10)
+    // Thirty picks: all three come up, never the same twice in a row (ten missed one in about 1 run of 256).
+    let picks: Vec<String> = (0..30)
         .map(|_| match service.cue("reward.r1") {
             crate::domain::Cue::File { id, .. } => id,
             other => panic!("{other:?}"),
