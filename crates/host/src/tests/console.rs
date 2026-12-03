@@ -554,7 +554,8 @@ async fn a_revoked_device_is_refused_at_once_and_its_socket_closes() {
         ),
         "{next:?}"
     );
-    assert_eq!(session(port, &cookie).await.0, 401);
+    let answer = session(port, &cookie).await;
+    assert_eq!(answer.0, 401, "{}", answer.1);
     assert_eq!(session(port, &other).await.0, 200, "the other device stays");
     let (status, body) = admin(
         &console,
@@ -590,7 +591,8 @@ async fn devices_survive_a_restart_but_not_90_idle_days() {
     drop(first);
 
     let (second, _) = start(dir.path(), Some(port), Arc::new(EventBus::default())).await;
-    assert_eq!(session(port, &cookie).await.0, 200);
+    let answer = session(port, &cookie).await;
+    assert_eq!(answer.0, 200, "{}", answer.1);
     switch(dir.path(), false, Some(port));
     second.apply().await;
     drop(second);
@@ -604,7 +606,8 @@ async fn devices_survive_a_restart_but_not_90_idle_days() {
     saved["devices"][0]["lastUsedAt"] = toolkit_core::time::millis(long_ago).into();
     std::fs::write(&path, saved.to_string()).unwrap();
     let (third, _) = start(dir.path(), Some(port), Arc::new(EventBus::default())).await;
-    assert_eq!(session(port, &cookie).await.0, 401);
+    let answer = session(port, &cookie).await;
+    assert_eq!(answer.0, 401, "{}", answer.1);
     assert!(third.devices().list().is_empty());
     let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(kept["devices"], serde_json::json!([]));
@@ -683,7 +686,8 @@ async fn a_new_port_revokes_every_device_and_voids_the_code() {
     .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(console.devices().list().len(), 1);
-    assert_eq!(session(port, &cookie).await.0, 200);
+    let answer = session(port, &cookie).await;
+    assert_eq!(answer.0, 200, "{}", answer.1);
 
     for bad in [80, 47810] {
         let (status, body) = admin(
