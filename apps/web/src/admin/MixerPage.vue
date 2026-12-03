@@ -11,7 +11,7 @@
     <section v-else class="stack" :aria-label="t('mixer.inputs')">
       <div class="mix-head">
         <label for="mix-scene">{{ t('mixer.scene') }}</label>
-        <Select v-model="mixPick" input-id="mix-scene" :options="pickOptions" option-label="label" option-value="value" />
+        <Select :model-value="mixPick" input-id="mix-scene" :options="pickOptions" option-label="label" option-value="value" @update:model-value="setMixPick" />
         <span v-if="scene === state.scene" class="tag">{{ t('scene.onAir') }}</span>
         <span v-else-if="state.studioMode && scene === state.preview" class="tag preview">{{ t('scene.preview') }}</span>
       </div>
@@ -52,7 +52,7 @@ import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'
 import { errorToast, servicesDown, useLiveEvents } from './home'
-import { FOLLOW_LIVE, FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, useMeters, useMic } from './mixer'
+import { FOLLOW_LIVE, FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, setMixPick, useMeters, useMic } from './mixer'
 import MixerRow from './MixerRow.vue'
 import { obsReady } from './scenes'
 

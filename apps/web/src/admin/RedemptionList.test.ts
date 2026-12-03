@@ -4,7 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { twitchOverview } from './home'
+import { setTwitchOverview, twitchOverview } from './home'
 import RedemptionList from './RedemptionList.vue'
 import type { RedemptionRecord } from './redemptions'
 import { testRouter } from './testRouter'
@@ -39,7 +39,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   toastAdd.mockReset()
-  twitchOverview.value = undefined
+  setTwitchOverview(undefined)
   document.body.innerHTML = ''
 })
 
@@ -104,7 +104,7 @@ describe('handling a waiting redemption', () => {
     }
   })
   const signedIn = (scopes: string[]) => {
-    twitchOverview.value = { client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } }
+    setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } })
   }
   const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
   const rewards = [{ id: 'w-own', manageable: true }, { id: 'w-dash', manageable: false }]
@@ -164,7 +164,7 @@ describe('handling a waiting redemption', () => {
     await flushPromises()
     expect(get).toHaveBeenCalledTimes(1)
     expect(button(w, t('redemption.fulfil'))).toBeDefined()
-    twitchOverview.value = { ...twitchOverview.value!, scopes: [], status: { state: 'signed_out' } }
+    setTwitchOverview({ ...twitchOverview.value!, scopes: [], status: { state: 'signed_out' } })
     await flushPromises()
     expect(w.find('.actions').exists()).toBe(false)
   })

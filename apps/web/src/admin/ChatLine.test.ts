@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import ChatLine from './ChatLine.vue'
-import { DEFAULT_DISPLAY, avatars, badgeImages, chatDisplay, sharedChannels } from './chatDisplay'
+import { DEFAULT_DISPLAY, seedChatState, sharedChannels } from './chatDisplay'
 import type { LoggedChat } from './chatLog'
 
 const msg = (over: Partial<LoggedChat['payload']> = {}, deleted = false): LoggedChat => ({
@@ -20,15 +20,15 @@ const line = (m: LoggedChat, broadcasterId?: string) => mount(ChatLine, { props:
 const t = i18n.global.t
 
 afterEach(() => {
-  chatDisplay.value = DEFAULT_DISPLAY
-  badgeImages.value = new Map()
-  avatars.value = new Map()
+  seedChatState()
 })
 
 describe('ChatLine', () => {
   it('shows the avatar and the badges Twitch gave images for, and viewer text as text', () => {
-    avatars.value = new Map([['7', 'https://static-cdn.jtvnw.net/a.png']])
-    badgeImages.value = new Map([['moderator/1', { setId: 'moderator', id: '1', title: 'Moderator', url: 'https://static-cdn.jtvnw.net/m' }]])
+    seedChatState({
+      avatars: new Map([['7', 'https://static-cdn.jtvnw.net/a.png']]),
+      badges: new Map([['moderator/1', { setId: 'moderator', id: '1', title: 'Moderator', url: 'https://static-cdn.jtvnw.net/m' }]]),
+    })
     const w = line(
       msg({
         twitchBadges: [
@@ -48,8 +48,7 @@ describe('ChatLine', () => {
   })
 
   it('follows the display settings and marks deleted, shared and own lines', () => {
-    avatars.value = new Map([['7', 'https://static-cdn.jtvnw.net/a.png']])
-    chatDisplay.value = { ...DEFAULT_DISPLAY, avatars: false, time: false, style: 'compact' }
+    seedChatState({ avatars: new Map([['7', 'https://static-cdn.jtvnw.net/a.png']]), display: { ...DEFAULT_DISPLAY, avatars: false, time: false, style: 'compact' } })
     const shared = line(msg({ sharedFrom: { userId: '99', userLogin: 'pianocat', userName: 'PianoCat' } }))
     expect(shared.find('img').exists()).toBe(false)
     expect(shared.find('time').exists()).toBe(false)

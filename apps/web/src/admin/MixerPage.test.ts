@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import MixerPage from './MixerPage.vue'
-import { FOLLOW_LIVE, mixPick } from './mixer'
+import { FOLLOW_LIVE, setMixPick } from './mixer'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -55,7 +55,7 @@ const names = (el: Element | undefined) => [...(el?.querySelectorAll('.mix-name 
 beforeEach(() => {
   seq = 0
   sockets = []
-  mixPick.value = FOLLOW_LIVE
+  setMixPick(FOLLOW_LIVE)
   vi.stubGlobal(
     'WebSocket',
     class {

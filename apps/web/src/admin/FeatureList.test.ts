@@ -5,8 +5,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
-import { TILES, twitchOverview } from './home'
-import { useServices } from './services'
+import { setTwitchOverview, TILES, twitchOverview } from './home'
+import { setServices } from './services'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -60,10 +60,10 @@ describe('FeatureList', () => {
     try {
       expect(link().attributes('href')).toBe('/viewers')
       // Twitch not used: its pages are closed, so there is nothing to open.
-      useServices().unused = ['twitch']
+      setServices({ unused: ['twitch'], parked: [] })
       expect(link().exists()).toBe(false)
     } finally {
-      useServices().unused = []
+      setServices({ unused: [], parked: [] })
       vi.unstubAllEnvs()
     }
   })
@@ -140,7 +140,7 @@ describe('FeatureList group switches', () => {
   })
 
   it('turning on a feature without its Twitch scopes hands them to the permission list, and leaves it off', async () => {
-    twitchOverview.value = { client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } }
+    setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'stream-info', enabled: false, closed: false }], busy: false, loadText: '' },
       global: { plugins: [testRouter(), i18n, PrimeVue] },
@@ -153,16 +153,16 @@ describe('FeatureList group switches', () => {
     expect(wrapper.emitted('toggle')).toBeUndefined()
     expect(wrapper.emitted('scopes')![0]).toEqual([['channel:manage:broadcast'], [{ id: 'stream-info', enabled: true }]])
     // Already granted: it just turns on.
-    twitchOverview.value = { ...twitchOverview.value, scopes: ['channel:manage:broadcast'] }
+    setTwitchOverview({ ...twitchOverview.value!, scopes: ['channel:manage:broadcast'] })
     await wrapper.get('#module-stream-info').trigger('change')
     expect(wrapper.emitted('toggle')).toHaveLength(1)
     expect(wrapper.emitted('scopes')).toHaveLength(1)
-    twitchOverview.value = undefined
+    setTwitchOverview(undefined)
     wrapper.unmount()
   })
 
   it('turning a group on leaves the features still needing Twitch scopes off, and says so', async () => {
-    twitchOverview.value = { client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: [], status: { state: 'signed_in', user_id: '1', login: 'me' } }
+    setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: [], status: { state: 'signed_in', user_id: '1', login: 'me' } })
     try {
       // 投票與預測 and 頻道點數獎勵管理 need scopes the sign-in lacks.
       const wrapper = mounted(['alerts', 'checkin', 'redemption', 'marathon'])
@@ -177,7 +177,7 @@ describe('FeatureList group switches', () => {
       expect(wrapper.emitted('bulk')![0][0]).toEqual([{ id: 'counter', enabled: true }])
       wrapper.unmount()
     } finally {
-      twitchOverview.value = undefined
+      setTwitchOverview(undefined)
     }
   })
 

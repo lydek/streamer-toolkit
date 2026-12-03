@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, shallowReadonly } from 'vue'
 import { type Schemas, api, client } from './api'
 
 /**
@@ -17,7 +17,7 @@ export function useTabBar() {
     .catch(() => {
       loading = undefined
     })
-  return state
+  return shallowReadonly(state)
 }
 
 /** Saves the arrangement (`null` restores the defaults) and shows it once the Host has it. */

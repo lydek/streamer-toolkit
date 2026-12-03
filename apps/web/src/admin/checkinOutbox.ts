@@ -1,4 +1,4 @@
-import { type Ref, onScopeDispose, shallowRef, watch } from 'vue'
+import { type Ref, onScopeDispose, computed, shallowRef, watch } from 'vue'
 import type { Incoming } from '../overlay/chat/chat'
 import { type Schemas, api, client } from './api'
 
@@ -8,6 +8,7 @@ import { type Schemas, api, client } from './api'
  * bar hands each one over (`acceptOutbox`), so nobody asks again.
  */
 const outbox = shallowRef<Schemas['CheckinOutbox']>()
+const shown = computed(() => outbox.value)
 let reading: Promise<Schemas['CheckinOutbox']> | undefined
 let reads = 0
 
@@ -39,7 +40,7 @@ export function acceptOutbox(msg: Incoming) {
 }
 
 /** The shared outbox while `wanted` is true (e.g. while the check-in module is on): read once, then pushed. */
-export function useCheckinOutbox(wanted: () => boolean = () => true): { outbox: Ref<Schemas['CheckinOutbox'] | undefined> } {
+export function useCheckinOutbox(wanted: () => boolean = () => true): { outbox: Readonly<Ref<Schemas['CheckinOutbox'] | undefined>> } {
   const stop = watch(
     wanted,
     (want) => {
@@ -48,5 +49,5 @@ export function useCheckinOutbox(wanted: () => boolean = () => true): { outbox: 
     { immediate: true },
   )
   onScopeDispose(stop)
-  return { outbox }
+  return { outbox: shown }
 }

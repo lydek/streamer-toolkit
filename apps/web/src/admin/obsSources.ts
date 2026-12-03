@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { type Schemas, api, client } from './api'
 
 /*
@@ -158,6 +158,7 @@ export function obsPresence(overlay: string, data: Schemas['ObsSources'] | undef
 
 // One shared copy for every status link: read when a page with one opens, at most once per couple of seconds.
 const shared = shallowRef<Schemas['ObsSources']>()
+const view = computed(() => shared.value)
 let readAt = 0
 let reading: Promise<void> | undefined
 // Asked to read right now while a read was under way: that read may have started before the change, so one more.
@@ -181,5 +182,5 @@ export function useObsSources(force = false) {
         }
       })
   }
-  return shared
+  return view
 }

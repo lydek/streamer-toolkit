@@ -1,17 +1,22 @@
-import { type ShallowRef, onScopeDispose, reactive, shallowRef, watch } from 'vue'
+import { type ShallowRef, computed, onScopeDispose, reactive, readonly, shallowRef, watch } from 'vue'
 import { MAX_MESSAGES, removes, type ChatEvent, type Incoming } from '../overlay/chat/chat'
 import { adminToken, type Schemas } from './api'
 import { SOON_PAGES } from './tabs'
 
 /** The Twitch status, kept on the latest `twitch.status` by the app (and the setup page); undefined until the first one. */
-export const twitchOverview = shallowRef<Schemas['Overview']>()
+const overview = shallowRef<Schemas['Overview']>()
+export const twitchOverview = computed(() => overview.value)
+/** Sets the Twitch status; `followTwitch` does it in the app, tests call it directly. */
+export const setTwitchOverview = (next: Schemas['Overview'] | undefined) => {
+  overview.value = next
+}
 
 /** Keeps `twitchOverview` on the latest `twitch.status` `live` brings (the snapshot after every reconnect too). */
 export function followTwitch(live: ShallowRef<LiveState>) {
   watch(
     () => live.value.twitch,
-    (overview) => {
-      if (overview) twitchOverview.value = overview
+    (latest) => {
+      if (latest) setTwitchOverview(latest)
     },
     { immediate: true },
   )
@@ -21,7 +26,10 @@ export function followTwitch(live: ShallowRef<LiveState>) {
  * Whether Twitch or OBS is down right now, set by the app from its lights. Unknown (still loading) is not down,
  * and losing the Host's own connection is not a service going down.
  */
-export const servicesDown = reactive({ twitch: false, obs: false })
+const down = reactive({ twitch: false, obs: false })
+export const servicesDown = readonly(down)
+/** Only appEvents.ts derives this (tests set it directly). */
+export const setServicesDown = (next: { twitch: boolean; obs: boolean }) => Object.assign(down, next)
 export const isDown = (l: Light) => (l.state === 'error' || l.state === 'reconnecting') && l.key !== 'home.status.failed'
 
 /** A status light in the status bar. `key` is the i18n key of its state text. */

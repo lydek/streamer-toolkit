@@ -4,10 +4,10 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
-import { twitchOverview } from './home'
+import { setTwitchOverview } from './home'
 import { useObsSources } from './obsSources'
 import RaidsPage from './RaidsPage.vue'
-import { picking } from './scopes'
+import { clearPicking, picking } from './scopes'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -37,12 +37,12 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   toastAdd.mockReset()
-  twitchOverview.value = undefined
-  picking.value = undefined
+  setTwitchOverview(undefined)
+  clearPicking()
 })
 
 async function open(scopes: string[]) {
-  twitchOverview.value = overview(scopes) as never
+  setTwitchOverview(overview(scopes) as never)
   const router = testRouter([{ path: '/settings/:section', component: { render: () => null } }])
   await router.push('/')
   const w = mount(RaidsPage, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })

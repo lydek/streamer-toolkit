@@ -4,8 +4,8 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { useAfterNumbers } from './afterNumbers'
-import { useDock } from './dock'
+import { setAfterNumbers } from './afterNumbers'
+import { setDocked } from './dock'
 import { onDrawerSubmit, useDrawer } from './drawer'
 import { type Stage, UNBUILT_TILES } from './home'
 import HomeView from './HomeView.vue'
@@ -123,11 +123,10 @@ describe('HomeView mixer tile', () => {
 
 describe('HomeView chat tile', () => {
   it('steps aside while the chat panel is docked beside the page', async () => {
-    const dock = useDock()
-    dock.docked = true
+    setDocked(true)
     await home()
     expect(document.querySelector('[data-drawer-tile="chat"]')).toBeNull()
-    dock.docked = false
+    setDocked(false)
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="chat"]')).not.toBeNull()
   })
@@ -258,7 +257,7 @@ describe('HomeView blocks that open in place', () => {
 })
 
 describe('HomeView numbers after the stream', () => {
-  afterEach(() => Object.assign(useAfterNumbers(), { mode: 'show', revealed: [] }))
+  afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
 
   it('masks a tile number with a button that shows only that one, and folds the tiles away for 整頁不顯示', async () => {
     const data: Record<string, unknown> = {
@@ -270,7 +269,7 @@ describe('HomeView numbers after the stream', () => {
     vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
     vi.spyOn(client, 'POST').mockImplementation((() => ok(undefined)) as never)
     await home()
-    Object.assign(useAfterNumbers(), { mode: 'mask', revealed: [] })
+    setAfterNumbers({ mode: 'mask', revealed: [] })
     await pickStage('after')
     const tile = () => document.querySelector('[data-drawer-tile="sound"]')!
     expect(tile().querySelector('.num')!.textContent).toContain('––')
@@ -283,7 +282,7 @@ describe('HomeView numbers after the stream', () => {
     expect(tile().querySelector('.num')!.textContent).toContain('1')
     expect(drawer.current.value).toBeNull()
 
-    Object.assign(useAfterNumbers(), { mode: 'hide' })
+    setAfterNumbers({ mode: 'hide' })
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="sound"]')).toBeNull()
     ;[...document.querySelectorAll<HTMLButtonElement>('#tiles button')].find((b) => b.textContent?.trim() === t('home.numbers.peek'))!.click()
@@ -297,7 +296,7 @@ describe('HomeView numbers after the stream', () => {
 })
 
 describe('HomeView masked numbers and word values', () => {
-  afterEach(() => Object.assign(useAfterNumbers(), { mode: 'show', revealed: [] }))
+  afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
 
   it('leaves a state like 開著 on the mic tile, and its button, alone', async () => {
     let socket!: { onmessage?: (e: { data: string }) => void }
@@ -321,7 +320,7 @@ describe('HomeView masked numbers and word values', () => {
                 ? { count: 0, recent: [] }
                 : responses[path],
       )) as never)
-    Object.assign(useAfterNumbers(), { mode: 'mask', revealed: [] })
+    setAfterNumbers({ mode: 'mask', revealed: [] })
     await home()
     const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
@@ -335,7 +334,7 @@ describe('HomeView masked numbers and word values', () => {
 })
 
 describe('HomeView stats tile after the stream', () => {
-  afterEach(() => Object.assign(useAfterNumbers(), { mode: 'show', revealed: [] }))
+  afterEach(() => setAfterNumbers({ mode: 'show', revealed: [] }))
 
   it('masks its counts, folded and opened, when the numbers are masked', async () => {
     const data: Record<string, unknown> = {
@@ -347,7 +346,7 @@ describe('HomeView stats tile after the stream', () => {
       },
     }
     vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
-    Object.assign(useAfterNumbers(), { mode: 'mask', revealed: [] })
+    setAfterNumbers({ mode: 'mask', revealed: [] })
     await home()
     // At once, not after the few seconds a tile's line usually waits.
     await pickStage('after')

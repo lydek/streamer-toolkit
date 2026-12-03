@@ -32,7 +32,7 @@ import CheckinOutbox from './CheckinOutbox.vue'
 import FeatureList from './FeatureList.vue'
 import { FEATURES, type Service, unusedBy } from './features'
 import { errorToast, twitchOverview } from './home'
-import { pendingGrant, requestScopes } from './scopes'
+import { clearGrant, markGrantSeen, pendingGrant, requestScopes } from './scopes'
 import { saveServices, useServices } from './services'
 
 // Settings › features. `run` is the page's action runner (it sets `busy`, then refreshes the Twitch overview and the
@@ -153,11 +153,11 @@ watch(
     if (!p || !o) return
     // Until the new sign-in shows its code, a signed-in overview is still the one from before it.
     if (o.status.state === 'pending') {
-      if (!p.seen) pendingGrant.value = { ...p, seen: true }
+      if (!p.seen) markGrantSeen()
       return
     }
     if (!p.seen) return
-    pendingGrant.value = undefined
+    clearGrant()
     if (o.status.state === 'signed_in' && p.scopes.every((s) => o.scopes?.includes(s))) void applyBulk(p.changes, false)
   },
   { immediate: true },

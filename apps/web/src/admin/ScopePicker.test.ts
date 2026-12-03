@@ -4,9 +4,9 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { shareModules } from './features'
-import { twitchOverview } from './home'
+import { setTwitchOverview, twitchOverview } from './home'
 import ScopePicker from './ScopePicker.vue'
-import { pendingGrant, picking, signIn } from './scopes'
+import { clearGrant, pendingGrant, picking, signIn } from './scopes'
 
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
@@ -28,17 +28,17 @@ beforeEach(() => {
   const modules = ['bot', 'polls', 'stream-info', 'rewards'].map((id) => ({ id, enabled: id === 'bot' || id === 'polls', closed: false }))
   client.GET.mockResolvedValue(ok(modules))
   shareModules(modules)
-  twitchOverview.value = {
+  setTwitchOverview({
     client_id: 'cid',
     eventsub_connected: true,
     irc_connected: false,
     scopes: ['user:read:chat', 'user:write:chat'],
     status: { state: 'signed_in', user_id: '1', login: 'me' },
-  } as never
+  } as never)
 })
 afterEach(() => {
-  twitchOverview.value = undefined
-  pendingGrant.value = undefined
+  setTwitchOverview(undefined)
+  clearGrant()
   document.body.innerHTML = ''
 })
 
@@ -57,7 +57,7 @@ describe('ScopePicker', () => {
     await done
 
     // Granted: ticked; the filter, not built yet, does not hold on to the permission.
-    twitchOverview.value = { ...twitchOverview.value!, scopes: ['user:read:chat', PIN] }
+    setTwitchOverview({ ...twitchOverview.value!, scopes: ['user:read:chat', PIN] })
     done = signIn()
     await flushPromises()
     expect(box(w, 'chatPin').checked).toBe(true)
@@ -126,7 +126,7 @@ describe('ScopePicker', () => {
   })
 
   it('signed out, it says sign in rather than sign in again', async () => {
-    twitchOverview.value = { client_id: 'cid', eventsub_connected: false, irc_connected: false, scopes: [], status: { state: 'signed_out' } } as never
+    setTwitchOverview({ client_id: 'cid', eventsub_connected: false, irc_connected: false, scopes: [], status: { state: 'signed_out' } } as never)
     const w = open()
     void signIn()
     await flushPromises()

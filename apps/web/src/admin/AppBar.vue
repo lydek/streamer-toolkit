@@ -179,7 +179,7 @@ import { clockText, errorToast } from './home'
 import PendingCount from './PendingCount.vue'
 import StatusLight from './StatusLight.vue'
 import { summaryLight } from './services'
-import { DOCK_WIDE_QUERY, saveDock, useDock } from './dock'
+import { DOCK_WIDE_QUERY, saveDock, setOpen, setSheet, useDock } from './dock'
 import { useModules } from './features'
 import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
@@ -274,10 +274,10 @@ wideQuery.addEventListener('change', onWide)
 const chatOpen = computed(() => (wide.value ? dock.open : dock.sheet))
 function toggleChat() {
   if (!wide.value) {
-    dock.sheet = !dock.sheet
+    setSheet(!dock.sheet)
     return
   }
-  dock.open = !dock.open
+  setOpen(!dock.open)
   saveDock().catch((e) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e))))
 }
 const simulate = ref<InstanceType<typeof SimulateDialog>>()

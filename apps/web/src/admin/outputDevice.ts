@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 
 /*
  * 試聽用的輸出裝置: the admin window's previews (sounds, music) play on the chosen device; OBS keeps its own. The
@@ -22,10 +22,11 @@ function read(): OutputDevice | undefined {
 }
 
 /** The chosen device; `undefined` is the default one. */
-export const outputDevice = shallowRef<OutputDevice | undefined>(read())
+const chosen = shallowRef<OutputDevice | undefined>(read())
+export const outputDevice = computed(() => chosen.value)
 
 export function chooseOutput(device: OutputDevice | undefined) {
-  outputDevice.value = device
+  chosen.value = device
   if (device) localStorage.setItem(KEY, JSON.stringify(device))
   else localStorage.removeItem(KEY)
 }

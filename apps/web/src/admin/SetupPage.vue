@@ -108,7 +108,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { errorToast, followTwitch, successToast, twitchOverview, useLiveEvents } from './home'
+import { errorToast, followTwitch, setTwitchOverview, successToast, twitchOverview, useLiveEvents } from './home'
 import { OVERLAYS } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
@@ -149,7 +149,7 @@ const openPage = (page: 'security' | 'console') =>
   invoke('open_twitch_page', { page }).catch((code) => report(new ApiError(String(code))))
 
 async function refreshTwitch() {
-  overview.value = await api(client.GET('/api/admin/twitch'))
+  setTwitchOverview(await api(client.GET('/api/admin/twitch')))
 }
 
 async function run(action: () => Promise<unknown>) {

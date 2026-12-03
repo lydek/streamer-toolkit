@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, shallowReadonly } from 'vue'
 import { type Schemas, api, client } from './api'
 
 export type Service = Schemas['ExternalService']
@@ -19,12 +19,17 @@ export function useServices() {
     .catch(() => {
       loading = undefined
     })
-  return state
+  return shallowReadonly(state)
 }
 
 /** Saves the choice and shows it once the Host has it. */
 export async function saveServices(next: ServiceUse) {
   await api(client.PUT('/api/admin/services', { body: next }))
+  setServices(next)
+}
+
+/** Shows the choice without saving it; `saveServices` calls it once the Host has the choice. */
+export function setServices(next: ServiceUse) {
   Object.assign(state, next)
 }
 

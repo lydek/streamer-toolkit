@@ -4,7 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { twitchOverview } from './home'
+import { setTwitchOverview, twitchOverview } from './home'
 import { forgetSetup, needsSetup } from './setup'
 import SetupPage from './SetupPage.vue'
 import { testRouter } from './testRouter'
@@ -20,7 +20,7 @@ let put: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
   forgetSetup()
-  twitchOverview.value = undefined
+  setTwitchOverview(undefined)
   toastAdd.mockReset()
   put = vi.fn(() => ok())
   vi.spyOn(client, 'PUT').mockImplementation(put as never)

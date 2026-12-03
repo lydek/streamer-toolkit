@@ -40,12 +40,20 @@ describe('useDock', () => {
   })
 
   it('saves the side with the rest of the docked state', async () => {
+    await dockAfterLoad({ open: true, width: 300 })
+    const { client } = await import('./api')
+    const { setSide } = await import('./dock')
+    await setSide('left')
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/chat-dock', { body: { open: true, width: 300, side: 'left' } })
+  })
+
+  it('puts the old side back and throws when saving the side fails', async () => {
     const { dock } = await dockAfterLoad({ open: true, width: 300 })
     const { client } = await import('./api')
-    const { saveDock } = await import('./dock')
-    dock.side = 'left'
-    await saveDock()
-    expect(client.PUT).toHaveBeenCalledWith('/api/admin/chat-dock', { body: { open: true, width: 300, side: 'left' } })
+    vi.mocked(client.PUT).mockRejectedValueOnce(new Error('down'))
+    const { setSide } = await import('./dock')
+    await expect(setSide('left')).rejects.toThrow('down')
+    expect(dock.side).toBe('right')
   })
 })
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import ChatComposer from './ChatComposer.vue'
-import { twitchOverview } from './home'
+import { setTwitchOverview } from './home'
 import { picking } from './scopes'
 import { testRouter } from './testRouter'
 
@@ -31,7 +31,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   toastAdd.mockReset()
-  twitchOverview.value = undefined
+  setTwitchOverview(undefined)
 })
 
 async function open() {
@@ -41,11 +41,11 @@ async function open() {
 }
 
 it('waits for a sign-in, and offers to grant the chat scope when it is missing', async () => {
-  twitchOverview.value = overview('signed_out', []) as never
+  setTwitchOverview(overview('signed_out', []) as never)
   const { w: out } = await open()
   expect(out.get('input').attributes('disabled')).toBeDefined()
 
-  twitchOverview.value = overview('signed_in', ['user:read:chat']) as never
+  setTwitchOverview(overview('signed_in', ['user:read:chat']) as never)
   const { w, router } = await open()
   expect(w.find('input').exists()).toBe(false)
   await w.get('button').trigger('click')
@@ -59,7 +59,7 @@ it('waits for a sign-in, and offers to grant the chat scope when it is missing',
 })
 
 it('sends on Enter and clears the box, and says why Twitch did not send it', async () => {
-  twitchOverview.value = overview('signed_in', ['user:write:chat']) as never
+  setTwitchOverview(overview('signed_in', ['user:write:chat']) as never)
   const { w } = await open()
   await w.get('input').setValue('  大家好  ')
   await w.get('input').trigger('keydown', { key: 'Enter' })
