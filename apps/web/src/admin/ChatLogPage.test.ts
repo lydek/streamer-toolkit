@@ -8,6 +8,7 @@ import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
 import ChatLogPage from './ChatLogPage.vue'
+import { testRouter } from './testRouter'
 
 type Snapshot = Extract<Incoming, { type: 'snapshot' }>
 
@@ -79,7 +80,7 @@ beforeEach(() => {
 async function setup() {
   const wrapper = mount(ChatLogPage, {
     global: {
-      plugins: [i18n, PrimeVue],
+      plugins: [i18n, PrimeVue, testRouter()],
       stubs: { FullPage: { template: '<div><slot /></div>' }, ChatComposer: true, ChatDisplayMenu: true },
     },
   })

@@ -2,12 +2,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
 import { twitchOverview } from './home'
 import ShoutoutsPage from './ShoutoutsPage.vue'
+import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
 vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
@@ -75,7 +75,7 @@ afterEach(() => {
 })
 
 async function page() {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/shoutouts', component: ShoutoutsPage }] })
+  const router = testRouter([{ path: '/shoutouts', component: ShoutoutsPage }])
   await router.push('/shoutouts')
   const wrapper = mount(ShoutoutsPage, {
     global: { plugins: [router, i18n, PrimeVue], stubs: { ObsStatusLink: true } },
