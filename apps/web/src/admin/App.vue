@@ -26,8 +26,12 @@ import { applyTextSize, useTextSize } from './textsize'
 import CloseHint from './CloseHint.vue'
 import ScopePicker from './ScopePicker.vue'
 import { computed, watchEffect } from 'vue'
+import { useAppEvents } from './appEvents'
 import { useRoute } from 'vue-router'
 import { measureUnmeasured } from './sounds'
+
+// Live events are handled here, so they run on every page, the bare setup page too.
+useAppEvents()
 
 const route = useRoute()
 const bare = computed(() => route.path === '/setup')

@@ -2,8 +2,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { useAppEvents } from './appEvents'
 import AppBar from './AppBar.vue'
 import { testRouter } from './testRouter'
 
@@ -25,7 +27,9 @@ it('removes the listeners it adds when it goes away', async () => {
     removeEventListener: (_: string, f: unknown) => listening.delete(f),
   }))
   vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: undefined, response: new Response(null, { status: 200 }) })) as never)
-  const wrapper = mount(AppBar, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  // The bar reads what the app starts (App.vue).
+  const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
+  const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
   await flushPromises()
   expect(listening.size).toBeGreaterThan(0)
   wrapper.unmount()

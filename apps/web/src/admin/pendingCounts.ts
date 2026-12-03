@@ -7,7 +7,7 @@ export const COUNTED = ['/songs', '/redemptions'] as const
 type Counted = (typeof COUNTED)[number]
 
 /**
- * What the tabs show as waiting, owned by the app bar so every page shows the same numbers. A page that is off
+ * What the tabs show as waiting, owned by the app so every page shows the same numbers. A page that is off
  * (in `hidden`) counts nothing and is not asked. `onMessage` takes each live message: a change on a page reloads its
  * count, and a snapshot (on connect and after a reconnect) reloads both.
  */
