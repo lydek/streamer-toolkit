@@ -32,7 +32,7 @@ import Checkbox from 'primevue/checkbox'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { SCOPE_ROWS, isOn, pickedElsewhere, useModules } from './features'
-import { twitchOverview } from './home'
+import { twitchOverview } from './status'
 import { clearPicking, picking } from './scopes'
 
 const { t } = useI18n()

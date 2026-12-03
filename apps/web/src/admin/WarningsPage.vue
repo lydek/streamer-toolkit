@@ -9,7 +9,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
-import { useLiveEvents } from './home'
+import { useLiveEvents } from './liveState'
 import WarningSettings from './WarningSettings.vue'
 
 const { t } = useI18n()

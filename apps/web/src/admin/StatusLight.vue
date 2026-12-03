@@ -8,7 +8,7 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type { Light } from './home'
+import type { Light } from './status'
 
 defineProps<{ name: string; light: Light }>()
 const { t } = useI18n()

@@ -45,7 +45,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { useLiveEvents } from './home'
+import { useLiveEvents } from './liveState'
 import { obsPresence, useObsSources } from './obsSources'
 
 type Period = Schemas['Period']

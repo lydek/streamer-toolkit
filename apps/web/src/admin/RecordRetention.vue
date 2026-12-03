@@ -59,7 +59,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 
 type Retention = Schemas['RecordRetention']
 const MAX_DAYS = 3650

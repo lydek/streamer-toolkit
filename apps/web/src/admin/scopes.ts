@@ -2,7 +2,7 @@ import { computed, shallowRef } from 'vue'
 import type { Router } from 'vue-router'
 import { api, client } from './api'
 import { FEATURES, type Feature } from './features'
-import { twitchOverview } from './home'
+import { twitchOverview } from './status'
 
 /**
  * Twitch scopes per feature (docs/decisions.md Twitch scope): picked in one list before a sign-in (ScopePicker.vue),

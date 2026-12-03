@@ -31,7 +31,7 @@ import { useI18n } from 'vue-i18n'
 import FilePick from './FilePick.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { successToast } from './home'
+import { successToast } from './toasts'
 import { keepFocus } from './page'
 
 // The file is only read here; its content is posted for a preview, then again to import it.

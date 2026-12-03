@@ -83,7 +83,9 @@ import SettingsGeneral from './SettingsGeneral.vue'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import { GROUPS, showUnbuilt } from './tabs'
-import { errorToast, setTwitchOverview, useLiveEvents } from './home'
+import { errorToast } from './toasts'
+import { setTwitchOverview } from './status'
+import { useLiveEvents } from './liveState'
 
 // Settings apply at once, like a drawer's (no Save button); leaving the page submits a field still being edited.
 const { t } = useI18n()

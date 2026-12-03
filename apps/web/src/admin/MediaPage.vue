@@ -17,7 +17,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 import MediaLibrary from './MediaLibrary.vue'
 
 const { t } = useI18n()

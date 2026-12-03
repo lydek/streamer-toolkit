@@ -98,7 +98,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 type Command = Schemas['BotCommandView']
 type Body = Schemas['BotCommandBody']

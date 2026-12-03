@@ -51,7 +51,7 @@ import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 // Settings › about. `canCheck`: whether this build has anywhere to look for a new version (the update check's read).
 defineProps<{ shown: boolean; canCheck: boolean }>()

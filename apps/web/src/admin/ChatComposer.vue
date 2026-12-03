@@ -28,7 +28,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { errorToast, twitchOverview } from './home'
+import { errorToast } from './toasts'
+import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
 
 // Twitch's limit for one chat message, checked again by the Host.

@@ -66,7 +66,7 @@ import {
   saveBackup,
   sizeUnit,
 } from './backup'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 
 const { t, locale } = useI18n()
 const toast = useToast()

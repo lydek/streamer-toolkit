@@ -21,7 +21,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 // The Host checks GitHub (at start, then every 24 h); this only asks the Host what to show.
 const POLL_MS = 60_000

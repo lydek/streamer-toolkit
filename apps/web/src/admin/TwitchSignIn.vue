@@ -58,7 +58,7 @@ import { useToast } from 'primevue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 

@@ -1,6 +1,6 @@
 import { type EffectScope, computed, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { type Schemas, api, client } from './api'
-import { useLiveEvents } from './home'
+import { useLiveEvents } from './liveState'
 
 type State = Schemas['StreamingState']
 type Input = Schemas['Input']

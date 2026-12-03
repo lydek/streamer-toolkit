@@ -12,8 +12,8 @@ const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn() } }
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 // The admin socket: the test pushes events by hand.
 const live = vi.hoisted(() => ({ push: undefined as undefined | ((msg: Incoming) => void) }))
-vi.mock('./home', async (original) => ({
-  ...(await original<typeof import('./home')>()),
+vi.mock('./liveState', async (original) => ({
+  ...(await original<typeof import('./liveState')>()),
   useLiveEvents: (_: number, onMessage: (msg: Incoming) => void) => {
     live.push = onMessage
     return { value: { status: 'open', lastSeq: 0 } }

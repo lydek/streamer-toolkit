@@ -173,7 +173,8 @@ import CheckinImport from './CheckinImport.vue'
 import { businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
 import FullPage from './FullPage.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
-import { errorToast, successToast, useLiveEvents } from './home'
+import { errorToast, successToast } from './toasts'
+import { useLiveEvents } from './liveState'
 import { pageCount } from './redemptions'
 
 const { t } = useI18n()

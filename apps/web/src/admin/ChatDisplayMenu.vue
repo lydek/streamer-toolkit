@@ -74,7 +74,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas } from './api'
 import { type ChatDisplay, TEXT_SIZES, chatDisplay, saveChatDisplay } from './chatDisplay'
 import { setSide as saveSide, useDock } from './dock'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 type Style = ChatDisplay['style']
 type Side = Schemas['DockSide']

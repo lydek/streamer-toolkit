@@ -79,7 +79,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 type Greetings = Schemas['BotGreetings']
 type Row = (typeof GREETINGS)[number]

@@ -12,7 +12,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { COUNT, type Line, type Tile } from './home'
+import { COUNT, type Line, type Tile } from './tiles'
 
 // What a home tile shows, for the tile button and for the same tile while home is edited. The parent is a two-column
 // grid (`auto minmax(0, 1fr)`).

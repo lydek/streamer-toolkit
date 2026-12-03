@@ -53,7 +53,7 @@ import { nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 import { simulateCheckin, testSound } from './simulate'
 
 const { t } = useI18n()

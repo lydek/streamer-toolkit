@@ -25,7 +25,7 @@ import { errorMessage } from '../i18n'
 import { ALERT_KINDS, type AlertKind } from '../overlay/alerts/alerts'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 import { ALERT_AMOUNTS, simulateAlert } from './simulate'
 import SoundSlots from './SoundSlots.vue'
 

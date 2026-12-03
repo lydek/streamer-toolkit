@@ -160,7 +160,7 @@ import FilePick from './FilePick.vue'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 
 type Style = Schemas['CardStyleBody']
 type Preset = keyof typeof PRESET_COLORS

@@ -74,7 +74,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 
 // Twitch's limits, checked again by the Host.
 const TITLE_MAX = 140

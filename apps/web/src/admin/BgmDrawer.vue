@@ -14,7 +14,7 @@
 import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
 import DrawerNotice from './DrawerNotice.vue'
-import type { LiveState } from './home'
+import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'
 import MusicPlayer from './MusicPlayer.vue'
 import ObsStatusLink from './ObsStatusLink.vue'

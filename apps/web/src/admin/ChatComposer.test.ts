@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import ChatComposer from './ChatComposer.vue'
-import { setTwitchOverview } from './home'
+import { setTwitchOverview } from './status'
 import { picking } from './scopes'
 import { testRouter } from './testRouter'
 

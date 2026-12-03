@@ -78,7 +78,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 
 type Show = Schemas['ChatWindowShow']
 const SHOW: (keyof Show)[] = ['time', 'firstChat', 'redemptions', 'support']

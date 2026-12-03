@@ -82,7 +82,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
-import { successToast } from './home'
+import { successToast } from './toasts'
 
 type Reward = Schemas['ChannelReward']
 // Twitch's limits, checked again by the Host.

@@ -94,7 +94,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 import RewardDialog from './RewardDialog.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
 

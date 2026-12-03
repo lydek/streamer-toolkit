@@ -133,7 +133,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 import ObsStatusLink from './ObsStatusLink.vue'
 
 type Position = Schemas['MediaPosition']
