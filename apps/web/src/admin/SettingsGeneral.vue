@@ -50,7 +50,7 @@ import { ApiError, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 import OutputDevicePicker from './OutputDevicePicker.vue'
 import { TEXT_SIZE, saveTextSize, useTextSize } from './textsize'
 

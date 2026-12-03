@@ -4,7 +4,7 @@ import PrimeVue from 'primevue/config'
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import ArrangeTiles from './ArrangeTiles.vue'
-import { TILES, type Tile } from './home'
+import { TILES, type Tile } from './tiles'
 
 const t = i18n.global.t
 

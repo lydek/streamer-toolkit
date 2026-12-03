@@ -10,7 +10,7 @@ import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 import { setServices } from './services'
 import { clearGrant, pendingGrant, picking, signIn } from './scopes'
-import { setTwitchOverview } from './home'
+import { setTwitchOverview } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))

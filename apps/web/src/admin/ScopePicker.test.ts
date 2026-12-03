@@ -4,7 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { shareModules } from './features'
-import { setTwitchOverview, twitchOverview } from './home'
+import { setTwitchOverview, twitchOverview } from './status'
 import ScopePicker from './ScopePicker.vue'
 import { clearGrant, pendingGrant, picking, signIn } from './scopes'
 

@@ -150,7 +150,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas } from './api'
 import { PORT_MAX, PORT_MIN, ago, clock, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
-import { errorToast, successToast } from './home'
+import { errorToast, successToast } from './toasts'
 
 // Settings › 遙控台. `devices` is the live list of paired devices, from the page's live stream.
 const props = defineProps<{ shown: boolean; devices?: Schemas['Device'][] }>()

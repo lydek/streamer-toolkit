@@ -27,7 +27,8 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { contentKeys, errorToast, successToast } from './home'
+import { contentKeys } from './viewHelpers'
+import { errorToast, successToast } from './toasts'
 import { subjectText, waitMs } from './queue'
 
 const props = defineProps<{ status?: Schemas['QueueStatus']; inDrawer?: boolean }>()

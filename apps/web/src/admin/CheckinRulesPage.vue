@@ -22,7 +22,7 @@ import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import CheckinSettings from './CheckinSettings.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 import SoundSlots from './SoundSlots.vue'
 
 const { t } = useI18n()

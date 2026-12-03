@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { client } from './api'
 import { useAppEvents } from './appEvents'
-import { servicesDown, setServicesDown } from './home'
+import { servicesDown, setServicesDown } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 

@@ -123,7 +123,9 @@ import { DOCK_FILTERS as FILTERS, FILTER_ICONS, messageMatches } from './chatLog
 import { DOCK_MAX, DOCK_MIN, DOCK_WIDE_QUERY, clampWidth, saveDock, setDocked, setOpen, setSheet, setWidth, shownWidth, useDock } from './dock'
 import { followDrag } from './drag'
 import { useModules } from './features'
-import { errorToast, twitchOverview, useLiveEvents } from './home'
+import { errorToast } from './toasts'
+import { twitchOverview } from './status'
+import { useLiveEvents } from './liveState'
 
 const { t } = useI18n()
 const toast = useToast()

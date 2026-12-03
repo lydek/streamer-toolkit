@@ -15,7 +15,8 @@ import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import BreakCardSettings from './BreakCardSettings.vue'
 import FullPage from './FullPage.vue'
-import { errorToast, useLiveEvents } from './home'
+import { errorToast } from './toasts'
+import { useLiveEvents } from './liveState'
 
 const { t } = useI18n()
 const toast = useToast()

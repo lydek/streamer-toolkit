@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
-import { setTwitchOverview } from './home'
+import { setTwitchOverview } from './status'
 import ShoutoutsPage from './ShoutoutsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -15,8 +15,8 @@ const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn(), PU
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 // The admin socket: the test pushes events by hand.
 const live = vi.hoisted(() => ({ push: undefined as undefined | ((msg: Incoming) => void) }))
-vi.mock('./home', async (original) => ({
-  ...(await original<typeof import('./home')>()),
+vi.mock('./liveState', async (original) => ({
+  ...(await original<typeof import('./liveState')>()),
   useLiveEvents: (_: number, onMessage: (msg: Incoming) => void) => {
     live.push = onMessage
     return { value: { status: 'open', lastSeq: 0 } }

@@ -32,7 +32,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { drawerId } from './drawer'
-import { type Line, type Tile, useThrottled } from './home'
+import { type Line, type Tile } from './tiles'
+import { useThrottled } from './viewHelpers'
 import { showUnbuilt } from './tabs'
 import TileFace from './TileFace.vue'
 

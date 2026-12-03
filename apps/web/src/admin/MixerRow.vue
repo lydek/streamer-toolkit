@@ -53,7 +53,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast } from './home'
+import { errorToast } from './toasts'
 import { FADER_MIN, meterFill } from './mixer'
 
 type Monitor = Schemas['Monitor']

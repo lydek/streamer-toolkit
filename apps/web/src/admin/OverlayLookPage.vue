@@ -12,7 +12,7 @@
 import { useI18n } from 'vue-i18n'
 import AppearanceSettings from './AppearanceSettings.vue'
 import FullPage from './FullPage.vue'
-import { useLiveEvents } from './home'
+import { useLiveEvents } from './liveState'
 
 const { t } = useI18n()
 const live = useLiveEvents()

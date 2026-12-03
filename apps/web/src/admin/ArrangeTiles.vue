@@ -84,7 +84,7 @@ import Button from 'primevue/button'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
-import { type Line, TILES, type Tile, arrangedTiles, availableTiles, dropTile, moveTile, tilePosition } from './home'
+import { type Line, TILES, type Tile, arrangedTiles, availableTiles, dropTile, moveTile, tilePosition } from './tiles'
 import TileFace from './TileFace.vue'
 
 /*

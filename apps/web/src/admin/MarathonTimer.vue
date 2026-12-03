@@ -101,7 +101,7 @@ import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
-import { clockText } from './home'
+import { clockText } from '../clock'
 import ObsStatusLink from './ObsStatusLink.vue'
 
 const props = defineProps<{

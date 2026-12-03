@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import { client } from './api'
-import type { LiveState } from './home'
+import type { LiveState } from './liveState'
 import { useStage } from './stage'
 
 enableAutoUnmount(afterEach)

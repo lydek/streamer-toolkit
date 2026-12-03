@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { FEATURES, shareModules } from './features'
-import { UNBUILT_TILES } from './home'
+import { UNBUILT_TILES } from './tiles'
 import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, closedPageTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
 import { DRAWN, router } from './router'
 

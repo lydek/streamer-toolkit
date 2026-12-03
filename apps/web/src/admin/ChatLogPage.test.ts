@@ -35,8 +35,8 @@ vi.mock('./api', async (original) => ({
   },
   api: (p: Promise<unknown>) => p,
 }))
-vi.mock('./home', async (original) => ({
-  ...(await original<typeof import('./home')>()),
+vi.mock('./liveState', async (original) => ({
+  ...(await original<typeof import('./liveState')>()),
   useLiveEvents: (_ms: number, onMessage: (msg: Incoming) => void) => {
     calls.listener = onMessage
     return (calls.connection = shallowRef({ status: 'connected', lastSeq: 0 }))

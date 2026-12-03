@@ -1,6 +1,6 @@
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
-import type { Line } from './home'
+import type { Line } from './tiles'
 
 export type FeedItem = Schemas['FeedItem']
 

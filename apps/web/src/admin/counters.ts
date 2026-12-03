@@ -1,6 +1,6 @@
 import { i18n } from '../i18n'
 import { type Schemas, api, client } from './api'
-import type { Line } from './home'
+import type { Line } from './tiles'
 
 /** Adds or takes one; the new value arrives as `counter.values`. */
 export const stepCounter = (id: string, delta: 1 | -1) =>

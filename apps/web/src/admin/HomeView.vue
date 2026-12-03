@@ -254,7 +254,7 @@ import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, triggerRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -281,22 +281,12 @@ import ArrangeTiles from './ArrangeTiles.vue'
 import { EMPTY_LOG, applyChat } from './chatLog'
 import { useDock } from './dock'
 import { useDrawer } from './drawer'
-import {
-  type Line,
-  COUNT,
-  contentKeys,
-  arrangedTiles,
-  errorToast,
-  successToast,
-  EXPANDS,
-  TILES,
-  homeTiles,
-  stageDefaults,
-  type Stage,
-  type Tile,
-  twitchOverview,
-  useLiveEvents,
-} from './home'
+import { type Line, COUNT, arrangedTiles, EXPANDS, TILES, homeTiles, stageDefaults, type Tile } from './tiles'
+import { contentKeys } from './viewHelpers'
+import { errorToast, successToast } from './toasts'
+import { type Stage } from './preStream'
+import { twitchOverview } from './status'
+import { useLiveEvents } from './liveState'
 import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
 import HomeTile from './HomeTile.vue'
 import { obsProblems, useObsSources } from './obsSources'
@@ -359,8 +349,6 @@ const { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, 
 )
 const songsChanged = ref(0)
 const live = useLiveEvents(2000, (msg) => {
-  // The live state changes these in place (see `useLiveEvents`); the chat and alerts tiles read them.
-  if (msg.type === 'chat.message' || msg.type === 'chat.removed' || msg.type === 'alert') triggerRef(live)
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()
   if (changesCredits(msg.type)) reloadCreditsSoon()

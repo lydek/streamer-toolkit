@@ -43,7 +43,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
-import { errorToast, useLiveEvents } from './home'
+import { errorToast } from './toasts'
+import { useLiveEvents } from './liveState'
 
 // The built-in template picker of an overlay's full page: one live preview per template.
 const props = defineProps<{

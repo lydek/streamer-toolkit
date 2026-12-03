@@ -101,7 +101,9 @@ import ChatLine from './ChatLine.vue'
 import ChatPinnedBar from './ChatPinnedBar.vue'
 import { useChatPin } from './chatPin'
 import FullPage from './FullPage.vue'
-import { errorToast, twitchOverview, useLiveEvents } from './home'
+import { errorToast } from './toasts'
+import { twitchOverview } from './status'
+import { useLiveEvents } from './liveState'
 
 const LIVE = 'live'
 

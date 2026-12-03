@@ -25,7 +25,7 @@ import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
 import { stepCounter } from './counters'
 import DrawerNotice from './DrawerNotice.vue'
-import type { LiveState } from './home'
+import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'
 import ObsStatusLink from './ObsStatusLink.vue'
 
