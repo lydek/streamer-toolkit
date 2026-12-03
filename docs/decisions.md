@@ -22,7 +22,7 @@
 | Host 生命週期 | 與 Tauri 同程序，關視窗隱藏到系統匣，單一實例 |
 | 架構強制 | crate 相依性＋架構測試（CI 執行） |
 | 測試 | 首版：Unit＋Integration（真 SQLite）＋Contract（產物是否最新）＋UI E2E（Playwright＋Chromium） |
-| CI | GitHub Actions，skeleton 就建，只跑 Windows，只在 PR 上跑；另跑 `cargo clippy --features tauri/custom-protocol` 檢查正式版才編譯的程式碼；UI E2E 是另一個 workflow，手動觸發與發佈前跑 |
+| CI | GitHub Actions，skeleton 就建，只跑 Windows，只在 PR 上跑；另跑 `cargo clippy --features tauri/custom-protocol` 檢查正式版才編譯的程式碼；UI E2E 是另一個 workflow，手動觸發與發佈前跑；Rust 測試用 `cargo-nextest` 跑（每個測試一個 process），本機 pre-push 照樣用 `cargo test`；nextest 不跑 doc-test，目前也沒有，有了再補 `cargo test --doc` |
 | 正式發佈 | 一律用 `tauri build`；不得散布沒有開啟 `tauri/custom-protocol` 的建置產物 |
 | Overlay 自訂 | 初版只開放 HTML／CSS 樣板；聊天室與特效樣板在管理 UI 從內建款式選擇（特效沒有資料夾樣板），不做線上編輯、上傳，也不做字型與顏色調整；聊天室的資料夾自訂樣板（`custom`）管理 UI 不提供入口，要手動在 `settings.json` 指定，重新啟動後生效 |
 | 平台 | Windows 優先；macOS 之後再評估；Linux 不支援 |
@@ -149,3 +149,4 @@
 | 2026-11-29 | Twitch 權限改成登入前在一份清單裡勾選，登入一次就授權全部 | 原本每開一個缺權限的頁面就要重新登入一次，無法一次開通；Twitch 的授權頁不能個別取消，所以清單做在工具裡 |
 | 2026-11-30 | 功能權限加上 `user:read:follows` | 揪團頁要列出追隨中正在直播的頻道（Helix Get Followed Streams）；跟著揪團一起在權限清單勾選 |
 | 2026-12-02 | 加入 `tauri-plugin-global-shortcut` | 桌面置頂聊天室開著滑鼠穿透時點不到視窗，要在遊戲裡按一組鍵暫時解鎖；從系統匣或管理頁解鎖都得先離開遊戲 |
+| 2026-12-03 | CI 的 Rust 測試改用 `cargo-nextest` | 每個測試一個 process，互不干擾；本機實測比 `cargo test` 快約 2 倍（約 25 秒對 52 秒） |

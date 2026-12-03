@@ -101,7 +101,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny
+          tool: cargo-deny,cargo-nextest@0.9.152
 
       - run: cargo fmt --all --check
 
@@ -115,11 +115,13 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Clippy on release-only code (tauri/custom-protocol; checked, never shipped)
         run: cargo clippy --workspace --all-targets --features tauri/custom-protocol -- -D warnings
+      # One process per test (docs/decisions.md). It also builds the examples, like `cargo test`; nextest skips
+      # doc-tests, and there are none.
       - name: Tests (includes architecture tests)
-        run: cargo test --workspace
+        run: cargo nextest run --workspace
 
       # Code-first contracts: regenerating must not change the checked-in OpenAPI and TS types. Runs the example
-      # `cargo test --workspace` just built; `pnpm api:gen` (`cargo run -p host`) resolves only host's graph and would
+      # the test step just built; `pnpm api:gen` (`cargo run -p host`) resolves only host's graph and would
       # compile a second set of crates.
       - name: Regenerate the OpenAPI document
         run: .\target\debug\examples\openapi.exe apps/web/src/api/openapi.json
