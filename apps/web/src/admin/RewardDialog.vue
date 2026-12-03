@@ -1,7 +1,7 @@
 <template>
   <!-- 新增／編輯獎勵 (prototype dlg-reward): a toolkit reward's settings on Twitch, and deleting it. Twitch's limits are
        checked here first (and again by the Host), so a refusal is explained before anything is sent. -->
-  <dialog ref="dialog" class="sheet reward-dialog" aria-labelledby="rwd-title" @close="onClose">
+  <AppDialog ref="dialog" class="sheet reward-dialog" aria-labelledby="rwd-title" @close="onClose">
     <template v-if="!deleting">
       <h2 id="rwd-title">{{ t(editing ? 'rewards.dialog.editTitle' : 'rewards.dialog.addTitle') }}</h2>
       <form id="rwd-form" @submit.prevent="save">
@@ -67,7 +67,7 @@
         <Button :label="t('features.cancel')" text @click="deleting = false" />
       </div>
     </template>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -80,6 +80,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import { successToast } from './toasts'
@@ -94,7 +95,7 @@ const COOLDOWNS = [0, 60, 300, 600]
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 const toast = useToast()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Reward>()
 const others = ref<string[]>([])
 const uses = ref<string[]>([])
@@ -143,8 +144,7 @@ function open(reward: Reward | undefined, titles: string[], used: string[] = [])
   })
   deleting.value = false
   failed.value = ''
-  dialog.value!.returnValue = ''
-  dialog.value!.showModal()
+  dialog.value!.open()
 }
 defineExpose({ open })
 

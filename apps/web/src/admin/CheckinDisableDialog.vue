@@ -1,5 +1,5 @@
 <template>
-  <dialog ref="dialog" class="sheet" aria-labelledby="checkin-disable-title" @close="onClose">
+  <AppDialog ref="dialog" class="sheet" aria-labelledby="checkin-disable-title" @close="onClose">
     <h2 id="checkin-disable-title">{{ t('checkin.disable.title') }}</h2>
     <p>{{ t('checkin.disable.pause') }}</p>
     <p id="checkin-close-warning" role="alert">
@@ -17,25 +17,25 @@
       />
       <Button :label="t('twitch.cancel')" text @click="dialog!.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppDialog from './AppDialog.vue'
 
 // Disabling check-ins: "pause" keeps redemptions for later, "close" skips them (docs/architecture.md §4).
 const { t } = useI18n()
 const emit = defineEmits<{ choose: ['pause' | 'close']; cancel: [] }>()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const pending = ref(0)
 
 /** `waiting`: redemptions already kept (while paused); closing skips them too. */
 function open(waiting = 0) {
   pending.value = waiting
-  dialog.value!.returnValue = ''
-  dialog.value!.showModal()
+  dialog.value!.open()
 }
 
 function choose(mode: 'pause' | 'close') {

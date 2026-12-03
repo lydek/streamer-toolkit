@@ -1,6 +1,6 @@
 <template>
   <!-- Edit the tab bar: which groups are pinned and in what order (the rest go into "More"), top or bottom. -->
-  <dialog ref="dialog" class="sheet editor" aria-labelledby="tab-editor-title" @close="error = ''">
+  <AppDialog ref="dialog" class="sheet editor" aria-labelledby="tab-editor-title" @close="error = ''">
     <h2 id="tab-editor-title">{{ t('nav.editor.title') }}</h2>
     <p v-if="error" role="alert">{{ error }}</p>
     <fieldset>
@@ -58,7 +58,7 @@
       <Button :label="t('nav.editor.restore')" outlined :disabled="busy" @click="save(null)" />
       <Button :label="t('nav.editor.cancel')" text @click="dialog?.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -68,6 +68,7 @@ import RadioButton from 'primevue/radiobutton'
 import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
 import { saveTabBar, useTabBar } from './tabbar'
 
@@ -76,7 +77,7 @@ const props = defineProps<{ groups: string[] }>()
 const { t } = useI18n()
 const bar = useTabBar()
 
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const draft = ref<{ id: string; pinned: boolean }[]>([])
 const position = ref<Schemas['TabBarPosition']>('top')
 const busy = ref(false)
@@ -90,7 +91,7 @@ function open() {
   draft.value = [...known.map((id) => ({ id, pinned: true })), ...props.groups.filter((id) => !known.includes(id)).map((id) => ({ id, pinned: false }))]
   position.value = bar.position
   opener = document.activeElement as HTMLElement | null
-  dialog.value?.showModal()
+  dialog.value?.open()
 }
 defineExpose({ open })
 
@@ -113,7 +114,7 @@ function place(id: string, to: number, focusDir?: 'up' | 'down') {
   // The row's buttons move with it; keep focus on the one pressed, or its pair once it hits an end.
   if (focusDir)
     void nextTick(() => {
-      const li = dialog.value?.querySelector(`[data-row="${id}"]`)
+      const li = (dialog.value?.$el as HTMLElement | undefined)?.querySelector(`[data-row="${id}"]`)
       const want = li?.querySelector<HTMLButtonElement>(`[data-dir="${focusDir}"]`)
       ;(want && !want.disabled ? want : li?.querySelector<HTMLButtonElement>(`[data-dir="${focusDir === 'up' ? 'down' : 'up'}"]`))?.focus()
     })

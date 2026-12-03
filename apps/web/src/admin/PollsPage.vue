@@ -132,14 +132,14 @@
         </ul>
       </section>
     </div>
-    <dialog ref="confirmEl" class="sheet" aria-labelledby="polls-confirm-title" @close="onConfirmClose">
+    <AppDialog ref="confirmEl" class="sheet" aria-labelledby="polls-confirm-title" @close="onConfirmClose">
       <h2 id="polls-confirm-title">{{ confirm?.title }}</h2>
       <p>{{ confirm?.text }}</p>
       <div class="buttons sheet-actions">
         <Button :label="confirm?.ok" @click="confirmEl?.close('ok')" />
         <Button :label="t('features.cancel')" text autofocus @click="confirmEl?.close()" />
       </div>
-    </dialog>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -153,6 +153,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
@@ -288,12 +289,11 @@ const endPrediction = (body: PredictionEnd) =>
   })
 
 // Resolving pays out and canceling refunds, on Twitch and for good: each is confirmed first.
-const confirmEl = ref<HTMLDialogElement>()
+const confirmEl = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<{ title: string; text: string; ok: string; end: PredictionEnd }>()
 function ask(title: string, text: string, ok: string, end: PredictionEnd) {
   confirm.value = { title, text, ok, end }
-  confirmEl.value!.returnValue = ''
-  confirmEl.value!.showModal()
+  confirmEl.value!.open()
 }
 function onConfirmClose() {
   if (confirmEl.value?.returnValue === 'ok' && confirm.value) void endPrediction(confirm.value.end)

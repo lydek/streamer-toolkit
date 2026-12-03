@@ -97,7 +97,7 @@
     </template>
   </section>
 
-  <dialog ref="pairEl" class="sheet" aria-labelledby="pair-title" @close="void con.dropCode()">
+  <AppDialog ref="pairEl" class="sheet" aria-labelledby="pair-title" @close="void con.dropCode()">
     <h2 id="pair-title">{{ t('settings.console.pairTitle') }}</h2>
     <template v-if="con.code.value && con.view.value">
       <p>{{ t('settings.console.pairText', { url: consoleUrl(con.view.value) }) }}</p>
@@ -112,31 +112,31 @@
       <Button :label="t('twitch.cancel')" text autofocus @click="pairEl?.close()" />
       <Button :label="t('settings.console.newCode')" :severity="con.left.value ? 'secondary' : undefined" @click="renewCode" />
     </div>
-  </dialog>
-  <dialog ref="revokeEl" class="sheet" aria-labelledby="revoke-title" @close="onRevokeClose">
+  </AppDialog>
+  <AppDialog ref="revokeEl" class="sheet" aria-labelledby="revoke-title" @close="onRevokeClose">
     <h2 id="revoke-title">{{ t('settings.console.revokeTitle', { name: revoking?.name ?? '' }) }}</h2>
     <p>{{ t('settings.console.revokeText') }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('twitch.cancel')" text autofocus @click="revokeEl?.close()" />
       <Button :label="t('settings.console.revoke')" severity="danger" @click="revokeEl?.close('ok')" />
     </div>
-  </dialog>
-  <dialog ref="revokeAllEl" class="sheet" aria-labelledby="revoke-all-title" @close="onRevokeAllClose">
+  </AppDialog>
+  <AppDialog ref="revokeAllEl" class="sheet" aria-labelledby="revoke-all-title" @close="onRevokeAllClose">
     <h2 id="revoke-all-title">{{ t('settings.console.revokeAllTitle', { n: consoleDevices.length }) }}</h2>
     <p>{{ t('settings.console.revokeAllText') }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('twitch.cancel')" text autofocus @click="revokeAllEl?.close()" />
       <Button :label="t('settings.console.revokeAll')" severity="danger" @click="revokeAllEl?.close('ok')" />
     </div>
-  </dialog>
-  <dialog ref="portEl" class="sheet" aria-labelledby="port-title" @close="onPortClose">
+  </AppDialog>
+  <AppDialog ref="portEl" class="sheet" aria-labelledby="port-title" @close="onPortClose">
     <h2 id="port-title">{{ t('settings.console.portTitle', { port: pendingPort }) }}</h2>
     <p>{{ t('settings.console.portText', { url: `http://127.0.0.1:${pendingPort}/` }) }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('twitch.cancel')" text autofocus @click="portEl?.close()" />
       <Button :label="t('settings.console.portOk')" severity="danger" @click="portEl?.close('ok')" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -147,6 +147,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
 import { PORT_MAX, PORT_MIN, ago, clock, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
@@ -158,10 +159,10 @@ const { t } = useI18n()
 const toast = useToast()
 
 const consoleDevices = computed(() => props.devices ?? [])
-const pairEl = ref<HTMLDialogElement>()
-const revokeEl = ref<HTMLDialogElement>()
-const revokeAllEl = ref<HTMLDialogElement>()
-const portEl = ref<HTMLDialogElement>()
+const pairEl = ref<InstanceType<typeof AppDialog>>()
+const revokeEl = ref<InstanceType<typeof AppDialog>>()
+const revokeAllEl = ref<InstanceType<typeof AppDialog>>()
+const portEl = ref<InstanceType<typeof AppDialog>>()
 const con = useConsoleSettings(
   computed(() => props.devices),
   (device) => {
@@ -231,8 +232,7 @@ function askPort() {
   portInputError.value = ''
   if (port === con.view.value!.port) return
   pendingPort.value = port
-  portEl.value!.returnValue = ''
-  portEl.value!.showModal()
+  portEl.value!.open()
 }
 
 // Esc and Cancel keep the old port.
@@ -253,7 +253,7 @@ async function onPortClose() {
 async function openPair() {
   try {
     await con.newCode()
-    pairEl.value!.showModal()
+    pairEl.value!.open()
   } catch (e) {
     reportConsole(e)
   }
@@ -270,8 +270,7 @@ async function renewCode() {
 
 function askRevoke(device: Schemas['Device']) {
   revoking.value = device
-  revokeEl.value!.returnValue = ''
-  revokeEl.value!.showModal()
+  revokeEl.value!.open()
 }
 
 async function onRevokeClose() {
@@ -286,8 +285,7 @@ async function onRevokeClose() {
 }
 
 function askRevokeAll() {
-  revokeAllEl.value!.returnValue = ''
-  revokeAllEl.value!.showModal()
+  revokeAllEl.value!.open()
 }
 
 async function onRevokeAllClose() {

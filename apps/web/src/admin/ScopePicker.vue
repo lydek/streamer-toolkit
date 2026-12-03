@@ -1,7 +1,7 @@
 <template>
   <!-- The Twitch permission list, before every sign-in: Twitch's consent page cannot untick a scope, so it is picked
        here (docs/decisions.md Twitch scope). Opened through scopes.ts (signIn / requestScopes). -->
-  <dialog ref="dialog" class="sheet scope-picker" aria-labelledby="scope-picker-title" @close="finish">
+  <AppDialog ref="dialog" class="sheet scope-picker" aria-labelledby="scope-picker-title" @close="finish">
     <h2 id="scope-picker-title">{{ t('features.scopes.pickTitle') }}</h2>
     <p>{{ t('features.scopes.pickText') }}</p>
     <!-- Drawn only while open, so its labels never add to the page's own. -->
@@ -23,7 +23,7 @@
       <Button :label="t(signedIn ? 'features.scopes.grant' : 'features.scopes.signIn')" icon="pi pi-sign-in" autofocus @click="confirm" />
       <Button :label="t('twitch.cancel')" text @click="dialog!.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -31,13 +31,14 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppDialog from './AppDialog.vue'
 import { SCOPE_ROWS, isOn, pickedElsewhere, useModules } from './features'
 import { twitchOverview } from './status'
 import { clearPicking, picking } from './scopes'
 
 const { t } = useI18n()
 const { modules } = useModules()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const ticked = ref<string[]>([])
 const open = ref(false)
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
@@ -65,7 +66,7 @@ watch(picking, (p) => {
   ).map((f) => f.id)
   confirmed = false
   open.value = true
-  dialog.value?.showModal()
+  dialog.value?.open()
   void nextTick(checkListEnd)
 })
 

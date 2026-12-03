@@ -1,7 +1,7 @@
 <template>
   <!-- 接管 (prototype dlg-takeover): a toolkit copy of a reward made in the Twitch dashboard, under a new title (Twitch
        refuses two with the same one), with what used the original moved to it. -->
-  <dialog ref="dialog" class="sheet takeover-dialog" aria-labelledby="tk-title">
+  <AppDialog ref="dialog" class="sheet takeover-dialog" aria-labelledby="tk-title">
     <h2 id="tk-title">{{ t('rewards.takeover.title', { name: original?.title }) }}</h2>
     <p>{{ t('rewards.takeover.text') }}</p>
     <form id="tk-form" @submit.prevent="takeOver">
@@ -14,7 +14,7 @@
       <Button :label="t('rewards.takeover.ok')" type="submit" form="tk-form" :disabled="busy || !title.trim() || !!problem" />
       <Button :label="t('features.cancel')" text autofocus @click="dialog?.close()" />
     </div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -24,6 +24,7 @@ import { useToast } from 'primevue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { successToast, warnToast } from './toasts'
 
@@ -32,7 +33,7 @@ const TITLE_MAX = 45
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const toast = useToast()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const original = ref<Schemas['ChannelReward']>()
 const titles = ref<string[]>([])
 const title = ref('')
@@ -50,7 +51,7 @@ function open(reward: Schemas['ChannelReward'], all: string[]) {
   titles.value = all.map((x) => x.trim().toLowerCase())
   title.value = reward.title
   failed.value = ''
-  dialog.value!.showModal()
+  dialog.value!.open()
 }
 defineExpose({ open })
 

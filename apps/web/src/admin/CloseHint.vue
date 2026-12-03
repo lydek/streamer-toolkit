@@ -1,12 +1,12 @@
 <template>
-  <dialog ref="dialog" class="sheet" aria-labelledby="close-hint-message" @close="onClose">
+  <AppDialog ref="dialog" class="sheet" aria-labelledby="close-hint-message" @close="onClose">
     <p id="close-hint-message">{{ t('closeHint.message') }}</p>
     <div class="choice">
       <Checkbox v-model="dontAskAgain" input-id="close-hint-dont-ask" binary />
       <label for="close-hint-dont-ask">{{ t('closeHint.dontAskAgain') }}</label>
     </div>
     <div class="sheet-actions"><Button :label="t('closeHint.ok')" autofocus @click="hide" /></div>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -16,11 +16,12 @@ import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AppDialog from './AppDialog.vue'
 import { stopPreview } from './preview'
 
 // Rust asks when the admin window's ✕ is pressed (docs/architecture.md §6): `true` shows the hint, `false` closes it.
 const { t } = useI18n()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const dontAskAgain = ref(false)
 let unlisten: UnlistenFn | undefined
 
@@ -35,13 +36,12 @@ onMounted(async () => {
     if (!show) {
       // Sent whenever the window hides to the tray: a preview must not go on playing unseen.
       stopPreview()
-      if (d.open) d.close('dismissed')
+      if (d.isOpen) d.close('dismissed')
       return
     }
-    if (!d.open) {
-      d.returnValue = ''
+    if (!d.isOpen) {
       dontAskAgain.value = false
-      d.showModal()
+      d.open()
     }
     send('shown')
   }).catch((e) => {

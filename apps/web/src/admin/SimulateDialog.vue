@@ -1,6 +1,6 @@
 <template>
   <!-- 模擬事件 (docs/decisions.md 管理 UI 版面): one test event per overlay, to check each one works in OBS. -->
-  <dialog ref="dialog" class="simulate sheet" aria-labelledby="simulate-title" @close="onClose">
+  <AppDialog ref="dialog" class="simulate sheet" aria-labelledby="simulate-title" @close="onClose">
     <div class="head">
       <h2 id="simulate-title">{{ t('simulate.dialog.title') }}</h2>
       <Button ref="closeButton" :label="t('app.close')" severity="secondary" outlined size="small" @click="dialog?.close()" />
@@ -57,7 +57,7 @@
       </li>
     </ul>
     <p class="result" :class="{ error: result?.error }" role="status">{{ result?.text }}</p>
-  </dialog>
+  </AppDialog>
 </template>
 
 <script setup lang="ts">
@@ -67,6 +67,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, isOn, useModules } from './features'
 import { ALERT_AMOUNTS, BURST, simulateAlert, simulateChat, simulateCheckin, testMusic, testOverlay, testSound } from './simulate'
@@ -80,7 +81,7 @@ const props = defineProps<{
 const emit = defineEmits<{ closed: [] }>()
 const { t } = useI18n()
 const { modules } = useModules()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<InstanceType<typeof AppDialog>>()
 const closeButton = ref<{ $el: HTMLElement }>()
 const busy = ref(false)
 const result = ref<{ text: string; error: boolean }>()
@@ -212,7 +213,7 @@ async function loadChoices() {
 /** Opens the dialog with focus on 關閉. */
 async function open() {
   result.value = undefined
-  dialog.value?.showModal()
+  dialog.value?.open()
   await nextTick()
   closeButton.value?.$el.focus()
   void loadChoices()
