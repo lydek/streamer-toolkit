@@ -3,10 +3,10 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import RewardPlaybackPage from './RewardPlaybackPage.vue'
+import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
@@ -74,15 +74,7 @@ afterEach(() => {
 })
 
 async function mountPage() {
-  const router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/reward-playback', component: RewardPlaybackPage },
-      { path: '/rewards', component: { template: '<div />' } },
-      { path: '/redemptions', component: { template: '<div />' } },
-      { path: '/obs-sources', component: { template: '<div />' } },
-    ],
-  })
+  const router = testRouter([{ path: '/reward-playback', component: RewardPlaybackPage }])
   await router.push('/reward-playback')
   const wrapper = mount(RewardPlaybackPage, {
     global: { plugins: [i18n, PrimeVue, ToastService, router] },
