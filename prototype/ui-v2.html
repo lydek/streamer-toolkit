@@ -1146,27 +1146,31 @@ body.tabs-bottom:has(#subtabs:not([hidden])) #view-obssrc > .fp-body { --fit-bot
 .mix-more { margin: 0.5rem 0 0; font-size: 0.8125rem; }
 .drawer .mix-head { padding: 0 0 0.5rem; border-bottom: 0; gap: 0.5rem; }
 .drawer .mix-sec { padding: 0.5rem 0 0; }
-.mix-row { display: grid; grid-template-columns: minmax(9rem, 12rem) minmax(6rem, 1fr) minmax(7rem, 14rem) 4.5rem auto auto; align-items: center; gap: 0.5rem 1rem; padding: 0.625rem 1.25rem; border-bottom: 1px solid var(--s800); }
+.mix-row { display: grid; grid-template-columns: 12rem minmax(8rem, 1fr) 6.5rem 2.25rem 10.5rem; grid-template-areas: "name meter db mute mon" "name vol db mute mon"; align-items: center; gap: 0.25rem 1rem; padding: 0.625rem 1.25rem; border-bottom: 1px solid var(--s800); }
+.mix-row:hover:not(.mic-off) { background: var(--s800); }
+#view-mixer .card { max-width: 64rem; }
 .mix-row:last-child { border-bottom: 0; }
-.mix-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.mix-name { grid-area: name; display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
 .mix-name > span { display: grid; min-width: 0; }
 .mix-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mix-name small { font-size: 0.75rem; }
 .mix-meter { position: relative; height: 0.5rem; border-radius: 999px; overflow: hidden; background: linear-gradient(90deg, var(--green) 0 70%, var(--yellow) 70% 90%, var(--red) 90%); }
 .mix-meter > i { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: var(--s700); transition: width .12s linear; }
+.mix-meter { grid-area: meter; } .mix-vol { grid-area: vol; } .mix-db { grid-area: db; } .mix-mute { grid-area: mute; } .mix-row .mix-mon { grid-area: mon; }
 .mix-vol { width: 100%; accent-color: var(--primary); }
-.mix-db { font-size: 0.8125rem; color: var(--s300); font-variant-numeric: tabular-nums; text-align: end; }
+.mix-db { display: inline-flex; align-items: center; justify-content: end; gap: 0.25rem; font-size: 0.8125rem; color: var(--s300); }
+.mix-db .input { width: 4.5rem; padding: 0.3125rem 0.5rem; font-size: 0.8125rem; text-align: end; font-variant-numeric: tabular-nums; }
+/* gain past OBS's own fader max: the number alone says it, in the warning colour */
+.mix-db .input.boost { color: var(--yellow); }
 .mix-row .mix-mon { width: 10.5rem; padding: 0.3125rem 0.5rem; font-size: 0.8125rem; }
 .mix-row.is-muted .mix-name, .mix-row.is-muted .mix-db { opacity: 0.55; }
 .mix-row .mix-mute[aria-pressed="true"] { color: var(--s400); }
 .mix-row.mic-off { background: color-mix(in srgb, var(--red) 12%, transparent); }
 .mix-row.mic-off .mix-mute { color: var(--red); }
 .drawer .mix-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name db mute" "meter meter meter" "vol vol vol"; gap: 0.375rem 0.5rem; padding: 0.625rem 0; }
-.drawer .mix-name { grid-area: name; } .drawer .mix-db { grid-area: db; } .drawer .mix-mute { grid-area: mute; }
-.drawer .mix-meter { grid-area: meter; } .drawer .mix-vol { grid-area: vol; }
+.drawer .mix-row:hover { background: none; }
 @container view (max-width: 48rem) {
   .mix-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "name db mute" "meter meter meter" "vol vol vol" "mon mon mon"; gap: 0.375rem 0.5rem; }
-  .mix-name { grid-area: name; } .mix-db { grid-area: db; } .mix-mute { grid-area: mute; } .mix-meter { grid-area: meter; } .mix-vol { grid-area: vol; } .mix-row .mix-mon { grid-area: mon; }
 }
 .wg-edit button { padding: 0.125rem 0.5rem; border: 0; border-radius: 4px; background: none; color: var(--s300); cursor: pointer; font-size: 0.75rem; }
 .wg-edit button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); font-weight: 700; }
@@ -5840,19 +5844,30 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
     { id: 'discord', name: 'Discord', icon: 'pi-discord', kind: '應用程式音訊', db: -10, mute: true, mon: 'only', lvl: -18, sc: ['合作連線', '比賽畫面'] },
   ]
   const MON = [['off', '不監聽'], ['only', '只監聽（不送出）'], ['both', '監聽並送出']]
-  const dbText = (db) => (db <= -60 ? '−∞ dB' : `${db.toFixed(1)} dB`)
+  // -100 dB is OBS's -inf; the fader spans -inf..0 dB (OBS's own fader), the field takes -100..+26 dB (OBS advanced audio properties)
+  const dbText = (db) => (db <= -100 ? '−∞' : db.toFixed(1))
+  // OBS's fader curve: position p (0..1) is p^3 in amplitude, so dB = 60*log10(p); the bottom is -inf, just above it about -100 dB
+  const posToDb = (pos) => (pos <= 0 ? -100 : Math.max(-100, Math.round(600 * Math.log10(pos / 1000)) / 10))
+  const dbToPos = (db) => (db <= -100 ? 0 : Math.min(1000, Math.round(1000 * 10 ** (db / 60))))
+  const toDb = (t) => {
+    const v = t.trim().replace(/[−–]/g, '-').replace(/\s*db$/i, '')
+    if (/^-?(∞|inf)$/i.test(v)) return -100
+    const n = Number(v)
+    return v === '' || !Number.isFinite(n) ? null : Math.round(Math.max(-100, Math.min(26, n)) * 10) / 10
+  }
   const row = (m, full) => {
     const r = document.createElement('div'); r.className = 'mix-row'; r.dataset.mix = m.id
     r.classList.toggle('is-muted', m.mute); r.classList.toggle('mic-off', m.id === 'mic' && m.mute)
     r.innerHTML = `<span class="mix-name"><i class="pi ${m.icon}" aria-hidden="true"></i><span><b></b><small class="muted">${m.kind} · ${m.global ? '全域，每個場景都有' : m.sc === 'all' ? '每個場景都有' : `${m.sc.length} 個場景`}</small></span></span>
       <div class="mix-meter" aria-hidden="true"><i></i></div>
-      <input class="mix-vol" type="range" min="-60" max="0" step="0.5" value="${m.db}">
-      <span class="mix-db">${dbText(m.db)}</span>
+      <input class="mix-vol" type="range" min="0" max="1000" step="1" value="${dbToPos(m.db)}">
+      <label class="mix-db"><input class="input mix-dbin${m.db > 0 ? ' boost' : ''}" type="text" inputmode="decimal" autocomplete="off" value="${dbText(m.db)}"><span class="unit">dB</span></label>
       <button class="icon-btn mix-mute" type="button" aria-pressed="${m.mute}"><i class="pi ${m.mute ? 'pi-volume-off' : 'pi-volume-up'}"></i></button>
       ${full ? `<select class="select mix-mon">${MON.map(([v, l]) => `<option value="${v}"${v === m.mon ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}`
     r.querySelector('b').textContent = m.name
     if (Array.isArray(m.sc)) r.querySelector('.mix-name small').title = m.sc.join('、')
     r.querySelector('.mix-vol').setAttribute('aria-label', `${m.name}的音量`)
+    r.querySelector('.mix-dbin').setAttribute('aria-label', `${m.name}的音量（dB）`)
     r.querySelector('.mix-mute').setAttribute('aria-label', `靜音：${m.name}`)
     r.querySelector('.mix-mon')?.setAttribute('aria-label', `監聽：${m.name}`)
     return r
@@ -5902,9 +5917,23 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
   const of = (el) => MIX.find((m) => m.id === el.closest('.mix-row')?.dataset.mix)
   document.addEventListener('input', (e) => {
     if (!e.target.matches('.mix-vol')) return
-    const m = of(e.target); m.db = Number(e.target.value)
-    document.querySelectorAll(`.mix-row[data-mix="${m.id}"]`).forEach((r) => { r.querySelector('.mix-db').textContent = dbText(m.db); if (r !== e.target.closest('.mix-row')) r.querySelector('.mix-vol').value = m.db })
+    const m = of(e.target); m.db = posToDb(Number(e.target.value))
+    setDb(m, e.target.closest('.mix-row'))
   })
+  // the fader and the field share m.db; a typed value above 0 dB pins the thumb at the top
+  const setDb = (m, skip) => document.querySelectorAll(`.mix-row[data-mix="${m.id}"]`).forEach((r) => {
+    r.querySelector('.mix-dbin').value = dbText(m.db)
+    r.querySelector('.mix-dbin').classList.toggle('boost', m.db > 0)
+    if (r !== skip) r.querySelector('.mix-vol').value = dbToPos(m.db)
+  })
+  const applyDb = (e) => {
+    if (!e.target.matches('.mix-dbin')) return
+    const m = of(e.target), v = toDb(e.target.value)
+    if (v !== null) m.db = v
+    setDb(m)
+  }
+  document.addEventListener('focusout', applyDb)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.mix-dbin')) { applyDb(e); e.target.select() } })
   document.addEventListener('change', (e) => {
     if (e.target.matches('.mix-mon')) of(e.target).mon = e.target.value
     if (e.target.matches('.mix-scene')) { mixScene = e.target.value; renderMix(); document.querySelector('#view-mixer .mix-scene').focus() }
