@@ -824,6 +824,20 @@ dialog.dlg-wide { width: min(38rem, calc(100vw - 2rem)); }
 .form-grid .input, .form-grid .select { max-width: none; width: 100%; }
 .btn-danger-text { color: var(--red); }
 @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
+.dlg .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* chat bot: variable chips, live check, test result */
+.var-bar { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.var-bar.top { padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--s800); }
+button.var { border: 0; cursor: pointer; padding: 0.125rem 0.625rem; font-family: inherit; line-height: 1.5; }
+button.var:hover:not(:disabled) { background: var(--s700); }
+button.var:disabled { opacity: 0.4; cursor: not-allowed; }
+.var-warn { margin: 0; color: var(--yellow); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.test-out { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--radius); background: var(--s800); white-space: pre-wrap; overflow-wrap: anywhere; }
+.var-warn:empty, .test-out:empty { display: none; }
+.var-field { display: grid; gap: 0.25rem; min-width: 0; }
+.var-line { display: flex; align-items: center; gap: 0.25rem; }
+.var-line .input { flex: 1; min-width: 0; }
+.field-error .btn-text { padding: 0 0.375rem; font-size: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* background music */
 .player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(12rem, 16rem); gap: 1.25rem; align-items: center; padding: 1.25rem; }
@@ -1666,8 +1680,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.bot-cmd td:nth-child(4) { grid-area: 2 / 2; }
   .tbl.bot-cmd td:nth-child(6) { grid-area: 2 / 3; }
   .tbl.bot-cmd td.num { justify-content: flex-end; }
-  .tbl.obs-src tr.grp { display: block; padding: 0; }
-  .tbl.obs-src tr.grp th { display: block; }
+  .tbl.obs-src tr.grp, .tbl.bot-cmd tr.grp { display: block; padding: 0; }
+  .tbl.obs-src tr.grp th, .tbl.bot-cmd tr.grp th { display: block; }
   .obs-src .add-scene-menu { left: 0; right: auto; }
   /* scene objects: grip, name, show, lock, more / type and position under the name; the order number goes, the row's place shows it */
   .tbl.sc-tbl tr[data-id] { grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 0 0.5rem; padding: 0.5rem 0.75rem; }
@@ -1695,9 +1709,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.obs-src td.num .btn { font-size: 0; gap: 0; }
   .tbl.obs-src td.num .btn .pi { font-size: 1rem; }
 }
-.obs-src tr.grp th { padding: 1.25rem 1rem 0.375rem; color: var(--s300); font-size: 0.8125rem; border-top: 1px solid var(--s800); }
-.obs-src tbody tr.grp:first-child th { border-top: 0; padding-top: 0.75rem; }
-.obs-src tr.grp:hover { background: none; }
+.obs-src tr.grp th, .bot-cmd tr.grp th { padding: 1.25rem 1rem 0.375rem; color: var(--s300); font-size: 0.8125rem; border-top: 1px solid var(--s800); }
+.obs-src tbody tr.grp:first-child th, .bot-cmd tbody tr.grp:first-child th { border-top: 0; padding-top: 0.75rem; }
+.obs-src tr.grp:hover, .bot-cmd tr.grp:hover { background: none; }
 .obs-src tbody tr.grp + tr { border-top: 0; }
 .obs-src tbody tr.grp + tr td { border-top: 0; }
 
@@ -3808,14 +3822,12 @@ primevue 4 — MIT
     <div class="tbl-wrap">
       <table class="tbl two-line bot-cmd">
         <thead><tr><th>指令</th><th>回覆</th><th>誰能用</th><th>冷卻</th><th class="num">啟用</th><th></th></tr></thead>
-        <tbody>
+        <tbody id="bot-cmd-body">
           <tr><td><code>!discord</code></td><td class="note">歡迎加入 Discord：discord.gg/xxxx<br><span class="muted">EN：Join our Discord: discord.gg/xxxx</span></td><td>所有人</td><td class="when">30 秒 · 每人 5 分鐘</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!discord"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!discord" data-dialog="botcmd"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><code>!死亡</code></td><td class="note">目前死亡次數：<span class="var">{計數:死亡次數}</span></td><td>所有人</td><td class="when">10 秒</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!死亡"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!死亡"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><code>!死亡 +1</code></td><td class="note">死亡次數 +1，現在 <span class="var">{計數:死亡次數}</span> 次</td><td>管理員</td><td class="when">—</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：!死亡 +1"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!死亡 +1"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><code>!歌單</code></td><td class="note">歌單在這裡：<span class="var">{歌單網址}</span></td><td>訂閱者</td><td class="when">1 分鐘</td><td class="num"><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：!歌單"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!歌單"><i class="pi pi-pencil"></i></button></td></tr>
+          <tr><td><code>!歌單</code></td><td class="note">歌單在這裡：example.com/songs</td><td>訂閱者</td><td class="when">1 分鐘</td><td class="num"><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：!歌單"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：!歌單" data-dialog="botcmd"><i class="pi pi-pencil"></i></button></td></tr>
         </tbody>
       </table>
-      <div class="tbl-foot"><span class="muted">可用的變數：<span class="var">{觀眾}</span> <span class="var">{參數}</span> <span class="var">{對象}</span> <span class="var">{追隨時間}</span> <span class="var">{隨機:1-100}</span> <span class="var">{抽:甲|乙}</span> <span class="var">{計數:名稱}</span> <span class="var">{直播時長}</span> — <code>:</code> 與 <code>|</code> 用半形；只有固定替換，沒有條件判斷</span><button class="btn btn-text" type="button" data-dialog="botcmd"><i class="pi pi-plus"></i>新增指令</button></div>
+      <div class="tbl-foot"><span class="muted">只有固定替換，沒有條件判斷</span><button class="btn btn-text" type="button" data-dialog="botcmd"><i class="pi pi-plus"></i>新增指令</button></div>
     </div>
   </div>
   <div id="bot-timer" role="tabpanel" aria-labelledby="tab-bot-timer" class="fp-body" hidden>
@@ -3823,31 +3835,32 @@ primevue 4 — MIT
       <table class="tbl">
         <thead><tr><th>名稱</th><th>訊息</th><th>每隔</th><th>至少間隔聊天</th><th>下一次</th><th class="num">啟用</th><th></th></tr></thead>
         <tbody>
-          <tr><td><b>Discord 宣傳</b></td><td class="note">還沒加入 Discord 嗎？輸入 !discord 看連結</td><td class="when">15 分鐘</td><td class="when">10 則</td><td class="when">4 分鐘後</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：Discord 宣傳"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：Discord 宣傳"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><b>喝水提醒</b></td><td class="note">大家記得喝水 💧</td><td class="when">30 分鐘</td><td class="when">5 則</td><td class="when">12 分鐘後</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：喝水提醒"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：喝水提醒"><i class="pi pi-pencil"></i></button></td></tr>
+          <tr><td><b>Discord 宣傳</b></td><td class="note">還沒加入 Discord 嗎？輸入 !discord 看連結</td><td class="when">15 分鐘</td><td class="when">10 則</td><td class="when">4 分鐘後</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：Discord 宣傳"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：Discord 宣傳" data-dialog="bottimer"><i class="pi pi-pencil"></i></button></td></tr>
+          <tr><td><b>喝水提醒</b></td><td class="note">大家記得喝水 💧</td><td class="when">30 分鐘</td><td class="when">5 則</td><td class="when">12 分鐘後</td><td class="num"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：喝水提醒"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：喝水提醒" data-dialog="bottimer"><i class="pi pi-pencil"></i></button></td></tr>
         </tbody>
       </table>
-      <div class="tbl-foot"><span class="muted">只在直播中送出；聊天室太安靜時（不到「至少間隔聊天」的則數）就跳過</span><button class="btn btn-text" type="button"><i class="pi pi-plus"></i>新增定時訊息</button></div>
+      <div class="tbl-foot"><span class="muted">只在直播中送出；聊天室太安靜時（不到「至少間隔聊天」的則數）就跳過</span><button class="btn btn-text" type="button" data-dialog="bottimer"><i class="pi pi-plus"></i>新增定時訊息</button></div>
     </div>
   </div>
   <div id="bot-auto" role="tabpanel" aria-labelledby="tab-bot-auto" class="fp-body" hidden>
     <section class="card" style="max-width:56rem">
+      <div class="var-bar top" data-for="last" data-vars="user amount visits"></div>
       <div class="rows">
-        <div class="row auto-row"><span><b>歡迎新追隨者</b></span><input class="input" value="謝謝 {觀眾} 的追隨，歡迎！" aria-label="歡迎新追隨者的訊息" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：歡迎新追隨者"><span></span></label></div>
-        <div class="row auto-row"><span><b>第一次聊天</b></span><input class="input" value="歡迎 {觀眾} 第一次來聊天！" aria-label="第一次聊天的訊息" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：第一次聊天"><span></span></label></div>
+        <div class="row auto-row"><span><b>歡迎新追隨者</b></span><input class="input" value="謝謝 {觀眾} 的追隨，歡迎！" aria-label="歡迎新追隨者的訊息" data-vars="user" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：歡迎新追隨者"><span></span></label></div>
+        <div class="row auto-row"><span><b>第一次聊天</b></span><input class="input" value="歡迎 {觀眾} 第一次來聊天！" aria-label="第一次聊天的訊息" data-vars="user" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：第一次聊天"><span></span></label></div>
         <div class="row auto-row" style="align-items:start"><span style="padding-top:.5rem"><b>回訪歡迎</b><br><small class="muted">老觀眾今天第一次發言</small></span>
-          <div class="stack-sm"><input class="input" value="{觀眾} 歡迎回來！你已經來了 {次數} 次" aria-label="回訪歡迎的訊息" style="max-width:none">
+          <div class="stack-sm"><input class="input" value="{觀眾} 歡迎回來！你已經來了 {次數} 次" aria-label="回訪歡迎的訊息" data-vars="user visits" style="max-width:none">
             <div class="seg" role="radiogroup" aria-label="回訪歡迎的方式"><label><input type="radio" name="rtw" checked><span>只提示我（聊天室標「回訪」）</span></label><label><input type="radio" name="rtw"><span>在聊天室發訊息</span></label></div>
             <span class="muted" style="font-size:.8125rem">多久沒來算「回訪」：<input class="input" type="number" value="7" style="max-width:4.5rem;display:inline-block" aria-label="天數"> 天</span></div>
           <label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：回訪歡迎"><span></span></label></div>
-        <div class="row auto-row"><span><b>訂閱、續訂</b></span><input class="input" value="感謝 {觀眾} 的訂閱！" aria-label="訂閱的訊息" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：訂閱"><span></span></label></div>
+        <div class="row auto-row"><span><b>訂閱、續訂</b></span><input class="input" value="感謝 {觀眾} 的訂閱！" aria-label="訂閱的訊息" data-vars="user" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：訂閱"><span></span></label></div>
         <div class="row auto-row" style="align-items:start"><span style="padding-top:.5rem"><b>感謝小奇點</b></span>
           <div class="stack-sm">
-            <div class="tier"><span class="muted">1–99</span><input class="input" value="謝謝 {觀眾} 的 {數量} 小奇點！" aria-label="1 到 99 小奇點的訊息" style="max-width:none"></div>
-            <div class="tier"><span class="muted">100–999</span><input class="input" value="哇！{觀眾} 送了 {數量} 小奇點，太感謝了！" aria-label="100 到 999 小奇點的訊息" style="max-width:none"></div>
-            <div class="tier"><span class="muted">1000 以上</span><input class="input" value="{觀眾} 你是大老闆！{數量} 小奇點！" aria-label="1000 以上小奇點的訊息" style="max-width:none"></div>
+            <div class="tier"><span class="muted">1–99</span><input class="input" value="謝謝 {觀眾} 的 {數量} 小奇點！" aria-label="1 到 99 小奇點的訊息" data-vars="user amount" data-amount="50" style="max-width:none"></div>
+            <div class="tier"><span class="muted">100–999</span><input class="input" value="哇！{觀眾} 送了 {數量} 小奇點，太感謝了！" aria-label="100 到 999 小奇點的訊息" data-vars="user amount" data-amount="300" style="max-width:none"></div>
+            <div class="tier"><span class="muted">1000 以上</span><input class="input" value="{觀眾} 你是大老闆！{數量} 小奇點！" aria-label="1000 以上小奇點的訊息" data-vars="user amount" data-amount="1500" style="max-width:none"></div>
           </div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：感謝小奇點"><span></span></label></div>
-        <div class="row auto-row"><span><b>揪團</b></span><input class="input" value="感謝 {觀眾} 帶著 {數量} 人揪團！" aria-label="揪團的訊息" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：揪團"><span></span></label></div>
+        <div class="row auto-row"><span><b>揪團</b></span><input class="input" value="感謝 {觀眾} 帶著 {數量} 人揪團！" aria-label="揪團的訊息" data-vars="user amount" data-amount="8" style="max-width:none"><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：揪團"><span></span></label></div>
       </div>
     </section>
   </div>
@@ -4558,15 +4571,43 @@ primevue 4 — MIT
     <div class="dlg-body">
       <h2 id="botcmd-h">編輯指令</h2>
       <div class="form-grid">
-        <div class="field span2"><label for="botcmd-name">指令</label><input id="botcmd-name" class="input" value="!discord" maxlength="26" required></div>
-        <div class="field span2"><label for="botcmd-reply">回覆</label><textarea id="botcmd-reply" class="input" rows="3" maxlength="500">歡迎加入 Discord：discord.gg/xxxx</textarea></div>
+        <div class="field span2"><label for="botcmd-name">指令</label><input id="botcmd-name" class="input" value="!discord" maxlength="26" required aria-describedby="botcmd-name-err">
+          <p class="field-error" id="botcmd-name-err" role="alert" hidden><span></span><button class="btn btn-text" type="button" data-go="checkin"></button></p></div>
+        <div class="field span2"><label for="botcmd-reply">回覆</label><textarea id="botcmd-reply" class="input" rows="3" maxlength="500" data-vars="user args target followage random pick count uptime">歡迎加入 Discord：discord.gg/xxxx</textarea>
+          <div class="var-bar" data-for="botcmd-reply"></div><p class="var-warn" aria-live="polite"></p></div>
+        <!-- 試試看: the Host computes the result with the same replacement code as the chat; it never goes to chat, has no cooldown and leaves no record -->
+        <div class="field"><label for="botcmd-tv">範例觀眾</label><input id="botcmd-tv" class="input" value="小魚" maxlength="25"></div>
+        <div class="field"><label for="botcmd-ta">參數</label><input id="botcmd-ta" class="input" maxlength="100"></div>
+        <div class="field" style="align-content:end"><button class="btn btn-secondary" type="button" data-test="botcmd-reply"><i class="pi pi-play"></i>試試看</button></div>
+        <p class="test-out span2" id="botcmd-reply-out" role="status"></p>
         <div class="field span2"><label for="botcmd-who">誰能用</label><select id="botcmd-who" class="select"><option selected>所有人</option><option>訂閱者</option><option>VIP</option><option>管理員</option></select></div>
         <div class="field"><label for="botcmd-cd">冷卻</label><select id="botcmd-cd" class="select"><option>不冷卻</option><option>10 秒</option><option selected>30 秒</option><option>1 分鐘</option><option>5 分鐘</option></select></div>
         <div class="field"><label for="botcmd-viewer-cd">每位觀眾冷卻</label><select id="botcmd-viewer-cd" class="select"><option>不冷卻</option><option>30 秒</option><option>1 分鐘</option><option selected>5 分鐘</option><option>10 分鐘</option><option>1 小時</option></select></div>
       </div>
     </div>
     <div class="dlg-foot">
-      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto" id="botcmd-del"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" type="button" data-close="save" id="botcmd-save">儲存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg dlg-wide" id="dlg-bottimer" aria-labelledby="bottimer-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="bottimer-h">編輯定時訊息</h2>
+      <div class="form-grid">
+        <div class="field span2"><label for="bottimer-name">名稱</label><input id="bottimer-name" class="input" value="Discord 宣傳" maxlength="40" required></div>
+        <div class="field span2"><label for="bottimer-msg">訊息</label><textarea id="bottimer-msg" class="input" rows="3" maxlength="500" data-vars="random pick count uptime">還沒加入 Discord 嗎？輸入 !discord 看連結</textarea>
+          <div class="var-bar" data-for="bottimer-msg"></div><p class="var-warn" aria-live="polite"></p></div>
+        <div class="field"><label for="bottimer-every">每隔</label><select id="bottimer-every" class="select"><option>5 分鐘</option><option>10 分鐘</option><option selected>15 分鐘</option><option>30 分鐘</option><option>1 小時</option></select></div>
+        <div class="field"><label for="bottimer-chats">至少間隔聊天</label><select id="bottimer-chats" class="select"><option>3 則</option><option>5 則</option><option selected>10 則</option><option>20 則</option></select></div>
+        <div class="field" style="align-content:end"><button class="btn btn-secondary" type="button" data-test="bottimer-msg"><i class="pi pi-play"></i>試試看</button></div>
+        <p class="test-out span2" id="bottimer-msg-out" role="status"></p>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto" id="bottimer-del"><i class="pi pi-trash"></i>刪除</button>
       <button class="btn btn-text" type="button" data-close>取消</button>
       <button class="btn btn-primary" type="button" data-close="save">儲存</button>
     </div>
@@ -7092,6 +7133,175 @@ document.getElementById('obs-src-body').addEventListener('change', (e) => {
 renderObsSources()
 </script>
 <script>
+// ---- chat bot: variable chips (Chinese label, English token), live check, reply test, other features' commands ----
+;(() => {
+  // Both names are accepted. key = English name; zh = the chip label and the older spelling.
+  const VARS = [
+    { key: 'user', zh: '觀眾' }, { key: 'args', zh: '參數' }, { key: 'target', zh: '對象' }, { key: 'followage', zh: '追隨時間' },
+    { key: 'random', zh: '隨機', arg: '1-100' }, { key: 'pick', zh: '抽', arg: 'a|b' }, { key: 'count', zh: '計數', arg: 'name' },
+    { key: 'uptime', zh: '直播時長' }, { key: 'amount', zh: '數量' }, { key: 'visits', zh: '次數' },
+  ]
+  const BY_KEY = new Map(VARS.map((v) => [v.key, v]))
+  const KEY_OF = new Map(VARS.flatMap((v) => [[v.key, v.key], [v.zh, v.key]]))
+  const COUNTERS = { 死亡次數: 12, 被抓包: 3, 猜中死亡次數: 17 }
+  const U64 = 18446744073709551615n
+  const FIXED = { followage: '1 年 3 個月', uptime: '2:14' }
+
+  function resolve(key, arg, ctx) {
+    const v = BY_KEY.get(key)
+    if (!v.arg) return arg === null ? (FIXED[key] ?? ctx[key]) : null
+    if (arg === null) return null
+    if (key === 'count') return Object.hasOwn(COUNTERS, arg) ? String(COUNTERS[arg]) : null
+    if (key === 'pick') { const p = arg.split('|'); return p.every((x) => x.trim()) ? p[Math.floor(Math.random() * p.length)] : null }
+    const m = /^(\d+)-(\d+)$/.exec(arg); if (!m) return null
+    const lo = BigInt(m[1]), hi = BigInt(m[2])
+    if (lo > hi || hi > U64) return null
+    const n = lo + BigInt(Math.floor(Math.random() * Number(hi - lo + 1n)))
+    return String(n > hi ? hi : n)
+  }
+  // The same rule as the Host: a variable that cannot be replaced stays as typed.
+  function render(text, ctx, allowed) {
+    const bad = []
+    const out = text.replace(/\{([^{}]*)\}/g, (tok, inner) => {
+      const i = inner.indexOf(':'), key = KEY_OF.get(i < 0 ? inner : inner.slice(0, i))
+      const v = key && allowed.includes(key) ? resolve(key, i < 0 ? null : inner.slice(i + 1), ctx) : null
+      if (v == null) { bad.push(tok); return tok }
+      return v
+    })
+    return { out, bad }
+  }
+  const $ = (id) => document.getElementById(id)
+  const allowedOf = (f) => f.dataset.vars.split(' ')
+  function ctxOf(f) {
+    const dlg = f.id === 'botcmd-reply'
+    const user = (dlg && $('botcmd-tv').value.trim()) || '小魚', args = dlg ? $('botcmd-ta').value.trim() : ''
+    return { user, args, target: args.split(/\s+/)[0].replace(/^@/, '') || user, amount: f.dataset.amount || '100', visits: '5' }
+  }
+  const warnOf = (f) => f.closest('.field, .var-field').querySelector('.var-warn')
+  const short = (t) => (t.length > 16 ? t.slice(0, 15) + '…' : t)
+  function check(f) {
+    const { bad } = render(f.value, ctxOf(f), allowedOf(f))
+    warnOf(f).textContent = bad.length ? `不會被替換：${[...new Set(bad)].map(short).join('、')}` : ''
+  }
+
+  // chips
+  let last = document.querySelector('#bot-auto input[data-vars]')
+  const bars = [...document.querySelectorAll('.var-bar')]
+  function syncBars() {
+    bars.filter((b) => b.dataset.for === 'last').forEach((b) => b.querySelectorAll('.var').forEach((c) => { c.disabled = !allowedOf(last).includes(c.dataset.v) }))
+  }
+  bars.forEach((bar) => {
+    const names = (bar.dataset.vars || $(bar.dataset.for).dataset.vars).split(' ')
+    bar.replaceChildren(...names.map((n) => {
+      const v = BY_KEY.get(n), b = document.createElement('button')
+      b.type = 'button'; b.className = 'var'; b.textContent = v.zh; b.title = `{${v.arg ? `${n}:${v.arg}` : n}}`; b.dataset.v = n
+      return b
+    }))
+  })
+  document.addEventListener('focusin', (e) => { if (e.target.matches('#bot-auto input[data-vars]')) { last = e.target; syncBars() } })
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest('.var-bar .var'); if (!c) return
+    const f = c.parentElement.dataset.for === 'last' ? last : $(c.parentElement.dataset.for)
+    const v = BY_KEY.get(c.dataset.v), tok = v.arg ? `{${v.key}:${v.arg}}` : `{${v.key}}`
+    const at = f.selectionStart ?? f.value.length, to = f.selectionEnd ?? at
+    f.setRangeText(tok, at, to, 'end')
+    if (v.arg) { const from = at + v.key.length + 2; f.setSelectionRange(from, from + v.arg.length) }
+    f.focus(); f.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  document.addEventListener('input', (e) => {
+    const dlg = e.target.closest('dialog')
+    if (dlg && e.target.id !== 'botcmd-name') dlg.querySelectorAll('.test-out').forEach((o) => { o.textContent = '' })
+    if (e.target.dataset.vars) check(e.target)
+    if (e.target.id === 'botcmd-name') checkName()
+  })
+
+  // 試試看 in the dialogs
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-test]'); if (!t) return
+    const f = $(t.dataset.test)
+    $(t.dataset.test + '-out').textContent = render(f.value, ctxOf(f), allowedOf(f)).out
+  })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target.id === 'botcmd-tv' || e.target.id === 'botcmd-ta')) { e.preventDefault(); document.querySelector('[data-test="botcmd-reply"]').click() }
+  })
+
+  // auto thanks and welcome: a play button per row, the result as a toast
+  document.querySelectorAll('#bot-auto input[data-vars]').forEach((inp) => {
+    const wrap = document.createElement('div'), line = document.createElement('div'), btn = document.createElement('button'), warn = document.createElement('p')
+    wrap.className = 'var-field'; line.className = 'var-line'; warn.className = 'var-warn'; warn.setAttribute('aria-live', 'polite')
+    btn.type = 'button'; btn.className = 'icon-btn'; btn.title = '試試看'
+    btn.setAttribute('aria-label', `試試看：${inp.getAttribute('aria-label').replace(/的訊息$/, '')}`)
+    btn.innerHTML = '<i class="pi pi-play"></i>'
+    btn.addEventListener('click', () => { const r = render(inp.value, ctxOf(inp), allowedOf(inp)); toast(r.bad.length ? 'warn' : 'info', r.out) })
+    inp.replaceWith(wrap); line.append(inp, btn); wrap.append(line, warn); check(inp)
+  })
+  syncBars()
+
+  // other features' commands: read-only rows, names are unique across features
+  const OWNED = [
+    ['!打卡', '打卡', 'checkin', '所有人'], ['!點歌', '點歌', 'song', '所有人'], ['!play', '觀眾點播', 'bgmyt', '訂閱者'],
+    ['!so', 'SO', null, '管理員'], ['!replay', 'SO', null, '管理員'], ['!stop', 'SO', null, '管理員'],
+    ['!死亡', '計數器', 'counter', '所有人'], ['!死亡 +1', '計數器', 'counter', '管理員'],
+    ['!抓包', '計數器', 'counter', '所有人'], ['!抓包 +1', '計數器', 'counter', '管理員'],
+  ]
+  const tbody = $('bot-cmd-body')
+  const head = document.createElement('tr'); head.className = 'grp'
+  head.innerHTML = '<th colspan="6" scope="colgroup">其他功能的指令</th>'
+  tbody.append(head, ...OWNED.map(([name, feat, go, who]) => {
+    const tr = document.createElement('tr'); tr.className = 'ro'
+    tr.innerHTML = `<td><code></code></td><td class="note"></td><td></td><td class="num" colspan="3">${go ? `<button class="btn btn-text" type="button" data-go="${go}"></button>` : '<span class="muted">名稱固定</span>'}</td>`
+    tr.querySelector('code').textContent = name; tr.children[1].textContent = feat; tr.children[2].textContent = who
+    if (go) tr.querySelector('button').textContent = `到${feat}修改`
+    return tr
+  }))
+
+  // command dialog: fill from the row, clash check
+  const norm = (x) => x.trim().replace(/\s+/g, ' ').toLowerCase()
+  let editing = null
+  const pick = (sel, text) => { [...sel.options].forEach((o) => { if (o.text === text) sel.value = o.value }) }
+  const err = $('botcmd-name-err'), errBtn = err.querySelector('button')
+  function checkName() {
+    const v = norm($('botcmd-name').value), name = $('botcmd-name').value.trim()
+    const owner = OWNED.find((o) => norm(o[0]) === v)
+    const mine = [...tbody.querySelectorAll('tr:not(.grp):not(.ro)')].some((tr) => tr !== editing && norm(tr.querySelector('code').textContent) === v)
+    err.hidden = !(owner || mine)
+    $('botcmd-name').setAttribute('aria-invalid', String(!err.hidden))
+    $('botcmd-save').disabled = !err.hidden
+    if (mine) { err.firstChild.textContent = `「${name}」已被這裡的另一個指令使用`; errBtn.hidden = true; return }
+    if (!owner) return
+    err.firstChild.textContent = `「${name}」已被${/^\w/.test(owner[1]) ? ` ${owner[1]} ` : owner[1]}使用${owner[2] ? '' : '，名稱固定'}`
+    errBtn.hidden = !owner[2]
+    if (owner[2]) { errBtn.dataset.go = owner[2]; errBtn.textContent = `到${owner[1]}修改` }
+  }
+  errBtn.addEventListener('click', () => $('dlg-botcmd').close())
+  // capture: fill the dialog before the shared handler opens it
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dialog="botcmd"],[data-dialog="bottimer"]'); if (!b) return
+    const tr = b.closest('tr'), cells = tr ? [...tr.children] : []
+    const text = (td) => td.childNodes[0].textContent.trim()
+    if (b.dataset.dialog === 'botcmd') {
+      editing = tr
+      $('botcmd-h').textContent = tr ? '編輯指令' : '新增指令'
+      $('botcmd-del').hidden = !tr
+      $('botcmd-name').value = tr ? cells[0].textContent.trim() : '!'
+      $('botcmd-reply').value = tr ? text(cells[1]) : ''
+      pick($('botcmd-who'), tr ? cells[2].textContent.trim() : '所有人')
+      const [cd, vcd] = tr ? cells[3].textContent.split(' · ') : ['30 秒', '每人 5 分鐘']
+      pick($('botcmd-cd'), cd.trim()); pick($('botcmd-viewer-cd'), (vcd ?? '').replace('每人', '').trim() || '不冷卻')
+      $('botcmd-tv').value = '小魚'; $('botcmd-ta').value = ''
+      ;['botcmd-name', 'botcmd-reply'].forEach((id) => $(id).dispatchEvent(new Event('input', { bubbles: true })))
+    } else {
+      $('bottimer-h').textContent = tr ? '編輯定時訊息' : '新增定時訊息'
+      $('bottimer-del').hidden = !tr
+      $('bottimer-name').value = tr ? cells[0].textContent.trim() : ''
+      $('bottimer-msg').value = tr ? text(cells[1]) : ''
+      pick($('bottimer-every'), tr ? cells[2].textContent.trim() : '15 分鐘'); pick($('bottimer-chats'), tr ? cells[3].textContent.trim() : '10 則')
+      $('bottimer-msg').dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  }, true)
+})()
+</script>
+<script>
 // ---- rehearsal: one script at a time; 停止演練 ends it ----
 document.querySelectorAll('[data-rh-start]').forEach((b) => b.addEventListener('click', () => {
   document.getElementById('rh-name').textContent = b.dataset.rhStart; document.getElementById('rh-running').hidden = false
@@ -7163,7 +7373,7 @@ if (START_PAGE && views[START_PAGE]) show(START_PAGE)
 <script>
 // ---- i18n preview: the dictionary gives real English; other Chinese becomes pseudo-English of a similar length ----
 ;(() => {
-  const DICT = {"首頁": "Home", "點歌": "Song requests", "聊天": "Chat", "互動": "Interaction", "畫面與聲音": "Scenes & audio", "觀眾": "Viewers", "編輯": "Edit", "更多": "More", "聊天室": "Chat", "聊天機器人": "Chat bot", "特效": "Alerts", "打卡": "Check-ins", "頻道點數": "Channel points", "計數器": "Counters", "背景音樂": "Background music", "音效": "Sounds", "畫面小工具": "Screen widgets", "影片與圖片": "Videos & images", "虛擬形象": "Avatar", "揪團與 SO": "Raids & shoutouts", "排行榜": "Leaderboard", "直播資訊": "Stream info", "演練": "Rehearsal", "歌單": "Song list", "點歌規則": "Request rules", "練唱台": "Practice booth", "聊天紀錄": "Chat log", "Overlay 樣板": "Overlay templates", "桌面置頂視窗": "Always-on-top chat", "聊天指令": "Commands", "定時訊息": "Timed messages", "自動感謝與歡迎": "Auto thanks & welcome", "樣板": "Templates", "每種事件": "Per event", "最近事件": "Recent events", "打卡名單": "Check-in list", "卡片樣式": "Card style", "打卡規則": "Check-in rules", "獎勵": "Rewards", "兌換時播放": "Play on redeem", "兌換紀錄": "Redemptions", "訂閱馬拉松": "Subathon", "場景": "Scenes", "模式": "Modes", "OBS 來源": "OBS sources", "播放": "Player", "音樂歌單": "Playlists", "音樂庫": "Music library", "觀眾點播": "Viewer requests", "休息卡片": "Break card", "警語": "Warnings", "目標條": "Goal bar", "字幕": "Captions", "影片與 GIF": "Videos & GIFs", "圖片尺寸": "Image sizes", "3D 形象": "3D avatar", "跳跳": "PNGtuber", "換裝": "Outfits", "觀眾清單": "Viewer list", "自訂身分組": "Custom roles", "SO": "Shoutouts", "揪團": "Raids", "感謝名單": "Credits", "設定": "Settings", "一般": "General", "連線": "Connections", "功能": "Features", "設定檔": "Profiles", "快捷鍵": "Hotkeys", "問題排解": "Troubleshooting", "資料與備份": "Data & backup", "關於": "About", "開播前": "Before stream", "直播中": "Live", "下播後": "After stream", "編輯首頁": "Edit home", "待處理": "To do", "回首頁": "Back home", "儲存": "Save", "取消": "Cancel", "關閉": "Close", "刪除": "Delete", "新增": "Add", "匯入": "Import", "匯出備份": "Export backup", "試播": "Test", "開始": "Start", "停止演練": "Stop rehearsal", "隱藏": "Hide", "顯示並開始倒數": "Show and start countdown", "複製網址": "Copy URL", "加進場景": "Add to scene", "搜尋": "Search", "篩選": "Filter", "清除篩選": "Clear filters", "上一頁": "Previous", "下一頁": "Next", "完成": "Fulfill", "退還": "Refund", "重新檢查": "Check again", "匯出診斷報告": "Export diagnostic report", "下載新版": "Download update", "這版先不要": "Skip this version", "轉場到直播": "Transition to live", "工作室模式": "Studio mode", "加入 Overlay": "Add overlay", "全部下載": "Download all", "全部": "All", "本場": "This stream", "本月": "This month", "還沒加入 OBS": "Not in OBS yet", "OBS 已連線": "OBS connected", "OBS 重新連線中": "OBS reconnecting", "文字": "Text", "倒數": "Countdown", "幾分鐘": "Minutes", "到幾點": "Until", "分鐘": "Minutes", "倒數結束後顯示": "Shown when time is up", "主題": "Theme", "文字大小": "Text size", "外觀": "Appearance", "音訊": "Audio", "時間": "Time", "狀態": "Status", "點數": "Points", "留言": "Message", "檔案": "File", "長度": "Length", "位置": "Position", "音量": "Volume", "用在": "Used in", "顯示什麼": "Shows", "建議大小": "Suggested size", "其他場景": "Other scenes", "速度": "Speed", "正常": "Normal", "2 倍": "2x", "一次全送": "All at once", "內建劇本": "Built-in scripts", "多人打卡": "Check-in rush", "揪團湧入": "Raid wave", "開場高峰": "Opening rush", "測試緊急停止": "Emergency stop test", "扣印章": "Deduct stamps", "確定扣除": "Deduct", "異動紀錄": "Change log", "匯入舊打卡資料": "Import old check-ins", "隱藏畫面卡片": "Hide on-screen card", "確認匯入": "Import", "匯出內容": "Export", "資料": "Data", "媒體": "Media", "目前大小": "Current size", "從備份檔還原": "Restore from backup", "還原並重新啟動": "Restore and restart", "版本": "Version", "授權": "License", "檢查新版": "Check for updates", "麥克風來源": "Microphone", "效能": "Performance", "連線檢查": "Connection checks", "最近的記錄": "Recent logs", "開啟記錄檔資料夾": "Open log folder", "紀錄保存": "Record retention", "預覽": "Preview", "動畫包": "Animation packs", "背景": "Background", "印章": "Stamp", "顏色": "Color", "標題": "Title"}
+  const DICT = {"試試看": "Try it", "範例觀眾": "Sample viewer", "參數": "Args", "其他功能的指令": "Other features' commands", "名稱固定": "Fixed name", "新增指令": "Add command", "新增定時訊息": "Add timer", "編輯定時訊息": "Edit timer", "至少間隔聊天": "Min. chat messages between", "首頁": "Home", "點歌": "Song requests", "聊天": "Chat", "互動": "Interaction", "畫面與聲音": "Scenes & audio", "觀眾": "Viewers", "編輯": "Edit", "更多": "More", "聊天室": "Chat", "聊天機器人": "Chat bot", "特效": "Alerts", "打卡": "Check-ins", "頻道點數": "Channel points", "計數器": "Counters", "背景音樂": "Background music", "音效": "Sounds", "畫面小工具": "Screen widgets", "影片與圖片": "Videos & images", "虛擬形象": "Avatar", "揪團與 SO": "Raids & shoutouts", "排行榜": "Leaderboard", "直播資訊": "Stream info", "演練": "Rehearsal", "歌單": "Song list", "點歌規則": "Request rules", "練唱台": "Practice booth", "聊天紀錄": "Chat log", "Overlay 樣板": "Overlay templates", "桌面置頂視窗": "Always-on-top chat", "聊天指令": "Commands", "定時訊息": "Timed messages", "自動感謝與歡迎": "Auto thanks & welcome", "樣板": "Templates", "每種事件": "Per event", "最近事件": "Recent events", "打卡名單": "Check-in list", "卡片樣式": "Card style", "打卡規則": "Check-in rules", "獎勵": "Rewards", "兌換時播放": "Play on redeem", "兌換紀錄": "Redemptions", "訂閱馬拉松": "Subathon", "場景": "Scenes", "模式": "Modes", "OBS 來源": "OBS sources", "播放": "Player", "音樂歌單": "Playlists", "音樂庫": "Music library", "觀眾點播": "Viewer requests", "休息卡片": "Break card", "警語": "Warnings", "目標條": "Goal bar", "字幕": "Captions", "影片與 GIF": "Videos & GIFs", "圖片尺寸": "Image sizes", "3D 形象": "3D avatar", "跳跳": "PNGtuber", "換裝": "Outfits", "觀眾清單": "Viewer list", "自訂身分組": "Custom roles", "SO": "Shoutouts", "揪團": "Raids", "感謝名單": "Credits", "設定": "Settings", "一般": "General", "連線": "Connections", "功能": "Features", "設定檔": "Profiles", "快捷鍵": "Hotkeys", "問題排解": "Troubleshooting", "資料與備份": "Data & backup", "關於": "About", "開播前": "Before stream", "直播中": "Live", "下播後": "After stream", "編輯首頁": "Edit home", "待處理": "To do", "回首頁": "Back home", "儲存": "Save", "取消": "Cancel", "關閉": "Close", "刪除": "Delete", "新增": "Add", "匯入": "Import", "匯出備份": "Export backup", "試播": "Test", "開始": "Start", "停止演練": "Stop rehearsal", "隱藏": "Hide", "顯示並開始倒數": "Show and start countdown", "複製網址": "Copy URL", "加進場景": "Add to scene", "搜尋": "Search", "篩選": "Filter", "清除篩選": "Clear filters", "上一頁": "Previous", "下一頁": "Next", "完成": "Fulfill", "退還": "Refund", "重新檢查": "Check again", "匯出診斷報告": "Export diagnostic report", "下載新版": "Download update", "這版先不要": "Skip this version", "轉場到直播": "Transition to live", "工作室模式": "Studio mode", "加入 Overlay": "Add overlay", "全部下載": "Download all", "全部": "All", "本場": "This stream", "本月": "This month", "還沒加入 OBS": "Not in OBS yet", "OBS 已連線": "OBS connected", "OBS 重新連線中": "OBS reconnecting", "文字": "Text", "倒數": "Countdown", "幾分鐘": "Minutes", "到幾點": "Until", "分鐘": "Minutes", "倒數結束後顯示": "Shown when time is up", "主題": "Theme", "文字大小": "Text size", "外觀": "Appearance", "音訊": "Audio", "時間": "Time", "狀態": "Status", "點數": "Points", "留言": "Message", "檔案": "File", "長度": "Length", "位置": "Position", "音量": "Volume", "用在": "Used in", "顯示什麼": "Shows", "建議大小": "Suggested size", "其他場景": "Other scenes", "速度": "Speed", "正常": "Normal", "2 倍": "2x", "一次全送": "All at once", "內建劇本": "Built-in scripts", "多人打卡": "Check-in rush", "揪團湧入": "Raid wave", "開場高峰": "Opening rush", "測試緊急停止": "Emergency stop test", "扣印章": "Deduct stamps", "確定扣除": "Deduct", "異動紀錄": "Change log", "匯入舊打卡資料": "Import old check-ins", "隱藏畫面卡片": "Hide on-screen card", "確認匯入": "Import", "匯出內容": "Export", "資料": "Data", "媒體": "Media", "目前大小": "Current size", "從備份檔還原": "Restore from backup", "還原並重新啟動": "Restore and restart", "版本": "Version", "授權": "License", "檢查新版": "Check for updates", "麥克風來源": "Microphone", "效能": "Performance", "連線檢查": "Connection checks", "最近的記錄": "Recent logs", "開啟記錄檔資料夾": "Open log folder", "紀錄保存": "Record retention", "預覽": "Preview", "動畫包": "Animation packs", "背景": "Background", "印章": "Stamp", "顏色": "Color", "標題": "Title"}
   const CJK = /[㐀-鿿！-～　-〿]/
   const SKIP = '.lang-switch, .dock-list, .mini-log, .txt, .who, .cl, .lb, .clog b, .feed b, .tpl .msg, .cav, .avatar, [translate="no"], script, style, code, pre'
   const SYL = ['ka', 'ren', 'to', 'mi', 'sel', 'va', 'nor', 'ti', 'lun', 'pe', 'dor', 'si', 'mar', 'ex', 'lo', 'fen']
