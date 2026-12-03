@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { useAppEvents } from './appEvents'
 import AppBar from './AppBar.vue'
 import ScenesPage from './ScenesPage.vue'
 import SettingsView from './SettingsView.vue'
@@ -53,6 +54,12 @@ beforeEach(() => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(responses[path])) as never)
 })
 
+// The root: starts the app's events, which the bar reads (App.vue).
+const AppWithBar = defineComponent(() => {
+  useAppEvents()
+  return () => h(AppBar)
+})
+
 enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
@@ -65,7 +72,7 @@ describe('live events', () => {
     const router = testRouter()
     await router.push('/scenes')
     mount(
-      defineComponent(() => () => [h(AppBar), h(ScenesPage)]),
+      defineComponent(() => () => [h(AppWithBar), h(ScenesPage)]),
       { global: { plugins: [router, i18n, PrimeVue], mixins: [{ updated: () => updates++ }] }, attachTo: document.body },
     )
     await flushPromises()
@@ -89,7 +96,7 @@ describe('live events', () => {
   it('keep the paired devices in settings up to date', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/console')
-    mount(defineComponent(() => () => [h(AppBar), h(SettingsView)]), { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    mount(defineComponent(() => () => [h(AppWithBar), h(SettingsView)]), { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
     await flushPromises()
     snapshot({ 'console.devices': [{ payload: { devices: [device('a')] } }] })
     await flushPromises()
@@ -104,7 +111,7 @@ describe('live events', () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/console')
     const plugins = [router, i18n, PrimeVue]
-    mount(AppBar, { global: { plugins }, attachTo: document.body })
+    mount(AppWithBar, { global: { plugins }, attachTo: document.body })
     await flushPromises()
     snapshot({ 'console.devices': [{ payload: { devices: [device('a')] } }] })
     send(devices(['a', 'b']))

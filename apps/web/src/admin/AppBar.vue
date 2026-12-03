@@ -167,20 +167,18 @@
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { acceptAlert } from './alertFeed'
-import { acceptOutbox } from './checkinOutbox'
+import { useAppEventsState } from './appEvents'
 import { drawerId, useDrawer } from './drawer'
-import { clockText, errorToast, isDown, obsLight, servicesDown, twitchLight, twitchOverview, followTwitch, useLiveEvents } from './home'
+import { clockText, errorToast } from './home'
 import PendingCount from './PendingCount.vue'
-import { usePendingCounts } from './pendingCounts'
 import StatusLight from './StatusLight.vue'
-import { summaryLight, useServices } from './services'
+import { summaryLight } from './services'
 import { DOCK_WIDE_QUERY, saveDock, useDock } from './dock'
 import { useModules } from './features'
 import { useTabBar } from './tabbar'
@@ -195,17 +193,8 @@ const router = useRouter()
 const drawer = useDrawer()
 const toast = useToast()
 
-const overview = twitchOverview
-// The tabs' waiting counts follow the same live messages (`pending` is set up once the hidden pages are known).
-// The app bar stays mounted, so it also keeps the alert list the chat panel shows (alertFeed.ts).
-const live = useLiveEvents(2000, (msg) => {
-  pending.onMessage(msg)
-  acceptAlert(msg)
-  acceptOutbox(msg)
-})
-// The Twitch status follows `twitch.status`; losing the Host's own connection shows as failed.
-followTwitch(live)
-const overviewFailed = computed(() => live.value.status === 'failed')
+// Started by the app (appEvents.ts), which also feeds the alert list the chat panel shows and the tabs' waiting counts.
+const { live, pending, twitch, obs, unused } = useAppEventsState()
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
 const now = ref(Date.now())
@@ -225,16 +214,7 @@ const obsOut = computed(() =>
     .filter(Boolean)
     .join('·'),
 )
-const twitch = computed(() => twitchLight(overview.value, overviewFailed.value))
-const obs = computed(() => obsLight(live.value))
 const summary = computed(() => summaryLight(unused.value, twitch.value, obs.value))
-const services = useServices()
-const unused = computed(() => services.unused)
-// Pages and the feature list warn from these (servicesDown, home.ts).
-watchEffect(() => {
-  servicesDown.twitch = !unused.value.includes('twitch') && isDown(twitch.value)
-  servicesDown.obs = !unused.value.includes('obs') && isDown(obs.value)
-})
 const problems = computed(() =>
   [
     { name: 'Twitch', section: 'twitch' as const, light: twitch.value },
@@ -270,7 +250,6 @@ watch(
 )
 // Pages of features turned off in settings are hidden, and so is a group left with none.
 const { hidden } = useModules()
-const pending = usePendingCounts(hidden)
 
 // Emergency stop: ends what plays and cancels what waits on the presentation queue; records are not touched.
 const stopping = ref(false)

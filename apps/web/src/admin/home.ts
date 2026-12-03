@@ -3,7 +3,7 @@ import { MAX_MESSAGES, removes, type ChatEvent, type Incoming } from '../overlay
 import { adminToken, type Schemas } from './api'
 import { SOON_PAGES } from './tabs'
 
-/** The Twitch status, kept on the latest `twitch.status` by the app bar (and the setup page); undefined until the first one. */
+/** The Twitch status, kept on the latest `twitch.status` by the app (and the setup page); undefined until the first one. */
 export const twitchOverview = shallowRef<Schemas['Overview']>()
 
 /** Keeps `twitchOverview` on the latest `twitch.status` `live` brings (the snapshot after every reconnect too). */
@@ -18,7 +18,7 @@ export function followTwitch(live: ShallowRef<LiveState>) {
 }
 
 /**
- * Whether Twitch or OBS is down right now, set by the app bar from its lights. Unknown (still loading) is not down,
+ * Whether Twitch or OBS is down right now, set by the app from its lights. Unknown (still loading) is not down,
  * and losing the Host's own connection is not a service going down.
  */
 export const servicesDown = reactive({ twitch: false, obs: false })

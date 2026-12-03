@@ -1,0 +1,47 @@
+import { type InjectionKey, computed, inject, provide, watchEffect } from 'vue'
+import { acceptAlert } from './alertFeed'
+import { acceptOutbox } from './checkinOutbox'
+import { useModules } from './features'
+import { followTwitch, isDown, obsLight, servicesDown, twitchLight, twitchOverview, useLiveEvents } from './home'
+import { usePendingCounts } from './pendingCounts'
+import { useServices } from './services'
+
+function create() {
+  const { hidden } = useModules()
+  const pending = usePendingCounts(hidden)
+  // Every live message the whole app reacts to, whichever page or bar is on screen.
+  const live = useLiveEvents(2000, (msg) => {
+    pending.onMessage(msg)
+    acceptAlert(msg)
+    acceptOutbox(msg)
+  })
+  // The Twitch status follows `twitch.status`; losing the Host's own connection shows as failed.
+  followTwitch(live)
+  const twitch = computed(() => twitchLight(twitchOverview.value, live.value.status === 'failed'))
+  const obs = computed(() => obsLight(live.value))
+  const services = useServices()
+  const unused = computed(() => services.unused)
+  // Pages and the feature list warn from these (servicesDown, home.ts).
+  watchEffect(() => {
+    servicesDown.twitch = !unused.value.includes('twitch') && isDown(twitch.value)
+    servicesDown.obs = !unused.value.includes('obs') && isDown(obs.value)
+  })
+  return { live, pending, twitch, obs, unused }
+}
+
+type AppEvents = ReturnType<typeof create>
+const KEY: InjectionKey<AppEvents> = Symbol('appEvents')
+
+/** Starts the app-wide live event handling; call once, from the root component. The app bar reads it by `useAppEventsState`. */
+export function useAppEvents() {
+  const events = create()
+  provide(KEY, events)
+  return events
+}
+
+/** What `useAppEvents` (started by an ancestor) keeps: the live state, the tabs' waiting counts and the status lights. */
+export function useAppEventsState() {
+  const events = inject(KEY)
+  if (!events) throw new Error('useAppEvents() must be called by an ancestor first')
+  return events
+}
