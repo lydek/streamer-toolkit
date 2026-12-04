@@ -22,8 +22,11 @@
   color: var(--ov-fg, #fff);
 }
 
-.name {
+.head {
   font-size: 0.8em;
+}
+
+.name {
   font-weight: bold;
   color: var(--user-color, #fff);
 }

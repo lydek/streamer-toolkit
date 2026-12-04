@@ -1,4 +1,5 @@
 import { emoteUrl } from '../../emote'
+import { type BadgeTable, badgesOf } from './badges'
 import type { ChatEvent } from './chat'
 import fallbackHtml from './templates/default/template.html?raw'
 
@@ -93,6 +94,23 @@ function fill(item: HTMLTemplateElement, m: ChatEvent): DocumentFragment {
   return frag
 }
 
+/** Each badge as Twitch's image; one that fails to load shows its name. */
+function badgeNodes(m: ChatEvent, table: BadgeTable): Node[] {
+  return badgesOf(m, table).map((b) => {
+    const img = document.createElement('img')
+    img.className = 'chat-badge-img'
+    img.alt = img.title = b.title
+    img.onerror = () => {
+      const name = document.createElement('span')
+      name.className = 'chat-badge'
+      name.textContent = b.title
+      img.replaceWith(name)
+    }
+    img.src = b.url
+    return img
+  })
+}
+
 /** Resolves once the stylesheets under `root` have loaded or failed, or after `timeoutMs`. */
 export function stylesheetsLoaded(root: ParentNode, timeoutMs = 3000): Promise<void> {
   const pending = [...root.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]')]
@@ -122,23 +140,36 @@ export function textStyle({ list, item }: ChatTemplate) {
   return { color, fontFamily, fontSize, textShadow }
 }
 
-/** Mounts `template` into `host`; the returned renderer adds and removes only the messages that changed. */
-export function mount(host: Element, { nodes, list, item }: ChatTemplate): (messages: ChatEvent[]) => void {
+/**
+ * Mounts `template` into `host`; the returned renderer adds and removes only the messages that changed. A new badge
+ * table redraws just the badges, in the elements the built-in templates mark with `data-builtin-badges` (not part of
+ * the user template contract).
+ */
+export function mount(host: Element, { nodes, list, item }: ChatTemplate): (messages: ChatEvent[], badges?: BadgeTable) => void {
   host.replaceChildren(...nodes)
-  let shown: { id: string; nodes: ChildNode[] }[] = []
-  const drop = (s: { nodes: ChildNode[] }) => s.nodes.forEach((n) => n.remove())
-  return (messages) => {
+  type Shown = { message: ChatEvent; nodes: ChildNode[]; slots: Element[] }
+  let shown: Shown[] = []
+  let table: BadgeTable = new Map()
+  const drop = (s: Shown) => s.nodes.forEach((n) => n.remove())
+  const wear = (s: Shown) => s.slots.forEach((el) => el.replaceChildren(...badgeNodes(s.message, table)))
+  return (messages, badges = table) => {
     const keep = new Set(messages.map((m) => m.id))
-    for (const s of shown) if (!keep.has(s.id)) drop(s)
-    shown = shown.filter((s) => keep.has(s.id))
+    for (const s of shown) if (!keep.has(s.message.id)) drop(s)
+    shown = shown.filter((s) => keep.has(s.message.id))
     // Messages only append or drop from the front; anything else (a new snapshot) redraws them all.
-    if (!shown.every((s, i) => s.id === messages[i].id)) {
+    if (!shown.every((s, i) => s.message.id === messages[i].id)) {
       shown.forEach(drop)
       shown = []
     }
-    for (const m of messages.slice(shown.length)) {
-      const frag = fill(item, m)
-      shown.push({ id: m.id, nodes: [...frag.childNodes] })
+    if (badges !== table) {
+      table = badges
+      shown.forEach(wear)
+    }
+    for (const message of messages.slice(shown.length)) {
+      const frag = fill(item, message)
+      const added: Shown = { message, nodes: [...frag.childNodes], slots: [...frag.querySelectorAll('[data-builtin-badges]')] }
+      wear(added)
+      shown.push(added)
       list.append(frag)
     }
   }

@@ -13,7 +13,8 @@
 import { followAppearance } from '../appearance'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { type ChatEvent, type ChatState, type Incoming, apply, applyTextSize } from './chat'
+import { type BadgeTable, type PreviewBadges, badgeReader, badgeTable } from './badges'
+import { type ChatState, type Incoming, apply, applyTextSize } from './chat'
 import { loadTemplate, mount, stylesheetsLoaded, textStyle } from './template'
 
 const RETRY_MS = 2000
@@ -32,7 +33,8 @@ const status = ref<'connecting' | 'open' | 'closed'>('connecting')
 const host = ref<HTMLElement>()
 const statusStyle = ref<ReturnType<typeof textStyle>>()
 let state: ChatState = { messages: [], lastSeq: 0 }
-let render: ((messages: ChatEvent[]) => void) | undefined
+let render: ReturnType<typeof mount> | undefined
+let badges: BadgeTable = new Map()
 let loads = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -49,17 +51,23 @@ async function applyTemplate() {
   next.hidden = true
   host.value.append(next)
   const renderNext = mount(next, template)
-  renderNext(state.messages)
+  renderNext(state.messages, badges)
   await stylesheetsLoaded(next)
   if (load !== loads || !host.value) return next.remove()
   next.hidden = false
   // Not replaceChildren(next): re-inserting `next` would load its stylesheets again.
   while (host.value.firstChild !== next) host.value.firstChild!.remove()
   render = renderNext
-  render(state.messages)
+  render(state.messages, badges)
   // Only now: the previous template's stylesheets are gone and no longer apply.
   statusStyle.value = textStyle(template)
 }
+
+function wear(table: BadgeTable) {
+  badges = table
+  render?.(state.messages, badges)
+}
+const readBadges = badgeReader(wear)
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -74,6 +82,8 @@ function receive(msg: Incoming) {
   if (msg.type === 'chat.text_size') applyTextSize(document.documentElement, msg.payload.textSize)
   state = apply(state, msg)
   render?.(state.messages)
+  // A preview gets them posted instead: its null origin cannot read the Host.
+  if (!preview) readBadges(state.messages)
 }
 
 function connect() {
@@ -91,7 +101,10 @@ function connect() {
 // cannot reach the Host's WebSocket; the admin window posts the same messages instead (docs/architecture.md §5).
 // location.origin is still the page URL's origin, which is the admin window's.
 function onPreviewMessage(e: MessageEvent) {
-  if (e.source === window.parent && e.origin === location.origin) receive(e.data as Incoming)
+  if (e.source !== window.parent || e.origin !== location.origin) return
+  const msg = e.data as Incoming | PreviewBadges
+  if (msg.type === 'preview.badges') wear(badgeTable(msg.payload))
+  else receive(msg)
 }
 
 if (preview) {

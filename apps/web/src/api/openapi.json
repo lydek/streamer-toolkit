@@ -13640,11 +13640,17 @@
         "description": "What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults.",
         "required": [
           "time",
+          "badges",
           "firstChat",
           "redemptions",
           "support"
         ],
         "properties": {
+          "badges": {
+            "type": "boolean",
+            "description": "Twitch chat badges before the name.",
+            "default": true
+          },
           "firstChat": {
             "type": "boolean",
             "description": "The 第一次聊天 tag.",

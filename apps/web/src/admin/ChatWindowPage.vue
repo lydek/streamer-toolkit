@@ -53,6 +53,9 @@
               <time v-if="look.show.time">{{ line.time }}</time>
               <template v-if="line.item">{{ line.text }}</template>
               <template v-else>
+                <span v-if="line.badge && look.show.badges" :class="['bdg', line.badge]" :title="t(`chatWindow.sample.${line.badge}`)" role="img" :aria-label="t(`chatWindow.sample.${line.badge}`)">
+                  <i :class="['pi', line.badge === 'mod' ? 'pi-shield' : 'pi-star-fill']" aria-hidden="true"></i>
+                </span>
                 <b :style="{ color: line.color }">{{ line.name }}</b>
                 <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
                 {{ line.text }}
@@ -81,7 +84,7 @@ import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 
 type Show = Schemas['ChatWindowShow']
-const SHOW: (keyof Show)[] = ['time', 'firstChat', 'redemptions', 'support']
+const SHOW: (keyof Show)[] = ['time', 'badges', 'firstChat', 'redemptions', 'support']
 
 const { t } = useI18n()
 const toast = useToast()
@@ -89,7 +92,7 @@ const toast = useToast()
 const look = ref<Schemas['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
-  show: { time: true, firstChat: true, redemptions: true, support: false },
+  show: { time: true, badges: true, firstChat: true, redemptions: true, support: false },
   clickThrough: false,
 })
 const loaded = ref(false)
@@ -105,11 +108,11 @@ let revision = 0
 const sample = computed(() => {
   const { redemptions, support } = look.value.show
   return [
-    { id: 1, time: '21:04', name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
+    { id: 1, time: '21:04', badge: 'mod', name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
     { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true },
     ...(redemptions ? [{ id: 3, time: '21:05', item: true, text: t('chatWindow.sample.redemption') }] : []),
     ...(support ? [{ id: 4, time: '21:05', item: true, text: t('chatWindow.sample.sub') }] : []),
-    { id: 5, time: '21:06', name: t('chatWindow.sample.berry'), color: '#f9a8d4', text: t('chatWindow.sample.berrySays') },
+    { id: 5, time: '21:06', badge: 'vip', name: t('chatWindow.sample.berry'), color: '#f9a8d4', text: t('chatWindow.sample.berrySays') },
   ]
 })
 
@@ -231,6 +234,23 @@ kbd {
   margin-right: 0.375rem;
   color: #a1a1aa;
   font-variant-numeric: tabular-nums;
+}
+
+.bdg {
+  display: inline-flex;
+  margin-right: 0.25rem;
+  padding: 0.125rem 0.25rem;
+  border-radius: 4px;
+  color: #0b0c14;
+  font-size: 0.625rem;
+}
+
+.bdg.mod {
+  background: #4ade80;
+}
+
+.bdg.vip {
+  background: #f472b6;
 }
 
 .tag {

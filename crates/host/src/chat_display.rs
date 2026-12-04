@@ -1,5 +1,6 @@
-//! How the admin UI shows chat: Twitch badge images, viewers' avatars, and the display settings kept in
-//! `settings.json`. Admin routes; the caller adds the token check.
+//! How chat is shown: Twitch badge images, viewers' avatars, and the admin UI's display settings kept in
+//! `settings.json`. Admin routes (the caller adds the token check), and the badge images once more on a read-only
+//! route for the chat overlay and the chat window.
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
@@ -55,28 +56,35 @@ pub(crate) struct DisplayState {
     badges: BadgeCache,
 }
 
+/// The admin routes, and the overlay pages' route (no token: it only answers with public badge images).
 pub(crate) fn routes(
     data_dir: PathBuf,
     pool: SqlitePool,
     helix: String,
     http: HttpsClient,
     twitch: Arc<RwLock<TwitchAuth>>,
-) -> Router {
-    Router::new()
+) -> (Router, Router) {
+    let state = DisplayState {
+        data_dir,
+        pool,
+        helix,
+        http,
+        twitch,
+        badges: Arc::default(),
+    };
+    // One cache for both, so the two never ask Twitch twice.
+    let overlay = Router::new()
+        .route("/api/overlay/chat/badges", get(badges))
+        .with_state(state.clone());
+    let admin = Router::new()
         .route(
             "/api/admin/chat-display",
             get(chat_display).put(set_chat_display),
         )
         .route("/api/admin/chat/badges", get(badges))
         .route("/api/admin/viewers/avatars", get(avatars))
-        .with_state(DisplayState {
-            data_dir,
-            pool,
-            helix,
-            http,
-            twitch,
-            badges: Arc::default(),
-        })
+        .with_state(state);
+    (admin, overlay)
 }
 
 /// The chat display settings; `null` when never changed (the admin UI shows its defaults).

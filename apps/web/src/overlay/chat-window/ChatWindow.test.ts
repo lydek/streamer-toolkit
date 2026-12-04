@@ -27,7 +27,7 @@ const chat = (seq: number, text: string, extra: object = {}) => ({
   source: 'twitch',
   payload: { userId: '7', userLogin: 'fish', userName: '小魚', color: '#7DD3FC', text, badges: [], ...extra },
 })
-const SHOW = { time: false, firstChat: true, redemptions: true, support: false }
+const SHOW = { time: false, badges: true, firstChat: true, redemptions: true, support: false }
 const look = (seq: number, opacity: number, zoom: number, show: Partial<typeof SHOW> = {}) => ({
   id: `l${seq}`,
   type: 'chat_window.changed',
@@ -74,6 +74,21 @@ it('reads the chat window kind, follows the saved look and shows chat as text on
   // A broken emote image shows its name.
   await w.findAll('li')[1].get('img').trigger('error')
   expect(w.findAll('li')[1].text()).toBe('小魚 hi Kappa')
+})
+
+it('shows Twitch badges before the name, unless switched off', async () => {
+  const url = 'https://static-cdn.jtvnw.net/badges/v1/mod/2'
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ setId: 'moderator', id: '1', title: 'Moderator', url }]))))
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi', { twitchBadges: [{ setId: 'moderator', id: '1' }] })], 'chat_window.changed': [look(2, 70, 100)] } })
+  await flushPromises()
+  expect(w.get('li img').attributes()).toMatchObject({ src: url, alt: 'Moderator' })
+  await w.get('li img').trigger('error')
+  expect(w.get('li').text()).toBe('Moderator小魚 hi')
+  socket.send(look(3, 70, 100, { badges: false }))
+  await flushPromises()
+  expect(w.get('li').text()).toBe('小魚 hi')
 })
 
 it('has no drag bar or close button outside the desktop window', () => {

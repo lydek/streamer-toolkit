@@ -315,12 +315,15 @@
     "show": "顯示",
     "items": {
       "time": "時間",
+      "badges": "徽章",
       "firstChat": "第一次聊天",
       "redemptions": "兌換",
       "support": "訂閱、小奇點、揪團"
     },
     "preview": "預覽",
     "sample": {
+      "mod": "管理員",
+      "vip": "VIP",
       "fish": "小魚",
       "fishSays": "今天唱什麼？",
       "newcomer": "新朋友",

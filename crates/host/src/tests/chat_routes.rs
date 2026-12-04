@@ -428,6 +428,20 @@ async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
         serde_json::json!([]),
         "signed out: no badges"
     );
+    // The chat overlay and the chat window read the badge images without the token, and nothing else.
+    let res = app
+        .clone()
+        .oneshot(call(Method::GET, "/api/overlay/chat/badges", None, false))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(json(res).await, serde_json::json!([]));
+    let res = app
+        .clone()
+        .oneshot(call(Method::POST, "/api/overlay/chat/badges", None, false))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
 
     for (method, uri) in [
         (Method::GET, "/api/admin/chat-display"),

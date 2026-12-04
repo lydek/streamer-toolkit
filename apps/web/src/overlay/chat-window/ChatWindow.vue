@@ -9,6 +9,13 @@
       <li v-for="line in lines" :key="line.event.id" :class="line.kind">
         <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
         <template v-if="line.kind === 'chat'">
+          <!-- Twitch's badge images; one that fails to load shows its name instead. -->
+          <template v-if="look.show.badges">
+            <template v-for="badge in badgesOf(line.event, badges)" :key="`${badge.setId}/${badge.id}`">
+              <span v-if="failed.has(badge.url)" class="badge">{{ badge.title }}</span>
+              <img v-else class="chat-badge-img" :src="badge.url" :alt="badge.title" :title="badge.title" @error="failed.add(badge.url)" />
+            </template>
+          </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
           <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span>
             <template v-for="(part, i) in parts(line.event)" :key="i">
@@ -32,6 +39,7 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { emoteUrl } from '../../emote'
 import { alertTitle } from '../alerts/alerts'
+import { type BadgeTable, badgeReader, badgesOf } from '../chat/badges'
 import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, apply } from '../chat/chat'
 
 type Item = components['schemas']['ChatWindowItemEvent']
@@ -47,14 +55,16 @@ const state = shallowRef<ChatState>({ messages: [], lastSeq: 0 })
 const look = ref<components['schemas']['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
-  show: { time: true, firstChat: true, redemptions: true, support: false },
+  show: { time: true, badges: true, firstChat: true, redemptions: true, support: false },
   clickThrough: false,
 })
 const items = shallowRef<Item[]>([])
 /** Messages a later `chat.first` marked 第一次聊天. */
 const firsts = reactive(new Set<string>())
-/** Emote images that failed to load show their name instead. */
+/** Emote and badge images that failed to load show their name instead. */
 const failed = reactive(new Set<string>())
+const badges = shallowRef<BadgeTable>(new Map())
+const readBadges = badgeReader((table) => (badges.value = table))
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
 let stopped = false
@@ -103,6 +113,7 @@ function receive(msg: Incoming) {
     if (msg.type === 'chat.first') firsts.add(msg.payload.messageId)
   }
   state.value = apply(state.value, msg)
+  if (look.value.show.badges) readBadges(state.value.messages)
 }
 
 function connect() {
@@ -202,6 +213,14 @@ body {
   margin-right: 0.375rem;
   color: #a1a1aa;
   font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  margin-right: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: 6px;
+  background: #3f3f46;
+  font-size: 0.75rem;
 }
 
 .tag {
