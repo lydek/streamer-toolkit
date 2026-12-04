@@ -1,0 +1,15 @@
+
+/* 手帳: a paper page with ruled lines and a dashed edge. Dark text, for a light card color. */
+.sample-card {
+  border: 2px dashed rgb(0 0 0 / 25%);
+  background:
+    repeating-linear-gradient(transparent 0 1.4rem, rgb(0 0 0 / 8%) 1.4rem 1.5rem),
+    var(--card-bg, #fbf6ee);
+  color: #1f1a17;
+  font-family: 'Segoe Print', 'Microsoft JhengHei', serif;
+  text-shadow: none;
+}
+
+.sample-banner {
+  color: #7a5200;
+}

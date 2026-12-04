@@ -705,6 +705,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/checkin/packs/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sample animation pack: the `journal` built-in style as a pack zip, or else the simple one. */
+        get: operations["sample_pack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/checkin/packs/{id}": {
         parameters: {
             query?: never;
@@ -9075,6 +9092,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackRefused"];
+                };
+            };
+            /** @description `card_pack.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    sample_pack: {
+        parameters: {
+            query?: {
+                /** @description `journal`, or the simple style */
+                preset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack's zip file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             /** @description `card_pack.save_failed` */

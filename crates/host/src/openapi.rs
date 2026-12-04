@@ -122,6 +122,7 @@ use crate::{
         rehearsal::run_script,
         rehearsal::stop_script,
         card_packs::list_packs,
+        card_packs::sample_pack,
         card_packs::upload_pack,
         card_packs::delete_pack,
         obs::routes::obs_overview,

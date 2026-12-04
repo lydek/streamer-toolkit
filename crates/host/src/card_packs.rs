@@ -4,21 +4,21 @@
 //! with the file and place named. Admin routes; the caller adds the token check.
 
 use std::{
-    io::{Cursor, Read},
+    io::{Cursor, Read, Write},
     path::{Path, PathBuf},
 };
 
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path as UrlPath, State, rejection::BytesRejection},
-    http::StatusCode,
+    extract::{DefaultBodyLimit, Path as UrlPath, Query, State, rejection::BytesRejection},
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{delete, get},
 };
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use zip::ZipArchive;
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     admin::{ErrorBody, error},
@@ -230,6 +230,30 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
     Ok((name, files))
 }
 
+const SAMPLE_HTML: &str = include_str!("card_packs/sample/index.html");
+const SAMPLE_CSS: &str = include_str!("card_packs/sample/style.css");
+const SAMPLE_JOURNAL_CSS: &str = include_str!("card_packs/sample/journal.css");
+
+/// A built-in style rebuilt as a pack, to upload as it is or after changes.
+fn sample_zip(journal: bool) -> zip::result::ZipResult<Vec<u8>> {
+    let (name, extra) = if journal {
+        ("範例：手帳", SAMPLE_JOURNAL_CSS)
+    } else {
+        ("範例：簡約", "")
+    };
+    let mut out = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    for (file, text) in [
+        ("pack.json", serde_json::json!({ "name": name }).to_string()),
+        ("index.html", SAMPLE_HTML.to_owned()),
+        ("style.css", format!("{SAMPLE_CSS}{extra}")),
+    ] {
+        out.start_file(file, options)?;
+        out.write_all(text.as_bytes())?;
+    }
+    Ok(out.finish()?.into_inner())
+}
+
 /// Unpacks a checked pack into a new folder; written aside first and renamed into place, so a failure leaves
 /// nothing half-written.
 fn install(data_dir: &Path, files: &[(String, Vec<u8>)]) -> std::io::Result<String> {
@@ -283,6 +307,7 @@ pub(crate) fn routes(data_dir: PathBuf) -> Router {
                 .post(upload_pack)
                 .layer(DefaultBodyLimit::max(MAX_ZIP_BYTES)),
         )
+        .route("/api/admin/checkin/packs/sample", get(sample_pack))
         .route("/api/admin/checkin/packs/{id}", delete(delete_pack))
         .with_state(data_dir)
 }
@@ -303,6 +328,32 @@ pub(crate) fn file_routes(data_dir: PathBuf) -> Router {
 )]
 pub(crate) async fn list_packs(State(data_dir): State<PathBuf>) -> Json<Vec<CardPack>> {
     Json(list(&data_dir))
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct SampleQuery {
+    preset: Option<String>,
+}
+
+/// The sample animation pack: the `journal` built-in style as a pack zip, or else the simple one.
+#[utoipa::path(
+    get,
+    path = "/api/admin/checkin/packs/sample",
+    tag = "admin",
+    params(("preset" = Option<String>, Query, description = "`journal`, or the simple style")),
+    responses(
+        (status = 200, description = "The pack's zip file", content_type = "application/zip", body = String),
+        (status = 500, description = "`card_pack.save_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn sample_pack(Query(query): Query<SampleQuery>) -> Response {
+    match sample_zip(query.preset.as_deref() == Some("journal")) {
+        Ok(zip) => ([(header::CONTENT_TYPE, "application/zip")], zip).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "sample card pack not built");
+            error(StatusCode::INTERNAL_SERVER_ERROR, "card_pack.save_failed")
+        }
+    }
 }
 
 /// Installs an animation pack: a zip (at most 10 MB) with `pack.json` (`{"name": …}`), `index.html` and CSS,

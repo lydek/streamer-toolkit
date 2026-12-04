@@ -64,6 +64,32 @@ test('沒有動畫 leaves a full card, its stamp and its glow still until it fad
   expect(await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName.replace(/-[0-9a-f]{8}$/, '')))).toEqual(['leave'])
 })
 
+test('the downloaded sample pack uploads unchanged and shows its card', { tag: '@host' }, async ({ page, request }) => {
+  const sample = await request.get(`${HOST}/api/admin/checkin/packs/sample?preset=journal`, { headers: admin })
+  expect(sample.status()).toBe(200)
+  const upload = await request.post(`${HOST}/api/admin/checkin/packs`, {
+    headers: { ...admin, 'Content-Type': 'application/zip' },
+    data: await sample.body(),
+  })
+  expect(upload.status()).toBe(200)
+  const { id } = await upload.json()
+  try {
+    await page.goto(`${HOST}/overlay/checkin/?preview`)
+    await page.evaluate((id) => {
+      const style = { preset: `pack:${id}`, backgroundColor: '#fbf6ee', backgroundUrl: null, stampColor: '#c0392b', stampUrl: null, perRow: 5, animation: 'slide' }
+      const payload = { userName: 'Viewer', avatarUrl: null, stamps: 3, slots: 10, total: 13, full: false, durationMs: 5000, sound: null, title: 'Sample title', description: null, style }
+      window.postMessage({ id: 'p', type: 'checkin.stamped', version: 1, seq: 1, payload }, '*')
+    }, id)
+    const card = page.locator('.sample-card')
+    await expect(card.locator('[data-field="title"]')).toHaveText('Sample title')
+    await expect(card.locator('li.stamped')).toHaveCount(3)
+    // The pack's stylesheet is in, with the journal style's dashed edge.
+    await expect(card).toHaveCSS('border-top-style', 'dashed')
+  } finally {
+    await request.delete(`${HOST}/api/admin/checkin/packs/${id}`, { headers: admin })
+  }
+})
+
 test('simulated check-ins show one card at a time, in order, with the full-card effect', { tag: '@host' }, async ({ page, request }) => {
   const name = `E2E-${randomUUID().slice(0, 8)}`
   await page.addInitScript(() => {
