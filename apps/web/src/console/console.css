@@ -47,6 +47,34 @@ body {
   font-size: 1rem;
 }
 
+/* A form line: the label left of its field, the field's error under the field. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.row .error {
+  grid-column: 2;
+}
+
+/* A narrow OBS dock or a phone: the field goes under its label. */
+@media (max-width: 26rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row .error {
+    grid-column: 1;
+  }
+}
+
 .row-card {
   flex-direction: row;
   align-items: center;
