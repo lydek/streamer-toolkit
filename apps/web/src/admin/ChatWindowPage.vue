@@ -1,11 +1,14 @@
 <template>
   <!-- 桌面置頂聊天室: the chat in its own always-on-top window (the desktop app opens it). -->
   <FullPage>
-    <template #actions>
-      <Button :label="t('chatWindow.open')" icon="pi pi-external-link" @click="openWindow" />
-    </template>
     <div class="split">
-      <FormPanel>
+      <FormPanel aria-labelledby="cw-title">
+        <template #head>
+          <div class="card-title">
+            <h2 id="cw-title">{{ t('chatWindow.title') }}</h2>
+            <Button :label="t('chatWindow.open')" icon="pi pi-external-link" @click="openWindow" />
+          </div>
+        </template>
         <FormRow :label="t('chatWindow.style')" input-id="cw-style">
           <Select v-model="look.style" input-id="cw-style" :options="styles" option-label="label" option-value="value" :disabled="!loaded" append-to="self" @update:model-value="save" />
         </FormRow>
@@ -49,16 +52,20 @@
       </FormPanel>
       <!-- Sample lines in the window's look; no viewer data. -->
       <section class="preview" aria-labelledby="cw-preview">
-        <h2 id="cw-preview">{{ t('chatWindow.preview') }}</h2>
+        <div class="preview-head">
+          <h2 id="cw-preview">{{ t('chatWindow.preview') }}</h2>
+          <span>{{ t('chatWindow.previewHint') }}</span>
+        </div>
         <div class="desk">
           <ol :class="['win', `style-${drawn}`]" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
             <li v-for="line in sample" :key="line.id" :class="line.item ? 'item' : 'chat'" :style="line.color ? { '--user-color': line.color } : undefined">
               <time v-if="look.show.time">{{ line.time }}</time>
-              <template v-if="line.item">{{ line.text }}</template>
+              <template v-if="line.item"><i v-if="line.icon" :class="line.icon" aria-hidden="true"></i>{{ line.text }}</template>
               <template v-else>
                 <span v-if="line.badge && look.show.badges" :class="['bdg', line.badge]" :title="t(`chatWindow.sample.${line.badge}`)" role="img" :aria-label="t(`chatWindow.sample.${line.badge}`)">
                   <i :class="['pi', line.badge === 'mod' ? 'pi-shield' : 'pi-star-fill']" aria-hidden="true"></i>
                 </span>
+                <span v-if="line.avatar" class="av" aria-hidden="true">{{ firstChar(line.name!) }}</span>
                 <b :style="{ color: line.color }">{{ line.name }}</b>
                 <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
                 <span class="text">{{ line.text }}</span>
@@ -86,6 +93,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import { firstChar } from './viewerAvatar'
 
 type Show = Schemas['ChatWindowShow']
 const SHOW: (keyof Show)[] = ['time', 'badges', 'firstChat', 'redemptions', 'support']
@@ -130,8 +138,8 @@ const sample = computed(() => {
   const { redemptions, support } = look.value.show
   return [
     { id: 1, time: '21:04', badge: 'mod', name: t('chatWindow.sample.fish'), color: '#7dd3fc', text: t('chatWindow.sample.fishSays') },
-    { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true },
-    ...(redemptions ? [{ id: 3, time: '21:05', item: true, text: t('chatWindow.sample.redemption') }] : []),
+    { id: 2, time: '21:04', name: t('chatWindow.sample.newcomer'), color: '#e4e4e7', text: t('chatWindow.sample.newcomerSays'), first: true, avatar: true },
+    ...(redemptions ? [{ id: 3, time: '21:05', item: true, icon: 'pi pi-gift', text: t('chatWindow.sample.redemption') }] : []),
     ...(support ? [{ id: 4, time: '21:05', item: true, text: t('chatWindow.sample.sub') }] : []),
     { id: 5, time: '21:06', badge: 'vip', name: t('chatWindow.sample.berry'), color: '#f9a8d4', text: t('chatWindow.sample.berrySays') },
   ]
@@ -226,9 +234,36 @@ kbd {
   font-size: 0.8125rem;
 }
 
-.preview h2 {
-  margin: 0 0 0.5rem;
+.card-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.card-title h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.preview-head h2 {
+  margin: 0;
   font-size: 1rem;
+}
+
+.preview-head span {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 /* Stands in for a game or the desktop behind the window. */
@@ -285,6 +320,24 @@ kbd {
 
 .item {
   color: #fca5a5;
+}
+
+.item .pi {
+  margin-right: 0.375rem;
+  font-size: 0.875em;
+}
+
+/* A sample avatar, in the window's own colours. */
+.av {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.25rem;
+  border-radius: 50%;
+  background: #2f4b5a;
+  font-size: 0.6875rem;
+  vertical-align: -0.25rem;
 }
 
 /* As ChatWindow.vue draws each style. */

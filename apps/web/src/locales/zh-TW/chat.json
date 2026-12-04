@@ -337,6 +337,7 @@
     "offWhenSinging": "唱歌模式時自動關閉"
   },
   "chatWindow": {
+    "title": "桌面置頂聊天室",
     "open": "開啟視窗",
     "style": "樣式",
     "styles": {
@@ -358,6 +359,7 @@
       "support": "訂閱、小奇點、揪團"
     },
     "preview": "預覽",
+    "previewHint": "疊在遊戲或桌面上",
     "sample": {
       "mod": "管理員",
       "vip": "VIP",
