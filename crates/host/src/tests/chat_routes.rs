@@ -375,8 +375,28 @@ async fn chat_display_settings_and_avatars_need_the_token_and_are_checked() {
             serde_json::from_str::<serde_json::Value>(read).unwrap()
         );
     }
-    for bad in [
+    // The text size is 85-130 in steps of 5.
+    for edge in [
+        r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":85}"#,
         r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":125}"#,
+        r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":130}"#,
+    ] {
+        let res = app
+            .clone()
+            .oneshot(call(
+                Method::PUT,
+                "/api/admin/chat-display",
+                Some(edge),
+                true,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT, "{edge}");
+    }
+    for bad in [
+        r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":80}"#,
+        r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":122}"#,
+        r#"{"style":"compact","avatars":false,"badges":true,"time":true,"textSize":135}"#,
         r#"{"style":"huge","avatars":false,"badges":true,"time":true,"textSize":100}"#,
     ] {
         let res = app

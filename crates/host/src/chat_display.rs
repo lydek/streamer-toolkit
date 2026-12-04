@@ -98,7 +98,7 @@ pub(crate) async fn chat_display(State(s): State<DisplayState>) -> Json<Option<C
     Json(settings::load(&s.data_dir).chat_display)
 }
 
-/// Saves the chat display settings; `textSize` is 80-150 in steps of 10.
+/// Saves the chat display settings; `textSize` is 85-130 in steps of 5.
 #[utoipa::path(
     put,
     path = "/api/admin/chat-display",
@@ -117,7 +117,7 @@ pub(crate) async fn set_chat_display(
     let Ok(Json(display)) = body else {
         return error(StatusCode::BAD_REQUEST, "chat_display.invalid");
     };
-    if !(80..=150).contains(&display.text_size) || display.text_size % 10 != 0 {
+    if !(85..=130).contains(&display.text_size) || display.text_size % 5 != 0 {
         return error(StatusCode::BAD_REQUEST, "chat_display.invalid");
     }
     if settings::update(&s.data_dir, |st| st.chat_display = Some(display)).is_err() {

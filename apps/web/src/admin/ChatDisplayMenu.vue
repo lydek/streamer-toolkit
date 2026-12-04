@@ -48,15 +48,19 @@
       </div>
       <div class="group">
         <label :for="`${id}-size`" class="group-label">{{ t('chat.display.textSize') }}</label>
-        <Select
-          append-to="self"
-          :model-value="chatDisplay.textSize"
-          :input-id="`${id}-size`"
-          :options="TEXT_SIZES.map((n) => ({ value: n, label: `${n}%` }))"
-          option-label="label"
-          option-value="value"
-          @update:model-value="(textSize: number) => save({ textSize })"
-        />
+        <span class="slider">
+          <input
+            :id="`${id}-size`"
+            type="range"
+            :min="TEXT_SIZE_RANGE.min"
+            :max="TEXT_SIZE_RANGE.max"
+            :step="TEXT_SIZE_RANGE.step"
+            :value="chatDisplay.textSize"
+            :aria-valuetext="`${chatDisplay.textSize}%`"
+            @change="save({ textSize: Number(($event.target as HTMLInputElement).value) })"
+          />
+          <output :for="`${id}-size`">{{ chatDisplay.textSize }}%</output>
+        </span>
       </div>
     </div>
   </div>
@@ -65,14 +69,13 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
-import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import { useToast } from 'primevue/usetoast'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas } from './api'
-import { type ChatDisplay, TEXT_SIZES, chatDisplay, saveChatDisplay } from './chatDisplay'
+import { type ChatDisplay, TEXT_SIZE_RANGE, chatDisplay, saveChatDisplay } from './chatDisplay'
 import { setSide as saveSide, useDock } from './dock'
 import { errorToast } from './toasts'
 
@@ -216,5 +219,19 @@ async function save(change: Partial<ChatDisplay>) {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+}
+.slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slider input {
+  accent-color: var(--p-primary-color);
+}
+
+.slider output {
+  min-width: 3rem;
+  font-variant-numeric: tabular-nums;
 }
 </style>
