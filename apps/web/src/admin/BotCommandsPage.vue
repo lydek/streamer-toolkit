@@ -63,8 +63,9 @@
     <AppDialog ref="dialog" class="sheet command-dialog" aria-labelledby="cmd-title">
       <template v-if="!deleting">
         <h2 id="cmd-title">{{ t(editing ? 'bot.commands.editTitle' : 'bot.commands.addTitle') }}</h2>
-        <form id="cmd-form" @submit.prevent="clash || submit()">
-          <FormRow :label="t('bot.commands.name')" input-id="cmd-name">
+        <form id="cmd-form" class="form-grid" @submit.prevent="clash || submit()">
+          <div class="field span2">
+            <label for="cmd-name">{{ t('bot.commands.name') }}</label>
             <InputText
               id="cmd-name"
               v-model="form.name"
@@ -78,24 +79,29 @@
               {{ clash.text }}
               <RouterLink v-if="clash.owner?.to" :to="clash.owner.to" @click="dialog?.close()">{{ t('bot.commands.editThere', { feature: clash.owner.name }) }}</RouterLink>
             </p>
-          </FormRow>
-          <FormRow :label="t('bot.commands.reply')" input-id="cmd-reply" top>
+          </div>
+          <div class="field span2">
+            <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
             <Textarea id="cmd-reply" v-model="form.reply" :maxlength="REPLY_MAX" rows="3" />
             <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
             <BotReplyCheck :message="{ template: form.reply, viewer: t('bot.try.sampleViewer'), args: '' }" />
-          </FormRow>
-          <FormRow :label="t('bot.try.run')" label-id="cmd-try" top>
+          </div>
+          <div class="field span2">
+            <span id="cmd-try" class="sr-only">{{ t('bot.try.run') }}</span>
             <BotTryIt :key="opened" :template="form.reply" command aria-labelledby="cmd-try" role="group" />
-          </FormRow>
-          <FormRow :label="t('bot.commands.allowed')" input-id="cmd-allowed">
+          </div>
+          <div class="field span2">
+            <label for="cmd-allowed">{{ t('bot.commands.allowed') }}</label>
             <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" append-to="self" />
-          </FormRow>
-          <FormRow :label="t('bot.commands.cooldown')" input-id="cmd-cooldown">
+          </div>
+          <div class="field">
+            <label for="cmd-cooldown">{{ t('bot.commands.cooldown') }}</label>
             <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="sharedOptions" option-label="label" option-value="value" append-to="self" />
-          </FormRow>
-          <FormRow :label="t('bot.commands.viewerCooldown')" input-id="cmd-viewer-cooldown">
+          </div>
+          <div class="field">
+            <label for="cmd-viewer-cooldown">{{ t('bot.commands.viewerCooldown') }}</label>
             <Select v-model="form.viewer_cooldown_seconds" input-id="cmd-viewer-cooldown" :options="viewerOptions" option-label="label" option-value="value" append-to="self" />
-          </FormRow>
+          </div>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
@@ -133,7 +139,6 @@ import BotReplyCheck from './BotReplyCheck.vue'
 import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { COMMAND_VARS } from './botVars'
-import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 
@@ -274,11 +279,7 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 }
 
 .command-dialog {
-  width: min(40rem, calc(100vw - 2rem));
-}
-
-.command-dialog .p-textarea {
-  width: 100%;
+  width: min(38rem, calc(100vw - 2rem));
 }
 
 .group {
