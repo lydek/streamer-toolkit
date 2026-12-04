@@ -29,12 +29,14 @@
           <li v-for="(e, i) in entries(k)" :key="i">
             <div class="entry-row">
               <span class="who">{{ e.name }}</span>
-              <output>{{ e.value.toLocaleString() }}</output>
+              <output>{{ valueText(k, e.value) }}</output>
             </div>
           </li>
         </ol>
       </section>
     </div>
+    <!-- As the Host counts them (crates/host/src/leaderboard.rs). -->
+    <p v-if="boards" class="note">{{ t('leaderboard.excluded') }}</p>
   </FullPage>
 </template>
 
@@ -60,6 +62,11 @@ const failed = ref('')
 // Everyone on any of this stream's boards, once.
 const onBoard = computed(() => new Set(boards.value?.boards.filter((b) => b.period === 'stream').flatMap((b) => b.entries.map((e) => e.name))).size)
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
+// Chat and check-in counts carry their unit; bits and gifted subs are plain numbers.
+const valueText = (k: Kind, value: number) => {
+  const n = value.toLocaleString()
+  return k === 'chat' || k === 'checkins' ? t(`leaderboard.values.${k}`, { n }) : n
+}
 // Which periods of a board OBS shows (from the OBS sources, read when the page opens).
 const obsSources = useObsSources(true)
 const inObs = (k: Kind) =>

@@ -97,10 +97,21 @@ useLiveEvents(2000, (msg) => {
 </script>
 
 <style scoped>
+.kinds .tbl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .count {
-  margin-inline-start: 0.375rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
   color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
   font-weight: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 .names {

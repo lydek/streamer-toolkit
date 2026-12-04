@@ -92,3 +92,17 @@ it('says which periods of each board are in OBS', async () => {
   expect(wrapper.get('section[aria-labelledby="lb-bits"] .in-obs').text()).toBe(t('leaderboard.inObs', { periods: t('leaderboard.periods.stream') }))
   expect(wrapper.get('section[aria-labelledby="lb-chat"] .in-obs').text()).toBe(t('obsStatus.missing'))
 })
+
+it('counts chat in messages and check-ins in times, leaves bits and gifts plain, and says what is left out', async () => {
+  const boards = (['bits', 'gifts', 'chat', 'checkins'] as const).map((board) => ({ board, period: 'stream', entries: [{ name: board, value: 1200 }] }))
+  vi.spyOn(client, 'GET').mockResolvedValue({ data: { boards }, response: new Response(null, { status: 200 }) } as never)
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  await flushPromises()
+  expect(wrapper.findAll('.entries output').map((o) => o.text())).toEqual([
+    '1,200',
+    '1,200',
+    i18n.global.t('leaderboard.values.chat', { n: '1,200' }),
+    i18n.global.t('leaderboard.values.checkins', { n: '1,200' }),
+  ])
+  expect(wrapper.text()).toContain(i18n.global.t('leaderboard.excluded'))
+})
