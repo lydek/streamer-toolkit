@@ -2206,6 +2206,48 @@
         }
       }
     },
+    "/api/admin/checkin/packs/sample": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The sample animation pack: the `journal` built-in style as a pack zip, or else the simple one.",
+        "operationId": "sample_pack",
+        "parameters": [
+          {
+            "name": "preset",
+            "in": "query",
+            "description": "`journal`, or the simple style",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The pack's zip file",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`card_pack.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/checkin/packs/{id}": {
       "delete": {
         "tags": [

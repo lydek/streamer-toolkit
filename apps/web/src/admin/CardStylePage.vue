@@ -101,7 +101,9 @@
             <div class="pack-head">
               <h3 id="cs-packs-heading">{{ t('cardStyle.packs.heading') }}</h3>
               <span class="muted">{{ t('cardStyle.packs.sandboxNote') }}</span>
-              <div class="pack-upload">
+              <div class="pack-actions">
+                <Button :label="t('cardStyle.packs.help')" icon="pi pi-book" text @click="help!.open()" />
+                <Button :label="t('cardStyle.packs.sample')" icon="pi pi-download" severity="secondary" @click="sample" />
                 <FilePick
                   input-id="cs-pack"
                   :label="t('cardStyle.packs.upload')"
@@ -138,6 +140,7 @@
         </div>
       </div>
     </form>
+    <CardPackHelp ref="help" @sample="sample" />
   </FullPage>
 </template>
 
@@ -154,7 +157,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import CardPreview from './CardPreview.vue'
-import { importCardImage, IMAGE_ACCEPT, PRESET_COLORS, uploadCardPack } from './cardStyle'
+import CardPackHelp from './CardPackHelp.vue'
+import { downloadSamplePack, importCardImage, IMAGE_ACCEPT, PRESET_COLORS, uploadCardPack } from './cardStyle'
 import { onDrawerSubmit } from './drawer'
 import FilePick from './FilePick.vue'
 import FormPanel from './FormPanel.vue'
@@ -175,6 +179,7 @@ const uploadError = ref('')
 const busy = ref(false)
 const slots = ref(10)
 const packs = ref<Schemas['CardPack'][]>([])
+const help = ref<InstanceType<typeof CardPackHelp>>()
 // The built-in presets, then each installed pack.
 const presetOptions = computed(() => [
   ...PRESETS.map((p) => ({ value: p as string, label: t(`cardStyle.presets.${p}`) })),
@@ -216,6 +221,16 @@ function pickPreset(preset: string) {
   if (untouched && after) {
     form.value.background_color = after.background
     form.value.stamp_color = after.stamp
+  }
+}
+
+/** The sample of the built-in style picked, or of the simple one while a pack is. */
+async function sample() {
+  try {
+    const saved = await downloadSamplePack(form.value?.preset === 'journal' ? 'journal' : 'simple')
+    if (saved) toast.add(successToast(t('cardStyle.packs.sampleSaved', { file: saved })))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
   }
 }
 
@@ -372,7 +387,12 @@ void load()
   font-size: 1rem;
 }
 
-.pack-upload {
+.pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
   margin-left: auto;
 }
 

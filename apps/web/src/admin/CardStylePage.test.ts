@@ -96,3 +96,27 @@ it('installs an animation pack as a preset and names the file a refused one hold
     t('cardStyle.uploadFailed', { file: 'bad.zip', reason: t('errors.card_pack.script', { detail: 'fx/run.js' }) }),
   )
 })
+
+it('explains the pack format and saves the sample of the built-in style picked', async () => {
+  const get = vi.mocked(client.GET)
+  const download = vi.fn()
+  vi.stubGlobal('showSaveFilePicker', undefined)
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }))
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    download(this.download)
+  })
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  await flushPromises()
+  const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
+  await button(t('cardStyle.packs.help')).trigger('click')
+  expect(wrapper.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+
+  wrapper.findComponent(SelectButton).vm.$emit('update:modelValue', 'journal')
+  await flushPromises()
+  await button(t('cardStyle.packs.sample')).trigger('click')
+  await flushPromises()
+  expect(get).toHaveBeenCalledWith('/api/admin/checkin/packs/sample', { params: { query: { preset: 'journal' } }, parseAs: 'blob' })
+  expect(download).toHaveBeenCalledWith('checkin-pack-journal.zip')
+})

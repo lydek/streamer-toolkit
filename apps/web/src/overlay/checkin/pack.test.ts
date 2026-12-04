@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+import SAMPLE from '../../../../../crates/host/src/card_packs/sample/index.html?raw'
 import { fillPack, packOf, paintCard, parsePack } from './pack'
 
 const BASE = 'http://127.0.0.1:47810/templates/checkin/0190a1b2-0000-7000-8000-000000000001/'
@@ -57,6 +58,18 @@ describe('animation packs', () => {
     expect(card.querySelector('li')).toBe(stamp)
     expect(card.querySelector('[data-field="title"]')!.textContent).toBe('New')
     expect(card.style.getPropertyValue('--stamp')).toBe('#00ff00')
+  })
+
+  it('fills every field of the downloadable sample pack', () => {
+    const pack = parsePack(SAMPLE, BASE, '1')!
+    pack.stage.replaceChildren(fillPack(pack.item, payload({ full: true })))
+    const card = pack.stage.querySelector('.sample-card') as HTMLElement
+    expect(card.querySelector('[data-field="title"]')!.textContent).toBe('<b>Ann</b> 打卡')
+    expect(card.querySelector('[data-field="description"]')!.textContent).toBe('累計 13 次')
+    expect(card.querySelector('[data-field="count"]')!.textContent).toBe('3/5')
+    expect(card.querySelectorAll('li.stamped')).toHaveLength(3)
+    expect(card.querySelector('[data-field="banner"]')).not.toBeNull()
+    expect(card.dataset.full).toBe('true')
   })
 
   it('needs its markers', () => {

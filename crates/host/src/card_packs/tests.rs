@@ -38,6 +38,14 @@ fn a_good_pack_is_read_with_its_name_and_files() {
 }
 
 #[test]
+fn the_sample_packs_upload_as_they_are() {
+    for (journal, name) in [(false, "範例：簡約"), (true, "範例：手帳")] {
+        let (read, files) = read_pack(&sample_zip(journal).unwrap()).unwrap();
+        assert_eq!((read.as_str(), files.len()), (name, 3));
+    }
+}
+
+#[test]
 fn scripts_are_refused_naming_the_file_or_the_place() {
     let mut files = good();
     files.push(("fx/run.js", b"alert(1)"));
@@ -154,6 +162,10 @@ async fn installed_packs_are_listed_served_and_removed() {
     )))
     .await;
     assert_ne!(status, StatusCode::OK);
+
+    let (status, sample) = send(get("/api/admin/checkin/packs/sample?preset=journal".into())).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(read_pack(&sample).unwrap().0, "範例：手帳");
 
     let mut bad = good();
     bad.push(("x.js", b"1"));

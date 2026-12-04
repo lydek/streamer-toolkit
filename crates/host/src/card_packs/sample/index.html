@@ -1,0 +1,18 @@
+<!--
+  Sample stamp card animation pack. Change this file and style.css, zip them again with pack.json, and upload.
+  data-card-stage: where cards show. template data-card: one card's markup.
+  data-field: what goes in (title, description, name, count, banner, avatar, slots). No script of any kind.
+-->
+<link rel="stylesheet" href="style.css">
+<div data-card-stage></div>
+<template data-card>
+  <div class="sample-card">
+    <img class="sample-avatar" data-field="avatar" alt="" referrerpolicy="no-referrer">
+    <div class="sample-body">
+      <div class="sample-title" data-field="title"></div>
+      <ol class="sample-slots" data-field="slots"></ol>
+      <div class="sample-line"><span data-field="count"></span> <span data-field="description"></span></div>
+      <div class="sample-banner" data-field="banner">集滿了！</div>
+    </div>
+  </div>
+</template>

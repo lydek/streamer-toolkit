@@ -1,4 +1,5 @@
 import { ApiError, type Schemas, api, client } from './api'
+import { saveFile } from './save'
 
 /** The Host's limit (crates/modules/checkin); checked here first so a large file is never sent. */
 export const CARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024
@@ -24,6 +25,16 @@ export function uploadCardPack(file: File) {
       headers: { 'Content-Type': 'application/zip' },
     }),
   )
+}
+
+/** 下載範例: saves the sample pack of a built-in style; `false` when the save dialog is cancelled. */
+export function downloadSamplePack(preset: 'simple' | 'journal') {
+  const type = { description: 'ZIP', mime: 'application/zip', extension: '.zip' }
+  return saveFile(`checkin-pack-${preset}.zip`, type, async () => {
+    const zip = await api(client.GET('/api/admin/checkin/packs/sample', { params: { query: { preset } }, parseAs: 'blob' }))
+    if (!zip) throw new Error('empty sample pack')
+    return zip as unknown as Blob
+  })
 }
 
 /** Uploads `file` as-is; the Host checks its extension and content. */
