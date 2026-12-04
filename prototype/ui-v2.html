@@ -426,7 +426,7 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 @keyframes live { 0% { box-shadow: 0 0 0 0 #f8717199; } 70%, 100% { box-shadow: 0 0 0 0.4rem #f8717100; } }
 @media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } }
 /* ---------- MVP gap screens ---------- */
-body.bare .topbar, body.bare .dock, body.bare .rail { display: none !important; }
+body.bare :is(.topbar, .tabbar, .subtabs, .sidenav, .dock, .rail) { display: none !important; } /* setup steps: no way to wander off */
 .section-label { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--s400); }
 .stack-sm { display: grid; gap: 0.5rem; }
 .drawer-sec + .drawer-sec { padding-top: 1.125rem; border-top: 1px solid var(--s800); }
@@ -1109,7 +1109,7 @@ body.l-side .app { flex-direction: row; }
 body.l-side .topbar .brand, body.l-side .topbar [aria-label="設定"] { }
 body.l-tabs .tabbar { display: flex; flex-wrap: wrap; gap: 0.25rem; position: relative; margin: -0.75rem 0 1.5rem; border-bottom: 1px solid var(--s800); }
 body.l-tabs .tabbar > button { border-radius: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 0.625rem 0.875rem; }
-body.l-tabs .tabbar > button[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); background: none; }
+body.l-tabs .tabbar > button[aria-current="page"], body.l-tabs .tabbar:has(.tb-menu > [aria-current="page"]:not([hidden])) > .tb-more { color: var(--primary); border-bottom-color: var(--primary); background: none; }
 .tb-menu { position: absolute; right: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: repeat(3, auto); gap: 0.125rem; padding: 0.5rem;
   border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); }
 .tb-menu button { padding: 0.5rem 0.75rem; border: 0; border-radius: var(--radius); background: none; color: var(--s300); cursor: pointer; text-align: start; }
@@ -1171,7 +1171,7 @@ body.l-tabs .w-chat { display: none; }
 .wg[data-size="s"] > .wg-m { display: none; }
 .wg:not([data-size="s"]) > .wg-s { display: none; }
 .wg-attn { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0.5rem; }
-.wg-edit { display: none; position: absolute; top: 0.375rem; right: 0.375rem; z-index: 2; gap: 0.125rem; padding: 0.1875rem; border-radius: var(--radius); background: var(--s700); box-shadow: 0 0 0 1px var(--s600); }
+.wg-edit { display: none; position: absolute; bottom: 0.375rem; right: 0.375rem; z-index: 2; gap: 0.125rem; padding: 0.1875rem; border-radius: var(--radius); background: var(--s700); box-shadow: 0 0 0 1px var(--s600); }
 .wsgrid.editing .wg-edit { display: flex; }
 .wsgrid.editing .wg { outline: 2px dashed var(--s600); outline-offset: 3px; border-radius: var(--radius); cursor: grab; }
 .wsgrid.editing .wg > :not(.wg-edit) { pointer-events: none; }
@@ -1297,7 +1297,7 @@ details.adv > summary { padding-left: 0; }
 body.tabs-bottom .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; justify-content: center; padding: 0.25rem 1rem;
   border-top: 1px solid var(--s800); border-bottom: 0; background: var(--s900); }
 body.tabs-bottom .tabbar > button { border-bottom: 0; border-top: 2px solid transparent; margin: -1px 0 0; }
-body.tabs-bottom .tabbar > button[aria-current="page"] { border-top-color: var(--primary); }
+body.tabs-bottom .tabbar > button[aria-current="page"], body.tabs-bottom .tabbar:has(.tb-menu > [aria-current="page"]:not([hidden])) > .tb-more { border-top-color: var(--primary); }
 body.tabs-bottom .tabbar > .tb-menu { top: auto; bottom: 100%; }
 body.tabs-bottom .shell { padding-bottom: 5rem; }
 body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
@@ -1324,7 +1324,7 @@ body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
   body:not(.l-tabs) .tabbar { display: none !important; }
   .tabbar > button { flex: 1; flex-direction: column; gap: 0.125rem !important; padding: 0.375rem 0 !important; border: 0 !important; margin: 0 !important; font-size: 0.75rem !important; position: relative; }
   .tabbar > button .pi { font-size: 1.125rem; }
-  .tabbar > button[aria-current="page"] { color: var(--primary); }
+  .tabbar > button[aria-current="page"], .tabbar:has(.tb-menu > [aria-current="page"]:not([hidden])) > .tb-more { color: var(--primary); } /* 更多 lights up when the current group is inside it */
   .tabbar > button.beyond-phone { display: none !important; }
   .tabbar .sn-badge { position: absolute; top: 0.125rem; left: 55%; margin: 0; }
   .tb-menu { position: fixed !important; left: 0.5rem; right: 0.5rem; bottom: 4.25rem !important; top: auto !important; grid-template-columns: repeat(3, 1fr); }
@@ -1911,7 +1911,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
     <button class="pill" type="button" data-open="connections"><span class="dot" style="background:var(--yellow)"></span>OBS 重新連線中</button>
     <button class="icon-btn" type="button" aria-label="排列" id="arrange-btn"><i class="pi pi-pencil"></i></button>
     <button class="icon-btn conn-alert" type="button" aria-label="連線有問題：OBS 重新連線中" data-go="settings" data-section-go="connections"><i class="pi pi-exclamation-triangle"></i></button>
-    <button class="btn btn-text simulate-open" type="button" data-dialog="simulate"><i class="pi pi-wrench" aria-hidden="true"></i>模擬事件</button>
+    <button class="btn btn-text simulate-open" type="button" data-dialog="simulate" title="模擬事件"><i class="pi pi-wrench" aria-hidden="true"></i>模擬事件</button>
     <button class="icon-btn chat-mobile" type="button" id="chat-mobile-btn" aria-label="聊天室" aria-expanded="false"><i class="pi pi-comments"></i></button>
     <!-- prototype only: preview language, kept in the top bar so it never covers page content; hidden unless the URL has ?lang -->
     <div class="seg lang-switch" hidden role="radiogroup" aria-label="介面語言（預覽）"><label><input type="radio" name="ui-lang" value="zh" checked><span>繁中</span></label><label><input type="radio" name="ui-lang" value="en"><span>EN</span></label></div>
@@ -5959,6 +5959,11 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
     const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.size = sz; b.setAttribute('aria-label', `${name}：${label}`)
     bar.append(b)
   }
+  // Arrows besides dragging: touch screens and keyboards can't drag tiles.
+  for (const [d, icon, label] of [[-1, 'pi-arrow-left', '往前'], [1, 'pi-arrow-right', '往後']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.move = d; b.setAttribute('aria-label', `${label}：${name}`); b.innerHTML = `<i class="pi ${icon}"></i>`
+    bar.append(b)
+  }
   const x = document.createElement('button'); x.type = 'button'; x.className = 'wg-hide'; x.setAttribute('aria-label', `隱藏：${name}`); x.innerHTML = '<i class="pi pi-eye-slash"></i>'
   bar.append(x); el.append(bar)
 }
@@ -6121,6 +6126,8 @@ document.querySelectorAll('#wsgrid .wg-s[data-open]').forEach((b) => b.addEventL
 
 const key = () => (ui.home === 'single' ? 'single' : wsPhase)
 const wsSave = () => { localStorage.setItem('proto-ws', JSON.stringify(arrangements)); localStorage.setItem('proto-ui', JSON.stringify(ui)) }
+// tiles this layout actually shows (some hide by CSS, e.g. 聊天 on phones), so an arrow never swaps with an invisible one
+const shownTiles = () => arrangements[key()].filter(([id]) => wgEls[id].getClientRects().length)
 function renderWs() {
   const list = arrangements[key()]
   const shown = new Set(list.map(([id]) => id))
@@ -6128,6 +6135,7 @@ function renderWs() {
   for (const [id, el] of Object.entries(wgEls)) if (!shown.has(id)) el.hidden = true
   grid.classList.toggle('editing', wsEditing)
   document.querySelectorAll('.wg').forEach((el) => { el.draggable = wsEditing; el.querySelectorAll('.wg-edit [data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === el.dataset.size))) })
+  const vis = shownTiles(); vis.forEach(([id], i) => { const bar = wgEls[id].querySelector('.wg-edit'); bar.querySelector('[data-move="-1"]').disabled = i === 0; bar.querySelector('[data-move="1"]').disabled = i === vis.length - 1 })
   document.querySelector('.ws-head .ws-phase').hidden = ui.home === 'single'
   document.getElementById('ws-auto').hidden = ui.home === 'single' || wsAuto
   const phaseName = { pre: '開播前', live: '直播中', post: '下播後' }[wsPhase]
@@ -6143,8 +6151,16 @@ function renderWs() {
   }
 }
 grid.addEventListener('click', (e) => {
-  const sz = e.target.closest('.wg-edit [data-size]'), hide = e.target.closest('.wg-hide'), grow = e.target.closest('[data-wg-grow]')
+  const sz = e.target.closest('.wg-edit [data-size]'), hide = e.target.closest('.wg-hide'), grow = e.target.closest('[data-wg-grow]'), mv = e.target.closest('.wg-edit [data-move]')
   const el = e.target.closest('.wg')
+  if (mv) {
+    const list = arrangements[key()], vis = shownTiles(), d = Number(mv.dataset.move), k = vis.findIndex(([id]) => id === el.dataset.w)
+    if (k + d < 0 || k + d >= vis.length) return
+    const i = list.indexOf(vis[k]), j = list.indexOf(vis[k + d])
+    ;[list[i], list[j]] = [list[j], list[i]]; wsSave(); renderWs()
+    const keep = el.querySelector(`[data-move="${mv.dataset.move}"]`); (keep.disabled ? el.querySelector('[data-move]:not(:disabled)') : keep)?.focus()
+    return
+  }
   if (sz) { const it = arrangements[key()].find(([id]) => id === el.dataset.w); it[1] = sz.dataset.size; wsSave(); renderWs() }
   if (hide) { arrangements[key()] = arrangements[key()].filter(([id]) => id !== el.dataset.w); wsSave(); renderWs() }
   if (grow && !wsEditing) { const it = arrangements[key()].find(([id]) => id === grow.dataset.wgGrow); if (it) { it[1] = it[1] === 's' ? NATURAL[it[0]] || 'm' : 's'; wsSave(); renderWs() } }
