@@ -158,6 +158,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlays.changes(),
     );
     let alerts = Arc::new(alerts::AlertsService::new(
+        config.data_dir.clone(),
         bus.clone(),
         modules.clone(),
         config.alert_timing,

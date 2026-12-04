@@ -2,6 +2,7 @@
   "alerts": {
     "test": "試播",
     "testKind": "試播「{kind}」",
+    "seconds": { "title": "顯示秒數", "of": "「{kind}」顯示秒數", "sound": "跟音效一樣長", "n": "{n} 秒" },
     "tested": "已送出測試特效。",
     "empty": "還沒有特效",
     "recent": {

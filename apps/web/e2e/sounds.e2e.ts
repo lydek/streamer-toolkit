@@ -195,8 +195,8 @@ test('alerts and check-ins each choose a sound, and deleting a used sound lists 
     'alert.raid': 'silent',
   })
   await page.goto('/admin/alert-events')
-  const follow = page.getByRole('combobox', { name: zh.alerts.kinds.follow })
-  const raid = page.getByRole('combobox', { name: zh.alerts.kinds.raid })
+  const follow = page.getByRole('combobox', { name: zh.alerts.kinds.follow, exact: true })
+  const raid = page.getByRole('combobox', { name: zh.alerts.kinds.raid, exact: true })
   await expect(follow).toHaveText(zh.sound.builtIn)
   await expect(raid).toHaveText(zh.sound.silent)
   await follow.click()

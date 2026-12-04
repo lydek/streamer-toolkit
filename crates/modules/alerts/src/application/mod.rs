@@ -3,7 +3,9 @@
 //! 最近事件, and replays one with the current settings.
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
+    io,
+    path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -12,7 +14,28 @@ use toolkit_core::{
     events::{Alert, AlertKind, Source},
     modules::{self, Modules},
     presentation::{Item, Outcome, Presenter, Shown, Stage, Subject},
+    settings,
 };
+
+use sound::Cue;
+
+use crate::domain::{self, Length};
+
+#[derive(Debug, thiserror::Error)]
+pub enum AlertError {
+    #[error("alerts.invalid")]
+    Invalid,
+    #[error("alerts.save_failed")]
+    SaveFailed(#[from] io::Error),
+}
+
+/// One kind's display time, as the 每種事件 page shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KindSeconds {
+    /// `None`: as long as the sound.
+    pub seconds: Option<u8>,
+    pub default_seconds: u8,
+}
 
 /// How many alerts 最近事件 keeps (in memory, this launch only).
 const RECENT: usize = 50;
@@ -22,7 +45,8 @@ const RECENT: usize = 50;
 pub struct RecentAlert {
     pub alert: Alert,
     pub source: Source,
-    pub show: Duration,
+    /// How long it shows, as of its latest queueing.
+    pub(crate) length: Length,
     /// `None` while it waits or plays.
     pub outcome: Option<Outcome>,
     /// Counts replays; only the latest play reports its outcome.
@@ -32,32 +56,38 @@ pub struct RecentAlert {
 /// How long an alert shows; the pause before the next item belongs to the presentation queue.
 #[derive(Debug, Clone, Copy)]
 pub struct Timing {
+    /// A kind with no display time chosen.
     pub show: Duration,
-    /// For a resub or cheer that carries a message to read.
-    pub show_with_message: Duration,
+    /// The same for resubs and cheers.
+    pub show_long: Duration,
 }
 
 impl Default for Timing {
     fn default() -> Self {
         Self {
-            show: Duration::from_secs(6),
-            show_with_message: Duration::from_secs(9),
+            show: Duration::from_secs(domain::DEFAULT_SECONDS.into()),
+            show_long: Duration::from_secs(domain::LONG_DEFAULT_SECONDS.into()),
         }
     }
 }
 
 /// Tells the admin window an alert arrived; `infrastructure` publishes it on the bus.
-type Announce = Box<dyn Fn(&Alert, Source, Duration) + Send + Sync>;
+type Announce = Box<dyn Fn(&Alert, Source, Length) + Send + Sync>;
 
 /// Tells the admin window what became of an alert in 最近事件 (`None`: waiting again, after a replay), with its play
 /// count; `infrastructure` publishes it on the bus.
 type Report = Arc<dyn Fn(&str, u32, Option<Outcome>) + Send + Sync>;
 
-/// Shows an alert on the overlays for the given time; `infrastructure` publishes it on the bus and says whether its
-/// sound file is missing.
-type Publish = Arc<dyn Fn(Alert, Source, Duration) -> Shown + Send + Sync>;
+/// Shows an alert on the overlays for the given time, with the sound its length was taken from (`None`: the kind's
+/// current sound); `infrastructure` publishes it on the bus and says whether its sound file is missing.
+type Publish = Arc<dyn Fn(Alert, Source, Length, Option<Cue>) -> Shown + Send + Sync>;
+
+/// The sound a kind plays now and how long it lasts, when known.
+type SoundLength = Box<dyn Fn(&str) -> Option<(Duration, Cue)> + Send + Sync>;
 
 pub struct AlertsService {
+    data_dir: PathBuf,
+    sound_length: SoundLength,
     modules: Arc<Modules>,
     timing: Timing,
     presenter: Arc<Presenter>,
@@ -72,13 +102,16 @@ impl AlertsService {
     /// `announce` tells the admin window an alert arrived, at once and whether or not it will play; `publish` hands
     /// it to the overlays when its turn comes.
     pub(crate) fn with_publisher(
+        data_dir: PathBuf,
         modules: Arc<Modules>,
         timing: Timing,
         presenter: Arc<Presenter>,
-        announce: impl Fn(&Alert, Source, Duration) + Send + Sync + 'static,
-        publish: impl Fn(Alert, Source, Duration) -> Shown + Send + Sync + 'static,
+        announce: impl Fn(&Alert, Source, Length) + Send + Sync + 'static,
+        publish: impl Fn(Alert, Source, Length, Option<Cue>) -> Shown + Send + Sync + 'static,
     ) -> Self {
         Self {
+            data_dir,
+            sound_length: Box::new(|_| None),
             modules,
             timing,
             presenter,
@@ -87,6 +120,78 @@ impl AlertsService {
             report: Arc::new(|_, _, _| {}),
             recent: Arc::default(),
         }
+    }
+
+    /// Where it asks which sound a kind plays and how long it lasts, for alerts that show as long as their sound.
+    pub(crate) fn sound_lengths(
+        mut self,
+        sound_length: impl Fn(&str) -> Option<(Duration, Cue)> + Send + Sync + 'static,
+    ) -> Self {
+        self.sound_length = Box::new(sound_length);
+        self
+    }
+
+    fn default_show(&self, kind: &str) -> Duration {
+        if domain::long_by_default(kind) {
+            self.timing.show_long
+        } else {
+            self.timing.show
+        }
+    }
+
+    /// How long an alert of `kind` queued now shows, by the current settings and sound; when that is the sound's
+    /// length, also the sound, so the alert plays the one it was timed by even if the setting changes meanwhile.
+    fn length(&self, kind: &str) -> (Length, Option<Cue>) {
+        let chosen = settings::load(&self.data_dir)
+            .alert_seconds
+            .get(kind)
+            .copied();
+        let sound = matches!(chosen, Some(None))
+            .then(|| (self.sound_length)(kind))
+            .flatten();
+        let length = domain::length(
+            chosen,
+            self.default_show(kind),
+            sound.as_ref().map(|(d, _)| *d),
+        );
+        (length, sound.map(|(_, cue)| cue))
+    }
+
+    /// Each kind's display time.
+    pub fn seconds(&self) -> BTreeMap<String, KindSeconds> {
+        let saved = settings::load(&self.data_dir).alert_seconds;
+        domain::KINDS
+            .iter()
+            .map(|kind| {
+                let default_seconds = if domain::long_by_default(kind) {
+                    domain::LONG_DEFAULT_SECONDS
+                } else {
+                    domain::DEFAULT_SECONDS
+                };
+                let seconds = match saved.get(*kind) {
+                    Some(None) => None,
+                    Some(Some(s)) if domain::SECONDS.contains(s) => Some(*s),
+                    _ => Some(default_seconds),
+                };
+                let kept = KindSeconds {
+                    seconds,
+                    default_seconds,
+                };
+                ((*kind).to_owned(), kept)
+            })
+            .collect()
+    }
+
+    /// Sets how long alerts of `kind` show: one of the offered seconds, or `None` for as long as the sound.
+    pub fn set_seconds(&self, kind: &str, seconds: Option<u8>) -> Result<(), AlertError> {
+        if !domain::KINDS.contains(&kind) || seconds.is_some_and(|s| !domain::SECONDS.contains(&s))
+        {
+            return Err(AlertError::Invalid);
+        }
+        settings::update(&self.data_dir, |s| {
+            s.alert_seconds.insert(kind.to_owned(), seconds);
+        })?;
+        Ok(())
     }
 
     /// Also tells the admin window each change of an outcome in 最近事件.
@@ -104,27 +209,20 @@ impl AlertsService {
         if matches!(alert.kind, AlertKind::Subscribe { gifted: true, .. }) {
             return;
         }
-        let has_message = matches!(
-            &alert.kind,
-            AlertKind::Resubscribe { message, .. } | AlertKind::Cheer { message, .. } if !message.is_empty()
-        );
-        let show = match has_message {
-            true => self.timing.show_with_message,
-            false => self.timing.show,
-        };
-        (self.announce)(&alert, source, show);
+        let (length, cue) = self.length(alert.kind.name());
+        (self.announce)(&alert, source, length);
         {
             let mut recent = self.recent.lock().unwrap();
             recent.push_front(RecentAlert {
                 alert: alert.clone(),
                 source,
-                show,
+                length,
                 outcome: None,
                 plays: 0,
             });
             recent.truncate(RECENT);
         }
-        self.queue(alert, source, show, 0);
+        self.queue(alert, source, length, cue, 0);
     }
 
     /// The latest alerts, newest first, with what became of each.
@@ -132,7 +230,7 @@ impl AlertsService {
         self.recent.lock().unwrap().iter().cloned().collect()
     }
 
-    /// Queues the alert with ID `id` from 最近事件 again, with the current template and sounds; nothing is announced
+    /// Queues the alert with ID `id` from 最近事件 again, with the current template, sounds and display time; nothing is announced
     /// or recorded again. `false` when 最近事件 no longer has it.
     pub fn replay(&self, id: &str) -> bool {
         let found = {
@@ -140,19 +238,21 @@ impl AlertsService {
             recent.iter_mut().find(|r| r.alert.id == id).map(|r| {
                 r.outcome = None;
                 r.plays += 1;
-                (r.alert.clone(), r.source, r.show, r.plays)
+                let (length, cue) = self.length(r.alert.kind.name());
+                r.length = length;
+                (r.alert.clone(), r.source, length, cue, r.plays)
             })
         };
-        let Some((alert, source, show, play)) = found else {
+        let Some((alert, source, length, cue, play)) = found else {
             return false;
         };
         (self.report)(id, play, None);
-        self.queue(alert, source, show, play);
+        self.queue(alert, source, length, cue, play);
         true
     }
 
     /// `play` is the alert's play count when queued: a play replaced by a later replay reports nothing.
-    fn queue(&self, alert: Alert, source: Source, show: Duration, play: u32) {
+    fn queue(&self, alert: Alert, source: Source, length: Length, cue: Option<Cue>, play: u32) {
         let (modules, publish, recent, report) = (
             self.modules.clone(),
             self.publish.clone(),
@@ -166,14 +266,14 @@ impl AlertsService {
                 alert: alert.kind.name().into(),
                 viewer: alert.user_name.clone(),
             },
-            show,
+            show: length.turn(),
             simulated: source == Source::Simulation,
             ready: None,
             present: Box::new(move || {
                 if !modules.is_enabled(modules::ALERTS) {
                     return Shown::No;
                 }
-                publish(alert, source, show)
+                publish(alert, source, length, cue)
             }),
             done: Some(Box::new(move |outcome| {
                 let kept = recent
@@ -229,6 +329,7 @@ mod tests {
             presenter.clone(),
         ));
         let alerts = AlertsService::new(
+            dir,
             bus.clone(),
             modules.clone(),
             Timing::default(),
@@ -265,11 +366,12 @@ mod tests {
         let reported = Arc::new(Mutex::new(Vec::new()));
         let r = reported.clone();
         let alerts = AlertsService::with_publisher(
+            dir.clone(),
             modules,
             Timing::default(),
             presenter.clone(),
             move |alert, _, _| a.lock().unwrap().push(alert.id.clone()),
-            move |alert, _, _| {
+            move |alert, _, _, _| {
                 p.lock().unwrap().push(alert.id);
                 Shown::Yes
             },
@@ -330,11 +432,12 @@ mod tests {
         let dir = tmp.path().to_path_buf();
         let presenter = Presenter::start(Duration::from_millis(100), |_| true);
         let alerts = AlertsService::with_publisher(
+            dir.clone(),
             Arc::new(Modules::load(dir.clone())),
             Timing::default(),
             presenter,
             |_, _, _| {},
-            |_, _, _| Shown::Yes,
+            |_, _, _, _| Shown::Yes,
         );
         alerts.receive(alert("a1", Some("Fan"), AlertKind::Follow), Source::Twitch);
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -360,7 +463,14 @@ mod tests {
             bus.clone(),
             presenter.clone(),
         ));
-        let alerts = AlertsService::new(bus.clone(), modules, Timing::default(), presenter, sounds);
+        let alerts = AlertsService::new(
+            dir.clone(),
+            bus.clone(),
+            modules,
+            Timing::default(),
+            presenter,
+            sounds,
+        );
         // The library lists the follow sound, but its file was never there.
         toolkit_core::settings::update(&dir, |s| {
             s.sound.library.push(toolkit_core::settings::SoundEntry {
@@ -414,7 +524,14 @@ mod tests {
             bus.clone(),
             presenter.clone(),
         ));
-        let alerts = AlertsService::new(bus.clone(), modules, Timing::default(), presenter, sounds);
+        let alerts = AlertsService::new(
+            dir.clone(),
+            bus.clone(),
+            modules,
+            Timing::default(),
+            presenter,
+            sounds,
+        );
         let (_, mut rx) = bus.subscribe();
         alerts.receive(
             alert("follow", Some("Fan"), AlertKind::Follow),
@@ -506,7 +623,7 @@ mod tests {
             .iter()
             .map(|(id, at, _)| (id.as_str(), *at))
             .collect();
-        // 6 s + 1 s each; the cheer has a message, so 9 s + 1 s. The gifted subs never play.
+        // 6 s + 1 s each; a cheer shows 9 s + 1 s. The gifted subs never play.
         assert_eq!(
             order,
             [
@@ -526,6 +643,145 @@ mod tests {
                 .is_err(),
             "nothing else plays"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_kind_shows_for_its_chosen_time_or_as_long_as_its_sound() {
+        let (tmp, _, alerts, mut rx) = setup();
+        alerts.set_seconds("follow", Some(20)).unwrap();
+        alerts.set_seconds("raid", None).unwrap();
+        // The library sound the cheer plays was never measured, and the gift is muted: both fall back.
+        alerts.set_seconds("cheer", None).unwrap();
+        alerts.set_seconds("gift", None).unwrap();
+        toolkit_core::settings::update(tmp.path(), |s| {
+            s.sound.library.push(toolkit_core::settings::SoundEntry {
+                id: SOUND_ID.into(),
+                label: "Ding".into(),
+                volume: 40,
+                format: "wav".into(),
+                duration_ms: None,
+            });
+            s.sound.slots.insert("alert.cheer".into(), SOUND_ID.into());
+            s.sound.slots.insert("alert.gift".into(), "silent".into());
+        })
+        .unwrap();
+        for (kind, seconds) in [("follow", Some(4)), ("host", Some(6))] {
+            assert!(alerts.set_seconds(kind, seconds).is_err(), "{kind}");
+        }
+        assert_eq!(alerts.seconds()["raid"].seconds, None);
+        assert_eq!(alerts.seconds()["resubscribe"].seconds, Some(9));
+
+        let cheer = AlertKind::Cheer {
+            bits: 1,
+            message: String::new(),
+        };
+        for (id, kind) in [
+            ("follow", AlertKind::Follow),
+            ("raid", AlertKind::Raid { viewers: 1 }),
+            ("cheer", cheer),
+            ("gift", AlertKind::Gift { tier: 1, count: 1 }),
+        ] {
+            alerts.receive(alert(id, Some("Fan"), kind), Source::Twitch);
+        }
+        let mut sent = Vec::new();
+        let mut at = Vec::new();
+        let start = Instant::now();
+        for _ in 0..4 {
+            let payload = next(&mut rx).await["payload"].take();
+            at.push(start.elapsed().as_secs());
+            sent.push((
+                payload["durationMs"].as_u64().unwrap(),
+                payload["fallbackDurationMs"].as_u64(),
+            ));
+        }
+        // The built-in chime lasts 1.2 s; if it cannot play, the raid shows its default.
+        assert_eq!(
+            sent,
+            [
+                (20000, None),
+                (1200, Some(6000)),
+                (9000, None),
+                (6000, None)
+            ]
+        );
+
+        // 1 s between turns. The raid's turn covers its 6 s fallback, not only the 1.2 s chime.
+        assert_eq!(at, [0, 21, 28, 38]);
+
+        // A replay uses the display time set now.
+        alerts.set_seconds("follow", Some(3)).unwrap();
+        assert!(alerts.replay("follow"));
+        assert_eq!(next(&mut rx).await["payload"]["durationMs"], 3000);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_alert_timed_by_its_sound_plays_that_sound_even_if_the_choice_changes_while_it_waits()
+     {
+        let (tmp, _, alerts, mut rx) = setup();
+        alerts.set_seconds("raid", None).unwrap();
+        alerts.receive(
+            alert("follow", Some("Fan"), AlertKind::Follow),
+            Source::Twitch,
+        );
+        alerts.receive(
+            alert("raid", Some("Fan"), AlertKind::Raid { viewers: 1 }),
+            Source::Twitch,
+        );
+        next(&mut rx).await;
+        // While the follow shows, the raid switches to a library sound of another length.
+        toolkit_core::settings::update(tmp.path(), |s| {
+            s.sound.library.push(toolkit_core::settings::SoundEntry {
+                id: SOUND_ID.into(),
+                label: "Ding".into(),
+                volume: 40,
+                format: "wav".into(),
+                duration_ms: Some(5000),
+            });
+            s.sound.slots.insert("alert.raid".into(), SOUND_ID.into());
+        })
+        .unwrap();
+        let payload = next(&mut rx).await["payload"].take();
+        assert_eq!(payload["durationMs"], 1200);
+        assert_eq!(payload["sound"]["kind"], "built_in");
+    }
+
+    #[tokio::test]
+    async fn a_display_time_update_without_seconds_is_refused() {
+        use tower::ServiceExt;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let bus = Arc::new(EventBus::default());
+        let modules = Arc::new(Modules::load(dir.clone()));
+        let presenter = Presenter::start(Duration::ZERO, |_| true);
+        let sounds = Arc::new(SoundService::new(
+            dir.clone(),
+            modules.clone(),
+            bus.clone(),
+            presenter.clone(),
+        ));
+        let alerts = Arc::new(AlertsService::new(
+            dir,
+            bus,
+            modules,
+            Timing::default(),
+            presenter,
+            sounds.clone(),
+        ));
+        let app = crate::routes(alerts.clone(), sounds);
+        for (body, status, kept) in [
+            ("{}", 400, Some(6)),
+            (r#"{"second":3}"#, 400, Some(6)),
+            (r#"{"seconds":null}"#, 204, None),
+        ] {
+            let request = axum::http::Request::put("/api/admin/alerts/seconds/follow")
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(body))
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status().as_u16(), status, "{body}");
+            assert_eq!(alerts.seconds()["follow"].seconds, kept, "{body}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -597,7 +853,7 @@ mod tests {
         );
         assert_eq!(
             payloads[4],
-            &serde_json::json!({"kind":"cheer","userId":"7","userLogin":"viewer","userName":"Viewer","bits":100,"durationMs":6000,
+            &serde_json::json!({"kind":"cheer","userId":"7","userLogin":"viewer","userName":"Viewer","bits":100,"durationMs":9000,
                                 "sound":{"kind":"silent"}}),
             "an empty message is left out"
         );

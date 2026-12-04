@@ -44,6 +44,7 @@ dependencies = [
  "serde_json",
  "sound",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "toolkit-core",
  "tower",

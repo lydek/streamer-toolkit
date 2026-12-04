@@ -135,6 +135,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
   await page.route('**/api/admin/update', get(() => s.update))
   await page.route('**/api/admin/stream/summary', get(() => s.streamSummary))
   await page.route('**/api/admin/alerts/recent', get(() => []))
+  await page.route('**/api/admin/alerts/seconds', get(() => ({})))
   await page.route('**/api/admin/chat/messages', get(() => []))
   await page.route('**/api/admin/chat/gaps', get(() => []))
   await page.route('**/api/admin/chat-display', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: null }) : r.fulfill({ status: 204 })))

@@ -2,7 +2,7 @@
 
 pub mod http;
 
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -15,7 +15,10 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
-use crate::application::{AlertsService, Timing};
+use crate::{
+    application::{AlertsService, Timing},
+    domain::Length,
+};
 
 const ALERT: &str = "alert";
 const ALERT_VERSION: u32 = 1;
@@ -26,6 +29,7 @@ impl AlertsService {
     /// Announces each alert on `bus` as `alert.received` when it arrives, and publishes it as `alert` as `presenter`
     /// paces it, with the sound each kind plays.
     pub fn new(
+        data_dir: PathBuf,
         bus: Arc<EventBus>,
         modules: Arc<Modules>,
         timing: Timing,
@@ -33,33 +37,38 @@ impl AlertsService {
         sounds: Arc<SoundService>,
     ) -> Self {
         let (announce_bus, announce_sounds) = (bus.clone(), sounds.clone());
+        let length_sounds = sounds.clone();
         let outcome_bus = bus.clone();
         Self::with_publisher(
+            data_dir,
             modules,
             timing,
             presenter,
-            move |alert, source, show| {
+            move |alert, source, length| {
                 announce_bus.publish(Event {
                     id: alert.id.clone(),
                     event_type: RECEIVED,
                     version: ALERT_VERSION,
                     occurred_at: alert.occurred_at.clone(),
                     source,
-                    payload: payload(alert.clone(), show, &announce_sounds),
+                    payload: payload(
+                        alert.clone(),
+                        length,
+                        announce_sounds.alert(alert.kind.name()),
+                    ),
                 });
             },
-            move |alert, source, show| {
-                let missing = matches!(
-                    sounds.alert(alert.kind.name()),
-                    Cue::File { id, .. } if sounds.file_missing(&id)
-                );
+            move |alert, source, length, cue| {
+                let now = sounds.alert(alert.kind.name());
+                let cue = cue.map_or(now.clone(), |timed| timed_cue(timed, now));
+                let missing = matches!(&cue, Cue::File { id, .. } if sounds.file_missing(id));
                 bus.publish(Event {
                     id: alert.id.clone(),
                     event_type: ALERT,
                     version: ALERT_VERSION,
                     occurred_at: alert.occurred_at.clone(),
                     source,
-                    payload: payload(alert, show, &sounds),
+                    payload: payload(alert, length, cue),
                 });
                 if missing {
                     Shown::WithoutSound
@@ -68,6 +77,10 @@ impl AlertsService {
                 }
             },
         )
+        .sound_lengths(move |kind| {
+            let cue = length_sounds.alert(kind);
+            length_sounds.length(&cue).map(|d| (d, cue))
+        })
         .reporting(move |id, play, outcome| {
             let step = if outcome.is_some() {
                 "ended"
@@ -181,6 +194,10 @@ pub struct AlertPayload {
     pub message: Option<String>,
     /// How long the overlay shows it; the next alert comes after this and a short pause.
     pub duration_ms: u64,
+    /// Set when it shows as long as its sound (`durationMs` is the sound's length): how long to show it instead if
+    /// the sound cannot play.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallback_duration_ms: Option<u64>,
     /// Played once as the alert starts; chosen per kind in the sound settings.
     pub sound: AlertSound,
 }
@@ -228,14 +245,27 @@ pub enum AlertReceivedType {
     AlertReceived,
 }
 
-fn payload(alert: Alert, show: Duration, sounds: &SoundService) -> Value {
-    serde_json::to_value(alert_payload(alert, show, sounds)).expect("alert payload serializes")
+/// What an alert timed by the sound `timed` plays, the kind now playing `now`: `now` when that is the same sound (its
+/// volume as set now) or silence, otherwise `timed`, since another sound may outlast the time the alert shows.
+fn timed_cue(timed: Cue, now: Cue) -> Cue {
+    let same = match (&timed, &now) {
+        (Cue::BuiltIn { .. }, Cue::BuiltIn { .. }) | (_, Cue::Silent) => true,
+        (Cue::File { id: a, .. }, Cue::File { id: b, .. }) => a == b,
+        _ => false,
+    };
+    if same { now } else { timed }
 }
 
-fn alert_payload(alert: Alert, show: Duration, sounds: &SoundService) -> AlertPayload {
+fn payload(alert: Alert, length: Length, sound: Cue) -> Value {
+    serde_json::to_value(alert_payload(alert, length, sound)).expect("alert payload serializes")
+}
+
+/// `sound`: what it plays.
+fn alert_payload(alert: Alert, length: Length, sound: Cue) -> AlertPayload {
     let base = AlertPayload {
-        duration_ms: show.as_millis() as u64,
-        sound: AlertSound::Silent,
+        duration_ms: length.show.as_millis() as u64,
+        fallback_duration_ms: length.fallback.map(|d| d.as_millis() as u64),
+        sound: sound.into(),
         kind: AlertKindName::Follow,
         user_id: alert.user_id,
         user_login: alert.user_login,
@@ -248,7 +278,7 @@ fn alert_payload(alert: Alert, show: Duration, sounds: &SoundService) -> AlertPa
         message: None,
     };
     let text = |m: String| (!m.is_empty()).then_some(m);
-    let mut payload = match alert.kind {
+    match alert.kind {
         AlertKind::Follow => base,
         AlertKind::Subscribe { tier, .. } => AlertPayload {
             kind: AlertKindName::Subscribe,
@@ -283,14 +313,12 @@ fn alert_payload(alert: Alert, show: Duration, sounds: &SoundService) -> AlertPa
             viewers: Some(viewers),
             ..base
         },
-    };
-    payload.sound = sounds.alert(payload.kind.name()).into();
-    payload
+    }
 }
 
 #[derive(utoipa::OpenApi)]
 #[openapi(
-    paths(http::recent, http::replay),
+    paths(http::recent, http::replay, http::seconds, http::set_seconds),
     components(schemas(http::RecentAlertBody, toolkit_core::presentation::Outcome))
 )]
 struct AlertsApi;
@@ -298,4 +326,24 @@ struct AlertsApi;
 /// This module's part of the Host's OpenAPI document.
 pub fn openapi() -> utoipa::openapi::OpenApi {
     <AlertsApi as utoipa::OpenApi>::openapi()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sound_timed_alert_keeps_its_sound_but_takes_the_volume_and_mute_set_now() {
+        let file = |id: &str, volume| Cue::File {
+            id: id.into(),
+            volume,
+        };
+        let built_in = |volume| Cue::BuiltIn { volume };
+        assert_eq!(timed_cue(built_in(60), built_in(30)), built_in(30));
+        assert_eq!(timed_cue(file("a", 60), file("a", 30)), file("a", 30));
+        assert_eq!(timed_cue(file("a", 60), Cue::Silent), Cue::Silent);
+        // Another sound may be longer than the alert shows.
+        assert_eq!(timed_cue(file("a", 60), file("b", 30)), file("a", 60));
+        assert_eq!(timed_cue(built_in(60), file("b", 30)), built_in(60));
+    }
 }

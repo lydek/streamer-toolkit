@@ -98,6 +98,10 @@ pub struct Settings {
     pub chat_text_size: Option<u16>,
     /// The alert overlay's built-in template. The Host checks it; an unknown value means the default.
     pub alert_template: String,
+    /// How long each alert kind shows: kind → seconds, or `null` for as long as its sound. A missing kind has the
+    /// alerts module's default, and that module checks the values.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub alert_seconds: BTreeMap<String, Option<u8>>,
     /// Check-in rules; the check-in module validates them and falls back to defaults for values it cannot use.
     pub checkin: CheckinSettings,
     /// Every feature's chat commands by key (`commands::Declared`); a key not here has its declared default.
@@ -648,6 +652,7 @@ impl Default for Settings {
             chat_template: "default".into(),
             chat_text_size: None,
             alert_template: "default".into(),
+            alert_seconds: BTreeMap::new(),
             checkin: CheckinSettings::default(),
             chat_commands: BTreeMap::new(),
             sound: SoundSettings::default(),

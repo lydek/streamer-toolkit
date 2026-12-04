@@ -55,7 +55,7 @@ async fn main() {
         // Short enough for a queue of alerts to play within a test, long enough to see each one.
         alert_timing: AlertTiming {
             show: Duration::from_millis(1500),
-            show_with_message: Duration::from_millis(2000),
+            show_long: Duration::from_millis(2000),
         },
         checkin_timing: CheckinTiming {
             show: Duration::from_millis(1500),

@@ -357,6 +357,22 @@ impl SoundService {
             .collect()
     }
 
+    /// How long what `cue` plays lasts; `None` when nothing plays, or its length is unknown (not yet measured, or
+    /// its file is gone).
+    pub fn length(&self, cue: &Cue) -> Option<Duration> {
+        match cue {
+            Cue::BuiltIn { .. } => Some(domain::BUILT_IN_LENGTH),
+            Cue::Silent => None,
+            Cue::File { id, .. } if self.file_missing(id) => None,
+            Cue::File { id, .. } => self
+                .list()
+                .into_iter()
+                .find(|e| e.id == *id)
+                .and_then(|e| e.duration_ms)
+                .map(|ms| Duration::from_millis(ms.into())),
+        }
+    }
+
     /// The master volume, 0–100.
     pub fn volume(&self) -> u8 {
         settings::load(&self.data_dir).sound.volume.min(100)
