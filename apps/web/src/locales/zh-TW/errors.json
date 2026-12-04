@@ -127,6 +127,9 @@
     "chat_display": {
       "invalid": "聊天室顯示設定不正確。"
     },
+    "theme": {
+      "invalid": "主題名稱不正確。"
+    },
     "viewers": {
       "invalid_ids": "觀眾 ID 格式不正確。",
       "storage_failed": "讀不到觀眾資料。"

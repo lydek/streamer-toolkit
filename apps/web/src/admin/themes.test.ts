@@ -31,6 +31,10 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
     expect(ratio(c.primary, c.s900)).toBeGreaterThanOrEqual(3)
   })
 
+  it('the pink and teal stripes on cards: at least 3:1', () => {
+    for (const hue of [c.pink, c.teal]) expect(ratio(hue, c.s900)).toBeGreaterThanOrEqual(3)
+  })
+
   it('text on the accent and on yellow: at least 4.5:1', () => {
     expect(ratio(c.onPrimary, c.primary)).toBeGreaterThanOrEqual(4.5)
     expect(ratio(c.onYellow, c.yellow)).toBeGreaterThanOrEqual(4.5)

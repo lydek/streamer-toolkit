@@ -2,12 +2,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
 import type { ChatEvent } from '../overlay/chat/chat'
+import { client } from './api'
 import ChatNow from './ChatNow.vue'
 import { type ChatLog, EMPTY_LOG, pause, receive } from './chatLog'
+import { saveTheme } from './theme'
 
 const chat = (n: number, payload: Partial<ChatEvent['payload']> = {}): ChatEvent => ({
   id: `c${n}`,
@@ -60,6 +62,22 @@ describe('ChatNow', () => {
     expect(msgs[0].find('.badge').text()).toBe(i18n.global.t('chat.broadcaster'))
     expect(msgs[1].find('.badge').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('fits the name colors to the surface again after a theme switch', async () => {
+    vi.spyOn(client, 'PUT').mockResolvedValue({ response: new Response(null, { status: 204 }) } as never)
+    document.body.style.backgroundColor = 'rgb(0, 0, 0)'
+    const wrapper = setup(receive(EMPTY_LOG, [chat(1, { color: '#FFFFFF' })]))
+    await nextTick()
+    const name = () => wrapper.get('.name').attributes('style')
+    expect(name()).toContain('rgb(255, 255, 255)')
+    document.body.style.backgroundColor = 'rgb(255, 255, 255)'
+    await saveTheme('daylight')
+    await flushPromises()
+    expect(name()).not.toContain('rgb(255, 255, 255)')
+    wrapper.unmount()
+    document.body.style.backgroundColor = ''
+    vi.restoreAllMocks()
   })
 
   it('colors names readably', () => {

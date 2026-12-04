@@ -7,7 +7,7 @@ use crate::{
     admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
     credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, shoutout_suggestions, source_settings,
-    stream_summary, tab_bar, templates, text_size, update,
+    stream_summary, tab_bar, templates, text_size, theme, update,
 };
 
 #[derive(OpenApi)]
@@ -98,6 +98,7 @@ use crate::{
         stream_summary::stream_record,
         event_feed::event_feed,
         text_size::text_size,
+        theme::theme,
         crate::console::console_view,
         crate::console::set_console,
         crate::console::start_pairing,
@@ -106,6 +107,7 @@ use crate::{
         crate::console::revoke_device,
         crate::console::revoke_all,
         text_size::set_text_size,
+        theme::set_theme,
         diagnostics::connections,
         diagnostics::logs,
         diagnostics::report,

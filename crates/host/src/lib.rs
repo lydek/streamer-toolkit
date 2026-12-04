@@ -37,6 +37,7 @@ mod stream_summary;
 mod tab_bar;
 mod templates;
 mod text_size;
+mod theme;
 mod update;
 
 pub use backup::{BackupError, apply_pending, restore_pending};

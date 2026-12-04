@@ -81,6 +81,23 @@
       "help": "Twitch 的授權頁不能個別取消，所以在這裡勾選；勾了的功能授權後會自動開啟。取消勾選不會關掉功能，要撤銷到 Twitch 的「連結」。"
     },
     "title": "設定",
+    "appearance": "外觀",
+    "theme": "主題",
+    "themes": {
+      "lavender": "薰衣草",
+      "contrast": "高對比",
+      "mocha": "深焙摩卡",
+      "graphite": "石墨",
+      "sakura-night": "夜櫻",
+      "daylight": "日光",
+      "milktea": "奶茶",
+      "sakura": "櫻花",
+      "slate": "晨霧紙",
+      "contrast-light": "高對比",
+      "system": "跟隨系統"
+    },
+    "themeScheme": { "dark": "深色", "light": "淺色", "system": "薰衣草／日光" },
+    "themeSample": { "now": "正在演唱", "song": "歌曲名稱" },
     "textSize": "文字大小",
     "textSizePreview": "預覽：今天唱什麼？放開後套用到整個視窗。",
     "sections": "設定分區",

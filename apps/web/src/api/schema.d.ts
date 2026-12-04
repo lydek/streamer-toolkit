@@ -3228,6 +3228,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chosen theme; `null` when never changed (`lavender`). */
+        get: operations["theme"];
+        /** Saves the theme. */
+        put: operations["set_theme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/twitch": {
         parameters: {
             query?: never;
@@ -3400,6 +3418,11 @@ export interface components {
              */
             width: number;
         };
+        /**
+         * @description The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
+         * @enum {string}
+         */
+        AdminTheme: "system" | "lavender" | "contrast" | "mocha" | "graphite" | "sakura-night" | "daylight" | "milktea" | "sakura" | "slate" | "contrast-light";
         /**
          * @description How the admin UI's 下播後 home shows its numbers, so a streamer can look back without number anxiety. `revealed`:
          *     numbers shown one by one while masked (the admin UI's IDs, kept until shown all or hidden again).
@@ -16458,6 +16481,62 @@ export interface operations {
         requestBody: {
             content: {
                 "text/plain": number;
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    theme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTheme"] | null;
+                };
+            };
+        };
+    };
+    set_theme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminTheme"];
             };
         };
         responses: {

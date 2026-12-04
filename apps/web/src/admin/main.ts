@@ -6,12 +6,13 @@ import { createApp } from 'vue'
 import { i18n } from '../i18n'
 import App from './App.vue'
 import { router } from './router'
-import { theme } from './theme'
+import { startTheme, theme } from './theme'
 
+startTheme()
 createApp(App)
   .use(i18n)
   .use(router)
-  // Dark only (MVP): admin/index.html always carries the class.
+  // PrimeVue stays in its dark scheme (admin/index.html carries the class); a light theme turns the surfaces around.
   // `locale` is merged into PrimeVue's defaults; only the strings our components read aloud are translated.
   .use(PrimeVue, {
     theme: { preset: theme, options: { darkModeSelector: '.app-dark' } },

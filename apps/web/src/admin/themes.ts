@@ -35,6 +35,9 @@ export type ThemeColors = {
   yellow: string
   red: string
   blue: string
+  /** Stripes only: the second prediction outcome and shared chat. */
+  pink: string
+  teal: string
   /** Text on a solid yellow (the BGM play button). */
   onYellow: string
 }
@@ -45,70 +48,70 @@ export const THEMES: Record<ThemeId, ThemeColors> = {
     s0: '#ffffff', s300: '#cfd3e7', s400: '#9b9fb2', s500: '#6e7183', s600: '#505364',
     s700: '#3d3f50', s800: '#252736', s900: '#151725', s950: '#070815',
     primary: '#d8b7ff', primary600: '#9675cc', onPrimary: '#1a1030',
-    green: '#4ade80', yellow: '#facc15', red: '#f87171', blue: '#60a5fa', onYellow: '#2a2205',
+    green: '#4ade80', yellow: '#facc15', red: '#f87171', blue: '#60a5fa', pink: '#f472b6', teal: '#2dd4bf', onYellow: '#2a2205',
   },
   contrast: {
     scheme: 'dark',
     s0: '#ffffff', s300: '#f0f0f0', s400: '#d4d4d4', s500: '#a3a3a3', s600: '#7a7a7a',
     s700: '#5a5a5a', s800: '#262626', s900: '#0a0a0a', s950: '#000000',
     primary: '#ffd400', primary600: '#e6bf00', onPrimary: '#000000',
-    green: '#00ff88', yellow: '#ffab00', red: '#ff6b6b', blue: '#00e5ff', onYellow: '#2a1800',
+    green: '#00ff88', yellow: '#ffab00', red: '#ff6b6b', blue: '#00e5ff', pink: '#f472b6', teal: '#2dd4bf', onYellow: '#2a1800',
   },
   mocha: {
     scheme: 'dark',
     s0: '#f3ebe2', s300: '#c8bbaf', s400: '#9c8b7c', s500: '#887769', s600: '#736356',
     s700: '#4b4037', s800: '#2b231d', s900: '#1e1814', s950: '#14100d',
     primary: '#e3a778', primary600: '#b99672', onPrimary: '#24170b',
-    green: '#86d496', yellow: '#f2ce5c', red: '#f28b7d', blue: '#8fb8e8', onYellow: '#2a2205',
+    green: '#86d496', yellow: '#f2ce5c', red: '#f28b7d', blue: '#8fb8e8', pink: '#f472b6', teal: '#2dd4bf', onYellow: '#2a2205',
   },
   graphite: {
     scheme: 'dark',
     s0: '#f0f0f0', s300: '#cccccc', s400: '#a3a3a3', s500: '#808080', s600: '#6b6b6b',
     s700: '#444444', s800: '#2b2b2b', s900: '#1f1f1f', s950: '#181818',
     primary: '#4daafc', primary600: '#448ed0', onPrimary: '#001a33',
-    green: '#73c991', yellow: '#e2c08d', red: '#f48771', blue: '#56d4e8', onYellow: '#2a2205',
+    green: '#73c991', yellow: '#e2c08d', red: '#f48771', blue: '#56d4e8', pink: '#f472b6', teal: '#2dd4bf', onYellow: '#2a2205',
   },
   'sakura-night': {
     scheme: 'dark',
     s0: '#f8eef3', s300: '#dac4cf', s400: '#b59aa8', s500: '#8f7482', s600: '#6e5563',
     s700: '#45303b', s800: '#2e1d27', s900: '#21141c', s950: '#170d13',
     primary: '#f49ac1', primary600: '#ca7fa0', onPrimary: '#33091d',
-    green: '#8fd6a0', yellow: '#f0cf6b', red: '#ff8b6b', blue: '#8ab8f0', onYellow: '#2a2205',
+    green: '#8fd6a0', yellow: '#f0cf6b', red: '#ff8b6b', blue: '#8ab8f0', pink: '#d7a6ff', teal: '#2dd4bf', onYellow: '#2a2205',
   },
   daylight: {
     scheme: 'light',
     s0: '#1a1c2b', s300: '#3d4152', s400: '#5d6275', s500: '#808599', s600: '#b6bacb',
     s700: '#d5d8e6', s800: '#e9ebf4', s900: '#ffffff', s950: '#f4f5fa',
     primary: '#7a59ad', primary600: '#6a4a9e', onPrimary: '#ffffff',
-    green: '#0f7d3a', yellow: '#9e5f00', red: '#b91c1c', blue: '#1d4ed8', onYellow: '#ffffff',
+    green: '#0f7d3a', yellow: '#9e5f00', red: '#b91c1c', blue: '#1d4ed8', pink: '#be185d', teal: '#0f766e', onYellow: '#ffffff',
   },
   milktea: {
     scheme: 'light',
     s0: '#3b2a1a', s300: '#5a4532', s400: '#7a6450', s500: '#947f6a', s600: '#c7b6a3',
     s700: '#e0d3c3', s800: '#efe6da', s900: '#fffaf3', s950: '#f6efe4',
     primary: '#8a5a2b', primary600: '#74491f', onPrimary: '#fffaf3',
-    green: '#2f7a3a', yellow: '#906000', red: '#b23f2e', blue: '#2b6aa8', onYellow: '#ffffff',
+    green: '#2f7a3a', yellow: '#906000', red: '#b23f2e', blue: '#2b6aa8', pink: '#be185d', teal: '#0f766e', onYellow: '#ffffff',
   },
   sakura: {
     scheme: 'light',
     s0: '#3a1f2b', s300: '#5c3a49', s400: '#7e5a6a', s500: '#9a7686', s600: '#d2b6c2',
     s700: '#ead5de', s800: '#f2e0e8', s900: '#fffafc', s950: '#f8ecf2',
     primary: '#b02e76', primary600: '#b01c60', onPrimary: '#ffffff',
-    green: '#2f7a4a', yellow: '#916100', red: '#bb3426', blue: '#3164c8', onYellow: '#ffffff',
+    green: '#2f7a4a', yellow: '#916100', red: '#bb3426', blue: '#3164c8', pink: '#be185d', teal: '#0f766e', onYellow: '#ffffff',
   },
   slate: {
     scheme: 'light',
     s0: '#1c2430', s300: '#384150', s400: '#545e70', s500: '#6e788a', s600: '#8892a4',
     s700: '#bac1cd', s800: '#e2e7ef', s900: '#fafbfd', s950: '#eef1f5',
     primary: '#355a8a', primary600: '#304f78', onPrimary: '#ffffff',
-    green: '#226844', yellow: '#855900', red: '#b02e32', blue: '#0369a1', onYellow: '#ffffff',
+    green: '#226844', yellow: '#855900', red: '#b02e32', blue: '#0369a1', pink: '#be185d', teal: '#0f766e', onYellow: '#ffffff',
   },
   'contrast-light': {
     scheme: 'light',
     s0: '#000000', s300: '#1a1a1a', s400: '#333333', s500: '#595959', s600: '#757575',
     s700: '#949494', s800: '#ebebeb', s900: '#ffffff', s950: '#f5f5f5',
     primary: '#3d0a91', primary600: '#310874', onPrimary: '#ffffff',
-    green: '#00632a', yellow: '#7a4100', red: '#b00020', blue: '#00579e', onYellow: '#ffffff',
+    green: '#00632a', yellow: '#7a4100', red: '#b00020', blue: '#00579e', pink: '#9c004f', teal: '#00635a', onYellow: '#ffffff',
   },
 }
 
@@ -154,6 +157,8 @@ export function themeVars(c: ThemeColors): Record<string, string> {
     ['orange', c.yellow],
     ['red', c.red],
     ['blue', c.blue],
+    ['pink', c.pink],
+    ['teal', c.teal],
   ] as const) {
     Object.assign(vars, {
       [`--p-${hue}-200`]: mix(v, 60, c.s0),
