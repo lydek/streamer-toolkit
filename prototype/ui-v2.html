@@ -3,8 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Streamer Toolkit — UI v2 prototype</title>
+<title>Streamer Toolkit 原型 — 本機優先的 Twitch 實況互動工具</title>
+<meta name="description" content="可以直接點的介面原型：OBS 自訂聊天室、事件特效、點歌、打卡簽到、本機音效。畫面上的資料都是假的。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Streamer Toolkit 原型">
+<meta property="og:description" content="本機優先的 Twitch 實況互動工具，可以直接點的介面原型。">
+<meta property="og:url" content="https://lydek.github.io/streamer-toolkit/">
+<meta property="og:image" content="https://lydek.github.io/streamer-toolkit/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8b7ff'/%3E%3Cpath d='M12 9v14l11-7z' fill='%23070815'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="../apps/web/node_modules/primeicons/primeicons.css">
+<script>
+// Runs before the page is drawn: a saved light theme would otherwise flash the default dark one first.
+// Storage can be blocked (strict privacy, sandboxed frames) or hold a value an older prototype saved; both fall back to defaults.
+const store = {
+  get: (k) => { try { return localStorage.getItem(k) } catch { return null } },
+  set: (k, v) => { try { localStorage.setItem(k, v) } catch {} },
+  // The saved object over the defaults; a key the defaults name keeps its default unless the saved value has the same type.
+  json: (k, fallback) => {
+    let v; try { v = JSON.parse(store.get(k)) } catch {}
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return fallback
+    for (const [key, d] of Object.entries(fallback)) if (typeof v[key] !== typeof d || Array.isArray(v[key]) !== Array.isArray(d)) v[key] = d
+    return v
+  },
+}
+// ?reset puts the prototype back as a first visit, then drops itself from the address so a reload keeps what was tried since
+if (new URLSearchParams(location.search).has('reset')) {
+  try { Object.keys(localStorage).filter((k) => k.startsWith('proto-')).forEach((k) => localStorage.removeItem(k)) } catch {}
+  try { const u = new URL(location.href); u.searchParams.delete('reset'); history.replaceState(null, '', u) } catch {} // a sandboxed frame refuses
+}
+const THEMES = new Set(['lavender', 'contrast', 'mocha', 'graphite', 'sakura-night', 'daylight', 'milktea', 'sakura', 'slate', 'contrast-light', 'system'])
+const themeOf = (pick) => (pick === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'daylight' : 'lavender') : pick)
+{
+  const t = themeOf(THEMES.has(store.get('proto-theme')) ? store.get('proto-theme') : 'lavender')
+  if (t !== 'lavender') document.documentElement.dataset.theme = t
+}
+</script>
 <style>
 /* Prototype only. Same palette as apps/web/src/admin/theme.ts; flat (no gradient, glow, blur, translucency). */
 :root {
@@ -4954,10 +4990,10 @@ document.querySelector('[data-cancel="obs"]').addEventListener('click', () => ex
 // ---- chat dock: off by default, state kept for the next launch (the real app would save it through the admin API) ----
 const dockEl = document.getElementById('dock'), rail = document.getElementById('rail'), list = document.getElementById('dock-list')
 const newBtn = document.getElementById('dock-new'), railCount = document.getElementById('rail-count'), sep = document.getElementById('dock-resize')
-const saved = JSON.parse(localStorage.getItem('proto-dock') || '{"open":false,"width":340}')
+const saved = store.json('proto-dock', { open: false, width: 340 })
 if (!saved.side) saved.side = 'right'
 let unread = 0, missed = 0, dockPaused = false
-const save = () => localStorage.setItem('proto-dock', JSON.stringify(saved))
+const save = () => store.set('proto-dock', JSON.stringify(saved))
 const setWidth = (w) => { saved.width = Math.min(640, Math.max(260, Math.round(w))); document.documentElement.style.setProperty('--dock-w', saved.width + 'px'); sep.setAttribute('aria-valuenow', saved.width) }
 const chatEnabled = () => document.querySelector('li[data-feat="chat"] input[role="switch"]')?.checked !== false
 function render() {
@@ -5935,7 +5971,7 @@ const DEFAULTS = {
   pre: [['checklist', 'w'], ...['scene', 'mixer', 'song', 'rewards', 'bot', 'overlays', 'bgm', 'sound', 'alerts', 'chat'].map((id) => [id, 's'])],
   post: [['summary', 'w'], ['fulfill', 'w'], ...['credits', 'counter', 'viewers', 'redemption', 'checkin', 'song', 'chat'].map((id) => [id, 's'])],
 }
-const ui = Object.assign({ nav: 'none', chat: 'hide' }, JSON.parse(localStorage.getItem('proto-ui') || '{}'))
+const ui = store.json('proto-ui', { nav: 'none', chat: 'hide' })
 if (ui.nav !== 'top') ui.nav = 'none'
 ui.home = 'phase'
 const arrangements = structuredClone(DEFAULTS) // prototype: start from the defaults on every load
@@ -6127,7 +6163,7 @@ document.querySelectorAll('#wsgrid .wg-s[data-open]').forEach((b) => b.addEventL
 }))
 
 const key = () => (ui.home === 'single' ? 'single' : wsPhase)
-const wsSave = () => { localStorage.setItem('proto-ws', JSON.stringify(arrangements)); localStorage.setItem('proto-ui', JSON.stringify(ui)) }
+const wsSave = () => { store.set('proto-ws', JSON.stringify(arrangements)); store.set('proto-ui', JSON.stringify(ui)) }
 // tiles this layout actually shows (some hide by CSS, e.g. 聊天 on phones), so an arrow never swaps with an invisible one
 const shownTiles = () => arrangements[key()].filter(([id]) => wgEls[id].getClientRects().length)
 function renderWs() {
@@ -6206,8 +6242,8 @@ applyUi()
 show('home')
 // ---- 下播後 numbers: the streamer picks 顯示數字, 遮起來 (each shows –– until clicked) or 整頁不顯示 ----
 {
-  const priv = JSON.parse(localStorage.getItem('proto-post-nums') || '{"mode":"show","shown":[]}')
-  const save = () => localStorage.setItem('proto-post-nums', JSON.stringify(priv))
+  const priv = store.json('proto-post-nums', { mode: 'show', shown: [] })
+  const save = () => store.set('proto-post-nums', JSON.stringify(priv))
   let peek = false // the folded page opened for this visit only
   const pick = document.createElement('div')
   pick.className = 'seg ws-nums'; pick.setAttribute('role', 'radiogroup'); pick.setAttribute('aria-label', '下播後的數字')
@@ -6728,7 +6764,7 @@ GROUPS.find((g) => g[0] === 'g-chat')[3].splice(1, 0, 'chatfilter')
 renderTabs()
 
 // chat display style: one setting, shown in both menus
-const cs = Object.assign({ style: 'normal', av: true, bdg: true, time: true, size: 100 }, JSON.parse(localStorage.getItem('proto-cs') || '{}'))
+const cs = store.json('proto-cs', { style: 'normal', av: true, bdg: true, time: true, size: 100 })
 function applyCs() {
   document.body.classList.toggle('cs-compact', cs.style === 'compact'); document.body.classList.toggle('cs-comfy', cs.style === 'comfy')
   document.body.classList.toggle('cs-no-av', !cs.av); document.body.classList.toggle('cs-no-bdg', !cs.bdg); document.body.classList.toggle('cs-no-time', !cs.time)
@@ -6738,7 +6774,7 @@ function applyCs() {
     if (el.type === 'radio') el.checked = el.value === cs[k]; else if (el.type === 'checkbox') el.checked = cs[k]; else el.value = cs[k]
   })
   document.querySelectorAll('[data-cs-out]').forEach((o) => { o.textContent = cs.size + '%' })
-  localStorage.setItem('proto-cs', JSON.stringify(cs))
+  store.set('proto-cs', JSON.stringify(cs))
 }
 document.querySelectorAll('[data-cs]').forEach((el) => el.addEventListener(el.type === 'range' ? 'input' : 'change', () => {
   const k = el.dataset.cs; cs[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value; applyCs()
@@ -6747,14 +6783,14 @@ applyCs()
 
 // theme switch (prototype: every theme is live)
 const themeMq = matchMedia('(prefers-color-scheme: light)')
-let themePick = localStorage.getItem('proto-theme') || 'lavender'
-// a removed theme saved earlier falls back to the default
-if (!document.querySelector(`input[name="theme"][value="${themePick}"]`)) themePick = 'lavender'
+// a removed theme saved earlier falls back to the default; THEMES (in <head>) must list every theme radio
+let themePick = THEMES.has(store.get('proto-theme')) ? store.get('proto-theme') : 'lavender'
+document.querySelectorAll('input[name="theme"]').forEach((r) => console.assert(THEMES.has(r.value), `THEMES is missing "${r.value}"`))
 function applyTheme() {
-  const t = themePick === 'system' ? (themeMq.matches ? 'daylight' : 'lavender') : themePick
+  const t = themeOf(themePick)
   if (t === 'lavender') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t
   document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === themePick })
-  localStorage.setItem('proto-theme', themePick)
+  store.set('proto-theme', themePick)
 }
 document.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => { themePick = r.value; applyTheme() }))
 themeMq.addEventListener('change', applyTheme)
@@ -7504,12 +7540,15 @@ if (START_PAGE && views[START_PAGE]) show(START_PAGE)
     if (!roRaf) roRaf = requestAnimationFrame(() => { roRaf = 0; roViews.forEach(measure); roViews.clear() })
   })
   const all = () => document.querySelectorAll('section[id^="view-"]:not([hidden])').forEach(measure)
-  const watch = () => { document.querySelectorAll('section[id^="view-"] > :is(.fp-head, .page-head, .ws-head, .cat-tabs)').forEach((el) => ro.observe(el)); all() }
+  const ROWS = 'section[id^="view-"] > :is(.fp-head, .page-head, .ws-head, .cat-tabs)'
+  const watch = () => { document.querySelectorAll(ROWS).forEach((el) => ro.observe(el)); all() }
   watch()
   // Tab rows are rebuilt when tabs or features change, and a page shown by un-hiding it; measure again then too
   // (ResizeObserver alone stays silent while the window is in the background).
+  // Only a page or its rows count: the chat dock and the live clock change the page every second or two.
+  const counts = (m) => m.target.matches('section[id^="view-"]') || m.target.closest(ROWS)
   let queued = false
-  new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; watch() }, 50) } })
+  new MutationObserver((ms) => { if (!queued && ms.some(counts)) { queued = true; setTimeout(() => { queued = false; watch() }, 50) } })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
   addEventListener('resize', all)
   pinned.addEventListener('change', () => document.querySelectorAll('section[id^="view-"]').forEach(measure))

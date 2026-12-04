@@ -27,6 +27,8 @@ jobs:
           cp -r package/primeicons.css package/fonts _site/primeicons/
           sed 's#\.\./apps/web/node_modules/primeicons/primeicons\.css#primeicons/primeicons.css#' prototype/ui-v2.html > _site/index.html
           grep -q 'href="primeicons/primeicons.css"' _site/index.html
+          # The link preview image named by og:image in the page's head.
+          cp prototype/og.png _site/
       - uses: actions/upload-pages-artifact@v5
 
   # Separate job: deploy-pages in the upload job can miss the fresh artifact (actions/deploy-pages#451).
