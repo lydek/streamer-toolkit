@@ -298,6 +298,18 @@ describe('MusicPage scene rules', () => {
     },
   })
 
+  it('names the scene on air in the page head, following OBS', async () => {
+    const wrapper = await page()
+    expect(wrapper.find('.scene-pill').exists()).toBe(false)
+    socket.onmessage!({ data: JSON.stringify(obsSnapshot(['Chat', 'Game'])) })
+    await flushPromises()
+    expect(wrapper.get('.scene-pill').text()).toBe(t('music.currentScene', { scene: 'Chat' }))
+    const next = obsSnapshot(['Game', 'Chat']).payload['obs.state'][0]
+    socket.onmessage!({ data: JSON.stringify({ ...next, id: 'o2', seq: 2 }) })
+    await flushPromises()
+    expect(wrapper.get('.scene-pill').text()).toBe(t('music.currentScene', { scene: 'Game' }))
+  })
+
   it('lists the scenes without a rule, saves every change and adds rules', async () => {
     library.scene_rules = [rule()]
     const wrapper = await page()
