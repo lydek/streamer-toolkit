@@ -54,7 +54,7 @@
           </FormRow>
           <FormRow :label="t('bot.commands.reply')" input-id="cmd-reply" top>
             <Textarea id="cmd-reply" v-model="form.reply" :maxlength="REPLY_MAX" rows="3" />
-            <template #hint>{{ t('bot.commands.note') }}</template>
+            <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
           </FormRow>
           <FormRow :label="t('bot.commands.allowed')" input-id="cmd-allowed">
             <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" append-to="self" />
@@ -97,6 +97,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import BotVarBar from './BotVarBar.vue'
+import { COMMAND_VARS } from './botVars'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'

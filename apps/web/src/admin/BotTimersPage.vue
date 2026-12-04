@@ -55,6 +55,7 @@
           </FormRow>
           <FormRow :label="t('bot.timers.message')" input-id="timer-message" top>
             <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
+            <BotVarBar field="timer-message" :vars="TIMER_VARS" />
           </FormRow>
           <FormRow :label="t('bot.timers.every')" input-id="timer-every">
             <InputNumber v-model="form.every_minutes" input-id="timer-every" :min="5" :max="120" :suffix="` ${t('bot.timers.minutesUnit')}`" />
@@ -94,6 +95,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import BotVarBar from './BotVarBar.vue'
+import { TIMER_VARS } from './botVars'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
