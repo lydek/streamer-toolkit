@@ -3,6 +3,8 @@
   <FullPage>
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
     <FormPanel v-if="g" class="greetings">
+      <!-- One bar for the card: it inserts into the field focused last. -->
+      <BotVarBar class="bar" :field="lastField" :vars="GREETING_VARS" :usable="usable" />
       <FormRow
         v-for="row in GREETINGS"
         :key="row"
@@ -16,7 +18,14 @@
             <div v-if="row === 'bits'" class="tiers" role="group" aria-labelledby="greet-bits">
               <label v-for="tier in TIERS" :key="tier" class="tier">
                 <span>{{ t(`bot.greetings.bits.tiers.${tier}`) }}</span>
-                <InputText v-model="g.bits[TIER_KEYS[tier]]" :maxlength="MESSAGE_MAX" :placeholder="t(`bot.greetings.bits.examples.${tier}`)" @change="save" />
+                <InputText
+                  :id="`greet-bits-${tier}`"
+                  v-model="g.bits[TIER_KEYS[tier]]"
+                  :maxlength="MESSAGE_MAX"
+                  :placeholder="t(`bot.greetings.bits.examples.${tier}`)"
+                  @focus="lastField = `greet-bits-${tier}`"
+                  @change="save"
+                />
               </label>
             </div>
             <InputText
@@ -25,6 +34,7 @@
               v-model="message(row).message"
               :maxlength="MESSAGE_MAX"
               :placeholder="t(`bot.greetings.${row}.example`)"
+              @focus="lastField = `greet-${row}`"
               @change="save"
             />
             <template v-if="row === 'returning'">
@@ -59,9 +69,6 @@
         </div>
         <template v-if="row === 'returning'" #hint>{{ t('bot.greetings.returning.hint') }}</template>
       </FormRow>
-      <template #foot>
-        <span class="note">{{ t('bot.greetings.note') }}</span>
-      </template>
     </FormPanel>
   </FullPage>
 </template>
@@ -72,10 +79,12 @@ import InputText from 'primevue/inputtext'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import BotVarBar from './BotVarBar.vue'
+import { type BotVar, GREETING_VARS } from './botVars'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -94,6 +103,9 @@ const { t } = useI18n()
 const toast = useToast()
 const g = ref<Greetings>()
 const loadFailed = ref('')
+const lastField = ref('greet-follow')
+// Only cheers and raids carry a number.
+const usable = computed<BotVar[]>(() => (/^greet-(bits-|raid$)/.test(lastField.value) ? ['user', 'amount'] : ['user']))
 
 const name = (row: string) => t(`bot.greetings.${row}.name`)
 const key = (row: Row) => (row === 'firstChat' ? 'first_chat' : row)
@@ -108,8 +120,11 @@ async function load() {
 /** Saves every greeting; a refusal says why and puts back what is saved. */
 async function save() {
   if (!g.value) return
+  const sent = JSON.stringify(g.value)
   try {
-    g.value = await api(client.PUT('/api/admin/bot/greetings', { body: g.value }))
+    const saved = await api(client.PUT('/api/admin/bot/greetings', { body: g.value }))
+    // Words typed while it was saving stay; leaving the field saves them.
+    if (JSON.stringify(g.value) === sent) g.value = saved
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
     await load().catch(() => {})
@@ -122,6 +137,12 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
 <style scoped>
 .greetings {
   max-width: 60rem;
+}
+
+.bar {
+  margin: 0;
+  padding-block: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--p-surface-800);
 }
 
 .greet {

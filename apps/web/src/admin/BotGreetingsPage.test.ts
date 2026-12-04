@@ -62,6 +62,21 @@ it('shows each greeting as saved, and saves every change at once', async () => {
   expect((put.mock.lastCall![1] as { body: { returning: { post: boolean } } }).body.returning.post).toBe(true)
 })
 
+it('keeps what is typed while a change is still being saved', async () => {
+  let answer = () => {}
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown }) => {
+    const sent = JSON.parse(JSON.stringify(init.body)) as unknown
+    return new Promise((resolve) => (answer = () => resolve(ok(sent))))
+  }) as never)
+  const w = await open()
+  await w.get('#greet-sub').setValue('感謝')
+  await w.get('#greet-sub').trigger('change')
+  await w.get('#greet-sub').setValue('感謝，歡迎你')
+  answer()
+  await flushPromises()
+  expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('感謝，歡迎你')
+})
+
 it('says why a change was refused and shows what is saved again', async () => {
   vi.spyOn(client, 'PUT').mockImplementation((() =>
     Promise.resolve({ error: { code: 'bot.invalid_greetings' }, response: new Response(null, { status: 400 }) })) as never)
@@ -71,4 +86,23 @@ it('says why a change was refused and shows what is saved again', async () => {
   await flushPromises()
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.bot.invalid_greetings') }))
   expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('感謝訂閱')
+})
+
+it('inserts a chip into the field focused last and saves it; only cheers and raids offer the amount', async () => {
+  const put = vi.fn((_: string, init: { body: unknown }) => ok(init.body))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  const chip = (v: string) => w.get(`[data-var="${v}"]`)
+  expect(chip('amount').attributes('disabled')).toBeDefined()
+
+  await w.get('#greet-bits-mid').trigger('focus')
+  await chip('amount').trigger('click')
+  await flushPromises()
+  expect((put.mock.lastCall![1] as { body: { bits: { medium: string } } }).body.bits.medium).toBe('中{amount}')
+
+  await w.get('#greet-sub').trigger('focus')
+  expect(chip('amount').attributes('disabled')).toBeDefined()
+  await chip('user').trigger('click')
+  await flushPromises()
+  expect((put.mock.lastCall![1] as { body: { sub: { message: string } } }).body.sub.message).toBe('感謝訂閱{user}')
 })

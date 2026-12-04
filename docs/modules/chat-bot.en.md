@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: a88583f2ed5013bfc54d505c960676adbe9ef3f46422ddca5d450d298fd5be64 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 57b7137f2d09a1eb68333718fa5e853077097534afc98edf6c32e7623b29f04c -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -44,6 +44,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
   - `{追隨時間}`: how long the viewer who typed the command has followed (Helix Get Channel Followers, base scope `moderator:read:followers`), in the two largest units (「1 年 3 個月」, 「2 個月 5 天」, 「12 天」, 「不到 1 天」, by the UTC calendar); 未追隨 (not following, the streamer included) without a follow, 查不到 (unknown) when it cannot be asked. Asked when the message's turn comes, once per message.
 - Replacement is a single pass: a viewer's words are never read as variables. When `{參數}` or `{對象}` is used and the template (without leading blanks) does not itself start with `!`, `/` or `.`, every such character and blank at the start of the result is removed (a viewer cannot make the streamer's account type a command); if nothing is left, nothing is sent.
 - Phase 4's song requests add `{歌單網址}`.
+- The buttons under a reply field show the Chinese name and insert the English spelling at the caret; `random`, `pick` and `count` then have their sample part selected. Each place lists only what it can use: commands `{user}` `{args}` `{target}` `{followage}` `{random:}` `{pick:}` `{count:}` `{uptime}`; timed messages `{random:}` `{pick:}` `{count:}` `{uptime}`; thanks and greetings have one row, `{user}` `{amount}`, inserting into the field focused last (`{amount}` is enabled only for bits and raids).
 
 ## Commands
 - A command: name, reply, who may use it, cooldown and per-viewer cooldown (each 0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
