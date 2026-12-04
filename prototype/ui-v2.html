@@ -15,6 +15,8 @@
   --green: #4ade80; --yellow: #facc15; --red: #f87171; --blue: #60a5fa;
   /* Solid tints (14% of the hue over surface-900), not alpha. */
   --t-primary: #302d44; --t-green: #1c3332; --t-yellow: #353023; --t-red: #352430; --t-blue: #1f2b43;
+  /* text on solid red/green/yellow; accent hues the light themes darken */
+  --on-red: #2a0b0b; --on-green: #052e16; --on-yellow: #2a2205; --teal: #2dd4bf; --pink: #f472b6;
   --radius: 6px;
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
 }
@@ -45,7 +47,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; border: 0;
   border-radius: var(--radius); cursor: pointer; font-weight: 600; }
 .btn-primary { background: var(--primary); color: var(--on-primary); }
-.btn-primary:hover { background: #e3d6fe; }
+.btn-primary:hover { background: color-mix(in srgb, var(--primary) 75%, var(--s0)); }
 .btn-secondary { background: var(--s800); }
 .btn-secondary:hover { background: var(--s700); }
 .btn-text { background: transparent; color: var(--primary); padding-inline: 0.5rem; }
@@ -100,7 +102,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .list li { display: flex; align-items: center; gap: 0.75rem; }
 .avatar { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8125rem;
-  font-weight: 700; background: var(--s700); flex: none; }
+  font-weight: 700; background: #3a3f6b; color: #fff; flex: none; }
 .list .when { margin-left: auto; color: var(--s400); font-size: 0.8125rem; }
 .sim { display: grid; gap: 0.75rem; padding: 0.875rem; border-radius: var(--radius); border: 1px dashed var(--s600); }
 .sim h3 { font-size: 0.9375rem; display: flex; align-items: center; gap: 0.5rem; }
@@ -327,7 +329,7 @@ details.more > summary:hover { color: var(--s0); }
 .used span { padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--s800); font-size: 0.8125rem; color: var(--s300); }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0 1.25rem 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--t-red); }
 .confirm p { margin: 0 auto 0 0; }
-.btn-danger { background: var(--red); color: #2a0b0b; }
+.btn-danger { background: var(--red); color: var(--on-red); }
 .slot-list .row { grid-template-columns: minmax(8rem, 14rem) minmax(0, 20rem) auto; }
 /* 特效 › 每種事件: event, sound, volume, display seconds, test. */
 .slot-list.evlist .row, .ev-head { grid-template-columns: 6rem minmax(0, 11rem) minmax(11rem, 1fr) 9rem 5.5rem; gap: 0.25rem 1rem; }
@@ -409,7 +411,7 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 .sim-rows li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .sim-rows .what { min-width: 8rem; font-weight: 600; }
 .sim-rows .select { width: auto; }
-.pill.live:hover { background: #45293a; }
+.pill.live:hover { background: color-mix(in srgb, var(--red) 24%, var(--s900)); }
 .pill.live .dot { background: var(--red); box-shadow: 0 0 0 0 var(--red); animation: live 1.8s ease-out infinite; }
 .pill.offline .dot { background: var(--s500); animation: none; }
 .pill.offline { background: var(--s900); color: var(--s400); }
@@ -434,7 +436,7 @@ body.bare .topbar, body.bare .dock, body.bare .rail { display: none !important; 
 .soundboard .pi { color: var(--primary); }
 .dead { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--radius); background: var(--t-red); }
 .dead h3 { font-size: 0.9375rem; color: var(--red); display: flex; align-items: center; gap: 0.5rem; }
-.dead li { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 1px solid #4a2e3e; font-size: 0.875rem; }
+.dead li { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 1px solid color-mix(in srgb, var(--red) 30%, var(--s900)); font-size: 0.875rem; }
 .dead li:first-child { border-top: 0; padding-top: 0; }
 .dead .err { color: var(--s300); font-size: 0.8125rem; }
 .dead .btns { display: flex; gap: 0.5rem; }
@@ -443,8 +445,8 @@ body.bare .topbar, body.bare .dock, body.bare .rail { display: none !important; 
   background: var(--t-yellow); text-align: start; cursor: pointer; }
 .pending-item .pi:first-child { color: var(--yellow); }
 .pending-item span { margin-right: auto; }
-.pending-item:hover { background: #423a26; }
-.tile .attn.warn { background: var(--yellow); color: #2a2205; }
+.pending-item:hover { background: color-mix(in srgb, var(--yellow) 22%, var(--s900)); }
+.tile .attn.warn { background: var(--yellow); color: var(--on-yellow); }
 
 /* arrange mode */
 .arrange-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1.5rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--t-primary); }
@@ -534,7 +536,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .zone-head { display: flex; align-items: center; gap: 0.625rem; padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--s800); }
 .zone-head h2 { font-size: 1rem; }
 .count { min-width: 1.5rem; padding: 0 0.4375rem; border-radius: 999px; background: var(--s800); color: var(--s300); font-size: 0.8125rem; text-align: center; }
-.count.warn { background: var(--yellow); color: #2a2205; font-weight: 700; }
+.count.warn { background: var(--yellow); color: var(--on-yellow); font-weight: 700; }
 .now { display: grid; gap: 0.875rem; padding: 1.25rem; }
 .now-title b { display: block; font-size: 1.75rem; line-height: 1.2; }
 .now-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.875rem; font-size: 0.875rem; }
@@ -676,8 +678,8 @@ dialog.dlg::backdrop { background: #000000b0; }
 .scene-list .stag { margin-left: auto; }
 .scene-list .stag + .stag { margin-left: 0.25rem; }
 .stag { padding: 0.0625rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
-.stag.live { background: var(--red); color: #2a0b0b; }
-.stag.preview { background: var(--green); color: #052e16; }
+.stag.live { background: var(--red); color: var(--on-red); }
+.stag.preview { background: var(--green); color: var(--on-green); }
 .studio-sw { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--s300); }
 .studio-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "prev live" "pick go"; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
 .studio-bar .slot { display: grid; padding: 0.375rem 0.625rem; border-radius: var(--radius); border: 2px solid; background: var(--s900); min-width: 0; }
@@ -759,7 +761,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .scene-page { --sc-bottom: calc(var
 .pop-menu button:hover, .pop-menu button:focus-visible { background: var(--s800); outline: none; }
 .pop-menu button:disabled { color: var(--s600); cursor: not-allowed; background: none; }
 .scene-thumb { width: 4.5rem; aspect-ratio: 16 / 9; border-radius: 4px; background: var(--c); flex: none; }
-.onair { margin-left: auto; padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--red); color: #2a0b0b; font-size: 0.75rem; font-weight: 700; }
+.onair { margin-left: auto; padding: 0.0625rem 0.5rem; border-radius: 999px; background: var(--red); color: var(--on-red); font-size: 0.75rem; font-weight: 700; }
 .scenes-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(6.5rem, 100%), 1fr)); gap: 0.5rem; }
 .scenes-mini button { padding: 0.625rem; border: 2px solid transparent; border-radius: var(--radius); background: var(--s800); cursor: pointer; }
 .scenes-mini button:hover { background: var(--s700); }
@@ -853,8 +855,8 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .prog .bar i { display: block; height: 100%; background: var(--yellow); }
 .ctrl { display: flex; align-items: center; gap: 0.375rem; }
 .player.mini .ctrl { justify-content: center; }
-.play.big { width: 2.75rem; height: 2.75rem; background: var(--yellow); color: #2a2205; }
-.play.big:hover { background: #fde047; }
+.play.big { width: 2.75rem; height: 2.75rem; background: var(--yellow); color: var(--on-yellow); }
+.play.big:hover { background: color-mix(in srgb, var(--yellow) 80%, var(--s0)); }
 @media (max-width: 1100px) { .player { grid-template-columns: auto 1fr; } .player .ctrl, .player .pl-vol { grid-column: 1 / -1; } }
 /* image sizes */
 .outs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: 1rem; }
@@ -913,8 +915,8 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .stats span { color: var(--s400); font-size: 0.8125rem; }
 .roles { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
 .role { --rc: var(--s300); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.75rem;
-  color: var(--rc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); }
-.role.sub { --rc: var(--primary); } .role.mod { --rc: var(--green); } .role.vip { --rc: #f472b6; } .role.test { --rc: var(--s400); }
+  color: color-mix(in srgb, var(--rc) var(--nick-mix, 100%), var(--s0)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); }
+.role.sub { --rc: var(--primary); } .role.mod { --rc: var(--green); } .role.vip { --rc: var(--pink); } .role.test { --rc: var(--s400); }
 .role .x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; }
 .var { padding: 0 0.375rem; border-radius: 4px; background: var(--t-primary); color: var(--primary); font-family: Consolas, monospace; font-size: 0.8125rem; }
 .auto-row { grid-template-columns: minmax(8rem, 10rem) 1fr auto; }
@@ -927,7 +929,7 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .ctr-top span { font-size: 0.8125rem; }
 .ctr-num { font-size: 3rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ctr-act { display: flex; gap: 0.5rem; }
-.av-sm { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.25rem; border-radius: 50%; background: #2f4b5a; font-size: 0.6875rem; font-weight: 700; vertical-align: -0.25rem; }
+.av-sm { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.25rem; border-radius: 50%; background: #2f4b5a; color: #fff; font-size: 0.6875rem; font-weight: 700; vertical-align: -0.25rem; }
 .native-prev { padding: 2rem; border-radius: var(--radius); background: linear-gradient(135deg, #1f4b5a, #3a2f5a); }
 .native-win { display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: #000000b3; font-size: 0.875rem; max-width: 22rem; }
 .native-win .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
@@ -1091,7 +1093,7 @@ body.l-side .sidenav { display: flex; flex-direction: column; gap: 1rem; positio
 .sn-group button:hover, .tabbar > button:hover { background: var(--s800); color: var(--s0); }
 .sn-group button[aria-current="page"] { background: var(--s800); color: var(--primary); }
 .sn-badge { margin-left: auto; min-width: 1.25rem; padding: 0 0.375rem; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 0.6875rem; font-weight: 700; text-align: center; }
-.sn-badge.warn { background: var(--yellow); color: #2a2205; }
+.sn-badge.warn { background: var(--yellow); color: var(--on-yellow); }
 .tabbar .sn-badge { margin-left: 0.25rem; }
 .sn-bottom { margin-top: auto; }
 body.l-side .app { flex-direction: row; }
@@ -1449,23 +1451,25 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 .pred-win { margin-top: 0.5rem; justify-content: center; border: 1px solid var(--pc); }
 .rtn-tag { background: var(--t-blue); color: var(--blue); margin: 0 0.375rem 0 0.125rem; }
 /* chat identity: avatar, Twitch badges, custom roles, shared chat */
+/* viewer name colour (--nc) and role colour (--rc): light themes mix them toward the text colour so pastel picks stay readable */
+[style*="--nc"] { color: color-mix(in srgb, var(--nc) var(--nick-mix, 100%), var(--s0)); }
 .cav { --av: #3a3f6b; flex: none; display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--av); font-size: 0.6875rem; font-weight: 700; color: #fff; align-self: center; }
 .bdg { flex: none; display: inline-flex; align-items: center; gap: 0.125rem; height: 1.125rem; padding: 0 0.25rem; border-radius: 4px; font-size: 0.625rem; font-weight: 700; color: #0b0c14; align-self: center; }
 .bdg .pi { font-size: 0.625rem; }
 .bdg em { font-style: normal; }
 .bdg.bc { background: #f87171; } .bdg.mod { background: #4ade80; } .bdg.vip { background: #f472b6; }
 .bdg.sub { background: #c4b5fd; } .bdg.founder { background: #fbbf24; } .bdg.bits { background: #a5f3fc; }
-.crole { --rc: var(--s300); flex: none; padding: 0 0.375rem; border-radius: 999px; font-size: 0.6875rem; color: var(--rc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); align-self: center; }
+.crole { --rc: var(--s300); flex: none; padding: 0 0.375rem; border-radius: 999px; font-size: 0.6875rem; color: color-mix(in srgb, var(--rc) var(--nick-mix, 100%), var(--s0)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); align-self: center; }
 .clog li .txt { min-width: 0; overflow-wrap: anywhere; }
 .clog li.shared { box-shadow: inset 3px 0 0 var(--sc); background: color-mix(in srgb, var(--sc) 7%, transparent); }
 .from { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.375rem 0 0.125rem; border-radius: 999px; background: var(--s800); color: var(--s300); font-size: 0.6875rem; align-self: center; flex: none; }
 .from .cav { width: 1rem; height: 1rem; font-size: 0.5rem; }
-.shared-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: color-mix(in srgb, #2dd4bf 8%, transparent); font-size: 0.875rem; }
-.shared-bar > .pi { color: #2dd4bf; }
+.shared-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: color-mix(in srgb, var(--teal) 8%, transparent); font-size: 0.875rem; }
+.shared-bar > .pi { color: var(--teal); }
 .shared-bar > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-right: auto; }
 .cm .cav { width: 1.125rem; height: 1.125rem; font-size: 0.5625rem; margin-right: 0.25rem; vertical-align: -0.2rem; display: inline-grid; }
 .cm .bdg { margin-right: 0.1875rem; vertical-align: 0.05rem; display: inline-flex; }
-.cm.shared { box-shadow: inset 3px 0 0 #2dd4bf; background: color-mix(in srgb, #2dd4bf 7%, transparent); }
+.cm.shared { box-shadow: inset 3px 0 0 var(--teal); background: color-mix(in srgb, var(--teal) 7%, transparent); }
 .cm .from { margin-right: 0.25rem; vertical-align: 0.05rem; display: inline-flex; }
 /* admin chat display style (shared by the chat page and the side chat) */
 .cs-menu { position: relative; }
@@ -1492,15 +1496,15 @@ body.cs-comfy.cs-no-av .clog li:not(.ev):not(.deleted) { padding-left: 1rem; }
 body.cs-comfy .cm { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 body.cs-comfy .cm .cav { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
 /* themes: each one only swaps the shared color variables */
-body[data-theme="contrast"] { color-scheme: dark; --s0: #ffffff; --s300: #f0f0f0; --s400: #d4d4d4; --s500: #a3a3a3; --s600: #7a7a7a; --s700: #5a5a5a; --s800: #262626; --s900: #0a0a0a; --s950: #000000; --primary: #ffd400; --primary-600: #e6bf00; --on-primary: #000000; --green: #00ff88; --yellow: #ffd400; --red: #ff6b6b; --blue: #00e5ff; --t-primary: #2a2600; --t-green: #002a18; --t-yellow: #2a2600; --t-red: #2a0f0f; --t-blue: #00262a; }
-body[data-theme="ocean"] { color-scheme: dark; --s0: #e6f4f8; --s300: #b9d4dd; --s400: #8fb0bc; --s500: #5f8592; --s600: #3f6270; --s700: #2a4a57; --s800: #173441; --s900: #0e2532; --s950: #071720; --primary: #5eead4; --primary-600: #2dd4bf; --on-primary: #042f2e; --green: #4ade80; --yellow: #fcd34d; --red: #fb7185; --blue: #7dd3fc; --t-primary: #12393d; --t-green: #123a2e; --t-yellow: #3a3520; --t-red: #3a2230; --t-blue: #133548; }
-body[data-theme="forest"] { color-scheme: dark; --s0: #eef5ea; --s300: #c5d6bd; --s400: #9db394; --s500: #6f8766; --s600: #4c6345; --s700: #354a30; --s800: #22331f; --s900: #172515; --s950: #0d170c; --primary: #a3e635; --primary-600: #84cc16; --on-primary: #1a2e05; --green: #86efac; --yellow: #fde047; --red: #fca5a5; --blue: #93c5fd; --t-primary: #2a3a14; --t-green: #1c3a22; --t-yellow: #3a3518; --t-red: #3a2220; --t-blue: #1c2e3a; }
-body[data-theme="neon"] { color-scheme: dark; --s0: #f2eaff; --s300: #cbbbe8; --s400: #a690cf; --s500: #7a62a8; --s600: #55407e; --s700: #3a2a5c; --s800: #241840; --s900: #160e2b; --s950: #0b0618; --primary: #ff3df2; --primary-600: #d926cc; --on-primary: #1a0019; --green: #39ff14; --yellow: #ffe600; --red: #ff3860; --blue: #00e5ff; --t-primary: #3a1240; --t-green: #12331a; --t-yellow: #33300f; --t-red: #3a1222; --t-blue: #0f2f3a; }
-body[data-theme="daylight"] { color-scheme: light; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #8a8fa3; --s600: #b6bacb; --s700: #d5d8e6; --s800: #e9ebf4; --s900: #ffffff; --s950: #f4f5fa; --primary: #7e5db1; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #15803d; --yellow: #a16207; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #efe8fb; --t-green: #e3f4e9; --t-yellow: #fbf1dc; --t-red: #fbe5e5; --t-blue: #e3ebfb; }
-body[data-theme="milktea"] { color-scheme: light; --s0: #3b2a1a; --s300: #5a4532; --s400: #7a6450; --s500: #a08b76; --s600: #c7b6a3; --s700: #e0d3c3; --s800: #efe6da; --s900: #fffaf3; --s950: #f6efe4; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #9a6a00; --red: #b4412f; --blue: #2b6aa8; --t-primary: #f1e4d3; --t-green: #e5f0df; --t-yellow: #f6ead0; --t-red: #f6e0da; --t-blue: #e0eaf3; }
-body[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #7e5a6a; --s500: #a88595; --s600: #d2b6c2; --s700: #ead5de; --s800: #f6e8ee; --s900: #fffafc; --s950: #fbf0f4; --primary: #d6457f; --primary-600: #b8336a; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #9a6a00; --red: #c0392b; --blue: #3b6fd4; --t-primary: #fbe1ec; --t-green: #e3f2e8; --t-yellow: #f8eccf; --t-red: #f9e0dc; --t-blue: #e2eafa; }
-body[data-theme] .tile:hover, body[data-theme] .tbl tbody tr:hover, body[data-theme] .queue li:hover { background: var(--s800); }
-body[data-theme] .clog li.mention, body[data-theme] .cm.mention { background: var(--t-primary); }
+:root[data-theme="contrast"] { color-scheme: dark; --s0: #ffffff; --s300: #f0f0f0; --s400: #d4d4d4; --s500: #a3a3a3; --s600: #7a7a7a; --s700: #5a5a5a; --s800: #262626; --s900: #0a0a0a; --s950: #000000; --primary: #ffd400; --primary-600: #e6bf00; --on-primary: #000000; --green: #00ff88; --yellow: #ffd400; --red: #ff6b6b; --blue: #00e5ff; --t-primary: #2a2600; --t-green: #002a18; --t-yellow: #2a2600; --t-red: #2a0f0f; --t-blue: #00262a; }
+:root[data-theme="ocean"] { color-scheme: dark; --s0: #e6f4f8; --s300: #b9d4dd; --s400: #8fb0bc; --s500: #5f8592; --s600: #3f6270; --s700: #2a4a57; --s800: #173441; --s900: #0e2532; --s950: #071720; --primary: #5eead4; --primary-600: #2dd4bf; --on-primary: #042f2e; --green: #4ade80; --yellow: #fcd34d; --red: #fb7185; --blue: #7dd3fc; --t-primary: #12393d; --t-green: #123a2e; --t-yellow: #3a3520; --t-red: #3a2230; --t-blue: #133548; }
+:root[data-theme="forest"] { color-scheme: dark; --s0: #eef5ea; --s300: #c5d6bd; --s400: #9db394; --s500: #6f8766; --s600: #4c6345; --s700: #354a30; --s800: #22331f; --s900: #172515; --s950: #0d170c; --primary: #a3e635; --primary-600: #84cc16; --on-primary: #1a2e05; --green: #86efac; --yellow: #fde047; --red: #fca5a5; --blue: #93c5fd; --t-primary: #2a3a14; --t-green: #1c3a22; --t-yellow: #3a3518; --t-red: #3a2220; --t-blue: #1c2e3a; }
+:root[data-theme="neon"] { color-scheme: dark; --s0: #f2eaff; --s300: #cbbbe8; --s400: #a690cf; --s500: #7a62a8; --s600: #55407e; --s700: #3a2a5c; --s800: #241840; --s900: #160e2b; --s950: #0b0618; --primary: #ff3df2; --primary-600: #d926cc; --on-primary: #1a0019; --green: #39ff14; --yellow: #ffe600; --red: #ff3860; --blue: #00e5ff; --t-primary: #3a1240; --t-green: #12331a; --t-yellow: #33300f; --t-red: #3a1222; --t-blue: #0f2f3a; }
+:root[data-theme="daylight"] { color-scheme: light; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #8a8fa3; --s600: #b6bacb; --s700: #d5d8e6; --s800: #e9ebf4; --s900: #ffffff; --s950: #f4f5fa; --primary: #7e5db1; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #15803d; --yellow: #a16207; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #efe8fb; --t-green: #e3f4e9; --t-yellow: #fbf1dc; --t-red: #fbe5e5; --t-blue: #e3ebfb; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="milktea"] { color-scheme: light; --s0: #3b2a1a; --s300: #5a4532; --s400: #7a6450; --s500: #a08b76; --s600: #c7b6a3; --s700: #e0d3c3; --s800: #efe6da; --s900: #fffaf3; --s950: #f6efe4; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #9a6a00; --red: #b4412f; --blue: #2b6aa8; --t-primary: #f1e4d3; --t-green: #e5f0df; --t-yellow: #f6ead0; --t-red: #f6e0da; --t-blue: #e0eaf3; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #7e5a6a; --s500: #a88595; --s600: #d2b6c2; --s700: #ead5de; --s800: #f6e8ee; --s900: #fffafc; --s950: #fbf0f4; --primary: #d6457f; --primary-600: #b8336a; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #9a6a00; --red: #c0392b; --blue: #3b6fd4; --t-primary: #fbe1ec; --t-green: #e3f2e8; --t-yellow: #f8eccf; --t-red: #f9e0dc; --t-blue: #e2eafa; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme] .tile:hover, :root[data-theme] .tbl tbody tr:hover, :root[data-theme] .queue li:hover { background: var(--s800); }
+:root[data-theme] .clog li.mention, :root[data-theme] .cm.mention { background: var(--t-primary); }
 .themes.big { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); }
 .tp-split { display: grid; grid-template-columns: 1fr 1fr; padding: 0; overflow: hidden; min-height: 4.25rem; }
 .fs-prev { color: var(--s300); line-height: 1.4; }
@@ -2221,7 +2225,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 
         <div class="wg" data-w="chat"><div class="wg-m card">
           <div class="w-head"><h2>聊天室</h2><button class="btn btn-text" type="button" data-go="chat">全部</button></div>
-          <div class="mini-log" style="margin:0 1rem 1rem;max-height:14rem"><div><b style="color:#7dd3fc">小魚</b>：今天唱什麼？</div><div><b style="color:#86efac">阿凱</b>：晚安～</div><div><span class="av-sm">新</span><b>新朋友</b>：第一次來 <span class="tag first-tag">第一次聊天</span></div><div><b style="color:#f9a8d4">莓莓</b>：好耶</div><div><b style="color:#fdba74">橘子</b>：主播喝水</div></div></div></div>
+          <div class="mini-log" style="margin:0 1rem 1rem;max-height:14rem"><div><b style="--nc:#7dd3fc">小魚</b>：今天唱什麼？</div><div><b style="--nc:#86efac">阿凱</b>：晚安～</div><div><span class="av-sm">新</span><b>新朋友</b>：第一次來 <span class="tag first-tag">第一次聊天</span></div><div><b style="--nc:#f9a8d4">莓莓</b>：好耶</div><div><b style="--nc:#fdba74">橘子</b>：主播喝水</div></div></div></div>
 
         <div class="wg" data-w="sound"><div class="wg-m card"><div class="w-head"><h2>音效</h2></div>
           <div class="w-body"><div class="soundboard"><button type="button"><i class="pi pi-play"></i>叮咚</button><button type="button"><i class="pi pi-play"></i>歡呼</button><button type="button"><i class="pi pi-play"></i>喝水</button><button type="button"><i class="pi pi-play"></i>拍手</button></div></div></div></div>
@@ -2628,20 +2632,20 @@ primevue 4 — MIT
     <div class="shared-bar"><i class="pi pi-link" aria-hidden="true"></i><span><b>共享聊天中</b>：和 <span class="from"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="from"><span class="cav" style="--av:#3a3d52" aria-hidden="true">梟</span>nightowl_tw</span></span><label class="check"><input type="checkbox">只看本頻道</label></div>
     <div class="pinned"><i class="pi pi-thumbtack" aria-hidden="true"></i><span><b>置頂</b>：今天唱歌回！點歌用頻道點數「點歌」</span><button class="btn btn-text" type="button">取消置頂</button></div>
     <ol class="clog" role="log" aria-label="聊天紀錄" tabindex="0">
-      <li><time>21:30</time><span class="cav" style="--av:#3f5a4a" aria-hidden="true">凱</span><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i><span class="sr-only">管理員</span></span><span class="bdg sub" title="訂閱 24 個月"><i class="pi pi-heart-fill"></i><em>24</em><span class="sr-only">訂閱 24 個月</span></span><b style="color:#86efac">阿凱</b><span class="txt">晚安～今天唱什麼</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
+      <li><time>21:30</time><span class="cav" style="--av:#3f5a4a" aria-hidden="true">凱</span><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i><span class="sr-only">管理員</span></span><span class="bdg sub" title="訂閱 24 個月"><i class="pi pi-heart-fill"></i><em>24</em><span class="sr-only">訂閱 24 個月</span></span><b style="--nc:#86efac">阿凱</b><span class="txt">晚安～今天唱什麼</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
       <li class="ev sub"><time>21:31</time><i class="pi pi-star-fill"></i><span><b>莓莓</b> 續訂了 6 個月！<span class="muted">「最喜歡這裡了」</span></span></li>
-      <li class="shared" style="--sc:#2dd4bf"><time>21:31</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#4b3f5a" aria-hidden="true">粉</span><span class="bdg sub" title="訂閱 3 個月"><i class="pi pi-heart-fill"></i><em>3</em><span class="sr-only">訂閱 3 個月</span></span><b style="color:#c4b5fd">鋼琴貓粉</b><span class="txt">從貓貓台過來打招呼！</span></li>
+      <li class="shared" style="--sc:var(--teal)"><time>21:31</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#4b3f5a" aria-hidden="true">粉</span><span class="bdg sub" title="訂閱 3 個月"><i class="pi pi-heart-fill"></i><em>3</em><span class="sr-only">訂閱 3 個月</span></span><b style="--nc:#c4b5fd">鋼琴貓粉</b><span class="txt">從貓貓台過來打招呼！</span></li>
       <li class="first"><time>21:32</time><span class="cav" style="--av:#33384f" aria-hidden="true">路</span><b>路人甲</b><span class="tag first-tag">第一次聊天</span><span class="txt">第一次來，這裡好熱鬧</span></li>
-      <li class="mention"><time>21:33</time><span class="cav" style="--av:#3a3f6b" aria-hidden="true">魚</span><span class="bdg founder" title="創始者"><i class="pi pi-flag-fill"></i><span class="sr-only">創始者</span></span><span class="bdg sub" title="訂閱 12 個月"><i class="pi pi-heart-fill"></i><em>12</em><span class="sr-only">訂閱 12 個月</span></span><b style="color:#7dd3fc">小魚</b><span class="crole" style="--rc:#f472b6">繪師</span><span class="txt">@streamer_demo 可以點晴天嗎</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
+      <li class="mention"><time>21:33</time><span class="cav" style="--av:#3a3f6b" aria-hidden="true">魚</span><span class="bdg founder" title="創始者"><i class="pi pi-flag-fill"></i><span class="sr-only">創始者</span></span><span class="bdg sub" title="訂閱 12 個月"><i class="pi pi-heart-fill"></i><em>12</em><span class="sr-only">訂閱 12 個月</span></span><b style="--nc:#7dd3fc">小魚</b><span class="crole" style="--rc:#f472b6">繪師</span><span class="txt">@streamer_demo 可以點晴天嗎</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
       <li class="ev redeem"><time>21:34</time><i class="pi pi-gift"></i><span><b>橘子</b> 兌換了「喝水提醒」<span class="muted">200 點</span></span></li>
       <li><time>21:34</time><span class="cav" style="--av:#5a3f6b" aria-hidden="true">主</span><span class="bdg bc" title="實況主"><i class="pi pi-video"></i><span class="sr-only">實況主</span></span><span class="bdg sub" title="訂閱"><i class="pi pi-heart-fill"></i><span class="sr-only">訂閱</span></span><b style="color:var(--primary)">streamer_demo</b><span class="txt">好喔等等唱</span></li>
-      <li class="shared" style="--sc:#2dd4bf"><time>21:34</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span><span class="bdg bc" title="實況主"><i class="pi pi-video"></i><span class="sr-only">實況主</span></span><b style="color:#5eead4">pianocat</b><span class="txt">等等一起唱合唱！</span></li>
-      <li class="cmd"><time>21:35</time><span class="cav" style="--av:#2f4b5a" aria-hidden="true">雨</span><b style="color:#a5b4fc">小雨</b><span class="txt">!打卡</span></li>
+      <li class="shared" style="--sc:var(--teal)"><time>21:34</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span><span class="bdg bc" title="實況主"><i class="pi pi-video"></i><span class="sr-only">實況主</span></span><b style="--nc:#5eead4">pianocat</b><span class="txt">等等一起唱合唱！</span></li>
+      <li class="cmd"><time>21:35</time><span class="cav" style="--av:#2f4b5a" aria-hidden="true">雨</span><b style="--nc:#a5b4fc">小雨</b><span class="txt">!打卡</span></li>
       <li class="deleted"><time>21:35</time><b>spam_bot_9</b><s>這則訊息已被管理員刪除</s></li>
       <li class="ev bits"><time>21:35</time><i class="pi pi-bolt"></i><span><b>阿凱</b> 送出 100 小奇點！<span class="muted">「加油」</span></span></li>
-      <li><time>21:36</time><span class="cav" style="--av:#4b4a2f" aria-hidden="true">橘</span><span class="bdg bits" title="小奇點 1K"><i class="pi pi-bolt"></i><em>1K</em><span class="sr-only">小奇點 1K</span></span><b style="color:#fdba74">橘子</b><span class="tag rtn-tag">回訪 · 23 天沒來</span><span class="txt">主播喝水<span class="emote" aria-label="表情"></span></span></li>
+      <li><time>21:36</time><span class="cav" style="--av:#4b4a2f" aria-hidden="true">橘</span><span class="bdg bits" title="小奇點 1K"><i class="pi pi-bolt"></i><em>1K</em><span class="sr-only">小奇點 1K</span></span><b style="--nc:#fdba74">橘子</b><span class="tag rtn-tag">回訪 · 23 天沒來</span><span class="txt">主播喝水<span class="emote" aria-label="表情"></span></span></li>
       <li class="ev raid"><time>21:37</time><i class="pi pi-users"></i><span><b>nightowl_tw</b> 帶著 12 人揪團來了！</span></li>
-      <li><time>21:37</time><span class="cav" style="--av:#5a3f4f" aria-hidden="true">莓</span><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i><span class="sr-only">VIP</span></span><span class="bdg sub" title="訂閱 6 個月"><i class="pi pi-heart-fill"></i><em>6</em><span class="sr-only">訂閱 6 個月</span></span><b style="color:#f9a8d4">莓莓</b><span class="crole" style="--rc:#facc15">老觀眾</span><span class="txt">歡迎揪團的大家！</span></li>
+      <li><time>21:37</time><span class="cav" style="--av:#5a3f4f" aria-hidden="true">莓</span><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i><span class="sr-only">VIP</span></span><span class="bdg sub" title="訂閱 6 個月"><i class="pi pi-heart-fill"></i><em>6</em><span class="sr-only">訂閱 6 個月</span></span><b style="--nc:#f9a8d4">莓莓</b><span class="crole" style="--rc:#facc15">老觀眾</span><span class="txt">歡迎揪團的大家！</span></li>
     </ol>
     <form class="chat-send" onsubmit="return false">
       <input class="input" placeholder="在聊天室發言…" aria-label="在聊天室發言" maxlength="500">
@@ -2967,12 +2971,12 @@ primevue 4 — MIT
   <div class="drawer-sec stack-sm">
     <div class="log-bar"><p class="section-label" style="margin:0">現在</p><button class="btn btn-text" type="button"><i class="pi pi-pause"></i>暫停</button></div>
     <div class="mini-log" role="log" tabindex="0" aria-label="聊天紀錄">
-      <div><b style="color:#7dd3fc">小魚</b>：今天唱什麼？</div>
-      <div><b style="color:#86efac">阿凱</b>：晚安～</div>
+      <div><b style="--nc:#7dd3fc">小魚</b>：今天唱什麼？</div>
+      <div><b style="--nc:#86efac">阿凱</b>：晚安～</div>
       <div><span class="bc">實況主</span><b style="color:var(--primary)">streamer_demo</b>：等等開始點歌</div>
-      <div><b style="color:#f9a8d4">莓莓</b>：好耶</div>
+      <div><b style="--nc:#f9a8d4">莓莓</b>：好耶</div>
       <div><b>路人甲</b>：第一次來，這裡好熱鬧</div>
-      <div><b style="color:#fdba74">橘子</b>：主播喝水</div>
+      <div><b style="--nc:#fdba74">橘子</b>：主播喝水</div>
     </div>
   </div>
   <form class="drawer-sec sim" onsubmit="return false">
@@ -4978,9 +4982,9 @@ function addMessage() {
     li.dataset.k = text.startsWith('@') ? 'mention' : text.startsWith('!') ? 'cmd' : first ? 'first' : badges[name] && badges[name][0] !== 'S' ? 'mod' : 'chat'
     const ICON = { M: '<span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span>', V: '<span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span>', S: '<span class="bdg sub" title="訂閱 12 個月"><i class="pi pi-heart-fill"></i><em>12</em></span>' }
     const shared = tick % 6 === 0
-    const badge = (shared ? '<span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a">琴</span>pianocat</span>' : '') + `<span class="cav" style="--av:${color ? color + '55' : '#33384f'}">${name[0]}</span>` + (badges[name] ? ICON[badges[name][0]] : '')
+    const badge = (shared ? '<span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a">琴</span>pianocat</span>' : '') + `<span class="cav" style="--av:${color ? `color-mix(in srgb, ${color} 40%, #2a2c3c)` : '#33384f'}">${name[0]}</span>` + (badges[name] ? ICON[badges[name][0]] : '')
     if (shared) li.classList.add('shared')
-    li.innerHTML = `<span>${badge}${first ? '<span class="av-sm">新</span>' : ''}<b style="color:${color || 'var(--s0)'}">${first ? '新朋友' : name}</b>${text}${first ? '<span class="tag first-tag">第一次聊天</span>' : ''}${tick % 5 === 0 ? '<span class="emote" aria-label="表情"></span>' : ''}</span>${time}${shared ? '' : '<span class="msg-act"><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button></span>'}`
+    li.innerHTML = `<span>${badge}${first ? '<span class="av-sm">新</span>' : ''}<b${color ? ` style="--nc:${color}"` : ''}>${first ? '新朋友' : name}</b>${text}${first ? '<span class="tag first-tag">第一次聊天</span>' : ''}${tick % 5 === 0 ? '<span class="emote" aria-label="表情"></span>' : ''}</span>${time}${shared ? '' : '<span class="msg-act"><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button></span>'}`
   }
   li.hidden = !dockMatch(li)
   list.append(li)
@@ -6710,7 +6714,7 @@ const themeMq = matchMedia('(prefers-color-scheme: light)')
 let themePick = localStorage.getItem('proto-theme') || 'lavender'
 function applyTheme() {
   const t = themePick === 'system' ? (themeMq.matches ? 'daylight' : 'lavender') : themePick
-  if (t === 'lavender') delete document.body.dataset.theme; else document.body.dataset.theme = t
+  if (t === 'lavender') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t
   document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === themePick })
   localStorage.setItem('proto-theme', themePick)
 }
