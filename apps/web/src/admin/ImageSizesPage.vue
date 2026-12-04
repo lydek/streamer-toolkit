@@ -98,33 +98,34 @@
       <!-- The last results stay while new ones are made, so the page keeps its height and scroll position. -->
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="busy && !sized">{{ t('app.loading') }}</p>
-      <div v-if="sized && !failed" class="results" :class="{ updating: busy }" :aria-busy="busy">
-        <div v-for="bg in BACKGROUNDS" :key="bg" class="sheet" :class="bg">
-          <div class="sheet-head">
-            <span class="sheet-label">{{ t(bg === 'dark' ? 'imageSizes.chatDark' : 'imageSizes.chatLight') }}</span>
-            <!-- A points icon as Twitch shows it under the chat: the icon, then the balance. -->
-            <span v-if="kind === 'points'" class="balance">
-              <img :src="sized.images[0].data_url" alt="" width="20" height="20" />∞
+      <!-- One card a size. Before a picture is picked they show the sample artwork. -->
+      <div v-if="cards.length && !failed" class="results" :class="{ updating: busy }" :aria-busy="busy">
+        <article v-for="img in cards" :key="img.px" class="size-card" :data-size="img.px">
+          <div class="card-top">
+            <h3>{{ img.px }} × {{ img.px }}</h3>
+            <span v-if="img.bytes === undefined" class="pill sample">{{ t('imageSizes.sample') }}</span>
+            <span v-else class="pill kb" :class="img.too_large ? 'bad' : 'ok'">
+              <i class="pi" :class="img.too_large ? 'pi-times' : 'pi-check'" aria-hidden="true"></i>
+              {{ t('imageSizes.kb', { kb: (img.bytes / 1024).toFixed(1) }) }}
             </span>
           </div>
-          <div class="sheet-items">
-            <figure v-for="img in sized.images" :key="img.px" class="size-item">
-              <img :src="img.data_url" :width="img.px" :height="img.px" :alt="t('imageSizes.alt', { px: img.px })" />
-              <figcaption :class="{ over: img.too_large }">
-                {{ t('imageSizes.size', { px: img.px, kb: (img.bytes / 1024).toFixed(1) }) }}
-              </figcaption>
-              <button
-                type="button"
-                class="dl-one"
-                :aria-label="t('imageSizes.downloadOne', { px: img.px })"
-                @click="downloadOne(img)"
-              >
-                <i class="pi pi-download" aria-hidden="true"></i>
-              </button>
-            </figure>
+          <div class="preview"><img :src="img.data_url || undefined" :width="img.px" :height="img.px" :alt="t('imageSizes.alt', { px: img.px })" /></div>
+          <!-- As Twitch's dark and light chat show it: a badge before a name, a points icon before the balance. -->
+          <div v-for="bg in BACKGROUNDS" :key="bg" class="chat" :class="bg" role="group" :aria-label="t(bg === 'dark' ? 'imageSizes.chatDark' : 'imageSizes.chatLight')">
+            <img :src="img.data_url || undefined" alt="" width="18" height="18" />
+            <span v-if="kind === 'points'" class="balance">∞</span>
+            <template v-else><b>{{ t('imageSizes.mockName') }}</b>{{ t('imageSizes.mockLine') }}</template>
           </div>
-        </div>
-        <p v-if="sized.images.some((i) => i.too_large)" class="over">{{ t('imageSizes.tooLarge') }}</p>
+          <Button
+            v-if="img.bytes !== undefined"
+            :label="t('imageSizes.downloadShort')"
+            icon="pi pi-download"
+            severity="secondary"
+            :aria-label="t('imageSizes.downloadOne', { px: img.px })"
+            @click="downloadOne(img)"
+          />
+        </article>
+        <p v-if="sized?.images.some((i) => i.too_large)" class="over">{{ t('imageSizes.tooLarge') }}</p>
       </div>
     </section>
   </FullPage>
@@ -134,7 +135,7 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import SelectButton from 'primevue/selectbutton'
-import { ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -152,6 +153,7 @@ import {
   type ImageKind,
   centeredCrop,
   makeSizes,
+  sampleImage,
   setCropField,
   sizesZip,
   zipName,
@@ -161,6 +163,8 @@ import { saveFile } from './save'
 const KINDS: ImageKind[] = ['badge', 'points']
 const FITS: Fit[] = ['pad', 'crop', 'manual']
 const BACKGROUNDS = ['dark', 'light']
+// The Host's sizes (crates/host/src/image_sizes.rs), needed here only for the sample cards.
+const SIZES: Record<ImageKind, number[]> = { badge: [72, 36, 18], points: [112, 56, 28] }
 
 const { t } = useI18n()
 const route = useRoute()
@@ -173,6 +177,14 @@ const file = shallowRef<File>()
 const sized = shallowRef<Schemas['SizedImages']>()
 const busy = ref(false)
 const failed = ref('')
+// What the cards show: the sample until a picture is picked, then the Host's answer for it.
+interface Card {
+  px: number
+  data_url: string
+  bytes?: number
+  too_large?: boolean
+}
+const cards = computed<Card[]>(() => (file.value ? (sized.value?.images ?? []) : SIZES[kind.value].map((px) => ({ px, data_url: sampleImage(px) }))))
 // The picture as shown under the frame, with its own size; the frame starts centered and as large as it fits.
 const source = shallowRef<{ url: string; width: number; height: number }>()
 const crop = ref<Crop>({ x: 0, y: 0, w: 1, h: 1 })
@@ -369,7 +381,7 @@ async function download() {
 
 .results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   gap: 1rem;
 }
 
@@ -377,79 +389,100 @@ async function download() {
   opacity: 0.6;
 }
 
-.sheet {
+.size-card {
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
-  padding: 1rem 1.125rem;
-  border-radius: 8px;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
 }
 
-.sheet.dark {
-  background: #18181b;
-  color: #f4f4f5;
-}
-
-.sheet.light {
-  background: #f4f4f5;
-  color: #18181b;
-}
-
-.sheet-head {
+.card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.8125rem;
-  opacity: 0.8;
 }
 
-.sheet-items {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 1.25rem;
+.card-top h3 {
+  margin: 0;
+  font-size: 1rem;
 }
 
-.size-item {
-  display: flex;
-  flex-direction: column;
+.pill {
+  display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin: 0;
-}
-
-figcaption {
+  padding: 0 0.5rem;
+  border-radius: 999px;
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
 
-.dl-one {
-  color: inherit;
-  background: none;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
-  opacity: 0.75;
-  padding: 0.125rem 0.25rem;
+.pill.sample {
+  background: var(--p-surface-800);
+  color: var(--p-text-muted-color);
+}
+
+.pill.ok {
+  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
+  color: var(--p-green-300);
+}
+
+.pill.bad {
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+  color: var(--p-red-300);
+}
+
+/* A checkerboard, so transparent parts show. */
+.preview {
+  display: grid;
+  place-items: center;
+  height: 8.5rem;
   border-radius: 4px;
+  background: repeating-conic-gradient(var(--p-surface-800) 0 25%, var(--p-surface-900) 0 50%) 0 0 / 0.75rem 0.75rem;
 }
 
-.dl-one:hover {
-  opacity: 1;
+/* Twitch's own chat colours, the same in every theme. */
+.chat {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 4px;
+  font-size: 0.8125rem;
 }
 
-.over {
-  color: var(--p-red-500);
-  font-weight: 600;
-  grid-column: 1 / -1;
-  margin: 0;
+.chat.dark {
+  background: #18181b;
+  color: #efeff1;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.chat.dark b {
+  color: #7dd3fc;
+}
+
+.chat.light {
+  background: #fff;
+  color: #0e0e10;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+
+.chat.light b {
+  color: #0369a1;
 }
 
 .balance {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.over {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--p-red-400);
   font-weight: 600;
 }
 </style>

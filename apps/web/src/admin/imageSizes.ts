@@ -18,6 +18,24 @@ export interface Crop {
 /** Smallest side, where the picture allows it. */
 const MIN = 8
 
+/** Stand-in artwork (a star on a disc) shown before a picture is picked, drawn here so no asset ships. */
+export function sampleImage(px: number): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = px
+  const x = canvas.getContext('2d')
+  if (!x) return ''
+  x.fillStyle = '#9146ff'
+  x.beginPath()
+  x.arc(px / 2, px / 2, px * 0.48, 0, Math.PI * 2)
+  x.fill()
+  x.fillStyle = '#fff'
+  x.font = `bold ${px * 0.6}px sans-serif`
+  x.textAlign = 'center'
+  x.textBaseline = 'middle'
+  x.fillText('★', px / 2, px * 0.53)
+  return canvas.toDataURL('image/png')
+}
+
 /** The largest square in the middle: where the frame starts for each new picture. */
 export function centeredCrop(width: number, height: number): Crop {
   const side = Math.min(width, height)

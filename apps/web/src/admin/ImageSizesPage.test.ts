@@ -14,7 +14,12 @@ vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const image = (px: number, tooLarge = false) => ({ px, bytes: 2048, data_url: 'data:image/png;base64,AA==', too_large: tooLarge })
 
+// Each card's size and KB badge.
+const badges = (w: { findAll: (s: string) => { text: () => string }[] }, selector = '.kb') => w.findAll(`[data-size] ${selector}`).map((b) => b.text())
+
 beforeEach(() => {
+  // jsdom draws nothing; the sample cards then have no picture.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(client, 'POST').mockResolvedValue({
     data: { images: [image(72, true), image(36), image(18)] },
@@ -55,7 +60,8 @@ it('shows only the latest choice when an earlier answer comes back later', async
   await flushPromises()
   slow({ data: { images: [image(72)] }, response: new Response(null, { status: 200 }) })
   await flushPromises()
-  expect(wrapper.findAll('.sheet.dark figcaption').map((c) => c.text())).toEqual([t('imageSizes.size', { px: 36, kb: '2.0' })])
+  expect(wrapper.findAll('[data-size]').map((c) => c.attributes('data-size'))).toEqual(['36'])
+  expect(badges(wrapper)).toEqual([t('imageSizes.kb', { kb: '2.0' })])
 })
 
 it('sends the picture with the chosen size and fit, and shows each size on dark and light with the over-limit one in red', async () => {
@@ -65,9 +71,12 @@ it('sends the picture with the chosen size and fit, and shows each size on dark 
     '/api/admin/image-sizes',
     expect.objectContaining({ params: { query: { kind: 'badge', fit: 'pad', zip: false } } }),
   )
-  expect(wrapper.findAll('.sheet')).toHaveLength(2)
-  expect(wrapper.findAll('.sheet.dark img')).toHaveLength(3)
-  expect(wrapper.findAll('figcaption.over').map((c) => c.text())).toEqual([t('imageSizes.size', { px: 72, kb: '2.0' }), t('imageSizes.size', { px: 72, kb: '2.0' })])
+  expect(wrapper.findAll('[data-size]').map((c) => c.attributes('data-size'))).toEqual(['72', '36', '18'])
+  expect(wrapper.findAll('[data-size] .chat.dark img')).toHaveLength(3)
+  expect(wrapper.findAll('[data-size] .chat.light img')).toHaveLength(3)
+  expect(wrapper.findAll('[data-size="72"] .kb.bad')).toHaveLength(1)
+  expect(wrapper.findAll('.kb.bad')).toHaveLength(1)
+  expect(badges(wrapper)).toEqual(Array(3).fill(t('imageSizes.kb', { kb: '2.0' })))
   expect(wrapper.text()).toContain(t('imageSizes.tooLarge'))
 
   // A new choice works the same picture out again.
@@ -88,7 +97,7 @@ it('saves one size as a PNG through the shared save helper', async () => {
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   const wrapper = await page()
   await pick(wrapper, new File(['png'], 'logo.png', { type: 'image/png' }))
-  await wrapper.get(`.sheet.dark [aria-label="${t('imageSizes.downloadOne', { px: 36 })}"]`).trigger('click')
+  await wrapper.get(`[data-size="36"] [aria-label="${t('imageSizes.downloadOne', { px: 36 })}"]`).trigger('click')
   await flushPromises()
   expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('badge-36px.png')
   expect(blob!.type).toBe('image/png')
@@ -111,7 +120,7 @@ it("drops the last picture's sizes for a picked square until the new picture is 
   await wrapper.findAll('[aria-labelledby="is-fit"] button').find((b) => b.text() === t('imageSizes.fits.manual'))!.trigger('click')
   await flushPromises()
   // The browser has not read the picture's size yet (jsdom never does): nothing to show or download.
-  expect(wrapper.findAll('.sheet')).toHaveLength(0)
+  expect(wrapper.findAll('[data-size]')).toHaveLength(0)
   const download = wrapper.findAll('button').find((b) => b.text() === t('imageSizes.download'))!
   expect(download.attributes('disabled')).toBeDefined()
 
@@ -126,17 +135,29 @@ it('names the zip after the picture and the size', () => {
   expect(zipName('.png', 'points')).toBe('image-points.zip')
 })
 
+it('shows a sample card a size before a picture is picked, with nothing to download', async () => {
+  const wrapper = await page()
+  const sizes = () => wrapper.findAll('[data-size]').map((c) => c.attributes('data-size'))
+  expect(sizes()).toEqual(['72', '36', '18'])
+  expect(badges(wrapper, '.sample')).toEqual(Array(3).fill(t('imageSizes.sample')))
+  expect(wrapper.find(`[data-size] [aria-label="${t('imageSizes.downloadOne', { px: 36 })}"]`).exists()).toBe(false)
+  await wrapper.findAll('[aria-labelledby="is-kind"] button')[1]!.trigger('click')
+  await flushPromises()
+  expect(sizes()).toEqual(['112', '56', '28'])
+  expect(client.POST).not.toHaveBeenCalled()
+})
+
 it('pads with a chosen color, and keeps the last results showing while new ones are made', async () => {
   const wrapper = await page()
   await pick(wrapper, new File(['png'], 'logo.png', { type: 'image/png' }))
-  expect(wrapper.findAll('.sheet')).toHaveLength(2)
+  expect(wrapper.findAll('[data-size] .kb')).toHaveLength(3)
   let answer: (a: unknown) => void = () => {}
   vi.mocked(client.POST).mockImplementationOnce(() => new Promise((r) => (answer = r)) as never)
   await wrapper.findAll('[aria-labelledby="is-bg"] button').find((b) => b.text() === t('imageSizes.bgs.color'))!.trigger('click')
   await flushPromises()
   expect(vi.mocked(client.POST).mock.lastCall![1]).toMatchObject({ params: { query: { bg: '1f2937' } } })
   // Still the last results, marked busy, not a loading line in their place.
-  expect(wrapper.findAll('.sheet')).toHaveLength(2)
+  expect(wrapper.findAll('[data-size] .kb')).toHaveLength(3)
   expect(wrapper.get('.results').attributes('aria-busy')).toBe('true')
   answer({ data: { images: [image(36)] }, response: new Response(null, { status: 200 }) })
   await flushPromises()

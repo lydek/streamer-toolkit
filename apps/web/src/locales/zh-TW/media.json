@@ -82,7 +82,11 @@
     "pick": "選擇圖片",
     "dropHint": "PNG、JPEG、GIF、WebP，最多 10 MB、每邊 4096 px",
     "alt": "{px} px",
-    "size": "{px} px · {kb} KB",
+    "kb": "{kb} KB",
+    "sample": "範例",
+    "mockName": "小魚",
+    "mockLine": "晚安～",
+    "downloadShort": "下載",
     "tooLarge": "標紅的徽章減色後仍超過 Twitch 的 25 KB 上限，請換一張較簡單的圖片。",
     "download": "全部下載"
   },
