@@ -122,10 +122,19 @@ fn hours_minutes(d: Duration) -> String {
     format!("{}:{:02}", minutes / 60, minutes % 60)
 }
 
-/// The message with its variables replaced, trimmed and cut to Twitch's limit; `None` when nothing is left to send.
+/// A message with its variables filled in.
+pub(crate) struct Filled {
+    /// What would be posted; `None` when nothing is left to send.
+    pub(crate) text: Option<String>,
+    /// The variables left as typed (unknown, not available here, or with a value they cannot take), each once.
+    pub(crate) left: Vec<String>,
+}
+
+/// The message with its variables replaced, trimmed and cut to Twitch's limit.
 /// Only fixed replacements, in one pass (a value is never read for variables): one it does not know stays as typed.
 /// A viewer's words (`{參數}`, `{對象}`) cannot make the streamer's account post a command.
-pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
+pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
+    let mut left: Vec<String> = Vec::new();
     let mut out = String::with_capacity(template.len());
     let mut rest = template;
     let mut viewer_words = false;
@@ -172,7 +181,13 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
         };
         match value {
             Some(v) => out.push_str(&v),
-            None => out.push_str(&rest[open..open + 1 + close + 1]),
+            None => {
+                let typed = &rest[open..open + 1 + close + 1];
+                out.push_str(typed);
+                if !left.iter().any(|v| v == typed) {
+                    left.push(typed.to_owned());
+                }
+            }
         }
         rest = &after[close + 1..];
     }
@@ -181,7 +196,8 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
     if viewer_words && !template.trim_start().starts_with(starts_command) {
         text = text.trim_start_matches(|c: char| starts_command(c) || c.is_whitespace());
     }
-    (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect())
+    let text = (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect());
+    Filled { text, left }
 }
 
 /// The messages posted in the last `RATE_WINDOW`, the streamer's own included.
@@ -315,7 +331,7 @@ mod tests {
     #[test]
     fn command_replies_read_what_the_viewer_typed() {
         let none = |_: &str| None;
-        let say = |template: &str, args: &str| render(template, &typed(&none, args));
+        let say = |template: &str, args: &str| render(template, &typed(&none, args)).text;
         assert_eq!(
             say("{觀眾} 抱了 {對象}（{參數}）", "@小明 一下").as_deref(),
             Some("小魚 抱了 小明（@小明 一下）")
@@ -328,15 +344,37 @@ mod tests {
         assert_eq!(say("{參數}", "{觀眾}").as_deref(), Some("{觀眾}"));
         // Timers and greetings have none of the three.
         assert_eq!(
-            render("{參數}{對象}{追隨時間}", &vars(&none)).as_deref(),
+            render("{參數}{對象}{追隨時間}", &vars(&none))
+                .text
+                .as_deref(),
             Some("{參數}{對象}{追隨時間}")
         );
     }
 
     #[test]
+    fn what_stays_as_typed_is_listed_once() {
+        let counters = |name: &str| (name == "死亡").then_some(7);
+        let template = concat!(
+            "{觀衆} {args} {random:9-1} {random:1-100000000000000000000} ",
+            "{count:沒有} {count:死亡} {user} {觀衆} {未完",
+        );
+        assert_eq!(
+            render(template, &vars(&counters)).left,
+            [
+                "{觀衆}",
+                "{args}",
+                "{random:9-1}",
+                "{random:1-100000000000000000000}",
+                "{count:沒有}",
+            ]
+        );
+        assert!(render("{user} {amount}", &vars(&counters)).left.is_empty());
+    }
+
+    #[test]
     fn english_names_fill_in_like_the_chinese_ones() {
         let counters = |name: &str| (name == "死亡").then_some(7);
-        let say = |template: &str, args: &str| render(template, &typed(&counters, args));
+        let say = |template: &str, args: &str| render(template, &typed(&counters, args)).text;
         for (zh, en) in [
             ("{觀眾}", "{user}"),
             ("{參數}", "{args}"),
@@ -364,7 +402,7 @@ mod tests {
     #[test]
     fn a_viewers_words_never_start_a_command() {
         let none = |_: &str| None;
-        let say = |template: &str, args: &str| render(template, &typed(&none, args));
+        let say = |template: &str, args: &str| render(template, &typed(&none, args)).text;
         assert_eq!(say("{參數}", "!so someone").as_deref(), Some("so someone"));
         assert_eq!(say("  {參數}", "! ! /ban x").as_deref(), Some("ban x"));
         assert_eq!(
@@ -380,7 +418,7 @@ mod tests {
     #[test]
     fn random_and_pick_choose_within_what_was_written() {
         let none = |_: &str| None;
-        let say = |template: &str| render(template, &vars(&none)).unwrap();
+        let say = |template: &str| render(template, &vars(&none)).text.unwrap();
         for _ in 0..50 {
             assert!(["1", "2", "3"].contains(&say("{隨機:1-3}").as_str()));
             assert!(["a", "b"].contains(&say("{抽: a || b }").as_str()));
@@ -432,7 +470,7 @@ mod tests {
             render(
                 " 嗨 {觀眾}，{數量} 點，死了 {計數:死亡次數} 次，開台 {直播時長}，{計數:沒有} {歌單網址} {未完",
                 &vars(&counters)
-            )
+            ).text
             .as_deref(),
             Some("嗨 小魚，100 點，死了 7 次，開台 3:05，{計數:沒有} {歌單網址} {未完")
         );
@@ -445,12 +483,16 @@ mod tests {
             live_for: None,
         };
         assert_eq!(
-            render("{觀眾} {數量} {直播時長}", &offline).as_deref(),
+            render("{觀眾} {數量} {直播時長}", &offline).text.as_deref(),
             Some("{觀眾} {數量} 未開播")
         );
-        assert_eq!(render("   ", &offline), None);
+        assert_eq!(render("   ", &offline).text, None);
         assert_eq!(
-            render(&"字".repeat(600), &offline).unwrap().chars().count(),
+            render(&"字".repeat(600), &offline)
+                .text
+                .unwrap()
+                .chars()
+                .count(),
             MESSAGE_MAX_CHARS
         );
     }

@@ -13,6 +13,7 @@ pub use http::routes;
     http::update_command,
     http::delete_command,
     http::status,
+    http::preview,
     http::list_timers,
     http::create_timer,
     http::update_timer,

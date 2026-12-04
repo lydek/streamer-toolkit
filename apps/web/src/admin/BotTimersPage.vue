@@ -56,6 +56,10 @@
           <FormRow :label="t('bot.timers.message')" input-id="timer-message" top>
             <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
             <BotVarBar field="timer-message" :vars="TIMER_VARS" />
+            <BotReplyCheck :message="{ template: form.message }" />
+          </FormRow>
+          <FormRow :label="t('bot.try.run')" label-id="timer-try" top>
+            <BotTryIt :key="opened" :template="form.message" aria-labelledby="timer-try" role="group" />
           </FormRow>
           <FormRow :label="t('bot.timers.every')" input-id="timer-every">
             <InputNumber v-model="form.every_minutes" input-id="timer-every" :min="5" :max="120" :suffix="` ${t('bot.timers.minutesUnit')}`" />
@@ -95,6 +99,8 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import BotReplyCheck from './BotReplyCheck.vue'
+import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS } from './botVars'
 import FormRow from './FormRow.vue'
@@ -120,6 +126,8 @@ const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Timer>()
 const deleting = ref(false)
+// 試試看 starts afresh each time the dialog opens.
+const opened = ref(0)
 const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 5, enabled: true })
 const form = reactive<Body>(blank())
 
@@ -147,6 +155,7 @@ function edit(tm?: Timer) {
   Object.assign(form, tm ? body(tm) : blank())
   deleting.value = false
   failed.value = ''
+  opened.value++
   dialog.value!.open()
 }
 

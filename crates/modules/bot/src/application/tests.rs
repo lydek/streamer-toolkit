@@ -537,3 +537,19 @@ async fn english_variable_names_read_the_counters_and_the_follow_date() {
     settle().await;
     assert_eq!(posted(&b), ["小魚 3 3 2 天"]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn trying_a_reply_posts_nothing_and_takes_no_cooldown() {
+    let b = bot(&[("en", Allowed::Everyone, "嗨 {user}", 60, true)]);
+    let filled = b
+        .service
+        .try_out("嗨 {user} {count:死亡次數}", Some("小魚"), None, Some(""))
+        .await;
+    assert_eq!(filled.text.as_deref(), Some("嗨 小魚 3"));
+    settle().await;
+    assert!(posted(&b).is_empty());
+    b.service
+        .receive_chat(&message("1", "7", "!en", vec![]), Source::Twitch);
+    settle().await;
+    assert_eq!(posted(&b), ["嗨 小魚"]);
+}

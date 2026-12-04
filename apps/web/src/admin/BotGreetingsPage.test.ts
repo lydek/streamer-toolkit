@@ -106,3 +106,20 @@ it('inserts a chip into the field focused last and saves it; only cheers and rai
   await flushPromises()
   expect((put.mock.lastCall![1] as { body: { sub: { message: string } } }).body.sub.message).toBe('感謝訂閱{user}')
 })
+
+it('shows a greeting filled in as a toast, with a sample number only for cheers and raids', async () => {
+  const post = vi.fn((_: string, init: { body: { template: string; amount?: number } }) =>
+    ok({ text: `填好 ${init.body.amount ?? ''}`, left: init.body.template === '小' ? ['{x}'] : [] }))
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  const w = await open()
+  await w.get('[data-try="greet-raid"]').trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenLastCalledWith('/api/admin/bot/preview', { body: { template: '感謝 {數量} 人', viewer: t('bot.try.sampleViewer'), amount: 8 } })
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'info', summary: '填好 8' }))
+  await w.get('[data-try="greet-bits-small"]').trigger('click')
+  await flushPromises()
+  expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'warn', summary: '填好 50' }))
+  await w.get('[data-try="greet-follow"]').trigger('click')
+  await flushPromises()
+  expect((post.mock.lastCall![1] as { body: { amount?: number } }).body.amount).toBeUndefined()
+})

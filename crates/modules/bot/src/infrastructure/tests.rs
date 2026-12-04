@@ -163,3 +163,59 @@ async fn commands_are_added_edited_and_deleted_and_never_clash_with_another_feat
         .unwrap();
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn trying_a_message_fills_it_in_and_lists_what_stays_as_typed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let service = BotService::start(
+        dir.clone(),
+        Arc::new(CommandTable::load(dir.clone(), vec![])),
+        Arc::new(Modules::load(dir.clone())),
+        Arc::new(NoSender),
+        Arc::new(NoLookups),
+        Arc::new(|_, _| {}),
+    );
+    let app = routes(service);
+    let before = std::fs::read_dir(&dir).unwrap().count();
+    let try_out = |body: serde_json::Value| {
+        let app = app.clone();
+        async move {
+            app.oneshot(req(Method::POST, "/api/admin/bot/preview", Some(body)))
+                .await
+                .unwrap()
+        }
+    };
+
+    // A command reply: the sample viewer, what they typed, and a sample follow date.
+    let res = try_out(serde_json::json!({
+        "template": "{user} → {target}，{followage}，{觀衆} {amount} {count:x}",
+        "viewer": "小魚",
+        "args": " @小明 嗨 ",
+    }))
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({
+            "text": "小魚 → 小明，1 年 3 個月，{觀衆} {amount} {count:x}",
+            "left": ["{觀衆}", "{amount}", "{count:x}"],
+        })
+    );
+    // A timer has no viewer; nothing left to send is no text.
+    let res = try_out(serde_json::json!({ "template": "{user} {uptime}" })).await;
+    assert_eq!(
+        json(res).await,
+        serde_json::json!({ "text": "{user} 未開播", "left": ["{user}"] })
+    );
+    let res = try_out(serde_json::json!({ "template": "{args}", "args": "" })).await;
+    assert_eq!(json(res).await["text"], serde_json::Value::Null);
+    // Cheers and raids bring a number.
+    let body = serde_json::json!({ "template": "{amount}", "viewer": "小魚", "amount": 8 });
+    assert_eq!(json(try_out(body).await).await["text"], "8");
+
+    let res = try_out(serde_json::json!({ "template": "x".repeat(501) })).await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    // Nothing is written.
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), before);
+}

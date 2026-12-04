@@ -16,24 +16,26 @@
         <div class="greet">
           <div class="fields">
             <div v-if="row === 'bits'" class="tiers" role="group" aria-labelledby="greet-bits">
-              <label v-for="tier in TIERS" :key="tier" class="tier">
-                <span>{{ t(`bot.greetings.bits.tiers.${tier}`) }}</span>
-                <InputText
+              <div v-for="tier in TIERS" :key="tier" class="tier">
+                <label :for="`greet-bits-${tier}`">{{ t(`bot.greetings.bits.tiers.${tier}`) }}</label>
+                <BotGreetingField
                   :id="`greet-bits-${tier}`"
                   v-model="g.bits[TIER_KEYS[tier]]"
-                  :maxlength="MESSAGE_MAX"
+                  :label="`${name(row)} ${t(`bot.greetings.bits.tiers.${tier}`)}`"
                   :placeholder="t(`bot.greetings.bits.examples.${tier}`)"
+                  :amount="SAMPLE_BITS[tier]"
                   @focus="lastField = `greet-bits-${tier}`"
                   @change="save"
                 />
-              </label>
+              </div>
             </div>
-            <InputText
+            <BotGreetingField
               v-else
               :id="`greet-${row}`"
               v-model="message(row).message"
-              :maxlength="MESSAGE_MAX"
+              :label="name(row)"
               :placeholder="t(`bot.greetings.${row}.example`)"
+              :amount="row === 'raid' ? SAMPLE_RAIDERS : undefined"
               @focus="lastField = `greet-${row}`"
               @change="save"
             />
@@ -75,7 +77,6 @@
 
 <script setup lang="ts">
 import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
@@ -83,6 +84,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import BotGreetingField from './BotGreetingField.vue'
 import BotVarBar from './BotVarBar.vue'
 import { type BotVar, GREETING_VARS } from './botVars'
 import FormPanel from './FormPanel.vue'
@@ -96,8 +98,9 @@ const GREETINGS = ['follow', 'firstChat', 'returning', 'sub', 'bits', 'raid'] as
 const TIERS = ['small', 'mid', 'big'] as const
 const TIER_KEYS = { small: 'small', mid: 'medium', big: 'large' } as const
 const RETURNING = ['mark', 'say']
-// The Host's limit, checked again there.
-const MESSAGE_MAX = 500
+// The numbers ▶ and the check fill `{amount}` with.
+const SAMPLE_BITS = { small: 50, mid: 300, big: 1500 } as const
+const SAMPLE_RAIDERS = 8
 
 const { t } = useI18n()
 const toast = useToast()
