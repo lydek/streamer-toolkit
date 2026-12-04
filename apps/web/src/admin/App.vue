@@ -67,6 +67,15 @@ void measureUnmeasured().catch(() => {})
   width: 100%;
 }
 
+/* Room for the closed chat panel's tab (ChatDock.vue), so it covers nothing. */
+.app-shell:has(> .chat-rail) > .app-main {
+  padding-right: 2.25rem;
+}
+.app-shell:has(> .chat-rail.left) > .app-main {
+  padding-right: 0;
+  padding-left: 2.25rem;
+}
+
 /* Holds the group tabs (and the group's sub-tabs above them) when the user put them at the bottom. */
 #bottom-tabs {
   position: sticky;

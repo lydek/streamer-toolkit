@@ -18,7 +18,7 @@ export const shownWidth = (saved: number, viewport: number) => Math.min(saved, M
  * Never saved: open (docs/decisions.md). Closed until the saved state has loaded, so a saved "closed" never flashes
  * open. `docked`: the panel is beside the pages right now (ChatDock.vue sets it), so home hides its chat tile.
  */
-const state = reactive({ open: false, width: DOCK_DEFAULT, side: 'right' as Schemas['DockSide'], sheet: false, docked: false })
+const state = reactive({ loaded: false, open: false, width: DOCK_DEFAULT, side: 'right' as Schemas['DockSide'], sheet: false, docked: false })
 const shown = readonly(state)
 let loading: Promise<void> | undefined
 
@@ -26,6 +26,7 @@ export function useDock() {
   loading ??= api(client.GET('/api/admin/chat-dock'))
     .then((saved) => {
       Object.assign(state, saved ? { open: saved.open, width: clampWidth(saved.width), side: saved.side ?? 'right' } : { open: true })
+      state.loaded = true
     })
     .catch(() => {
       loading = undefined

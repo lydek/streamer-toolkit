@@ -200,6 +200,22 @@ describe('回訪 tags', () => {
 })
 
 describe('history read', () => {
+  it('accept reports only a live chat line that was added, not a snapshot, a repeat or the history read', async () => {
+    get.mockResolvedValue([{ id: 'h1', sentAt: '2026-11-15T09:00:00.000Z', deleted: false, payload: chat(1).payload }])
+    const scope = effectScope()
+    const history = scope.run(() => useChatHistory())!
+    await vi.waitFor(() => expect(history.log.value.messages.map((m) => m.id)).toEqual(['h1']))
+    expect(history.accept(snapshot(2))).toBe(false)
+    expect(history.accept(chat(3))).toBe(true)
+    expect(history.accept(chat(3))).toBe(false)
+    // A reconnect snapshot reads the history again; neither counts.
+    expect(history.accept(snapshot(4))).toBe(false)
+    expect(history.accept({ id: 'r', type: 'chat.removed', version: 1, seq: 9, occurredAt: '', source: 'twitch', payload: { messageId: 'c3' } })).toBe(false)
+    scope.stop()
+    get.mockReset()
+  })
+
+
   it('waits for at most PENDING_LIMIT updates while the read keeps failing, then reads again without losing removals', async () => {
     vi.useFakeTimers()
     get.mockRejectedValue(new Error('offline'))

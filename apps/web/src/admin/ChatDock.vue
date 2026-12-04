@@ -1,4 +1,16 @@
 <template>
+  <!-- Closed on a wide window: a slim tab on the panel's side with the messages that came in meanwhile. -->
+  <button
+    v-if="rail"
+    type="button"
+    class="chat-rail"
+    :class="{ left: dock.side === 'left' }"
+    :aria-label="unread ? t('dock.openUnread', { n: unread }) : t('dock.open')"
+    @click="openFromRail"
+  >
+    <i class="pi pi-comments" aria-hidden="true"></i><span class="v">{{ t('dock.title') }}</span>
+    <span v-if="unread" class="count">{{ unread > 99 ? '99+' : unread }}</span>
+  </button>
   <!-- The docked chat panel: beside the pages on wide windows (resizable, saved), a slide-in panel below 1000px. -->
   <aside
     v-if="shown"
@@ -174,7 +186,14 @@ function openFullPage() {
 }
 const { log, accept, historyFailed, pinned } = useChatHistory()
 const { pin } = useChatPin()
-const live = useLiveEvents(2000, accept)
+// Messages that came in while the chat was out of sight; the panel and the chat log page both show them.
+const unread = ref(0)
+const inSight = computed(() => shown.value || route.path === '/chat-log')
+watch(inSight, (seen) => seen && (unread.value = 0))
+const rail = computed(() => dock.loaded && wide.value && !dock.open && !hidden.value.has('/chat') && route.path !== '/chat-log')
+const live = useLiveEvents(2000, (msg) => {
+  if (accept(msg) && !inSight.value) unread.value++
+})
 
 // "Mentions me" needs the broadcaster's login; it follows signing in, out and switching accounts (app bar polling).
 const broadcaster = computed(() => {
@@ -219,6 +238,13 @@ function close() {
     void save()
   } else setSheet(false)
   focusChatToggle()
+}
+
+// The rail goes away as the panel opens, so focus moves into the panel.
+function openFromRail() {
+  setOpen(true)
+  void save()
+  void nextTick(() => panel.value?.focus())
 }
 
 // Resizing: drag the edge facing the pages, or focus it and use ←/→ (Shift for bigger steps); the arrows move the
@@ -439,5 +465,50 @@ onBeforeUnmount(() => {
 .send :deep(.p-inputtext) {
   flex: 1;
   min-width: 0;
+}
+.chat-rail {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.75rem 0.375rem;
+  border: 1px solid var(--p-surface-700);
+  border-right: 0;
+  border-radius: var(--p-content-border-radius) 0 0 var(--p-content-border-radius);
+  background: var(--p-surface-900);
+  color: var(--p-text-muted-color);
+  font: inherit;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+.chat-rail.left {
+  right: auto;
+  left: 0;
+  border-right: 1px solid var(--p-surface-700);
+  border-left: 0;
+  border-radius: 0 var(--p-content-border-radius) var(--p-content-border-radius) 0;
+}
+.chat-rail:hover {
+  background: var(--p-surface-800);
+  color: var(--p-text-color);
+}
+.chat-rail .v {
+  writing-mode: vertical-rl;
+  font-size: 0.8125rem;
+  letter-spacing: 0.1em;
+}
+.chat-rail .count {
+  min-width: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--p-primary-color);
+  color: var(--p-primary-contrast-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
 }
 </style>
