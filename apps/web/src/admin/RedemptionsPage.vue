@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="redemption">
+  <FullPage tile="redemption" :status="waiting ? t('redemption.waiting', { n: waiting }) : undefined">
     <!-- A narrow page folds the filters behind this button (rules below). -->
     <Button
       class="filters-toggle"
@@ -59,24 +59,28 @@
     </p>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
-    <RedemptionList
-      v-else
-      :records="page.items"
-      :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')"
-    />
-
-    <nav v-if="page && pages > 1" class="pager" :aria-label="t('redemption.pages')">
-      <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
-      <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
-      <Button
-        :label="t('redemption.next')"
-        icon="pi pi-angle-right"
-        icon-pos="right"
-        text
-        :disabled="pageIndex + 1 >= pages"
-        @click="go(1)"
-      />
-    </nav>
+    <template v-else>
+      <RedemptionList layout="table" :records="page.items" :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')">
+        <template #foot>
+          <div v-if="pages > 1" class="tbl-foot">
+            <span class="note">{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
+            <nav class="pager" :aria-label="t('redemption.pages')">
+              <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
+              <Button
+                :label="t('redemption.next')"
+                icon="pi pi-angle-right"
+                icon-pos="right"
+                text
+                :disabled="pageIndex + 1 >= pages"
+                @click="go(1)"
+              />
+            </nav>
+          </div>
+        </template>
+      </RedemptionList>
+      <!-- A page emptied by a change (its records handled elsewhere) keeps a way back. -->
+      <Button v-if="!page.items.length && pageIndex > 0" :label="t('redemption.previous')" icon="pi pi-angle-left" text @click="go(-1)" />
+    </template>
   </FullPage>
 </template>
 
@@ -88,12 +92,16 @@ import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { useAppEventsState } from './appEvents'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import RedemptionList from './RedemptionList.vue'
 import { type Filters, STATUSES, changesRecords, noFilters, pageCount, redemptionQuery } from './redemptions'
 
 const { t } = useI18n()
+const { pending } = useAppEventsState()
+// Every waiting record, whatever the filters (the tabs' count).
+const waiting = computed(() => pending.countOf(['/redemptions']))
 
 const form = reactive<Filters>(noFilters())
 /** The filters of the list shown; the form applies on submit. */
@@ -192,8 +200,7 @@ useLiveEvents(2000, (msg) => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 0.5rem;
-  margin-block: 1rem;
+  margin-inline-start: auto;
 }
 </style>

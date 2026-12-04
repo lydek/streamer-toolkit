@@ -3,11 +3,12 @@
   <span v-if="record.status === 'unfulfilled' && own" class="actions">
     <template v-if="own.has(record.reward_id)">
       <template v-if="canManage">
-        <Button :label="t('redemption.fulfil')" size="small" outlined :disabled="busy" @click="emit('fulfil')" />
-        <Button :label="t('redemption.refund')" size="small" text :disabled="busy" @click="emit('refund')" />
+        <Button :label="t('redemption.fulfil')" :icon="table ? 'pi pi-check' : undefined" size="small" :outlined="!table" :text="table" :disabled="busy" @click="emit('fulfil')" />
+        <Button :label="t('redemption.refund')" :icon="table ? 'pi pi-replay' : undefined" size="small" text :disabled="busy" @click="emit('refund')" />
       </template>
       <Button v-else :label="t('redemption.grant')" icon="pi pi-lock" size="small" text @click="emit('grant')" />
     </template>
+    <span v-else-if="table" class="not-ours elsewhere" :title="t('redemption.notOurs')">{{ t('redemption.handleOnTwitch') }}</span>
     <i
       v-else
       class="pi pi-info-circle not-ours"
@@ -25,8 +26,8 @@ import { useI18n } from 'vue-i18n'
 import type { RedemptionRecord } from './redemptions'
 
 // One record's buttons; RedemptionList does what they ask.
-/** `own`: the toolkit's own reward IDs, unknown until read (no buttons then). */
-defineProps<{ record: RedemptionRecord; own?: Set<string>; canManage: boolean; busy: boolean }>()
+/** `own`: the toolkit's own reward IDs, unknown until read (no buttons then). `table`: in the records table's cell. */
+defineProps<{ record: RedemptionRecord; own?: Set<string>; canManage: boolean; busy: boolean; table?: boolean }>()
 const emit = defineEmits<{ fulfil: []; refund: []; grant: [] }>()
 const { t } = useI18n()
 </script>
@@ -36,9 +37,14 @@ const { t } = useI18n()
   display: inline-flex;
   gap: 0.25rem;
   margin-inline-start: auto;
+  white-space: nowrap;
 }
 
 .not-ours {
   color: var(--p-text-muted-color);
+}
+
+.elsewhere {
+  font-size: 0.8125rem;
 }
 </style>

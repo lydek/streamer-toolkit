@@ -11,6 +11,44 @@
       </p>
     </li>
   </ul>
+  <!-- The full page: one row a record (prototype); narrow, each row is a card (style.css, data-label). -->
+  <div v-else-if="layout === 'table'" class="tbl-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th v-for="c in COLUMNS" :key="c" scope="col" :class="{ num: c === 'cost' }">{{ t(`redemption.cols.${c}`) }}</th>
+          <th scope="col"><span class="sr-only">{{ t('redemption.cols.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in records" :key="r.id">
+          <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time></td>
+          <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
+          <td class="wrap" :data-label="t('redemption.cols.reward')">{{ r.reward_title }}</td>
+          <td class="num" :data-label="t('redemption.cols.cost')">{{ t('redemption.cost', { n: r.reward_cost }) }}</td>
+          <td class="note wrap" :data-label="t('redemption.cols.input')">{{ r.user_input }}</td>
+          <td :data-label="t('redemption.cols.played')">
+            <div class="parts">
+              <template v-if="r.played?.length">
+                <span v-for="(p, i) in r.played" :key="i" class="pill" :class="RESULT_TONE[p.result]">
+                  <i :class="TONE_ICONS[RESULT_TONE[p.result]]" aria-hidden="true" />{{ playedEntry(p) }}
+                </span>
+              </template>
+              <span v-else class="muted">{{ playedText(r) }}</span>
+              <p v-if="r.settle_error && r.status === 'unfulfilled'" class="settle-error">
+                <i class="pi pi-exclamation-triangle" aria-hidden="true" />{{ t('redemption.settleFailed', { reason: errorMessage(r.settle_error) }) }}
+              </p>
+            </div>
+          </td>
+          <td :data-label="t('redemption.cols.status')">
+            <span class="status pill" :data-status="r.status"><i :class="ICONS[r.status]" aria-hidden="true" />{{ t(`redemption.status.${r.status}`) }}</span>
+          </td>
+          <td class="acts"><RedemptionActions table :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" /></td>
+        </tr>
+      </tbody>
+    </table>
+    <slot name="foot" />
+  </div>
   <ul v-else class="records">
     <li v-for="r in records" :key="r.id" class="record">
       <div class="head">
@@ -59,10 +97,11 @@ import { twitchOverview } from './status'
 import type { RedemptionRecord, RedemptionStatus } from './redemptions'
 import { requestScopes } from './scopes'
 import RedemptionActions from './RedemptionActions.vue'
+import ViewerAvatar from './ViewerAvatar.vue'
 
 const SCOPE = 'channel:manage:redemptions'
 
-const props = defineProps<{ records: RedemptionRecord[]; empty: string; layout?: 'rows' }>()
+const props = defineProps<{ records: RedemptionRecord[]; empty: string; layout?: 'rows' | 'table' }>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const router = useRouter()
@@ -139,13 +178,31 @@ const ICONS: Record<RedemptionStatus, string> = {
   unknown: 'pi pi-question-circle',
 }
 
+type Played = NonNullable<RedemptionRecord['played']>[number]
+const playedEntry = (p: Played) =>
+  t('redemption.played.entry', { what: t(`redemption.played.what.${p.what}`), result: t(`redemption.played.result.${p.result}`) })
+
 function playedText(r: RedemptionRecord) {
   if (!r.played) return t('redemption.played.untracked')
   if (!r.played.length) return t('redemption.played.none')
-  return r.played
-    .map((p) => t('redemption.played.entry', { what: t(`redemption.played.what.${p.what}`), result: t(`redemption.played.result.${p.result}`) }))
-    .join('、')
+  return r.played.map(playedEntry).join('、')
 }
+
+/** The table's columns before the unnamed action one. */
+const COLUMNS = ['time', 'viewer', 'reward', 'cost', 'input', 'played', 'status'] as const
+// Played, failed to reach the stream, or left out on purpose: the pill's color, always with its words and an icon.
+const RESULT_TONE: Record<Played['result'], 'ok' | 'bad' | 'off'> = {
+  played: 'ok',
+  sound_missing: 'bad',
+  file_missing: 'bad',
+  off_air: 'bad',
+  stopped: 'bad',
+  queue_full: 'bad',
+  declined: 'off',
+  skipped: 'off',
+  cleared: 'off',
+}
+const TONE_ICONS = { ok: 'pi pi-check', bad: 'pi pi-times', off: 'pi pi-minus' }
 
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
@@ -204,6 +261,82 @@ time {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.75rem;
+}
+
+.when {
+  color: var(--p-text-muted-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.table .num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.parts .settle-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.8125rem;
+}
+
+.pill.ok,
+.pill[data-status='fulfilled'] {
+  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
+  color: var(--p-green-300);
+}
+
+.pill.bad {
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+  color: var(--p-red-300);
+}
+
+.pill[data-status='unfulfilled'] {
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+  color: var(--p-yellow-300);
+}
+
+.pill.off {
+  color: var(--p-text-muted-color);
+}
+
+.status.pill {
+  justify-self: start;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.acts {
+  text-align: end;
 }
 
 .rows {
