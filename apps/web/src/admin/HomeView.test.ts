@@ -108,6 +108,13 @@ describe('HomeView mixer tile', () => {
     expect(tile().textContent).toContain(t('mixer.tile.muted'))
     expect(button().textContent).toContain(t('mixer.tile.unmute'))
     expect(tile().querySelector('.dot')).not.toBeNull()
+    // Red while muted, back to normal once OBS says it is on again.
+    expect(tile().classList).toContain('alarm')
+    expect(button().classList).toContain('p-button-danger')
+    obsState([mic(false), { name: 'Desktop', muted: false, global: true }])
+    await flushPromises()
+    expect(tile().classList).not.toContain('alarm')
+    expect(button().classList).not.toContain('p-button-danger')
 
     // The chosen mic is gone: no other input is touched.
     obsState([{ name: 'Desktop', muted: false, global: true }])

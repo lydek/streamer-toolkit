@@ -9,7 +9,7 @@
   </div>
   <!-- Actions a tile does in place sit beside its button (never inside it), over the line they replace. Clicks and
        attributes given to the tile go to the button. -->
-  <div v-else class="tile-wrap">
+  <div v-else class="tile-wrap" :class="{ alarm }">
     <button
       ref="tileEl"
       v-bind="$attrs"
@@ -52,6 +52,8 @@ const props = defineProps<{
   tint: Tile['tint']
   line: Line
   attention?: boolean
+  /** Its value shows in red (the chosen mic is muted). */
+  alarm?: boolean
   expanded: boolean
   /** The element it opens when not a drawer (a home block); such a tile is no drawer tile for focus. */
   controls?: string
@@ -152,6 +154,10 @@ watch(
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.alarm > .tile :deep(.num) {
+  color: var(--p-red-400);
 }
 
 .tile.reveal-layer {
