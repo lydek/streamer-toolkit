@@ -1,39 +1,49 @@
 <template>
   <li class="sound">
-    <div class="field">
-      <label :for="`sound-label-${sound.id}`">{{ t('sound.label') }}</label>
+    <div class="line">
+      <Button
+        class="play"
+        :icon="playing ? 'pi pi-stop' : 'pi pi-play'"
+        rounded
+        :aria-label="`${t(playing ? 'sound.stop' : 'sound.play')} ${sound.label}`"
+        :aria-pressed="playing"
+        @click="togglePreview(url, volume.value.value)"
+      />
       <InputText
-        :id="`sound-label-${sound.id}`"
         v-model="label.value.value"
+        class="name"
+        :aria-label="t('sound.label')"
         autocomplete="off"
         maxlength="100"
         @keydown.enter="label.commit()"
         @blur="label.commit()"
       />
-    </div>
-    <div class="field">
-      <label :for="`sound-volume-${sound.id}`">{{ t('sound.volume') }}</label>
-      <InputNumber
-        v-model="volume.value.value"
-        :input-id="`sound-volume-${sound.id}`"
-        :min="0"
-        :max="100"
-        suffix="%"
-        :allow-empty="false"
-        :use-grouping="false"
-        @keydown.enter="volume.commit()"
-        @blur="volume.commit()"
-      />
-    </div>
-    <div class="buttons">
+      <!-- Dragging changes only the number shown; letting go saves it. -->
+      <span class="volume">
+        <input
+          :id="`sound-volume-${sound.id}`"
+          v-model.number="volume.value.value"
+          type="range"
+          min="0"
+          max="100"
+          :aria-label="t('sound.volume')"
+          @change="volume.commit()"
+        />
+        <output :for="`sound-volume-${sound.id}`">{{ volume.value.value }}%</output>
+      </span>
       <Button
-        :label="t(playing ? 'sound.stop' : 'sound.play')"
-        :icon="playing ? 'pi pi-stop' : 'pi pi-play'"
-        :aria-pressed="playing"
-        outlined
-        @click="togglePreview(url, volume.value.value)"
+        ref="deleteButton"
+        class="delete"
+        icon="pi pi-trash"
+        severity="secondary"
+        text
+        rounded
+        :aria-label="`${t('sound.delete')} ${sound.label}`"
+        @click="ask"
       />
-      <Button ref="deleteButton" :label="t('sound.delete')" icon="pi pi-trash" severity="danger" text @click="ask" />
+      <ul v-if="usedBy.length" class="used" :aria-label="t('sound.usedIn')">
+        <li v-for="u in usedBy" :key="u">{{ u }}</li>
+      </ul>
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
       <template v-if="usedBy.length">
@@ -53,7 +63,6 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -117,38 +126,94 @@ async function remove() {
 
 <style scoped>
 .sound {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--p-content-border-color);
+  padding: 0.75rem 1.25rem;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.sound + .sound {
+  border-top: 1px solid var(--p-surface-800);
+}
+
+/* Play, name, volume, delete on one line; where it is used under the name. */
+.line {
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 1fr) minmax(10rem, 16rem) auto;
+  align-items: center;
+  gap: 0.375rem 1rem;
+}
+
+.name {
   min-width: 0;
+  width: 100%;
 }
 
-.field :deep(.p-inputtext) {
-  max-width: 100%;
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
 }
 
-.buttons {
+.volume input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--p-primary-color);
+}
+
+.volume output {
+  width: 2.75rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.used {
+  grid-column: 2 / -2;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.used li {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow page: the volume and the chips go under the name. */
+@container view (max-width: 45rem) {
+  .line {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .volume,
+  .used {
+    grid-column: 2 / -1;
+  }
+
+  .delete {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
 
 .confirm {
-  flex-basis: 100%;
+  margin-top: 0.75rem;
   overflow-wrap: anywhere;
 }
 
 .confirm p,
 .confirm ul {
   margin: 0 0 0.5rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 </style>

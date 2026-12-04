@@ -217,7 +217,7 @@ test('alerts and check-ins each choose a sound, and deleting a used sound lists 
   s.sounds[0].used_by = ['alert.follow', 'checkin.full']
   await page.goto('/admin/sounds')
   await page.getByRole('button', { name: zh.sound.delete }).click()
-  await expect(page.locator('li.sound').getByRole('listitem')).toHaveText([
+  await expect(page.locator('li.sound .confirm').getByRole('listitem')).toHaveText([
     fill(zh.sound.where.alert, { kind: zh.alerts.kinds.follow }),
     zh.sound.where.checkinFull,
   ])
@@ -321,7 +321,7 @@ test('channel point rewards each choose a sound and test it in OBS', async ({ pa
   s.sounds[0].used_by = ['reward.gone', 'reward.r1']
   await page.goto('/admin/sounds')
   await page.getByRole('button', { name: zh.sound.delete }).click()
-  await expect(page.locator('li.sound').getByRole('listitem')).toHaveText([
+  await expect(page.locator('li.sound .confirm').getByRole('listitem')).toHaveText([
     fill(zh.sound.where.reward, { title: 'gone' }),
     fill(zh.sound.where.reward, { title: HTML }),
   ])

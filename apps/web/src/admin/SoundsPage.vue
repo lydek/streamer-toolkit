@@ -140,11 +140,12 @@ void loadRewards()
   text-align: right;
 }
 
+/* One card around all the sounds; the rows draw their own separators (SoundRow). */
 .sounds {
-  list-style: none;
+  margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  list-style: none;
 }
 </style>
