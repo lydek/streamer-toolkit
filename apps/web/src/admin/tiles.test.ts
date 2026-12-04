@@ -42,7 +42,7 @@ describe('stageDefaults', () => {
     expect(STAGE_DEFAULTS).toEqual({
       before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
       live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
-      after: ['summary', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
+      after: ['summary', 'fulfill', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
     })
     expect(arrangedTiles(null, TILES, stageDefaults('after')).map((t) => t.id)).toEqual(STAGE_DEFAULTS.after)
     expect(arrangedTiles([], TILES, stageDefaults('after'))).toEqual([])

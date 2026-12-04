@@ -2,6 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
 import { client } from './api'
 import { setTwitchOverview, twitchOverview } from './status'
@@ -92,6 +93,14 @@ it('says why settling a waiting redemption failed, and nothing once it was handl
   expect(rows[1].find('.settle-error').exists()).toBe(false)
 })
 
+it('names each list’s refund dialog apart, so two lists on one page never share a title', () => {
+  const Two = defineComponent({ setup: () => () => [1, 2].map(() => h(RedemptionList, { records: [record()], empty: '' })) })
+  const wrapper = mount(Two, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  const [first, second] = wrapper.findAll('dialog').map((d) => d.attributes('aria-labelledby'))
+  expect(first).not.toBe(second)
+  expect(wrapper.findAll('dialog h2').map((h2) => h2.attributes('id'))).toEqual([first, second])
+})
+
 describe('handling a waiting redemption', () => {
   beforeAll(() => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -132,7 +141,8 @@ describe('handling a waiting redemption', () => {
     })
 
     await button(w, t('redemption.refund'))!.trigger('click')
-    expect(document.querySelector('#refund-title')?.textContent).toBe(t('redemption.refundTitle', { name: 'Viewer', reward: 'Hydrate' }))
+    const titleId = document.querySelector('dialog[open]')!.getAttribute('aria-labelledby')!
+    expect(document.getElementById(titleId)?.textContent).toBe(t('redemption.refundTitle', { name: 'Viewer', reward: 'Hydrate' }))
     ;[...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((b) => b.textContent?.includes(t('features.cancel')))!.click()
     await flushPromises()
     expect(put).toHaveBeenCalledTimes(1)
@@ -175,5 +185,37 @@ describe('handling a waiting redemption', () => {
     list([record({ status: 'fulfilled' })])
     await flushPromises()
     expect(get).not.toHaveBeenCalled()
+  })
+})
+
+it('as rows (home), each waiting redemption is one line, and refunding is still confirmed', async () => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, value?: string) {
+    if (value !== undefined) this.returnValue = value
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['channel:manage:redemptions'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
+  vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: [{ id: 'w-own', manageable: true }], response: new Response(null, { status: 200 }) })) as never)
+  const put = vi.fn(() => Promise.resolve({ response: new Response(null, { status: 204 }) }))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const wrapper = mount(RedemptionList, {
+    props: { records: [record({ user_input: '<b>晴天</b>' })], empty: '', layout: 'rows' },
+    global: { plugins: [testRouter(), i18n, PrimeVue] },
+    attachTo: document.body,
+  })
+  await flushPromises()
+  expect(wrapper.get('.row-text').text()).toBe(t('redemption.lineWithInput', { name: 'Viewer', reward: 'Hydrate', input: '<b>晴天</b>' }))
+  expect(wrapper.find('b').exists()).toBe(false)
+  const button = (label: string, scope = '.row') => wrapper.findAll(`${scope} button`).find((b) => b.text() === label)!
+  await button(t('redemption.refund')).trigger('click')
+  expect(put).not.toHaveBeenCalled()
+  await button(t('redemption.refund'), 'dialog').trigger('click')
+  await flushPromises()
+  expect(put).toHaveBeenCalledWith('/api/admin/redemptions/{twitch_id}/status', {
+    params: { path: { twitch_id: 'rd-1' } },
+    body: { reward_id: 'w-own', status: 'canceled' },
   })
 })

@@ -5,7 +5,7 @@ import type { FeedItem } from './feed'
 import { RECENT, type RedemptionRecord, noFilters, redemptionQuery } from './redemptions'
 
 /**
- * What the home page reads for its tiles and drawers: the latest redemptions, today's check-ins, the sound
+ * What the home page reads for its tiles and drawers: the latest and the waiting redemptions, today's check-ins, the sound
  * library, the music playlists, this stream's feed and who it has to thank. The page reloads them from its live messages; a drawer
  * opening reloads its own. `onError` reports a failed playlist read in the open drawer.
  */
@@ -22,6 +22,21 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
       if (mine === recentRequest) recent.value = { state: 'ready', items: page.items }
     } catch {
       if (mine === recentRequest) recent.value = { state: 'failed' }
+    }
+  }
+  // The waiting redemptions, newest first, with how many there are, for 還沒處理的兌換; reloaded with `recent`.
+  const unfulfilled = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: RedemptionRecord[]; total: number }>({
+    state: 'loading',
+  })
+  let unfulfilledRequest = 0
+  async function loadUnfulfilled() {
+    const mine = ++unfulfilledRequest
+    try {
+      const query = redemptionQuery({ ...noFilters(), status: 'unfulfilled' }, 0, RECENT)
+      const { items, total } = await api(client.GET('/api/admin/redemptions', { params: { query } }))
+      if (mine === unfulfilledRequest) unfulfilled.value = { state: 'ready', items, total }
+    } catch {
+      if (mine === unfulfilledRequest) unfulfilled.value = { state: 'failed' }
     }
   }
   // Today's check-ins, for the check-in tile and drawer; reloaded on every check-in and reconnect.
@@ -108,5 +123,5 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
     clearTimeout(feedTimer)
     clearTimeout(creditsTimer)
   })
-  return { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
+  return { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon }
 }

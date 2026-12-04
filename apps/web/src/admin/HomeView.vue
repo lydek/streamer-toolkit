@@ -90,6 +90,15 @@
             </section>
             <StageCard v-else-if="tile.id === 'checklist'" part="checklist" :stage="stage" />
             <StageCard v-else-if="tile.id === 'summary'" part="session" :stage="stage" :masked="maskedNumber" @reveal="revealNumber" />
+            <section v-else-if="tile.id === 'fulfill'" class="block" aria-labelledby="fulfill-heading">
+              <div class="block-head">
+                <h2 id="fulfill-heading">{{ moduleName('fulfill') }}</h2>
+                <RouterLink v-if="unfulfilled.state === 'ready' && unfulfilled.total" to="/redemptions">{{ t('home.unfulfilledCount', { n: unfulfilled.total }) }}</RouterLink>
+              </div>
+              <p v-if="unfulfilled.state === 'failed'" role="alert">{{ t('redemption.loadFailed') }}</p>
+              <p v-else-if="unfulfilled.state === 'loading'">{{ t('app.loading') }}</p>
+              <RedemptionList v-else-if="unfulfilled.state === 'ready'" :records="unfulfilled.items" :empty="t('home.noUnfulfilled')" layout="rows" />
+            </section>
             <!-- 本場直播 and 事件流: a small tile that opens in place into its block, and back. -->
             <HomeTile
               v-else-if="tile.id in EXPANDS && !opened.has(tile.id)"
@@ -263,6 +272,7 @@ import CreditsDrawer from './CreditsDrawer.vue'
 import ImageSizesDrawer from './ImageSizesDrawer.vue'
 import MixerDrawer from './MixerDrawer.vue'
 import RedemptionDrawer from './RedemptionDrawer.vue'
+import RedemptionList from './RedemptionList.vue'
 import RehearsalDrawer from './RehearsalDrawer.vue'
 import RewardsDrawer from './RewardsDrawer.vue'
 import SceneDrawer from './SceneDrawer.vue'
@@ -335,7 +345,7 @@ const drawer = useDrawer()
 watch(drawer.current, () => (notice.value = undefined))
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
-const { recent, loadRecent, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
+const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
   drawer,
   (e) => drawerFailed(e),
 )
@@ -345,7 +355,10 @@ const live = useLiveEvents(2000, (msg) => {
   if (changesFeed(msg.type)) reloadFeedSoon()
   if (changesCredits(msg.type)) reloadCreditsSoon()
   chatLog.value = applyChat(chatLog.value, msg)
-  if (changesRecords(msg)) void loadRecent()
+  if (changesRecords(msg)) {
+    void loadRecent()
+    void loadUnfulfilled()
+  }
   if (changesCheckins(msg)) void loadCheckinToday()
 })
 watch(

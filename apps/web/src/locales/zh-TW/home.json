@@ -107,8 +107,11 @@
       "checklist": "開播前檢查",
       "stats": "本場直播",
       "summary": "本場摘要",
+      "fulfill": "還沒處理的兌換",
       "queue": "呈現佇列"
     },
+    "unfulfilledCount": "{n} 筆未完成",
+    "noUnfulfilled": "沒有未完成的兌換",
     "sceneCount": "{n} 個場景",
     "units": {
       "checkin": "人今天打卡",

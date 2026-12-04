@@ -1,6 +1,16 @@
 <template>
   <p v-if="!records.length">{{ empty }}</p>
   <!-- Viewer and Twitch text only ever goes in as text ({{ }}), never as markup. -->
+  <!-- One line each with its buttons (home's 還沒處理的兌換). -->
+  <ul v-else-if="layout === 'rows'" class="rows">
+    <li v-for="r in records" :key="r.id" class="row">
+      <span class="row-text">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
+      <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
+      <p v-if="r.settle_error" class="settle-error">
+        <i class="pi pi-exclamation-triangle" aria-hidden="true" />{{ t('redemption.settleFailed', { reason: errorMessage(r.settle_error) }) }}
+      </p>
+    </li>
+  </ul>
   <ul v-else class="records">
     <li v-for="r in records" :key="r.id" class="record">
       <div class="head">
@@ -21,29 +31,12 @@
       </p>
       <div class="foot">
         <time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time>
-        <!-- Waiting redemptions of the toolkit's own rewards can be handled here; Twitch allows no others. -->
-        <span v-if="r.status === 'unfulfilled' && own" class="actions">
-          <template v-if="own.has(r.reward_id)">
-            <template v-if="canManage">
-              <Button :label="t('redemption.fulfil')" size="small" outlined :disabled="busy === r.twitch_id" @click="set(r, 'fulfilled')" />
-              <Button :label="t('redemption.refund')" size="small" text :disabled="busy === r.twitch_id" @click="askRefund(r)" />
-            </template>
-            <Button v-else :label="t('redemption.grant')" icon="pi pi-lock" size="small" text @click="grant" />
-          </template>
-          <i
-            v-else
-            class="pi pi-info-circle not-ours"
-            tabindex="0"
-            role="img"
-            :title="t('redemption.notOurs')"
-            :aria-label="t('redemption.notOurs')"
-          />
-        </span>
+        <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       </div>
     </li>
   </ul>
-  <AppDialog v-if="records.length" ref="refundDialog" class="sheet" aria-labelledby="refund-title" @close="onRefundClose">
-    <h2 id="refund-title">{{ t('redemption.refundTitle', { name: refunding?.user_name, reward: refunding?.reward_title }) }}</h2>
+  <AppDialog v-if="records.length" ref="refundDialog" class="sheet" :aria-labelledby="refundTitle" @close="onRefundClose">
+    <h2 :id="refundTitle">{{ t('redemption.refundTitle', { name: refunding?.user_name, reward: refunding?.reward_title }) }}</h2>
     <p>{{ t('redemption.refundText', { n: refunding?.reward_cost }) }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('redemption.refund')" severity="danger" @click="refundDialog?.close('ok')" />
@@ -55,7 +48,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -65,10 +58,11 @@ import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import type { RedemptionRecord, RedemptionStatus } from './redemptions'
 import { requestScopes } from './scopes'
+import RedemptionActions from './RedemptionActions.vue'
 
 const SCOPE = 'channel:manage:redemptions'
 
-const props = defineProps<{ records: RedemptionRecord[]; empty: string }>()
+const props = defineProps<{ records: RedemptionRecord[]; empty: string; layout?: 'rows' }>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const router = useRouter()
@@ -116,6 +110,8 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
 }
 
 // Refunding gives the viewer the points back, so it is confirmed first.
+// Home and the drawer can each mount a list at once.
+const refundTitle = useId()
 const refundDialog = ref<InstanceType<typeof AppDialog>>()
 const refunding = ref<RedemptionRecord>()
 function askRefund(r: RedemptionRecord) {
@@ -210,14 +206,32 @@ time {
   gap: 0.375rem 0.75rem;
 }
 
-.actions {
-  display: inline-flex;
-  gap: 0.25rem;
-  margin-inline-start: auto;
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.not-ours {
-  color: var(--p-text-muted-color);
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.375rem 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.row-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row .settle-error {
+  flex-basis: 100%;
 }
 
 .played {
