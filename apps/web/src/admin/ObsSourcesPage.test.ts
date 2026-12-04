@@ -57,6 +57,7 @@ describe('OBS 來源', () => {
     await flushPromises()
     const chat = () => w.findAll('tbody tr').find((r) => r.text().includes(t('obsSources.names.chat')))!
     expect(w.text()).toContain(t('obsSources.switchHint'))
+    expect(w.get('#obs-scene').text()).toBe(`Game${t('obsSources.live')}`)
 
     await chat().findAll('.others button').find((b) => b.text() === 'Chatting')!.trigger('click')
     await flushPromises()

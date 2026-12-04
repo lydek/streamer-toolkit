@@ -7,7 +7,7 @@
     <div class="bar">
       <div v-if="data?.connected && data.scenes.length" class="field">
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
-        <Select v-model="scene" input-id="obs-scene" :options="data.scenes" />
+        <Select v-model="scene" input-id="obs-scene" :options="sceneOptions" option-label="label" option-value="value" />
       </div>
       <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
       <span
@@ -110,6 +110,10 @@ const data = shallowRef<Schemas['ObsSources']>()
 const failed = ref('')
 // The scene the table looks at: the one on air until another is picked.
 const scene = ref<string | null>(null)
+
+const sceneOptions = computed(() =>
+  (data.value?.scenes ?? []).map((value) => ({ value, label: value === data.value?.live_scene ? `${value}${t('obsSources.live')}` : value })),
+)
 
 async function load() {
   try {
