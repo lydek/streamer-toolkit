@@ -14,7 +14,13 @@
         :aria-label="t('dock.send')"
         @keydown.enter.prevent="send"
       />
-      <Button icon="pi pi-send" :disabled="!signedIn || busy || !text.trim()" :aria-label="t('dock.send')" @click="send" />
+      <Button
+        :label="label"
+        :icon="label ? undefined : 'pi pi-send'"
+        :disabled="!signedIn || busy || !text.trim()"
+        :aria-label="label ?? t('dock.send')"
+        @click="send"
+      />
     </template>
   </div>
 </template>
@@ -35,6 +41,9 @@ import { requestScopes } from './scopes'
 // Twitch's limit for one chat message, checked again by the Host.
 const MAX = 500
 const SCOPE = 'user:write:chat'
+
+// The send button's text; without it the button shows only the send icon.
+defineProps<{ label?: string }>()
 
 const { t } = useI18n()
 const toast = useToast()

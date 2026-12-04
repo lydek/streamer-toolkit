@@ -69,7 +69,7 @@
           </template>
         </li>
       </ol>
-      <ChatComposer class="composer" />
+      <ChatComposer class="composer" :label="t('chatLog.send')" />
     </section>
   </FullPage>
 </template>
@@ -126,7 +126,7 @@ watch(query, (q) => {
   searchTimer = setTimeout(() => (search.value = q), 250)
 })
 onScopeDispose(() => clearTimeout(searchTimer))
-const hideBots = ref(false)
+const hideBots = ref(true)
 // The Host's chat bot list, shared with the leaderboard.
 const bots = shallowRef<ReadonlySet<string>>(new Set())
 const failed = ref('')

@@ -4,7 +4,7 @@ import type { Schemas } from './api'
 import { applyChat, EMPTY_LOG, fromStored, type ChatUpdate, type LoggedChat } from './chatLog'
 
 /** What the chat log page filters by; message filters show messages only, event filters events only. */
-export const LOG_FILTERS = ['all', 'mentions', 'commands', 'first', 'mods', 'subscribers', 'highlights', 'redemptions', 'alerts'] as const
+export const LOG_FILTERS = ['all', 'mentions', 'commands', 'mods', 'subscribers', 'first', 'highlights', 'redemptions', 'alerts'] as const
 export type LogFilter = (typeof LOG_FILTERS)[number]
 
 /** The chat panel's filters, in the prototype's order: 事件 lists events, the rest are the chat log page's message

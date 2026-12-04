@@ -74,3 +74,12 @@ it('sends on Enter and clears the box, and says why Twitch did not send it', asy
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.chat.send_dropped') }))
   expect((w.get('input').element as HTMLInputElement).value).toBe('again')
 })
+
+it('shows the send button as text when a page names it', async () => {
+  setTwitchOverview(overview('signed_in', ['user:write:chat']) as never)
+  const { w } = await open()
+  expect(w.get('button').find('.pi-send').exists()).toBe(true)
+  await w.setProps({ label: t('chatLog.send') })
+  expect(w.get('button').text()).toBe(t('chatLog.send'))
+  expect(w.get('button').find('.pi-send').exists()).toBe(false)
+})
