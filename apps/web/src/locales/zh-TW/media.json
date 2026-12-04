@@ -93,6 +93,7 @@
   },
   "music": {
     "addToScene": "加進場景",
+    "currentScene": "目前場景：{scene}",
     "library": "音樂庫",
     "librarySummary": "{n} 首 · mp3、wav、ogg",
     "file": "匯入音樂",

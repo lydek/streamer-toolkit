@@ -1,6 +1,10 @@
 <template>
   <!-- The background music pages, one part each: 播放 (player and scene rules), 音樂歌單, 音樂庫. -->
   <FullPage tile="bgm" overlay="bgm" :status="live.bgm ? playerLine(live.bgm.payload) : undefined">
+    <!-- The scene on air, which the scene rules follow; OBS names are text only. -->
+    <template v-if="live.obsState?.scene" #actions>
+      <span class="scene-pill"><span class="dot" aria-hidden="true"></span><span class="scene-name">{{ t('music.currentScene', { scene: live.obsState.scene }) }}</span></span>
+    </template>
     <p v-if="part === 'player' && notInScene" role="alert" class="banner warn page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('obsSources.problems.bgmNotInScene', { scene: obsSources?.live_scene }) }}</span>
@@ -307,13 +311,38 @@ void refresh()
   margin-left: auto;
 }
 
+.scene-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 20rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--p-surface-900);
+  font-size: 0.875rem;
+}
+
+.scene-pill .dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--p-green-400);
+}
+
+.scene-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One card around all the songs; the rows draw their own separators (MusicRow). */
 .sound-list {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
 }
 
 .playlists-wrap {

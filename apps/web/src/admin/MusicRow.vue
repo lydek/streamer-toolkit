@@ -131,8 +131,10 @@ async function remove() {
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
-  border-radius: 6px;
-  background: var(--p-surface-900);
+}
+
+.sound-card + .sound-card {
+  border-top: 1px solid var(--p-surface-800);
 }
 
 .sound-row {
