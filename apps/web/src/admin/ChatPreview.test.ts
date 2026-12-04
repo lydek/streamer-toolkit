@@ -62,6 +62,17 @@ describe('ChatPreview', () => {
     wrapper.unmount()
   })
 
+  it('replays one preview by loading it again', async () => {
+    const wrapper = await setup()
+    const [first, second] = frames(wrapper)
+    // The second one, so a click passing through to its card would pick it.
+    await wrapper.findAll(`button[aria-label="${i18n.global.t('preview.replay')}"]`)[1].trigger('click')
+    expect(frames(wrapper)[0]).toBe(first)
+    expect(frames(wrapper)[1]).not.toBe(second)
+    expect(radio(wrapper, 'default').checked).toBe(true)
+    wrapper.unmount()
+  })
+
   it('posts sample messages to a preview while the chat is empty, then live events to all', async () => {
     const wrapper = await setup()
     const [frame, ...others] = frames(wrapper)

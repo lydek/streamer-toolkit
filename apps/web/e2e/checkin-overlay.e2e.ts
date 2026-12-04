@@ -53,6 +53,17 @@ test('a card too big for the 800 × 400 source shrinks until all of it shows', a
   }
 })
 
+test('沒有動畫 leaves a full card, its stamp and its glow still until it fades out', async ({ page }) => {
+  await page.goto('/overlay/checkin/?preview')
+  await page.evaluate(() => {
+    const style = { preset: 'simple', backgroundColor: '#181624', backgroundUrl: null, stampColor: '#d8b7ff', stampUrl: null, perRow: 10, animation: 'none' }
+    const payload = { userName: 'Viewer', avatarUrl: null, stamps: 10, slots: 10, total: 10, full: true, durationMs: 5000, sound: null, style }
+    window.postMessage({ id: 'p', type: 'checkin.stamped', version: 1, seq: 1, payload }, '*')
+  })
+  await expect(page.locator('[data-checkin-card].full')).toBeVisible()
+  expect(await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName.replace(/-[0-9a-f]{8}$/, '')))).toEqual(['leave'])
+})
+
 test('simulated check-ins show one card at a time, in order, with the full-card effect', { tag: '@host' }, async ({ page, request }) => {
   const name = `E2E-${randomUUID().slice(0, 8)}`
   await page.addInitScript(() => {

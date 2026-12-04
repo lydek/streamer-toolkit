@@ -36,7 +36,7 @@ import { type Incoming, stopsStage } from '../chat/chat'
 import { stylesheetsLoaded } from '../chat/template'
 import { playSound, stopSounds } from '../sound'
 import { twitchImage } from './checkin'
-import { type CardPack, fillPack, loadPack, packOf } from './pack'
+import { type CardPack, fillPack, loadPack, packOf, paintCard } from './pack'
 
 type Stamped = components['schemas']['CheckinStampedPayload']
 
@@ -93,7 +93,7 @@ function fit() {
   // A source squeezed to nothing (0 × 0) keeps the card as it is.
   if (zoom > 0 && zoom < 1) el.style.zoom = String(zoom)
 }
-watch(key, fit, { flush: 'post' })
+watch(card, fit, { flush: 'post' })
 let lastSeq = 0
 let hide: ReturnType<typeof setTimeout> | undefined
 const packHost = ref<HTMLElement>()
@@ -101,18 +101,26 @@ const packHost = ref<HTMLElement>()
 let pack: CardPack | undefined
 // Bumped by every card and by a stop, so a pack still loading never shows an old card.
 let generation = 0
+// `?preview`: the message id and pack of the card on screen; the same id again is an edit, shown in place.
+let shownId: string | undefined
+let shownPack: string | undefined
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
 let stopped = false
 
 /** Shows one card for its duration with its sound; the Host paces them, so a new one only replaces a stale one. */
-async function show(p: Stamped) {
+async function show(p: Stamped, messageId?: string) {
   // A preview's card (built-in or pack) never reaches its leave animation, so it stays while the style is edited.
   if (preview) p = { ...p, durationMs: PREVIEW_HOLD_MS }
   clearTimeout(hide)
   const mine = ++generation
-  clearCards()
   const id = packOf(p.style?.preset)
+  if (preview && messageId === shownId && id === shownPack) {
+    // Same elements, so no animation starts over. A card that was cleared or is still loading is shown afresh.
+    if (!id && card.value) return void (card.value = p)
+    if (id && pack?.stage.childElementCount) return paintCard(pack.stage, p)
+  }
+  clearCards()
   const parsed = id ? await loadPack(id) : null
   if (mine !== generation) return
   if (id && parsed && packHost.value) {
@@ -136,6 +144,8 @@ async function show(p: Stamped) {
     card.value = p
     key.value++
   }
+  shownId = messageId
+  shownPack = id
   // A preview keeps its card on screen, silently.
   if (preview) return
   hide = setTimeout(clearCards, p.durationMs)
@@ -166,7 +176,7 @@ function receive(msg: Incoming) {
     stopSounds()
   } else if (msg.type === 'checkin.stamped' && msg.seq > lastSeq) {
     lastSeq = msg.seq
-    void show(msg.payload)
+    void show(msg.payload, msg.id)
   }
 }
 
@@ -324,6 +334,15 @@ body {
 
 .anim-none:not(.full) {
   animation-name: none, leave;
+}
+
+/* 沒有動畫: the stamp and a full card's glow stay still too; only the leave at the end is kept. */
+.anim-none.full {
+  animation-name: none, none, leave;
+}
+
+.anim-none .slots li.latest {
+  animation: none;
 }
 
 @keyframes fade-in {

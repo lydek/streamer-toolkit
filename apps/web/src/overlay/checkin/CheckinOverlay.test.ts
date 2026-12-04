@@ -45,6 +45,26 @@ afterEach(() => {
 })
 
 describe('CheckinOverlay', () => {
+  it('updates a preview’s card in place for the same message id, and plays it anew for a new one', async () => {
+    history.replaceState(null, '', '?preview')
+    const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
+    history.replaceState(null, '', location.pathname)
+    const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }
+    vm.receive(stamped(1, { title: 'Before' }))
+    await nextTick()
+    const first = wrapper.get('[data-checkin-card]').element
+
+    vm.receive({ ...stamped(2, { title: 'After' }), id: 'e1' })
+    await nextTick()
+    expect(wrapper.get('[data-checkin-card]').element).toBe(first)
+    expect(wrapper.get('.name').text()).toBe('After')
+
+    vm.receive(stamped(3, { title: 'After' }))
+    await nextTick()
+    expect(wrapper.get('[data-checkin-card]').element).not.toBe(first)
+    wrapper.unmount()
+  })
+
   it('shows a card as text for its duration, then hides it', async () => {
     const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
     const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
+import SelectButton from 'primevue/selectbutton'
 import { afterEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
@@ -49,4 +50,22 @@ it('sends each sandboxed preview a sample card in the form’s style, again afte
   await wrapper.setProps({ style: { ...style, title: '換了' } })
   await flushPromises()
   expect(posts[1].mock.calls.length).toBe(before)
+
+  // The overlay replays a card only for a new message id: edits keep it; the button, a new entrance animation and
+  // the other preview case change it.
+  const ids = () =>
+    posts[0].mock.calls.flatMap(([m]) => {
+      const msg = m as { type: string; id: string }
+      return msg.type === 'checkin.stamped' ? [msg.id] : []
+    })
+  expect(new Set(ids()).size).toBe(1)
+  const changes = async (act: () => unknown) => {
+    const last = ids().at(-1)
+    await act()
+    await flushPromises()
+    expect(ids().at(-1)).not.toBe(last)
+  }
+  await changes(() => wrapper.get(`button[aria-label="${i18n.global.t('preview.replay')}"]`).trigger('click'))
+  await changes(() => wrapper.setProps({ style: { ...style, title: '換了', animation: 'none' } }))
+  await changes(() => wrapper.findComponent(SelectButton).vm.$emit('update:modelValue', 'repeat'))
 })

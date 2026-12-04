@@ -5,44 +5,52 @@
     <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
     <div class="options" role="radiogroup" aria-labelledby="preview-heading">
       <!-- Picking applies at once; clicks on a preview reach the radio because the iframe ignores the pointer. -->
-      <label v-for="id in ids" :key="id" class="option">
-        <span class="choice">
+      <div v-for="id in ids" :key="id" class="option">
+        <label :id="`${overlay}-name-${id}`" class="choice">
           <input
+            :id="`${overlay}-pick-${id}`"
             type="radio"
             :name="`${overlay}-template`"
             :value="id"
             :checked="selected === id"
+            :aria-labelledby="`${overlay}-name-${id}`"
             @change="choose(id)"
           />
           {{ label(id) }}
           <span v-if="selected === id" class="applied">{{ t('preview.applied') }}</span>
-        </span>
+        </label>
         <!-- Templates never render in the admin window. Each preview is the overlay in a sandbox without
-             allow-same-origin: its origin is `null`, so it gets no IPC and no token, and data arrives by postMessage. -->
-        <span class="frame" :class="overlay">
-          <iframe
-            ref="frames"
-            class="preview"
-            sandbox="allow-scripts"
-            loading="lazy"
-            tabindex="-1"
-            :src="`/overlay/${overlay}/?preview&template=${id}`"
-            :title="label(id)"
-            @load="post(start(), $event.target as HTMLIFrameElement)"
-          ></iframe>
-        </span>
-      </label>
+             allow-same-origin: its origin is `null`, so it gets no IPC and no token, and data arrives by postMessage.
+             A new key reloads the preview, which replays its entrance animation. -->
+        <div class="box">
+          <label class="frame" :class="overlay" :for="`${overlay}-pick-${id}`">
+            <iframe
+              :key="runs[id] ?? 0"
+              ref="frames"
+              class="preview"
+              sandbox="allow-scripts"
+              loading="lazy"
+              tabindex="-1"
+              :src="`/overlay/${overlay}/?preview&template=${id}`"
+              :title="label(id)"
+              @load="post(start(), $event.target as HTMLIFrameElement)"
+            ></iframe>
+          </label>
+          <PreviewReplay @click="runs[id] = (runs[id] ?? 0) + 1" />
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { useToast } from 'primevue/usetoast'
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
+import PreviewReplay from './PreviewReplay.vue'
 import { errorToast } from './toasts'
 import { useLiveEvents } from './liveState'
 
@@ -60,6 +68,8 @@ const props = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 const frames = ref<HTMLIFrameElement[]>([])
+// How often each preview was replayed.
+const runs = reactive<Record<string, number>>({})
 const selected = ref<string>()
 const templateError = ref<string | null>(null)
 const loadFailed = ref(false)
@@ -153,7 +163,6 @@ onMounted(refresh)
   border: 2px solid transparent;
   border-radius: 6px;
   background: var(--p-surface-900);
-  cursor: pointer;
 }
 
 .option:hover {
@@ -174,6 +183,11 @@ onMounted(refresh)
   align-items: center;
   gap: 0.5rem;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.box {
+  position: relative;
 }
 
 .applied {
@@ -199,6 +213,7 @@ onMounted(refresh)
   overflow: hidden;
   border-radius: 4px;
   background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem;
+  cursor: pointer;
   --scale: 0.35;
 }
 
