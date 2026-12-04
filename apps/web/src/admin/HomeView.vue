@@ -9,18 +9,12 @@
         <h1 class="sr-only">{{ t('app.name') }}</h1>
         <div class="stage-switch">
           <h2 id="stage-heading" class="sr-only">{{ t('stage.title') }}</h2>
-          <SelectButton
-            v-model="shownStage"
-            :options="STAGES"
-            :option-label="(s: Stage) => t(`stage.${s}`)"
-            :allow-empty="false"
-            aria-labelledby="stage-heading"
-          >
-            <template #option="{ option }">
-              <i :class="STAGE_ICONS[option as Stage]" aria-hidden="true"></i>
-              <span>{{ t(`stage.${option}`) }}</span>
-            </template>
-          </SelectButton>
+          <div class="tab-row stage-tabs" role="group" aria-labelledby="stage-heading">
+            <button v-for="s in STAGES" :key="s" type="button" :aria-pressed="shownStage === s" @click="pickStage(s)">
+              <i :class="STAGE_ICONS[s]" aria-hidden="true"></i>
+              <span class="tab-label" :data-label="t(`stage.${s}`)">{{ t(`stage.${s}`) }}</span>
+            </button>
+          </div>
           <template v-if="stage.manual.value">
             <span class="manual">{{ t('stage.manual') }}</span>
             <Button :label="t('stage.backToAuto')" size="small" text @click="stage.backToAuto()" />
@@ -374,6 +368,10 @@ const broadcasterId = computed(() =>
 const dock = useDock()
 const stage = useStage({ live: () => live.value, modules: () => modules.value })
 const shownStage = stage.shown
+// Setting the stage picks it by hand, so pressing the shown one again changes nothing.
+const pickStage = (s: Stage) => {
+  if (s !== shownStage.value) shownStage.value = s
+}
 // The docked chat panel already shows the chat.
 const dockedTiles = computed(() => new Set(dock.docked ? ['chat'] : []))
 // 待處理 shows only with items.
@@ -694,8 +692,36 @@ onBeforeUnmount(() => {
   }
 }
 
-.stage-switch :deep(.p-togglebutton-content) {
+.stage-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Narrow: the three stages stay on one row and scroll sideways when they do not fit. */
+.stage-tabs {
+  max-width: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+
+.stage-tabs > button {
+  display: inline-flex;
+  align-items: center;
   gap: 0.375rem;
+}
+
+.stage-tabs > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.stage-tabs > button[aria-pressed='true'] {
+  border-bottom-color: var(--p-primary-color);
+  color: var(--p-primary-color);
+  font-weight: 600;
 }
 
 /* A short window: a slimmer stage row, so the tiles start higher. */
@@ -705,12 +731,13 @@ onBeforeUnmount(() => {
   }
 
   .top :deep(.p-button),
-  .stage-switch :deep(.p-togglebutton) {
+  .stage-switch :deep(.p-togglebutton),
+  .stage-tabs > button {
     padding-block: 0.3125rem;
   }
 }
 
-.stage-switch :deep(.stage-live) {
+.stage-tabs .stage-live {
   color: var(--p-red-400);
   font-size: 0.5rem;
 }
@@ -719,23 +746,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-/* Phones: the three stages stay on one row and scroll sideways when they do not fit. */
-@media (max-width: 599.98px) {
-  .stage-switch {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .stage-switch :deep(.p-selectbutton) {
-    flex-wrap: nowrap;
-  }
-
-  .stage-switch :deep(.p-togglebutton) {
-    white-space: nowrap;
-  }
 }
 
 .plain {
