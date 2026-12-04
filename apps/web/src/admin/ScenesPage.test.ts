@@ -95,6 +95,8 @@ describe('ScenesPage', () => {
     snapshot({ ...connected(), studioMode: true, preview: 'Opening', transitions: ['Cut', 'Fade'], transition: 'Fade' })
     await flushPromises()
     expect(wrapper.text()).toContain(t('scene.studioNote'))
+    expect(wrapper.get('.studio-bar .preview b').text()).toBe('Opening')
+    expect(wrapper.get('.studio-bar .live b').text()).toBe('Game')
     const buttons = wrapper.findAll('ul button')
     expect(buttons.map((b) => b.attributes('aria-pressed'))).toEqual(['true', 'false'])
     await buttons[1].trigger('click')
@@ -199,6 +201,9 @@ describe('ScenesPage', () => {
     snapshot(connected())
     await flushPromises()
     await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
+    expect(wrapper.text()).toContain(t('scene.canvasSize', { width: 1920, height: 1080 }))
+    // No comparison bar outside studio mode.
+    expect(wrapper.find('.studio-bar').exists()).toBe(false)
     const x = wrapper.get(`input[aria-label="${t('scene.x', { item: 'Chat overlay' })}"]`)
     await x.setValue('100')
     await x.trigger('blur')

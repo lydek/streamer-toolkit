@@ -203,6 +203,7 @@
     "relativeSide": "放在哪一側",
     "relativeCross": "另一個方向",
     "canvas": "整個畫面",
+    "canvasSize": "px · 畫布 {width} × {height}",
     "sides": {
       "top": "上",
       "bottom": "下",
