@@ -41,9 +41,10 @@
       <!-- A failed reload keeps what was loaded, so the stop button stays. -->
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="!clips">{{ t('app.loading') }}</p>
-      <template v-if="clips">
-        <section class="tbl-wrap now" aria-labelledby="so-player">
-          <h3 id="so-player" class="tbl-head">{{ t('shoutouts.player') }}</h3>
+      <section v-if="clips" class="tbl-wrap now" aria-labelledby="so-player">
+        <h3 id="so-player" class="sr-only">{{ t('shoutouts.player') }}</h3>
+        <div class="player">
+          <span class="cover tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
           <!-- Clip titles and channel names are Twitch text: text interpolation only. -->
           <div class="playing">
             <b v-if="clips.current">{{ clips.current.title }}</b>
@@ -51,116 +52,120 @@
             <Tag v-if="clips.current?.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" class="hint" />
           </div>
           <div class="controls">
-            <Button :label="t('shoutouts.play')" icon="pi pi-play" text :disabled="!canPlay" @click="command('play')" />
-            <Button :label="t('shoutouts.replay')" icon="pi pi-replay" text :disabled="!clips.sessionId" @click="command('replay')" />
-            <Button :label="t('shoutouts.skip')" icon="pi pi-step-forward" text :disabled="!active || !clips.sessionId" @click="command('skip')" />
-            <Button :label="t('shoutouts.stop')" icon="pi pi-stop" text :disabled="!active" @click="command('stop')" />
+            <Button v-for="c in controls" :key="c.command" :icon="c.icon" text severity="secondary" :aria-label="c.label" :title="c.label" :disabled="c.disabled" @click="command(c.command)" />
           </div>
-        </section>
-
-        <section class="tbl-wrap" aria-labelledby="so-queue">
-          <div class="tbl-top">
-            <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
-            <Button v-if="clips.queue.length" :label="t('shoutouts.clear')" text size="small" @click="clear" />
-          </div>
-          <table v-if="clips.queue.length" class="table">
-            <thead>
-              <tr>
-                <th scope="col">{{ t('shoutouts.clip') }}</th>
-                <th scope="col">{{ t('shoutouts.channel') }}</th>
-                <th scope="col">{{ t('shoutouts.length') }}</th>
-                <th scope="col"><span class="sr-only">{{ t('shoutouts.remove') }}</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="c in clips.queue" :key="c.entry">
-                <td :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
-                <td :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
-                <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
-                <td class="end">
-                  <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p v-else class="empty-cell">{{ t('shoutouts.emptyQueue') }}</p>
-        </section>
-      </template>
-
-      <section class="tbl-wrap" aria-labelledby="so-history">
-        <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
-        <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
-        <table v-if="history.length" class="table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('shoutouts.time') }}</th>
-              <th scope="col">{{ t('shoutouts.channel') }}</th>
-              <th scope="col">{{ t('shoutouts.clip') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('shoutouts.replayClip') }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in history" :key="s.id">
-              <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
-              <td :data-label="t('shoutouts.channel')">
-                {{ s.channelName }}
-                <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
-                <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
-              </td>
-              <td :data-label="t('shoutouts.clip')">{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
-              <td class="end">
-                <Button
-                  v-if="s.clip"
-                  :label="t('shoutouts.replayClip')"
-                  text
-                  size="small"
-                  :aria-label="t('shoutouts.replayOf', { channel: s.channelName })"
-                  @click="replayShoutout(s.id)"
-                />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-else class="empty-cell">{{ t('shoutouts.emptyHistory') }}</p>
+        </div>
       </section>
 
-      <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
-        <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
-          <span class="unit-field">
-            <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
-            <span>{{ t('shoutouts.seconds') }}</span>
-          </span>
-        </FormRow>
-        <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
-          <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
-        </FormRow>
-        <FormRow :label="t('shoutouts.autoOnRaid')" label-id="so-auto-raid" end>
-          <ToggleSwitch v-model="autoOnRaid" aria-labelledby="so-auto-raid" @update:model-value="commitAutoOnRaid" />
-        </FormRow>
-        <FormRow :label="t('shoutouts.maxClipSecs')" input-id="so-max-secs" end>
-          <span class="unit-field">
-            <InputNumber
-              v-model="maxClipSecs"
-              input-id="so-max-secs"
-              :min="5"
-              :max="60"
-              :allow-empty="false"
-              :use-grouping="false"
-              @update:model-value="commitMaxClipSecs"
-            />
-            <span>{{ t('shoutouts.seconds') }}</span>
-          </span>
-        </FormRow>
-        <FormRow :label="t('shoutouts.clipDays')" input-id="so-days" end>
-          <span class="unit-field">
-            <InputNumber v-model="clipDays" input-id="so-days" :min="1" :max="365" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
-            <span>{{ t('shoutouts.days') }}</span>
-          </span>
-        </FormRow>
-      </FormPanel>
-      <p class="muted commands" data-commands>
-        {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>、<code>!stop</code>
-      </p>
+      <div class="split">
+        <div class="column">
+          <section v-if="clips" class="tbl-wrap" aria-labelledby="so-queue">
+            <div class="tbl-top">
+              <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
+              <Button v-if="clips.queue.length" :label="t('shoutouts.clear')" text size="small" @click="clear" />
+            </div>
+            <table v-if="clips.queue.length" class="table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('shoutouts.clip') }}</th>
+                  <th scope="col">{{ t('shoutouts.channel') }}</th>
+                  <th scope="col">{{ t('shoutouts.length') }}</th>
+                  <th scope="col"><span class="sr-only">{{ t('shoutouts.remove') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="c in clips.queue" :key="c.entry">
+                  <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
+                  <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
+                  <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
+                  <td class="end">
+                    <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="empty-cell">{{ t('shoutouts.emptyQueue') }}</p>
+          </section>
+
+          <section class="tbl-wrap" aria-labelledby="so-history">
+            <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
+            <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
+            <table v-if="history.length" class="table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('shoutouts.time') }}</th>
+                  <th scope="col">{{ t('shoutouts.channel') }}</th>
+                  <th scope="col">{{ t('shoutouts.clip') }}</th>
+                  <th scope="col"><span class="sr-only">{{ t('shoutouts.replayClip') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in history" :key="s.id">
+                  <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
+                  <td class="text" :data-label="t('shoutouts.channel')">
+                    {{ s.channelName }}
+                    <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
+                    <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
+                  </td>
+                  <td class="text" :data-label="t('shoutouts.clip')">{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
+                  <td class="end">
+                    <Button
+                      v-if="s.clip"
+                      :label="t('shoutouts.replayClip')"
+                      text
+                      size="small"
+                      :aria-label="t('shoutouts.replayOf', { channel: s.channelName })"
+                      @click="replayShoutout(s.id)"
+                    />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p v-else class="empty-cell">{{ t('shoutouts.emptyHistory') }}</p>
+          </section>
+        </div>
+
+        <div class="column">
+          <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
+            <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
+              <span class="unit-field">
+                <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
+                <span>{{ t('shoutouts.seconds') }}</span>
+              </span>
+            </FormRow>
+            <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
+              <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
+            </FormRow>
+            <FormRow :label="t('shoutouts.autoOnRaid')" label-id="so-auto-raid" end>
+              <ToggleSwitch v-model="autoOnRaid" aria-labelledby="so-auto-raid" @update:model-value="commitAutoOnRaid" />
+            </FormRow>
+            <FormRow :label="t('shoutouts.maxClipSecs')" input-id="so-max-secs" end>
+              <span class="unit-field">
+                <InputNumber
+                  v-model="maxClipSecs"
+                  input-id="so-max-secs"
+                  :min="5"
+                  :max="60"
+                  :allow-empty="false"
+                  :use-grouping="false"
+                  @update:model-value="commitMaxClipSecs"
+                />
+                <span>{{ t('shoutouts.seconds') }}</span>
+              </span>
+            </FormRow>
+            <FormRow :label="t('shoutouts.clipDays')" input-id="so-days" end>
+              <span class="unit-field">
+                <InputNumber v-model="clipDays" input-id="so-days" :min="1" :max="365" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
+                <span>{{ t('shoutouts.days') }}</span>
+              </span>
+            </FormRow>
+          </FormPanel>
+
+          <p class="muted commands" data-commands>
+            {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>、<code>!stop</code>
+          </p>
+        </div>
+      </div>
     </div>
   </FullPage>
 </template>
@@ -210,6 +215,18 @@ const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(secon
 const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
 const canPlay = computed(() => !!clips.value && !active.value && clips.value.queue.length > 0)
+// The player's four icon buttons; the label is their accessible name and tooltip.
+const controls = computed(() => {
+  const session = !!clips.value?.sessionId
+  return (
+    [
+      ['play', 'pi pi-play', !canPlay.value],
+      ['replay', 'pi pi-replay', !session],
+      ['skip', 'pi pi-step-forward', !active.value || !session],
+      ['stop', 'pi pi-stop', !active.value],
+    ] as const
+  ).map(([command, icon, disabled]) => ({ command, icon, disabled, label: t(`shoutouts.${command}`) }))
+})
 const remaining = computed(() => {
   const c = clips.value
   if (!c?.current || c.elapsedMs == null) return null
@@ -407,6 +424,8 @@ void loadHistory()
 
 .add {
   display: flex;
+  /* The app stacks every form; these two are one line. */
+  flex-direction: row;
   gap: 0.5rem;
   max-width: 40rem;
 }
@@ -421,18 +440,80 @@ void loadHistory()
   gap: 0 0.5rem;
 }
 
+.player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 6px;
+  font-size: 1.75rem;
+}
+
 .playing {
   display: grid;
   gap: 0.25rem;
-  padding: 0.75rem;
   overflow-wrap: anywhere;
 }
 
 .controls {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.25rem;
-  padding: 0 0.75rem 0.75rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* Twitch titles and names can be one long word; in half the page it must wrap, or the card clips the row's button. */
+.split .text {
+  overflow-wrap: anywhere;
+}
+
+/* The short cells and the row's button keep their one line; the long ones give way. */
+.split .table :is(th, td:not(.text)),
+.split .table :deep(.p-button-label) {
+  white-space: nowrap;
+}
+
+@container view (max-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone: the controls take their own line under the title. */
+@container view (max-width: 30rem) {
+  .player {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cover {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.25rem;
+  }
+
+  .controls {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
 }
 
 .hint {
