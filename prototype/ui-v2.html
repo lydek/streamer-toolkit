@@ -126,10 +126,10 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .prefix .input { border-radius: 0 var(--radius) var(--radius) 0; }
 label.switch { position: relative; display: inline-block; width: 2.75rem; height: 1.5rem; flex: none; cursor: pointer; border-radius: 999px; }
 label.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-label.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--s600); transition: background .15s; }
+label.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--s600); box-shadow: inset 0 0 0 1px var(--s500); transition: background .15s; }
 label.switch span::after { content: ''; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.125rem; height: 1.125rem;
   border-radius: 50%; background: var(--s0); transition: transform .15s; }
-label.switch input:checked + span { background: var(--primary); }
+label.switch input:checked + span { background: var(--primary); box-shadow: none; }
 label.switch input:checked + span::after { transform: translateX(1.25rem); background: var(--on-primary); }
 label.switch:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 
@@ -146,7 +146,7 @@ label.switch:has(input:focus-visible) { outline: 2px solid var(--primary); outli
 .toc-sub[hidden] { display: none; }
 .toc .toc-sub button { padding: 0.375rem 0.625rem; font-size: 0.875rem; }
 .toc .toc-sub button[aria-current="true"] { color: var(--primary); background: none; }
-.toc .toc-sub .fg-n { margin-left: auto; color: var(--s500); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.toc .toc-sub .fg-n { margin-left: auto; color: var(--s400); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .feat-group { scroll-margin-top: calc(var(--appbar-h, 0px) + var(--pin-h, 0px) + 1rem); }
 /* One section at a time; cards stack inside it. */
 .panel > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
@@ -377,7 +377,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .dock .pinned span { min-width: 0; overflow-wrap: anywhere; }
 .dock .pinned .btn { flex: none; }
 .cm b { margin-right: 0.375rem; }
-.cm time { color: var(--s500); font-size: 0.75rem; visibility: hidden; padding-top: 0.125rem; }
+.cm time { color: var(--s400); font-size: 0.75rem; visibility: hidden; padding-top: 0.125rem; }
 .cm:hover time { visibility: visible; }
 .cm .badge { display: inline-grid; place-items: center; width: 1rem; height: 1rem; margin-right: 0.25rem; border-radius: 3px; font-size: 0.625rem;
   vertical-align: -0.125rem; color: #0b0c14; font-weight: 700; }
@@ -406,7 +406,7 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 .seg label { position: relative; }
 .seg input { position: absolute; opacity: 0; }
 .seg span { display: flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.75rem; border-radius: 4px; cursor: pointer; color: var(--s300); }
-.seg small { font-size: 0.6875rem; color: var(--s500); }
+.seg small { font-size: 0.6875rem; color: var(--s400); }
 .seg input:checked + span { background: var(--s800); color: var(--s0); }
 .seg input:disabled + span { cursor: not-allowed; color: var(--s500); }
 .seg input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
@@ -559,7 +559,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .bt.missing { background: var(--s800); color: var(--s300); cursor: pointer; }
 .bt.missing:hover { background: var(--s700); }
 .bt.failed { background: var(--t-red); color: var(--red); }
-.bt.off { background: transparent; color: var(--s500); }
+.bt.off { background: transparent; color: var(--s400); }
 .pend-list { list-style: none; margin: 0; padding: 0; }
 .pend { display: grid; gap: 0.625rem; padding: 1rem 1.25rem; border-top: 1px solid var(--s800); }
 .pend:first-child { border-top: 0; }
@@ -615,7 +615,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .clog { flex: 1 0 14rem; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0.5rem 0; }
 .clog li { display: flex; align-items: baseline; gap: 0.375rem; padding: 0.3125rem 1rem; line-height: 1.5; }
 .clog li:hover { background: var(--s800); }
-.clog time { flex: none; width: 2.75rem; color: var(--s500); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.clog time { flex: none; width: 2.75rem; color: var(--s400); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .clog b { margin-right: 0.25rem; }
 .clog .bc { flex: none; padding: 0 0.375rem; border-radius: 3px; background: var(--primary); color: var(--on-primary); font-size: 0.6875rem; font-weight: 700; }
 .clog .badge { flex: none; display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 3px; font-size: 0.625rem; color: #0b0c14; font-weight: 700; }
@@ -642,7 +642,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .tp .dots { display: flex; gap: 0.25rem; margin-top: 0.25rem; }
 .tp em { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
 .tn { display: flex; align-items: baseline; gap: 0.375rem; font-size: 0.875rem; white-space: nowrap; }
-.tn small { color: var(--s500); font-size: 0.6875rem; }
+.tn small { color: var(--s400); font-size: 0.6875rem; }
 #view-checkin .tbl td.num:last-child { white-space: nowrap; }
 #view-checkin .tbl td.num:last-child > .icon-btn { display: inline-grid; vertical-align: middle; margin-right: 0.25rem; }
 #view-checkin .tbl td.num:last-child > .btn { vertical-align: middle; white-space: nowrap; }
@@ -698,7 +698,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .studio-bar .preview { grid-area: prev; border-color: var(--green); } .studio-bar .preview small { color: var(--green); }
 .studio-bar .live { grid-area: live; border-color: var(--red); } .studio-bar .live small { color: var(--red); }
 .sc-tbl .geo { font-size: 0.8125rem; }
-.sc-tbl .geo span { margin-left: 0.5rem; color: var(--s500); }
+.sc-tbl .geo span { margin-left: 0.5rem; color: var(--s400); }
 .ed-locked { display: flex; align-items: center; gap: 0.5rem; color: var(--yellow); font-size: 0.875rem; }
 .ed-locked .btn { padding: 0.125rem 0.5rem; }
 .ed-align { display: contents; }
@@ -726,7 +726,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .sc-tbl .grp-fold[aria-expanded="false"] .pi { transform: rotate(-90deg); }
 .sc-tbl tr.grp > td { background: color-mix(in srgb, var(--s800) 45%, transparent); }
 .sc-tbl tr.child .name-cell { margin-left: 1.75rem; padding-left: 0.5rem; border-left: 2px solid var(--s700); }
-.sc-tbl tr.child .idx { color: var(--s500); font-size: 0.8125rem; }
+.sc-tbl tr.child .idx { color: var(--s400); font-size: 0.8125rem; }
 .sc-tbl tr.under-hidden .name-cell, .sc-tbl tr.under-hidden .geo { opacity: 0.5; }
 .ed-grp { grid-column: auto; margin-top: 0; }
 .ed-tabs { margin: -0.25rem 0 0.75rem; }
@@ -748,7 +748,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .ed-line .select.wide { width: 11rem; }
 .ed-line small { color: var(--s400); font-size: 0.8125rem; }
 .ed-line .seg span { padding: 0.25rem 0.625rem; font-size: 0.875rem; }
-.ed-hint { color: var(--s500); font-size: 0.8125rem; grid-column: 2; margin-top: -0.375rem; }
+.ed-hint { color: var(--s400); font-size: 0.8125rem; grid-column: 2; margin-top: -0.375rem; }
 .pop-menu { position: fixed; z-index: 30; display: grid; min-width: 12rem; padding: 0.25rem; border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5); }
 .pop-menu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .sc-items .sec-head .add-scene { align-self: center; }
@@ -823,7 +823,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .scene-page { --sc-bottom: calc(var
 .cp-list .cp-name { margin-right: auto; display: flex; align-items: baseline; gap: 0.375rem; min-width: 0; }
 .cp-list .cp-name small { color: var(--s400); font-variant-numeric: tabular-nums; }
 .cp-list .btn { padding: 0.125rem 0.5rem; font-size: 0.8125rem; white-space: nowrap; }
-.cp-note { margin: 0; color: var(--s500); font-size: 0.75rem; }
+.cp-note { margin: 0; color: var(--s400); font-size: 0.75rem; }
 /* channel point rewards */
 .tbl.rw td { white-space: nowrap; }
 .rw-name { display: flex; align-items: center; gap: 0.75rem; }
@@ -1020,7 +1020,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .src-line { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
 .rw-settle { display: inline-flex; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
 .scene-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-.chip.scene { background: var(--s800); color: var(--s200); }
+.chip.scene { background: var(--s800); color: var(--s300); }
 .chip.scene.live::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--green); }
 .add-scene { position: relative; display: inline-block; }
 .add-scene > summary { list-style: none; cursor: pointer; }
@@ -1096,7 +1096,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 body.l-side .sidenav { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 0; height: 100vh; width: 14rem; flex: none; overflow-y: auto;
   padding: 1rem 0.75rem; background: var(--s900); border-right: 1px solid var(--s800); }
 .sn-group { display: grid; gap: 0.125rem; }
-.sn-group p { margin: 0 0 0.25rem; padding: 0 0.625rem; font-size: 0.75rem; font-weight: 600; color: var(--s500); }
+.sn-group p { margin: 0 0 0.25rem; padding: 0 0.625rem; font-size: 0.75rem; font-weight: 600; color: var(--s400); }
 .sn-group button, .tabbar > button { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; border: 0; border-radius: var(--radius);
   background: none; color: var(--s300); cursor: pointer; text-align: start; font-size: 0.9375rem; }
 .sn-group button:hover, .tabbar > button:hover { background: var(--s800); color: var(--s0); }
@@ -1405,7 +1405,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 @media (max-width: 1300px) { .sr-add > span[style] { display: none; } }
 @media (min-width: 601px) { .tabbar > button { flex: none; white-space: nowrap; } .tb-menu .overflow-copy:not([hidden]) { display: flex !important; } }
 /* song page, own layout: stage + one queue (reviews inline) + add panel */
-.song-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--s500); }
+.song-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 0.8125rem; color: var(--s400); }
 .song-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); gap: 1.25rem; align-items: start; }
 .sb-main { display: grid; gap: 1.25rem; min-width: 0; }
 .sb-side { display: grid; gap: 1rem; position: sticky; top: 1rem; }
@@ -1512,9 +1512,9 @@ body.cs-comfy .cm .cav { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
 :root[data-theme="ocean"] { color-scheme: dark; --s0: #e6f4f8; --s300: #b9d4dd; --s400: #8fb0bc; --s500: #5f8592; --s600: #3f6270; --s700: #2a4a57; --s800: #173441; --s900: #0e2532; --s950: #071720; --primary: #5eead4; --primary-600: #2dd4bf; --on-primary: #042f2e; --green: #4ade80; --yellow: #fcd34d; --red: #fb7185; --blue: #7dd3fc; --t-primary: #12393d; --t-green: #123a2e; --t-yellow: #3a3520; --t-red: #3a2230; --t-blue: #133548; }
 :root[data-theme="forest"] { color-scheme: dark; --s0: #eef5ea; --s300: #c5d6bd; --s400: #9db394; --s500: #6f8766; --s600: #4c6345; --s700: #354a30; --s800: #22331f; --s900: #172515; --s950: #0d170c; --primary: #a3e635; --primary-600: #84cc16; --on-primary: #1a2e05; --green: #86efac; --yellow: #fde047; --red: #fca5a5; --blue: #93c5fd; --t-primary: #2a3a14; --t-green: #1c3a22; --t-yellow: #3a3518; --t-red: #3a2220; --t-blue: #1c2e3a; }
 :root[data-theme="neon"] { color-scheme: dark; --s0: #f2eaff; --s300: #cbbbe8; --s400: #a690cf; --s500: #7a62a8; --s600: #55407e; --s700: #3a2a5c; --s800: #241840; --s900: #160e2b; --s950: #0b0618; --primary: #ff3df2; --primary-600: #d926cc; --on-primary: #1a0019; --green: #39ff14; --yellow: #ffe600; --red: #ff3860; --blue: #00e5ff; --t-primary: #3a1240; --t-green: #12331a; --t-yellow: #33300f; --t-red: #3a1222; --t-blue: #0f2f3a; }
-:root[data-theme="daylight"] { color-scheme: light; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #8a8fa3; --s600: #b6bacb; --s700: #d5d8e6; --s800: #e9ebf4; --s900: #ffffff; --s950: #f4f5fa; --primary: #7e5db1; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #15803d; --yellow: #a16207; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #efe8fb; --t-green: #e3f4e9; --t-yellow: #fbf1dc; --t-red: #fbe5e5; --t-blue: #e3ebfb; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="milktea"] { color-scheme: light; --s0: #3b2a1a; --s300: #5a4532; --s400: #7a6450; --s500: #a08b76; --s600: #c7b6a3; --s700: #e0d3c3; --s800: #efe6da; --s900: #fffaf3; --s950: #f6efe4; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #9a6a00; --red: #b4412f; --blue: #2b6aa8; --t-primary: #f1e4d3; --t-green: #e5f0df; --t-yellow: #f6ead0; --t-red: #f6e0da; --t-blue: #e0eaf3; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #7e5a6a; --s500: #a88595; --s600: #d2b6c2; --s700: #ead5de; --s800: #f6e8ee; --s900: #fffafc; --s950: #fbf0f4; --primary: #d6457f; --primary-600: #b8336a; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #9a6a00; --red: #c0392b; --blue: #3b6fd4; --t-primary: #fbe1ec; --t-green: #e3f2e8; --t-yellow: #f8eccf; --t-red: #f9e0dc; --t-blue: #e2eafa; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="daylight"] { color-scheme: light; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #878ca0; --s600: #b6bacb; --s700: #d5d8e6; --s800: #e9ebf4; --s900: #ffffff; --s950: #f4f5fa; --primary: #7a59ad; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #0f7d3a; --yellow: #9e5f00; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #efe8fb; --t-green: #e3f4e9; --t-yellow: #fbf1dc; --t-red: #fbe5e5; --t-blue: #e3ebfb; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="milktea"] { color-scheme: light; --s0: #3b2a1a; --s300: #5a4532; --s400: #7a6450; --s500: #9a8570; --s600: #c7b6a3; --s700: #e0d3c3; --s800: #efe6da; --s900: #fffaf3; --s950: #f6efe4; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #906000; --red: #b23f2e; --blue: #2b6aa8; --t-primary: #f1e4d3; --t-green: #e5f0df; --t-yellow: #f6ead0; --t-red: #f6e0da; --t-blue: #e0eaf3; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #7e5a6a; --s500: #a48191; --s600: #d2b6c2; --s700: #ead5de; --s800: #f6e8ee; --s900: #fffafc; --s950: #fbf0f4; --primary: #bd2c6b; --primary-600: #b01c60; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #916100; --red: #bb3426; --blue: #3164c8; --t-primary: #fbe1ec; --t-green: #e3f2e8; --t-yellow: #f8eccf; --t-red: #f9e0dc; --t-blue: #e2eafa; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
 :root[data-theme] .tile:hover, :root[data-theme] .tbl tbody tr:hover, :root[data-theme] .queue li:hover { background: var(--s800); }
 :root[data-theme] .clog li.mention, :root[data-theme] .cm.mention { background: var(--t-primary); }
 .themes.big { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); }
@@ -2296,7 +2296,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
           <div class="card-head"><h2 id="h-look">外觀</h2></div>
           <div class="rows">
             <div class="row" style="align-items:start"><span id="lbl-theme" style="padding-top:.5rem">主題</span>
-              <div class="themes big" role="radiogroup" aria-labelledby="lbl-theme"><label class="theme"><input type="radio" name="theme" value="lavender"><span class="tp" style="--bg:#070815;--tx:#ffffff;--ac:#d8b7ff"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#4ade80"></em><em style="background:#facc15"></em><em style="background:#60a5fa"></em><em style="background:#f87171"></em></span></span><span class="tn">薰衣草<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="contrast"><span class="tp" style="--bg:#000000;--tx:#ffffff;--ac:#ffd400"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#00ff88"></em><em style="background:#ffd400"></em><em style="background:#00e5ff"></em><em style="background:#ff6b6b"></em></span></span><span class="tn">高對比<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="ocean"><span class="tp" style="--bg:#071720;--tx:#e6f4f8;--ac:#5eead4"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#4ade80"></em><em style="background:#fcd34d"></em><em style="background:#7dd3fc"></em><em style="background:#fb7185"></em></span></span><span class="tn">海洋<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="forest"><span class="tp" style="--bg:#0d170c;--tx:#eef5ea;--ac:#a3e635"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#86efac"></em><em style="background:#fde047"></em><em style="background:#93c5fd"></em><em style="background:#fca5a5"></em></span></span><span class="tn">森林<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="neon"><span class="tp" style="--bg:#0b0618;--tx:#f2eaff;--ac:#ff3df2"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#39ff14"></em><em style="background:#ffe600"></em><em style="background:#00e5ff"></em><em style="background:#ff3860"></em></span></span><span class="tn">霓虹<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="daylight"><span class="tp" style="--bg:#f4f5fa;--tx:#1a1c2b;--ac:#7e5db1"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#15803d"></em><em style="background:#a16207"></em><em style="background:#1d4ed8"></em><em style="background:#b91c1c"></em></span></span><span class="tn">日光<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="milktea"><span class="tp" style="--bg:#f6efe4;--tx:#3b2a1a;--ac:#8a5a2b"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#2f7a3a"></em><em style="background:#9a6a00"></em><em style="background:#2b6aa8"></em><em style="background:#b4412f"></em></span></span><span class="tn">奶茶<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="sakura"><span class="tp" style="--bg:#fbf0f4;--tx:#3a1f2b;--ac:#d6457f"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#2f7a4a"></em><em style="background:#9a6a00"></em><em style="background:#3b6fd4"></em><em style="background:#c0392b"></em></span></span><span class="tn">櫻花<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="system"><span class="tp tp-split"><span style="background:#070815"></span><span style="background:#f4f5fa"></span></span><span class="tn">跟隨系統<small>薰衣草／日光</small></span></label></div></div>
+              <div class="themes big" role="radiogroup" aria-labelledby="lbl-theme"><label class="theme"><input type="radio" name="theme" value="lavender"><span class="tp" style="--bg:#070815;--tx:#ffffff;--ac:#d8b7ff"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#4ade80"></em><em style="background:#facc15"></em><em style="background:#60a5fa"></em><em style="background:#f87171"></em></span></span><span class="tn">薰衣草<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="contrast"><span class="tp" style="--bg:#000000;--tx:#ffffff;--ac:#ffd400"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#00ff88"></em><em style="background:#ffd400"></em><em style="background:#00e5ff"></em><em style="background:#ff6b6b"></em></span></span><span class="tn">高對比<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="ocean"><span class="tp" style="--bg:#071720;--tx:#e6f4f8;--ac:#5eead4"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#4ade80"></em><em style="background:#fcd34d"></em><em style="background:#7dd3fc"></em><em style="background:#fb7185"></em></span></span><span class="tn">海洋<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="forest"><span class="tp" style="--bg:#0d170c;--tx:#eef5ea;--ac:#a3e635"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#86efac"></em><em style="background:#fde047"></em><em style="background:#93c5fd"></em><em style="background:#fca5a5"></em></span></span><span class="tn">森林<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="neon"><span class="tp" style="--bg:#0b0618;--tx:#f2eaff;--ac:#ff3df2"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#39ff14"></em><em style="background:#ffe600"></em><em style="background:#00e5ff"></em><em style="background:#ff3860"></em></span></span><span class="tn">霓虹<small>深色</small></span></label><label class="theme"><input type="radio" name="theme" value="daylight"><span class="tp" style="--bg:#f4f5fa;--tx:#1a1c2b;--ac:#7a59ad"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#0f7d3a"></em><em style="background:#9e5f00"></em><em style="background:#1d4ed8"></em><em style="background:#b91c1c"></em></span></span><span class="tn">日光<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="milktea"><span class="tp" style="--bg:#f6efe4;--tx:#3b2a1a;--ac:#8a5a2b"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#2f7a3a"></em><em style="background:#906000"></em><em style="background:#2b6aa8"></em><em style="background:#b23f2e"></em></span></span><span class="tn">奶茶<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="sakura"><span class="tp" style="--bg:#fbf0f4;--tx:#3a1f2b;--ac:#bd2c6b"><i>正在演唱</i><b>歌曲名稱</b><span class="dots"><em style="background:#2f7a4a"></em><em style="background:#916100"></em><em style="background:#3164c8"></em><em style="background:#bb3426"></em></span></span><span class="tn">櫻花<small>淺色</small></span></label><label class="theme"><input type="radio" name="theme" value="system"><span class="tp tp-split"><span style="background:#070815"></span><span style="background:#f4f5fa"></span></span><span class="tn">跟隨系統<small>薰衣草／日光</small></span></label></div></div>
             <div class="row"><label for="fs">文字大小</label>
               <div class="stack-sm"><div class="vol" style="max-width:20rem"><input id="fs" type="range" min="90" max="150" step="10" value="100" aria-describedby="fs-prev"><output id="fs-out">100%</output></div><span class="fs-prev" id="fs-prev">預覽：今天唱什麼？ 放開後套用到整個介面</span></div></div>
             <div class="row"><label for="lang">語言</label>
