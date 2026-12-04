@@ -6,6 +6,9 @@
     </template>
     <div class="split">
       <FormPanel>
+        <FormRow :label="t('chatWindow.style')" input-id="cw-style">
+          <Select v-model="look.style" input-id="cw-style" :options="styles" option-label="label" option-value="value" :disabled="!loaded" append-to="self" @update:model-value="save" />
+        </FormRow>
         <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
           <span class="range">
             <input id="cw-opacity" v-model.number="look.opacity" type="range" min="0" max="100" :disabled="!loaded" @change="save" />
@@ -48,8 +51,8 @@
       <section class="preview" aria-labelledby="cw-preview">
         <h2 id="cw-preview">{{ t('chatWindow.preview') }}</h2>
         <div class="desk">
-          <ol class="win" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
-            <li v-for="line in sample" :key="line.id" :class="{ item: line.item }">
+          <ol :class="['win', `style-${drawn}`]" :style="{ background: `rgb(0 0 0 / ${look.opacity / 100})`, zoom: look.zoom / 100 }">
+            <li v-for="line in sample" :key="line.id" :class="line.item ? 'item' : 'chat'" :style="line.color ? { '--user-color': line.color } : undefined">
               <time v-if="look.show.time">{{ line.time }}</time>
               <template v-if="line.item">{{ line.text }}</template>
               <template v-else>
@@ -58,7 +61,7 @@
                 </span>
                 <b :style="{ color: line.color }">{{ line.name }}</b>
                 <span v-if="line.first && look.show.firstChat" class="tag">{{ t('chatWindow.items.firstChat') }}</span>
-                {{ line.text }}
+                <span class="text">{{ line.text }}</span>
               </template>
             </li>
           </ol>
@@ -72,6 +75,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
+import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, ref } from 'vue'
@@ -92,6 +96,7 @@ const toast = useToast()
 const look = ref<Schemas['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
+  style: 'obs',
   show: { time: true, badges: true, firstChat: true, redemptions: true, support: false },
   clickThrough: false,
 })
@@ -104,6 +109,22 @@ let saved = copy(look.value)
 /** Saves go one after another, so the last change is the one kept. */
 let write: Promise<void> = Promise.resolve()
 let revision = 0
+
+const styles = computed(() => [
+  { value: 'obs', label: t('chatWindow.styles.obs') },
+  ...(['default', 'compact', 'bubble'] as const).map((value) => ({ value, label: t(`preview.templates.${value}`) })),
+])
+/** The chat overlay's template, which the `obs` style follows. */
+const obsTemplate = ref<Schemas['ChatTemplate']>('default')
+api(client.GET('/api/admin/templates/chat'))
+  .then((status) => (obsTemplate.value = status.selected))
+  // The preview just keeps the default look.
+  .catch(() => {})
+/** As the Host draws it: the user's own template is never run in the window. */
+const drawn = computed(() => {
+  const style = look.value.style === 'obs' ? obsTemplate.value : look.value.style
+  return style === 'compact' || style === 'bubble' ? style : 'default'
+})
 
 const sample = computed(() => {
   const { redemptions, support } = look.value.show
@@ -220,6 +241,7 @@ kbd {
 
 .win {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
   max-width: 22rem;
   margin: 0;
@@ -263,6 +285,39 @@ kbd {
 
 .item {
   color: #fca5a5;
+}
+
+/* As ChatWindow.vue draws each style. */
+.style-compact {
+  gap: 0;
+}
+
+.style-compact li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.style-compact .chat b::after {
+  content: ':';
+  color: #fff;
+}
+
+.style-bubble {
+  justify-items: start;
+  gap: 0.5em;
+}
+
+.style-bubble li {
+  max-width: 90%;
+  padding: 0.4em 0.8em;
+  border-left: 4px solid var(--user-color, #fff);
+  border-radius: 1em;
+  background: rgb(0 0 0 / 0.7);
+}
+
+.style-bubble .chat .text {
+  display: block;
 }
 
 .taken {

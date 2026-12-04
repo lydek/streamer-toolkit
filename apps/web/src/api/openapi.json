@@ -13610,6 +13610,7 @@
         "required": [
           "opacity",
           "zoom",
+          "style",
           "show",
           "clickThrough"
         ],
@@ -13626,6 +13627,10 @@
           },
           "show": {
             "$ref": "#/components/schemas/ChatWindowShow"
+          },
+          "style": {
+            "$ref": "#/components/schemas/ChatWindowStyle",
+            "description": "`obs` follows the chat overlay's template; the event the window reads names the style it draws instead."
           },
           "zoom": {
             "type": "integer",
@@ -13672,6 +13677,16 @@
             "default": true
           }
         }
+      },
+      "ChatWindowStyle": {
+        "type": "string",
+        "description": "The chat window's style: the chat overlay's (its built-in template; the default for the user's own), or one of\nthe built-in templates' looks.",
+        "enum": [
+          "obs",
+          "default",
+          "compact",
+          "bubble"
+        ]
       },
       "CheckBody": {
         "type": "object",

@@ -1051,7 +1051,7 @@ mod tests {
             version: 1,
             occurred_at: "2026-12-01T10:00:00.000Z".into(),
             source: Source::System,
-            payload: serde_json::json!({ "opacity": 70, "zoom": 100, "clickThrough": false, "show": {
+            payload: serde_json::json!({ "opacity": 70, "zoom": 100, "style": "default", "clickThrough": false, "show": {
                 "time": true, "badges": true, "firstChat": true, "redemptions": true, "support": false
             } }),
         });

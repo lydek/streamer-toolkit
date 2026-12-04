@@ -99,7 +99,7 @@ impl ChatTemplate {
     }
 
     /// A hand-edited `settings.json` may hold anything; unknown values mean the default.
-    fn from_id(id: &str) -> Self {
+    pub(crate) fn from_id(id: &str) -> Self {
         Self::ALL
             .into_iter()
             .find(|t| t.id() == id)

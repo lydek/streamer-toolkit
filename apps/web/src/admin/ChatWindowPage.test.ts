@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
+import Select from 'primevue/select'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
@@ -14,12 +15,20 @@ vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
-const SHOWN = { time: true, firstChat: true, redemptions: true, support: false }
+const SHOWN = { time: true, badges: true, firstChat: true, redemptions: true, support: false }
 const refused = (code: string) => Promise.resolve({ error: { code }, response: new Response(null, { status: 400 }) })
 
 beforeEach(() => {
+  // PrimeVue's Select reads matchMedia, which jsdom lacks.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, show: { ...SHOWN }, clickThrough: false } : [])) as never)
+    ok(
+      path === '/api/admin/chat-window'
+        ? { opacity: 40, zoom: 120, show: { ...SHOWN }, clickThrough: false }
+        : path === '/api/admin/templates/chat'
+          ? { selected: 'default', error: null }
+          : [],
+    )) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -89,12 +98,22 @@ it('saves what the window shows, and the preview follows', async () => {
   await w.get('#cw-firstChat').setValue(false)
   await w.get('#cw-redemptions').setValue(false)
   expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', {
-    body: { opacity: 40, zoom: 120, show: { time: false, firstChat: false, redemptions: false, support: true }, clickThrough: false },
+    body: { opacity: 40, zoom: 120, show: { time: false, badges: true, firstChat: false, redemptions: false, support: true }, clickThrough: false },
   })
   expect(w.find('.win time').exists()).toBe(false)
   expect(w.find('.win .tag').exists()).toBe(false)
   expect(lines().some((l) => l.text().includes(t('chatWindow.sample.redemption')))).toBe(false)
   expect(w.get<HTMLElement>('.win').element.style.zoom).toBe('1.2')
+})
+
+it('saves hiding the badges, and the preview drops them', async () => {
+  const put = vi.fn(() => ok())
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  expect(w.find('.win .bdg').exists()).toBe(true)
+  await w.get('#cw-badges').setValue(false)
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: { ...SHOWN, badges: false }, clickThrough: false } })
+  expect(w.find('.win .bdg').exists()).toBe(false)
 })
 
 it('saves click-through, and says when another program holds the unlock hotkey', async () => {
@@ -140,4 +159,24 @@ it('goes back to the saved look when a save fails', async () => {
   await flushPromises()
   expect(w.get<HTMLInputElement>('input[role="switch"]').element.checked).toBe(false)
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: errorMessage('settings.save_failed') }))
+})
+
+it('saves the picked style, and previews the chat overlay template while it follows OBS', async () => {
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : { selected: 'bubble', error: null })) as never)
+  const put = vi.fn(() => ok())
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  expect(w.get('.win').classes()).toContain('style-bubble')
+  w.getComponent(Select).vm.$emit('update:modelValue', 'compact')
+  await flushPromises()
+  expect(w.get('.win').classes()).toContain('style-compact')
+  expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, style: 'compact', show: SHOWN, clickThrough: false } })
+})
+
+it('previews the default look while it follows a custom OBS template', async () => {
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : { selected: 'custom', error: null })) as never)
+  const w = await open()
+  expect(w.get('.win').classes()).toContain('style-default')
 })

@@ -4334,6 +4334,8 @@ export interface components {
              */
             opacity: number;
             show: components["schemas"]["ChatWindowShow"];
+            /** @description `obs` follows the chat overlay's template; the event the window reads names the style it draws instead. */
+            style: components["schemas"]["ChatWindowStyle"];
             /**
              * Format: int32
              * @description Page zoom in percent, 50-200 in steps of 10.
@@ -4368,6 +4370,12 @@ export interface components {
              */
             time: boolean;
         };
+        /**
+         * @description The chat window's style: the chat overlay's (its built-in template; the default for the user's own), or one of
+         *     the built-in templates' looks.
+         * @enum {string}
+         */
+        ChatWindowStyle: "obs" | "default" | "compact" | "bubble";
         CheckBody: {
             enabled: boolean;
         };

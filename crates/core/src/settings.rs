@@ -141,6 +141,7 @@ pub struct ChatWindow {
     pub opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     pub zoom: u16,
+    pub style: ChatWindowStyle,
     pub show: ChatWindowShow,
     /// Clicks go through the window; a hotkey unlocks it for a moment.
     pub click_through: bool,
@@ -154,11 +155,24 @@ impl Default for ChatWindow {
         Self {
             opacity: 70,
             zoom: 100,
+            style: ChatWindowStyle::default(),
             show: ChatWindowShow::default(),
             click_through: false,
             bounds: None,
         }
     }
+}
+
+/// The chat window's style: the chat overlay's (its built-in template; the default for the user's own), or one of
+/// the built-in templates' looks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatWindowStyle {
+    #[default]
+    Obs,
+    Default,
+    Compact,
+    Bubble,
 }
 
 /// What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults.

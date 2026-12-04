@@ -305,6 +305,10 @@
   },
   "chatWindow": {
     "open": "開啟視窗",
+    "style": "樣式",
+    "styles": {
+      "obs": "和 OBS 聊天室一樣"
+    },
     "opacity": "不透明度",
     "zoom": "縮放",
     "clickThrough": "滑鼠穿透",
