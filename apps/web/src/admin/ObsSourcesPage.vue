@@ -9,6 +9,7 @@
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
         <Select v-model="scene" input-id="obs-scene" :options="data.scenes" />
       </div>
+      <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
       <span
         v-for="d in duplicates"
         :key="d.key"
@@ -53,11 +54,14 @@
             />
           </td>
           <td v-if="scene">
-            <details v-if="others(r).length" class="others">
+            <!-- Keyed by the scene: a jump to another one leaves every list closed. -->
+            <details v-if="others(r).length" :key="scene" class="others">
               <summary>{{ t('obsSources.moreScenes', { n: others(r).length }) }}</summary>
               <ul>
                 <li v-for="s in others(r)" :key="s">
-                  {{ s }}<span v-if="s === data?.live_scene" class="muted">{{ t('obsSources.live') }}</span>
+                  <Button text size="small" @click="showScene(s)">
+                    {{ s }}<span v-if="s === data?.live_scene" class="muted">{{ t('obsSources.live') }}</span>
+                  </Button>
                 </li>
               </ul>
             </details>
@@ -127,6 +131,13 @@ const others = (r: OverlayRow) => r.scenes.filter((s) => s !== scene.value)
 
 const rowName = (r: OverlayRow) => overlayName(r, t)
 
+/** Looks at another scene on this page; OBS's live scene does not change. */
+function showScene(name: string) {
+  scene.value = name
+  // The pressed button leaves with its list; the picker names the scene now shown.
+  document.getElementById('obs-scene')?.focus()
+}
+
 // The row whose switch is saving; the others wait so two changes never cross.
 const busy = ref('')
 
@@ -181,10 +192,8 @@ watch(
 
 .field {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .table {
@@ -236,7 +245,8 @@ tbody th[scope='row'] {
 
 .others ul {
   margin: 0.25rem 0 0;
-  padding-inline-start: 1rem;
+  padding: 0;
+  list-style: none;
 }
 
 .others .muted {

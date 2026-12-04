@@ -307,6 +307,7 @@
     "actions": "動作",
     "moreScenes": "另外 {n} 個場景",
     "live": "直播中",
+    "switchHint": "打開開關就加進這個場景，寬高照建議大小",
     "audioOnly": "只有聲音",
     "copy": "複製網址",
     "copyFor": "複製「{name}」的網址",
