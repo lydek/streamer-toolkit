@@ -134,6 +134,15 @@
     "minutes": "{n} 分鐘",
     "hours": "{n} 小時",
     "dropped": "這次啟動以來，機器人有 {n} 則訊息因為排隊太多或等太久而沒有送出。",
+    "left": "不會被替換：{list}",
+    "try": {
+      "run": "試試看",
+      "row": "試試看：{name}",
+      "viewer": "範例觀眾",
+      "args": "參數",
+      "sampleViewer": "小魚",
+      "nothing": "替換後沒有內容，不會送出"
+    },
     "vars": {
       "insert": "插入變數",
       "user": "觀眾",

@@ -35,6 +35,8 @@ const RECENT_MAX: usize = 500;
 /// `{觀眾}` for an anonymous cheer.
 const ANONYMOUS: &str = "匿名";
 const DAY: Duration = Duration::from_secs(86_400);
+/// `{追隨時間}` in 試試看: its sample viewer has no follow date to ask Twitch for.
+const SAMPLE_FOLLOWAGE: &str = "1 年 3 個月";
 
 /// The tag on a 回訪 chat line (只提示我): Twitch's message ID and the days since the viewer was last seen.
 pub type OnReturning = Arc<dyn Fn(String, u64) + Send + Sync>;
@@ -112,6 +114,7 @@ pub struct BotService {
     pub(crate) bot_timers: RwLock<Vec<BotTimer>>,
     pub(crate) greetings: RwLock<BotGreetings>,
     on_returning: OnReturning,
+    lookups: Arc<dyn BotLookups>,
     state: Arc<Mutex<State>>,
     tx: mpsc::Sender<Outgoing>,
 }
@@ -137,6 +140,7 @@ impl BotService {
             bot_timers: RwLock::new(saved.timers),
             greetings: RwLock::new(saved.greetings),
             on_returning,
+            lookups: lookups.clone(),
             state: Arc::default(),
             tx,
         });
@@ -157,6 +161,23 @@ impl BotService {
 
     fn on(&self) -> bool {
         self.modules.is_enabled(modules::BOT)
+    }
+
+    /// 試試看: fills a message in as it would be posted now; `args` makes it a command reply. Nothing is sent, no
+    /// cooldown or rate is taken, nothing is written and Twitch is not asked.
+    pub(crate) async fn try_out(
+        &self,
+        template: &str,
+        viewer: Option<&str>,
+        amount: Option<u64>,
+        args: Option<&str>,
+    ) -> domain::Filled {
+        let command = args.map(|args| CommandVars {
+            args: args.trim(),
+            followage: SAMPLE_FOLLOWAGE,
+        });
+        let lookups = self.lookups.as_ref();
+        fill(template, viewer, amount, command, &self.state, lookups).await
     }
 
     /// Messages dropped since launch because the queue was full or they waited too long.
@@ -532,13 +553,7 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
         let text = m.template.trim();
         return (!text.is_empty()).then(|| text.chars().take(MESSAGE_MAX_CHARS).collect());
     }
-    // Counter values and the follow date are read first: rendering itself is not async.
-    let mut values = Vec::new();
-    for name in counter_names(&m.template) {
-        if let Some(v) = lookups.counter_value(name.clone()).await {
-            values.push((name, v));
-        }
-    }
+    // The follow date is read first: rendering itself is not async.
     let mut followage = String::new();
     if let Some(typed) = &m.command
         && ["{追隨時間}", "{followage}"]
@@ -554,6 +569,32 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
             }
         };
     }
+    let command = m.command.as_ref().map(|typed| CommandVars {
+        args: &typed.args,
+        followage: &followage,
+    });
+    let viewer = m.viewer.as_deref();
+    fill(&m.template, viewer, m.amount, command, state, lookups)
+        .await
+        .text
+}
+
+/// Reads the counters a message names and how long the stream has run, then fills it in.
+async fn fill(
+    template: &str,
+    viewer: Option<&str>,
+    amount: Option<u64>,
+    command: Option<CommandVars<'_>>,
+    state: &Mutex<State>,
+    lookups: &dyn BotLookups,
+) -> domain::Filled {
+    // Counter values are read first: rendering itself is not async.
+    let mut values = Vec::new();
+    for name in counter_names(template) {
+        if let Some(v) = lookups.counter_value(name.clone()).await {
+            values.push((name, v));
+        }
+    }
     let live_for = state
         .lock()
         .unwrap()
@@ -561,16 +602,13 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
         .and_then(|t| std::time::Duration::try_from(Timestamp::now() - t).ok());
     let counters = |name: &str| values.iter().find(|(n, _)| n == name).map(|(_, v)| *v);
     domain::render(
-        &m.template,
+        template,
         &Vars {
-            viewer: m.viewer.as_deref(),
-            amount: m.amount,
+            viewer,
+            amount,
             counters: &counters,
             live_for,
-            command: m.command.as_ref().map(|typed| CommandVars {
-                args: &typed.args,
-                followage: &followage,
-            }),
+            command,
         },
     )
 }

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 57b7137f2d09a1eb68333718fa5e853077097534afc98edf6c32e7623b29f04c -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 4e8c8b54d40f18dc61da39d3b3db23410132d3f6c5cd3ddec9fa3a4f7d90182f -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -46,6 +46,11 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Phase 4's song requests add `{歌單網址}`.
 - The buttons under a reply field show the Chinese name and insert the English spelling at the caret; `random`, `pick` and `count` then have their sample part selected. Each place lists only what it can use: commands `{user}` `{args}` `{target}` `{followage}` `{random:}` `{pick:}` `{count:}` `{uptime}`; timed messages `{random:}` `{pick:}` `{count:}` `{uptime}`; thanks and greetings have one row, `{user}` `{amount}`, inserting into the field focused last (`{amount}` is enabled only for bits and raids).
 
+## Trying a message, and "will not be replaced"
+- The command and timed-message dialogs have a try button (commands take a sample viewer and arguments), and each thank-you and greeting message has a ▶ (the result shows as a toast). The Host fills the message in with the same replacement as the chat: counter values and stream length are the current ones, `{followage}` is the fixed sample "1 年 3 個月" (Twitch is not asked), `{amount}` is 50, 300 and 1500 for the three bit tiers and 8 for a raid.
+- Under the reply field, "will not be replaced: …" lists live what stays as typed: a misspelled name, one not available there, an invalid range, a number over the unsigned 64-bit limit, a counter that does not exist. It only warns and never blocks saving; text with no closing `}` is not a variable.
+- Neither one sends to chat, enters the queue, takes a cooldown or rate slot, or writes anything; both work with the module off or signed out.
+
 ## Commands
 - A command: name, reply, who may use it, cooldown and per-viewer cooldown (each 0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
 - Names share the one command table of every feature (`chat_commands` in `settings.json`): the same naming rules, a name belongs to only one feature (`commands.taken` otherwise), and the same matching tells whether a viewer typed a command.
@@ -80,6 +85,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Which viewers this stream already got a return-visit greeting, and the kept `message_id`s, live in memory only and are cleared on restart.
 
 ## Acceptance
+- A tried reply uses the same replacement as the real one, is not sent, takes no cooldown and writes no record; `{觀衆}` and a `{random:}` over the 64-bit limit are listed as not replaced.
 - Commands, variables, who may use them and cooldowns work as set; a disabled command does not reply; a command name never clashes with another feature's.
 - A viewer's words are never read as variables, and cannot make the streamer's account post a message starting with `!`, `/` or `.`.
 - Messages the bot sends never trigger a command, count toward a timed message's chat lines or trigger a greeting (even with a trigger word in them), also when the chat message arrives before Twitch's answer; commands the streamer types get replies as usual.

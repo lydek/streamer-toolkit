@@ -876,6 +876,46 @@
         }
       }
     },
+    "/api/admin/bot/preview": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Filled in as the chat would get it; nothing is sent, no cooldown is taken and nothing is written. `{followage}` is a sample",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`bot.invalid`: a field over 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/bot/status": {
       "get": {
         "tags": [
@@ -12148,6 +12188,64 @@
               "enabled": true,
               "message": "感謝 {觀眾} 的訂閱！"
             }
+          }
+        }
+      },
+      "BotPreview": {
+        "type": "object",
+        "required": [
+          "left"
+        ],
+        "properties": {
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The variables left as typed, each once."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the chat would get; absent when nothing is left to send."
+          }
+        }
+      },
+      "BotPreviewBody": {
+        "type": "object",
+        "description": "A message to try without sending it.",
+        "required": [
+          "template"
+        ],
+        "properties": {
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Bits, or a raid's viewers; absent where there is no number.",
+            "minimum": 0
+          },
+          "args": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the sample viewer typed after the command (may be empty); absent unless it is a command reply. Up to 500\ncharacters."
+          },
+          "template": {
+            "type": "string",
+            "description": "Up to 500 characters."
+          },
+          "viewer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sample viewer; absent for a timer, which has none. Up to 500 characters."
           }
         }
       },

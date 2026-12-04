@@ -254,6 +254,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bot/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bot/status": {
         parameters: {
             query?: never;
@@ -3775,6 +3791,29 @@ export interface components {
              *     }
              */
             sub: components["schemas"]["Greeting"];
+        };
+        BotPreview: {
+            /** @description The variables left as typed, each once. */
+            left: string[];
+            /** @description What the chat would get; absent when nothing is left to send. */
+            text?: string | null;
+        };
+        /** @description A message to try without sending it. */
+        BotPreviewBody: {
+            /**
+             * Format: int64
+             * @description Bits, or a raid's viewers; absent where there is no number.
+             */
+            amount?: number | null;
+            /**
+             * @description What the sample viewer typed after the command (may be empty); absent unless it is a command reply. Up to 500
+             *     characters.
+             */
+            args?: string | null;
+            /** @description Up to 500 characters. */
+            template: string;
+            /** @description The sample viewer; absent for a timer, which has none. Up to 500 characters. */
+            viewer?: string | null;
         };
         /**
          * @description A `bot.returning` event exactly as `/ws/overlay` sends it (only 只提示我): the chat log and the docked chat tag
@@ -7955,6 +7994,39 @@ export interface operations {
             };
             /** @description `settings.save_failed` */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description Filled in as the chat would get it; nothing is sent, no cooldown is taken and nothing is written. `{followage}` is a sample */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotPreview"];
+                };
+            };
+            /** @description `bot.invalid`: a field over 500 characters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

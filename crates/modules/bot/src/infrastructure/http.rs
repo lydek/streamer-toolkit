@@ -7,7 +7,7 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
 use toolkit_core::{
@@ -72,6 +72,59 @@ pub struct BotCommandBody {
 #[derive(Serialize, ToSchema)]
 pub struct BotStatus {
     dropped: u64,
+}
+
+/// A message to try without sending it.
+#[derive(Deserialize, ToSchema)]
+pub struct BotPreviewBody {
+    /// Up to 500 characters.
+    template: String,
+    /// The sample viewer; absent for a timer, which has none. Up to 500 characters.
+    viewer: Option<String>,
+    /// Bits, or a raid's viewers; absent where there is no number.
+    amount: Option<u64>,
+    /// What the sample viewer typed after the command (may be empty); absent unless it is a command reply. Up to 500
+    /// characters.
+    args: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct BotPreview {
+    /// What the chat would get; absent when nothing is left to send.
+    text: Option<String>,
+    /// The variables left as typed, each once.
+    left: Vec<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/admin/bot/preview",
+    tag = "admin",
+    request_body = BotPreviewBody,
+    responses(
+        (status = 200, description = "Filled in as the chat would get it; nothing is sent, no cooldown is taken and nothing is written. `{followage}` is a sample", body = BotPreview),
+        (status = 400, description = "`bot.invalid`: a field over 500 characters", body = ErrorBody),
+    )
+)]
+pub(crate) async fn preview(
+    State(s): State<Arc<BotService>>,
+    Json(body): Json<BotPreviewBody>,
+) -> Response {
+    let fits = |text: &str| text.chars().count() <= MESSAGE_MAX_CHARS;
+    let (viewer, args) = (body.viewer.as_deref(), body.args.as_deref());
+    if ![Some(body.template.as_str()), viewer, args]
+        .into_iter()
+        .flatten()
+        .all(fits)
+    {
+        return error(StatusCode::BAD_REQUEST, "bot.invalid");
+    }
+    let filled = s.try_out(&body.template, viewer, body.amount, args).await;
+    Json(BotPreview {
+        text: filled.text,
+        left: filled.left,
+    })
+    .into_response()
 }
 
 fn views(s: &BotService) -> Vec<BotCommandView> {
@@ -468,6 +521,7 @@ pub fn routes(service: Arc<BotService>) -> Router {
             put(update_command).delete(delete_command),
         )
         .route("/api/admin/bot/status", get(status))
+        .route("/api/admin/bot/preview", post(preview))
         .route(
             "/api/admin/bot/greetings",
             get(greetings).put(set_greetings),
