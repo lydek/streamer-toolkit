@@ -4343,6 +4343,11 @@ export interface components {
         /** @description What the chat window shows besides chat. Missing switches (a hand-edited file) take their defaults. */
         ChatWindowShow: {
             /**
+             * @description Twitch chat badges before the name.
+             * @default true
+             */
+            badges: boolean;
+            /**
              * @description The 第一次聊天 tag.
              * @default true
              */

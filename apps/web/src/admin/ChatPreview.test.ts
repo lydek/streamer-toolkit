@@ -73,6 +73,29 @@ describe('ChatPreview', () => {
     wrapper.unmount()
   })
 
+  it('posts the badge images, which a preview cannot read, after the sample snapshot', async () => {
+    const badge = { setId: 'moderator', id: '1', title: 'Moderator', url: 'https://static-cdn.jtvnw.net/badges/v1/mod/2' }
+    let arrive!: (list: unknown) => void
+    calls.get.mockImplementation((path: string) =>
+      path === '/api/admin/chat/badges' ? new Promise((done) => (arrive = done)) : Promise.resolve({ selected: 'default', error: null }),
+    )
+    const wrapper = await setup()
+    const post = vi.spyOn(frames(wrapper)[0].contentWindow!, 'postMessage').mockImplementation(() => {})
+    for (const other of frames(wrapper).slice(1)) vi.spyOn(other.contentWindow!, 'postMessage').mockImplementation(() => {})
+    await wrapper.get('iframe').trigger('load')
+    post.mockClear()
+    arrive([badge])
+    await flushPromises()
+    expect(post.mock.calls.map((c) => (c[0] as { type: string }).type)).toEqual(['snapshot', 'preview.badges'])
+    expect(post).toHaveBeenLastCalledWith({ type: 'preview.badges', payload: [badge] }, '*')
+    // A replayed preview loads again and gets the images again.
+    await wrapper.get(`button[aria-label="${i18n.global.t('preview.replay')}"]`).trigger('click')
+    const replayed = vi.spyOn(frames(wrapper)[0].contentWindow!, 'postMessage').mockImplementation(() => {})
+    await wrapper.get('iframe').trigger('load')
+    expect(replayed.mock.calls.map((c) => (c[0] as { type: string }).type)).toEqual(['snapshot', 'preview.badges'])
+    wrapper.unmount()
+  })
+
   it('posts sample messages to a preview while the chat is empty, then live events to all', async () => {
     const wrapper = await setup()
     const [frame, ...others] = frames(wrapper)

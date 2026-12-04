@@ -168,6 +168,9 @@ pub struct ChatWindowShow {
     /// Each line's time.
     #[schema(required)]
     pub time: bool,
+    /// Twitch chat badges before the name.
+    #[schema(required)]
+    pub badges: bool,
     /// The 第一次聊天 tag.
     #[schema(required)]
     pub first_chat: bool,
@@ -183,6 +186,7 @@ impl Default for ChatWindowShow {
     fn default() -> Self {
         Self {
             time: true,
+            badges: true,
             first_chat: true,
             redemptions: true,
             support: false,

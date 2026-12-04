@@ -194,7 +194,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clip_twitch.clone(),
     ));
     let queue_routes = queue::routes(presenter.clone(), bus.clone(), clips.clone());
-    let chat_display = chat_display::routes(
+    let (chat_display, chat_badges) = chat_display::routes(
         config.data_dir.clone(),
         config.db.clone(),
         config.twitch.helix.clone(),
@@ -590,6 +590,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlays::media_file_routes(screen_tools),
         credits_files,
         card_pack_files,
+        chat_badges,
         Router::new()
             .route("/templates/chat/{*path}", get(templates::serve))
             .route(

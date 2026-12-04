@@ -7,3 +7,19 @@
   height: 1.25em;
   vertical-align: -0.25em;
 }
+
+/* Badges before the name (built-in templates), and the name of one whose image failed. */
+:where(.chat-badge-img) {
+  width: 1.125em;
+  height: 1.125em;
+  margin-right: 0.25em;
+  vertical-align: -0.2em;
+}
+
+:where(.chat-badge) {
+  margin-right: 0.25em;
+  padding: 0 0.3em;
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+  font-size: 0.75em;
+}

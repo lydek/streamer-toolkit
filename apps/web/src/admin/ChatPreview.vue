@@ -1,5 +1,6 @@
 <template>
   <TemplatePicker
+    ref="picker"
     overlay="chat"
     :ids="BUILT_IN"
     :label="(id) => t(`preview.templates.${id}`)"
@@ -9,9 +10,11 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { PreviewBadges } from '../overlay/chat/badges'
 import { type ChatEvent, type ChatState, type Incoming, apply } from '../overlay/chat/chat'
-import type { Schemas } from './api'
+import { type Schemas, api, client } from './api'
 import TemplatePicker from './TemplatePicker.vue'
 
 type BuiltIn = Exclude<Schemas['ChatTemplate'], 'custom'>
@@ -37,7 +40,25 @@ function track(msg: Incoming) {
   if (msg.type === 'screen.appearance') appearance = msg
 }
 
-function sample(n: number, userName: string, color: string | null, text: string): ChatEvent {
+// The badge images, which the previews cannot read themselves; read once a preview first needs them.
+const picker = useTemplateRef('picker')
+let badges: PreviewBadges | undefined
+let badgesAsked = false
+function readBadges() {
+  if (badgesAsked) return
+  badgesAsked = true
+  api(client.GET('/api/admin/chat/badges'))
+    .then((list) => {
+      // None while signed out.
+      if (!list.length) return
+      badges = { type: 'preview.badges', payload: list }
+      picker.value?.repost()
+    })
+    // The previews just show no badges.
+    .catch(() => {})
+}
+
+function sample(n: number, userName: string, color: string | null, text: string, badge?: string): ChatEvent {
   return {
     id: `sample-${n}`,
     type: 'chat.message',
@@ -45,19 +66,20 @@ function sample(n: number, userName: string, color: string | null, text: string)
     seq: 0,
     occurredAt: new Date(0).toISOString(),
     source: 'simulation',
-    payload: { userId: `sample-${n}`, userLogin: userName.toLowerCase(), userName, color, text, fragments: [], badges: [], highlighted: false },
+    payload: { userId: `sample-${n}`, userLogin: userName.toLowerCase(), userName, color, text, fragments: [], badges: [], twitchBadges: badge ? [{ setId: badge, id: '1', info: '' }] : [], highlighted: false },
   }
 }
 
 /** What a preview starts from: the recent chat, or sample messages while there is none. */
-function start(): Incoming[] {
+function start(): (Incoming | PreviewBadges)[] {
+  readBadges()
   const messages = chat.messages.length
     ? chat.messages
     : [
-        sample(1, 'Viewer', '#1E90FF', t('preview.sample.first')),
+        sample(1, 'Viewer', '#1E90FF', t('preview.sample.first'), 'moderator'),
         sample(2, 'Someone', null, t('preview.sample.second')),
-        sample(3, 'Streamer', '#9146FF', t('preview.sample.third')),
+        sample(3, 'Streamer', '#9146FF', t('preview.sample.third'), 'vip'),
       ]
-  return [{ type: 'snapshot', version: 1, seq: chat.lastSeq, payload: { 'chat.removed': [], 'chat.message': messages, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': appearance ? [appearance] : [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': sizeEvent ? [sizeEvent] : [] } }]
+  return [{ type: 'snapshot', version: 1, seq: chat.lastSeq, payload: { 'chat.removed': [], 'chat.message': messages, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': appearance ? [appearance] : [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': sizeEvent ? [sizeEvent] : [] } }, ...(badges ? [badges] : [])]
 }
 </script>

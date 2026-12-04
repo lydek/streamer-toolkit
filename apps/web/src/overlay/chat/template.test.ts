@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BADGE_RETRY_MS, badgeReader, badgeTable } from './badges'
 import type { ChatEvent } from './chat'
 import { loadTemplate, mount, parseTemplate, stylesheetsLoaded } from './template'
 
@@ -178,5 +179,100 @@ describe('loadTemplate', () => {
     }
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     expect((await loadTemplate(BASE, '1')).item.content.querySelector('[data-field="text"]')).not.toBeNull()
+  })
+})
+
+describe('badges', () => {
+  const MARKED = `<ol data-chat-list><template data-chat-message><li><span data-builtin-badges></span><b data-field="userName"></b></li></template></ol>`
+  const moderator = { setId: 'moderator', id: '1', title: 'Moderator', url: 'https://static-cdn.jtvnw.net/badges/v1/mod/2' }
+  const vip = { setId: 'vip', id: '1', title: 'VIP', url: 'https://static-cdn.jtvnw.net/badges/v1/vip/2' }
+  const elsewhere = { setId: 'subscriber', id: '0', title: 'Sub', url: 'https://example.com/sub.png' }
+  const worn = (setIds: string[]): ChatEvent => {
+    const m = chat('a')
+    return { ...m, payload: { ...m.payload, twitchBadges: setIds.map((setId) => ({ setId, id: setId === 'subscriber' ? '0' : '1', info: '' })) } }
+  }
+
+  it('draws a shown message again once the images arrive, in Twitch order, from Twitch only', () => {
+    const host = document.createElement('div')
+    const render = mount(host, parseTemplate(MARKED, BASE, '1')!)
+    const messages = [worn(['vip', 'unknown', 'subscriber', 'moderator'])]
+    render(messages)
+    expect(host.querySelector('img')).toBeNull()
+    render(messages, badgeTable([moderator, vip, elsewhere]))
+    expect([...host.querySelectorAll('img')].map((i) => i.alt)).toEqual(['VIP', 'Moderator'])
+    expect(host.querySelectorAll('li')).toHaveLength(1)
+    // A broken image shows the badge's name.
+    host.querySelector('img')!.dispatchEvent(new Event('error'))
+    expect(host.querySelector('.chat-badge')!.textContent).toBe('VIP')
+  })
+
+  it('leaves a user template without the built-in mark alone', () => {
+    const host = document.createElement('div')
+    mount(host, parseTemplate(TEMPLATE, BASE, '1')!)([worn(['moderator'])], badgeTable([moderator]))
+    expect(host.querySelector('img')).toBeNull()
+  })
+
+  it('drops the images and reads anew once messages arrive for another channel', async () => {
+    const sub = (url: string) => ({ ...elsewhere, url: `https://static-cdn.jtvnw.net/badges/v1/${url}/2` })
+    const answers: ((res: Response) => void)[] = []
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((done) => answers.push(done))))
+    const answer = async (n: number, url: string) => {
+      answers[n](new Response(JSON.stringify([sub(url)])))
+      await new Promise((done) => setTimeout(done))
+    }
+    const from = (broadcasterId: string): ChatEvent => {
+      const m = worn(['subscriber'])
+      return { ...m, payload: { ...m.payload, broadcasterId } }
+    }
+    const seen: (string | undefined)[] = []
+    const read = badgeReader((table) => seen.push(table.get('subscriber/0')?.url.split('/').at(-2)))
+    read([from('a')])
+    await answer(0, 'a')
+    // The same key, another channel's art: at once, whatever the minute.
+    read([from('a'), from('b')])
+    expect(answers).toHaveLength(2)
+    // Switched again before that read answered: its answer is dropped.
+    read([from('b'), from('c')])
+    await answer(1, 'b')
+    await answer(2, 'c')
+    expect(seen).toEqual(['a', undefined, undefined, 'c'])
+    vi.unstubAllGlobals()
+  })
+
+  it('reads at once on the first sign-in, even right after a read that found nothing', async () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn(async () => new Response('[]'))
+    vi.stubGlobal('fetch', fetcher)
+    const read = badgeReader(() => {})
+    read([worn(['moderator'])])
+    await vi.advanceTimersByTimeAsync(0)
+    const m = worn(['moderator'])
+    read([{ ...m, payload: { ...m.payload, broadcasterId: 'a' } }])
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('reads the images only for a badge it lacks, at most once a minute', async () => {
+    vi.useFakeTimers()
+    const fetcher = vi.fn(async () => new Response(JSON.stringify([moderator])))
+    vi.stubGlobal('fetch', fetcher)
+    const tables: number[] = []
+    const read = badgeReader((table) => tables.push(table.size))
+    read([chat('a')])
+    expect(fetcher).not.toHaveBeenCalled()
+    read([worn(['moderator'])])
+    expect(fetcher).toHaveBeenCalledWith('/api/overlay/chat/badges')
+    await vi.advanceTimersByTimeAsync(BADGE_RETRY_MS)
+    read([worn(['moderator'])])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    read([worn(['vip'])])
+    read([worn(['vip'])])
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(0)
+    // The second read found the same images: nothing redrawn.
+    expect(tables).toEqual([1])
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 })

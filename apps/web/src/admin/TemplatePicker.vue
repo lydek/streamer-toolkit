@@ -48,6 +48,7 @@ import { useToast } from 'primevue/usetoast'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import type { PreviewBadges } from '../overlay/chat/badges'
 import type { Incoming } from '../overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from './api'
 import PreviewReplay from './PreviewReplay.vue'
@@ -59,8 +60,8 @@ const props = defineProps<{
   overlay: 'chat' | 'alerts'
   ids: string[]
   label: (id: string) => string
-  /** What a preview starts from, posted when it loads and after each new snapshot. */
-  start: () => Incoming[]
+  /** What a preview starts from, posted when it loads, after each new snapshot and on `repost`. */
+  start: () => (Incoming | PreviewBadges)[]
   /** Sees each live event before it is forwarded to the previews. */
   onLive?: (msg: Incoming) => void
 }>()
@@ -78,8 +79,9 @@ let choosing = false
 let next: string | undefined
 
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
-const post = (msgs: Incoming[], frame?: HTMLIFrameElement) =>
+const post = (msgs: (Incoming | PreviewBadges)[], frame?: HTMLIFrameElement) =>
   (frame ? [frame] : frames.value).forEach((f) => msgs.forEach((m) => f.contentWindow?.postMessage(m, '*')))
+defineExpose({ repost: () => post(props.start()) })
 
 useLiveEvents(2000, (msg) => {
   props.onLive?.(msg)

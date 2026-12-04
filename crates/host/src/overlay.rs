@@ -1052,7 +1052,7 @@ mod tests {
             occurred_at: "2026-12-01T10:00:00.000Z".into(),
             source: Source::System,
             payload: serde_json::json!({ "opacity": 70, "zoom": 100, "clickThrough": false, "show": {
-                "time": true, "firstChat": true, "redemptions": true, "support": false
+                "time": true, "badges": true, "firstChat": true, "redemptions": true, "support": false
             } }),
         });
         bus.retain("chat_window.item", 50);
