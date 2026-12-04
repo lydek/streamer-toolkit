@@ -8,6 +8,7 @@ import { type Schemas, client } from './api'
 import { counterTile } from './counters'
 import CountersPage from './CountersPage.vue'
 import MarathonPage from './MarathonPage.vue'
+import ObsStatusLink from './ObsStatusLink.vue'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -280,6 +281,11 @@ describe('MarathonPage', () => {
     })
     await flushPromises()
   }
+
+  it('shows where its overlay is in OBS once', async () => {
+    const wrapper = await marathonPage()
+    expect(wrapper.findAllComponents(ObsStatusLink)).toHaveLength(1)
+  })
 
   it('shows the remaining time and state, pauses, resumes, adds time and saves the options', async () => {
     const wrapper = await marathonPage()

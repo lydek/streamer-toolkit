@@ -68,6 +68,7 @@
 
     <section :aria-label="t('screenTools.break.preview')" class="preview">
       <div class="card">
+        <i class="pi pi-moon" aria-hidden="true"></i>
         <b v-if="(card?.shown ? card.text : text.value.value)">{{ card?.shown ? card.text : text.value.value }}</b>
         <output>{{ previewNumber }}</output>
       </div>
@@ -172,10 +173,12 @@ async function hide() {
 </script>
 
 <style scoped>
+/* Side by side where both fit, else the preview under the form. */
 .break-layout {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
   gap: 1.25rem;
+  align-items: start;
 }
 
 .break-panel {
@@ -211,6 +214,11 @@ async function hide() {
   background: rgb(0 0 0 / 70%);
   color: #fff;
   white-space: nowrap;
+}
+
+.card .pi {
+  color: #facc15;
+  font-size: calc(100cqw * 28 / 1920);
 }
 
 .card b {

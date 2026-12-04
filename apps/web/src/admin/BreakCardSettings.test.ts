@@ -38,6 +38,7 @@ const card = (endsAt: string | null): BreakCard => ({
 it('previews a card that was just shown at its full length, between clock ticks', async () => {
   const wrapper = mount(BreakCardSettings, { props: { card: card(null) }, global: { plugins: [i18n, PrimeVue] } })
   expect(wrapper.get('output').text()).toBe('10:00')
+  expect(wrapper.find('.card .pi-moon').exists()).toBe(true)
   // Shown 300 ms after the last tick: it must not read 10:01 first.
   vi.setSystemTime(Date.parse('2026-11-22T12:00:00.300Z'))
   await wrapper.setProps({ card: card('2026-11-22T12:10:00.300Z') })
