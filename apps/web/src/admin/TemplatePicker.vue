@@ -19,7 +19,7 @@
         </span>
         <!-- Templates never render in the admin window. Each preview is the overlay in a sandbox without
              allow-same-origin: its origin is `null`, so it gets no IPC and no token, and data arrives by postMessage. -->
-        <span class="frame" :style="{ '--scale': scale }">
+        <span class="frame" :class="overlay">
           <iframe
             ref="frames"
             class="preview"
@@ -59,8 +59,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
-// Chat is a narrow overlay and fits at half size; alerts are made for the whole 1920×1080 scene.
-const scale = props.overlay === 'alerts' ? 0.35 : 0.5
 const frames = ref<HTMLIFrameElement[]>([])
 const selected = ref<string>()
 const templateError = ref<string | null>(null)
@@ -192,7 +190,8 @@ onMounted(refresh)
   accent-color: var(--p-primary-color);
 }
 
-/* OBS browser sources are transparent: a dark checkerboard stands in for the scene, 16:9 like it. */
+/* OBS browser sources are transparent: a dark checkerboard stands in for the scene. Each frame has the ratio of its
+   overlay's suggested OBS size: alerts 1920 × 1080, chat 400 × 600. */
 .frame {
   position: relative;
   display: block;
@@ -200,6 +199,14 @@ onMounted(refresh)
   overflow: hidden;
   border-radius: 4px;
   background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem;
+  --scale: 0.35;
+}
+
+.frame.chat {
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
+  /* 400px wide inside, as in OBS (tan(atan2()) divides two lengths). */
+  --scale: tan(atan2(100cqw, 400px));
 }
 
 /* The overlay at its own sizes in a frame `1 / --scale` times bigger, scaled down to fit the card whole.

@@ -8,20 +8,23 @@
       :allow-empty="false"
       :aria-label="t('cardStyle.previewMode')"
     />
-    <!-- Both sandboxed frames stay mounted (switched via v-show) so toggling between variants does not reload
-         the iframe, and neither ever leaves sandbox="allow-scripts" (origin `null`, no IPC, no token). -->
-    <figure v-for="v in VARIANTS" v-show="active === v" :key="v">
-      <iframe
-        ref="frames"
-        class="frame"
-        sandbox="allow-scripts"
-        tabindex="-1"
-        src="/overlay/checkin/?preview"
-        :title="t(`cardStyle.previews.${v}`)"
-        :data-variant="v"
-        @load="post($event.target as HTMLIFrameElement)"
-      ></iframe>
-    </figure>
+    <!-- Both sandboxed frames stay mounted and laid out (only one is visible), so toggling between variants does
+         not reload the iframe and a hidden card can size itself; neither ever leaves sandbox="allow-scripts"
+         (origin `null`, no IPC, no token). -->
+    <div class="stage">
+      <figure v-for="v in VARIANTS" :key="v" :class="{ off: active !== v }">
+        <iframe
+          ref="frames"
+          class="frame"
+          sandbox="allow-scripts"
+          tabindex="-1"
+          src="/overlay/checkin/?preview"
+          :title="t(`cardStyle.previews.${v}`)"
+          :data-variant="v"
+          @load="post($event.target as HTMLIFrameElement)"
+        ></iframe>
+      </figure>
+    </div>
   </section>
 </template>
 
@@ -77,17 +80,35 @@ watch(
   align-content: start;
 }
 
-figure {
-  margin: 0;
+.stage {
+  display: grid;
 }
 
-.frame {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  border: 0;
+figure {
+  grid-area: 1 / 1;
+  position: relative;
+  margin: 0;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
   border-radius: 6px;
   background: var(--p-surface-800);
+  container-type: inline-size;
+}
+
+figure.off {
+  visibility: hidden;
+}
+
+/* The overlay at OBS's suggested 800 × 400, scaled to the frame's width (tan(atan2()) divides two lengths). */
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 800px;
+  height: 400px;
+  border: 0;
+  transform: scale(tan(atan2(100cqw, 800px)));
+  transform-origin: 0 0;
   /* The overlay's own scheme: with the admin's dark one the browser paints the frame opaque white behind it. */
   color-scheme: normal;
   pointer-events: none;

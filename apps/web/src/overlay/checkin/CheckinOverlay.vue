@@ -3,6 +3,7 @@
   <div
     v-if="card"
     :key="key"
+    ref="cardEl"
     class="card"
     :class="[{ full: card.full }, card.style && [`preset-${card.style.preset}`, `anim-${card.style.animation}`]]"
     :style="look"
@@ -28,7 +29,7 @@
 
 <script setup lang="ts">
 import { followAppearance } from '../appearance'
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { type Incoming, stopsStage } from '../chat/chat'
@@ -50,6 +51,7 @@ const { t } = useI18n()
 const card = shallowRef<Stamped>()
 // A new key restarts the animations when the next card replaces the current one.
 const key = ref(0)
+const cardEl = ref<HTMLElement>()
 const avatar = computed(() => (card.value?.avatarUrl ? twitchImage(card.value.avatarUrl) : undefined))
 // Text on a light card color (手帳's paper, or any light color picked) is dark, so it keeps WCAG AA contrast.
 const LIGHT_CARD = { '--card-fg': '#1f1a17', '--card-banner': '#7a5200', '--card-shadow': 'none' }
@@ -81,6 +83,17 @@ const look = computed(() => {
     '--per-row': String(s.perRow),
   }
 })
+/** Shrinks a card too big for the overlay's box (OBS suggests 800 × 400), so all of it shows. */
+function fit() {
+  const el = cardEl.value
+  if (!el) return
+  el.style.zoom = ''
+  // 32: the card's 1rem margins, which shrink with it.
+  const zoom = Math.min(innerWidth / (el.offsetWidth + 32), innerHeight / (el.offsetHeight + 32))
+  // A source squeezed to nothing (0 × 0) keeps the card as it is.
+  if (zoom > 0 && zoom < 1) el.style.zoom = String(zoom)
+}
+watch(key, fit, { flush: 'post' })
 let lastSeq = 0
 let hide: ReturnType<typeof setTimeout> | undefined
 const packHost = ref<HTMLElement>()
@@ -139,6 +152,8 @@ const appearance = followAppearance()
 
 function receive(msg: Incoming) {
   appearance(msg)
+  // A new text size changes the card's size.
+  fit()
   if (msg.type === 'snapshot') {
     // Cards are never in snapshots, so none replays after a reconnect.
     lastSeq = msg.seq
@@ -170,6 +185,7 @@ function onPreviewMessage(e: MessageEvent) {
   if (e.source === window.parent && e.origin === location.origin) receive(e.data as Incoming)
 }
 
+window.addEventListener('resize', fit)
 if (preview) window.addEventListener('message', onPreviewMessage)
 else connect()
 onBeforeUnmount(() => {
@@ -179,6 +195,7 @@ onBeforeUnmount(() => {
   clearTimeout(retry)
   clearTimeout(hide)
   ws?.close()
+  window.removeEventListener('resize', fit)
   window.removeEventListener('message', onPreviewMessage)
 })
 
@@ -200,6 +217,8 @@ body {
   gap: 1rem;
   width: fit-content;
   max-width: calc(100vw - 2rem);
+  /* A row of stamps wider than the box widens the card instead of spilling out of it; fit() then shrinks it. */
+  min-width: min-content;
   margin: 1rem;
   padding: 1rem 1.25rem;
   border-radius: 12px;
@@ -243,8 +262,10 @@ body {
 }
 
 .slots li {
-  width: 1.5rem;
-  height: 1.5rem;
+  /* The border counts inside the size: a shrunk card's border stays at least a pixel, and must not make it taller. */
+  box-sizing: border-box;
+  width: calc(1.5rem + 4px);
+  height: calc(1.5rem + 4px);
   border: 2px solid var(--stamp, var(--ov-accent, #d8b7ff));
   border-radius: 50%;
 }

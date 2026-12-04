@@ -24,6 +24,35 @@ test('the simulator in the check-in drawer sends the name and stamps', async ({ 
   expect(bodies).toEqual([{ userName: 'Viewer', stamps: 10 }])
 })
 
+test('a card too big for the 800 × 400 source shrinks until all of it shows', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 400 })
+  await page.goto('/overlay/checkin/?preview')
+  // Every row width with the default 10 slots, then the tallest cards the settings allow (100 slots at most).
+  const cards = [...Array.from({ length: 20 }, (_, i) => [10, i + 1]), [30, 1], [100, 1]]
+  for (const [i, [slots, perRow]] of cards.entries()) {
+    await page.evaluate(([slots, perRow, seq]) => {
+      const style = { preset: 'simple', backgroundColor: '#181624', backgroundUrl: null, stampColor: '#d8b7ff', stampUrl: null, perRow, animation: 'none' }
+      const payload = { userName: 'Viewer', avatarUrl: null, stamps: slots, slots, total: slots, full: true, durationMs: 5000, sound: null, title: 'Viewer', description: null, style }
+      window.postMessage({ id: `p-${seq}`, type: 'checkin.stamped', version: 1, seq, payload }, '*')
+    }, [slots, perRow, i + 1])
+    await expect
+      .poll(
+        () =>
+          page.evaluate(([slots, perRow]) => {
+            const card = document.querySelector<HTMLElement>('[data-checkin-card]')
+            if (card?.style.getPropertyValue('--per-row') !== String(perRow) || card.querySelectorAll('li').length !== slots)
+              return 'no card yet'
+            return [card, ...card.querySelectorAll('*')].filter((el) => {
+              const r = el.getBoundingClientRect()
+              return r.left < 0 || r.top < 0 || r.right > 800.5 || r.bottom > 400.5
+            }).length
+          }, [slots, perRow]),
+        { message: `${slots} slots, ${perRow} per row: elements outside the source` },
+      )
+      .toBe(0)
+  }
+})
+
 test('simulated check-ins show one card at a time, in order, with the full-card effect', { tag: '@host' }, async ({ page, request }) => {
   const name = `E2E-${randomUUID().slice(0, 8)}`
   await page.addInitScript(() => {
