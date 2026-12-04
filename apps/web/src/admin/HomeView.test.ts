@@ -64,6 +64,42 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+describe('HomeView 還沒處理的兌換', () => {
+  it('lists the waiting redemptions with their count after the stream, and reloads when they change', async () => {
+    let socket!: { onmessage?: (e: { data: string }) => void }
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        socket = this
+      }
+      close() {}
+    })
+    const waiting = { id: 'r1', twitch_id: 'rd-1', reward_id: 'w', user_login: 'a', user_name: '小魚', reward_title: '點歌', reward_cost: 500, user_input: '', status: 'unfulfilled', redeemed_at: '2026-11-16T10:00:00.000Z', updated_at: '2026-11-16T10:00:00.000Z', played: [], settle_error: null }
+    let items = [waiting]
+    vi.mocked(client.GET).mockImplementation(((path: string, init?: { params?: { query?: { status?: string } } }) => {
+      if (path === '/api/admin/redemptions') {
+        return ok(init?.params?.query?.status === 'unfulfilled' ? { items, total: items.length ? 7 : 0 } : { items: [], total: 0 })
+      }
+      const own: Record<string, unknown> = { '/api/admin/modules': [{ id: 'redemption', enabled: true, closed: false }], '/api/admin/rewards': [], '/api/admin/checkin/today': { count: 0, recent: [] } }
+      return ok(own[path] ?? responses[path])
+    }) as never)
+    await home()
+    await pickStage('after')
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
+    await flushPromises()
+    const block = () => document.getElementById('fulfill-heading')!.closest('section')!
+    expect(block().querySelector('h2')!.textContent).toBe(t('home.blocks.fulfill'))
+    expect(block().textContent).toContain(t('home.unfulfilledCount', { n: 7 }))
+    expect(block().textContent).toContain(t('redemption.line', { name: '小魚', reward: '點歌' }))
+    items = []
+    socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'redemption.changed', payload: {} }) })
+    await flushPromises()
+    expect(block().textContent).toContain(t('home.noUnfulfilled'))
+  })
+})
+
 describe('HomeView mixer tile', () => {
   it('mutes only the chosen mic, shows OBS state once confirmed, and says why it cannot', async () => {
     let socket!: { onmessage?: (e: { data: string }) => void }

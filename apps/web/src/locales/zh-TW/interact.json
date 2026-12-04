@@ -1,6 +1,8 @@
 {
   "redemption": {
     "fulfil": "標成完成",
+    "line": "{name}・{reward}",
+    "lineWithInput": "{name}・{reward}「{input}」",
     "refund": "退還點數",
     "grant": "授權後即可處理",
     "notOurs": "這個獎勵在 Twitch 後台建立，兌換只能到 Twitch 處理（或先在獎勵頁接管）。",

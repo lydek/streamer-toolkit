@@ -34,6 +34,7 @@ const BUILT_TILES: Tile[] = [
   { id: 'checklist', icon: 'pi pi-verified', tint: 'green', always: true, size: 'w' },
   { id: 'stats', icon: 'pi pi-chart-bar', tint: 'blue', always: true },
   { id: 'summary', icon: 'pi pi-flag', tint: 'yellow', always: true, size: 'w' },
+  { id: 'fulfill', module: 'redemption', icon: 'pi pi-inbox', tint: 'red', size: 'w' },
   { id: 'queue', icon: 'pi pi-list', tint: 'red', always: true },
   { id: 'chat', icon: 'pi pi-comments', tint: 'blue' },
   { id: 'alerts', icon: 'pi pi-bell', tint: 'yellow' },
@@ -83,7 +84,7 @@ export function homeTiles(modules: Schemas['ModuleState'][], tiles = TILES) {
 export const STAGE_DEFAULTS: Record<Stage, string[]> = {
   before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
   live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
-  after: ['summary', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
+  after: ['summary', 'fulfill', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
 }
 export const stageDefaults = (stage: Stage, tiles = TILES) =>
   STAGE_DEFAULTS[stage].flatMap((id) => tiles.find((t) => t.id === id) ?? [])

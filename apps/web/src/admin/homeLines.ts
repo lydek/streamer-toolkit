@@ -102,6 +102,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     pending: block,
     checklist: block,
     summary: block,
+    fulfill: block,
     stats: d.stats,
     queue: queueLine(d.live.queue, t),
     chat:
@@ -160,12 +161,13 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
 export function tileName(id: string, t: T, te: (key: string) => boolean): string {
   const unbuilt = TILES.find((tile) => tile.id === id)?.unbuilt
   if (unbuilt) return t(unbuilt.label)
+  // A stage block has its own name, even when a module shows it (還沒處理的兌換).
+  if (te(`home.blocks.${id}`)) return t(`home.blocks.${id}`)
   // A module's tile goes by its feature's name, as its page does (場景與模式, 休息卡片); the ID stays the module's.
   const module = TILES.find((tile) => tile.id === id)?.module ?? id
   const feature = FEATURES.find((f) => f.module === module)
   if (feature) return t(`features.${feature.id}.name`)
   if (te(`modules.names.${id}`)) return t(`modules.names.${id}`)
-  if (te(`home.blocks.${id}`)) return t(`home.blocks.${id}`)
   // A tile that is no module's (e.g. 演練) is named after its page.
   const page = GROUPS.flatMap((g) => g.pages).find((p) => p.path === `/${id}`)
   return page ? t(page.label) : id
