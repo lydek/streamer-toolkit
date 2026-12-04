@@ -4,8 +4,8 @@
       <th scope="row">
         <b>{{ name.value.value }}</b>
       </th>
-      <td class="count">{{ t('music.count', { n: playlist.tracks.length }) }}</td>
-      <td>
+      <td :data-label="t('music.songsCol')" class="count">{{ t('music.count', { n: playlist.tracks.length }) }}</td>
+      <td :data-label="t('music.usedInCol')">
         <span v-if="playlist.used_by.length" class="chips">
           <Tag v-for="(u, i) in playlist.used_by" :key="i" :value="u" severity="secondary" />
         </span>

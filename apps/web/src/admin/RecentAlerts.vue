@@ -18,12 +18,12 @@
         </thead>
         <tbody>
           <tr v-for="r in compact ? recent.slice(0, COMPACT_ROWS) : recent" :key="r.id">
-            <td><time :datetime="r.occurredAt">{{ clock(r.occurredAt) }}</time></td>
-            <td class="what">
+            <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ clock(r.occurredAt) }}</time></td>
+            <td :data-label="t('alerts.recent.cols.what')" class="what">
               {{ alertTitle(r.payload) }}
               <span v-if="r.source === 'simulation'" class="tag">{{ t('alerts.recent.simulated') }}</span>
             </td>
-            <td>
+            <td :data-label="t('alerts.recent.cols.outcome')">
               <span class="outcome" :class="look(r.outcome).kind">
                 <i :class="look(r.outcome).icon" aria-hidden="true"></i>{{ t(`alerts.recent.outcome.${r.outcome ?? 'pending'}`) }}
               </span>

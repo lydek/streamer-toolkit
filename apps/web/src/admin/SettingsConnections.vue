@@ -57,9 +57,9 @@
       </thead>
       <tbody>
         <tr v-for="r in scopeRows.rows" :key="r.id" :data-feature="r.id">
-          <td>{{ r.name }}</td>
-          <td class="scopes">{{ r.scopes.join('、') }}</td>
-          <td><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state]" /></td>
+          <td :data-label="t('settings.permissions.feature')">{{ r.name }}</td>
+          <td :data-label="t('settings.permissions.scopes')" class="scopes">{{ r.scopes.join('、') }}</td>
+          <td :data-label="t('settings.permissions.status')"><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state]" /></td>
         </tr>
       </tbody>
     </table>

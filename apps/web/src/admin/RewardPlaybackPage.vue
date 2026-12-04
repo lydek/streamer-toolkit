@@ -40,7 +40,7 @@
               <td class="end"></td>
             </template>
             <template v-else>
-              <td v-if="showSounds">
+              <td :data-label="t('rewardPlayback.sound')" v-if="showSounds">
                 <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. -->
                 <MultiSelect
                   :model-value="soundsOf(row.id)"
@@ -54,7 +54,7 @@
                   @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
                 />
               </td>
-              <td v-if="showMedia">
+              <td :data-label="t('screenTools.rules.media')" v-if="showMedia">
                 <Select
                   :model-value="ruleOf(row.id)?.media_id ?? null"
                   :options="media"
@@ -66,7 +66,7 @@
                   @update:model-value="(id: string | null) => setMedia(row.id, id)"
                 />
               </td>
-              <td v-if="showMedia">
+              <td :data-label="t('screenTools.rules.position')" v-if="showMedia">
                 <Select
                   :model-value="ruleOf(row.id)?.position ?? 'bottom_right'"
                   :options="POSITIONS"
@@ -76,7 +76,7 @@
                   @update:model-value="(position: Position) => saveRule(row.id, { position })"
                 />
               </td>
-              <td v-if="showMedia">
+              <td :data-label="t('rewardPlayback.videoVolume')" v-if="showMedia">
                 <span v-if="!ruleOf(row.id)" class="muted">—</span>
                 <span v-else-if="isGif(row.id)" class="muted">{{ t('rewardPlayback.gifNoAudio') }}</span>
                 <span v-else class="volume">

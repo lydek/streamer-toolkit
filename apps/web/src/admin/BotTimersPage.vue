@@ -21,11 +21,11 @@
           <tbody>
             <tr v-for="tm in timers" :key="tm.id" :data-timer="tm.id">
               <th scope="row">{{ tm.name }}</th>
-              <td class="message">{{ tm.message }}</td>
-              <td>{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
-              <td>{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
-              <td data-next>{{ nextText(tm) }}</td>
-              <td class="num">
+              <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
+              <td :data-label="t('bot.timers.every')">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
+              <td :data-label="t('bot.timers.minLines')">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
+              <td :data-label="t('bot.timers.next')" data-next>{{ nextText(tm) }}</td>
+              <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="tm.enabled"
                   :disabled="busy"

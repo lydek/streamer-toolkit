@@ -4,11 +4,11 @@
       <th scope="row">
         <b>{{ name.value.value }}</b>
       </th>
-      <td class="num">
+      <td :data-label="t('counter.viewers.totalCol')" class="num">
         <span>{{ counter.total }}</span>
         <span class="sr-only">{{ t('counter.viewers.total', { n: counter.total }) }}</span>
       </td>
-      <td class="top">
+      <td :data-label="t('counter.viewers.top')" class="top">
         {{ counter.top.length ? counter.top.map((v) => `${v.display_name} ${v.value}`).join(' · ') : t('counter.viewers.none') }}
       </td>
       <td class="end">

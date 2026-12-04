@@ -43,7 +43,7 @@
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
     <div v-else class="tbl-wrap card">
-    <table class="viewers">
+    <table class="table viewers">
       <thead>
         <tr>
           <th scope="col">{{ t('checkin.page.cols.viewer') }}</th>
@@ -495,71 +495,18 @@ useLiveEvents(2000, (msg) => {
   color: var(--p-text-muted-color);
 }
 
-/* A narrow page: each viewer is a card, every value under its column's name, the actions on the last line. */
-@container view (max-width: 40rem) {
+/* A narrow page: the global card layout (style.css); the viewer and a card of up to 100 slots take the row. */
+@container view (max-width: 45rem) {
   .card {
     overflow-x: visible;
   }
 
-  .viewers,
-  .viewers tbody,
-  .viewers th,
-  .viewers td {
-    display: block;
-  }
-
-  .viewers thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .viewers tr {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
-    gap: 0.5rem 1rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--p-content-border-color);
-  }
-
-  .viewers tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .viewers th,
-  .viewers td,
-  .viewers .num {
-    padding: 0;
-    border: 0;
-    text-align: start;
-    white-space: normal;
-  }
-
   .viewers .who {
     display: flex;
-    grid-column: 1 / -1;
   }
 
-  /* A card of up to 100 slots draws a bar wider than one column. */
   .viewers .stamps {
     grid-column: 1 / -1;
-  }
-
-  .viewers td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    color: var(--p-text-muted-color);
-    font-size: 0.75rem;
-  }
-
-  .viewers .end {
-    display: flex;
-    flex-wrap: wrap;
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-    gap: 0.5rem;
   }
 }
 

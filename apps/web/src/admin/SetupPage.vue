@@ -95,8 +95,8 @@
               <tbody>
                 <tr v-for="r in rows" :key="r.key">
                   <th scope="row">{{ overlayName(r, t) }}</th>
-                  <td>{{ sizeText(r) }}</td>
-                  <td>
+                  <td :data-label="t('obsSources.size')">{{ sizeText(r) }}</td>
+                  <td :data-label="t('setup.overlays.addTo', { scene })">
                     <ToggleSwitch
                       :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
                       :disabled="!!saving"
