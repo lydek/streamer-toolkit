@@ -122,7 +122,7 @@
       </section>
 
       <div class="nav">
-        <Button :label="t('setup.back')" severity="secondary" :disabled="step === 0 || busy" @click="go(step - 1)" />
+        <Button :label="t('setup.back')" text :disabled="step === 0 || busy" @click="go(step - 1)" />
         <Button :label="t('setup.skip')" text :disabled="busy" @click="finish" />
         <Button :label="step === STEPS.length - 1 ? t('setup.finish') : t('setup.next')" :disabled="busy" @click="next" />
       </div>
@@ -333,7 +333,7 @@ onMounted(async () => {
 .setup {
   display: grid;
   gap: 1rem;
-  width: min(40rem, 100%);
+  width: min(44rem, 100%);
 }
 
 .brand {
