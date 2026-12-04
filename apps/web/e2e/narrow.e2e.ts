@@ -34,7 +34,8 @@ const barRows = (page: Page) =>
   page.locator('.bar-top').evaluate((top) => {
     const items = [...top.querySelectorAll<HTMLElement>(':scope > .brand, :scope > .bar-status > *, :scope > .bar-tools > *')]
       .filter((e) => e.offsetParent)
-      .map((e) => ({ box: e.getBoundingClientRect(), button: e.matches('button'), stop: e.matches('.estop') }))
+      // The live pill opens the connections, but it is the status line, which may have its line to itself.
+      .map((e) => ({ box: e.getBoundingClientRect(), button: e.matches('button:not(.live-pill)'), stop: e.matches('.estop') }))
       .sort((a, b) => a.box.top - b.box.top)
     const rows: (typeof items)[] = []
     for (const item of items) {

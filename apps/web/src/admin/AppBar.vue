@@ -8,13 +8,20 @@
       <div class="bar-status">
         <!-- One pill. Twitch's view: live since when and for how many viewers, or ended; nothing until Twitch has
              answered. Then what OBS is sending out, which can start before Twitch reports live; nothing while idle. -->
-        <span v-if="liveState || obsOut" class="live-pill" :class="{ offline: live.stream?.state !== 'live' }">
+        <button
+          v-if="liveState || obsOut"
+          type="button"
+          class="live-pill"
+          :class="{ offline: live.stream?.state !== 'live' }"
+          v-bind="lightAttrs"
+          @click="openConnections(liveState && !unused.includes('twitch') ? 'twitch' : 'obs', $event.currentTarget)"
+        >
           <template v-if="liveState">
             <span class="dot" aria-hidden="true"></span>{{ liveState }}
             <span v-if="liveMeta" class="live-meta">{{ liveMeta }}</span>
           </template>
           <span v-if="obsOut" class="obs-out">{{ obsOut }}</span>
-        </span>
+        </button>
         <!-- Narrower bars show only lights with a problem (one "connected" light when there is none); phones show a
              warning button instead, and only while a connection has a problem. -->
         <!-- A service the broadcaster does not use (設定 › 功能) has no light and is never a problem. -->
@@ -61,6 +68,7 @@
           :label="t('simulate.dialog.title')"
           text
           :aria-label="t('simulate.dialog.title')"
+          :title="t('simulate.dialog.title')"
           @click="simulate?.open()"
         />
         <Button
@@ -545,10 +553,18 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.375rem;
   padding: 0.125rem 0.625rem;
+  border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+  color: inherit;
+  font: inherit;
   font-size: 0.875rem;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.live-pill:hover {
+  background: color-mix(in srgb, var(--p-red-400) 24%, var(--p-surface-900));
 }
 
 .live-pill .dot {
@@ -556,6 +572,24 @@ onBeforeUnmount(() => {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--p-red-500, #ef4444);
+  animation: live 1.8s ease-out infinite;
+}
+
+@keyframes live {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-red-500, #ef4444) 60%, transparent);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.4rem transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-pill .dot {
+    animation: none;
+  }
 }
 
 .live-meta {
@@ -568,8 +602,13 @@ onBeforeUnmount(() => {
   color: var(--p-text-muted-color);
 }
 
+.live-pill.offline:hover {
+  background: var(--p-surface-800);
+}
+
 .live-pill.offline .dot {
   background: var(--p-surface-500);
+  animation: none;
 }
 
 /* Narrower bars (chat docked at 1366px and 1280px, phones) keep only 「直播中」. 1366px with chat docked leaves a
