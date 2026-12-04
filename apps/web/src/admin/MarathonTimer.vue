@@ -86,7 +86,6 @@
         <span class="unit-text">{{ t('counter.marathon.minutesUnit') }}</span>
         <Button type="submit" :label="t('counter.marathon.add')" icon="pi pi-plus" severity="secondary" outlined :disabled="!status || !addMinutes" />
       </form>
-      <ObsStatusLink class="obs-link" overlay="/overlay/marathon/" />
     </template>
   </FormPanel>
 </template>
@@ -102,7 +101,6 @@ import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { clockText } from '../clock'
-import ObsStatusLink from './ObsStatusLink.vue'
 
 const props = defineProps<{
   /** The latest `counter.marathon` event; `undefined` until the live connection has it. */
@@ -230,9 +228,5 @@ async function add() {
 .unit-text {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
-}
-
-.obs-link {
-  margin-left: auto;
 }
 </style>
