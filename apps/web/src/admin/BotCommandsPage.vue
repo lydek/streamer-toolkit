@@ -7,7 +7,7 @@
       <section class="tbl-wrap" aria-labelledby="bot-commands">
         <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         <p v-if="!commands.length" class="empty-cell">{{ t('bot.commands.empty') }}</p>
-        <table v-else class="table">
+        <table v-if="commands.length || others.length" class="table">
           <thead>
             <tr>
               <th scope="col">{{ t('bot.commands.name') }}</th>
@@ -37,6 +37,21 @@
               </td>
             </tr>
           </tbody>
+          <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
+          <tbody v-if="others.length" data-others>
+            <tr>
+              <th scope="colgroup" colspan="6" class="group">{{ t('bot.commands.others') }}</th>
+            </tr>
+            <tr v-for="o in others" :key="`${o.module}:${o.name}`" :data-other="o.name">
+              <th scope="row"><code>!{{ o.name }}</code></th>
+              <td class="note">{{ owner(o.module).name }}</td>
+              <td>{{ t(`commands.allowed.${o.allowed}`) }}</td>
+              <td class="num" colspan="3">
+                <span v-if="o.fixed" class="note">{{ t('bot.commands.fixed') }}</span>
+                <RouterLink v-else-if="owner(o.module).to" :to="owner(o.module).to!">{{ t('bot.commands.editThere', { feature: owner(o.module).name }) }}</RouterLink>
+              </td>
+            </tr>
+          </tbody>
         </table>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
@@ -48,9 +63,21 @@
     <AppDialog ref="dialog" class="sheet command-dialog" aria-labelledby="cmd-title">
       <template v-if="!deleting">
         <h2 id="cmd-title">{{ t(editing ? 'bot.commands.editTitle' : 'bot.commands.addTitle') }}</h2>
-        <form id="cmd-form" @submit.prevent="submit">
+        <form id="cmd-form" @submit.prevent="clash || submit()">
           <FormRow :label="t('bot.commands.name')" input-id="cmd-name">
-            <InputText id="cmd-name" v-model="form.name" :maxlength="NAME_MAX + 1" placeholder="!discord" />
+            <InputText
+              id="cmd-name"
+              v-model="form.name"
+              :maxlength="NAME_MAX + 1"
+              placeholder="!discord"
+              :invalid="!!clash"
+              :aria-invalid="!!clash"
+              :aria-describedby="clash ? 'cmd-name-clash' : undefined"
+            />
+            <p v-if="clash" id="cmd-name-clash" class="failed clash" role="alert">
+              {{ clash.text }}
+              <RouterLink v-if="clash.owner?.to" :to="clash.owner.to" @click="dialog?.close()">{{ t('bot.commands.editThere', { feature: clash.owner.name }) }}</RouterLink>
+            </p>
           </FormRow>
           <FormRow :label="t('bot.commands.reply')" input-id="cmd-reply" top>
             <Textarea id="cmd-reply" v-model="form.reply" :maxlength="REPLY_MAX" rows="3" />
@@ -73,7 +100,7 @@
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
           <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
-          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy || !form.name.trim() || !form.reply.trim()" />
+          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy || !!clash || !form.name.trim() || !form.reply.trim()" />
           <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         </div>
       </template>
@@ -98,6 +125,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
@@ -122,6 +150,7 @@ const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderat
 const { t } = useI18n()
 const toast = useToast()
 const commands = ref<Command[]>([])
+const others = ref<Schemas['OtherCommandView'][]>([])
 const dropped = ref(0)
 const loadFailed = ref('')
 const busy = ref(false)
@@ -150,8 +179,31 @@ const allowedOptions = computed(() => ALLOWED.map((value) => ({ value, label: t(
 const body = ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled }: Command): Body =>
   ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled })
 
+// Where each feature's command is changed. SO's names are fixed, and the song request command has no setting yet.
+const OWNER_PAGES: Record<string, string> = { checkin: '/checkin-rules', counter: '/counters' }
+const owner = (module: string) => ({ name: t(`bot.owners.${module}`), to: OWNER_PAGES[module] })
+
+const bare = (name: string) => name.trim().replace(/^!/, '')
+/** Why the dialog's name cannot be saved: another command has it. The Host checks again. */
+const clash = computed(() => {
+  const name = bare(form.name)
+  const same = (other: string) => other.toLowerCase() === name.toLowerCase()
+  if (!name) return undefined
+  const taken = others.value.find((o) => same(o.name))
+  if (taken) {
+    const feature = owner(taken.module)
+    const text = t(taken.fixed ? 'bot.commands.takenFixed' : 'bot.commands.takenBy', { name: `!${name}`, feature: feature.name })
+    return { text, owner: taken.fixed ? undefined : feature }
+  }
+  const mine = commands.value.some((c) => c.id !== editing.value?.id && same(c.name))
+  return mine ? { text: t('bot.commands.takenHere', { name: `!${name}` }), owner: undefined } : undefined
+})
+
 async function load() {
-  commands.value = await api(client.GET('/api/admin/bot/commands'))
+  ;[commands.value, others.value] = await Promise.all([
+    api(client.GET('/api/admin/bot/commands')),
+    api(client.GET('/api/admin/bot/other-commands')),
+  ])
 }
 
 function edit(c?: Command) {
@@ -227,6 +279,15 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 
 .command-dialog .p-textarea {
   width: 100%;
+}
+
+.group {
+  padding-top: 1.25rem;
+  text-align: start;
+}
+
+.clash {
+  margin: 0.25rem 0 0;
 }
 
 .delete {

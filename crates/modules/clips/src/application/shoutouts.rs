@@ -19,16 +19,19 @@ pub const COMMANDS: &[Declared] = &[
         key: "clips.so",
         module: modules::CLIPS,
         default_name: "so",
+        fixed: Some(Allowed::Moderator),
     },
     Declared {
         key: "clips.replay",
         module: modules::CLIPS,
         default_name: "replay",
+        fixed: Some(Allowed::Moderator),
     },
     Declared {
         key: "clips.stop",
         module: modules::CLIPS,
         default_name: "stop",
+        fixed: Some(Allowed::Moderator),
     },
 ];
 

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 4e8c8b54d40f18dc61da39d3b3db23410132d3f6c5cd3ddec9fa3a4f7d90182f -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 9dc9f2b96348b302e3d77d37a348fbc2db2af3263ab055cc2b43d740fa36f453 -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -54,6 +54,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 ## Commands
 - A command: name, reply, who may use it, cooldown and per-viewer cooldown (each 0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
 - Names share the one command table of every feature (`chat_commands` in `settings.json`): the same naming rules, a name belongs to only one feature (`commands.taken` otherwise), and the same matching tells whether a viewer typed a command.
+- Below the bot's commands, the other features' commands are listed read-only (check-in, song requests, SO, counters; only what the command table holds): name, feature, who may use it, with a link where it can be changed (check-in, counters; the song request command has no setting screen yet); SO is marked as having fixed names. A new or renamed command that clashes says who has the name under the field (with a link where it can be changed) and cannot be saved.
 - Who may use it follows the four shared levels (everyone, subscriber, VIP, moderator), each also letting in the levels above it; the streamer may always use it.
 - Cooldowns: per command, two kinds. The cooldown is shared by everyone and counts from the last reply; the per-viewer cooldown counts for each Twitch user ID from the last reply to that viewer. A reply needs both to have passed; a command stopped by either gets no reply and no notice, and restarts neither. Both apply to the streamer too. Kept in memory only, cleared on restart.
 - A disabled command does not reply, but keeps its name, so no other feature can take it.
@@ -86,7 +87,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 
 ## Acceptance
 - A tried reply uses the same replacement as the real one, is not sent, takes no cooldown and writes no record; `{觀衆}` and a `{random:}` over the 64-bit limit are listed as not replaced.
-- Commands, variables, who may use them and cooldowns work as set; a disabled command does not reply; a command name never clashes with another feature's.
+- Commands, variables, who may use them and cooldowns work as set; a disabled command does not reply; a command name never clashes with another feature's; every other feature's command is listed and cannot be edited there, and a clash cannot be saved.
 - A viewer's words are never read as variables, and cannot make the streamer's account post a message starting with `!`, `/` or `.`.
 - Messages the bot sends never trigger a command, count toward a timed message's chat lines or trigger a greeting (even with a trigger word in them), also when the chat message arrives before Twitch's answer; commands the streamer types get replies as usual.
 - Simulated events and rehearsals send nothing; nothing is sent with the module off, signed out, or without the scope.

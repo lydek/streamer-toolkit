@@ -14,6 +14,7 @@ pub use http::routes;
     http::delete_command,
     http::status,
     http::preview,
+    http::other_commands,
     http::list_timers,
     http::create_timer,
     http::update_timer,

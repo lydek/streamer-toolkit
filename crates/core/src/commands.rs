@@ -87,6 +87,16 @@ pub struct Declared {
     pub module: &'static str,
     /// The name it has until the broadcaster changes it.
     pub default_name: &'static str,
+    /// Who may use it when neither that nor its name can be changed; `None` for one the broadcaster sets.
+    pub fixed: Option<Allowed>,
+}
+
+/// One command in the table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub entry: CommandEntry,
+    /// Its name and who may use it cannot be changed.
+    pub fixed: bool,
 }
 
 /// The admin API's answer to `commands.taken` (409): which command already has the name.
@@ -175,6 +185,29 @@ impl CommandTable {
                 label: None,
             }
         })
+    }
+
+    /// Every command: the declared ones in the order they were composed (as saved, or their defaults), then the
+    /// others saved (e.g. counters'), by key.
+    pub fn list(&self) -> Vec<Listed> {
+        let declared = self.declared.iter().map(|d| {
+            let mut entry = self.get(d.key);
+            entry.allowed = d.fixed.unwrap_or(entry.allowed);
+            Listed {
+                entry,
+                fixed: d.fixed.is_some(),
+            }
+        });
+        let mut all: Vec<Listed> = declared.collect();
+        let saved = self.saved.read().unwrap_or_else(|e| e.into_inner());
+        let others = saved
+            .iter()
+            .filter(|(key, _)| !self.declared.iter().any(|d| d.key == key.as_str()));
+        all.extend(others.map(|(_, entry)| Listed {
+            entry: entry.clone(),
+            fixed: false,
+        }));
+        all
     }
 
     /// Saves `entry` for `key`, together with `also` in the same write of `settings.json`, unless another command
@@ -303,11 +336,13 @@ mod tests {
             key: "checkin",
             module: "checkin",
             default_name: "打卡",
+            fixed: None,
         },
         Declared {
             key: "counter.deaths",
             module: "counter",
             default_name: "Deaths",
+            fixed: None,
         },
     ];
 

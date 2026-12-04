@@ -74,6 +74,39 @@ pub struct BotStatus {
     dropped: u64,
 }
 
+/// Another feature's command, shown read-only so a name clash is seen before saving.
+#[derive(Serialize, ToSchema)]
+pub struct OtherCommandView {
+    /// The module it belongs to.
+    module: String,
+    /// What the broadcaster calls it (e.g. a counter's name), if they named it.
+    label: Option<String>,
+    /// Without its `!`.
+    name: String,
+    allowed: Allowed,
+    /// Its name and who may use it cannot be changed.
+    fixed: bool,
+}
+
+#[utoipa::path(get, path = "/api/admin/bot/other-commands", tag = "admin", responses((status = 200, body = Vec<OtherCommandView>)))]
+pub(crate) async fn other_commands(
+    State(s): State<Arc<BotService>>,
+) -> Json<Vec<OtherCommandView>> {
+    let others = s
+        .commands
+        .list()
+        .into_iter()
+        .filter(|c| c.entry.module != modules::BOT)
+        .map(|c| OtherCommandView {
+            module: c.entry.module,
+            label: c.entry.label,
+            name: c.entry.name,
+            allowed: c.entry.allowed,
+            fixed: c.fixed,
+        });
+    Json(others.collect())
+}
+
 /// A message to try without sending it.
 #[derive(Deserialize, ToSchema)]
 pub struct BotPreviewBody {
@@ -521,6 +554,7 @@ pub fn routes(service: Arc<BotService>) -> Router {
             put(update_command).delete(delete_command),
         )
         .route("/api/admin/bot/status", get(status))
+        .route("/api/admin/bot/other-commands", get(other_commands))
         .route("/api/admin/bot/preview", post(preview))
         .route(
             "/api/admin/bot/greetings",
