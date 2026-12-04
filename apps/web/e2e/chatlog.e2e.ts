@@ -72,7 +72,8 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   await page.getByRole('combobox').click()
   await expect(page.getByRole('option', { name: /^11\/15 .*（沒有直播）$/ })).toBeVisible()
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
-  await expect(lines(page)).toHaveCount(5)
+  // Nightbot's line is hidden by default.
+  await expect(lines(page)).toHaveCount(4)
   await expect(lines(page).nth(1)).toContainText('Berry 兌換了「喝水提醒」')
   expect(queries).toEqual(['?from=2026-11-16T12%3A00%3A00.000Z&to=2026-11-16T15%3A00%3A00.000Z'])
 })
@@ -101,7 +102,7 @@ test('filters, search and hiding bots narrow the lines together', async ({ page 
   await open(page)
   await page.getByRole('combobox').click()
   await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
-  await expect(lines(page)).toHaveCount(5)
+  await expect(lines(page)).toHaveCount(4)
 
   await page.getByRole('button', { name: zh.chatLog.filter.first }).click()
   await expect(lines(page)).toHaveCount(1)
@@ -115,6 +116,9 @@ test('filters, search and hiding bots narrow the lines together', async ({ page 
   await expect(lines(page)).toContainText('!打卡')
 
   await page.getByRole('button', { name: zh.chatLog.filter.all }).click()
+  await expect(page.getByRole('checkbox', { name: zh.chatLog.hideBots })).toBeChecked()
+  await page.getByRole('checkbox', { name: zh.chatLog.hideBots }).uncheck()
+  await expect(lines(page)).toHaveCount(5)
   await page.getByRole('checkbox', { name: zh.chatLog.hideBots }).check()
   await expect(lines(page)).toHaveCount(4)
   await page.getByRole('searchbox', { name: zh.chatLog.search }).fill('sing')

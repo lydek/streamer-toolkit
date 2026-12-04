@@ -15,6 +15,7 @@ type Snapshot = Extract<Incoming, { type: 'snapshot' }>
 const calls = vi.hoisted(() => ({
   log: vi.fn(),
   periods: [] as unknown[],
+  bots: [] as string[],
   redemptions: [] as unknown[],
   redemptionsDown: false,
   listener: undefined as ((msg: Incoming) => void) | undefined,
@@ -30,6 +31,7 @@ vi.mock('./api', async (original) => ({
       if (path === '/api/admin/chat/log') return calls.log(init?.params?.query)
       if (path === '/api/admin/chat/periods') return Promise.resolve(calls.periods)
       if (path === '/api/admin/redemptions') return calls.redemptionsDown ? Promise.reject(new Error('redemptions down')) : Promise.resolve({ items: calls.redemptions })
+      if (path === '/api/admin/chat/bots') return Promise.resolve(calls.bots)
       return Promise.resolve([])
     },
   },
@@ -73,6 +75,7 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   calls.log.mockReset()
   calls.periods = [PERIOD]
+  calls.bots = []
   calls.redemptions = []
   calls.redemptionsDown = false
 })
@@ -110,6 +113,16 @@ const live = (n: number): Extract<Incoming, { type: 'chat.message' }> => ({
 })
 
 describe('ChatLogPage', () => {
+  it('hides bot messages until 隱藏機器人 is unticked', async () => {
+    calls.bots = ['fan']
+    const wrapper = await openPeriod()
+    expect(wrapper.get<HTMLInputElement>('#hide-bots').element.checked).toBe(true)
+    expect(rows(wrapper)).toHaveLength(0)
+    await wrapper.get('#hide-bots').setValue(false)
+    expect(rows(wrapper)).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('keeps the live alert and redemption lines as new chat pushes the oldest out', async () => {
     calls.redemptions = [{ redeemed_at: '2026-11-30T10:01:40.500Z', user_name: 'Berry', reward_title: '喝水提醒', user_input: '' }]
     const wrapper = await setup()
