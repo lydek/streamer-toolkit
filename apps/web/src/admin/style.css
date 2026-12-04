@@ -114,6 +114,26 @@ main :is(form, p) {
   max-width: 48rem;
 }
 
+/* Notifications sit at the bottom right, clear of a chat panel docked there (ChatDock.vue gives its width) and of
+   group tabs put at the bottom. !important: PrimeVue writes the toast's position as an inline style. */
+.p-toast.p-toast-bottom-right {
+  --toast-right: calc(var(--dock-right, 0px) + 1.5rem);
+  right: var(--toast-right) !important;
+  bottom: 1.5rem !important;
+  /* Large text widens a toast: never past the window's left edge. */
+  max-width: calc(100vw - var(--toast-right) - 0.75rem);
+}
+
+body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
+  bottom: 6.5rem !important;
+}
+
+/* The slide-in chat panel (24rem) too, where the window has room for both side by side (51.5rem). Not a media query:
+   its rem does not follow the text size. */
+body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
+  --toast-right: clamp(1.5rem, (100vw - 51.5rem) * 999, 25.5rem);
+}
+
 /* Below 600px the group tabs are a fixed bottom bar (AppBar.vue); keep the page end clear of it, and show
    notifications just above it. */
 @media (max-width: 599.98px) {
@@ -121,9 +141,9 @@ main :is(form, p) {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 
-  /* !important: PrimeVue writes the toast's position as an inline style. */
-  .p-toast.p-toast-top-right {
-    top: auto !important;
+  .p-toast.p-toast-bottom-right,
+  body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
+    --toast-right: 1.25rem;
     bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
   }
 }
