@@ -80,6 +80,9 @@ pub struct Settings {
     /// The admin UI's text size in percent (the Host checks the range). `None`: never changed, 100.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_size: Option<u16>,
+    /// The admin UI's theme. `None`: never changed, `lavender`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theme: Option<AdminTheme>,
     /// 兌換時播放: settle redemptions on Twitch by what they played (fulfilled when everything played, refunded
     /// otherwise). `None`: never changed, on.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -119,6 +122,23 @@ pub struct Settings {
     pub clips: ClipsSettings,
     /// 揪團.
     pub raids: RaidSettings,
+}
+
+/// The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum AdminTheme {
+    System,
+    Lavender,
+    Contrast,
+    Mocha,
+    Graphite,
+    SakuraNight,
+    Daylight,
+    Milktea,
+    Sakura,
+    Slate,
+    ContrastLight,
 }
 
 /// Whether the admin UI docks the chat on wide windows, how wide (CSS pixels; the Host checks the range) and on
@@ -664,6 +684,7 @@ impl Default for Settings {
             services: None,
             tab_bar: None,
             text_size: None,
+            theme: None,
             settle_redemptions: None,
             console: None,
             record_retention: None,

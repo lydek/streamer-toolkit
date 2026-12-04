@@ -61,6 +61,7 @@ import type { ChatEvent } from '../overlay/chat/chat'
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, trimOldest, wantAvatars } from './chatDisplay'
 import ChatDisplayMenu from './ChatDisplayMenu.vue'
 import ChatLine from './ChatLine.vue'
+import { paintedTheme } from './theme'
 import type { FeedAlert } from './alertFeed'
 import { type ChatLog, type LoggedChat, type Rgb, backgroundOf, nameColor, pause, resume } from './chatLog'
 
@@ -104,10 +105,12 @@ const COLOR_LIMIT = 2000
 let lastTop = 0
 
 function color(m: ChatEvent) {
+  // Read on every call, so the list redraws when the surface changes even if every color was cached.
+  const surface = bg.value
   const key = `${m.payload.color}|${m.payload.userId}`
   let c = colors.get(key)
   if (!c) {
-    colors.set(key, (c = nameColor(m.payload.color, m.payload.userId, bg.value)))
+    colors.set(key, (c = nameColor(m.payload.color, m.payload.userId, surface)))
     trimOldest(colors, COLOR_LIMIT)
   }
   return c
@@ -156,9 +159,15 @@ watch(
   { flush: 'post', immediate: true },
 )
 
-onMounted(() => {
-  bg.value = backgroundOf(el.value!, bg.value)
+// Name colors are fitted to the surface behind the list: read it on mount and after every theme switch.
+function fitColors() {
   colors.clear()
+  bg.value = backgroundOf(el.value!, bg.value)
+}
+watch(paintedTheme, fitColors, { flush: 'post' })
+
+onMounted(() => {
+  fitColors()
   // A reopened drawer starts at the latest message; a paused dock stays where the reader left it.
   if (!props.inDock || !props.log.paused) void jump()
 })

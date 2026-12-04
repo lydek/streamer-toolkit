@@ -1201,6 +1201,68 @@ async fn mixer_mic_persists_and_rejects_bad_names() {
 }
 
 #[tokio::test]
+async fn theme_persists_and_rejects_unknown_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let app_for = |dir: &PathBuf| {
+        let mut config = test_config();
+        config.data_dir = dir.clone();
+        host_app(config)
+    };
+    let put = |body: &str| {
+        get_req("/api/admin/theme", "127.0.0.1:47810")
+            .method(Method::PUT)
+            .header(header::ORIGIN, "http://127.0.0.1:47810")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_owned()))
+            .unwrap()
+    };
+    let get = |app: Router| async move {
+        let res = app
+            .oneshot(
+                get_req("/api/admin/theme", "127.0.0.1:47810")
+                    .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+    };
+
+    let app = app_for(&dir);
+    assert_eq!(get(app.clone()).await, serde_json::Value::Null);
+    for name in [r#""system""#, r#""contrast-light""#, r#""sakura-night""#] {
+        let res = app.clone().oneshot(put(name)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT, "{name}");
+        // A new router on the same data folder stands in for a restart.
+        assert_eq!(
+            get(app_for(&dir)).await,
+            serde_json::from_str::<serde_json::Value>(name).unwrap()
+        );
+    }
+    for bad in [r#""neon""#, r#""Lavender""#, "1", "not json"] {
+        let res = app.clone().oneshot(put(bad)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{bad}");
+    }
+    assert_eq!(
+        get(app.clone()).await,
+        serde_json::json!("sakura-night"),
+        "bad bodies change nothing"
+    );
+    let unauthorized = get_req("/api/admin/theme", "127.0.0.1:47810")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        app.oneshot(unauthorized).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[tokio::test]
 async fn chat_dock_persists_and_rejects_bad_bodies() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();

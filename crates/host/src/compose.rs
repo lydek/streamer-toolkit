@@ -12,7 +12,7 @@ use crate::{
     diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
     song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
-    update,
+    theme, update,
 };
 
 /// What the router is built from.
@@ -413,6 +413,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let services_dir = config.data_dir.clone();
     let tab_bar = tab_bar::routes(config.data_dir.clone());
     let text_size = text_size::routes(config.data_dir.clone());
+    let theme = theme::routes(config.data_dir.clone());
     let card_packs = card_packs::routes(config.data_dir.clone());
     let card_pack_files = card_packs::file_routes(config.data_dir.clone());
     let updates = update::start(
@@ -541,6 +542,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         services,
         tab_bar,
         text_size,
+        theme,
         card_packs,
         image_sizes::routes(),
         performance_routes,

@@ -3,7 +3,10 @@
     <h2 id="general" tabindex="-1">{{ t('settings.general') }}</h2>
     <p v-if="unreadable" role="alert">{{ t('settings.unreadable') }}</p>
     <!-- Dragging changes only the preview; letting go applies it to the window, so the page does not jump. -->
-    <FormPanel>
+    <FormPanel :heading="t('settings.appearance')">
+      <FormRow :label="t('settings.theme')" label-id="theme-label" top>
+        <ThemePicker labelledby="theme-label" />
+      </FormRow>
       <FormRow :label="t('settings.textSize')" input-id="text-size">
         <span class="slider">
           <input
@@ -53,6 +56,7 @@ import FormRow from './FormRow.vue'
 import { errorToast } from './toasts'
 import OutputDevicePicker from './OutputDevicePicker.vue'
 import { TEXT_SIZE, saveTextSize, useTextSize } from './textsize'
+import ThemePicker from './ThemePicker.vue'
 
 // Settings › general. The page (SettingsView.vue) runs `loads` with its other loads; whether this build can look for
 // a new version comes with the update check's setting and goes to the about section (`canCheck`).

@@ -10814,6 +10814,71 @@
         }
       }
     },
+    "/api/admin/theme": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The chosen theme; `null` when never changed (`lavender`).",
+        "operationId": "theme",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AdminTheme"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the theme.",
+        "operationId": "set_theme",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminTheme"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/twitch": {
       "get": {
         "tags": [
@@ -11180,6 +11245,23 @@
             "minimum": 0
           }
         }
+      },
+      "AdminTheme": {
+        "type": "string",
+        "description": "The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.",
+        "enum": [
+          "system",
+          "lavender",
+          "contrast",
+          "mocha",
+          "graphite",
+          "sakura-night",
+          "daylight",
+          "milktea",
+          "sakura",
+          "slate",
+          "contrast-light"
+        ]
       },
       "AfterNumbers": {
         "type": "object",

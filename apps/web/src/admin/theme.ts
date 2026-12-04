@@ -1,5 +1,8 @@
 import { definePreset } from '@primeuix/themes'
 import Aura from '@primeuix/themes/aura'
+import { computed, ref } from 'vue'
+import { type Schemas, api, client } from './api'
+import { THEME_IDS, applyTheme } from './themes'
 
 // docs/decisions.md 視覺風格. Surface: OKLCH hue 278°, chroma 0.028. Primary: hue 300°, chroma 0.13 clipped into
 // sRGB, with 400 (Aura's dark primary color) set to the accent #d8b7ff.
@@ -98,3 +101,77 @@ export const theme = definePreset(Aura, {
     },
   },
 })
+
+// ---- The chosen theme (設定 › 一般) ----
+
+export type ThemeChoice = Schemas['AdminTheme']
+
+// settings.json is the record. Only the theme's name is cached here, so the window starts in it before the Host answers.
+const CACHE_KEY = 'admin-theme'
+const choice = ref<ThemeChoice>('lavender')
+export const themeChoice = computed(() => choice.value)
+let prefersLight: MediaQueryList | undefined
+let loading: Promise<void> | undefined
+let saved: ThemeChoice = 'lavender'
+let revision = 0
+let write = Promise.resolve()
+
+/** The theme shown for a choice: `system` is the lavender and daylight pair. */
+const shownTheme = (c: ThemeChoice, light: boolean) => (c === 'system' ? (light ? 'daylight' : 'lavender') : c)
+
+const painted = ref('lavender')
+/** The theme on screen: changes after a switch has painted, for colors worked out in script. */
+export const paintedTheme = computed(() => painted.value)
+
+function paint() {
+  const id = shownTheme(choice.value, prefersLight?.matches ?? false)
+  applyTheme(id)
+  painted.value = id
+}
+
+function show(next: ThemeChoice) {
+  choice.value = next
+  localStorage.setItem(CACHE_KEY, next)
+  paint()
+}
+
+/** Reads the saved theme once; a failed read is tried again on the next call. A pick made meanwhile is newer. */
+export function loadTheme(): Promise<void> {
+  loading ??= api(client.GET('/api/admin/theme'))
+    .then((answer) => {
+      if (revision) return
+      saved = answer ?? 'lavender'
+      show(saved)
+    })
+    .catch(() => {
+      loading = undefined
+    })
+  return loading
+}
+
+/** Called before the app mounts: shows the cached theme at once, then the saved one. */
+export function startTheme() {
+  prefersLight = window.matchMedia('(prefers-color-scheme: light)')
+  prefersLight.addEventListener('change', paint)
+  const cached = localStorage.getItem(CACHE_KEY) as ThemeChoice
+  saved = [...THEME_IDS, 'system'].includes(cached) ? cached : 'lavender'
+  show(saved)
+  void loadTheme()
+}
+
+/** Shows the theme at once and saves it; a failed save puts the saved one back and throws, for the caller to report. */
+export async function saveTheme(next: ThemeChoice) {
+  const version = ++revision
+  show(next)
+  const request = write.then(async () => {
+    await api(client.PUT('/api/admin/theme', { body: next }))
+    saved = next
+  })
+  write = request.catch(() => {})
+  try {
+    await request
+  } catch (e) {
+    if (version === revision) show(saved)
+    throw e
+  }
+}
