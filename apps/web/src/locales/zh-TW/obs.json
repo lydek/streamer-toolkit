@@ -116,6 +116,7 @@
     "scenes": "{n} 個場景",
     "noScene": "沒有用在任何場景",
     "volume": "{input}的音量",
+    "volumeDb": "{input}的音量（dB）",
     "silent": "−∞ dB",
     "mute": "靜音：{input}",
     "monitorOf": "監聽：{input}",

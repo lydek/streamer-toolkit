@@ -8,7 +8,7 @@
       {{ t('scene.notConnected') }}
       <RouterLink to="/settings/connections#obs">{{ t('scene.connect') }}</RouterLink>
     </p>
-    <section v-else class="stack" :aria-label="t('mixer.inputs')">
+    <section v-else class="stack mix-page" :aria-label="t('mixer.inputs')">
       <div class="mix-head">
         <label for="mix-scene">{{ t('mixer.scene') }}</label>
         <Select :model-value="mixPick" input-id="mix-scene" :options="pickOptions" option-label="label" option-value="value" @update:model-value="setMixPick" />
@@ -85,6 +85,11 @@ const pickOptions = computed(() => {
 </script>
 
 <style scoped>
+/* On a wide window the names stay near their faders. */
+.mix-page {
+  max-width: 64rem;
+}
+
 .mix-head {
   display: flex;
   flex-wrap: wrap;
