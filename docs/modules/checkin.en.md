@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: b747a8dd5279f8cb38949d9d61fec17d31afce80c786e2a5747d7c6a3d1c45dc -->
+<!-- source: docs/modules/checkin.md source-sha256: 5710715bbf497f6f818efab50377a4ebe53e2c9b8de95fbb88d53c0e269dca9a -->
 [繁體中文](checkin.md) | **English**
 
 # Daily check-in
@@ -30,7 +30,7 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 
 ## OBS stamp card
 - `/overlay/checkin/`: a successful check-in shows the viewer's name, avatar and stamp card, with a different effect when the card fills up; many check-ins at once show one card at a time, in order; repeat check-ins on the same day show nothing by default, and the card style can choose to show them (nothing is recorded; a redelivered redemption event never shows again).
-- Card style (the 卡片樣式 tab): a built-in preset (簡約 simple, 手帳 journal), a background color or image, a stamp color or image, slots per row, a title and a description (they may hold `#觀眾#` `#章數#` `#次數#` `#格數#`, filled in by the Host and shown by the overlay as text only), and the entry animation; an animation pack (a zip of HTML, CSS, images, fonts and sounds, with no code) can also be uploaded and picked like a preset. After saving, the next card uses the new style; 在 OBS 試播 (test in OBS) queues a sample card in the saved style without recording anything. Images may only be PNG, JPG, GIF or WebP (no SVG), the extension must match the start of the file, at most 5 MB; they are stored in the data folder's `checkin/` and backed up and restored with the rest.
+- Card style (the 卡片樣式 tab): a built-in preset (簡約 simple, 手帳 journal), a background color or image, a stamp color or image, slots per row, a title and a description (they may hold `#觀眾#` `#章數#` `#次數#` `#格數#`, filled in by the Host and shown by the overlay as text only), and the entry animation; an animation pack (a zip of HTML, CSS, images, fonts and sounds, with no code) can also be uploaded and picked like a preset. The preview is 2:1 like the suggested OBS size; with few slots per row and many slots, the built-in card shrinks until all of it fits. After saving, the next card uses the new style; 在 OBS 試播 (test in OBS) queues a sample card in the saved style without recording anything. Images may only be PNG, JPG, GIF or WebP (no SVG), the extension must match the start of the file, at most 5 MB; they are stored in the data folder's `checkin/` and backed up and restored with the rest.
 - Each row of the full page can push the viewer's stamp card to the screen (queued on the presentation queue, no check-in recorded); 隱藏畫面卡片 at the top takes the card on screen away at once.
 - The simulator in the drawer tests the overlay without writing records. Details in [architecture.en.md](../architecture.en.md) "Stamp card overlay".
 
