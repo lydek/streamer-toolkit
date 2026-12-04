@@ -5451,7 +5451,7 @@ export interface components {
             reward_id: string;
             /**
              * Format: int32
-             * @description 0–100 %; `null` follows the sound master volume.
+             * @description 0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.
              */
             volume?: number | null;
         };
@@ -5460,7 +5460,7 @@ export interface components {
             position: components["schemas"]["MediaPosition"];
             /**
              * Format: int32
-             * @description 0–100 %; `null` follows the sound master volume.
+             * @description 0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.
              */
             volume?: number | null;
         };

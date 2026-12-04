@@ -719,4 +719,6 @@ async fn the_media_event_type_matches_what_the_bus_sends() {
     let wire: Value = serde_json::from_str(&events.try_recv().unwrap()).unwrap();
     let typed: MediaPlayEvent = serde_json::from_value(wire.clone()).unwrap();
     assert_eq!(serde_json::to_value(typed).unwrap(), wire);
+    // The rule's 30% under the 50% master volume.
+    assert_eq!(wire["payload"]["volume"], 15);
 }

@@ -119,7 +119,7 @@ pub struct MediaRuleBody {
     /// A media library item.
     pub media_id: String,
     pub position: MediaPosition,
-    /// 0–100 %; `null` follows the sound master volume.
+    /// 0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.
     pub volume: Option<u8>,
 }
 
@@ -138,7 +138,7 @@ impl From<MediaRule> for MediaRuleBody {
 pub struct MediaRuleInput {
     pub media_id: String,
     pub position: MediaPosition,
-    /// 0–100 %; `null` follows the sound master volume.
+    /// 0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.
     pub volume: Option<u8>,
 }
 

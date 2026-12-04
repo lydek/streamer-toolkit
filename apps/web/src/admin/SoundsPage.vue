@@ -1,5 +1,20 @@
 <template>
   <FullPage tile="sound" overlay="sound" :status="library ? t('sound.count', { n: library.sounds.length }) : undefined">
+    <!-- Applied on top of every sound's own volume and the reward videos'. Dragging changes only the number shown;
+         letting go saves it. -->
+    <div class="master">
+      <label for="sound-master">{{ t('sound.master') }}</label>
+      <input
+        id="sound-master"
+        v-model.number="master.value.value"
+        type="range"
+        min="0"
+        max="100"
+        :disabled="!library"
+        @change="master.commit()"
+      />
+      <output for="sound-master">{{ master.value.value }}%</output>
+    </div>
     <div class="stack">
       <FilePick ref="pick" input-id="sound-file" :label="t('sound.file')" icon="pi pi-plus" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" :disabled="busy" @pick="choose" />
       <p v-if="importError" role="alert">{{ importError }}</p>
@@ -24,10 +39,11 @@
 
 <script setup lang="ts">
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { useDrawerSetting } from './drawer'
 import FullPage from './FullPage.vue'
 import FilePick from './FilePick.vue'
 import { errorToast, successToast } from './toasts'
@@ -43,6 +59,9 @@ const failed = ref('')
 const importError = ref('')
 const busy = ref(false)
 const rewards = ref<Schemas['Reward'][]>([])
+const savedMaster = ref(100)
+const master = useDrawerSetting(savedMaster, (volume) => api(client.PUT('/api/admin/sounds/volume', { body: { volume } })))
+watch(library, (l) => l && (savedMaster.value = l.volume))
 // Reward titles for each sound's "used by"; what a reward plays is set on 兌換時播放.
 const rewardTitles = computed(() => new Map(rewards.value.map((r) => [r.id, r.title])))
 
@@ -96,6 +115,29 @@ void loadRewards()
 <style scoped>
 .copy {
   align-self: flex-start;
+}
+
+.master {
+  display: grid;
+  grid-template-columns: 8rem minmax(4rem, 20rem) 2.75rem;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.master input {
+  min-width: 0;
+  accent-color: var(--p-primary-color);
+}
+
+.master output {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .sounds {

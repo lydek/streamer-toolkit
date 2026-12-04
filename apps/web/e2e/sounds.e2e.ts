@@ -142,7 +142,7 @@ test('the page imports, renames, changes the volume and deletes sounds', async (
 
   const name = page.getByLabel(zh.sound.label).nth(1)
   await name.fill('Ding')
-  await page.getByLabel(zh.sound.volume).nth(1).fill('40')
+  await page.getByLabel(zh.sound.volume, { exact: true }).nth(1).fill('40')
   await name.focus()
   // Leaving the page saves what was typed without Enter.
   await page.getByRole('navigation', { name: zh.nav.label }).getByRole('link', { name: zh.nav.groups.home }).click()

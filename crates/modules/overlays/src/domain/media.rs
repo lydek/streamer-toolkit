@@ -108,7 +108,7 @@ pub struct MediaRule {
     pub reward_id: String,
     pub media_id: String,
     pub position: Position,
-    /// Percent, 0–100; `None` follows the sound master volume. A GIF has no sound.
+    /// Percent, 0–100, under the sound master volume; `None` is 100 (the master volume as it is). A GIF has no sound.
     pub volume: Option<u8>,
 }
 

@@ -106,21 +106,6 @@
           />
           <output for="player-volume">{{ volumeDraft ?? status?.volume ?? 0 }}%</output>
         </div>
-        <div class="vol-row">
-          <label for="sound-volume">{{ t('music.player.soundVolumeShort') }}</label>
-          <input
-            id="sound-volume"
-            type="range"
-            min="0"
-            max="100"
-            :value="soundVolume ?? 0"
-            :disabled="soundVolume === undefined"
-            :aria-label="t('music.player.soundVolume')"
-            @input="soundVolume = Number(($event.target as HTMLInputElement).value)"
-            @change="saveSoundVolume"
-          />
-          <output for="sound-volume">{{ soundVolume ?? 0 }}%</output>
-        </div>
       </div>
     </div>
   </div>
@@ -161,11 +146,6 @@ const timeText = computed(() => `${formatLength(seekDraft.value ?? position.valu
 const volumeDraft = ref<number>()
 // The saved volume has arrived: show it again.
 watch(() => status.value?.volume, () => (volumeDraft.value = undefined))
-const soundVolume = ref<number>()
-api(client.GET('/api/admin/sounds')).then(
-  (s) => (soundVolume.value = s.volume),
-  (e) => emit('error', e),
-)
 
 async function send(body: Schemas['PlayerControl']) {
   try {
@@ -186,14 +166,6 @@ async function saveOptions(volume: number, shuffle: boolean) {
     await api(client.PUT('/api/admin/music/player/options', { body: { volume, shuffle } }))
   } catch (e) {
     volumeDraft.value = undefined
-    emit('error', e)
-  }
-}
-
-async function saveSoundVolume() {
-  try {
-    await api(client.PUT('/api/admin/sounds/volume', { body: { volume: soundVolume.value ?? 100 } }))
-  } catch (e) {
     emit('error', e)
   }
 }

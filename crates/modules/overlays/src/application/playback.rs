@@ -26,7 +26,7 @@ pub struct MediaShow {
     pub media_id: String,
     pub format: MediaFormat,
     pub position: Position,
-    /// Percent, as it plays (the sound master volume unless the rule sets its own).
+    /// Percent, as it plays: the sound master volume times the rule's own.
     pub volume: u8,
     pub duration_ms: u32,
 }
@@ -123,9 +123,9 @@ impl<R: OverlayRepository> OverlayService<R> {
         let library = self.playback.library.lock().unwrap();
         let rule = library.rules.iter().find(|r| r.reward_id == reward_id)?;
         let entry = library.entries.iter().find(|e| e.id == rule.media_id)?;
-        let volume = rule
-            .volume
-            .unwrap_or_else(|| (self.playback.deps.master_volume)());
+        let own = u16::from(rule.volume.unwrap_or(100));
+        let master = u16::from((self.playback.deps.master_volume)().min(100));
+        let volume = (own.min(100) * master / 100) as u8;
         Some((
             MediaShow {
                 media_id: entry.id.clone(),

@@ -129,7 +129,7 @@ pub struct Deps {
     /// Queues reward videos and GIFs with the other overlay items.
     pub presenter: Arc<Presenter>,
     pub modules: Arc<Modules>,
-    /// The sound module's master volume, in percent: a reward video plays at it unless its rule sets its own.
+    /// The sound module's master volume, in percent: a reward video's own volume plays under it.
     pub master_volume: Box<dyn Fn() -> u8 + Send + Sync>,
 }
 
