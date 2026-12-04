@@ -16677,7 +16677,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "0–100 %; `null` follows the sound master volume.",
+            "description": "0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.",
             "minimum": 0
           }
         }
@@ -16701,7 +16701,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "0–100 %; `null` follows the sound master volume.",
+            "description": "0–100 %, multiplied by the sound master volume; `null`: the master volume as it is.",
             "minimum": 0
           }
         }

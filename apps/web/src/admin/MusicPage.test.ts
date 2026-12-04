@@ -223,14 +223,13 @@ describe('MusicPage player', () => {
     expect(wrapper.text()).not.toContain(t('music.player.playing', { title: 'Lo-fi Morning' }))
   })
 
-  it('saves the music and sound volumes and the order', async () => {
+  it('saves the music volume and the order', async () => {
     const wrapper = await page()
     await receive(snapshot(player()))
-    expect(wrapper.get<HTMLInputElement>('#sound-volume').element.value).toBe('80')
+    // The sound master volume is on 音效 only.
+    expect(wrapper.find('#sound-volume').exists()).toBe(false)
     await slide(wrapper, 'player-volume', 30)
     expect(put).toHaveBeenCalledWith('/api/admin/music/player/options', { body: { volume: 30, shuffle: false } })
-    await slide(wrapper, 'sound-volume', 60)
-    expect(put).toHaveBeenCalledWith('/api/admin/sounds/volume', { body: { volume: 60 } })
     await wrapper.get('#player-shuffle').setValue(true)
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/music/player/options', { body: { volume: 50, shuffle: true } })
