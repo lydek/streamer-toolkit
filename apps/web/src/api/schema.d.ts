@@ -361,7 +361,7 @@ export interface paths {
         };
         /** The panel's state; `null` when never changed (the admin UI shows its defaults). */
         get: operations["chat_dock"];
-        /** Saves the panel's state; `width` is 280-560. */
+        /** Saves the panel's state; `width` is 260-640. */
         put: operations["set_chat_dock"];
         post?: never;
         delete?: never;

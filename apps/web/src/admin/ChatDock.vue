@@ -11,7 +11,7 @@
     <i class="pi pi-comments" aria-hidden="true"></i><span class="v">{{ t('dock.title') }}</span>
     <span v-if="unread" class="count">{{ unread > 99 ? '99+' : unread }}</span>
   </button>
-  <!-- The docked chat panel: beside the pages on wide windows (resizable, saved), a slide-in panel below 1000px. -->
+  <!-- The docked chat panel: beside the pages on wide windows (resizable, saved), a slide-in panel below 1100px. -->
   <aside
     v-if="shown"
     id="chat-dock"
@@ -262,7 +262,7 @@ function startResize(e: PointerEvent) {
   )
 }
 function resizeByKey(e: KeyboardEvent) {
-  const step = e.shiftKey ? 64 : 16
+  const step = e.shiftKey ? 80 : 20
   const delta = (dock.side === 'left' ? { ArrowLeft: -step, ArrowRight: step } : { ArrowLeft: step, ArrowRight: -step })[e.key]
   if (!delta) return
   e.preventDefault()

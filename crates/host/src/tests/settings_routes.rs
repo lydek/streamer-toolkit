@@ -1257,9 +1257,21 @@ async fn chat_dock_persists_and_rejects_bad_bodies() {
         serde_json::json!({ "open": true, "width": 360, "side": "left" })
     );
 
+    for width in [260, 640] {
+        let body = format!(r#"{{"open":true,"width":{width},"side":"left"}}"#);
+        let res = app.clone().oneshot(put(&body)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT, "{width}");
+    }
+    let res = app
+        .clone()
+        .oneshot(put(r#"{"open":true,"width":360,"side":"left"}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
     for bad in [
-        r#"{"open":true,"width":279}"#,
-        r#"{"open":true,"width":561}"#,
+        r#"{"open":true,"width":259}"#,
+        r#"{"open":true,"width":641}"#,
         r#"{"open":true}"#,
         r#"{"open":true,"width":360,"side":"middle"}"#,
         "not json",

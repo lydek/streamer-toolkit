@@ -2,12 +2,13 @@ import { reactive, readonly } from 'vue'
 import { type Schemas, api, client } from './api'
 
 /** The docked chat panel's width range in CSS pixels (the Host checks the same range). */
-export const DOCK_MIN = 280
-export const DOCK_MAX = 560
+export const DOCK_MIN = 260
+export const DOCK_MAX = 640
 export const DOCK_DEFAULT = 340
-/** The pages beside the docked panel keep at least this width; narrower windows get the slide-in panel. */
+/** The pages beside the docked panel keep at least this width. */
 export const PAGE_MIN = 720
-export const DOCK_WIDE_QUERY = `(min-width: ${DOCK_MIN + PAGE_MIN}px)`
+/** Narrower windows get the slide-in panel: below this a docked chat squeezes the page too much. */
+export const DOCK_WIDE_QUERY = '(min-width: 1100px)'
 
 /** The width the docked panel is shown at: the saved one, narrowed so the pages keep `PAGE_MIN`. */
 export const shownWidth = (saved: number, viewport: number) => Math.min(saved, Math.max(DOCK_MIN, viewport - PAGE_MIN))

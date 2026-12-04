@@ -1229,7 +1229,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Saves the panel's state; `width` is 280-560.",
+        "summary": "Saves the panel's state; `width` is 260-640.",
         "operationId": "set_chat_dock",
         "requestBody": {
           "content": {

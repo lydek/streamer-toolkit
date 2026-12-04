@@ -101,7 +101,8 @@ for (const [width, height, lines] of [
   [1440, 900, 1],
   [1366, 768, 1],
   [1280, 720, 1],
-  [1024, 768, 2],
+  [1100, 768, 2],
+  [1024, 768, 1],
   [800, 800, 2],
   [390, 844, 2],
   [360, 800, 2],
@@ -110,7 +111,7 @@ for (const [width, height, lines] of [
   test(`at ${width}px the app bar takes ${lines} row(s), the tools beside the name and the stop last`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await openLive(page)
-    if (width >= 1000) await expect(page.getByRole('complementary', { name: zh.dock.title })).toBeVisible()
+    if (width >= 1100) await expect(page.getByRole('complementary', { name: zh.dock.title })).toBeVisible()
     if (width < 600) await expect(page.getByRole('banner').locator('.problem')).toBeVisible()
     const rows = await barRows(page)
     expect(rows).toHaveLength(lines)
