@@ -64,7 +64,10 @@
         </FormRow>
 
         <FormRow :label="t('cardStyle.perRow')" input-id="cs-per-row">
-          <InputNumber v-model="form.per_row" input-id="cs-per-row" :min="1" :max="20" :allow-empty="false" />
+          <span class="per-row">
+            <input id="cs-per-row" v-model.number="form.per_row" type="range" min="1" max="20" />
+            <output for="cs-per-row">{{ form.per_row }}</output>
+          </span>
         </FormRow>
 
         <FormRow :label="t('cardStyle.title')" input-id="cs-title">
@@ -146,7 +149,6 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
@@ -316,6 +318,23 @@ void load()
 .preview-col {
   position: sticky;
   top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.75rem);
+}
+
+.per-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.per-row input {
+  flex: 1;
+  min-width: 0;
+  max-width: 20rem;
+}
+
+.per-row output {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
 }
 
 @container view (max-width: 60rem) {

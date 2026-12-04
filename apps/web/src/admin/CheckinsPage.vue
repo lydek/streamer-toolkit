@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="checkin" overlay="checkin">
+  <FullPage tile="checkin" overlay="checkin" :status="counts || undefined">
     <!-- Narrow: 隱藏畫面卡片 stays, the other two go in the ⋮ menu, so the header keeps to one line. -->
     <template #actions>
       <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.open()" />
@@ -21,7 +21,7 @@
     <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
       <div class="field grow">
         <label for="cf-search">{{ t('checkin.page.search') }}</label>
-        <InputText id="cf-search" v-model="search" autocomplete="off" />
+        <InputText id="cf-search" v-model="search" :placeholder="t('checkin.page.searchHint')" autocomplete="off" />
       </div>
       <div class="buttons">
         <Button type="submit" :label="t('redemption.apply')" icon="pi pi-search" />
@@ -33,8 +33,8 @@
       </div>
     </form>
 
-    <!-- Always in the DOM, so screen readers announce changes to the count. -->
-    <p role="status">{{ page ? t('checkin.page.total', { n: page.total }) : '' }}</p>
+    <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
+    <p role="status" class="counts">{{ counts }}</p>
     <p v-if="page?.failed_writes" role="alert" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
@@ -229,7 +229,22 @@ const DOT_LIMIT = 20
 
 const pages = computed(() => pageCount(page.value?.total ?? 0))
 
+// Today's check-ins as the Host counts them (simulated ones left out); unknown until read, or while the read fails.
+const todayCount = ref<number>()
+let todayRequest = 0
+async function loadToday() {
+  const mine = ++todayRequest
+  const count = await api(client.GET('/api/admin/checkin/today')).then((today) => today.count, () => undefined)
+  if (mine === todayRequest) todayCount.value = count
+}
+const counts = computed(() => {
+  if (!page.value) return ''
+  const viewers = t('checkin.page.total', { n: page.value.total })
+  return todayCount.value === undefined ? viewers : `${viewers} · ${t('checkin.page.todayCount', { n: todayCount.value })}`
+})
+
 async function load() {
+  void loadToday()
   const mine = ++request
   try {
     const result = await api(
@@ -274,6 +289,7 @@ function refreshToday() {
   if (now === today.value) return
   if (date.value === today.value) date.value = now
   today.value = now
+  void loadToday()
 }
 
 async function register(v: Schemas['CheckinViewer']) {
@@ -369,6 +385,19 @@ useLiveEvents(2000, (msg) => {
 <style scoped>
 .narrow-only {
   display: none;
+}
+
+/* The header's line shows the counts, so here they are only read out; a short window drops that line (FullPage.vue),
+   and they show here again. */
+@media (min-height: 760.02px) {
+  .counts {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 @container view (max-width: 40rem) {
