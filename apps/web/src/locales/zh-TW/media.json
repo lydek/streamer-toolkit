@@ -15,6 +15,7 @@
     "delete": "刪除",
     "confirmDelete": "確定刪除",
     "cancel": "取消",
+    "usedIn": "用在",
     "usedBy": "刪除後，這些地方會改回預設：",
     "notUsed": "沒有地方用到這個音效。",
     "imported": "已匯入「{label}」。",
