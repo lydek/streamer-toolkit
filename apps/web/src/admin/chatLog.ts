@@ -252,6 +252,7 @@ export function useChatHistory() {
   })
   refresh()
   let connected = false
+  /** Feeds a live message in; true when it added a chat line (not a snapshot, a repeat or the history read). */
   function accept(msg: Incoming) {
     if (msg.type === 'snapshot') {
       if (connected) {
@@ -270,7 +271,9 @@ export function useChatHistory() {
       confirm = true
       refresh(pending.slice(-PENDING_LIMIT / 2))
     }
-    log.value = applyChat(log.value, msg)
+    const before = log.value
+    log.value = applyChat(before, msg)
+    return msg.type === 'chat.message' && log.value !== before
   }
   return { log, accept, historyFailed, pinned }
 }
