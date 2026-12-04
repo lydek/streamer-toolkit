@@ -67,9 +67,13 @@ const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000))
   flex-direction: column;
   height: 100%;
   min-block-size: 7.25rem;
-  border: 1px solid var(--p-surface-500);
+  border: 1px solid transparent;
   border-radius: 6px;
   background: var(--p-surface-900);
+}
+
+.tile-wrap:hover {
+  background: var(--p-surface-800);
 }
 
 .tile-wrap:has(> .tile[aria-expanded='true']) {
