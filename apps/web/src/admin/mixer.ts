@@ -40,6 +40,22 @@ export function mixSections(state: State, scene: string | undefined) {
   }
 }
 
+/**
+ * Each source's kind as the scenes' items name it, groups' items included. An input that is no scene item (OBS's
+ * global audio devices) has none.
+ */
+export function sourceKinds(state: State): Map<string, string> {
+  const kinds = new Map<string, string>()
+  const add = (items: Schemas['SceneItem'][]) => {
+    for (const i of items) {
+      kinds.set(i.source, i.kind)
+      add(i.children ?? [])
+    }
+  }
+  for (const s of state.scenes) add(s.items)
+  return kinds
+}
+
 /** OBS's −∞ as it is stored: silent. */
 export const DB_SILENT = -100
 /** The most gain OBS takes (its advanced audio properties). */

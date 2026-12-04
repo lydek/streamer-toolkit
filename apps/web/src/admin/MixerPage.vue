@@ -31,12 +31,12 @@
       <h2>{{ t('mixer.inScene', { scene }) }}</h2>
       <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
       <ul class="mix-list">
-        <MixerRow v-for="i in sections.on" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" />
+        <MixerRow v-for="i in sections.on" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
       </ul>
       <details v-if="sections.off.length" class="mix-off">
         <summary>{{ t('mixer.notInScene', { n: sections.off.length }) }}</summary>
         <ul class="mix-list">
-          <MixerRow v-for="i in sections.off" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" />
+          <MixerRow v-for="i in sections.off" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
         </ul>
       </details>
     </section>
@@ -54,7 +54,7 @@ import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { FOLLOW_LIVE, FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, setMixPick, useMeters, useMic } from './mixer'
+import { FOLLOW_LIVE, FOLLOW_PREVIEW, mixPick, mixScene, mixSections, setMic, setMixPick, sourceKinds, useMeters, useMic } from './mixer'
 import MixerRow from './MixerRow.vue'
 import { obsReady } from './scenes'
 
@@ -73,6 +73,7 @@ async function pickMic(input: string | null) {
 }
 const scene = computed(() => (state.value ? mixScene(state.value, mixPick.value) : undefined))
 const sections = computed(() => (state.value ? mixSections(state.value, scene.value) : { on: [], off: [] }))
+const kinds = computed(() => (state.value ? sourceKinds(state.value) : new Map<string, string>()))
 const pickOptions = computed(() => {
   const s = state.value
   if (!s) return []
@@ -88,6 +89,9 @@ const pickOptions = computed(() => {
 /* On a wide window the names stay near their faders. */
 .mix-page {
   max-width: 64rem;
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
 }
 
 .mix-head {

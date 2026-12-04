@@ -109,6 +109,25 @@ describe('MixerPage', () => {
     await flushPromises()
   })
 
+  it('draws each source kind, and reddens the row of the chosen mic while it is muted', async () => {
+    const wrapper = await page()
+    const obs = state('Game')
+    obs.scenes[0].items = [{ source: 'Folder', kind: 'group', children: [{ source: 'Game audio', kind: 'ffmpeg_source' }] }] as never[]
+    snapshot(obs)
+    await flushPromises()
+    const row = (name: string) => wrapper.findAll('.mix-row').find((r) => r.get('.mix-name b').text() === name)!
+    expect(row('Game audio').get('.mix-name .pi').classes()).toContain('pi-video')
+    // A muted input that is not the mic stays as it is.
+    expect(row('Discord').classes()).not.toContain('mic-off')
+    expect(row('Mic').classes()).not.toContain('mic-off')
+    send({ type: 'obs.state', payload: { ...obs, inputs: [input('Mic', [], { global: true, muted: true })] } })
+    await flushPromises()
+    expect(row('Mic').classes()).toContain('mic-off')
+    send({ type: 'obs.state', payload: obs })
+    await flushPromises()
+    expect(row('Mic').classes()).not.toContain('mic-off')
+  })
+
   it('lists the live scene inputs first, follows the live scene, and keeps a picked one', async () => {
     const wrapper = await page()
     snapshot(state('Game'))
