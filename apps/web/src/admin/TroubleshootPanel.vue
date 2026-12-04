@@ -10,6 +10,8 @@
       <dl v-else class="facts">
         <dt>{{ t('troubleshoot.twitchApi') }}</dt>
         <dd>
+          <!-- The words beside each dot say the same, so colour is never the only sign. -->
+          <span class="dot" :class="conn.twitch_signed_in && conn.twitch_latency_ms != null ? 'ok' : 'bad'" aria-hidden="true"></span>
           {{
             !conn.twitch_signed_in
               ? t('troubleshoot.signedOut')
@@ -28,6 +30,7 @@
         </template>
         <dt>EventSub</dt>
         <dd>
+          <span class="dot" :class="conn.eventsub_connected ? 'ok' : 'bad'" aria-hidden="true"></span>
           {{ t(conn.eventsub_connected ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
           <template v-if="conn.eventsub_subscriptions != null">
             · {{ t('troubleshoot.subscriptions', { n: conn.eventsub_subscriptions }) }}
@@ -36,6 +39,7 @@
         </dd>
         <dt>OBS</dt>
         <dd>
+          <span class="dot" :class="conn.obs_connected ? 'ok' : 'bad'" aria-hidden="true"></span>
           {{ t(conn.obs_connected ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
           <RouterLink v-if="!conn.obs_connected" to="/settings/connections#obs" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
@@ -153,6 +157,22 @@ void loadLog()
 </script>
 
 <style scoped>
+.dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+}
+
+.dot.ok {
+  background: var(--p-green-400);
+}
+
+.dot.bad {
+  background: var(--p-red-400);
+}
+
 .cards {
   gap: 1rem;
 }

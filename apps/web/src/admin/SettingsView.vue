@@ -14,6 +14,14 @@
           <RouterLink :to="`/settings/${s}`" replace :aria-current="s === section ? 'page' : undefined">
             <i :class="SECTION_ICONS[s]" aria-hidden="true"></i>
             <span class="tab-label" :data-label="t(`settings.menu.${s}`)">{{ t(`settings.menu.${s}`) }}</span>
+            <span
+              v-if="s === 'connections' && connectionDot"
+              class="menu-dot"
+              :class="connectionDot.state"
+              role="img"
+              :title="connectionDot.text"
+              :aria-label="connectionDot.text"
+            ></span>
           </RouterLink>
           <!-- Under 功能, while it is open: each group, to jump straight to it, with how many of its features are on. -->
           <template v-if="s === 'features' && section === 'features' && modules">
@@ -84,7 +92,7 @@ import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import { GROUPS, showUnbuilt } from './tabs'
 import { errorToast } from './toasts'
-import { setTwitchOverview } from './status'
+import { isDown, obsLight, servicesDown, setTwitchOverview, twitchLight, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 
 // Settings apply at once, like a drawer's (no Save button); leaving the page submits a field still being edited.
@@ -128,6 +136,19 @@ const live = useLiveEvents()
 // Computed, so the page renders again only when these change, not on every live message.
 const liveObs = computed(() => live.value.obs)
 const liveDevices = computed(() => live.value.consoleDevices)
+// 連線's dot: red when Twitch or OBS in use is down, yellow while it only reconnects; none when fine or unused.
+const connectionDot = computed(() => {
+  const failed = live.value.status === 'failed'
+  const down = [
+    { service: 'Twitch', down: servicesDown.twitch, light: twitchLight(twitchOverview.value, failed) },
+    { service: 'OBS', down: servicesDown.obs, light: obsLight(live.value) },
+  ].filter((s) => s.down && isDown(s.light))
+  if (!down.length) return undefined
+  return {
+    state: down.some((s) => s.light.state === 'error') ? 'error' : 'reconnecting',
+    text: down.map((s) => t('settings.serviceState', { service: s.service, state: t(s.light.key) })).join('、'),
+  }
+})
 const general = ref<InstanceType<typeof SettingsGeneral>>()
 const connections = ref<InstanceType<typeof SettingsConnections>>()
 // Whether this build can look for a new version (the update check's read, in 一般); 關於 shows it.
@@ -227,7 +248,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .settings {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: 13rem minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
   margin-top: 1rem;
@@ -268,6 +289,22 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
 }
 
+.menu-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-radius: 50%;
+}
+
+.menu-dot.reconnecting {
+  background: var(--p-yellow-400);
+}
+
+.menu-dot.error {
+  background: var(--p-red-400);
+}
+
 .sub-count {
   font-variant-numeric: tabular-nums;
 }
@@ -282,7 +319,7 @@ onBeforeUnmount(() => {
 }
 
 /* A narrow page: the menu becomes one row that scrolls sideways. */
-@container view (max-width: 40rem) {
+@container view (max-width: 42rem) {
   .settings {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
