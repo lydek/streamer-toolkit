@@ -4,6 +4,9 @@
     <div class="stream-info">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <FormPanel :heading="t('streamInfo.now')">
+        <template #aside>
+          <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
+        </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
           <InputText id="si-title" v-model="title" class="long" :maxlength="TITLE_MAX" :disabled="!loaded" />
           <template #hint>{{ [...title].length }} / {{ TITLE_MAX }}</template>
@@ -74,6 +77,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
 
 // Twitch's limits, checked again by the Host.
@@ -102,6 +106,21 @@ const languages = computed(() =>
     label: te(`streamInfo.languages.${value}`) ? t(`streamInfo.languages.${value}`) : value,
   })),
 )
+
+// What the form holds, to tell whether it still matches what Twitch last gave or took.
+const form = computed(() => {
+  const picked = category.value
+  return JSON.stringify([
+    // Trimmed as `save` sends it.
+    title.value.trim(),
+    typeof picked === 'string' ? picked && ['typed', picked] : (picked?.id ?? ''),
+    tags.value,
+    newTag.value.trim(),
+    language.value,
+  ])
+})
+const onTwitch = ref('')
+const synced = computed(() => !servicesDown.twitch && form.value === onTwitch.value)
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -132,6 +151,7 @@ async function save() {
     return
   }
   busy.value = true
+  const sent = form.value
   try {
     await api(
       client.PUT('/api/admin/stream-info', {
@@ -143,6 +163,7 @@ async function save() {
         },
       }),
     )
+    onTwitch.value = sent
     toast.add(successToast(t('streamInfo.updated')))
   } catch (e) {
     toast.add(errorToast(message(e)))
@@ -158,6 +179,7 @@ onMounted(async () => {
     category.value = info.category ?? null
     tags.value = info.tags
     language.value = info.language || 'zh'
+    onTwitch.value = form.value
     loaded.value = true
   } catch (e) {
     loadFailed.value = message(e)
@@ -170,6 +192,21 @@ onMounted(async () => {
   display: grid;
   gap: 1rem;
   max-width: 60rem;
+}
+
+.synced {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--p-surface-400);
+  font-size: 0.875rem;
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--p-green-400);
 }
 
 .long {

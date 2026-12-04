@@ -274,6 +274,7 @@
   "streamInfo": {
     "status": "分類：{category}",
     "now": "現在",
+    "synced": "和 Twitch 同步",
     "title": "標題",
     "category": "分類",
     "tags": "標籤",
