@@ -1,9 +1,9 @@
 <template>
   <!-- The background music pages, one part each: 播放 (player and scene rules), 音樂歌單, 音樂庫. -->
   <FullPage tile="bgm" overlay="bgm" :status="live.bgm ? playerLine(live.bgm.payload) : undefined">
-    <p v-if="part === 'player' && notInScene" role="alert" class="note-bar">
+    <p v-if="part === 'player' && notInScene" role="alert" class="banner warn page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-      {{ t('obsSources.problems.bgmNotInScene', { scene: obsSources?.live_scene }) }}
+      <span>{{ t('obsSources.problems.bgmNotInScene', { scene: obsSources?.live_scene }) }}</span>
       <Button
         :label="t('music.addToScene')"
         size="small"
@@ -271,18 +271,6 @@ void refresh()
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-}
-
-.note-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--p-yellow-700);
-  border-radius: 6px;
-  color: var(--p-yellow-200);
-  margin-bottom: 0.75rem;
 }
 
 .section {
