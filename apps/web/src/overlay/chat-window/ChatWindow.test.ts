@@ -105,6 +105,17 @@ it('draws the style the look names, without a restart', async () => {
   expect(w.get('li .text').text()).toBe('hi')
 })
 
+it('moves the window from anything but text', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi')], 'chat_window.changed': [look(2, 70, 100, { time: true })] } })
+  await flushPromises()
+  // Tauri drags only when the element hit has the mark itself.
+  const drags = (selector: string) => w.get(selector).attributes('data-tauri-drag-region') !== undefined
+  for (const area of ['.win', '.lines', 'li', '.status']) expect(drags(area), area).toBe(true)
+  for (const text of ['li time', 'li b', 'li .text', '.status span']) expect(drags(text), text).toBe(false)
+})
+
 it('has no drag bar or close button outside the desktop window', () => {
   expect(mount(ChatWindow, { global: { plugins: [i18n] } }).find('.bar').exists()).toBe(false)
   ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}

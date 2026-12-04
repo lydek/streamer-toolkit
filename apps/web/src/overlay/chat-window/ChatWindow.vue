@@ -1,19 +1,23 @@
 <template>
   <!-- 桌面置頂聊天室: the desktop app's always-on-top window shows this page; read-only, like an overlay. -->
-  <div :class="['win', `style-${look.style}`]" :style="{ '--bg-alpha': look.opacity / 100, zoom: look.zoom / 100 }">
+  <!--
+    Unlocked, everything but the text moves the window. Tauri drags from a `data-tauri-drag-region` element only when
+    it is the one hit, so each area carries it and the text inside stays selectable.
+  -->
+  <div :class="['win', `style-${look.style}`]" :style="{ '--bg-alpha': look.opacity / 100, zoom: look.zoom / 100 }" data-tauri-drag-region>
     <!-- Only inside the desktop window: elsewhere (a browser, OBS) there is no window to drag or close. -->
     <div v-if="inApp" class="bar" data-tauri-drag-region>
       <button type="button" class="close" :aria-label="t('overlay.chatWindow.close')" @click="close">×</button>
     </div>
-    <ol class="lines">
-      <li v-for="line in lines" :key="line.event.id" :class="line.kind" :style="userColor(line)">
+    <ol class="lines" data-tauri-drag-region>
+      <li v-for="line in lines" :key="line.event.id" :class="line.kind" :style="userColor(line)" data-tauri-drag-region>
         <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
         <template v-if="line.kind === 'chat'">
           <!-- Twitch's badge images; one that fails to load shows its name instead. -->
           <template v-if="look.show.badges">
             <template v-for="badge in badgesOf(line.event, badges)" :key="`${badge.setId}/${badge.id}`">
               <span v-if="failed.has(badge.url)" class="badge">{{ badge.title }}</span>
-              <img v-else class="chat-badge-img" :src="badge.url" :alt="badge.title" :title="badge.title" @error="failed.add(badge.url)" />
+              <img v-else class="chat-badge-img" data-tauri-drag-region :src="badge.url" :alt="badge.title" :title="badge.title" @error="failed.add(badge.url)" />
             </template>
           </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
@@ -28,7 +32,7 @@
       </li>
     </ol>
     <!-- After the list: lines that do not fit go off the top, so this always shows. -->
-    <p v-if="status !== 'open'" class="status" role="status">{{ t(`overlay.status.${status}`) }}</p>
+    <p v-if="status !== 'open'" class="status" role="status" data-tauri-drag-region><span>{{ t(`overlay.status.${status}`) }}</span></p>
   </div>
 </template>
 
