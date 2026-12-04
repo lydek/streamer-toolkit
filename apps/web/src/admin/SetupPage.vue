@@ -79,12 +79,44 @@
           <InputText id="setup-obs-password" v-model="obs.password" type="password" autocomplete="new-password" />
         </form>
 
+        <!-- With OBS connected on this computer, a switch each into the scene on air; otherwise the addresses. -->
+        <template v-else-if="scene">
+          <p class="muted">{{ t('setup.overlays.live') }}</p>
+          <div class="tbl-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('obsSources.overlay') }}</th>
+                  <th scope="col">{{ t('obsSources.size') }}</th>
+                  <th scope="col">{{ t('setup.overlays.addTo', { scene }) }}</th>
+                  <th scope="col"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="r in rows" :key="r.key">
+                  <th scope="row">{{ overlayName(r, t) }}</th>
+                  <td>{{ sizeText(r) }}</td>
+                  <td>
+                    <ToggleSwitch
+                      :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
+                      :disabled="!!saving"
+                      :aria-label="t('setup.overlays.addFor', { name: overlayName(r, t), scene })"
+                      @update:model-value="(on: boolean) => setInScene(r, on)"
+                    />
+                  </td>
+                  <td><Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
         <template v-else>
           <p class="muted">{{ t('setup.overlays.how') }}</p>
-          <p v-for="o in OVERLAY_IDS" :key="o" class="copy">
-            <span class="name">{{ t(`obsSources.names.${o}`) }}</span>
-            <code>{{ overlayUrl(o) }}</code>
-            <Button icon="pi pi-copy" text :aria-label="t('setup.copy.overlay', { name: t(`obsSources.names.${o}`) })" @click="copy(overlayUrl(o))" />
+          <p v-for="r in rows" :key="r.key" class="copy">
+            <span class="name">{{ overlayName(r, t) }}<small>{{ sizeText(r) }}</small></span>
+            <code>{{ overlayUrl(r) }}</code>
+            <Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" />
           </p>
         </template>
       </section>
@@ -102,16 +134,17 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
-import { ApiError, api, client } from './api'
+import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { followTwitch, setTwitchOverview, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
-import { OVERLAYS } from './obsSources'
+import { type OverlayRow, overlayName, overlayRows, setOverlayInScene } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
 
@@ -129,13 +162,57 @@ const busy = ref(false)
 // The shared state, as the app bar keeps it outside setup: the permission list reads what is granted from it.
 const overview = twitchOverview
 // No app bar here: this page follows `twitch.status` itself, so a sign-in finished in the browser shows up.
-followTwitch(useLiveEvents())
+const live = useLiveEvents()
+followTwitch(live)
 const obs = reactive({ host: '127.0.0.1', port: '4455', password: '' })
 const clientId = ref('')
 const clientIdError = ref('')
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
-const overlayUrl = (id: string) => `${location.origin}${OVERLAYS.find((o) => o.id === id)!.path}`
+const overlayUrl = (r: OverlayRow) => `${location.origin}${r.url}`
+const sizeText = (r: OverlayRow) => (r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size)
+const copyLabel = (r: OverlayRow) => t('setup.copy.overlay', { name: overlayName(r, t) })
+
+const sources = shallowRef<Schemas['ObsSources']>()
+const rows = computed(() => {
+  const all = overlayRows(sources.value?.sources ?? [])
+  return OVERLAY_IDS.map((id) => all.find((r) => r.key === id)!)
+})
+// OBS's scene on air, when the switches can add to it: OBS connected, and on this computer.
+const scene = computed(() => (sources.value?.connected && sources.value.local ? sources.value.live_scene : null))
+
+async function loadSources() {
+  try {
+    sources.value = await api(client.GET('/api/admin/obs/sources'))
+  } catch (e) {
+    sources.value = undefined
+    report(e)
+  }
+}
+// Read on reaching the last step, and again while there as OBS connects, drops or changes its scenes.
+watch(
+  () => STEPS[step.value] === 'overlays' && JSON.stringify([live.value.obsState?.scene, live.value.obsState?.scenes]),
+  (there) => {
+    if (there) void loadSources()
+  },
+)
+
+// The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
+// lets the switch (which flips by itself) go back when OBS ends up unchanged.
+const saving = ref<{ key: string; scene: string; on: boolean }>()
+
+async function setInScene(r: OverlayRow, on: boolean) {
+  if (!scene.value) return
+  saving.value = { key: r.key, scene: scene.value, on }
+  try {
+    await setOverlayInScene(scene.value, r, on, t)
+  } catch (e) {
+    report(e)
+  } finally {
+    await loadSources()
+    saving.value = undefined
+  }
+}
 
 async function copy(text: string) {
   try {
@@ -367,7 +444,42 @@ onMounted(async () => {
 }
 
 .copy .name {
-  min-width: 4rem;
+  display: grid;
+  min-width: 6rem;
+}
+
+.copy small {
+  color: var(--p-text-muted-color);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone an overlay's name and size go above its address, which keeps the box's width. */
+@media (max-width: 30rem) {
+  .copy:has(.name) {
+    flex-wrap: wrap;
+  }
+
+  .copy .name {
+    flex-basis: 100%;
+  }
+
+  .copy:has(.name) code {
+    flex-basis: 0;
+  }
+}
+
+/* The panel has the table's own background: a border sets it apart. */
+.tbl-wrap {
+  margin-top: 0;
+  border: 1px solid var(--p-surface-700);
+}
+
+.table th[scope='col'] {
+  overflow-wrap: anywhere;
+}
+
+.table th[scope='row'] {
+  font-weight: 600;
 }
 
 .obs {

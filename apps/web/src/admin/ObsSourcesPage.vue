@@ -47,8 +47,8 @@
           <td v-if="scene">
             <ToggleSwitch
               v-if="r.url"
-              :model-value="r.scenes.includes(scene)"
-              :disabled="!data?.local || !!busy"
+              :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
+              :disabled="!data?.local || !!saving"
               :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
               @update:model-value="(on: boolean) => setInScene(r, on)"
             />
@@ -99,7 +99,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { type OverlayRow, addOverlay, overlayName, overlayRows } from './obsSources'
+import { type OverlayRow, overlayName, overlayRows, setOverlayInScene } from './obsSources'
 import { GROUPS } from './tabs'
 
 const { t } = useI18n()
@@ -138,24 +138,21 @@ function showScene(name: string) {
   document.getElementById('obs-scene')?.focus()
 }
 
-// The row whose switch is saving; the others wait so two changes never cross.
-const busy = ref('')
+// The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
+// lets the switch (which flips by itself) go back when OBS ends up unchanged.
+const saving = ref<{ key: string; scene: string; on: boolean }>()
 
 /** Puts the overlay in the picked scene or takes it out; a failure leaves the switch as OBS has it. */
 async function setInScene(r: OverlayRow, on: boolean) {
   if (!scene.value || !r.url) return
-  busy.value = r.key
+  saving.value = { key: r.key, scene: scene.value, on }
   try {
-    if (on) {
-      await addOverlay(scene.value, r, t)
-    } else {
-      await api(client.DELETE('/api/admin/obs/sources', { params: { query: { scene: scene.value, overlay: r.url } } }))
-    }
+    await setOverlayInScene(scene.value, r, on, t)
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {
-    busy.value = ''
     await load()
+    saving.value = undefined
   }
 }
 

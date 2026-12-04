@@ -42,6 +42,29 @@ test('left halfway, it starts where it was left: signing in, then OBS, then addi
   await expect(heading(page, 'overlays')).toBeVisible()
 })
 
+test('adding to OBS fits a narrow window, with the switches and with the addresses alone', async ({ page }) => {
+  await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
+  const state = await mockAdmin(page, { overview: { client_id: 'cid', scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } } })
+  state.obs = { ...state.obs, status: { state: 'connected', reason: null } }
+  let connected = true
+  const scene = '遊戲畫面（小窗）加上很長的場景名稱'
+  await page.route('**/api/admin/obs/sources', (r) =>
+    r.fulfill({ json: { connected, local: true, live_scene: connected ? scene : null, scenes: connected ? [scene] : [], sources: [] } }),
+  )
+  for (const on of [true, false]) {
+    connected = on
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/admin/setup')
+      await expect(heading(page, 'overlays')).toBeVisible()
+      await expect(page.getByRole('switch')).toHaveCount(on ? 4 : 0)
+      await expect(page.getByText(zh.obsSources.audioOnly)).toBeVisible()
+      expect(await scrollsSideways(page), `${width}px`).toBe(false)
+      await page.screenshot({ path: `test-results/setup-overlays-${on ? 'on' : 'off'}-${width}.png`, fullPage: true })
+    }
+  }
+})
+
 test('setup is a page of its own: no app bar or chat panel until it is done', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340 } }))

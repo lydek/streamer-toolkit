@@ -79,6 +79,12 @@ export function addOverlay(scene: string, r: OverlayRow, t: T) {
   return api(client.POST('/api/admin/obs/sources', { body: { scene, overlay: r.url!, name, width, height } }))
 }
 
+/** The switch of a row in `scene`: on puts its overlay there, off takes it out. */
+export function setOverlayInScene(scene: string, r: OverlayRow, on: boolean, t: T) {
+  if (on) return addOverlay(scene, r, t)
+  return api(client.DELETE('/api/admin/obs/sources', { params: { query: { scene, overlay: r.url! } } }))
+}
+
 export interface ObsProblem {
   id: string
   text: string
