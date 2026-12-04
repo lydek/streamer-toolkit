@@ -522,3 +522,18 @@ async fn a_command_reply_reads_the_arguments_and_the_follow_date() {
         ]
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn english_variable_names_read_the_counters_and_the_follow_date() {
+    let b = bot(&[(
+        "en",
+        Allowed::Everyone,
+        "{user} {count:死亡次數} {計數:死亡次數} {followage}",
+        0,
+        true,
+    )]);
+    b.service
+        .receive_chat(&message("1", "7", "!en", vec![]), Source::Twitch);
+    settle().await;
+    assert_eq!(posted(&b), ["小魚 3 3 2 天"]);
+}
