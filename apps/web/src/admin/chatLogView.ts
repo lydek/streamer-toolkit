@@ -25,6 +25,19 @@ export const FILTER_ICONS: Partial<Record<LogFilter | 'events', string>> = {
 
 export type LogEvent = Schemas['LogEvent']
 
+const SUBSCRIPTION = { icon: 'pi pi-star-fill', color: 'var(--p-primary-color)' }
+
+/** The prototype's icon and tint for each kind of event line. */
+export const EVENT_LOOKS: Record<LogEvent['kind'], { icon: string; color: string }> = {
+  subscribe: SUBSCRIPTION,
+  resubscribe: SUBSCRIPTION,
+  gift: SUBSCRIPTION,
+  cheer: { icon: 'pi pi-bolt', color: 'var(--p-yellow-400)' },
+  raid: { icon: 'pi pi-users', color: 'var(--p-blue-400)' },
+  redemption: { icon: 'pi pi-gift', color: 'var(--p-red-400)' },
+  follow: { icon: 'pi pi-heart', color: 'var(--p-red-400)' },
+}
+
 /** One line of the chat log, placed by its time. */
 export type Entry = { kind: 'message'; at: string; message: LoggedChat } | { kind: 'event'; at: string; event: LogEvent }
 

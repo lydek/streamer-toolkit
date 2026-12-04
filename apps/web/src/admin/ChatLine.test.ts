@@ -54,6 +54,8 @@ describe('ChatLine', () => {
     expect(shared.find('time').exists()).toBe(false)
     expect(shared.find('.line').classes()).toContain('style-compact')
     expect(shared.text()).toContain(t('chat.sharedFrom', { channel: 'PianoCat' }))
+    expect(shared.find('.line').classes()).toContain('from-shared')
+    expect(line(msg()).find('.line').classes()).not.toContain('from-shared')
     expect(line(msg({}, true)).text()).toContain(t('chat.deleted'))
     expect(line(msg(), '7').find('.badge').text()).toBe(t('chat.broadcaster'))
   })

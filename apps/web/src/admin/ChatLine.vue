@@ -1,7 +1,7 @@
 <template>
   <!-- One chat message as the admin UI shows it (chat log page, docked panel); the display settings decide what shows.
        Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
-  <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted }]">
+  <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
     <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
     <ViewerAvatar v-if="display.avatars" class="avatar" :name="p.userName" :url="avatar" :color="nameColor" />
     <!-- Twitch's badge images; one that fails to load (no network) shows its name instead. -->
@@ -142,6 +142,13 @@ const ownBadge = computed(
 
 .style-comfortable {
   padding: 0.25rem 0;
+}
+
+/* Another channel's message in a shared chat: a stripe beside its channel tag. */
+.from-shared {
+  padding-left: 0.5rem;
+  background: color-mix(in srgb, var(--p-teal-400) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--p-teal-400);
 }
 
 .highlighted {

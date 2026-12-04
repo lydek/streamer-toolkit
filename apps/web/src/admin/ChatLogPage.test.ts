@@ -122,6 +122,8 @@ describe('ChatLogPage', () => {
     const events = () => wrapper.findAll('ol.lines > li.event').map((r) => r.element)
     const before = events()
     expect(before).toHaveLength(2)
+    expect(before.map((li) => li.querySelector('.pi')?.className)).toEqual(['pi pi-gift', 'pi pi-users'])
+    expect(before.map((li) => (li as HTMLElement).style.getPropertyValue('--event-color'))).toEqual(['var(--p-red-400)', 'var(--p-blue-400)'])
 
     // The live log holds 200 messages: the next one trims the oldest, moving every line up one place.
     calls.listener!(live(201))
