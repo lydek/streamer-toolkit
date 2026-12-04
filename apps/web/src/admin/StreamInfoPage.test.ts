@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { setServicesDown } from './status'
 import StreamInfoPage from './StreamInfoPage.vue'
 import { testRouter } from './testRouter'
 
@@ -29,6 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
+  setServicesDown({ twitch: false, obs: false })
 })
 
 async function open() {
@@ -101,4 +103,38 @@ it('fills the category list from the latest search only', async () => {
   answers.mu({ data: [{ id: '1', name: 'Mummy' }], response: new Response(null, { status: 200 }) })
   await flushPromises()
   expect(box.props('suggestions')).toEqual([{ id: '26936', name: 'Music' }])
+})
+
+it('shows the synced dot only while the form is what Twitch has', async () => {
+  const w = await open()
+  const synced = () => w.text().includes(t('streamInfo.synced'))
+  expect(synced()).toBe(true)
+  await w.get('#si-title').setValue('雜談')
+  expect(synced()).toBe(false)
+  // A refused save leaves the change unsaved.
+  put.mockImplementationOnce(() => refused('stream_info.refused'))
+  await update(w).trigger('click')
+  await flushPromises()
+  expect(synced()).toBe(false)
+  await update(w).trigger('click')
+  await flushPromises()
+  expect(synced()).toBe(true)
+  setServicesDown({ twitch: true, obs: false })
+  await flushPromises()
+  expect(synced()).toBe(false)
+})
+
+it('shows no synced dot when loading failed', async () => {
+  vi.spyOn(client, 'GET').mockImplementation((() => refused('twitch.sign_in_required')) as never)
+  expect((await open()).text()).not.toContain(t('streamInfo.synced'))
+})
+
+it('compares the title as it is sent, without the spaces around it', async () => {
+  const w = await open()
+  await w.get('#si-title').setValue(' 雜談 ')
+  await update(w).trigger('click')
+  await flushPromises()
+  expect(w.text()).toContain(t('streamInfo.synced'))
+  await w.get('#si-title').setValue('雜談')
+  expect(w.text()).toContain(t('streamInfo.synced'))
 })
