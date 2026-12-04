@@ -66,11 +66,11 @@
           </div>
           <div class="field">
             <label for="timer-every">{{ t('bot.timers.every') }}</label>
-            <InputNumber v-model="form.every_minutes" input-id="timer-every" :min="5" :max="120" :suffix="` ${t('bot.timers.minutesUnit')}`" />
+            <Select v-model="form.every_minutes" input-id="timer-every" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
           </div>
           <div class="field">
             <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
-            <InputNumber v-model="form.min_chat_lines" input-id="timer-lines" :min="0" :max="100" :suffix="` ${t('bot.timers.linesUnit')}`" />
+            <Select v-model="form.min_chat_lines" input-id="timer-lines" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
           </div>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -94,8 +94,8 @@
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
@@ -119,6 +119,9 @@ const MESSAGE_MAX = 500
 const MAX_TIMERS = 20
 // The next times move along while live.
 const REFRESH_MS = 30_000
+// The usual choices; the Host takes any value in its range.
+const EVERY = [5, 10, 15, 30, 60]
+const LINES = [3, 5, 10, 20]
 
 const { t } = useI18n()
 const toast = useToast()
@@ -132,8 +135,16 @@ const editing = ref<Timer>()
 const deleting = ref(false)
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
-const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 5, enabled: true })
+const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 10, enabled: true })
 const form = reactive<Body>(blank())
+
+/** The presets, plus the saved value when it is none of them, so saving keeps it. */
+const choices = (presets: number[], saved: number | undefined) =>
+  saved === undefined || presets.includes(saved) ? presets : [...presets, saved].sort((a, b) => a - b)
+const everyOptions = computed(() =>
+  choices(EVERY, editing.value?.every_minutes).map((value) => ({ value, label: value === 60 ? t('bot.timers.hour') : t('bot.minutes', { n: value }) })),
+)
+const lineOptions = computed(() => choices(LINES, editing.value?.min_chat_lines).map((value) => ({ value, label: t('bot.timers.lines', { n: value }) })))
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const body = (tm: Timer): Body => ({
