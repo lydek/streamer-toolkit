@@ -141,7 +141,7 @@
       <button ref="editEl" :hidden="!measuring && needMore" type="button" class="more" @click="editor?.open()">
         <i class="pi pi-pencil" aria-hidden="true"></i>{{ t('nav.edit') }}
       </button>
-      <Menu id="tabs-more" ref="moreMenu" :model="moreItems" :pt="morePt" popup @show="moreOpen = true" @hide="onMoreHide" />
+      <Menu id="tabs-more" ref="moreMenu" class="tabs-more" :model="moreItems" :pt="morePt" popup @show="moreOpen = true" @hide="onMoreHide" />
     </nav>
     </Teleport>
     <TabBarEditor ref="editor" :groups="groups.map((g) => g.id)" />
@@ -369,7 +369,7 @@ const moreItems = computed<MenuItem[]>(() => [
     command: () => void router.push(target(g)),
   })),
   { separator: true },
-  { label: t('nav.edit'), icon: 'pi pi-pencil', command: () => editor.value?.open() },
+  { label: t('nav.edit'), icon: 'pi pi-pencil', class: 'edit', command: () => editor.value?.open() },
 ])
 
 // Grey items also say why when hovered, like the grey tabs.
@@ -891,5 +891,24 @@ onBeforeUnmount(() => {
   .bar-tools > .simulate-open {
     order: 1;
   }
+}
+</style>
+
+<!-- Not scoped: the popup menu is appended to the body. -->
+<style>
+/* Three columns, as the prototype; arrow keys still step through the items in order. */
+.tabs-more .p-menu-list {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  max-width: calc(100vw - 1rem);
+}
+
+.tabs-more .p-menu-item-label {
+  white-space: nowrap;
+}
+
+.tabs-more .p-menu-separator,
+.tabs-more .edit {
+  grid-column: 1 / -1;
 }
 </style>
