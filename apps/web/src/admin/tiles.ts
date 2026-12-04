@@ -103,24 +103,27 @@ export function availableTiles(arranged: Tile[], tiles = TILES): Tile[] {
   return tiles.filter((t) => !shown.has(t.id))
 }
 
-/** IDs with `id` swapped with its neighbour (`step` -1: earlier, 1: later). */
-export function moveTile(arranged: Tile[], id: string, step: -1 | 1): string[] {
+/** IDs with `id` swapped with its neighbour (`step` -1: earlier, 1: later), passing over `hidden` ones. */
+export function moveTile(arranged: Tile[], id: string, step: -1 | 1, hidden?: ReadonlySet<string>): string[] {
   const ids = arranged.map((t) => t.id)
+  const shown = ids.filter((other) => !hidden?.has(other))
   const from = ids.indexOf(id)
-  const to = from + step
-  if (from >= 0 && arranged[to]) [ids[from], ids[to]] = [ids[to], ids[from]]
+  const to = ids.indexOf(shown[shown.indexOf(id) + step])
+  if (from >= 0 && to >= 0) [ids[from], ids[to]] = [ids[to], ids[from]]
   return ids
 }
 
-/** IDs with `id` dragged onto `target`: it takes the target's place. */
-export function dropTile(arranged: Tile[], id: string, target: string): string[] {
+/** IDs with `id` dragged onto `target`: it takes the target's place; `hidden` ones stay where they are. */
+export function dropTile(arranged: Tile[], id: string, target: string, hidden?: ReadonlySet<string>): string[] {
   const ids = arranged.map((t) => t.id)
-  const from = ids.indexOf(id)
-  const to = ids.indexOf(target)
+  const shown = ids.filter((other) => !hidden?.has(other))
+  const from = shown.indexOf(id)
+  const to = shown.indexOf(target)
   if (from < 0 || to < 0) return ids
-  ids.splice(from, 1)
-  ids.splice(to, 0, id)
-  return ids
+  shown.splice(from, 1)
+  shown.splice(to, 0, id)
+  let next = 0
+  return ids.map((other) => (hidden?.has(other) ? other : shown[next++]))
 }
 
 /** 1-based position of tile `id`, for announcements. */

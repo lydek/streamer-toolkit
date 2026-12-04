@@ -35,7 +35,7 @@ async function home() {
   return wrapper
 }
 const pencil = () => [...document.querySelectorAll<HTMLButtonElement>('header button')].find((b) => b.textContent?.includes(t('home.arrange')))
-const done = () => [...document.querySelectorAll('header button')].find((b) => b.textContent?.includes(t('arrange.done')))
+const done = () => document.querySelector<HTMLButtonElement>('[data-arrange-done]') ?? undefined
 const pickStage = async (stage: Stage) => {
   ;[...document.querySelectorAll<HTMLButtonElement>('header button')].find((b) => b.textContent?.trim() === t(`stage.${stage}`))!.click()
   await flushPromises()
