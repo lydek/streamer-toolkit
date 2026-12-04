@@ -274,14 +274,17 @@ describe('HomeView numbers after the stream', () => {
     await pickStage('after')
     const tile = () => document.querySelector('[data-drawer-tile="sound"]')!
     expect(tile().querySelector('.num')!.textContent).toContain('––')
-    const show = [...tile().parentElement!.querySelectorAll<HTMLButtonElement>('.tile-actions button')].find(
-      (b) => b.textContent?.trim() === t('home.numbers.reveal'),
-    )!
+    // The 「––」 is a button of its own beside the tile button, never inside it.
+    const show = tile().parentElement!.querySelector<HTMLButtonElement>(`[aria-label^="${t('home.numbers.reveal')}："]`)!
+    expect(show.textContent).toBe('––')
+    expect(show.parentElement!.closest('button')).toBeNull()
+    show.focus()
     show.click()
     await flushPromises()
     expect(put).toHaveBeenLastCalledWith('/api/admin/after-numbers', { body: { mode: 'mask', revealed: ['sound'] } })
     expect(tile().querySelector('.num')!.textContent).toContain('1')
     expect(drawer.current.value).toBeNull()
+    expect(document.activeElement).toBe(tile())
 
     setAfterNumbers({ mode: 'hide' })
     await flushPromises()

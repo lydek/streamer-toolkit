@@ -11,6 +11,7 @@
        attributes given to the tile go to the button. -->
   <div v-else class="tile-wrap">
     <button
+      ref="tileEl"
       v-bind="$attrs"
       type="button"
       class="tile"
@@ -25,11 +26,17 @@
         <span class="sr-only">{{ t('home.attention') }}</span>
       </template>
     </button>
+    <!-- A masked number's own button, laid over the number's place: the tile button cannot nest one. The layer is the
+         same face with everything but that button invisible, so it lines up whatever the name's length. -->
+    <div v-if="masked" ref="layerEl" class="tile reveal-layer">
+      <TileFace :name="name" :icon="icon" :tint="tint" :line="shown" rows masked revealable @reveal="emit('reveal')" />
+    </div>
     <div v-if="$slots.actions" class="tile-actions" role="group" :aria-label="name"><slot name="actions" /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { drawerId } from './drawer'
 import { type Line, type Tile } from './tiles'
@@ -55,9 +62,20 @@ const props = defineProps<{
   /** Its line shows every change at once (the mic's mute, masked numbers), not at most every few seconds. */
   immediate?: boolean
 }>()
+const emit = defineEmits<{ reveal: [] }>()
 const { t } = useI18n()
 
 const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000))
+
+// The reveal button goes away with the mask: its focus moves to the tile.
+const tileEl = ref<HTMLButtonElement>()
+const layerEl = ref<HTMLElement>()
+watch(
+  () => props.masked,
+  (masked) => {
+    if (!masked && layerEl.value?.contains(document.activeElement)) void nextTick(() => tileEl.value?.focus())
+  },
+)
 </script>
 
 <style scoped>
@@ -134,6 +152,23 @@ const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000))
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.tile.reveal-layer {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+.reveal-layer > :deep(.badge),
+.reveal-layer > :deep(.name),
+.reveal-layer > :deep(.line) {
+  visibility: hidden;
+}
+
+/* The layer's button draws the dashes. */
+button.tile :deep(.num.masked) {
+  color: transparent;
 }
 
 /* Grey, with the muted text color (dev.md contrast), not lowered opacity. */
