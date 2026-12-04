@@ -31,6 +31,7 @@
         :rules="library.scene_rules"
         :playlists="library.playlists"
         :obs-scenes="live.obsState?.scenes.map((s) => s.name) ?? []"
+        :playing-rule="playingRule"
         @saved="load"
         @error="report"
       />
@@ -170,6 +171,11 @@ async function closeAddPlaylist() {
 }
 
 const live = useLiveEvents()
+// The scene rule marked 播放中: matched by ID, and only while its music is heard.
+const playingRule = computed(() => {
+  const p = live.value.bgm?.payload
+  return p?.state === 'playing' && p.onAir ? p.rule?.id : undefined
+})
 
 // The scene on air has a playlist but the music overlay is not in it: say so, and put it there. Read again as
 // OBS's scenes and items change, so the warning follows the scene on air.

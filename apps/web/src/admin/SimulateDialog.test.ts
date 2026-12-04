@@ -58,7 +58,7 @@ const player = (state: string, playlist: string | null = 'p1') => ({
   seq: 1,
   occurredAt: '',
   source: 'system',
-  payload: { state, playlist, track: null, positionMs: 0, onAir: true, shuffle: false, volume: 50 },
+  payload: { state, playlist, track: null, positionMs: 0, onAir: true, shuffle: false, volume: 50, rule: null, trackIndex: null, trackCount: null },
 })
 
 afterEach(() => vi.unstubAllGlobals())

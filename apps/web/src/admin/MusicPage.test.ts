@@ -168,7 +168,7 @@ describe('MusicPage player', () => {
     seq: 1,
     occurredAt: new Date().toISOString(),
     source: 'system',
-    payload: { state: 'stopped', playlist: null, track: null, positionMs: 0, onAir: true, shuffle: false, volume: 50, ...p },
+    payload: { state: 'stopped', playlist: null, track: null, positionMs: 0, onAir: true, shuffle: false, volume: 50, rule: null, trackIndex: null, trackCount: null, ...p },
   })
   const snapshot = (event: ReturnType<typeof player>) => ({
     type: 'snapshot',
@@ -221,6 +221,23 @@ describe('MusicPage player', () => {
     await receive({ ...player({ state: 'playing', playlist: 'p1', track, onAir: false }), seq: 3 })
     expect(wrapper.get('[role="status"]').text()).toBe(t('music.player.offAir'))
     expect(wrapper.text()).not.toContain(t('music.player.playing', { title: 'Lo-fi Morning' }))
+  })
+
+  it('names the rule that started the music, the track place, and marks that rule by id', async () => {
+    const rule = (id: string) => ({ id, name: id, scenes: ['Game'], playlist: 'p1', shuffle: false, volume: 50, autoplay: true, stop_on_leave: false, enabled: true })
+    library.scene_rules = [rule('r1'), rule('r2')]
+    const wrapper = await page()
+    const track = { id: 't1', title: 'Lo-fi Morning', url: '/music/t1', durationMs: 188_000 }
+    const playing = { state: 'playing' as const, playlist: 'p1', track, trackIndex: 1, trackCount: 8 }
+    await receive(snapshot(player({ ...playing, rule: { id: 'r2', name: '<b>Game</b>' } })))
+    const place = t('music.player.trackOf', { index: 2, count: 8 })
+    expect(wrapper.get('.pl-title .where').text()).toBe(`${t('music.player.rule', { rule: '<b>Game</b>' })} · ${place}`)
+    expect(wrapper.findAll('.rule-group .playing')).toHaveLength(1)
+    expect(wrapper.findAll('.rule-group')[1].get('.playing').text()).toBe(t('music.rules.playing'))
+    // Played by hand: no rule named or marked.
+    await receive({ ...player(playing), seq: 2 })
+    expect(wrapper.get('.pl-title .where').text()).toBe(place)
+    expect(wrapper.find('.rule-group .playing').exists()).toBe(false)
   })
 
   it('saves the music volume and the order', async () => {

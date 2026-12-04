@@ -328,6 +328,39 @@ async fn obs_connecting_applies_the_scene_on_air_and_the_same_scene_does_nothing
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_rule_that_started_the_music_is_named_until_it_is_used_by_hand() {
+    let rig = Rig::new(&[Some(10_000), Some(10_000)], true);
+    let chat = rig.playlist.clone();
+    set_rules(&rig, &[("Chat", &["Chat"], &chat, true, true)]);
+    let named = |name: &str| {
+        Some(PlayingRule {
+            id: "Chat".into(),
+            name: name.into(),
+        })
+    };
+    scene(&rig, Some("Chat"));
+    let status = rig.last();
+    assert_eq!(status.rule, named("Chat"));
+    assert_eq!((status.track_index, status.track_count), (Some(0), Some(2)));
+
+    settings::update(&rig.dir, |s| s.bgm.scene_rules[0].name = "Talk".into()).unwrap();
+    rig.player.command(Command::Next).unwrap();
+    let status = rig.last();
+    assert_eq!(status.rule, named("Talk"), "the name saved now");
+    assert_eq!(status.track_index, Some(1));
+
+    rig.play().unwrap();
+    assert_eq!(rig.last().rule, None, "played by hand");
+
+    scene(&rig, None);
+    let status = rig.last();
+    assert_eq!(
+        (status.rule, status.track_index, status.track_count),
+        (None, None, None)
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn scene_rule_options_are_saved_only_when_they_change() {
     let rig = Rig::new(&[Some(10_000)], true);
     let chat = rig.playlist.clone();

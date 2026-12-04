@@ -11,6 +11,9 @@ const status = (p: Partial<BgmPlayer> = {}): BgmPlayer => ({
   onAir: true,
   shuffle: false,
   volume: 40,
+  rule: null,
+  trackIndex: 0,
+  trackCount: 1,
   ...p,
 })
 

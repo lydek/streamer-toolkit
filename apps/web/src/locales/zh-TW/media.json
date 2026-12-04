@@ -139,9 +139,12 @@
       "stopped": "已停止",
       "playing": "播放中：{title}",
       "paused": "已暫停：{title}",
-      "pausedShort": "已暫停"
+      "pausedShort": "已暫停",
+      "rule": "規則「{rule}」",
+      "trackOf": "第 {index} / {count} 首"
     },
     "rules": {
+      "playing": "播放中",
       "heading": "場景對應",
       "hint": "沒有對應的場景會停止播放；切場景時如果正在播的歌也在新歌單裡，就繼續播不中斷",
       "editFor": "編輯：{name}",

@@ -20,7 +20,11 @@
         <tbody v-for="(rule, i) in draft" :key="rule.id || i" class="rule-group">
           <tr>
             <th scope="row">
-              <b>{{ rule.name }}</b>
+              <!-- One box, so the narrow layout does not stretch the tag across the card. -->
+              <span>
+                <b>{{ rule.name }}</b>
+                <Tag v-if="rule.id === playingRule" class="playing" :value="t('music.rules.playing')" severity="success" />
+              </span>
             </th>
             <td :data-label="t('music.rules.scenes')">
               <span v-if="rule.scenes.length" class="chips">
@@ -163,6 +167,8 @@ const props = defineProps<{
   playlists: Schemas['MusicPlaylist'][]
   /** The scenes OBS has now; empty while it is not connected. */
   obsScenes: string[]
+  /** ID of the rule whose music is playing, as the player reports it. */
+  playingRule?: string
 }>()
 const emit = defineEmits<{ saved: []; error: [unknown] }>()
 const { t } = useI18n()
@@ -250,6 +256,10 @@ function remove(i: number) {
 </script>
 
 <style scoped>
+.playing {
+  margin-left: 0.5rem;
+}
+
 .rules-root {
   display: flex;
   flex-direction: column;
