@@ -5,7 +5,7 @@ use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
 use std::sync::Arc;
 use toolkit_core::{
-    commands::{Allowed, CommandEntry, CommandTable},
+    commands::{Allowed, CommandEntry, CommandTable, Declared},
     modules::Modules,
     settings,
 };
@@ -218,4 +218,59 @@ async fn trying_a_message_fills_it_in_and_lists_what_stays_as_typed() {
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     // Nothing is written.
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), before);
+}
+
+#[tokio::test]
+async fn other_features_commands_are_listed_and_the_bots_own_are_not() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let declared = |key, module, default_name, fixed| Declared {
+        key,
+        module,
+        default_name,
+        fixed,
+    };
+    let table = Arc::new(CommandTable::load(
+        dir.clone(),
+        vec![
+            declared("checkin", "checkin", "打卡", None),
+            declared("clips.so", "clips", "so", Some(Allowed::Moderator)),
+        ],
+    ));
+    let entry = |name: &str, module: &str, label: Option<&str>| CommandEntry {
+        name: name.into(),
+        allowed: Allowed::Vip,
+        module: module.into(),
+        label: label.map(Into::into),
+    };
+    table
+        .set(
+            "counter.k",
+            entry("死亡", "counter", Some("死亡次數")),
+            |_| {},
+        )
+        .unwrap();
+    table
+        .set("bot.x", entry("discord", "bot", None), |_| {})
+        .unwrap();
+    let service = BotService::start(
+        dir.clone(),
+        table,
+        Arc::new(Modules::load(dir.clone())),
+        Arc::new(NoSender),
+        Arc::new(NoLookups),
+        Arc::new(|_, _| {}),
+    );
+    let res = routes(service)
+        .oneshot(req(Method::GET, "/api/admin/bot/other-commands", None))
+        .await
+        .unwrap();
+    assert_eq!(
+        json(res).await,
+        serde_json::json!([
+            { "module": "checkin", "label": null, "name": "打卡", "allowed": "everyone", "fixed": false },
+            { "module": "clips", "label": null, "name": "so", "allowed": "moderator", "fixed": true },
+            { "module": "counter", "label": "死亡次數", "name": "死亡", "allowed": "vip", "fixed": false },
+        ])
+    );
 }

@@ -113,6 +113,7 @@ async fn start() -> (
             key: "counter.c1",
             module: modules::COUNTER,
             default_name: "die",
+            fixed: None,
         }],
     ));
     let mut marathon = Marathon::new(Timestamp::now());

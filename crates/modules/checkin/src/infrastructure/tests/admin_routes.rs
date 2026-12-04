@@ -94,6 +94,7 @@ async fn a_command_name_another_feature_has_is_refused_and_names_it() {
             key: "counter.deaths",
             module: "counter",
             default_name: "Deaths",
+            fixed: None,
         }],
     ]
     .concat();

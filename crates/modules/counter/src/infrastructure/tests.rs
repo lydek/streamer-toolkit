@@ -34,6 +34,7 @@ const CHECKIN: Declared = Declared {
     key: "checkin",
     module: "checkin",
     default_name: "打卡",
+    fixed: None,
 };
 
 async fn rig() -> Rig {

@@ -23,6 +23,7 @@ pub const COMMANDS: &[Declared] = &[Declared {
     key: COMMAND_KEY,
     module: modules::SONGS,
     default_name: "點歌",
+    fixed: None,
 }];
 
 /// Sung requests listed at most.

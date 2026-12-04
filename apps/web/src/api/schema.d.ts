@@ -254,6 +254,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/bot/other-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["other_commands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/bot/preview": {
         parameters: {
             query?: never;
@@ -5720,6 +5736,18 @@ export interface components {
         };
         /** @enum {string} */
         ObsStatusType: "obs.status";
+        /** @description Another feature's command, shown read-only so a name clash is seen before saving. */
+        OtherCommandView: {
+            allowed: components["schemas"]["Allowed"];
+            /** @description Its name and who may use it cannot be changed. */
+            fixed: boolean;
+            /** @description What the broadcaster calls it (e.g. a counter's name), if they named it. */
+            label?: string | null;
+            /** @description The module it belongs to. */
+            module: string;
+            /** @description Without its `!`. */
+            name: string;
+        };
         /**
          * @description What finally became of an item, as far as the Host can tell (overlays do not report back).
          * @enum {string}
@@ -7999,6 +8027,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    other_commands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherCommandView"][];
                 };
             };
         };

@@ -17,6 +17,7 @@ const taken = () =>
 
 const command = { id: 'c1', name: 'discord', allowed: 'subscriber', reply: '歡迎加入 <b>Discord</b>', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
 let list: unknown[]
+let others: unknown[]
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -30,7 +31,9 @@ beforeAll(() => {
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   list = [command]
-  vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/bot/status' ? { dropped: 2 } : list)) as never)
+  others = []
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/bot/status' ? { dropped: 2 } : path === '/api/admin/bot/other-commands' ? others : list)) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -139,4 +142,39 @@ it('tries the reply with a sample viewer and lists what would not be replaced, w
   await w.get('#cmd-reply').setValue('改了')
   expect(w.get('.try [role="status"]').text()).toBe('')
   vi.useRealTimers()
+})
+
+it('lists other features’ commands read-only, and will not save a name one of them has', async () => {
+  others = [
+    { module: 'checkin', label: null, name: '打卡', allowed: 'everyone', fixed: false },
+    { module: 'clips', label: null, name: 'so', allowed: 'moderator', fixed: true },
+    { module: 'songs', label: null, name: '點歌', allowed: 'everyone', fixed: false },
+  ]
+  const w = await open()
+  const checkin = w.get('[data-other="打卡"]')
+  expect(checkin.text()).toContain(t('bot.owners.checkin'))
+  expect(checkin.get('a').attributes('href')).toContain('/checkin-rules')
+  expect(checkin.find('button, input').exists()).toBe(false)
+  const so = w.get('[data-other="so"]')
+  expect(so.text()).toContain(t('bot.commands.fixed'))
+  expect(so.find('a').exists()).toBe(false)
+  // Nowhere changes the song request command yet, so nothing links there.
+  expect(w.get('[data-other="點歌"]').find('a').exists()).toBe(false)
+
+  await button(w, t('bot.commands.add')).trigger('click')
+  await w.get('#cmd-reply').setValue('x')
+  const save = () => button(w, t('bot.commands.save')).attributes('disabled')
+  const said = () => (w.find('#cmd-name-clash').exists() ? w.get('#cmd-name-clash').text() : '')
+  await w.get('#cmd-name').setValue(' !打卡 ')
+  expect(said()).toContain(t('bot.commands.takenBy', { name: '!打卡', feature: t('bot.owners.checkin') }))
+  expect(w.get('#cmd-name-clash a').attributes('href')).toContain('/checkin-rules')
+  expect(save()).toBeDefined()
+  await w.get('#cmd-name').setValue('SO')
+  expect(said()).toBe(t('bot.commands.takenFixed', { name: '!SO', feature: 'SO' }))
+  expect(save()).toBeDefined()
+  await w.get('#cmd-name').setValue('Discord')
+  expect(said()).toBe(t('bot.commands.takenHere', { name: '!Discord' }))
+  await w.get('#cmd-name').setValue('!new')
+  expect(said()).toBe('')
+  expect(save()).toBeUndefined()
 })

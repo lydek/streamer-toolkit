@@ -272,6 +272,7 @@ pub const COMMANDS: &[Declared] = &[Declared {
     key: COMMAND_KEY,
     module: modules::CHECKIN,
     default_name: "打卡",
+    fixed: None,
 }];
 
 /// What this module takes from the outbox: redemptions, to check in with the configured reward.
