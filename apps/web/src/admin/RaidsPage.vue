@@ -45,7 +45,7 @@
           <template #foot>
             <Button
               :label="t('raids.cancel')"
-              severity="secondary"
+              text
               :disabled="waiting ? !!waiting.starting : !canRaid || busy"
               @click="cancel"
             />
