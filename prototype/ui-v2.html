@@ -213,9 +213,14 @@ details.more > summary:hover { color: var(--s0); }
 /* A narrow content area wraps the row instead of squeezing the title or a button into one column. */
 .sec-head { flex-wrap: wrap; row-gap: 0.5rem; }
 .sec-head h2, .sec-head .btn, .sec-head .chip { white-space: nowrap; }
-.banner { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radius); }
-.banner.error { background: var(--t-red); color: var(--red); }
-.banner.error span { color: var(--s0); }
+/* one banner style; the state only swaps the tint and the icon colour */
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.625rem 0.875rem; border-radius: var(--radius); color: var(--s0); font-size: 0.875rem; }
+.banner > span { flex: 1 1 14rem; }
+.banner > .btn { padding: 0.125rem 0.625rem; }
+.banner.error { background: var(--t-red); } .banner.error > .pi { color: var(--red); }
+.banner.warn { background: var(--t-yellow); } .banner.warn > .pi { color: var(--yellow); }
+.banner.ok { background: var(--t-green); } .banner.ok > .pi { color: var(--green); }
+.banner.page { margin: 0 0 1rem; } /* page-level notice under the header */
 
 /* template picker: whole card is the radio's label */
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
@@ -318,7 +323,10 @@ details.more > summary:hover { color: var(--s0); }
 .sound-list { list-style: none; margin: 0; padding: 0; border-radius: var(--radius); background: var(--s900); }
 .sound-list > li { border-top: 1px solid var(--s800); }
 .sound-list > li:first-child { border-top: 0; }
-.snd { display: grid; grid-template-columns: auto minmax(10rem, 1fr) minmax(12rem, 16rem) minmax(0, 1.2fr) auto; gap: 1rem; align-items: center; padding: 0.75rem 1.25rem; }
+.snd { display: grid; grid-template-columns: auto minmax(10rem, 1fr) minmax(12rem, 16rem) auto; gap: 0.375rem 1rem; align-items: center; padding: 0.75rem 1.25rem; }
+/* where it is used: a chip row under the name, so the main row never breaks up */
+.snd > .used { grid-column: 2 / -2; grid-row: 2; }
+.snd > .used:empty { display: none; }
 .play { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: var(--t-primary); color: var(--primary); cursor: pointer; }
 .play:hover { background: var(--s700); }
 .snd .input { max-width: none; }
@@ -342,7 +350,7 @@ details.more > summary:hover { color: var(--s0); }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 @media (max-width: 900px) {
   .snd { grid-template-columns: auto 1fr auto; }
-  .snd .vol, .snd .used { grid-column: 2 / -1; }
+  .snd .vol, .snd .used { grid-column: 2 / -1; grid-row: auto; }
   .snd > .icon-btn { grid-column: 3; grid-row: 1; }
   .slot-list .row, .slot-list.evlist .row { grid-template-columns: 1fr; }
   .ev-head { display: none; }
@@ -610,7 +618,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .clog time { flex: none; width: 2.75rem; color: var(--s500); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .clog b { margin-right: 0.25rem; }
 .clog .bc { flex: none; padding: 0 0.375rem; border-radius: 3px; background: var(--primary); color: var(--on-primary); font-size: 0.6875rem; font-weight: 700; }
-.clog .badge { flex: none; display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 3px; font-size: 0.625rem; color: #0b0c14; font-weight: 700; align-self: center; }
+.clog .badge { flex: none; display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 3px; font-size: 0.625rem; color: #0b0c14; font-weight: 700; }
 .clog li.ev { margin: 0.125rem 0; box-shadow: inset 3px 0 0 var(--evc); background: var(--evt); }
 .clog li.ev > .pi { color: var(--evc); }
 .clog li.sub { --evc: var(--primary); --evt: var(--t-primary); }
@@ -1000,8 +1008,6 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .bk-num { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* The preview is the OBS canvas scaled down: sizes follow the box width, so the text never wraps where OBS would not. */
 .obs.scaled { container-type: inline-size; padding: 0; }
-.note-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: var(--radius); background: var(--t-yellow); color: var(--yellow); }
-.note-bar span { flex: 1 1 14rem; color: var(--s0); }
 .obs-acts { display: inline-flex; justify-content: flex-end; gap: 0.25rem; white-space: nowrap; }
 .src-link { cursor: pointer; border: 0; font: inherit; }
 .modlist > .feat-cat { padding: 0.75rem 1.25rem 0.25rem; font-size: 0.8125rem; color: var(--s400); list-style: none; }
@@ -1457,24 +1463,26 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 /* chat identity: avatar, Twitch badges, custom roles, shared chat */
 /* viewer name colour (--nc) and role colour (--rc): light themes mix them toward the text colour so pastel picks stay readable */
 [style*="--nc"] { color: color-mix(in srgb, var(--nc) var(--nick-mix, 100%), var(--s0)); }
-.cav { --av: #3a3f6b; flex: none; display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--av); font-size: 0.6875rem; font-weight: 700; color: #fff; align-self: center; }
-.bdg { flex: none; display: inline-flex; align-items: center; gap: 0.125rem; height: 1.125rem; padding: 0 0.25rem; border-radius: 4px; font-size: 0.625rem; font-weight: 700; color: #0b0c14; align-self: center; }
+.cav { --av: #3a3f6b; flex: none; display: inline-grid; place-items: center; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--av); font-size: 0.6875rem; font-weight: 700; color: #fff; }
+.bdg { flex: none; display: inline-flex; align-items: center; gap: 0.125rem; height: 1.125rem; padding: 0 0.25rem; border-radius: 4px; font-size: 0.625rem; font-weight: 700; color: #0b0c14; }
 .bdg .pi { font-size: 0.625rem; }
 .bdg em { font-style: normal; }
 .bdg.bc { background: #f87171; } .bdg.mod { background: #4ade80; } .bdg.vip { background: #f472b6; }
 .bdg.sub { background: #c4b5fd; } .bdg.founder { background: #fbbf24; } .bdg.bits { background: #a5f3fc; }
-.crole { --rc: var(--s300); flex: none; padding: 0 0.375rem; border-radius: 999px; font-size: 0.6875rem; color: color-mix(in srgb, var(--rc) var(--nick-mix, 100%), var(--s0)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); align-self: center; }
+.crole { --rc: var(--s300); flex: none; padding: 0 0.375rem; border-radius: 999px; font-size: 0.6875rem; color: color-mix(in srgb, var(--rc) var(--nick-mix, 100%), var(--s0)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); }
 .clog li .txt { min-width: 0; overflow-wrap: anywhere; }
+/* avatar and badges sit on the first line's baseline (so a wrapped message doesn't pull them down); nudge them up to its middle */
+.clog li > :is(.cav, .bdg, .crole, .badge, .from) { translate: 0 -0.125rem; }
 .clog li.shared { box-shadow: inset 3px 0 0 var(--sc); background: color-mix(in srgb, var(--sc) 7%, transparent); }
-.from { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.375rem 0 0.125rem; border-radius: 999px; background: var(--s800); color: var(--s300); font-size: 0.6875rem; align-self: center; flex: none; }
+.from { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.375rem 0 0.125rem; border-radius: 999px; background: var(--s800); color: var(--s300); font-size: 0.6875rem; flex: none; }
 .from .cav { width: 1rem; height: 1rem; font-size: 0.5rem; }
 .shared-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--s800); background: color-mix(in srgb, var(--teal) 8%, transparent); font-size: 0.875rem; }
 .shared-bar > .pi { color: var(--teal); }
 .shared-bar > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-right: auto; }
-.cm .cav { width: 1.125rem; height: 1.125rem; font-size: 0.5625rem; margin-right: 0.25rem; vertical-align: -0.2rem; display: inline-grid; }
-.cm .bdg { margin-right: 0.1875rem; vertical-align: 0.05rem; display: inline-flex; }
+.cm .cav { width: 1.125rem; height: 1.125rem; font-size: 0.5625rem; margin-right: 0.25rem; vertical-align: text-top; display: inline-grid; }
+.cm .bdg { margin-right: 0.1875rem; vertical-align: text-top; display: inline-flex; }
 .cm.shared { box-shadow: inset 3px 0 0 var(--teal); background: color-mix(in srgb, var(--teal) 7%, transparent); }
-.cm .from { margin-right: 0.25rem; vertical-align: 0.05rem; display: inline-flex; }
+.cm .from { margin-right: 0.25rem; vertical-align: text-top; display: inline-flex; }
 /* admin chat display style (shared by the chat page and the side chat) */
 .cs-menu { position: relative; }
 .cs-menu > summary { list-style: none; cursor: pointer; }
@@ -1643,12 +1651,12 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .drop { flex-direction: column; align-items: stretch; text-align: center; }
   .drop p { margin: 0; }
 }
-.snd.trk { grid-template-columns: auto minmax(10rem, 1fr) 5rem minmax(0, 1.2fr) auto; }
+.snd.trk { grid-template-columns: auto minmax(10rem, 1fr) 5rem minmax(12rem, 16rem) auto; }
 @container view (max-width: 40rem) {
   .snd { grid-template-columns: auto minmax(0, 1fr) auto; }
   .snd.trk { grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .snd.trk > .icon-btn { grid-column: 4; }
-  .snd .vol, .snd .used { grid-column: 2 / -1; }
+  .snd .vol, .snd .used { grid-column: 2 / -1; grid-row: auto; }
   .snd > .icon-btn { grid-column: 3; grid-row: 1; }
 }
 @container view (max-width: 56rem) {
@@ -1706,7 +1714,10 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.sc-tbl tr[data-id] > td.idx { display: none; }
   .tbl.sc-tbl tr[data-id] > td.grip { grid-area: 1 / 1 / 3 / 2; width: auto; }
   .tbl.sc-tbl tr[data-id] > td:nth-child(3) { grid-area: 1 / 2; }
-  .tbl.sc-tbl tr[data-id] > td.when:not(.geo) { grid-area: 2 / 2; color: var(--s400); font-size: 0.75rem; }
+  .tbl.sc-tbl tr[data-id] > td.when:not(.geo) { grid-area: 2 / 2; color: var(--s400); font-size: 0.75rem; padding-left: 1.25rem; } /* starts under the name, past the expand arrow */
+  .tbl.sc-tbl tr.grp[data-id] > td.when:not(.geo) { padding-left: 2.75rem; } /* past the fold button too */
+  .tbl.sc-tbl tr.grp .name-cell > small { flex-basis: 100%; margin-left: 0; padding-left: 2.75rem; }
+  .tbl.sc-tbl tr.child[data-id] > td.when:not(.geo) { padding-left: 3.625rem; } /* past the group indent */
   .tbl.sc-tbl tr[data-id] > td.geo { grid-area: 2 / 3 / 3 / 6; justify-content: flex-end; font-size: 0.75rem; white-space: nowrap; }
   .tbl.sc-tbl tr.grp[data-id] { background: color-mix(in srgb, var(--s800) 45%, transparent); }
   .tbl.sc-tbl tr.open[data-id] { background: var(--s800); }
@@ -1770,9 +1781,6 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .feat-group .card-head .fg-count { margin-left: auto; }
 .ftag.conn { background: var(--t-red); color: var(--red); }
 .ftag.conn .pi { font-size: 0.6875rem; margin-right: 0.25rem; }
-.conn-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; padding: 0.625rem 0.875rem; border-radius: var(--radius); background: var(--t-red); color: var(--s0); font-size: 0.875rem; }
-.conn-warn > .pi { color: var(--red); }
-.conn-warn .btn { margin-left: auto; padding: 0.125rem 0.625rem; }
 .feat-group { margin-bottom: 1rem; }
 .feat-group .card-head h2 { display: flex; align-items: center; gap: 0.5rem; }
 .feat-group .card-head h2 .pi { color: var(--s400); font-size: 0.9375rem; }
@@ -3634,7 +3642,7 @@ primevue 4 — MIT
     <button type="button" role="tab" aria-selected="false" aria-controls="bgm-yt-panel" id="tab-bgm-yt" data-tab="bgm-yt-panel"><i class="pi pi-youtube"></i>觀眾點播</button>
   </div>
   <div class="fp-body">
-    <div class="note-bar" role="alert"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>「遊戲畫面」有對應的歌單，但背景音樂 Overlay 不在這個場景，直播聽不到音樂。</span><button class="btn btn-secondary" type="button" data-toast="success:已把背景音樂 Overlay 加進「遊戲畫面」。">加進「遊戲畫面」</button></div>
+    <div class="banner warn page" role="alert"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>「遊戲畫面」有對應的歌單，但背景音樂 Overlay 不在這個場景，直播聽不到音樂。</span><button class="btn btn-secondary" type="button" data-toast="success:已把背景音樂 Overlay 加進「遊戲畫面」。">加進「遊戲畫面」</button></div>
     <section class="card player-card" aria-labelledby="pl-h">
       <h2 id="pl-h" class="sr-only">播放器</h2>
       <div class="player">
@@ -4219,7 +4227,7 @@ primevue 4 — MIT
 <section id="view-rehearsal" hidden>
   <header class="fp-head"><span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-play-circle"></i></span><div><h1>演練</h1><span class="sub">照劇本送一串測試事件，不寫任何紀錄</span></div></header>
   <div class="fp-body">
-    <div class="banner" style="background:var(--t-green);color:var(--green)"><i class="pi pi-shield"></i><span style="color:var(--s0)">演練中的事件都標成測試（source=simulation），不會進兌換、打卡等正式紀錄，也不算進統計與計數器。</span></div>
+    <div class="banner ok"><i class="pi pi-shield"></i><span>演練中的事件都標成測試（source=simulation），不會進兌換、打卡等正式紀錄，也不算進統計與計數器。</span></div>
     <div class="rh-running" id="rh-running" hidden><span class="dot" style="background:var(--red)"></span><span>演練中：<b id="rh-name"></b></span><button class="btn btn-danger" type="button" id="rh-stop"><i class="pi pi-stop"></i>停止演練</button></div>
     <div class="sec-head"><h2>內建劇本</h2><span class="seg" role="radiogroup" aria-label="速度" style="margin-left:auto"><label><input type="radio" name="rh-speed" checked><span>正常</span></label><label><input type="radio" name="rh-speed"><span>2 倍</span></label><label><input type="radio" name="rh-speed"><span>一次全送</span></label></span></div>
     <div class="mode-grid">
@@ -4447,7 +4455,7 @@ primevue 4 — MIT
     <section><h2>頁面：載入失敗</h2>
       <div class="failed" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i><p>無法載入兌換紀錄。</p><button class="btn btn-secondary" type="button"><i class="pi pi-refresh"></i>重試</button></div></section>
     <section><h2>聊天室：斷線</h2>
-      <div class="banner error" role="status" style="background:var(--t-yellow);color:var(--yellow)"><i class="pi pi-spin pi-spinner"></i><span>已斷線，正在重新連線……</span></div></section>
+      <div class="banner warn" role="status"><i class="pi pi-spin pi-spinner"></i><span>已斷線，正在重新連線……</span></div></section>
     <section><h2>通知（toast）</h2>
       <div class="toast success"><i class="pi pi-check-circle"></i><div><b>完成</b><span>已匯出備份。</span></div></div>
       <div class="toast info"><i class="pi pi-info-circle"></i><div><b>提示</b><span>已送出模擬訊息。</span></div></div>
@@ -5514,7 +5522,7 @@ function itemRow(it, num, parent) {
   if (parent) { tr.classList.add('child'); if (!parent.shown) tr.classList.add('under-hidden') }
   tr.innerHTML = `<td class="grip" title="拖曳排序"><i class="pi pi-bars" aria-hidden="true"></i></td>
     <td class="num idx">${num}</td>
-    <td><span class="name-cell">${it.items ? `<button class="icon-btn grp-fold" type="button" aria-expanded="${!it.fold}"><i class="pi pi-chevron-down" aria-hidden="true"></i></button>` : ''}<button class="item-name" type="button" aria-expanded="${sc.open === it.id}"><i class="pi pi-angle-right" aria-hidden="true"></i><i class="pi ${it.icon} muted" aria-hidden="true"></i><span></span></button>${it.items ? `<small class="muted">${it.items.length} 個物件</small>` : ''}</span></td>
+    <td><span class="name-cell">${it.items ? `<button class="icon-btn grp-fold" type="button" aria-expanded="${!it.fold}"><i class="pi pi-chevron-down" aria-hidden="true"></i></button>` : ''}<button class="item-name" type="button" aria-expanded="${sc.open === it.id}"><i class="pi pi-angle-right" aria-hidden="true"></i><span></span></button>${it.items ? `<small class="muted">${it.items.length} 個物件</small>` : ''}</span></td>
     <td class="when">${it.kind}</td>
     <td class="when geo">${geoCell(it)}</td>
     <td class="num"><label class="switch"><input type="checkbox" role="switch" data-f="shown"${it.shown ? ' checked' : ''}><span></span></label></td>
@@ -6904,7 +6912,7 @@ document.addEventListener('click', (e) => {
     Object.entries(pageNeeds).forEach(([pg, ks]) => {
       const view = document.getElementById('view-' + pg); if (!view) return
       const names = [...ks].map((k) => CONN_NAME[k]).join('、')
-      const w = document.createElement('div'); w.className = 'conn-warn'; w.setAttribute('role', 'status')
+      const w = document.createElement('div'); w.className = 'banner error page conn-warn'; w.setAttribute('role', 'status')
       w.innerHTML = `<i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>${names} 沒有連上，這頁的功能暫時不能用。</span><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">去連線</button>`
       const anchor = view.querySelector(':scope > .cat-tabs') || view.querySelector(':scope > .fp-head')
       if (anchor) anchor.after(w); else view.prepend(w)
