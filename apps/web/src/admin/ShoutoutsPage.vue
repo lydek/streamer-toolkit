@@ -74,9 +74,9 @@
             </thead>
             <tbody>
               <tr v-for="c in clips.queue" :key="c.entry">
-                <td>{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
-                <td>{{ c.broadcasterName }}</td>
-                <td>{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
+                <td :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
+                <td :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
+                <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
                 <td class="end">
                   <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
                 </td>
@@ -101,13 +101,13 @@
           </thead>
           <tbody>
             <tr v-for="s in history" :key="s.id">
-              <td>{{ clock(s.at) }}</td>
-              <td>
+              <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
+              <td :data-label="t('shoutouts.channel')">
                 {{ s.channelName }}
                 <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
                 <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
               </td>
-              <td>{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
+              <td :data-label="t('shoutouts.clip')">{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
               <td class="end">
                 <Button
                   v-if="s.clip"

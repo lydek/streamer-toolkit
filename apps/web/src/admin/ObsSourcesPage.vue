@@ -43,8 +43,8 @@
             <span v-if="r.sources.length > 1" class="chip">{{ t('obsSources.sources', { n: r.sources.length }) }}</span>
             <span v-if="!r.entry.path" class="sr-only">{{ t('home.unbuilt') }}</span>
           </th>
-          <td class="muted">{{ t(r.key === 'leaderboard-other' ? 'obsSources.desc.leaderboardOther' : `obsSources.desc.${r.entry.id}`) }}</td>
-          <td v-if="scene">
+          <td :data-label="t('obsSources.shows')" class="muted">{{ t(r.key === 'leaderboard-other' ? 'obsSources.desc.leaderboardOther' : `obsSources.desc.${r.entry.id}`) }}</td>
+          <td :data-label="t('obsSources.inScene', { scene })" v-if="scene">
             <ToggleSwitch
               v-if="r.url"
               :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
@@ -53,7 +53,7 @@
               @update:model-value="(on: boolean) => setInScene(r, on)"
             />
           </td>
-          <td v-if="scene">
+          <td :data-label="t('obsSources.otherScenes')" v-if="scene">
             <!-- Keyed by the scene: a jump to another one leaves every list closed. -->
             <details v-if="others(r).length" :key="scene" class="others">
               <summary>{{ t('obsSources.moreScenes', { n: others(r).length }) }}</summary>
@@ -67,7 +67,7 @@
             </details>
             <span v-else class="muted">—</span>
           </td>
-          <td>{{ r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size }}</td>
+          <td :data-label="t('obsSources.size')">{{ r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size }}</td>
           <td class="end">
             <Button
               v-if="r.url"

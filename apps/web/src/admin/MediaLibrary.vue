@@ -25,7 +25,7 @@
                 <span v-if="item.missing" class="missing">{{ t('screenTools.media.missing') }}</span>
               </span>
             </th>
-            <td>
+            <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
                 <InputNumber
                   :model-value="(item.duration_ms ?? 5000) / 1000"
@@ -39,7 +39,7 @@
               </span>
               <span v-else class="len">{{ item.duration_ms == null ? t('screenTools.media.reading') : formatLength(item.duration_ms) }}</span>
             </td>
-            <td>
+            <td :data-label="t('screenTools.media.usedIn')">
               <span v-if="usedBy?.get(item.id)?.length" class="chips">
                 <Tag v-for="r in usedBy.get(item.id)" :key="r" :value="r" severity="secondary" />
               </span>

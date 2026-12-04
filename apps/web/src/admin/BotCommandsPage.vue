@@ -21,10 +21,10 @@
           <tbody>
             <tr v-for="c in commands" :key="c.id" :data-command="c.id">
               <th scope="row"><code>!{{ c.name }}</code></th>
-              <td class="reply">{{ c.reply }}</td>
-              <td>{{ t(`commands.allowed.${c.allowed}`) }}</td>
-              <td>{{ cooldowns(c) }}</td>
-              <td class="num">
+              <td :data-label="t('bot.commands.reply')" class="reply">{{ c.reply }}</td>
+              <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${c.allowed}`) }}</td>
+              <td :data-label="t('bot.commands.cooldown')">{{ cooldowns(c) }}</td>
+              <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="c.enabled"
                   :disabled="busy"
@@ -45,7 +45,7 @@
             <tr v-for="o in others" :key="`${o.module}:${o.name}`" :data-other="o.name">
               <th scope="row"><code>!{{ o.name }}</code></th>
               <td class="note">{{ owner(o.module).name }}</td>
-              <td>{{ t(`commands.allowed.${o.allowed}`) }}</td>
+              <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${o.allowed}`) }}</td>
               <td class="num" colspan="3">
                 <span v-if="o.fixed" class="note">{{ t('bot.commands.fixed') }}</span>
                 <RouterLink v-else-if="owner(o.module).to" :to="owner(o.module).to!">{{ t('bot.commands.editThere', { feature: owner(o.module).name }) }}</RouterLink>

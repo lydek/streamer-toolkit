@@ -22,19 +22,19 @@
             <th scope="row">
               <b>{{ rule.name }}</b>
             </th>
-            <td>
+            <td :data-label="t('music.rules.scenes')">
               <span v-if="rule.scenes.length" class="chips">
                 <Tag v-for="s in rule.scenes" :key="s" :value="s" severity="secondary" />
               </span>
               <span v-else class="muted">{{ t('music.rules.noScenes') }}</span>
             </td>
-            <td>
+            <td :data-label="t('music.rules.playlist')">
               <span v-if="!rule.playlist" class="gone">{{ t('music.rules.playlistGone') }}</span>
               <span v-else>{{ playlistLabel(rule.playlist) }}</span>
             </td>
-            <td>{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
-            <td class="num">{{ rule.volume }}%</td>
-            <td>
+            <td :data-label="t('music.rules.order')">{{ t(rule.shuffle ? 'music.rules.shuffle' : 'music.rules.inOrder') }}</td>
+            <td :data-label="t('music.rules.volume')" class="num">{{ rule.volume }}%</td>
+            <td :data-label="t('music.rules.autoplay')">
               <ToggleSwitch
                 v-model="rule.autoplay"
                 :input-id="`rule-autoplay-${i}`"
@@ -42,7 +42,7 @@
                 @update:model-value="save"
               />
             </td>
-            <td>
+            <td :data-label="t('music.rules.stopOnLeave')">
               <ToggleSwitch
                 v-model="rule.stop_on_leave"
                 :input-id="`rule-leave-${i}`"
@@ -50,7 +50,7 @@
                 @update:model-value="save"
               />
             </td>
-            <td class="num">
+            <td :data-label="t('music.rules.enabled')" class="num">
               <ToggleSwitch
                 v-model="rule.enabled"
                 :input-id="`rule-enabled-${i}`"

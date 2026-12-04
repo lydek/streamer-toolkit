@@ -83,8 +83,8 @@
         <tbody>
           <tr v-for="d in consoleDevices" :key="d.id">
             <th scope="row">{{ d.name }}</th>
-            <td>{{ shortTime(d.createdAt) }}</td>
-            <td>{{ usedText(d.lastUsedAt) }}</td>
+            <td :data-label="t('settings.console.pairedAt')">{{ shortTime(d.createdAt) }}</td>
+            <td :data-label="t('settings.console.lastUsed')">{{ usedText(d.lastUsedAt) }}</td>
             <td class="num">
               <Button :label="t('settings.console.revoke')" text :aria-label="t('settings.console.revokeLabel', { name: d.name })" @click="askRevoke(d)" />
             </td>

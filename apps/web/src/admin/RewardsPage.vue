@@ -38,16 +38,16 @@
                   </span>
                 </span>
               </th>
-              <td class="num">{{ n(r.cost) }}</td>
-              <td>{{ cooldown(r.cooldown_seconds) }}</td>
-              <td>
+              <td :data-label="t('rewards.cost')" class="num">{{ n(r.cost) }}</td>
+              <td :data-label="t('rewards.cooldown')">{{ cooldown(r.cooldown_seconds) }}</td>
+              <td :data-label="t('rewards.usedBy')">
                 <span v-if="usedBy(r.id).length" class="used">
                   <span v-for="u in usedBy(r.id)" :key="u">{{ u }}</span>
                 </span>
                 <span v-else class="muted">{{ t('rewards.unused') }}</span>
               </td>
               <template v-if="r.manageable">
-                <td class="num">
+                <td :data-label="t('rewards.enabled')" class="num">
                   <ToggleSwitch
                     :model-value="r.is_enabled"
                     :disabled="busy === r.id"
@@ -55,7 +55,7 @@
                     @update:model-value="change(r, { is_enabled: $event })"
                   />
                 </td>
-                <td class="num">
+                <td :data-label="t('rewards.paused')" class="num">
                   <ToggleSwitch
                     :model-value="r.is_paused"
                     :disabled="busy === r.id || !r.is_enabled"

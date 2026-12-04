@@ -267,6 +267,56 @@ main :is(form, p) {
   }
 }
 
+/* A narrow page, in a table whose cells name their column (data-label): each row is a card, every value under its
+   column's name, the row's own header and wide cells across, the unnamed action cell on the last line (prototype). */
+@container view (max-width: 45rem) {
+  .table:has(td[data-label]) tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+    gap: 0.5rem 1rem;
+  }
+
+  .table:has(td[data-label]) tbody :is(th, td) {
+    display: grid;
+    align-content: start;
+    gap: 0.125rem;
+    min-width: 0;
+    text-align: start;
+    /* Wrap only: a cell that keeps its line breaks (white-space: pre-wrap) still keeps them. */
+    text-wrap-mode: wrap;
+  }
+
+  .table:has(td[data-label]) tbody :is(th, td.note, td[colspan]) {
+    grid-column: 1 / -1;
+  }
+
+  .table:has(td[data-label]) tbody td[colspan] {
+    display: block;
+  }
+
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]) {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .table:has(td[data-label]) tbody .num {
+    text-align: start;
+  }
+
+  .table:has(td[data-label]) tbody td:empty {
+    display: none;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+  }
+}
+
 /* Narrower still: buttons in a table row keep only their icon (the label stays for screen readers). */
 @container view (max-width: 28rem) {
   .table td .p-button:has(.p-button-icon) .p-button-label {

@@ -47,10 +47,10 @@
                 {{ s.title }}
                 <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
               </th>
-              <td>{{ s.artist || '—' }}</td>
-              <td>{{ categoryName(s.category_id) }}</td>
-              <td>{{ lastSung(s.last_sung_at) }}</td>
-              <td class="num">{{ s.request_count }}</td>
+              <td :data-label="t('songList.artist')">{{ s.artist || '—' }}</td>
+              <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
+              <td :data-label="t('songList.lastSung')">{{ lastSung(s.last_sung_at) }}</td>
+              <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
               <td class="num">
                 <Button icon="pi pi-pencil" text :aria-label="t('songList.editLabel', { title: s.title })" @click="edit(s)" />
               </td>
