@@ -16,7 +16,7 @@ const names: Record<string, string> = { chat: '聊天室', alerts: '快訊', bad
 let outcome: boolean | undefined
 let save: Mock<(next: string[] | null) => Promise<boolean> | undefined>
 
-function arrange(saved: string[] | null, modules = [{ id: 'chat', enabled: true, closed: false }]) {
+function arrange(saved: string[] | null, modules = [{ id: 'chat', enabled: true, closed: false }], hidden?: Set<string>) {
   save = vi.fn((next: string[] | null) => {
     const ok = outcome
     if (ok === undefined) return undefined
@@ -28,7 +28,7 @@ function arrange(saved: string[] | null, modules = [{ id: 'chat', enabled: true,
     })
   })
   const wrapper = mount(ArrangeTiles, {
-    props: { saved, save: (next: string[] | null) => save(next), modules, name: (id: string) => names[id] ?? id, lines: {} },
+    props: { saved, save: (next: string[] | null) => save(next), modules, name: (id: string) => names[id] ?? id, lines: {}, stageName: '直播中', hidden },
     global: { plugins: [i18n, PrimeVue] },
     attachTo: document.body,
   })
@@ -126,6 +126,23 @@ describe('ArrangeTiles', () => {
     arrange(['chat', 'checklist'])
     expect(document.querySelector('[data-tile="chat"] .num')?.textContent).toBe('—')
     expect(document.querySelector('[data-tile="checklist"] .num')).toBeNull()
+  })
+
+  it('leaves out tiles home hides: arrows pass over them and stop at the first and last shown one', async () => {
+    arrange(['chat', 'alerts', 'badge', 'feed'], undefined, new Set(['chat', 'badge']))
+    expect(document.querySelector('[data-tile="chat"]')).toBeNull()
+    expect(button('alerts', 'earlier').disabled).toBe(true)
+    expect(button('feed', 'later').disabled).toBe(true)
+    button('alerts', 'later').click()
+    await flushPromises()
+    // The hidden ones keep their places in the saved order.
+    expect(save).toHaveBeenCalledWith(['chat', 'feed', 'badge', 'alerts'])
+    expect(live()).toBe(t('arrange.moved', { name: '快訊', position: 2 }))
+  })
+
+  it('does not offer a hidden tile to add back', () => {
+    arrange(['alerts'], undefined, new Set(['chat']))
+    expect(document.querySelector('[data-available="chat"]')).toBeNull()
   })
 
   it('restores the defaults by saving null', async () => {

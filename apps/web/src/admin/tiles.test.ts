@@ -90,6 +90,8 @@ describe('tile arrangement', () => {
   it('drops a dragged tile into the target place, anywhere, and reports positions', () => {
     expect(dropTile(tiles, 'alerts', 'chat')).toEqual(['alerts', 'chat', 'checkin'])
     expect(dropTile(tiles, 'chat', 'alerts')).toEqual(['checkin', 'alerts', 'chat'])
+    // A hidden tile keeps its place.
+    expect(dropTile(tiles, 'chat', 'alerts', new Set(['checkin']))).toEqual(['alerts', 'checkin', 'chat'])
     expect(tilePosition(tiles, 'alerts')).toBe(3)
     expect(tilePosition(tiles, 'checkin')).toBe(2)
   })

@@ -2,10 +2,17 @@
   <div ref="root" class="arrange">
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
+    <div class="arrange-bar">
+      <i class="pi pi-arrows-alt" aria-hidden="true"></i>
+      <p>{{ t('arrange.hint', { stage: stageName }) }}</p>
+      <Button :label="t('arrange.restore')" icon="pi pi-replay" severity="secondary" outlined @click="restore" />
+      <Button data-arrange-done :label="t('arrange.done')" icon="pi pi-check" @click="emit('done')" />
+    </div>
+
     <!-- The home grid itself: drag a tile onto another, or use its buttons. -->
     <ul class="plain grid" :aria-label="t('home.tiles')">
       <li
-        v-for="(tile, i) in arranged"
+        v-for="(tile, i) in shown"
         :key="tile.id"
         class="item"
         :class="[{ over: over === tile.id, off: tile.unbuilt }, tile.size && `size-${tile.size}`]"
@@ -18,23 +25,12 @@
         @dragend="dragged = over = null"
       >
         <TileFace :name="name(tile.id)" :icon="tile.icon" :tint="tile.tint" :line="lineOf(tile.id)" :rows="!tile.size" />
-        <Button
-          data-action="remove"
-          class="hide"
-          icon="pi pi-times"
-          severity="secondary"
-          text
-          rounded
-          size="small"
-          :aria-label="t('arrange.for', { action: t('arrange.remove'), name: name(tile.id) })"
-          @click="remove(tile.id)"
-        />
-        <div class="buttons">
+        <div class="edit" role="group" :aria-label="name(tile.id)">
           <Button
             data-action="earlier"
             icon="pi pi-arrow-left"
             severity="secondary"
-            outlined
+            text
             size="small"
             :aria-label="t('arrange.for', { action: t('arrange.earlier'), name: name(tile.id) })"
             :disabled="i === 0"
@@ -44,11 +40,20 @@
             data-action="later"
             icon="pi pi-arrow-right"
             severity="secondary"
-            outlined
+            text
             size="small"
             :aria-label="t('arrange.for', { action: t('arrange.later'), name: name(tile.id) })"
-            :disabled="i === arranged.length - 1"
+            :disabled="i === shown.length - 1"
             @click="move(tile.id, 1)"
+          />
+          <Button
+            data-action="remove"
+            :label="t('arrange.remove')"
+            severity="secondary"
+            text
+            size="small"
+            :aria-label="t('arrange.for', { action: t('arrange.remove'), name: name(tile.id) })"
+            @click="remove(tile.id)"
           />
         </div>
       </li>
@@ -72,10 +77,6 @@
         </li>
       </ul>
     </section>
-
-    <div>
-      <Button :label="t('arrange.restore')" icon="pi pi-replay" severity="secondary" outlined @click="restore" />
-    </div>
   </div>
 </template>
 
@@ -105,7 +106,12 @@ const props = defineProps<{
   lines: Record<string, Line>
   /** The home before it is arranged (`saved` null). */
   defaults?: Tile[]
+  /** The stage being arranged, as shown to the user. */
+  stageName: string
+  /** Tiles home does not show right now (the chat tile while the chat panel is docked): not shown here either. */
+  hidden?: ReadonlySet<string>
 }>()
+const emit = defineEmits<{ done: [] }>()
 
 const { t } = useI18n()
 const root = ref<HTMLElement>()
@@ -114,7 +120,9 @@ const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
 
 const arranged = computed(() => arrangedTiles(props.saved, TILES, props.defaults ?? TILES))
-const available = computed(() => availableTiles(arranged.value))
+// A hidden tile keeps its place in the saved order; arrows and positions count the shown ones.
+const shown = computed(() => arranged.value.filter((tile) => !props.hidden?.has(tile.id)))
+const available = computed(() => availableTiles(arranged.value).filter((tile) => !props.hidden?.has(tile.id)))
 const disabled = (id: string) => props.modules.some((m) => m.id === id && !m.enabled)
 const lineOf = (id: string): Line =>
   TILES.find((tile) => tile.id === id)?.unbuilt
@@ -151,20 +159,20 @@ async function apply(next: string[] | null, focus: () => unknown, done: () => st
 }
 
 const moved = (id: string) => () =>
-  t('arrange.moved', { name: props.name(id), position: tilePosition(arranged.value, id) })
+  t('arrange.moved', { name: props.name(id), position: tilePosition(shown.value, id) })
 
 function move(id: string, step: -1 | 1) {
   const actions = step < 0 ? ['earlier', 'later'] : ['later', 'earlier']
   const refocus = () => focusOn('data-tile', id, actions)
-  apply(moveTile(arranged.value, id, step), refocus, moved(id), refocus)
+  apply(moveTile(arranged.value, id, step, props.hidden), refocus, moved(id), refocus)
 }
 
 function remove(id: string) {
-  const order = arranged.value.map((tile) => tile.id)
+  const order = shown.value.map((tile) => tile.id)
   const at = order.indexOf(id)
   const neighbour = order[at + 1] ?? order[at - 1]
   apply(
-    order.filter((other) => other !== id),
+    arranged.value.map((tile) => tile.id).filter((other) => other !== id),
     async () => {
       if (neighbour) return focusOn('data-tile', neighbour, ['remove'])
       // The hidden tiles section may only render now that the tile is in it.
@@ -180,7 +188,7 @@ function add(id: string) {
   apply(
     [...arranged.value.map((tile) => tile.id), id],
     () => focusOn('data-tile', id, ['earlier', 'later', 'remove']),
-    () => t('arrange.added', { name: props.name(id), position: tilePosition(arranged.value, id) }),
+    () => t('arrange.added', { name: props.name(id), position: tilePosition(shown.value, id) }),
     () => focusOn('data-available', id, ['add']),
   )
 }
@@ -211,7 +219,7 @@ function onDrop(target: string) {
   dragged.value = over.value = null
   if (!id || id === target) return
   apply(
-    dropTile(arranged.value, id, target),
+    dropTile(arranged.value, id, target, props.hidden),
     () => {},
     moved(id),
     () => {},
@@ -280,7 +288,8 @@ function onDrop(target: string) {
   align-content: start;
   gap: 0.25rem 0.875rem;
   min-width: 0;
-  padding: 1rem 2.5rem 1rem 1.125rem;
+  /* Room for the edit pill. */
+  padding: 1rem 1.125rem 2.75rem;
   border: 1px dashed var(--p-surface-400);
   border-radius: 6px;
   background: var(--p-surface-900);
@@ -296,17 +305,37 @@ function onDrop(target: string) {
   border-color: var(--p-primary-color);
 }
 
-.hide {
+.edit {
   position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 6px;
+  background: var(--p-surface-800);
+  box-shadow: 0 0 0 1px var(--p-surface-600);
 }
 
-.buttons {
-  grid-column: 2;
+.edit :deep(.p-button) {
+  padding-block: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.arrange-bar {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-primary-color) 14%, var(--p-surface-900));
+}
+
+.arrange-bar p {
+  flex: 1 1 16rem;
+  /* The auto margin keeps the buttons at the end once the text reaches its reading width. */
+  margin: 0 auto 0 0;
 }
 
 .chips {

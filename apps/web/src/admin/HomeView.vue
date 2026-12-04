@@ -39,9 +39,8 @@
           </template>
         </div>
         <div class="lights">
-          <Button v-if="arranging" ref="doneButton" :label="t('arrange.done')" icon="pi pi-check" @click="leaveArrange" />
           <Button
-            v-else
+            v-if="!arranging"
             ref="arrangeButton"
             :label="t('home.arrange')"
             icon="pi pi-pencil"
@@ -67,6 +66,9 @@
           :modules="modules"
           :name="moduleName"
           :lines="lines"
+          :stage-name="t(`stage.${shownStage}`)"
+          :hidden="dockedTiles"
+          @done="leaveArrange"
         />
         <div v-else-if="folded" class="block folded">
           <p>{{ t('home.numbers.folded') }}</p>
@@ -335,7 +337,6 @@ const topObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObs
 const savedTiles = ref<Record<Stage, string[] | null>>({ before: null, live: null, after: null })
 const arranging = ref(false)
 const arrangeButton = ref<{ $el: HTMLElement }>()
-const doneButton = ref<{ $el: HTMLElement }>()
 let savingTiles = false
 let timer: number | undefined
 
@@ -373,14 +374,10 @@ const broadcasterId = computed(() =>
 const dock = useDock()
 const stage = useStage({ live: () => live.value, modules: () => modules.value })
 const shownStage = stage.shown
+// The docked chat panel already shows the chat.
+const dockedTiles = computed(() => new Set(dock.docked ? ['chat'] : []))
 // 待處理 shows only with items.
-const hiddenNow = computed(() => {
-  const hidden = new Set<string>()
-  if (!pending.value.length) hidden.add('pending')
-  // The docked chat panel already shows the chat.
-  if (dock.docked) hidden.add('chat')
-  return hidden
-})
+const hiddenNow = computed(() => new Set([...dockedTiles.value, ...(pending.value.length ? [] : ['pending'])]))
 // Which of the small tiles are open into their block; this window only, never saved.
 const opened = ref(new Set<string>())
 const sizeOf = (tile: Tile) => (tile.id in EXPANDS ? (opened.value.has(tile.id) ? EXPANDS[tile.id] : undefined) : tile.size)
@@ -569,7 +566,7 @@ async function enterArrange() {
   if (!(await drawer.close())) return
   arranging.value = true
   await nextTick()
-  doneButton.value?.$el.focus()
+  tilesEl.value?.querySelector<HTMLElement>('[data-arrange-done]')?.focus()
 }
 
 async function leaveArrange() {
