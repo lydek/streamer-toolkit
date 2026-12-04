@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'token') }))
-import { FOLLOW_LIVE, FOLLOW_PREVIEW, meterFill, mixScene, mixSections, useMeters } from './mixer'
+import { FOLLOW_LIVE, FOLLOW_PREVIEW, dbToPos, meterFill, mixScene, mixSections, parseDb, posToDb, useMeters } from './mixer'
 
 const input = (name: string, scenes: string[] = [], global = false) => ({ name, muted: false, scenes, global })
 const state = {
@@ -19,6 +19,27 @@ const state = {
 }
 
 describe('the mixer', () => {
+  it("maps the fader on OBS's curve, 0 dB at the top and −∞ at the bottom", () => {
+    expect(posToDb(1000)).toBe(0)
+    expect(posToDb(500)).toBe(-18.06)
+    // Continuous below -60 dB, down to the silent value at the bottom.
+    expect(posToDb(50)).toBe(-78.06)
+    expect(posToDb(22)).toBe(-99.45)
+    expect(posToDb(21)).toBe(-100)
+    expect(dbToPos(0)).toBe(1000)
+    expect(dbToPos(-60)).toBe(100)
+    expect(dbToPos(6)).toBe(1000)
+    expect(dbToPos(-100)).toBe(21)
+    // Every step is a level that puts the thumb back where it was, so the arrow keys never stick.
+    const positions = Array.from({ length: 980 }, (_, i) => 21 + i)
+    expect(positions.map((p) => dbToPos(posToDb(p)))).toEqual(positions)
+  })
+
+  it('reads a typed level, kept within -100 to +26 dB', () => {
+    expect(['+6', ' -12.34 dB', '−6', '－６', '40', '-200', '−∞', '-inf'].map(parseDb)).toEqual([6, -12.3, -6, -6, 26, -100, -100, -100])
+    expect(['', 'loud', '∞', 'Infinity'].map(parseDb)).toEqual([undefined, undefined, undefined, undefined])
+  })
+
   it('follows the live scene, the preview in studio mode, or a picked scene while it exists', () => {
     expect(mixScene(state, FOLLOW_LIVE)).toBe('Game')
     expect(mixScene(state, FOLLOW_PREVIEW)).toBe('Chat')

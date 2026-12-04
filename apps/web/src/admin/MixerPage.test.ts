@@ -3,8 +3,9 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import Select from 'primevue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
+import { useDrawer } from './drawer'
 import MixerPage from './MixerPage.vue'
 import { FOLLOW_LIVE, setMixPick } from './mixer'
 import { testRouter } from './testRouter'
@@ -134,15 +135,79 @@ describe('MixerPage', () => {
     expect(names(list())).toEqual(['Mic', 'Discord'])
   })
 
-  it('lets the fader reach a level OBS has above 0 dB', async () => {
+  it('keeps the fader top at 0 dB while OBS is above it, and marks the number', async () => {
     const wrapper = await page()
     const loud = state('Game')
     loud.inputs[1] = input('Game audio', ['Game'], { volumeDb: 6 })
     snapshot(loud)
     await flushPromises()
     const fader = wrapper.get(`[aria-label="${t('mixer.volume', { input: 'Game audio' })}"]`).element as HTMLInputElement
-    expect(fader.max).toBe('6')
-    expect(fader.value).toBe('6')
+    expect(fader.max).toBe('1000')
+    expect(fader.value).toBe('1000')
+    const field = wrapper.get(`[aria-label="${t('mixer.volumeDb', { input: 'Game audio' })}"]`)
+    expect((field.element as HTMLInputElement).value).toBe('6.0')
+    expect(field.classes()).toContain('boost')
+    expect(wrapper.get(`[aria-label="${t('mixer.volumeDb', { input: 'Mic' })}"]`).classes()).not.toContain('boost')
+
+    // Dragged away and back to the top: the browser sends no change, so OBS's level shows again.
+    for (const pos of ['500', '1000']) {
+      fader.value = pos
+      fader.dispatchEvent(new Event('input'))
+      await flushPromises()
+    }
+    expect((field.element as HTMLInputElement).value).toBe('6.0')
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('applies a typed dB on Enter or on leaving the field, and keeps it while OBS and the meter update', async () => {
+    const wrapper = await page()
+    snapshot(state('Game'))
+    await flushPromises()
+    const field = wrapper.get(`[aria-label="${t('mixer.volumeDb', { input: 'Game audio' })}"]`)
+    const value = () => (field.element as HTMLInputElement).value
+    const sent = () => put.mock.calls.filter((c) => c[0] === '/api/admin/obs/input').map((c) => c[1].body.volume_db)
+
+    // Leaving the field untouched sends nothing.
+    await field.trigger('blur')
+    await field.setValue('+6')
+    sockets[1]!.onmessage!({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: [{ name: 'Game audio', peakDb: -12 }] }) })
+    send({ type: 'obs.state', payload: state('Game') })
+    await flushPromises()
+    expect(value()).toBe('+6')
+    expect(sent()).toEqual([])
+    await field.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    await field.trigger('blur')
+    expect(sent()).toEqual([6])
+
+    await field.setValue('40')
+    await field.trigger('blur')
+    await flushPromises()
+    // Not a number: back to OBS's value, nothing sent.
+    await field.setValue('loud')
+    await field.trigger('blur')
+    await flushPromises()
+    expect(sent()).toEqual([6, 26])
+    expect(value()).toBe('-6.0')
+  })
+
+  it('applies a level still being typed when the drawer or page is left, and holds it open on a failure', async () => {
+    const wrapper = await page()
+    snapshot(state('Game'))
+    await flushPromises()
+    const field = wrapper.get(`[aria-label="${t('mixer.volumeDb', { input: 'Game audio' })}"]`)
+    // Esc and ✕ close without a blur.
+    await field.setValue('3')
+    expect(await useDrawer().close()).toBe(true)
+    expect(put).toHaveBeenCalledWith('/api/admin/obs/input', { body: { input: 'Game audio', volume_db: 3 } })
+
+    put.mockImplementationOnce(() => Promise.resolve({ error: { code: 'obs.not_connected' }, response: new Response(null, { status: 409 }) }))
+    await field.setValue('4')
+    expect(await useDrawer().close()).toBe(false)
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(errorMessage('obs.not_connected'))
+    expect((field.element as HTMLInputElement).value).toBe('-6.0')
+    expect(await useDrawer().close()).toBe(true)
   })
 
   it('sends mute, fader and monitoring changes for the input', async () => {
@@ -151,10 +216,11 @@ describe('MixerPage', () => {
     await flushPromises()
     await wrapper.get(`[aria-label="${t('mixer.mute', { input: 'Mic' })}"]`).trigger('click')
     const fader = wrapper.get(`[aria-label="${t('mixer.volume', { input: 'Game audio' })}"]`)
-    await fader.setValue('-12')
+    // Position 631 on OBS's curve is -12 dB.
+    await fader.setValue('631')
     await fader.trigger('change')
     // The floor is silent.
-    await fader.setValue('-60')
+    await fader.setValue('0')
     await fader.trigger('change')
     const monitor = wrapper.findAllComponents(Select).find((s) => s.props('ariaLabel') === t('mixer.monitorOf', { input: 'Mic' }))
     monitor!.vm.$emit('update:modelValue', 'monitor_only')

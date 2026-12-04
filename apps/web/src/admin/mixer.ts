@@ -40,8 +40,32 @@ export function mixSections(state: State, scene: string | undefined) {
   }
 }
 
-/** The fader's floor: at or below it the input is silent (OBS's −∞). */
-export const FADER_MIN = -60
+/** OBS's −∞ as it is stored: silent. */
+export const DB_SILENT = -100
+/** The most gain OBS takes (its advanced audio properties). */
+export const DB_MAX = 26
+/** The fader's top position; the top is 0 dB, as on OBS's own fader. */
+export const FADER_TOP = 1000
+/** The lowest position: OBS's curve is at -100 dB there, so every step above it is a level of its own. */
+export const FADER_BOTTOM = Math.floor(FADER_TOP * 10 ** (DB_SILENT / 60))
+
+/**
+ * OBS's fader curve: a position is the cube root of the amplitude, so dB = 60·log10(position). Kept to 0.01 dB: any
+ * coarser and neighbouring positions near the top would be one level, with the arrow keys stuck on it.
+ */
+export const posToDb = (pos: number) => (pos <= FADER_BOTTOM ? DB_SILENT : Math.round(6000 * Math.log10(pos / FADER_TOP)) / 100)
+
+/** The thumb's position for a level; one above 0 dB stays at the top. */
+export const dbToPos = (db: number) => (db <= DB_SILENT ? FADER_BOTTOM : Math.round(FADER_TOP * Math.min(1, 10 ** (db / 60))))
+
+/** A typed level, kept within what OBS takes; undefined when it is not a number. */
+export function parseDb(text: string) {
+  // NFKC: a Chinese input method may type full-width digits and signs.
+  const v = text.normalize('NFKC').trim().replace(/−/g, '-').replace(/\s*db$/i, '')
+  if (/^-(∞|inf)$/i.test(v)) return DB_SILENT
+  const n = Number(v)
+  return v === '' || !Number.isFinite(n) ? undefined : Math.round(Math.min(DB_MAX, Math.max(DB_SILENT, n)) * 10) / 10
+}
 
 /**
  * The inputs' latest peak levels (dB) while `active` and the window shows, pushed by the Host as `obs.meters` (at
@@ -114,6 +138,9 @@ export async function setMic(input: string | null) {
   }
 }
 
-/** The meter's fill, 0-100 (%) from the fader's floor to 0 dB; empty while muted. */
+/** The meter's floor: its scale is linear dB, apart from the fader's curve. */
+const METER_MIN = -60
+
+/** The meter's fill, 0-100 (%) from its floor to 0 dB; empty while muted. */
 export const meterFill = (db: number | undefined, muted: boolean) =>
-  muted || db === undefined ? 0 : Math.round(Math.min(1, Math.max(0, (db - FADER_MIN) / -FADER_MIN)) * 100)
+  muted || db === undefined ? 0 : Math.round(Math.min(1, Math.max(0, (db - METER_MIN) / -METER_MIN)) * 100)
