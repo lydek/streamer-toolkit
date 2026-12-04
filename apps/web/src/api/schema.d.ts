@@ -6434,6 +6434,11 @@ export interface components {
             stage: components["schemas"]["Stage"];
         };
         SlotChoice: {
+            /**
+             * Format: int32
+             * @description Alert slots: the built-in sound's volume for this event, 0–100 (%). Left out, it keeps the saved one.
+             */
+            built_in_volume?: number | null;
             /** @description A sound's ID, `silent`, or `null` for the slot's default. */
             sound: string | null;
             /** @description Reward slots: several sounds (1 to 20), one picked each time; takes the place of `sound` when given. */
@@ -6577,6 +6582,10 @@ export interface components {
             duration_ms: number;
         };
         SoundLibrary: {
+            /** @description The built-in sound's volume of each alert slot (`alert.<kind>`), 0–100 (%). */
+            built_in_volumes: {
+                [key: string]: number;
+            };
             /**
              * @description Chosen slots: `alert.<kind>`, `checkin`, `checkin.full` or `reward.<Twitch reward ID>` → a sound's ID or
              *     `silent`, or (reward slots) a list of IDs, one picked each time. A slot left out plays its default: the
@@ -15520,7 +15529,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them) */
+            /** @description `sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them; a built-in volume for a slot that is not an alert's, or over 100) */
             400: {
                 headers: {
                     [name: string]: unknown;

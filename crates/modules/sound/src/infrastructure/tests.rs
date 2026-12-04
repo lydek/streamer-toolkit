@@ -286,13 +286,56 @@ async fn the_master_volume_applies_to_reward_alert_and_check_in_sounds() {
     // The built-in alert sound too.
     assert_eq!(
         AlertSound::from(service.alert("raid")),
-        AlertSound::BuiltIn { volume: 50 }
+        AlertSound::BuiltIn { volume: 30 }
     );
     // The test button plays it as OBS would.
     let (_, mut events) = bus.subscribe();
     service.play_test(&id).unwrap();
     let played: serde_json::Value = serde_json::from_str(&events.recv().await.unwrap()).unwrap();
     assert_eq!(played["payload"]["volume"], 50);
+}
+
+#[tokio::test]
+async fn each_alert_keeps_its_own_built_in_volume() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let app = app(&dir);
+    let set = |slot: &str, sound: serde_json::Value, volume: serde_json::Value| {
+        Request::put(format!("/api/admin/sounds/slots/{slot}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                serde_json::json!({ "sound": sound, "built_in_volume": volume }).to_string(),
+            ))
+            .unwrap()
+    };
+    let volumes = |app: Router| async move {
+        let list = Request::get("/api/admin/sounds")
+            .body(Body::empty())
+            .unwrap();
+        json(send(&app, list).await.1).await["built_in_volumes"].clone()
+    };
+    assert_eq!(volumes(app.clone()).await["alert.follow"], 60);
+    for (slot, volume) in [("alert.follow", 20), ("alert.subscribe", 90)] {
+        let res = send(&app, set(slot, serde_json::Value::Null, volume.into())).await;
+        assert_eq!(res.0, StatusCode::NO_CONTENT);
+    }
+    // Muting keeps the volume for when the built-in sound comes back.
+    send(&app, choose("alert.follow", "silent".into())).await;
+    // Saved: a new service over the same folder reads them.
+    let again = self::app(&dir);
+    let saved = volumes(again).await;
+    assert_eq!(
+        (
+            &saved["alert.follow"],
+            &saved["alert.subscribe"],
+            &saved["alert.raid"]
+        ),
+        (&20.into(), &90.into(), &60.into())
+    );
+    for (slot, volume) in [("alert.follow", 101), ("checkin", 50), ("reward.r1", 50)] {
+        let res = send(&app, set(slot, serde_json::Value::Null, volume.into())).await;
+        assert_eq!(res.0, StatusCode::BAD_REQUEST, "{slot} {volume}");
+    }
 }
 
 #[tokio::test]
@@ -318,7 +361,7 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
     // Nothing chosen: alerts keep the built-in sound, check-ins are silent.
     assert_eq!(
         AlertSound::from(service.alert("follow")),
-        AlertSound::BuiltIn { volume: 100 }
+        AlertSound::BuiltIn { volume: 60 }
     );
     assert_eq!(PlaySound::from_cue(service.checkin(false)), None);
 
@@ -341,7 +384,7 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
     assert_eq!(AlertSound::from(service.alert("raid")), AlertSound::Silent);
     assert_eq!(
         AlertSound::from(service.alert("cheer")),
-        AlertSound::BuiltIn { volume: 100 }
+        AlertSound::BuiltIn { volume: 60 }
     );
     assert_eq!(
         PlaySound::from_cue(service.checkin(true)),
@@ -400,7 +443,7 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
         .unwrap();
     assert_eq!(
         AlertSound::from(service.alert("follow")),
-        AlertSound::BuiltIn { volume: 100 }
+        AlertSound::BuiltIn { volume: 60 }
     );
     assert_eq!(PlaySound::from_cue(service.checkin(true)), None);
     modules
@@ -413,7 +456,7 @@ async fn slots_play_their_choice_and_fall_back_when_the_sound_is_deleted() {
     assert_eq!(send(&app, delete).await.0, StatusCode::NO_CONTENT);
     assert_eq!(
         AlertSound::from(service.alert("follow")),
-        AlertSound::BuiltIn { volume: 100 }
+        AlertSound::BuiltIn { volume: 60 }
     );
     assert_eq!(PlaySound::from_cue(service.checkin(true)), None);
     assert_eq!(

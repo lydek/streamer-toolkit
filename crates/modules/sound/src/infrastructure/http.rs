@@ -83,6 +83,8 @@ pub struct SoundLibrary {
     /// `silent`, or (reward slots) a list of IDs, one picked each time. A slot left out plays its default: the
     /// built-in sound for alerts, nothing otherwise.
     pub slots: BTreeMap<String, SlotValue>,
+    /// The built-in sound's volume of each alert slot (`alert.<kind>`), 0–100 (%).
+    pub built_in_volumes: BTreeMap<String, u8>,
     /// Master volume, 0–100 (%), applied on top of each sound's own.
     pub volume: u8,
 }
@@ -101,6 +103,9 @@ pub struct SlotChoice {
     /// Reward slots: several sounds (1 to 20), one picked each time; takes the place of `sound` when given.
     #[serde(default)]
     pub sounds: Option<Vec<String>>,
+    /// Alert slots: the built-in sound's volume for this event, 0–100 (%). Left out, it keeps the saved one.
+    #[serde(default)]
+    pub built_in_volume: Option<u8>,
 }
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -172,6 +177,7 @@ pub(crate) async fn list_sounds(State(s): State<Arc<SoundService>>) -> Json<Soun
     Json(SoundLibrary {
         sounds: s.list().into_iter().map(|e| sound(e, &slots)).collect(),
         slots,
+        built_in_volumes: s.built_in_volumes(),
         volume: s.volume(),
     })
 }
@@ -219,7 +225,7 @@ pub(crate) async fn stop_test_sounds(State(s): State<Arc<SoundService>>) -> Stat
     request_body = SlotChoice,
     responses(
         (status = 204),
-        (status = 400, description = "`sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them)", body = ErrorBody),
+        (status = 400, description = "`sound.unknown_slot`, or `sound.invalid` (several sounds for a slot that is not a reward's, or not 1 to 20 of them; a built-in volume for a slot that is not an alert's, or over 100)", body = ErrorBody),
         (status = 404, description = "`sound.not_found`: no such sound", body = ErrorBody),
         (status = 500, description = "`sound.save_failed`", body = ErrorBody),
     )
@@ -237,7 +243,7 @@ pub(crate) async fn set_slot(
         (None, Some(id)) => application::SlotChoice::One(id),
         (None, None) => application::SlotChoice::Default,
     };
-    match s.set_slot(&slot, choice) {
+    match s.set_slot_and_volume(&slot, choice, b.built_in_volume) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => sound_error(e),
     }
