@@ -35,7 +35,8 @@ pub(crate) fn command_name(text: &str) -> Option<String> {
     ok.then(|| word.to_owned())
 }
 
-/// What fills a message's variables; `None` leaves that variable as typed.
+/// What fills a message's variables; `None` leaves that variable as typed. Each variable also has an English name:
+/// `{user}` `{args}` `{target}` `{followage}` `{random:}` `{pick:}` `{count:}` `{uptime}` `{amount}`.
 pub(crate) struct Vars<'a> {
     /// `{觀眾}`: the display name of the viewer who triggered it.
     pub(crate) viewer: Option<&'a str>,
@@ -74,6 +75,14 @@ pub(crate) fn followage(since: Timestamp, now: Timestamp) -> String {
         (_, _, 1..) => format!("{d} 天"),
         _ => "不到 1 天".to_owned(),
     }
+}
+
+/// How a counter variable starts, inside its braces.
+pub(crate) const COUNTER_PREFIXES: [&str; 2] = ["計數:", "count:"];
+
+/// What follows either spelling of a variable's prefix.
+fn after_prefix<'a>(key: &'a str, prefixes: [&str; 2]) -> Option<&'a str> {
+    prefixes.iter().find_map(|p| key.strip_prefix(p))
 }
 
 /// `{隨機:最小-最大}`: both non-negative whole numbers, both ends included.
@@ -130,11 +139,11 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
         };
         let key = &after[..close];
         let command = vars.command.as_ref();
-        viewer_words |= command.is_some() && matches!(key, "參數" | "對象");
+        viewer_words |= command.is_some() && matches!(key, "參數" | "args" | "對象" | "target");
         let value = match key {
-            "觀眾" => vars.viewer.map(str::to_owned),
-            "參數" => command.map(|c| c.args.to_owned()),
-            "對象" => command.and_then(|c| {
+            "觀眾" | "user" => vars.viewer.map(str::to_owned),
+            "參數" | "args" => command.map(|c| c.args.to_owned()),
+            "對象" | "target" => command.and_then(|c| {
                 let first = c.args.split_whitespace().next().unwrap_or("");
                 let name = first.trim_start_matches('@');
                 if name.is_empty() {
@@ -143,19 +152,19 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Option<String> {
                     Some(name.to_owned())
                 }
             }),
-            "追隨時間" => command.map(|c| c.followage.to_owned()),
-            "數量" => vars.amount.map(|n| n.to_string()),
-            "直播時長" => Some(
+            "追隨時間" | "followage" => command.map(|c| c.followage.to_owned()),
+            "數量" | "amount" => vars.amount.map(|n| n.to_string()),
+            "直播時長" | "uptime" => Some(
                 vars.live_for
                     .map_or_else(|| "未開播".to_owned(), hours_minutes),
             ),
             _ => {
-                if let Some(range) = key.strip_prefix("隨機:") {
+                if let Some(range) = after_prefix(key, ["隨機:", "random:"]) {
                     random(range).map(|n| n.to_string())
-                } else if let Some(options) = key.strip_prefix("抽:") {
+                } else if let Some(options) = after_prefix(key, ["抽:", "pick:"]) {
                     pick(options)
                 } else {
-                    key.strip_prefix("計數:")
+                    after_prefix(key, COUNTER_PREFIXES)
                         .and_then(|name| (vars.counters)(name))
                         .map(|n| n.to_string())
                 }
@@ -322,6 +331,34 @@ mod tests {
             render("{參數}{對象}{追隨時間}", &vars(&none)).as_deref(),
             Some("{參數}{對象}{追隨時間}")
         );
+    }
+
+    #[test]
+    fn english_names_fill_in_like_the_chinese_ones() {
+        let counters = |name: &str| (name == "死亡").then_some(7);
+        let say = |template: &str, args: &str| render(template, &typed(&counters, args));
+        for (zh, en) in [
+            ("{觀眾}", "{user}"),
+            ("{參數}", "{args}"),
+            ("{對象}", "{target}"),
+            ("{追隨時間}", "{followage}"),
+            ("{隨機:5-5}", "{random:5-5}"),
+            ("{抽:甲|甲}", "{pick:甲|甲}"),
+            ("{計數:死亡}", "{count:死亡}"),
+            ("{直播時長}", "{uptime}"),
+            ("{數量}", "{amount}"),
+        ] {
+            let filled = say(zh, "@小明 一下");
+            assert_ne!(filled.as_deref(), Some(zh));
+            assert_eq!(say(en, "@小明 一下"), filled, "{en}");
+        }
+        assert_eq!(
+            say("{user} {觀眾} {count:死亡} {計數:死亡}", "").as_deref(),
+            Some("小魚 小魚 7 7")
+        );
+        // A viewer's words cannot start a command under either name.
+        assert_eq!(say("{args}", "!so x").as_deref(), Some("so x"));
+        assert_eq!(say("{target}", "/me").as_deref(), Some("me"));
     }
 
     #[test]

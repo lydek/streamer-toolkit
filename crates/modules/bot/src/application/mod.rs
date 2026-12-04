@@ -541,7 +541,9 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
     }
     let mut followage = String::new();
     if let Some(typed) = &m.command
-        && m.template.contains("{追隨時間}")
+        && ["{追隨時間}", "{followage}"]
+            .iter()
+            .any(|v| m.template.contains(v))
     {
         followage = match lookups.followed_at(typed.user_id.clone()).await {
             Ok(Some(since)) => domain::followage(since, Timestamp::now()),
@@ -573,13 +575,21 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
     )
 }
 
-/// The names in a message's `{計數:名稱}` variables.
+/// The names in a message's `{計數:名稱}` (`{count:名稱}`) variables, each once.
 fn counter_names(template: &str) -> Vec<String> {
-    template
-        .split("{計數:")
-        .skip(1)
+    let mut names: Vec<String> = domain::COUNTER_PREFIXES
+        .iter()
+        .flat_map(|prefix| {
+            template
+                .split('{')
+                .skip(1)
+                .filter_map(move |rest| rest.strip_prefix(prefix))
+        })
         .filter_map(|rest| rest.split_once('}').map(|(name, _)| name.to_owned()))
-        .collect()
+        .collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 #[cfg(test)]

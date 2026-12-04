@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 35d4305727faa0d1b65caf7cdaaf96de1e78f192a82b8d2d7be976f73f564c39 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: a88583f2ed5013bfc54d505c960676adbe9ef3f46422ddca5d450d298fd5be64 -->
 [繁體中文](chat-bot.md) | **English**
 
 # Chat bot
@@ -18,7 +18,20 @@ Module `bot` (the feature list's chat bot: the commands, timed messages, and tha
 - With the module off, nothing is sent; messages still in the queue are dropped.
 
 ## Variables
-Fixed replacements only, with no conditions or scripts. A variable it does not know stays as typed.
+Fixed replacements only, with no conditions or scripts. A variable it does not know stays as typed. Every variable has a Chinese and an English spelling with the same result, and they can be mixed:
+
+| Chinese | English |
+|---|---|
+| `{觀眾}` | `{user}` |
+| `{數量}` | `{amount}` |
+| `{計數:名稱}` | `{count:name}` |
+| `{直播時長}` | `{uptime}` |
+| `{隨機:最小-最大}` | `{random:min-max}` |
+| `{抽:甲\|乙\|丙}` | `{pick:a\|b\|c}` |
+| `{參數}` | `{args}` |
+| `{對象}` | `{target}` |
+| `{追隨時間}` | `{followage}` |
+
 - `{觀眾}`: the display name of the viewer who triggered it.
 - `{數量}`: the bits, or the raid's viewers; other events have no such variable.
 - `{計數:名稱}`: the current value of the counter named 名稱 (read through the counter module's public interface); without such a counter it stays as typed.
