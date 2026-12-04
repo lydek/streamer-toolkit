@@ -49,24 +49,29 @@
     <AppDialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title">
       <template v-if="!deleting">
         <h2 id="timer-title">{{ t(editing ? 'bot.timers.editTitle' : 'bot.timers.addTitle') }}</h2>
-        <form id="timer-form" @submit.prevent="submit">
-          <FormRow :label="t('bot.timers.name')" input-id="timer-name">
+        <form id="timer-form" class="form-grid" @submit.prevent="submit">
+          <div class="field span2">
+            <label for="timer-name">{{ t('bot.timers.name') }}</label>
             <InputText id="timer-name" v-model="form.name" :maxlength="NAME_MAX" />
-          </FormRow>
-          <FormRow :label="t('bot.timers.message')" input-id="timer-message" top>
+          </div>
+          <div class="field span2">
+            <label for="timer-message">{{ t('bot.timers.message') }}</label>
             <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
             <BotVarBar field="timer-message" :vars="TIMER_VARS" />
             <BotReplyCheck :message="{ template: form.message }" />
-          </FormRow>
-          <FormRow :label="t('bot.try.run')" label-id="timer-try" top>
+          </div>
+          <div class="field span2">
+            <span id="timer-try" class="sr-only">{{ t('bot.try.run') }}</span>
             <BotTryIt :key="opened" :template="form.message" aria-labelledby="timer-try" role="group" />
-          </FormRow>
-          <FormRow :label="t('bot.timers.every')" input-id="timer-every">
+          </div>
+          <div class="field">
+            <label for="timer-every">{{ t('bot.timers.every') }}</label>
             <InputNumber v-model="form.every_minutes" input-id="timer-every" :min="5" :max="120" :suffix="` ${t('bot.timers.minutesUnit')}`" />
-          </FormRow>
-          <FormRow :label="t('bot.timers.minLines')" input-id="timer-lines">
+          </div>
+          <div class="field">
+            <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
             <InputNumber v-model="form.min_chat_lines" input-id="timer-lines" :min="0" :max="100" :suffix="` ${t('bot.timers.linesUnit')}`" />
-          </FormRow>
+          </div>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
@@ -103,7 +108,6 @@ import BotReplyCheck from './BotReplyCheck.vue'
 import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS } from './botVars'
-import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 
@@ -219,11 +223,7 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 }
 
 .timer-dialog {
-  width: min(40rem, calc(100vw - 2rem));
-}
-
-.timer-dialog .p-textarea {
-  width: 100%;
+  width: min(38rem, calc(100vw - 2rem));
 }
 
 .delete {

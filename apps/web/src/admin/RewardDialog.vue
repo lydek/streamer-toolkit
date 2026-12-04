@@ -4,35 +4,41 @@
   <AppDialog ref="dialog" class="sheet reward-dialog" aria-labelledby="rwd-title" @close="onClose">
     <template v-if="!deleting">
       <h2 id="rwd-title">{{ t(editing ? 'rewards.dialog.editTitle' : 'rewards.dialog.addTitle') }}</h2>
-      <form id="rwd-form" @submit.prevent="save">
-        <FormRow :label="t('rewards.dialog.name')" input-id="rwd-name">
+      <form id="rwd-form" class="form-grid" @submit.prevent="save">
+        <div class="field span2">
+          <label for="rwd-name">{{ t('rewards.dialog.name') }}</label>
           <InputText id="rwd-name" v-model="form.title" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
-          <template v-if="titleProblem" #hint><span id="rwd-name-problem">{{ titleProblem }}</span></template>
-        </FormRow>
-        <FormRow :label="t('rewards.dialog.prompt')" input-id="rwd-prompt">
+          <span v-if="titleProblem" id="rwd-name-problem" class="hint">{{ titleProblem }}</span>
+        </div>
+        <div class="field span2">
+          <label for="rwd-prompt">{{ t('rewards.dialog.prompt') }}</label>
           <InputText id="rwd-prompt" v-model="form.prompt" :maxlength="PROMPT_MAX" />
-        </FormRow>
-        <FormRow :label="t('rewards.cost')" input-id="rwd-cost">
+        </div>
+        <div class="field">
+          <label for="rwd-cost">{{ t('rewards.cost') }}</label>
           <InputNumber v-model="form.cost" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
-        </FormRow>
-        <FormRow :label="t('rewards.dialog.color')" input-id="rwd-color">
+        </div>
+        <div class="field">
+          <label for="rwd-color">{{ t('rewards.dialog.color') }}</label>
           <input id="rwd-color" v-model="form.color" type="color" class="color" />
-        </FormRow>
-        <FormRow :label="t('rewards.dialog.options')" label-id="rwd-options" top>
-          <div class="checks" role="group" aria-labelledby="rwd-options">
-            <label><Checkbox v-model="form.input" binary />{{ t('rewards.dialog.input') }}</label>
-            <label><Checkbox v-model="form.skipQueue" binary />{{ t('rewards.dialog.skipQueue') }}</label>
-          </div>
-        </FormRow>
-        <FormRow :label="t('rewards.cooldown')" input-id="rwd-cooldown">
+        </div>
+        <div class="checks span2" role="group" aria-labelledby="rwd-options">
+          <span id="rwd-options" class="sr-only">{{ t('rewards.dialog.options') }}</span>
+          <label><Checkbox v-model="form.input" binary />{{ t('rewards.dialog.input') }}</label>
+          <label><Checkbox v-model="form.skipQueue" binary />{{ t('rewards.dialog.skipQueue') }}</label>
+        </div>
+        <div class="field">
+          <label for="rwd-cooldown">{{ t('rewards.cooldown') }}</label>
           <Select v-model="form.cooldown" input-id="rwd-cooldown" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
-        </FormRow>
-        <FormRow :label="t('rewards.dialog.maxPerStream')" input-id="rwd-max">
+        </div>
+        <div class="field">
+          <label for="rwd-max">{{ t('rewards.dialog.maxPerStream') }}</label>
           <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="COUNT_MAX" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
-        </FormRow>
-        <FormRow :label="t('rewards.dialog.maxPerUser')" input-id="rwd-maxu">
+        </div>
+        <div class="field">
+          <label for="rwd-maxu">{{ t('rewards.dialog.maxPerUser') }}</label>
           <InputNumber v-model="form.maxPerUser" input-id="rwd-maxu" :min="1" :max="COUNT_MAX" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
-        </FormRow>
+        </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
@@ -82,7 +88,6 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
-import FormRow from './FormRow.vue'
 import { successToast } from './toasts'
 
 type Reward = Schemas['ChannelReward']
@@ -205,7 +210,7 @@ function remove() {
 
 <style scoped>
 .reward-dialog {
-  width: min(40rem, calc(100vw - 2rem));
+  width: min(38rem, calc(100vw - 2rem));
 }
 
 .checks {
@@ -220,8 +225,8 @@ function remove() {
 }
 
 .color {
-  width: 3rem;
-  height: 2.25rem;
+  width: 100%;
+  height: 2.5rem;
   padding: 0.125rem;
   border: 1px solid var(--p-surface-600);
   border-radius: 6px;
