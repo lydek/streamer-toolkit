@@ -84,6 +84,7 @@
     "textSize": "文字大小",
     "textSizePreview": "預覽：今天唱什麼？放開後套用到整個視窗。",
     "sections": "設定分區",
+    "serviceState": "{service}：{state}",
     "menu": {
       "general": "一般",
       "connections": "連線",
@@ -208,6 +209,7 @@
       "media": "只會取代媒體，設定與紀錄不動；播放清單與獎勵的連結不會回來。目前的媒體會先備份到資料夾的 backups 裡，再重新啟動並換成這份備份。"
     },
     "choice": "匯出內容",
+    "choiceHint": "資料是設定與紀錄；媒體是樣板、音效、背景音樂、影片與 GIF、打卡圖片、感謝名單背景",
     "choices": {
       "all": "全部",
       "data": "資料",

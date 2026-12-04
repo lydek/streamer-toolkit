@@ -10,7 +10,7 @@ import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 import { setServices } from './services'
 import { clearGrant, pendingGrant, picking, signIn } from './scopes'
-import { setTwitchOverview } from './status'
+import { setServicesDown, setTwitchOverview } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))
@@ -318,6 +318,30 @@ describe('SettingsView', () => {
       setTwitchOverview(undefined)
       GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
       clearGrant()
+      wrapper.unmount()
+    }
+  })
+
+  it('puts a dot on 連線 while a service in use is down: yellow reconnecting, red broken', async () => {
+    const wrapper = await mountSettings()
+    const dot = () => wrapper.find('.menu-dot')
+    try {
+      expect(dot().exists()).toBe(false)
+      setTwitchOverview({ client_id: 'cid', status: { state: 'pending' } } as never)
+      setServicesDown({ twitch: true, obs: false })
+      await flushPromises()
+      expect(dot().classes()).toContain('reconnecting')
+      expect(dot().attributes('title')).toContain(i18n.global.t('home.status.twitch.pending'))
+      setTwitchOverview({ client_id: 'cid', status: { state: 'signed_out' } } as never)
+      await flushPromises()
+      expect(dot().classes()).toContain('error')
+      // Unused services are never down, whatever their state.
+      setServicesDown({ twitch: false, obs: false })
+      await flushPromises()
+      expect(dot().exists()).toBe(false)
+    } finally {
+      setServicesDown({ twitch: false, obs: false })
+      setTwitchOverview(undefined)
       wrapper.unmount()
     }
   })

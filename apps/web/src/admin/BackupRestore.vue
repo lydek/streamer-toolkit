@@ -11,6 +11,7 @@
         />
         <Button :label="t('backup.export')" icon="pi pi-download" :disabled="busy" @click="exportBackup" />
       </div>
+      <template #hint>{{ t('backup.choiceHint') }}</template>
     </FormRow>
     <FormRow :label="t('backup.restoreFile')" label-id="restore-label" top>
       <div class="restore">
