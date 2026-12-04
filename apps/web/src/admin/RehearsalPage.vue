@@ -1,6 +1,6 @@
 <template>
   <FullPage tile="rehearsal" :status="running ? t('rehearsal.running') : t('rehearsal.summary')">
-    <div class="banner tint-green">
+    <div class="banner ok page">
       <i class="pi pi-shield" aria-hidden="true"></i>
       <span>{{ t('rehearsal.banner') }}</span>
     </div>
@@ -134,20 +134,6 @@ async function stop() {
 </script>
 
 <style scoped>
-.banner {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-radius: 6px;
-  margin-bottom: 1rem;
-}
-
-.banner span {
-  color: var(--p-text-color);
-  font-size: 0.875rem;
-}
-
 .rh-running {
   display: flex;
   flex-wrap: wrap;

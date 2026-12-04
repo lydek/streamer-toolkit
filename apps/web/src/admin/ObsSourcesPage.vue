@@ -177,16 +177,6 @@ watch(
 </script>
 
 <style scoped>
-.note-bar {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--p-yellow-700);
-  border-radius: 6px;
-  color: var(--p-yellow-200);
-}
-
 .field {
   display: flex;
   align-items: center;

@@ -164,19 +164,19 @@ describe('FullPage service notice', () => {
   it("warns on a page whose feature needs a service that is down, linking to that service's settings", async () => {
     setServicesDown({ twitch: false, obs: true })
     const wrapper = await at('/scenes')
-    const notice = wrapper.get('.service-warn')
+    const notice = wrapper.get('.banner')
     expect(notice.text()).toContain(t('services.banner', { service: 'OBS' }))
     expect(notice.get('a').attributes('href')).toBe('/settings/connections#obs')
     // Twitch down does not concern the scene page; one notice per service, never repeated.
     setServicesDown({ twitch: true, obs: true })
     await flushPromises()
-    expect(wrapper.findAll('.service-warn')).toHaveLength(1)
+    expect(wrapper.findAll('.banner')).toHaveLength(1)
   })
 
   it('stays quiet while the service is up, and on pages that do not need it', async () => {
-    expect((await at('/scenes')).find('.service-warn').exists()).toBe(false)
+    expect((await at('/scenes')).find('.banner').exists()).toBe(false)
     setServicesDown({ twitch: false, obs: true })
-    expect((await at('/counters')).find('.service-warn').exists()).toBe(false)
+    expect((await at('/counters')).find('.banner').exists()).toBe(false)
   })
 })
 
@@ -202,7 +202,7 @@ describe('Twitch scopes a page needs', () => {
     setTwitchOverview(signedIn(['user:read:chat']))
     const post = vi.spyOn(client, 'POST').mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) } as never)
     const { wrapper, router } = await at('/stream-info')
-    const banner = wrapper.get('.service-warn')
+    const banner = wrapper.get('.banner')
     expect(banner.text()).toContain(t('features.scopes.missing', { scopes: 'channel:manage:broadcast' }))
     await banner.get('button').trigger('click')
     await flushPromises()
@@ -215,8 +215,8 @@ describe('Twitch scopes a page needs', () => {
 
   it('says nothing once granted, or while signed out', async () => {
     setTwitchOverview(signedIn(['channel:manage:broadcast']))
-    expect((await at('/stream-info')).wrapper.find('.service-warn').exists()).toBe(false)
+    expect((await at('/stream-info')).wrapper.find('.banner').exists()).toBe(false)
     setTwitchOverview({ ...signedIn([]), status: { state: 'signed_out' } as never })
-    expect((await at('/stream-info')).wrapper.find('.service-warn').exists()).toBe(false)
+    expect((await at('/stream-info')).wrapper.find('.banner').exists()).toBe(false)
   })
 })

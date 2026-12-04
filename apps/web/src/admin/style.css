@@ -403,6 +403,53 @@ code {
   color: var(--p-blue-400);
 }
 
+/* One notice style (prototype .banner): the state only swaps the tint and the icon colour; actions sit at the end. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: none;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  color: var(--p-text-color);
+  font-size: 0.875rem;
+}
+
+.banner > span {
+  flex: 1 1 14rem;
+}
+
+.banner.error {
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+}
+
+.banner.error > .pi {
+  color: var(--p-red-400);
+}
+
+.banner.warn {
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+}
+
+.banner.warn > .pi {
+  color: var(--p-yellow-400);
+}
+
+.banner.ok {
+  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
+}
+
+.banner.ok > .pi {
+  color: var(--p-green-400);
+}
+
+/* A page-level notice under the header. */
+.banner.page {
+  margin: 0 0 1rem;
+}
+
 
 a {
   color: var(--p-primary-color);

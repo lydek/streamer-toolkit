@@ -33,13 +33,13 @@
     </nav>
     </div>
     <!-- The page's feature needs Twitch or OBS and it is down: one notice per service, with a way to fix it. -->
-    <p v-for="s in down" :key="s" role="status" class="service-warn">
+    <p v-for="s in down" :key="s" role="status" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('services.banner', { service: SERVICE_NAMES[s] }) }}</span>
       <RouterLink :to="{ path: '/settings/connections', hash: `#${s}` }">{{ t('services.connect') }}</RouterLink>
     </p>
     <!-- Signed in, but without the Twitch scopes this page's feature needs: say which, with a way to grant them. -->
-    <p v-if="missing.length" role="status" class="service-warn">
+    <p v-if="missing.length" role="status" class="banner warn page">
       <i class="pi pi-lock" aria-hidden="true"></i>
       <span>{{ t('features.scopes.missing', { scopes: missing.join('、') }) }}</span>
       <span v-if="grantFailed" role="alert">{{ grantFailed }}</span>
@@ -256,26 +256,8 @@ onMounted(() => {
 }
 
 /* As wide as the page, like the cards under them (main's paragraphs otherwise stop at 48rem). */
-.service-warn,
 .page-error {
   max-width: none;
-}
-
-.service-warn {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  /* The title block above already leaves room; this one parts it from the page under it. */
-  margin: 0 0 0.75rem;
-  padding: 0.625rem 0.875rem;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
-}
-
-.service-warn a,
-.service-warn .p-button {
-  margin-left: auto;
 }
 
 /* Short windows (760px or less): a smaller title and icon, and closer tabs. */
