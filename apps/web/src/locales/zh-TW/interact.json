@@ -3,6 +3,18 @@
     "fulfil": "標成完成",
     "line": "{name}・{reward}",
     "lineWithInput": "{name}・{reward}「{input}」",
+    "handleOnTwitch": "到 Twitch 後台處理",
+    "waiting": "{n} 筆未完成",
+    "cols": {
+      "time": "時間",
+      "viewer": "觀眾",
+      "reward": "獎勵",
+      "cost": "點數",
+      "input": "留言",
+      "played": "播放",
+      "status": "狀態",
+      "actions": "動作"
+    },
     "refund": "退還點數",
     "grant": "授權後即可處理",
     "notOurs": "這個獎勵在 Twitch 後台建立，兌換只能到 Twitch 處理（或先在獎勵頁接管）。",

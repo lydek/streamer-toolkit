@@ -16,6 +16,9 @@ vi.mock('./features', async (original) => ({
   useModules: () => ({ hidden: computed(() => new Set<string>()) }),
 }))
 
+// The app shell's waiting counts, which the header shows.
+vi.mock('./appEvents', () => ({ useAppEventsState: () => ({ pending: { countOf: () => 3 } }) }))
+
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
 
 async function mountPage() {
@@ -30,6 +33,29 @@ beforeEach(() => {
 })
 
 describe('RedemptionsPage', () => {
+  it('lists the records as an eight-column table with each played result toned, and the waiting count in the header', async () => {
+    const record = {
+      id: 'r1', twitch_id: 'rd-1', reward_id: 'w', user_login: 'a', user_name: '小魚', reward_title: '點歌', reward_cost: 500, user_input: '', status: 'unfulfilled',
+      redeemed_at: '2026-11-16T10:00:00.000Z', updated_at: '2026-11-16T10:00:00.000Z', settle_error: 'rewards.not_ours',
+      played: [{ what: 'sound', result: 'played' }, { what: 'media', result: 'file_missing' }, { what: 'card', result: 'skipped' }],
+    }
+    client.GET.mockResolvedValue(ok({ items: [record], total: 120, failed_writes: 0 }))
+    const wrapper = await mountPage()
+    await vi.waitFor(() => expect(wrapper.find('table').exists()).toBe(true))
+    expect(wrapper.get('.page-header .status').text()).toBe(i18n.global.t('redemption.waiting', { n: 3 }))
+    expect(wrapper.findAll('thead th')).toHaveLength(8)
+    const cells = wrapper.findAll('tbody td')
+    expect(cells).toHaveLength(8)
+    // Every cell but the action one names its column, for the narrow card layout.
+    expect(cells.map((c) => c.attributes('data-label') !== undefined)).toEqual([true, true, true, true, true, true, true, false])
+    // An empty message leaves the cell empty, so a narrow card drops it.
+    expect(cells[4].element.textContent).toBe('')
+    expect(wrapper.findAll('.parts .pill').map((p) => p.classes().find((c) => c !== 'pill'))).toEqual(['ok', 'bad', 'off'])
+    expect(cells[5].get('.settle-error').text()).toBe(i18n.global.t('redemption.settleFailed', { reason: i18n.global.t('errors.rewards.not_ours') }))
+    expect(wrapper.get('.tbl-wrap .tbl-foot').text()).toContain(i18n.global.t('redemption.page', { page: 1, pages: 3 }))
+    wrapper.unmount()
+  })
+
   it('says how many redemptions could not be stored, which the list cannot show', async () => {
     client.GET.mockResolvedValue(ok({ items: [], total: 0, failed_writes: 0 }))
     let wrapper = await mountPage()
