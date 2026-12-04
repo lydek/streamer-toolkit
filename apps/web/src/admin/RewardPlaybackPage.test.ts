@@ -84,6 +84,20 @@ async function mountPage() {
   return wrapper
 }
 
+it('shows each reward’s Twitch background color, and none for a reward shown by its ID', async () => {
+  const get = vi.mocked(client.GET).getMockImplementation()!
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/rewards'
+      ? ok([{ id: 'r1', title: '喝水提醒', background_color: '#9147FF' }, { id: 'gone', title: 'x', background_color: '#00FF00' }])
+      : (get as (p: string) => unknown)(path)) as never)
+  const wrapper = await mountPage()
+  const swatch = wrapper.get('[data-reward="r1"] .swatch')
+  expect(swatch.attributes('style')).toContain('background: rgb(145, 71, 255)')
+  expect(swatch.attributes('aria-hidden')).toBe('true')
+  expect(wrapper.find('[data-reward="r2"] .swatch').exists()).toBe(false)
+  expect(wrapper.find('[data-reward="gone"] .swatch').exists()).toBe(false)
+})
+
 it('shows one table with check-in note, gone rewards, and unified OBS testing', async () => {
   const wrapper = await mountPage()
   expect(wrapper.findAll('table')).toHaveLength(1)
