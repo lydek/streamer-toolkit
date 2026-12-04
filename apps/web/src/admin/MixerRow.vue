@@ -1,9 +1,9 @@
 <template>
   <!-- One audio input: fader and dB, mute, monitoring. The state shown is OBS's; a change shows once OBS has made it. -->
-  <li class="mix-row" :class="{ muted: input.muted }">
+  <li class="mix-row" :class="{ muted: input.muted, 'mic-off': mic && input.muted }">
     <div class="mix-grid">
     <span class="mix-name">
-      <b><i v-if="mic" class="pi pi-microphone" :title="t('mixer.mic')"></i>{{ input.name }}</b>
+      <b><i :class="icon" :title="mic ? t('mixer.mic') : undefined" :aria-hidden="!mic"></i>{{ input.name }}</b>
       <small class="muted" :title="input.global ? undefined : input.scenes?.join('、')">{{ where }}</small>
     </span>
     <span class="mix-fader">
@@ -68,6 +68,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { DB_SILENT, FADER_BOTTOM, FADER_TOP, dbToPos, meterFill, parseDb, posToDb } from './mixer'
+import { kindIcon } from './scenes'
 import { errorToast } from './toasts'
 
 type Monitor = Schemas['Monitor']
@@ -81,10 +82,16 @@ const props = defineProps<{
   level?: number
   /** The input chosen as the mic. */
   mic?: boolean
+  /** The source's kind, when a scene names it. */
+  kind?: string
 }>()
 
 const { t } = useI18n()
 const toast = useToast()
+const icon = computed(() => {
+  if (props.mic) return 'pi pi-microphone'
+  return props.kind ? kindIcon(props.kind) : 'pi pi-volume-up'
+})
 // The level being set (dragged or typed); OBS's value again once the change is sent. The position is kept as
 // dragged: working it out again from the rounded dB would move the thumb under the pointer.
 const draft = shallowRef<{ db: number; pos: number }>()
@@ -151,6 +158,13 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
    wide enough: all on one line. */
 .mix-row {
   container-type: inline-size;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+}
+
+/* The chosen mic is muted: the whole row says so. */
+.mix-row.mic-off {
+  background: color-mix(in srgb, var(--p-red-400) 12%, transparent);
 }
 
 .mix-grid {
