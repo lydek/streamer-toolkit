@@ -57,12 +57,20 @@ describe('useDock', () => {
   })
 })
 
+describe('limits', () => {
+  it('docks from 1100px and keeps the width within what the Host accepts (chat_dock.rs)', async () => {
+    const { DOCK_WIDE_QUERY, clampWidth } = await import('./dock')
+    expect(DOCK_WIDE_QUERY).toBe('(min-width: 1100px)')
+    expect([clampWidth(100), clampWidth(900)]).toEqual([260, 640])
+  })
+})
+
 describe('shownWidth', () => {
   it('shows the saved width while the pages keep 720px, else narrows it, never below the minimum', async () => {
     const { shownWidth } = await import('./dock')
     expect(shownWidth(560, 1700)).toBe(560)
     expect(shownWidth(560, 1100)).toBe(380)
-    expect(shownWidth(560, 900)).toBe(280)
+    expect(shownWidth(560, 900)).toBe(260)
     expect(shownWidth(300, 1100)).toBe(300)
   })
 })
