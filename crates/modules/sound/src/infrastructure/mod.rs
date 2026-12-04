@@ -141,7 +141,7 @@ fn publish_play(bus: &EventBus, id: &str, volume: u8, source: Source) {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AlertSound {
-    /// `volume`: 0–100, the master volume.
+    /// `volume`: 0–100, the event's built-in sound volume with the master volume applied.
     BuiltIn {
         volume: u8,
     },

@@ -1,6 +1,11 @@
 <template>
   <p v-if="!library">{{ t(failed ? 'sound.loadFailed' : 'app.loading') }}</p>
-  <div v-else-if="layout === 'table'" class="slot-list">
+  <div v-else-if="layout === 'table'" class="slot-list" :class="{ volumes }">
+    <div v-if="volumes" class="slot-head" aria-hidden="true">
+      <span>{{ t('sound.head.event') }}</span>
+      <span>{{ t('sound.head.sound') }}</span>
+      <span>{{ t('sound.volume') }}</span>
+    </div>
     <div v-for="(s, i) in slots" :key="s.slot" class="slot-row">
       <label :id="`sound-slot-${s.slot}`" class="slot-label">{{ s.label }}</label>
       <Select
@@ -10,8 +15,29 @@
         option-label="label"
         option-value="value"
         :aria-labelledby="`sound-slot-${s.slot}`"
-        @update:model-value="fields[i].commit()"
+        @update:model-value="pickedSound(i)"
       />
+      <div v-if="volumes" class="slot-volume">
+        <Button
+          :icon="previewUrl === previewOf(i) ? 'pi pi-stop' : 'pi pi-play'"
+          rounded
+          text
+          :aria-label="t(previewUrl === previewOf(i) ? 'sound.stopPreviewOf' : 'sound.previewOf', { label: s.label })"
+          :disabled="fields[i].value.value === 'silent'"
+          @click="togglePreview(previewOf(i), volumeOf(i).value.value)"
+        />
+        <!-- Dragging changes only the number shown; letting go saves it. -->
+        <input
+          v-model.number="volumeOf(i).value.value"
+          type="range"
+          min="0"
+          max="100"
+          :aria-label="t('sound.volumeOf', { label: s.label })"
+          :disabled="fields[i].value.value === 'silent'"
+          @change="volumeOf(i).commit()"
+        />
+        <output>{{ volumeOf(i).value.value }}%</output>
+      </div>
       <div class="slot-actions">
         <Button
           v-if="playable"
@@ -74,21 +100,26 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, effectScope, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import chimeUrl from '../overlay/alerts/chime.wav'
 import { type Schemas, api, client } from './api'
-import { useDrawerSetting } from './drawer'
+import { settingQueue, useDrawerSetting } from './drawer'
 import FormRow from './FormRow.vue'
+import { previewUrl, stopPreview, togglePreview } from './preview'
 
 // Each slot is applied at once. DEFAULT is its default (the built-in sound for alerts, silence otherwise); not '',
 // which Select shows as nothing chosen.
 const DEFAULT = 'default'
 // `playable`: each slot gets a button that plays its sound on the sound overlay, to test it in OBS.
+// `volumes` (table layout, with `builtIn`): each slot gets a preview and a volume slider — the slot's own volume for
+// the built-in sound, the library sound's one (as on 音效) for a file.
 const props = withDefaults(
   defineProps<{
     slots: { slot: string; label: string }[]
     builtIn?: boolean
     playable?: boolean
+    volumes?: boolean
     layout?: 'stack' | 'table' | 'rows'
   }>(),
   { layout: 'stack' },
@@ -98,13 +129,52 @@ const { t } = useI18n()
 const library = shallowRef<Schemas['SoundLibrary']>()
 const failed = ref(false)
 
-const fields = props.slots.map(({ slot }) => {
-  const saved = ref(DEFAULT)
-  const field = useDrawerSetting(saved, (v) =>
-    api(client.PUT('/api/admin/sounds/slots/{slot}', { params: { path: { slot } }, body: { sound: v === DEFAULT ? null : v } })),
+const putSlot = (slot: string, v: string, built_in_volume?: number) =>
+  api(
+    client.PUT('/api/admin/sounds/slots/{slot}', {
+      params: { path: { slot } },
+      body: { sound: v === DEFAULT ? null : v, built_in_volume },
+    }),
   )
-  return Object.assign(field, { saved })
+
+const fields = props.slots.map(({ slot }) => {
+  // The choice and the built-in volume go in the same PUT, so they save one at a time.
+  const queue = settingQueue()
+  const saved = ref(DEFAULT)
+  const field = useDrawerSetting(saved, (v) => putSlot(slot, v), queue)
+  const savedVolume = ref(0)
+  const builtInVolume = useDrawerSetting(savedVolume, (v) => putSlot(slot, saved.value, v), queue)
+  return Object.assign(field, { saved, builtInVolume, savedVolume })
 })
+
+// One setting per library sound, shared by every row that plays it. Made once the library is in, in a scope that
+// ends with this component.
+const scope = effectScope()
+onBeforeUnmount(() => scope.stop())
+function soundSetting({ id, label, volume }: Schemas['Sound']) {
+  return useDrawerSetting(ref(volume), (v) =>
+    api(client.PUT('/api/admin/sounds/{id}', { params: { path: { id } }, body: { label, volume: v } })),
+  )
+}
+const soundVolumes = shallowRef(new Map<string, ReturnType<typeof soundSetting>>())
+
+const volumeOf = (i: number) => soundVolumes.value.get(fields[i].value.value) ?? fields[i].builtInVolume
+
+// The slot is in the URL's fragment, so rows playing the same sound each have their own preview button.
+function previewOf(i: number) {
+  const v = fields[i].value.value
+  return `${soundVolumes.value.has(v) ? `/sounds/${v}` : chimeUrl}#${props.slots[i].slot}`
+}
+
+const stopRowPreview = (slot: string) => {
+  if (previewUrl.value?.endsWith(`#${slot}`)) stopPreview()
+}
+onBeforeUnmount(() => props.slots.forEach((s) => stopRowPreview(s.slot)))
+
+function pickedSound(i: number) {
+  stopRowPreview(props.slots[i].slot)
+  void fields[i].commit()
+}
 
 const options = computed(() => [
   ...(props.builtIn
@@ -163,7 +233,11 @@ onMounted(async () => {
     const chosen = (Array.isArray(value) ? value[0] : value) ?? DEFAULT
     // Without a built-in sound, "silent" is the default.
     fields[i].saved.value = !props.builtIn && chosen === 'silent' ? DEFAULT : chosen
+    fields[i].savedVolume.value = library.value!.built_in_volumes?.[slot] ?? 0
   })
+  if (props.volumes && scope.active) {
+    soundVolumes.value = scope.run(() => new Map(library.value!.sounds.map((s) => [s.id, soundSetting(s)])))!
+  }
 })
 </script>
 
@@ -189,6 +263,44 @@ onMounted(async () => {
   border-top: 1px solid var(--p-surface-800);
 }
 
+.volumes {
+  max-width: 58rem;
+}
+
+.volumes .slot-row,
+.slot-head {
+  grid-template-columns: minmax(5rem, 7rem) minmax(0, 12rem) minmax(11rem, 1fr) auto;
+  gap: 0.25rem 1rem;
+}
+
+.slot-head {
+  display: grid;
+  padding-top: 0.625rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.slot-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.slot-volume input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--p-primary-color);
+}
+
+.slot-volume output {
+  min-width: 2.75rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .slot-row :deep(.p-select) {
   min-width: 0;
   max-width: 100%;
@@ -202,8 +314,13 @@ onMounted(async () => {
 }
 
 @container (max-width: 34rem) {
-  .slot-row {
+  .slot-row,
+  .volumes .slot-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slot-head {
+    display: none;
   }
 
   .slot-actions {

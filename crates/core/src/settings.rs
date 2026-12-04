@@ -311,6 +311,8 @@ pub struct SoundSettings {
     /// What plays where, e.g. `alert.follow` → a library sound's ID or `silent`, or (reward slots) several IDs to
     /// pick from. A missing slot plays its default: the built-in sound for alerts, nothing for check-ins.
     pub slots: BTreeMap<String, SlotValue>,
+    /// The built-in sound's volume per alert slot, 0–100 (%). A missing slot has the sound module's default.
+    pub built_in_volumes: BTreeMap<String, u8>,
     /// Master volume, 0–100 (%), applied on top of each sound's own: reward, alert and check-in sounds.
     pub volume: u8,
 }
@@ -355,6 +357,7 @@ impl Default for SoundSettings {
         Self {
             library: Vec::new(),
             slots: BTreeMap::new(),
+            built_in_volumes: BTreeMap::new(),
             volume: 100,
         }
     }

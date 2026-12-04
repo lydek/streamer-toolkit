@@ -12,7 +12,9 @@ pub(crate) fn valid_volume(volume: u8) -> bool {
 
 /// A slot set to play nothing, rather than its default.
 pub(crate) const SILENT: &str = "silent";
-const ALERT_KINDS: [&str; 6] = [
+/// The built-in alert sound's volume until the broadcaster sets one for the event.
+pub(crate) const BUILT_IN_VOLUME: u8 = 60;
+pub(crate) const ALERT_KINDS: [&str; 6] = [
     "follow",
     "subscribe",
     "resubscribe",
@@ -58,6 +60,11 @@ impl Cue {
     }
 }
 
+/// Whether `slot` plays the built-in sound by default, so it has a volume of its own for it.
+pub(crate) fn has_built_in(slot: &str) -> bool {
+    matches!(default_cue(slot), Cue::BuiltIn { .. })
+}
+
 /// Whether `slot` names a place a sound can be chosen for: `alert.<kind>`, `checkin`, `checkin.full` or
 /// `reward.<Twitch reward ID>`.
 pub(crate) fn valid_slot(slot: &str) -> bool {
@@ -77,7 +84,9 @@ pub(crate) fn valid_slot(slot: &str) -> bool {
 /// What a slot plays with nothing chosen: alerts keep their built-in sound, everything else is silent.
 pub(crate) fn default_cue(slot: &str) -> Cue {
     match slot.starts_with("alert.") {
-        true => Cue::BuiltIn { volume: 100 },
+        true => Cue::BuiltIn {
+            volume: BUILT_IN_VOLUME,
+        },
         false => Cue::Silent,
     }
 }
@@ -154,7 +163,7 @@ mod tests {
         ] {
             assert!(!valid_slot(slot), "{slot}");
         }
-        assert_eq!(default_cue("alert.cheer"), Cue::BuiltIn { volume: 100 });
+        assert_eq!(default_cue("alert.cheer"), Cue::BuiltIn { volume: 60 });
         assert_eq!(default_cue("checkin.full"), Cue::Silent);
         assert_eq!(default_cue("reward.r1"), Cue::Silent);
     }

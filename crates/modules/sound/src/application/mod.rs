@@ -226,8 +226,24 @@ impl SoundService {
     /// Chooses what `slot` plays. Several sounds only for reward slots, at most `SEVERAL_MAX`, each in the library
     /// (no `silent` among them); one of them is the same as choosing it alone.
     pub fn set_slot(&self, slot: &str, choice: SlotChoice) -> Result<(), SoundError> {
+        self.set_slot_and_volume(slot, choice, None)
+    }
+
+    /// [`Self::set_slot`], also setting the built-in sound's volume (0–100) of an alert slot; saved together, and
+    /// kept while the slot plays something else.
+    pub fn set_slot_and_volume(
+        &self,
+        slot: &str,
+        choice: SlotChoice,
+        built_in_volume: Option<u8>,
+    ) -> Result<(), SoundError> {
         if !domain::valid_slot(slot) {
             return Err(SoundError::UnknownSlot);
+        }
+        if let Some(volume) = built_in_volume
+            && (!domain::has_built_in(slot) || !domain::valid_volume(volume))
+        {
+            return Err(SoundError::Invalid);
         }
         let choice = match choice {
             SlotChoice::Several(ids)
@@ -267,6 +283,9 @@ impl SoundService {
                     s.sound.slots.insert(slot.into(), SlotValue::Many(ids));
                 }
                 _ => known = false,
+            }
+            if let Some(volume) = built_in_volume.filter(|_| known) {
+                s.sound.built_in_volumes.insert(slot.into(), volume);
             }
         })?;
         known.then_some(()).ok_or(SoundError::NotFound)
@@ -316,7 +335,26 @@ impl SoundService {
                 },
             ),
         };
+        let cue = match cue {
+            Cue::BuiltIn { .. } if self.modules.is_enabled(modules::SOUND) => Cue::BuiltIn {
+                volume: built_in_volume(&sound.built_in_volumes, slot),
+            },
+            other => other,
+        };
         cue.at(sound.volume)
+    }
+
+    /// Each alert slot's built-in sound volume, 0–100, before the master volume.
+    pub fn built_in_volumes(&self) -> BTreeMap<String, u8> {
+        let set = settings::load(&self.data_dir).sound.built_in_volumes;
+        domain::ALERT_KINDS
+            .iter()
+            .map(|kind| format!("alert.{kind}"))
+            .map(|slot| {
+                let volume = built_in_volume(&set, &slot);
+                (slot, volume)
+            })
+            .collect()
     }
 
     /// The master volume, 0–100.
@@ -443,6 +481,12 @@ impl SoundService {
         let format = Format::from_extension(&entry.format)?;
         Some((file_path(&self.folder(), &id.to_string(), format), format))
     }
+}
+
+/// `slot`'s built-in sound volume; an edited settings file cannot push it past 100%.
+fn built_in_volume(set: &BTreeMap<String, u8>, slot: &str) -> u8 {
+    set.get(slot)
+        .map_or(domain::BUILT_IN_VOLUME, |v| (*v).min(100))
 }
 
 fn file_path(folder: &Path, id: &str, format: Format) -> PathBuf {
