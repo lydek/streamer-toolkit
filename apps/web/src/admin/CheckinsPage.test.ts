@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testRouter } from './testRouter'
@@ -15,6 +15,8 @@ vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api'
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
 const viewer = { id: 'v1', user_login: 'ann', user_name: 'Ann', total: 3, available: 3, stamps: 3, card_slots: 10, last_check_in: null }
+
+enableAutoUnmount(afterEach)
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -194,5 +196,53 @@ describe('CheckinsPage', () => {
     expect(cards[3].get('.bar i').attributes('style')).toContain('width: 50%')
     // Stamps come from the lifetime count, never from what is left to spend (B has none left, its card is full).
     expect(wrapper.findAll('tbody tr')[1].findAll('td')[1].text()).toBe('0')
+  })
+})
+
+describe('CheckinsPage header', () => {
+  it('reads today’s count again when the page comes back on a new day', async () => {
+    vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30))
+    let count = 4
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/checkin/today' ? ok({ business_day: '2026-11-17', count, full_today: 0, recent: [] }) : ok({ items: [viewer], total: 12 }),
+    )
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    expect(wrapper.get('.page-header .status').text()).toContain(t('checkin.page.todayCount', { n: 4 }))
+    vi.setSystemTime(new Date(2026, 10, 18, 0, 0, 30))
+    count = 0
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.get('.page-header .status').text()).toContain(t('checkin.page.todayCount', { n: 0 }))
+  })
+
+  it('shows how many viewers there are and how many checked in today, and reads today again on a check-in', async () => {
+    let socket!: { onmessage?: (e: { data: string }) => void }
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        socket = this
+      }
+      close() {}
+    })
+    let count = 4
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/checkin/today' ? ok({ business_day: '2026-11-17', count, full_today: 0, recent: [] }) : ok({ items: [viewer], total: 12 }),
+    )
+    const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
+    await router.push('/checkins')
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    const counts = () => `${t('checkin.page.total', { n: 12 })} · ${t('checkin.page.todayCount', { n: count })}`
+    expect(wrapper.get('.page-header .status').text()).toBe(counts())
+    expect(wrapper.get('[role="status"].counts').text()).toBe(counts())
+    expect(wrapper.get('#cf-search').attributes('placeholder')).toBe(t('checkin.page.searchHint'))
+    count = 5
+    socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'checkin.changed', payload: {} }) })
+    await flushPromises()
+    expect(wrapper.get('.page-header .status').text()).toBe(counts())
   })
 })

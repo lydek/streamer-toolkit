@@ -94,7 +94,7 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
   const changed = await liveSocket(page)
   await page.goto('/admin/checkin')
 
-  await expect(page.getByText(fill(zh.checkin.page.total, { n: 120 }))).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.total, { n: 120 }) })).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: HTML })
   await expect(row).toContainText('3/10')
   await expect(row).toContainText('2026-11-15')
@@ -123,7 +123,7 @@ test('the full page searches, pages, registers and back-fills, and reloads on ch
   const before = queries.length
   total = 121
   await changed(1)
-  await expect(page.getByText(fill(zh.checkin.page.total, { n: 121 }))).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.total, { n: 121 }) })).toBeVisible()
   expect(queries.length).toBeGreaterThan(before)
   expect(queries.at(-1)!.get('offset')).toBe('50')
 })
@@ -134,7 +134,7 @@ test('the full page has no sideways scroll at 1280, 640 and 320 px', async ({ pa
     r.fulfill({ json: { items: [viewer(1, { user_name: 'A'.repeat(60) }), viewer(2)], total: 2 } }),
   )
   await page.goto('/admin/checkin')
-  await expect(page.getByText(fill(zh.checkin.page.total, { n: 2 }))).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: fill(zh.checkin.page.total, { n: 2 }) })).toBeVisible()
   for (const width of [1280, 640, 320]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await scrollsSideways(page), `${width}px`).toBe(false)

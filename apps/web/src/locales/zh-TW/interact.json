@@ -86,6 +86,8 @@
       "search": "觀眾",
       "date": "登記日期",
       "total": "共 {n} 位觀眾",
+      "todayCount": "今天 {n} 人",
+      "searchHint": "名稱或帳號",
       "empty": "還沒有人打卡。",
       "writeFailed": "有 {n} 筆聊天打卡重試後仍無法寫入紀錄，不在清單裡。",
       "loadFailed": "無法讀取打卡紀錄。",
@@ -106,7 +108,7 @@
       "queued": "{name} 的集點卡已排進呈現佇列。"
     },
     "deduct": {
-      "available": "可用印章 {n}",
+      "available": "可用印章 {n} · 累計打卡次數不變",
       "open": "扣印章",
       "for": "扣 {name} 的印章",
       "amount": "扣幾格",

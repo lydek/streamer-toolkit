@@ -120,3 +120,12 @@ it('explains the pack format and saves the sample of the built-in style picked',
   expect(get).toHaveBeenCalledWith('/api/admin/checkin/packs/sample', { params: { query: { preset: 'journal' } }, parseAs: 'blob' })
   expect(download).toHaveBeenCalledWith('checkin-pack-journal.zip')
 })
+
+it('picks the cells per row with a 1–20 slider, kept as a number', async () => {
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  await flushPromises()
+  const slider = wrapper.get<HTMLInputElement>('#cs-per-row')
+  expect([slider.element.type, slider.element.min, slider.element.max]).toEqual(['range', '1', '20'])
+  await slider.setValue('7')
+  expect(wrapper.get('output[for="cs-per-row"]').text()).toBe('7')
+})
