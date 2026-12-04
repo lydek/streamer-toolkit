@@ -75,12 +75,16 @@
         <ul v-else class="plain tiles">
           <li v-for="tile in tiles" :key="tile.id" :class="sizeOf(tile) && `size-${sizeOf(tile)}`">
             <!-- Things to fix, each linking to the page that fixes it; the block shows only when it has some. -->
-            <section v-if="tile.id === 'pending'" class="block" aria-labelledby="pending-heading">
-              <h2 id="pending-heading">{{ t('home.blocks.pending') }}</h2>
-              <ul class="plain">
+            <section v-if="tile.id === 'pending'" aria-labelledby="pending-heading">
+              <h2 id="pending-heading" class="sr-only">{{ t('home.blocks.pending') }}</h2>
+              <ul class="plain pending-grid">
                 <li v-for="p in pending" :key="p.id">
-                  <button v-if="p.drawer" type="button" class="link-button" @click="toggle(p.drawer, $event.currentTarget)">{{ p.text }}</button>
-                  <RouterLink v-else :to="p.to!">{{ p.text }}</RouterLink>
+                  <button v-if="p.drawer" type="button" class="pending-item" @click="toggle(p.drawer, $event.currentTarget)">
+                    <i :class="p.icon" aria-hidden="true"></i><span>{{ p.text }}</span><i class="pi pi-angle-right" aria-hidden="true"></i>
+                  </button>
+                  <RouterLink v-else :to="p.to!" class="pending-item">
+                    <i :class="p.icon" aria-hidden="true"></i><span>{{ p.text }}</span><i class="pi pi-angle-right" aria-hidden="true"></i>
+                  </RouterLink>
                 </li>
               </ul>
             </section>
@@ -137,19 +141,10 @@
               :masked="maskedNumber(tile.id)"
               :immediate="tile.id === 'mixer'"
               @click="!tile.unbuilt && toggle(tile.id, $event.currentTarget)"
+              @reveal="revealNumber(tile.id)"
             >
-              <!-- A masked number has a button that shows just that one. -->
-              <template v-if="maskedNumber(tile.id)" #actions>
-                <Button
-                  :label="t('home.numbers.reveal')"
-                  :aria-label="`${t('home.numbers.reveal')}：${moduleName(tile.id)}`"
-                  size="small"
-                  text
-                  @click="revealNumber(tile.id)"
-                />
-              </template>
               <!-- A few tiles act in place: the first counter, the first three sounds, the break card. -->
-              <template v-else-if="tile.id === 'counter' && live.counters?.length" #actions>
+              <template v-if="tile.id === 'counter' && live.counters?.length" #actions>
                 <Button
                   v-for="d in [-1, 1] as const"
                   :key="d"
@@ -420,12 +415,12 @@ watch(
 // Check-in redemptions that kept failing, read without opening the drawer (the poll is shared with it).
 const checkinOn = computed(() => !!modules.value?.some((m) => m.id === 'checkin' && m.enabled))
 const { outbox } = useCheckinOutbox(() => checkinOn.value)
-const pending = computed<{ id: string; text: string; to?: string; drawer?: string }[]>(() => {
+const pending = computed<{ id: string; icon: string; text: string; to?: string; drawer?: string }[]>(() => {
   const off = new Set((modules.value ?? []).filter((m) => !m.enabled).map((m) => m.id))
   const dead = checkinOn.value ? (outbox.value?.dead_letters.length ?? 0) : 0
   return [
-    ...(dead ? [{ id: 'checkin:dead', text: t('home.pendingCheckin', { n: dead }), drawer: 'checkin' }] : []),
-    ...obsProblems(obsSources.value, sceneRules.value, off, t),
+    ...(dead ? [{ id: 'checkin:dead', icon: 'pi pi-exclamation-triangle', text: t('home.pendingCheckin', { n: dead }), drawer: 'checkin' }] : []),
+    ...obsProblems(obsSources.value, sceneRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
   ]
 })
 
@@ -753,15 +748,45 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
-.link-button {
-  padding: 0;
+/* Things to fix (prototype `.wg-attn`): a tinted button each, as many a row as fit. */
+.pending-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.pending-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.75rem 1rem;
   border: 0;
-  background: none;
-  color: var(--p-primary-color);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+  color: inherit;
   font: inherit;
   text-align: start;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.pending-item:hover {
+  background: color-mix(in srgb, var(--p-yellow-400) 22%, var(--p-surface-900));
+}
+
+.pending-item > .pi:first-child {
+  color: var(--p-yellow-400);
+}
+
+.pending-item > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tag {
