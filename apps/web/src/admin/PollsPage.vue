@@ -7,9 +7,14 @@
       <div class="current">
         <section class="tbl-wrap" aria-labelledby="polls-poll">
           <div class="tbl-top">
-            <div>
-              <h3 id="polls-poll" class="tbl-head">{{ t('polls.kinds.poll') }}</h3>
-              <span v-if="poll" class="sub" data-poll-state>{{ pollState }}</span>
+            <div class="title">
+              <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-chart-bar"></i></span>
+              <div>
+                <h3 id="polls-poll" class="tbl-head">{{ t('polls.kinds.poll') }}</h3>
+                <span v-if="poll" class="sub" data-poll-state>
+                  <span v-if="poll.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ pollState }}
+                </span>
+              </div>
             </div>
             <Button v-if="poll?.status === 'active'" :label="t('polls.end')" severity="secondary" :disabled="busy" @click="endPoll" />
           </div>
@@ -26,16 +31,28 @@
         </section>
         <section class="tbl-wrap" aria-labelledby="polls-prediction">
           <div class="tbl-top">
-            <div>
-              <h3 id="polls-prediction" class="tbl-head">{{ t('polls.kinds.prediction') }}</h3>
-              <span v-if="prediction" class="sub" data-prediction-state>{{ predictionState }}</span>
+            <div class="title">
+              <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-flag"></i></span>
+              <div>
+                <h3 id="polls-prediction" class="tbl-head">{{ t('polls.kinds.prediction') }}</h3>
+                <span v-if="prediction" class="sub" data-prediction-state>
+                  <span v-if="prediction.status === 'active'" class="live-dot" aria-hidden="true"></span>{{ predictionState }}
+                </span>
+              </div>
             </div>
             <Button v-if="prediction?.status === 'active'" :label="t('polls.lock')" severity="secondary" :disabled="busy" @click="endPrediction({ action: 'lock' })" />
           </div>
           <div v-if="prediction" class="result">
             <b>{{ prediction.title }}</b>
             <div class="outcomes">
-              <div v-for="o in prediction.outcomes" :key="o.id" class="outcome" :class="{ won: o.id === prediction.winningOutcomeId }" :data-outcome="o.id">
+              <!-- Twitch's own colours: blue and pink for two outcomes, all blue for more. -->
+              <div
+                v-for="(o, i) in prediction.outcomes"
+                :key="o.id"
+                class="outcome"
+                :class="{ won: o.id === prediction.winningOutcomeId, pink: prediction.outcomes.length === 2 && i === 1 }"
+                :data-outcome="o.id"
+              >
                 <b>{{ o.title }}</b>
                 <span class="sub">{{ t('polls.stake', { points: n(o.points), users: o.users }) }}</span>
                 <!-- In the outcome's own card, so the two win buttons can't be swapped by a slip. -->
@@ -63,15 +80,15 @@
       </div>
 
       <FormPanel :heading="t('polls.new')">
-        <FormRow :label="t('polls.kind')" label-id="polls-kind">
+        <template #aside>
           <SelectButton
             v-model="kind"
             :options="KINDS"
             :option-label="(k: Kind) => t(`polls.kinds.${k}`)"
             :allow-empty="false"
-            aria-labelledby="polls-kind"
+            :aria-label="t('polls.kind')"
           />
-        </FormRow>
+        </template>
         <FormRow :label="t('polls.question')" input-id="polls-question">
           <InputText
             id="polls-question"
@@ -426,7 +443,35 @@ void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.val
   gap: 0.5rem;
 }
 
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.badge-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+  font-size: 1.125rem;
+}
+
+.live-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.375rem;
+  border-radius: 50%;
+  background: var(--p-red-400);
+}
+
 .outcome {
+  --pc: var(--p-blue-400);
+  box-shadow: inset 3px 0 0 var(--pc);
   display: grid;
   gap: 0.125rem;
   padding: 0.5rem 0.75rem;
@@ -438,8 +483,13 @@ void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.val
   border-color: var(--p-primary-color);
 }
 
+.outcome.pink {
+  --pc: var(--p-pink-400);
+}
+
 .outcome .win {
   margin-top: 0.375rem;
+  border-color: var(--pc);
 }
 
 .actions {
