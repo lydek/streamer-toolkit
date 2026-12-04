@@ -17,6 +17,9 @@ pub type HttpsClient = Client<HttpsConnector<HttpConnector>, Full<Bytes>>;
 /// Certificates are checked against the Windows store, so a proxy or antivirus the user trusts there is trusted
 /// here too; `ring` keeps the build free of the C toolchain `aws-lc-rs` would need.
 pub fn client_config() -> Result<Arc<ClientConfig>, rustls::Error> {
+    // rustls 0.23.48 deprecates the ring provider only for lacking post-quantum key exchange; staying on ring is
+    // the decision in docs/decisions.md (no C toolchain), so the warning is accepted here.
+    #[allow(deprecated)]
     let config =
         ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_safe_default_protocol_versions()?
