@@ -55,11 +55,17 @@
       <p v-else-if="!shown.length" class="muted note">{{ t('chatLog.empty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. -->
       <ol v-else class="plain lines" :aria-label="t('chatLog.lines')" :style="{ fontSize: `${chatDisplay.textSize}%` }">
-        <li v-for="(e, i) in shown" :key="shownKeys[i]" :class="e.kind">
+        <li
+          v-for="(e, i) in shown"
+          :key="shownKeys[i]"
+          :class="e.kind"
+          :style="e.kind === 'event' ? { '--event-color': EVENT_LOOKS[e.event.kind].color } : undefined"
+        >
           <ChatLine v-if="e.kind === 'message'" :message="e.message" :broadcaster-id="broadcasterId" pinnable @pin="pin" />
           <template v-else>
             <time v-if="chatDisplay.time" :datetime="e.at">{{ clockText(e.at) }}</time>
-            <span class="event">{{ eventText(e.event) }}</span>
+            <i :class="EVENT_LOOKS[e.event.kind].icon" aria-hidden="true"></i>
+            <span>{{ eventText(e.event) }}</span>
           </template>
         </li>
       </ol>
@@ -85,6 +91,7 @@ import { useChatHistory } from './chatLog'
 import {
   type LogEvent,
   type LogFilter,
+  EVENT_LOOKS,
   FILTER_ICONS,
   LOG_FILTERS,
   clockText,
@@ -415,9 +422,25 @@ time {
   font-variant-numeric: tabular-nums;
 }
 
-.event {
-  color: var(--p-primary-color);
+/* An event line: its kind's stripe, tint and icon, reaching a little past the messages' edges. */
+.lines li.event {
+  margin-inline: -0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: color-mix(in srgb, var(--event-color) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--event-color);
 }
+
+/* A shared-chat message reaches as far, so its stripe and time line up with the events'. */
+.lines li > .from-shared {
+  margin-inline: -0.5rem;
+  padding-right: 0.5rem;
+}
+
+.event .pi {
+  margin-right: 0.375rem;
+  color: var(--event-color);
+}
+
 .composer {
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--p-surface-800);
