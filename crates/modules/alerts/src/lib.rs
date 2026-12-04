@@ -5,7 +5,7 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::{AlertsService, Timing};
+pub use application::{AlertError, AlertsService, KindSeconds, Timing};
 pub use infrastructure::{
     AlertEvent, AlertKindName, AlertOutcomeEvent, AlertReceivedEvent,
     http::{RecentAlertBody, routes},

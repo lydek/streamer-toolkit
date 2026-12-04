@@ -56,6 +56,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/alerts/seconds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How long each alert kind shows (`follow`, `subscribe`, `resubscribe`, `gift`, `cheer`, `raid`). */
+        get: operations["seconds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/alerts/seconds/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets how long alerts of one kind show. */
+        put: operations["set_seconds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backup": {
         parameters: {
             query?: never;
@@ -3380,6 +3414,12 @@ export interface components {
              * @description How long the overlay shows it; the next alert comes after this and a short pause.
              */
             durationMs: number;
+            /**
+             * Format: int64
+             * @description Set when it shows as long as its sound (`durationMs` is the sound's length): how long to show it instead if
+             *     the sound cannot play.
+             */
+            fallbackDurationMs?: number | null;
             kind: components["schemas"]["AlertKindName"];
             /** @description Raw viewer text of a `resubscribe` or `cheer`, when there is one. */
             message?: string | null;
@@ -3424,6 +3464,27 @@ export interface components {
         };
         /** @enum {string} */
         AlertReceivedType: "alert.received";
+        /** @description How long one alert kind shows. */
+        AlertSeconds: {
+            /**
+             * Format: int32
+             * @description What it shows for until one is chosen: 6, or 9 for resubs and cheers.
+             */
+            default_seconds: number;
+            /**
+             * Format: int32
+             * @description 3, 5, 6, 9, 12, 15 or 20; `null`: as long as the sound (a silent kind, or a sound of unknown length, then
+             *     shows for the default).
+             */
+            seconds: number | null;
+        };
+        AlertSecondsUpdate: {
+            /**
+             * Format: int32
+             * @description 3, 5, 6, 9, 12, 15 or 20; `null`: as long as the sound.
+             */
+            seconds: number | null;
+        };
         /** @description The sound an alert plays: the overlay's built-in one, none, or a library sound. */
         AlertSound: {
             /** @enum {string} */
@@ -7237,6 +7298,69 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    seconds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["AlertSeconds"];
+                    };
+                };
+            };
+        };
+    };
+    set_seconds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An alert kind, e.g. `follow` */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSecondsUpdate"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `alerts.invalid`: no such kind, or seconds that are not offered */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `alerts.save_failed` */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,10 +1,11 @@
 <template>
   <p v-if="!library">{{ t(failed ? 'sound.loadFailed' : 'app.loading') }}</p>
-  <div v-else-if="layout === 'table'" class="slot-list" :class="{ volumes }">
+  <div v-else-if="layout === 'table'" class="slot-list" :class="{ volumes, extra: extraLabel }">
     <div v-if="volumes" class="slot-head" aria-hidden="true">
       <span>{{ t('sound.head.event') }}</span>
       <span>{{ t('sound.head.sound') }}</span>
       <span>{{ t('sound.volume') }}</span>
+      <span v-if="extraLabel">{{ extraLabel }}</span>
     </div>
     <div v-for="(s, i) in slots" :key="s.slot" class="slot-row">
       <label :id="`sound-slot-${s.slot}`" class="slot-label">{{ s.label }}</label>
@@ -38,6 +39,8 @@
         />
         <output>{{ volumeOf(i).value.value }}%</output>
       </div>
+      <!-- Another setting of what uses the slot, under the `extraLabel` heading; `value` as saved, so a failed save changes nothing there. -->
+      <slot name="extra" :slot-id="s.slot" :label="s.label" :value="fields[i].saved.value" />
       <div class="slot-actions">
         <Button
           v-if="playable"
@@ -120,6 +123,7 @@ const props = withDefaults(
     builtIn?: boolean
     playable?: boolean
     volumes?: boolean
+    extraLabel?: string
     layout?: 'stack' | 'table' | 'rows'
   }>(),
   { layout: 'stack' },
@@ -269,8 +273,18 @@ onMounted(async () => {
 
 .volumes .slot-row,
 .slot-head {
-  grid-template-columns: minmax(5rem, 7rem) minmax(0, 12rem) minmax(11rem, 1fr) auto;
+  /* Fixed widths, so the heading row's columns line up with the rows'. */
+  grid-template-columns: 7rem minmax(0, 12rem) minmax(11rem, 1fr) 6rem;
   gap: 0.25rem 1rem;
+}
+
+.volumes.extra {
+  max-width: 66rem;
+}
+
+.volumes.extra .slot-row,
+.volumes.extra .slot-head {
+  grid-template-columns: 6rem minmax(0, 12rem) minmax(11rem, 1fr) 11.5rem 6rem;
 }
 
 .slot-head {
@@ -314,8 +328,18 @@ onMounted(async () => {
 }
 
 @container (max-width: 34rem) {
-  .slot-row,
-  .volumes .slot-row {
+  .slot-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slot-actions {
+    justify-content: flex-start;
+  }
+}
+
+@container (max-width: 48rem) {
+  .volumes .slot-row,
+  .volumes.extra .slot-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -323,7 +347,7 @@ onMounted(async () => {
     display: none;
   }
 
-  .slot-actions {
+  .volumes .slot-actions {
     justify-content: flex-start;
   }
 }

@@ -130,6 +130,85 @@
         }
       }
     },
+    "/api/admin/alerts/seconds": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "How long each alert kind shows (`follow`, `subscribe`, `resubscribe`, `gift`, `cheer`, `raid`).",
+        "operationId": "seconds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AlertSeconds"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/alerts/seconds/{kind}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Sets how long alerts of one kind show.",
+        "operationId": "set_seconds",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "An alert kind, e.g. `follow`",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertSecondsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`alerts.invalid`: no such kind, or seconds that are not offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`alerts.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/backup": {
       "get": {
         "tags": [
@@ -11174,6 +11253,15 @@
             "description": "How long the overlay shows it; the next alert comes after this and a short pause.",
             "minimum": 0
           },
+          "fallbackDurationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Set when it shows as long as its sound (`durationMs` is the sound's length): how long to show it instead if\nthe sound cannot play.",
+            "minimum": 0
+          },
           "kind": {
             "$ref": "#/components/schemas/AlertKindName"
           },
@@ -11283,6 +11371,48 @@
         "enum": [
           "alert.received"
         ]
+      },
+      "AlertSeconds": {
+        "type": "object",
+        "description": "How long one alert kind shows.",
+        "required": [
+          "seconds",
+          "default_seconds"
+        ],
+        "properties": {
+          "default_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "What it shows for until one is chosen: 6, or 9 for resubs and cheers.",
+            "minimum": 0
+          },
+          "seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "3, 5, 6, 9, 12, 15 or 20; `null`: as long as the sound (a silent kind, or a sound of unknown length, then\nshows for the default).",
+            "minimum": 0
+          }
+        }
+      },
+      "AlertSecondsUpdate": {
+        "type": "object",
+        "required": [
+          "seconds"
+        ],
+        "properties": {
+          "seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "3, 5, 6, 9, 12, 15 or 20; `null`: as long as the sound.",
+            "minimum": 0
+          }
+        }
       },
       "AlertSound": {
         "oneOf": [

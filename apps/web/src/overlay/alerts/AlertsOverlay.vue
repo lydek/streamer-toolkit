@@ -24,6 +24,9 @@ import { type AlertTemplate, fillAlert, loadAlertTemplate } from './template'
 const RETRY_MS = 2000
 // A preview replays its alert after this pause.
 const REPLAY_MS = 600
+// An alert that lasts as long as its sound stays this much longer, so a sound that started late still ends on its
+// own; less than the pause before the next alert.
+const SOUND_SLACK_MS = 500
 const params = new URLSearchParams(location.search)
 // `?preview`: the admin UI's template preview (see onPreviewMessage); `&template=<id>` previews that built-in
 // template instead of the selected one.
@@ -82,12 +85,32 @@ async function play(p: AlertPayload) {
   // The newest load: a template change during a load supersedes it.
   for (let r: Promise<void> | undefined; r !== ready; ) await (r = ready)
   if (!template || mine !== generation) return
-  show(p, p.durationMs)
-  if (preview) return
+  if (preview) return show(p, p.durationMs)
   endSound()
   const { sound } = p
   if (sound.kind === 'built_in') playing = playSound(chimeUrl, sound.volume)
   else if (sound.kind === 'file') playing = playSound(sound.url, sound.volume)
+  if (playing && p.fallbackDurationMs) followSound(p, playing, p.fallbackDurationMs)
+  else show(p, p.durationMs)
+}
+
+/** `p` lasts as long as `audio`; if that cannot play, it shows for `fallbackMs` from its start instead. */
+function followSound(p: AlertPayload, audio: HTMLAudioElement, fallbackMs: number) {
+  show(p, p.durationMs, SOUND_SLACK_MS)
+  const started = Date.now()
+  let failed = false
+  const fail = () => {
+    // A sound that ended on its own, or that the alert already let go of (skip, stop, the next one), did not fail.
+    if (failed || playing !== audio || audio.ended) return
+    failed = true
+    // A late failure keeps the Host's turn: only the rest of the fallback time, or none left.
+    const left = fallbackMs - (Date.now() - started)
+    if (left > 0) show(p, left)
+    else finish(p)
+  }
+  // A refused `play()` ends the sound without it having played (see playSound).
+  audio.addEventListener('error', fail)
+  audio.addEventListener('ended', fail)
 }
 
 /** A sound longer than its alert ends with it, so it never runs under the next one. */
@@ -96,19 +119,22 @@ function endSound() {
   playing = undefined
 }
 
-/** Draws `p` in the current template for `ms`. */
-function show(p: AlertPayload, ms: number) {
+/** Draws `p` in the current template for `ms`, and takes it away `slack` later. */
+function show(p: AlertPayload, ms: number, slack = 0) {
   if (!template) return
   clearTimeout(hide)
-  const { stage } = template
-  stage.replaceChildren(fillAlert(template.item, { ...p, durationMs: ms }))
-  current = { p, until: Date.now() + ms }
-  hide = setTimeout(() => {
-    stage.replaceChildren()
-    current = undefined
-    endSound()
-    if (preview) hide = setTimeout(() => void play(p), REPLAY_MS)
-  }, ms)
+  template.stage.replaceChildren(fillAlert(template.item, { ...p, durationMs: ms }))
+  current = { p, until: Date.now() + ms + slack }
+  hide = setTimeout(() => finish(p), ms + slack)
+}
+
+/** Takes `p` away now. */
+function finish(p: AlertPayload) {
+  clearTimeout(hide)
+  template?.stage.replaceChildren()
+  current = undefined
+  endSound()
+  if (preview) hide = setTimeout(() => void play(p), REPLAY_MS)
 }
 
 // Theme and text size from 畫面工具 (built-in look only).
@@ -187,6 +213,7 @@ onBeforeUnmount(() => {
   clearTimeout(retry)
   clearTimeout(hide)
   clearTimeout(hideMedia)
+  playing = undefined
   stopSounds()
   ws?.close()
   window.removeEventListener('message', onPreviewMessage)

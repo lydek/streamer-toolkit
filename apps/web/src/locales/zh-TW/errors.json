@@ -107,7 +107,9 @@
       "storage_failed": "讀不到本場直播的資料。"
     },
     "alerts": {
-      "not_found": "最近事件裡已經沒有這則特效。"
+      "not_found": "最近事件裡已經沒有這則特效。",
+      "invalid": "顯示秒數不正確。",
+      "save_failed": "顯示秒數儲存失敗。"
     },
     "chat": {
       "storage_failed": "讀不到聊天紀錄。",

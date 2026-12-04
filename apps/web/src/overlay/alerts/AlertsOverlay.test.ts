@@ -9,11 +9,20 @@ import chimeUrl from './chime.wav'
 
 const t = i18n.global.t
 
-const played = vi.hoisted(() => [] as [string, number][])
+const played = vi.hoisted(() => [] as ([string, number] & Partial<EventTarget>)[])
 // What playSound hands back is the `played` entry, so a fade names the sound it ends.
 const faded = vi.hoisted(() => [] as unknown[])
 vi.mock('../sound', () => ({
-  playSound: (url: string, volume: number) => played[played.push([url, volume]) - 1],
+  playSound: (url: string, volume: number) => {
+    const entry: [string, number] = [url, volume]
+    const events = new EventTarget()
+    // Not enumerable, so `played` still compares as plain pairs.
+    Object.defineProperties(entry, {
+      addEventListener: { value: events.addEventListener.bind(events) },
+      dispatchEvent: { value: events.dispatchEvent.bind(events) },
+    })
+    return played[played.push(entry) - 1]
+  },
   fadeOut: (audio: unknown) => faded.push(audio),
   stopSounds: () => {},
 }))
@@ -133,6 +142,83 @@ describe('AlertsOverlay', () => {
       [chimeUrl, 70],
       ['/sounds/s1', 40],
     ])
+    wrapper.unmount()
+  })
+
+  it('shows an alert as long as its sound, and for the fallback time when that cannot play', async () => {
+    vi.useFakeTimers()
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        onmessage?: (e: { data: string }) => void
+        constructor() {
+          sockets.push(this)
+        }
+        close() {}
+      },
+    )
+    history.replaceState(null, '', '/overlay/alerts/')
+    loads.length = 0
+    played.length = 0
+    const wrapper = mount(AlertsOverlay, { global: { plugins: [i18n] }, attachTo: document.body })
+    const send = (m: unknown) => sockets[0].onmessage!({ data: JSON.stringify(m) })
+    send({ type: 'snapshot', version: 1, seq: 0, payload: {} })
+    for (const l of loads) l.release('a')
+    await vi.advanceTimersByTimeAsync(0)
+    const timed = (seq: number) => ({ ...alert(seq, 2000), payload: { ...alert(seq, 2000).payload, fallbackDurationMs: 6000 } })
+    const showing = () => document.querySelector('[data-alert-stage]')!.childElementCount
+
+    // It plays: the alert stays a moment past the sound's length, then goes.
+    send(timed(1))
+    await vi.advanceTimersByTimeAsync(2400)
+    expect(showing()).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(showing()).toBe(0)
+
+    // It cannot play: the fallback time instead.
+    send(timed(2))
+    await vi.advanceTimersByTimeAsync(0)
+    played.at(-1)!.dispatchEvent!(new Event('error'))
+    await vi.advanceTimersByTimeAsync(5900)
+    expect(showing()).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(showing()).toBe(0)
+
+    // It fails part way: the fallback time still counts from the start.
+    send(timed(3))
+    await vi.advanceTimersByTimeAsync(1500)
+    played.at(-1)!.dispatchEvent!(new Event('error'))
+    await vi.advanceTimersByTimeAsync(4400)
+    expect(showing()).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(showing()).toBe(0)
+
+    // A sound longer than the fallback fails after that time: it goes at once, without being drawn again.
+    send({ ...alert(4, 10000), payload: { ...alert(4, 10000).payload, fallbackDurationMs: 6000 } })
+    await vi.advanceTimersByTimeAsync(0)
+    const drawn = document.querySelector('[data-alert-stage]')!.firstElementChild
+    await vi.advanceTimersByTimeAsync(6100)
+    expect(document.querySelector('[data-alert-stage]')!.firstElementChild).toBe(drawn)
+    played.at(-1)!.dispatchEvent!(new Event('error'))
+    expect(showing()).toBe(0)
+
+    // The browser refuses to play it: it ends without having ended, so the fallback time too.
+    send(timed(5))
+    await vi.advanceTimersByTimeAsync(0)
+    played.at(-1)!.dispatchEvent!(new Event('ended'))
+    await vi.advanceTimersByTimeAsync(5900)
+    expect(showing()).toBe(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(showing()).toBe(0)
+
+    // It plays to its end: no fallback after it.
+    send(timed(6))
+    await vi.advanceTimersByTimeAsync(2000)
+    Object.defineProperty(played.at(-1)!, 'ended', { value: true })
+    played.at(-1)!.dispatchEvent!(new Event('ended'))
+    await vi.advanceTimersByTimeAsync(600)
+    expect(showing()).toBe(0)
     wrapper.unmount()
   })
 

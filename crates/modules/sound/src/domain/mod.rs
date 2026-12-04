@@ -1,5 +1,7 @@
 //! What a sound file may be (thin module: simple checks, no aggregates).
 
+use std::time::Duration;
+
 pub(crate) use toolkit_core::audio::{Format, clean_label};
 
 /// Largest sound file accepted.
@@ -14,6 +16,9 @@ pub(crate) fn valid_volume(volume: u8) -> bool {
 pub(crate) const SILENT: &str = "silent";
 /// The built-in alert sound's volume until the broadcaster sets one for the event.
 pub(crate) const BUILT_IN_VOLUME: u8 = 60;
+/// How long the built-in alert sound lasts: `apps/web/src/overlay/alerts/chime.wav`, made by
+/// `scripts/generate-chime.mjs`.
+pub(crate) const BUILT_IN_LENGTH: Duration = Duration::from_millis(1200);
 pub(crate) const ALERT_KINDS: [&str; 6] = [
     "follow",
     "subscribe",

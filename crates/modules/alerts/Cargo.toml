@@ -14,6 +14,7 @@ utoipa = "6.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 tracing = "0.1.44"
+thiserror = "2.0.21"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "test-util"] }
