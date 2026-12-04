@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: 40a370834b83f0df5d015633e1fe0a853ed46fecdab9be3b32e97778f5b1b0fe -->
+<!-- source: docs/dev.md source-sha256: 6ff864eeede6884db4038e674385b44908aff4afa86704fb81fca9aeb3e8d401 -->
 [繁體中文](dev.md) | **English**
 
 # Development
@@ -103,8 +103,8 @@ A soft limit, not checked in CI. Whether to split a file depends on how many rea
 - Test with simulated events instead of real Twitch triggers. Simulated events are tagged `source=simulation` and must never be written to any real business records (redemption records, check-in records).
 - a11y baseline: every action can be done with the keyboard, focus is visible, every control has a label, text contrast meets WCAG 2.2 AA (4.5:1), control boundaries and informative icons reach 3:1 (WCAG 1.4.11), and status is never conveyed by color alone. No screen reader testing, but semantic markup and ARIA are still done properly.
 - Checked automatically by UI E2E (on manual runs and before a release):
-  - Drawer: at window widths above 1000px, the drawer (380px wide) sits side by side with the tiles, which stay usable; when home is 60rem wide or less (for example 1280px with chat docked), it floats over the right side of the tiles, which keep their width; at or below 1000px it is a modal on the right that closes on a backdrop click or Esc; below 600px it comes up from the bottom.
-  - After crossing the 1000px width threshold, the drawer stays open and focus, input values and scroll positions are preserved.
+  - Drawer: at window widths above 900px, the drawer (380px wide) sits side by side with the tiles, which stay usable; when home is 60rem wide or less (for example 1280px with chat docked), it floats over the right side of the tiles, which keep their width; at or below 900px it is a modal bottom sheet (75vh tall at most) that closes on a backdrop click or Esc.
+  - After crossing the 900px width threshold, the drawer stays open and focus, input values and scroll positions are preserved.
   - On open, focus is on the close button; after closing, focus returns to the tile, status light or pending item that opened it (the home page has no pending items yet, so a stand-in on the test page is used); if that item is gone, it falls back to its tile (the further fallbacks, the first tile and then "Edit home", are covered by unit tests).
   - After typing without pressing Enter, leaving the drawer in each of these ways has saved the value: ✕, Esc and "Open full page" (once side by side and once modal), plus another tile when side by side and a backdrop click when modal.
   - When a save fails, the drawer stays open, the field returns to the old value and the error is shown; if the failure happened when the field lost focus, the first ✕ press afterwards still keeps the drawer open (a second press closes it).

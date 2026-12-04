@@ -1,5 +1,5 @@
 <template>
-  <!-- Wider than 1000px: a non-modal aside beside the tiles. Otherwise a modal dialog. Teleport moves the same
+  <!-- Wider than 900px: a non-modal aside beside the tiles. Otherwise a modal bottom sheet. Teleport moves the same
        content between them, so inputs, component state and listeners survive (see drawer.ts for usage). -->
   <aside ref="aside" class="drawer-aside" :hidden="!isOpen || modal" :aria-labelledby="titleId" />
   <dialog
@@ -14,6 +14,7 @@
   <Teleport v-if="isOpen && mounted" :to="(modal ? dialog : aside)!">
     <div :id="drawerId(id)" ref="content" class="drawer-content">
       <header class="drawer-header">
+        <span class="drawer-icon" :class="`tint-${look.tint}`" aria-hidden="true"><i :class="look.icon"></i></span>
         <h2 :id="titleId">{{ title }}</h2>
         <Button data-drawer-close icon="pi pi-times" text rounded :aria-label="t('drawer.close')" autofocus @click="close" />
       </header>
@@ -27,7 +28,11 @@
         <h3 :id="`${titleId}-settings`">{{ t('drawer.settings') }}</h3>
         <slot name="settings" />
       </section>
-      <RouterLink v-if="fullPage" :to="fullPage">{{ t('drawer.fullPage') }}</RouterLink>
+      <!-- Stays at the bottom while the content above scrolls. -->
+      <footer v-if="hasOverlay || fullPage" class="drawer-foot">
+        <RouterLink v-if="hasOverlay" to="/obs-sources"><i class="pi pi-clone" aria-hidden="true"></i>{{ t('pages.obsSources.name') }}</RouterLink>
+        <RouterLink v-if="fullPage" class="full-page" :to="fullPage">{{ t('drawer.fullPage') }}<i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
+      </footer>
     </div>
   </Teleport>
 </template>
@@ -38,8 +43,15 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'v
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { drawerId, useDrawer } from './drawer'
+import { TILES } from './tiles'
 
 const props = defineProps<{ id: string; title: string; fullPage?: RouteLocationRaw }>()
+
+// The tile's icon and tint; the connections drawer has no tile.
+const look = computed(() => TILES.find((tile) => tile.id === props.id) ?? { icon: 'pi pi-link', tint: 'blue' })
+// The drawers of features with an overlay link to the OBS sources page.
+const OVERLAY_DRAWERS = ['alerts', 'bgm', 'chat', 'checkin', 'counter', 'credits', 'screen-tools', 'sound']
+const hasOverlay = computed(() => OVERLAY_DRAWERS.includes(props.id))
 
 const { t } = useI18n()
 const { current, error, close } = useDrawer()
@@ -53,7 +65,7 @@ let pressedBackdrop = false
 // Set before every close() this component makes, so the close event it fires is not taken for the user's.
 let closingDialog = false
 
-const query = window.matchMedia('(max-width: 1000px)')
+const query = window.matchMedia('(max-width: 900px)')
 const modal = ref(query.matches)
 const onQuery = (e: MediaQueryListEvent) => (modal.value = e.matches)
 
@@ -144,15 +156,16 @@ onUnmounted(() => {
   display: none;
 }
 
+/* A bottom sheet (the modal form is only used up to 900px). */
 .drawer-dialog {
-  margin: 0 0 0 auto;
+  margin: auto 0 0;
   padding: 0;
-  width: min(380px, 100%);
+  width: 100%;
   max-width: 100%;
-  height: 100%;
-  max-height: 100%;
+  max-height: 75vh;
   border: none;
-  border-left: 1px solid var(--p-surface-700);
+  border-top: 1px solid var(--p-surface-700);
+  border-radius: 6px 6px 0 0;
   background: var(--p-surface-900);
   color: inherit;
 }
@@ -163,19 +176,6 @@ onUnmounted(() => {
 
 .drawer-dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
-}
-
-/* Below 600px: a bottom sheet. */
-@media (max-width: 599.98px) {
-  .drawer-dialog {
-    margin: auto 0 0;
-    width: 100%;
-    height: auto;
-    max-height: 85vh;
-    border-left: none;
-    border-top: 1px solid var(--p-surface-700);
-    border-radius: 6px 6px 0 0;
-  }
 }
 
 .drawer-content {
@@ -194,11 +194,49 @@ onUnmounted(() => {
   z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
   margin: -1rem -1rem 0;
   padding: 1rem 1rem 0.5rem;
   background: var(--p-surface-900);
+}
+
+.drawer-header h2 {
+  margin-right: auto;
+}
+
+.drawer-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+}
+
+.drawer-foot {
+  position: sticky;
+  bottom: -1rem;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: auto -1rem -1rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--p-surface-800);
+  background: var(--p-surface-900);
+}
+
+.drawer-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--p-primary-color);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.drawer-foot .full-page {
+  margin-left: auto;
 }
 
 .drawer-header h2,

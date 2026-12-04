@@ -29,7 +29,7 @@ async function openHarness(page: Page, size: { width: number; height: number }) 
   await expect(drawerA(page)).toBeVisible()
 }
 
-test('lays out side by side above 1000px, as a modal up to 1000px and as a bottom sheet below 600px', async ({ page }) => {
+test('lays out side by side above 900px and as a modal bottom sheet up to 900px', async ({ page }) => {
   await openHarness(page, SIDE)
   await expect(aside(page)).toBeVisible()
   await expect(dialog(page)).toHaveCount(0)
@@ -38,11 +38,17 @@ test('lays out side by side above 1000px, as a modal up to 1000px and as a botto
   await page.getByRole('button', { name: 'Tile B' }).click()
   await expect(page.locator('#drawer-b')).toBeVisible()
 
+  await openHarness(page, { width: 901, height: 800 })
+  await expect(aside(page)).toBeVisible()
+
+  await openHarness(page, { width: 900, height: 800 })
+  await expect(dialog(page)).toBeVisible()
   await openHarness(page, MODAL)
   await expect(dialog(page)).toBeVisible()
   const box = (await dialog(page).boundingBox())!
-  expect([box.x + box.width, box.width, box.height]).toEqual([MODAL.width, 380, MODAL.height])
-  await page.mouse.click(20, 400) // backdrop
+  expect([box.x, box.width, box.y + box.height]).toEqual([0, MODAL.width, MODAL.height])
+  expect(box.height).toBeLessThanOrEqual(MODAL.height * 0.75)
+  await page.mouse.click(20, 20) // backdrop
   await expect(dialog(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Tile A' }).click()
   await expect(dialog(page)).toBeVisible()
@@ -54,7 +60,7 @@ test('lays out side by side above 1000px, as a modal up to 1000px and as a botto
   expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, SHEET.width, SHEET.height])
 })
 
-test('crossing 1000px keeps the drawer open with focus, typed value and scroll position', async ({ page }) => {
+test('crossing 900px keeps the drawer open with focus, typed value and scroll position', async ({ page }) => {
   await openHarness(page, SIDE)
   const name = page.getByLabel('Name')
   await name.fill('typed, not saved')
@@ -138,7 +144,7 @@ const leaves: [string, typeof SIDE, (page: Page) => Promise<unknown>, (page: Pag
   ['✕', MODAL, (p) => closeButton(p).click(), closed],
   ['Esc', MODAL, (p) => p.keyboard.press('Escape'), closed],
   ['open full page', MODAL, (p) => p.getByRole('link', { name: zh.drawer.fullPage }).click(), onFullPage],
-  ['the backdrop', MODAL, (p) => p.mouse.click(20, 400), closed],
+  ['the backdrop', MODAL, (p) => p.mouse.click(20, 20), closed],
 ]
 
 async function closed(page: Page) {
