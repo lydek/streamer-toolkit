@@ -67,6 +67,7 @@ it('shows the running poll from Twitch with its result and time left, follows it
   expect(w.text()).toContain('下一首？')
   expect(w.get('[data-choice="c1"]').text()).toContain('75%')
   expect(w.get('[data-poll-state]').text()).toMatch(/1:1\d/)
+  expect(w.find('[data-poll-state] .live-dot').exists()).toBe(true)
 
   live({ poll: poll('active', [3, 3]) })
   await flushPromises()
@@ -77,6 +78,7 @@ it('shows the running poll from Twitch with its result and time left, follows it
   await flushPromises()
   expect(end).toHaveBeenCalledWith('/api/admin/polls/{id}/end', { params: { path: { id: 'p1' } } })
   expect(w.get('[data-poll-state]').text()).toBe(t('polls.status.terminated'))
+  expect(w.find('[data-poll-state] .live-dot').exists()).toBe(false)
   expect(button(w, t('polls.end'))).toBeUndefined()
 })
 
@@ -189,6 +191,19 @@ describe('predictions', () => {
     })
     expect(w.get('[data-prediction-state]').text()).toBe(t('polls.predictionStatus.resolved', { name: '能' }))
     expect(button(w, t('polls.cancel'))).toBeUndefined()
+  })
+
+  it('colours two outcomes blue and pink, and three or more all blue', async () => {
+    const three = { ...prediction('active'), outcomes: [...prediction('active').outcomes, { id: 'o3', title: '平手', users: 0, points: 0 }] }
+    for (const [state, pink] of [
+      [prediction('active'), [false, true]],
+      [three, [false, false, false]],
+    ] as const) {
+      vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/polls' ? { poll: null, prediction: state } : [])) as never)
+      const w = await open()
+      expect(w.findAll('[data-outcome]').map((o) => o.classes('pink'))).toEqual(pink)
+      w.unmount()
+    }
   })
 
   it('starts a prediction with up to ten outcomes and its own betting time', async () => {
