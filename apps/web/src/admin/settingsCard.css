@@ -20,6 +20,13 @@
   padding: 1rem 1.25rem;
 }
 
+/* Short windows (760px or less): a slimmer card head, as in the prototype. */
+@media (max-height: 760px) {
+  .card-head {
+    padding: 0.5rem 0.875rem;
+  }
+}
+
 .badge-icon {
   display: grid;
   place-items: center;
