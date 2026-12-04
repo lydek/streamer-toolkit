@@ -11,7 +11,10 @@
 
       <div class="pl-main">
         <div class="pl-head">
-          <b class="now">{{ status ? playerLine(status) : t('app.loading') }}</b>
+          <div class="pl-title">
+            <b class="now">{{ status ? playerLine(status) : t('app.loading') }}</b>
+            <span v-if="where" class="muted where">{{ where }}</span>
+          </div>
           <div class="pl-pick">
             <Select
               append-to="self"
@@ -132,6 +135,13 @@ const { t } = useI18n()
 const status = computed(() => props.event?.payload)
 const track = computed(() => status.value?.track ?? undefined)
 const playing = computed(() => status.value?.state === 'playing')
+// The scene rule that started the music (its name is text only) and the track's place in the run.
+const where = computed(() => {
+  const s = status.value
+  if (!s?.track) return ''
+  const place = t('music.player.trackOf', { index: (s.trackIndex ?? 0) + 1, count: s.trackCount })
+  return s.rule ? `${t('music.player.rule', { rule: s.rule.name })} · ${place}` : place
+})
 const chosen = ref<string>()
 // Follows the playlist started anywhere, the home drawer included.
 watch(() => status.value?.playlist, (p) => p && (chosen.value = p), { immediate: true })
@@ -222,8 +232,18 @@ async function saveOptions(volume: number, shuffle: boolean) {
   gap: 0.5rem 0.75rem;
 }
 
+.pl-title {
+  display: grid;
+  min-width: 0;
+}
+
 .now {
   font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.where {
+  font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
 

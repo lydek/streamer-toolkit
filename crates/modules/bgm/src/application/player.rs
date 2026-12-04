@@ -39,6 +39,13 @@ pub struct NowPlaying {
     pub duration_ms: u32,
 }
 
+/// The scene rule that started the music.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayingRule {
+    pub id: String,
+    pub name: String,
+}
+
 /// What the player is doing, as published to the overlays and the admin window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerStatus {
@@ -52,6 +59,11 @@ pub struct PlayerStatus {
     pub on_air: bool,
     pub shuffle: bool,
     pub volume: u8,
+    /// `None` once the player is used by hand, and while stopped.
+    pub rule: Option<PlayingRule>,
+    /// The track's place in this run's play order, from 0; `None` while stopped.
+    pub track_index: Option<u32>,
+    pub track_count: Option<u32>,
 }
 
 /// What a test plays: the track and the music volume.
@@ -90,6 +102,8 @@ struct Inner {
     on_air: bool,
     /// The OBS scene on air last time it changed; `None` while OBS is not connected.
     scene: Option<String>,
+    /// ID of the scene rule that started the music.
+    rule: Option<String>,
 }
 
 impl Inner {
@@ -119,6 +133,7 @@ impl Inner {
         self.index = 0;
         self.offset_ms = 0;
         self.since = None;
+        self.rule = None;
     }
 }
 
@@ -155,6 +170,7 @@ impl BgmPlayer {
                 since: None,
                 on_air: on_air(),
                 scene: None,
+                rule: None,
             }),
             wake: Notify::new(),
             publish: Box::new(publish),
@@ -200,6 +216,13 @@ impl BgmPlayer {
     }
 
     fn status_of(&self, inner: &Inner, bgm: &BgmSettings) -> PlayerStatus {
+        let playing = inner.track.is_some();
+        // Looked up each time, so a renamed rule shows its new name; one given another playlist no longer counts.
+        let rule = inner.rule.as_ref().and_then(|id| {
+            bgm.scene_rules
+                .iter()
+                .find(|r| &r.id == id && r.playlist == inner.playlist)
+        });
         PlayerStatus {
             state: inner.state,
             playlist: inner.playlist.clone(),
@@ -208,6 +231,12 @@ impl BgmPlayer {
             on_air: inner.on_air,
             shuffle: bgm.shuffle,
             volume: bgm.volume.min(100),
+            rule: rule.map(|r| PlayingRule {
+                id: r.id.clone(),
+                name: r.name.clone(),
+            }),
+            track_index: playing.then_some(inner.index as u32),
+            track_count: playing.then_some(inner.order.len() as u32),
         }
     }
 
@@ -222,7 +251,9 @@ impl BgmPlayer {
         let mut inner = self.lock();
         let now = Instant::now();
         let result = match command {
-            Command::Play { playlist } => self.play(&mut inner, playlist, now),
+            Command::Play { playlist } => self
+                .play(&mut inner, playlist, now)
+                .inspect(|()| inner.rule = None),
             Command::Pause => {
                 if inner.state == PlayState::Playing {
                     inner.state = PlayState::Paused;
@@ -343,7 +374,7 @@ impl BgmPlayer {
                     // It still plays, at the volume and in the order saved before.
                     tracing::warn!(code = "music.save_failed", error = %e, "scene rule options not saved");
                 }
-                Some(playlist)
+                Some((rule.id.clone(), playlist))
             }
         };
         let mut inner = self.lock();
@@ -352,7 +383,10 @@ impl BgmPlayer {
             return;
         }
         match playlist {
-            Some(playlist) => self.switch_to(&mut inner, playlist, Instant::now()),
+            Some((rule, playlist)) => {
+                self.switch_to(&mut inner, playlist, Instant::now());
+                inner.rule = inner.track.is_some().then_some(rule);
+            }
             None => inner.stop(),
         }
         self.publish(&inner);

@@ -3684,9 +3684,17 @@ export interface components {
             playlist: string | null;
             /** Format: int64 */
             positionMs: number;
+            rule: components["schemas"]["PlayerRule"] | null;
             shuffle: boolean;
             state: components["schemas"]["PlayStateName"];
             track: components["schemas"]["PlayerTrack"] | null;
+            /** Format: int32 */
+            trackCount: number | null;
+            /**
+             * Format: int32
+             * @description The track's place in this run's play order, from 0; `null` while stopped.
+             */
+            trackIndex: number | null;
             /**
              * Format: int32
              * @description 0–100 (%).
@@ -5965,6 +5973,11 @@ export interface components {
              * @description 0–100 (%).
              */
             volume: number;
+        };
+        /** @description The scene rule that started the music. `name` is broadcaster text: render it as text. */
+        PlayerRule: {
+            id: string;
+            name: string;
         };
         /** @description The track playing. `title` is broadcaster text: render it as text. */
         PlayerTrack: {

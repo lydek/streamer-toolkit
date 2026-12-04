@@ -37,6 +37,13 @@ pub enum PlayStateName {
     Paused,
 }
 
+/// The scene rule that started the music. `name` is broadcaster text: render it as text.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PlayerRule {
+    pub id: String,
+    pub name: String,
+}
+
 /// The track playing. `title` is broadcaster text: render it as text.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +73,14 @@ pub struct BgmPlayerPayload {
     pub shuffle: bool,
     /// 0–100 (%).
     pub volume: u8,
+    /// `null` once the player is used by hand, and while stopped.
+    #[schema(required)]
+    pub rule: Option<PlayerRule>,
+    /// The track's place in this run's play order, from 0; `null` while stopped.
+    #[schema(required)]
+    pub track_index: Option<u32>,
+    #[schema(required)]
+    pub track_count: Option<u32>,
 }
 
 impl From<&PlayerStatus> for BgmPlayerPayload {
@@ -87,6 +102,12 @@ impl From<&PlayerStatus> for BgmPlayerPayload {
             on_air: s.on_air,
             shuffle: s.shuffle,
             volume: s.volume,
+            rule: s.rule.as_ref().map(|r| PlayerRule {
+                id: r.id.clone(),
+                name: r.name.clone(),
+            }),
+            track_index: s.track_index,
+            track_count: s.track_count,
         }
     }
 }

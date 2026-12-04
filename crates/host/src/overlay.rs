@@ -1091,7 +1091,8 @@ mod tests {
             source: Source::System,
             payload: serde_json::json!({
                 "state": "playing", "playlist": "p", "positionMs": 1200, "onAir": true, "shuffle": false,
-                "volume": 50, "track": {"id": "t", "title": "Lo-fi", "url": "/music/t", "durationMs": 180000}
+                "volume": 50, "track": {"id": "t", "title": "Lo-fi", "url": "/music/t", "durationMs": 180000},
+                "rule": {"id": "r", "name": "Game"}, "trackIndex": 1, "trackCount": 8
             }),
         });
         bus.publish(toolkit_core::bus::Event {

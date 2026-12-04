@@ -11965,7 +11965,10 @@
           "positionMs",
           "onAir",
           "shuffle",
-          "volume"
+          "volume",
+          "rule",
+          "trackIndex",
+          "trackCount"
         ],
         "properties": {
           "onAir": {
@@ -11984,6 +11987,17 @@
             "format": "int64",
             "minimum": 0
           },
+          "rule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PlayerRule",
+                "description": "`null` once the player is used by hand, and while stopped."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shuffle": {
             "type": "boolean"
           },
@@ -12000,6 +12014,23 @@
                 "type": "null"
               }
             ]
+          },
+          "trackCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "trackIndex": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The track's place in this run's play order, from 0; `null` while stopped.",
+            "minimum": 0
           },
           "volume": {
             "type": "integer",
@@ -18140,6 +18171,22 @@
             "format": "int32",
             "description": "0–100 (%).",
             "minimum": 0
+          }
+        }
+      },
+      "PlayerRule": {
+        "type": "object",
+        "description": "The scene rule that started the music. `name` is broadcaster text: render it as text.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
