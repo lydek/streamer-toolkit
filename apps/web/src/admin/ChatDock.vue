@@ -163,6 +163,11 @@ const shown = computed(
   () => !hidden.value.has('/chat') && route.path !== '/chat-log' && (wide.value ? dock.open : dock.sheet),
 )
 watchEffect(() => setDocked(wide.value && shown.value))
+// Docked on the right, the panel takes this much of the window's right edge; the toasts stay clear of it (style.css).
+watchEffect(() => {
+  const taken = wide.value && shown.value && dock.side === 'right' ? shownPx.value : 0
+  document.documentElement.style.setProperty('--dock-right', `${taken}px`)
+})
 
 const filter = ref<(typeof FILTERS)[number]>('all')
 const query = ref('')
@@ -284,6 +289,7 @@ onBeforeUnmount(() => {
   wideQuery.removeEventListener('change', onWide)
   window.removeEventListener('resize', onResize)
   document.removeEventListener('keydown', onKeydown)
+  document.documentElement.style.removeProperty('--dock-right')
 })
 </script>
 
