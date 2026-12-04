@@ -292,12 +292,12 @@ async function saveOptions(volume: number, shuffle: boolean) {
   height: 2.75rem;
   border-color: var(--p-yellow-400);
   background: var(--p-yellow-400);
-  color: #2a2205;
+  color: var(--tk-on-yellow);
 }
 
 .play-big:not(:disabled):hover {
   border-color: var(--p-yellow-300);
   background: var(--p-yellow-300);
-  color: #2a2205;
+  color: var(--tk-on-yellow);
 }
 </style>

@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { THEME_IDS, THEMES, applyTheme, themeVars } from './themes'
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const lum = (c: number[]) =>
+  c
+    .map((v) => v / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
+const ratioOf = (a: number[], b: number[]) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+const ratio = (a: string, b: string) => ratioOf(rgb(a), rgb(b))
+/** `color-mix(in srgb, a pct%, b)`, as the banners and tints draw their background. */
+const mixed = (a: string, pct: number, b: string) => rgb(a).map((v, i) => Math.round((v * pct + rgb(b)[i] * (100 - pct)) / 100))
+
+describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
+  const c = THEMES[id]
+
+  it('text and muted text on the page and on cards: at least 4.5:1', () => {
+    for (const bg of [c.s900, c.s950]) {
+      expect(ratio(c.s0, bg)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(c.s400, bg)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('field borders and the accent on cards: at least 3:1', () => {
+    expect(ratio(c.s500, c.s900)).toBeGreaterThanOrEqual(3)
+    expect(ratio(c.primary, c.s900)).toBeGreaterThanOrEqual(3)
+  })
+
+  it('text on the accent and on yellow: at least 4.5:1', () => {
+    expect(ratio(c.onPrimary, c.primary)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(c.onYellow, c.yellow)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('status colours as text on cards: at least 4.5:1', () => {
+    for (const hue of [c.green, c.yellow, c.red, c.blue]) expect(ratio(hue, c.s900)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('text on a solid status button, also on hover and when pressed: at least 4.5:1', () => {
+    for (const hue of [c.green, c.yellow, c.red, c.blue]) {
+      const text = c.scheme === 'light' ? rgb(c.s900) : mixed(hue, 18, c.s900)
+      for (const bg of [rgb(hue), mixed(hue, 80, c.s0), mixed(hue, 60, c.s0)]) {
+        expect(ratioOf(text, bg)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('status tag text on its tint: at least 4.5:1', () => {
+    // Aura's dark Tag: hue-300 on hue-500 at 16% over the card.
+    for (const hue of [c.green, c.yellow, c.red, c.blue]) {
+      expect(ratioOf(mixed(hue, 80, c.s0), mixed(hue, 16, c.s900))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('banner text on its tint: at least 4.5:1', () => {
+    for (const hue of [c.green, c.yellow, c.red]) expect(ratioOf(rgb(c.s0), mixed(hue, 14, c.s900))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('applyTheme', () => {
+  it('sets the theme on <html> and clears it again for lavender', () => {
+    const root = document.createElement('html')
+    applyTheme('daylight', root)
+    expect(root.dataset.theme).toBe('daylight')
+    expect(root.style.getPropertyValue('--p-surface-900')).toBe('#ffffff')
+    expect(root.style.getPropertyValue('color-scheme')).toBe('light')
+    expect(root.style.getPropertyValue('--p-highlight-color')).toBe('#1a1c2b')
+
+    applyTheme('lavender', root)
+    expect(root.dataset.theme).toBeUndefined()
+    expect(root.style.getPropertyValue('--p-surface-900')).toBe('')
+    expect(root.style.getPropertyValue('color-scheme')).toBe('')
+  })
+
+  it('treats an unknown id as lavender', () => {
+    const root = document.createElement('html')
+    applyTheme('mocha', root)
+    applyTheme('nope', root)
+    expect(root.dataset.theme).toBeUndefined()
+    expect(root.style.length).toBe(0)
+  })
+
+  it('every theme sets the same properties, so switching never leaves one behind', () => {
+    const names = Object.keys(themeVars(THEMES.lavender)).sort()
+    for (const id of THEME_IDS) expect(Object.keys(themeVars(THEMES[id])).sort()).toEqual(names)
+  })
+})

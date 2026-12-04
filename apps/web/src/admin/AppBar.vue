@@ -546,7 +546,7 @@ onBeforeUnmount(() => {
   gap: 0.375rem;
   padding: 0.125rem 0.625rem;
   border-radius: 999px;
-  background: var(--p-red-950, #450a0a);
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
   font-size: 0.875rem;
   white-space: nowrap;
 }
