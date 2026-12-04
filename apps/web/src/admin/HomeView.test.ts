@@ -208,7 +208,7 @@ describe('HomeView stage homes', () => {
     expect(put).toHaveBeenCalledTimes(1)
     expect(put).toHaveBeenCalledWith('/api/admin/home-tiles', {
       params: { query: { stage: 'live' } },
-      body: ['pending', 'alerts', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin'],
+      body: ['pending', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
     })
     // The other stages keep their own orders: 開播前 still has its chat tile, 下播後 stays empty.
     await pickStage('before')
@@ -641,7 +641,7 @@ describe('HomeView arrange mode', () => {
     // 開播前's home, without the chat tile; the other stages are not sent.
     expect(put).toHaveBeenCalledWith('/api/admin/home-tiles', {
       params: { query: { stage: 'before' } },
-      body: ['checklist', 'scene', 'mixer', 'screen-tools', 'bgm', 'sound', 'alerts'],
+      body: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts'],
     })
     ;(done() as HTMLButtonElement).click()
     await flushPromises()

@@ -81,9 +81,9 @@ export function homeTiles(modules: Schemas['ModuleState'][], tiles = TILES) {
 /** Each stage's home before it is arranged (prototype `DEFAULTS`, only built features). A saved arrangement always
  * wins, so changing these never rewrites a home the user arranged. */
 export const STAGE_DEFAULTS: Record<Stage, string[]> = {
-  before: ['checklist', 'scene', 'mixer', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
-  live: ['pending', 'chat', 'alerts', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin'],
-  after: ['summary', 'credits', 'counter', 'redemption', 'checkin', 'chat'],
+  before: ['checklist', 'scene', 'mixer', 'songs', 'rewards', 'commands', 'screen-tools', 'bgm', 'sound', 'alerts', 'chat'],
+  live: ['pending', 'chat', 'alerts', 'songs', 'scene', 'mixer', 'bgm', 'counter', 'sound', 'screen-tools', 'queue', 'redemption', 'checkin', 'shoutouts'],
+  after: ['summary', 'credits', 'counter', 'redemption', 'checkin', 'songs', 'chat'],
 }
 export const stageDefaults = (stage: Stage, tiles = TILES) =>
   STAGE_DEFAULTS[stage].flatMap((id) => tiles.find((t) => t.id === id) ?? [])
