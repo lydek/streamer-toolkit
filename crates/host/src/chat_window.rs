@@ -25,7 +25,10 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    templates::ChatTemplate,
+};
 
 const CHANGED_EVENT: &str = "chat_window.changed";
 const CHANGED_VERSION: u32 = 1;
@@ -44,6 +47,8 @@ pub(crate) struct ChatWindowLook {
     opacity: u16,
     /// Page zoom in percent, 50-200 in steps of 10.
     zoom: u16,
+    /// `obs` follows the chat overlay's template; the event the window reads names the style it draws instead.
+    style: settings::ChatWindowStyle,
     show: settings::ChatWindowShow,
     /// Clicks go through the window; Ctrl+Shift+L unlocks it for a moment.
     click_through: bool,
@@ -54,6 +59,7 @@ impl ChatWindowLook {
         Self {
             opacity: saved.opacity,
             zoom: saved.zoom,
+            style: saved.style,
             show: saved.show,
             click_through: saved.click_through,
         }
@@ -95,34 +101,70 @@ pub(crate) struct ChatWindowState {
     click_through: Arc<dyn Fn(bool) + Send + Sync>,
 }
 
-/// Starts keeping the latest look for snapshots, with the saved one (an edited file's out-of-range values mean the
-/// defaults).
+/// Starts keeping the latest look for snapshots, with the saved one, and sends it again when the chat overlay's
+/// template changes, which the `obs` style follows.
 pub(crate) fn routes(
     data_dir: PathBuf,
     bus: Arc<EventBus>,
     click_through: Arc<dyn Fn(bool) + Send + Sync>,
 ) -> Router {
     bus.retain(CHANGED_EVENT, 1);
-    let saved = ChatWindowLook::of(&settings::load(&data_dir).chat_window);
-    publish(
-        &bus,
-        if saved.valid() {
-            saved
-        } else {
-            ChatWindowLook::of(&Default::default())
-        },
-    );
+    let state = ChatWindowState {
+        data_dir,
+        bus,
+        saving: Arc::default(),
+        click_through,
+    };
+    // Subscribed before the first publish, so no switch falls in between.
+    let (_, mut events) = state.bus.subscribe();
+    state.publish_saved();
+    let follower = state.clone();
+    tokio::spawn(async move {
+        loop {
+            match events.recv().await {
+                Ok(e) if e.event_type == "template.changed" => follower.publish_saved(),
+                // A switch may be among the missed events.
+                Err(RecvError::Lagged(_)) => follower.publish_saved(),
+                Ok(_) => {}
+                Err(RecvError::Closed) => return,
+            }
+        }
+    });
     Router::new()
         .route(
             "/api/admin/chat-window",
             get(chat_window).put(set_chat_window),
         )
-        .with_state(ChatWindowState {
-            data_dir,
-            bus,
-            saving: Arc::default(),
-            click_through,
-        })
+        .with_state(state)
+}
+
+impl ChatWindowState {
+    /// Sends the saved look; an edited file's out-of-range values mean the defaults.
+    fn publish_saved(&self) {
+        let _saving = self.saving.lock().unwrap();
+        let settings = settings::load(&self.data_dir);
+        let saved = ChatWindowLook::of(&settings.chat_window);
+        let look = if saved.valid() {
+            saved
+        } else {
+            ChatWindowLook::of(&Default::default())
+        };
+        publish(&self.bus, drawn(look, &settings.chat_template));
+    }
+}
+
+/// The look as the window draws it: `obs` becomes the chat overlay's built-in template, `default` for the user's own,
+/// which the window never runs.
+fn drawn(mut look: ChatWindowLook, chat_template: &str) -> ChatWindowLook {
+    use settings::ChatWindowStyle as Style;
+    if look.style == Style::Obs {
+        look.style = match ChatTemplate::from_id(chat_template) {
+            ChatTemplate::Compact => Style::Compact,
+            ChatTemplate::Bubble => Style::Bubble,
+            ChatTemplate::Default | ChatTemplate::Custom => Style::Default,
+        };
+    }
+    look
 }
 
 /// The window's look.
@@ -163,13 +205,14 @@ pub(crate) async fn set_chat_window(
     let saved = settings::update(&s.data_dir, |settings| {
         settings.chat_window.opacity = look.opacity;
         settings.chat_window.zoom = look.zoom;
+        settings.chat_window.style = look.style;
         settings.chat_window.show = look.show;
         settings.chat_window.click_through = look.click_through;
     });
-    if saved.is_err() {
+    let Ok(saved) = saved else {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
-    }
-    publish(&s.bus, look);
+    };
+    publish(&s.bus, drawn(look, &saved.chat_template));
     (s.click_through)(look.click_through);
     StatusCode::NO_CONTENT.into_response()
 }
@@ -341,12 +384,52 @@ mod tests {
         let look = |opacity, zoom| ChatWindowLook {
             opacity,
             zoom,
+            style: Default::default(),
             show: Default::default(),
             click_through: false,
         };
         assert!(look(0, 50).valid() && look(100, 200).valid() && look(70, 110).valid());
         assert!(!look(101, 100).valid());
         assert!(!look(70, 40).valid() && !look(70, 210).valid() && !look(70, 105).valid());
+    }
+
+    #[tokio::test]
+    async fn the_obs_style_follows_the_chat_overlays_template() {
+        let dir = tempfile::tempdir().unwrap();
+        let select = |id: &str| {
+            settings::update(dir.path(), |s| s.chat_template = id.into()).unwrap();
+        };
+        select("bubble");
+        let bus = Arc::new(EventBus::default());
+        let _routes = routes(dir.path().into(), bus.clone(), Arc::new(|_| {}));
+        let style = || {
+            let snapshot: serde_json::Value = serde_json::from_str(&bus.subscribe().0).unwrap();
+            snapshot["payload"][CHANGED_EVENT][0]["payload"]["style"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        assert_eq!(style(), "bubble");
+        // The user's own template is never run in the window.
+        for (template, drawn) in [("compact", "compact"), ("custom", "default")] {
+            select(template);
+            bus.publish(Event {
+                id: template.into(),
+                event_type: "template.changed",
+                version: 1,
+                occurred_at: "2026-12-04T10:00:00Z".into(),
+                source: Source::System,
+                payload: serde_json::json!({ "overlay": "chat" }),
+            });
+            // Sent again by the task following the bus.
+            for _ in 0..100 {
+                if style() == drawn {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            assert_eq!(style(), drawn, "{template}");
+        }
     }
 
     #[test]

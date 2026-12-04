@@ -1,12 +1,12 @@
 <template>
   <!-- 桌面置頂聊天室: the desktop app's always-on-top window shows this page; read-only, like an overlay. -->
-  <div class="win" :style="{ '--bg-alpha': look.opacity / 100, zoom: look.zoom / 100 }">
+  <div :class="['win', `style-${look.style}`]" :style="{ '--bg-alpha': look.opacity / 100, zoom: look.zoom / 100 }">
     <!-- Only inside the desktop window: elsewhere (a browser, OBS) there is no window to drag or close. -->
     <div v-if="inApp" class="bar" data-tauri-drag-region>
       <button type="button" class="close" :aria-label="t('overlay.chatWindow.close')" @click="close">×</button>
     </div>
     <ol class="lines">
-      <li v-for="line in lines" :key="line.event.id" :class="line.kind">
+      <li v-for="line in lines" :key="line.event.id" :class="line.kind" :style="userColor(line)">
         <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
         <template v-if="line.kind === 'chat'">
           <!-- Twitch's badge images; one that fails to load shows its name instead. -->
@@ -17,7 +17,7 @@
             </template>
           </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
-          <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span>
+          <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span class="text">
             <template v-for="(part, i) in parts(line.event)" :key="i">
               <img v-if="part.url" class="chat-emote" :src="part.url" :alt="part.text" :title="part.text" @error="failed.add(part.url)" />
               <template v-else>{{ part.text }}</template>
@@ -55,6 +55,7 @@ const state = shallowRef<ChatState>({ messages: [], lastSeq: 0 })
 const look = ref<components['schemas']['ChatWindowLook']>({
   opacity: 70,
   zoom: 100,
+  style: 'default',
   show: { time: true, badges: true, firstChat: true, redemptions: true, support: false },
   clickThrough: false,
 })
@@ -77,6 +78,9 @@ function parts({ payload: { text, fragments } }: ChatEvent): { text: string; url
     return url && !failed.has(url) ? { text: f.text, url } : { text: f.text }
   })
 }
+
+/** The viewer's name color on the line, for the bubble's edge. */
+const userColor = (line: Line) => (line.kind === 'chat' && line.event.payload.color ? { '--user-color': line.event.payload.color } : undefined)
 
 const isFirst = (m: ChatEvent) => m.payload.firstChat || firsts.has(m.id)
 
@@ -242,10 +246,49 @@ body {
 
 .lines {
   display: grid;
+  /* A one-line (compact) message is cut off rather than widening the list. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-wrap: anywhere;
+}
+
+/*
+ * The looks of the built-in chat templates (style.css in each ../chat/templates folder) at the window's size. `default` is the lines as
+ * above, with nothing behind them but the window's own opacity.
+ */
+.style-compact .lines {
+  gap: 0;
+}
+
+.style-compact li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.style-compact .chat b::after {
+  content: ':';
+  color: #fff;
+}
+
+.style-bubble .lines {
+  justify-items: start;
+  gap: 0.5em;
+}
+
+.style-bubble li {
+  max-width: 90%;
+  padding: 0.4em 0.8em;
+  border-left: 4px solid var(--user-color, #fff);
+  border-radius: 1em;
+  background: rgb(0 0 0 / 0.7);
+  text-shadow: none;
+}
+
+.style-bubble .chat .text {
+  display: block;
 }
 </style>

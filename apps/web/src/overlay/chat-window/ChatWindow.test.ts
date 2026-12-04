@@ -35,7 +35,7 @@ const look = (seq: number, opacity: number, zoom: number, show: Partial<typeof S
   seq,
   occurredAt: '',
   source: 'system',
-  payload: { opacity, zoom, show: { ...SHOW, ...show } },
+  payload: { opacity, zoom, style: 'default', show: { ...SHOW, ...show } },
 })
 const item = (seq: number, at: string, payload: object) => ({
   id: `i${seq}`,
@@ -89,6 +89,20 @@ it('shows Twitch badges before the name, unless switched off', async () => {
   socket.send(look(3, 70, 100, { badges: false }))
   await flushPromises()
   expect(w.get('li').text()).toBe('小魚 hi')
+})
+
+it('draws the style the look names, without a restart', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi')], 'chat_window.changed': [look(2, 0, 100)] } })
+  await flushPromises()
+  expect(w.get('.win').classes()).toContain('style-default')
+  const next = look(3, 0, 100)
+  socket.send({ ...next, payload: { ...next.payload, style: 'bubble' } })
+  await flushPromises()
+  expect(w.get('.win').classes()).toContain('style-bubble')
+  expect(w.get<HTMLElement>('li').element.style.getPropertyValue('--user-color')).toBe('#7DD3FC')
+  expect(w.get('li .text').text()).toBe('hi')
 })
 
 it('has no drag bar or close button outside the desktop window', () => {
