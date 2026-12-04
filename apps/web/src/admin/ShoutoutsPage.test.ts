@@ -85,6 +85,8 @@ async function page() {
 }
 
 const button = (wrapper: Awaited<ReturnType<typeof page>>, label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
+// The player's controls are icon buttons, found by their accessible name.
+const control = (wrapper: Awaited<ReturnType<typeof page>>, label: string) => wrapper.get(`button[aria-label="${label}"]`)
 
 describe('ShoutoutsPage', () => {
   it("suggests this stream's raiders, then channels shouted out before, and picking one only fills in its login", async () => {
@@ -185,8 +187,8 @@ describe('ShoutoutsPage', () => {
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
     expect(wrapper.get('[data-clip-state]').text()).toContain(t('shoutouts.state.stopped'))
-    expect(button(wrapper, t('shoutouts.play')).attributes('disabled')).toBeUndefined()
-    expect(button(wrapper, t('shoutouts.skip')).attributes('disabled')).toBeDefined()
+    expect(control(wrapper, t('shoutouts.play')).attributes('disabled')).toBeUndefined()
+    expect(control(wrapper, t('shoutouts.skip')).attributes('disabled')).toBeDefined()
   })
 
   it('adds a clip and shows refusals in words', async () => {
@@ -212,7 +214,7 @@ describe('ShoutoutsPage', () => {
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(t('shoutouts.loadFailed'))
-    expect(button(wrapper, t('shoutouts.stop')).attributes('disabled')).toBeUndefined()
+    expect(control(wrapper, t('shoutouts.stop')).attributes('disabled')).toBeUndefined()
   })
 
   it('keeps the address box usable and adds once while an add runs', async () => {
@@ -231,10 +233,10 @@ describe('ShoutoutsPage', () => {
 
   it('names the session for skip and replay, and offers only what the state allows', async () => {
     const wrapper = await page()
-    expect(button(wrapper, t('shoutouts.play')).attributes('disabled')).toBeDefined()
-    await button(wrapper, t('shoutouts.skip')).trigger('click')
-    await button(wrapper, t('shoutouts.replay')).trigger('click')
-    await button(wrapper, t('shoutouts.stop')).trigger('click')
+    expect(control(wrapper, t('shoutouts.play')).attributes('disabled')).toBeDefined()
+    await control(wrapper, t('shoutouts.skip')).trigger('click')
+    await control(wrapper, t('shoutouts.replay')).trigger('click')
+    await control(wrapper, t('shoutouts.stop')).trigger('click')
     await flushPromises()
     expect(client.POST.mock.calls).toEqual([
       ['/api/admin/clips/skip', { body: { sessionId: 's1' } }],
@@ -246,7 +248,7 @@ describe('ShoutoutsPage', () => {
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
     for (const label of ['shoutouts.skip', 'shoutouts.stop', 'shoutouts.play', 'shoutouts.replay']) {
-      expect(button(wrapper, t(label)).attributes('disabled'), label).toBeDefined()
+      expect(control(wrapper, t(label)).attributes('disabled'), label).toBeDefined()
     }
     expect(wrapper.text()).toContain(t('shoutouts.emptyQueue'))
   })
