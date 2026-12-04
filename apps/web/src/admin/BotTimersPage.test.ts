@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
+import Select from 'primevue/select'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -71,7 +72,7 @@ it('adds a timed message, and says why the Host refused one', async () => {
   await w.get('#timer-form').trigger('submit')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/bot/timers', {
-    body: { name: 'Discord 宣傳', message: '輸入 !discord 看連結', every_minutes: 15, min_chat_lines: 5, enabled: true },
+    body: { name: 'Discord 宣傳', message: '輸入 !discord 看連結', every_minutes: 15, min_chat_lines: 10, enabled: true },
   })
   expect(w.get('.timer-dialog [role="alert"]').text()).toBe(t('errors.bot.invalid_timer'))
 })
@@ -85,5 +86,21 @@ it('turns a timed message off from its switch', async () => {
   expect(put).toHaveBeenCalledWith('/api/admin/bot/timers/{id}', {
     params: { path: { id: 't1' } },
     body: { name: '喝水提醒', message: '大家記得喝水 <b>💧</b>', every_minutes: 30, min_chat_lines: 5, enabled: false },
+  })
+})
+
+it('saves a timer whose values are not among the choices unchanged', async () => {
+  const put = vi.fn(() => ok({}))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const saved = { id: 't9', name: '舊的', message: 'hi', every_minutes: 45, min_chat_lines: 0, enabled: true, next_at: null }
+  const w = await open([saved])
+  await w.get(`button[aria-label="${t('bot.timers.editLabel', { name: '舊的' })}"]`).trigger('click')
+  const options = w.findAllComponents(Select).map((s) => (s.props('options') as { value: number }[]).map((o) => o.value))
+  expect(options).toEqual([[5, 10, 15, 30, 45, 60], [0, 3, 5, 10, 20]])
+  await w.get('#timer-form').trigger('submit')
+  await flushPromises()
+  expect(put).toHaveBeenCalledWith('/api/admin/bot/timers/{id}', {
+    params: { path: { id: 't9' } },
+    body: { name: '舊的', message: 'hi', every_minutes: 45, min_chat_lines: 0, enabled: true },
   })
 })
