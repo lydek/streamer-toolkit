@@ -257,6 +257,7 @@ legend {
 
 .rows label {
   margin-right: auto;
+  white-space: nowrap;
 }
 
 .position {
