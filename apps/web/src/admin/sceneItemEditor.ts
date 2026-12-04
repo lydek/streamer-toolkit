@@ -306,6 +306,7 @@ export function useItemEditor(page: {
     tabsOf,
     shownTab,
     placements,
+    canvas,
     outside,
     place,
     resize,

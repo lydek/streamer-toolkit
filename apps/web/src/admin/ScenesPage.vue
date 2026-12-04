@@ -1,5 +1,16 @@
 <template>
   <FullPage tile="scene" :status="state?.scene ? t('scene.current', { scene: state.scene }) : undefined">
+    <template v-if="state && obsReady(state)" #actions>
+      <span class="switch">
+        <ToggleSwitch
+          input-id="studio-mode"
+          :model-value="state.studioMode"
+          :disabled="studioBusy"
+          @update:model-value="(v: boolean) => studio(() => setStudioMode(v))"
+        />
+        <label for="studio-mode">{{ t('scene.studio') }}</label>
+      </span>
+    </template>
     <p v-if="live.status === 'loading'">{{ t('app.loading') }}</p>
     <!-- OBS down: the page's notice (FullPage) says so; nothing more here. -->
     <template v-else-if="!obsReady(state) && servicesDown.obs" />
@@ -12,30 +23,24 @@
     <div v-else class="scene-panes">
       <section class="stack pane" aria-labelledby="scene-list">
         <h2 id="scene-list">{{ t('scene.scenes') }}</h2>
-        <div class="studio">
-          <span class="switch">
-            <ToggleSwitch
-              input-id="studio-mode"
-              :model-value="state.studioMode"
-              :disabled="studioBusy"
-              @update:model-value="(v: boolean) => studio(() => setStudioMode(v))"
-            />
-            <label for="studio-mode">{{ t('scene.studio') }}</label>
-          </span>
-          <template v-if="state.studioMode">
-            <Select
-              v-model="transition"
-              :options="state.transitions ?? []"
-              :aria-label="t('scene.transitionKind')"
-              :disabled="studioBusy"
-            />
-            <Button
-              :label="t('scene.transition')"
-              icon="pi pi-step-forward"
-              :disabled="studioBusy || !state.preview"
-              @click="studio(() => transitionNow(transition ?? undefined))"
-            />
-          </template>
+        <!-- Studio mode: the preview and the scene on air side by side, with the transition between them. -->
+        <div v-if="state.studioMode" class="studio-bar">
+          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? '—' }}</b></div>
+          <Select
+            v-model="transition"
+            class="pick"
+            :options="state.transitions ?? []"
+            :aria-label="t('scene.transitionKind')"
+            :disabled="studioBusy"
+          />
+          <Button
+            class="take"
+            :label="t('scene.transition')"
+            icon="pi pi-arrow-right"
+            :disabled="studioBusy || !state.preview"
+            @click="studio(() => transitionNow(transition ?? undefined))"
+          />
+          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? '—' }}</b></div>
         </div>
         <p v-if="state.studioMode" class="muted">{{ t('scene.studioNote') }}</p>
         <SceneList :state="state" list @error="report" />
@@ -771,11 +776,61 @@ tr.faded > * {
   color: var(--p-text-muted-color);
 }
 
-.studio {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+.studio-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'prev live'
+    'pick take';
+  gap: 0.5rem;
   align-items: center;
+}
+
+.slot {
+  display: grid;
+  min-width: 0;
+  padding: 0.375rem 0.625rem;
+  border: 2px solid;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.slot small {
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.slot b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slot.preview {
+  grid-area: prev;
+  border-color: var(--p-green-400);
+}
+
+.slot.live {
+  grid-area: live;
+  border-color: var(--p-red-400);
+}
+
+.slot.preview small {
+  color: var(--p-green-400);
+}
+
+.slot.live small {
+  color: var(--p-red-400);
+}
+
+.pick {
+  grid-area: pick;
+  min-width: 0;
+}
+
+.take {
+  grid-area: take;
 }
 
 .switch {

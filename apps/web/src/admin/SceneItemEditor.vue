@@ -39,6 +39,7 @@
           class="coord"
           @update:model-value="(y: number | null) => y !== null && place(item, { y })"
         />
+        <span v-if="canvas" class="unit-note">{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</span>
       </span>
       <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
       <span>{{ t('scene.size') }}</span>
@@ -419,6 +420,7 @@ const {
   tabsOf,
   shownTab,
   placements,
+  canvas,
   outside,
   place,
   resize,
@@ -530,6 +532,11 @@ const at = computed(() => siblings.findIndex((r) => r.id === item.id))
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.unit-note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 .coord :deep(.p-inputnumber-input) {
