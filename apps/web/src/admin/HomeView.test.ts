@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', class {
     close() {}
   })
-  // Wider than 1000px: the drawer is a non-modal aside.
+  // Wider than 900px: the drawer is a non-modal aside.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(responses[path])) as never)
   put = vi.fn(() => ok(undefined))
