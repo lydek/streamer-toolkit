@@ -31,7 +31,7 @@
         <tbody>
           <tr v-for="row in rows" :key="row.id" :data-reward="row.id">
             <th :id="`reward-name-${row.id}`" scope="row">
-              {{ row.title }}
+              <span v-if="row.color" class="swatch" :style="{ background: row.color }" aria-hidden="true"></span>{{ row.title }}
               <div v-if="row.isCheckin && canTest(row.id)" class="muted checkin-note">{{ t('rewardPlayback.checkinManaged') }}</div>
               <div v-else-if="settleNote(row.id)" class="muted checkin-note">{{ t(settleNote(row.id)!) }}</div>
             </th>
@@ -186,6 +186,8 @@ const rows = computed(() => {
   return [...new Set(ids)].map((id) => ({
     id,
     title: titles.get(id) ?? id,
+    // Twitch's background color; none for a reward shown by its ID.
+    color: titles.has(id) ? channelRewards.value.find((r) => r.id === id)?.background_color : undefined,
     isCheckin: Boolean(checkinRewardId.value && id === checkinRewardId.value),
   }))
 })
@@ -356,6 +358,15 @@ if (showMedia.value) {
 .checkin-note {
   font-weight: 400;
   font-size: 0.75rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 0.25rem;
+  vertical-align: -0.125rem;
 }
 
 .playback-table :deep(.p-select) {
