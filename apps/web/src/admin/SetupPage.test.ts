@@ -47,9 +47,17 @@ describe('首次設定', () => {
   let overview = { client_id: '', irc_connected: false, status: { state: 'signed_out' } }
   beforeEach(() => (overview = { client_id: '', irc_connected: false, status: { state: 'signed_out' } }))
 
-  async function open() {
+  /** Opens the wizard; given what OBS holds, with OBS connected before it, so it starts at the last step. */
+  async function open(sources?: object) {
+    const saved = { host: '127.0.0.1', port: 4455, ...(sources ? { status: { state: 'connected' } } : {}) }
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-      path === '/api/admin/twitch' ? ok(overview) : path === '/api/admin/obs' ? ok({ host: '127.0.0.1', port: 4455 }) : ok()) as never)
+      path === '/api/admin/twitch'
+        ? ok(overview)
+        : path === '/api/admin/obs'
+          ? ok(saved)
+          : path === '/api/admin/obs/sources' && sources
+            ? ok(structuredClone(sources))
+            : ok()) as never)
     const router = testRouter([{ path: '/setup', component: SetupPage }])
     await router.push('/setup')
     const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
@@ -96,6 +104,44 @@ describe('首次設定', () => {
     answer()
     await flushPromises()
     expect(w.get('h2').text()).toBe(t('setup.heading.clientId'))
+  })
+
+  it('adds an overlay to the scene on air from the last step, and shows the ones already there as on', async () => {
+    overview = { client_id: 'abc', irc_connected: false, status: { state: 'signed_in' } }
+    const chat = { name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game'] }
+    const obs = { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [chat] }
+    const post = vi.spyOn(client, 'POST').mockImplementation((() => {
+      obs.sources = [chat, { name: 'Sound', overlay: '/overlay/sound/', scenes: ['Game'] }]
+      return ok()
+    }) as never)
+    const { w } = await open(obs)
+    const toggle = (id: string) =>
+      w.get(`input[aria-label="${t('setup.overlays.addFor', { name: t(`obsSources.names.${id}`), scene: 'Game' })}"]`)
+    const checked = (id: string) => (toggle(id).element as HTMLInputElement).checked
+    expect([checked('chat'), checked('sound')]).toEqual([true, false])
+    expect(w.text()).toContain(t('obsSources.audioOnly'))
+    await toggle('sound').setValue(true)
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/obs/sources', {
+      body: expect.objectContaining({ scene: 'Game', overlay: '/overlay/sound/', width: 100, height: 100 }),
+    })
+    expect(checked('sound')).toBe(true)
+    // A refused change says so and leaves the switch as OBS has it.
+    post.mockImplementation((() => Promise.resolve({ error: { code: 'obs.request_failed' }, response: new Response(null, { status: 502 }) })) as never)
+    await toggle('alerts').trigger('change')
+    await flushPromises()
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(toastAdd).toHaveBeenCalled()
+    expect(checked('alerts')).toBe(false)
+  })
+
+  it('lists only addresses and sizes on the last step while OBS is not connected', async () => {
+    overview = { client_id: 'abc', irc_connected: false, status: { state: 'signed_in' } }
+    const { w } = await open({ connected: false, local: true, live_scene: null, scenes: [], sources: [] })
+    for (const o of ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/', '/overlay/sound/']) expect(w.text()).toContain(o)
+    expect(w.text()).toContain('1920 × 1080')
+    expect(w.text()).toContain(t('obsSources.audioOnly'))
+    expect(w.find('input[role="switch"]').exists()).toBe(false)
   })
 
   it('keeps the OBS step on a port out of range', async () => {

@@ -27,6 +27,24 @@ afterEach(() => {
 })
 
 describe('OBS 來源', () => {
+  it('leaves a switch as OBS has it when the change is refused', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/obs/sources' ? structuredClone(sources) : [],
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const post = vi.spyOn(client, 'POST').mockImplementation((() =>
+      Promise.resolve({ error: { code: 'obs.request_failed' }, response: new Response(null, { status: 502 }) })) as never)
+    const w = mount(ObsSourcesPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+    await flushPromises()
+    const alerts = () => w.get(`input[aria-label="${t('obsSources.inSceneFor', { name: t('obsSources.names.alerts'), scene: 'Game' })}"]`)
+    await alerts().trigger('change')
+    await flushPromises()
+    expect(post).toHaveBeenCalled()
+    expect((alerts().element as HTMLInputElement).checked).toBe(false)
+  })
+
   it('shows another scene from the list, moves focus to the picker and leaves the scene on air alone', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
