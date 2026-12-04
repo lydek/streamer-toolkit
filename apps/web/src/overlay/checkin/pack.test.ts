@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { fillPack, packOf, parsePack } from './pack'
+import { fillPack, packOf, paintCard, parsePack } from './pack'
 
 const BASE = 'http://127.0.0.1:47810/templates/checkin/0190a1b2-0000-7000-8000-000000000001/'
 const HTML = `<link rel="stylesheet" href="style.css"><div data-card-stage></div>
@@ -45,6 +45,18 @@ describe('animation packs', () => {
     expect(card.querySelectorAll('li.stamped')).toHaveLength(3)
     expect(card.querySelector('[data-field="banner"]')).toBeNull()
     expect(card.style.getPropertyValue('--stamp')).toBe('#ff0000')
+  })
+
+  it('repaints a card on screen without replacing what did not change', () => {
+    const pack = parsePack(HTML, BASE, '1')!
+    pack.stage.replaceChildren(fillPack(pack.item, payload()))
+    const card = pack.stage.querySelector('.card') as HTMLElement
+    const stamp = card.querySelector('li')
+    paintCard(pack.stage, payload({ title: 'New', style: { ...payload().style, stampColor: '#00ff00' } }))
+    expect(pack.stage.querySelector('.card')).toBe(card)
+    expect(card.querySelector('li')).toBe(stamp)
+    expect(card.querySelector('[data-field="title"]')!.textContent).toBe('New')
+    expect(card.style.getPropertyValue('--stamp')).toBe('#00ff00')
   })
 
   it('needs its markers', () => {

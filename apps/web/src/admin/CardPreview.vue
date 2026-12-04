@@ -24,6 +24,7 @@
           @load="post($event.target as HTMLIFrameElement)"
         ></iframe>
       </figure>
+      <PreviewReplay @click="replay" />
     </div>
   </section>
 </template>
@@ -34,6 +35,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
 import { previewCard } from './cardStyle'
+import PreviewReplay from './PreviewReplay.vue'
 
 const VARIANTS = ['stamped', 'repeat'] as const
 type Variant = (typeof VARIANTS)[number]
@@ -45,6 +47,8 @@ const variantOptions = computed(() => VARIANTS.map((value) => ({ value, label: t
 const frames = ref<HTMLIFrameElement[]>([])
 // Each message needs a newer seq than the last, or the overlay takes it for a replay.
 let seq = 0
+// The card's message id: the overlay plays the card when the id is new, and updates it in place when it is not.
+let run = 0
 
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is the broadcaster's own sample only.
 function post(frame: HTMLIFrameElement) {
@@ -54,7 +58,7 @@ function post(frame: HTMLIFrameElement) {
   target.postMessage({ type: 'snapshot', version: 1, seq: ++seq, payload: {} }, '*')
   target.postMessage(
     {
-      id: `preview-${seq}`,
+      id: `preview-${run}`,
       type: 'checkin.stamped',
       version: 1,
       seq: ++seq,
@@ -66,11 +70,18 @@ function post(frame: HTMLIFrameElement) {
   )
 }
 
+function replay() {
+  run++
+  frames.value.forEach(post)
+}
+
 // Posted again only when the sample cards change, not on every edit of the form.
 watch(
   () => JSON.stringify([false, true].map((repeat) => previewCard(props.style, props.slots, repeat))),
   () => frames.value.forEach(post),
 )
+// A new entrance animation or the other preview case plays the card again.
+watch([() => props.style.animation, active], replay)
 </script>
 
 <style scoped>
@@ -81,6 +92,7 @@ watch(
 }
 
 .stage {
+  position: relative;
   display: grid;
 }
 

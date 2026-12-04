@@ -41,16 +41,25 @@ export async function loadPack(id: string, rev = String(Date.now())): Promise<Ca
   }
 }
 
-/** One card's markup filled in. Viewer text only ever goes in as text, never as markup. */
+/** One card's markup filled in. */
 export function fillPack(item: HTMLTemplateElement, p: Stamped): DocumentFragment {
   const frag = item.content.cloneNode(true) as DocumentFragment
+  paintCard(frag, p)
+  return frag
+}
+
+/**
+ * Writes a card's values into its markup, also over a card already on screen (the style preview's edits): elements
+ * that do not change stay, so their animations go on. Viewer text only ever goes in as text, never as markup.
+ */
+export function paintCard(card: ParentNode, p: Stamped) {
   const text: Record<string, string> = {
     title: p.title ?? p.userName,
     description: p.description ?? '',
     name: p.userName,
     count: `${p.stamps}/${p.slots}`,
   }
-  for (const el of frag.querySelectorAll<HTMLElement>('[data-field]')) {
+  for (const el of card.querySelectorAll<HTMLElement>('[data-field]')) {
     const field = el.dataset.field!
     if (field in text) el.textContent = text[field]
     else if (field === 'banner' && !p.full) el.remove()
@@ -58,7 +67,7 @@ export function fillPack(item: HTMLTemplateElement, p: Stamped): DocumentFragmen
       const url = p.avatarUrl ? twitchImage(p.avatarUrl) : undefined
       if (url && el instanceof HTMLImageElement) el.src = url
       else el.remove()
-    } else if (field === 'slots') {
+    } else if (field === 'slots' && (el.children.length !== p.slots || el.querySelectorAll('.stamped').length !== p.stamps)) {
       el.replaceChildren(
         ...Array.from({ length: p.slots }, (_, i) => {
           const li = document.createElement('li')
@@ -69,7 +78,7 @@ export function fillPack(item: HTMLTemplateElement, p: Stamped): DocumentFragmen
       )
     }
   }
-  for (const el of frag.children) {
+  for (const el of card.children) {
     const root = el as HTMLElement
     root.dataset.full = String(p.full)
     root.style.setProperty('--duration', `${p.durationMs}ms`)
@@ -79,5 +88,4 @@ export function fillPack(item: HTMLTemplateElement, p: Stamped): DocumentFragmen
       root.style.setProperty('--per-row', String(p.style.perRow))
     }
   }
-  return frag
 }
