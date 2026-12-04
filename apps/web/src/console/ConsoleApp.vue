@@ -7,29 +7,33 @@
     <form v-else-if="phase === 'pair'" class="card" aria-labelledby="pair-title" @submit.prevent="pair">
       <h2 id="pair-title">{{ t('pair.title') }}</h2>
       <p v-if="revoked" class="error" role="alert">{{ t('pair.revoked') }}</p>
-      <label for="code">{{ t('pair.code') }}</label>
-      <input
-        id="code"
-        v-model="code"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        maxlength="9"
-        :placeholder="t('pair.codePlaceholder')"
-        :aria-invalid="codeError ? true : undefined"
-        aria-describedby="code-error code-help"
-        required
-      />
-      <span id="code-error" class="error" role="alert">{{ codeError }}</span>
-      <label for="name">{{ t('pair.name') }}</label>
-      <input
-        id="name"
-        v-model="name"
-        maxlength="40"
-        :aria-invalid="nameError ? true : undefined"
-        aria-describedby="name-error"
-        required
-      />
-      <span id="name-error" class="error" role="alert">{{ nameError }}</span>
+      <div class="row">
+        <label for="code">{{ t('pair.code') }}</label>
+        <input
+          id="code"
+          v-model="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="9"
+          :placeholder="t('pair.codePlaceholder')"
+          :aria-invalid="codeError ? true : undefined"
+          aria-describedby="code-error code-help"
+          required
+        />
+        <span id="code-error" class="error" role="alert">{{ codeError }}</span>
+      </div>
+      <div class="row">
+        <label for="name">{{ t('pair.name') }}</label>
+        <input
+          id="name"
+          v-model="name"
+          maxlength="40"
+          :aria-invalid="nameError ? true : undefined"
+          aria-describedby="name-error"
+          required
+        />
+        <span id="name-error" class="error" role="alert">{{ nameError }}</span>
+      </div>
       <p id="code-help" class="muted">{{ t('pair.codeHelp') }}</p>
       <button class="primary" type="submit" :disabled="busy">{{ t('pair.submit') }}</button>
     </form>
