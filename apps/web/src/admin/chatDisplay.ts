@@ -5,7 +5,11 @@ import type { LoggedChat } from './chatLog'
 export type ChatDisplay = Schemas['ChatDisplay']
 
 export const DEFAULT_DISPLAY: ChatDisplay = { style: 'standard', avatars: true, badges: true, time: true, events: true, textSize: 100 }
-export const TEXT_SIZES = [80, 90, 100, 110, 120, 130, 140, 150]
+/** The text size slider, in percent; the Host accepts the same (chat_display.rs). */
+export const TEXT_SIZE_RANGE = { min: 85, max: 130, step: 5 }
+const { min, max, step } = TEXT_SIZE_RANGE
+// A size saved under the earlier 80-150 range shows as the nearest one now allowed, and is saved that way.
+const fit = (d: ChatDisplay): ChatDisplay => ({ ...d, textSize: Math.min(max, Math.max(min, Math.round(d.textSize / step) * step)) })
 
 /** How the admin UI shows chat; shared by the chat log page and the docked panel, loaded once. */
 const display = shallowRef<ChatDisplay>(DEFAULT_DISPLAY)
@@ -15,8 +19,8 @@ export function loadChatDisplay(): Promise<void> {
   displayLoaded ??= api(client.GET('/api/admin/chat-display'))
     .then((initial) => {
       if (initial && !revision) {
-        saved = initial
-        display.value = initial
+        saved = fit(initial)
+        display.value = saved
       }
     })
     .catch((error) => {

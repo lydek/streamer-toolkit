@@ -1164,7 +1164,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Saves the chat display settings; `textSize` is 80-150 in steps of 10.",
+        "summary": "Saves the chat display settings; `textSize` is 85-130 in steps of 5.",
         "operationId": "set_chat_display",
         "requestBody": {
           "content": {
@@ -12910,7 +12910,7 @@
           "textSize": {
             "type": "integer",
             "format": "int32",
-            "description": "Percent of the admin UI's text size, 80-150 in steps of 10 (the Host checks).",
+            "description": "Percent of the admin UI's text size, 85-130 in steps of 5 (the Host checks).",
             "minimum": 0
           },
           "time": {

@@ -343,7 +343,7 @@ export interface paths {
         };
         /** The chat display settings; `null` when never changed (the admin UI shows its defaults). */
         get: operations["chat_display"];
-        /** Saves the chat display settings; `textSize` is 80-150 in steps of 10. */
+        /** Saves the chat display settings; `textSize` is 85-130 in steps of 5. */
         put: operations["set_chat_display"];
         post?: never;
         delete?: never;
@@ -4074,7 +4074,7 @@ export interface components {
             style: components["schemas"]["ChatStyle"];
             /**
              * Format: int32
-             * @description Percent of the admin UI's text size, 80-150 in steps of 10 (the Host checks).
+             * @description Percent of the admin UI's text size, 85-130 in steps of 5 (the Host checks).
              */
             textSize: number;
             time: boolean;

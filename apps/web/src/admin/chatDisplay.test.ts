@@ -84,9 +84,18 @@ describe('chat display requests', () => {
     get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
     const save = saveChatDisplay({ time: false })
     expect(put).not.toHaveBeenCalled()
-    finish({ ...DEFAULT_DISPLAY, textSize: 150 })
+    finish({ ...DEFAULT_DISPLAY, textSize: 120 })
     await save
-    expect(put.mock.calls[0][1].body).toMatchObject({ time: false, textSize: 150 })
+    expect(put.mock.calls[0][1].body).toMatchObject({ time: false, textSize: 120 })
+  })
+
+  it.each([[80, 85], [140, 130], [150, 130], [110, 110]])('shows a saved text size of %i as %i and saves it that way', async (stored, shown) => {
+    const { DEFAULT_DISPLAY, chatDisplay, loadChatDisplay, saveChatDisplay } = await import('./chatDisplay')
+    get.mockResolvedValueOnce({ ...DEFAULT_DISPLAY, textSize: stored })
+    await loadChatDisplay()
+    expect(chatDisplay.value.textSize).toBe(shown)
+    await saveChatDisplay({ time: false })
+    expect(put.mock.calls[0][1].body).toMatchObject({ time: false, textSize: shown })
   })
 
   it('retries failed and empty badge reads while the account stays selected', async () => {

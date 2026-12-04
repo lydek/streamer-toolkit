@@ -294,7 +294,7 @@ pub struct ChatDisplay {
     /// before this field reads as on.
     #[serde(default = "shown")]
     pub events: bool,
-    /// Percent of the admin UI's text size, 80-150 in steps of 10 (the Host checks).
+    /// Percent of the admin UI's text size, 85-130 in steps of 5 (the Host checks).
     pub text_size: u16,
 }
 
