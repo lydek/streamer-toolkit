@@ -1,5 +1,5 @@
-//! 點歌's notices on the bus (docs/modules/songs.md): the queue changed, so the 點歌 page reads it again, and what
-//! the 點歌 overlay shows.
+//! 點歌's notices on the bus (docs/modules/songs.md): the queue changed, so the 點歌 page reads it again, what the
+//! 點歌 overlay shows, and hints for songs chat names.
 
 use std::sync::Arc;
 
@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 
 pub(crate) const CHANGED: &str = "songs.changed";
 pub(crate) const QUEUE: &str = "songs.queue";
+pub(crate) const HINT: &str = "songs.hint";
 
 /// A `songs.changed` event exactly as `/ws/overlay` sends it: the queue changed (a request from chat or a change on
 /// the page). It carries nothing and is not kept in the snapshot; the page reads `GET /api/admin/song-requests`.
@@ -88,6 +89,38 @@ impl From<songs::Shown> for ShownSong {
     }
 }
 
+/// A `songs.hint` event exactly as `/ws/overlay` sends it: chat named a song sung before that is not queued or
+/// singing, so the 點歌 overlay shows for a moment when it was last sung. Not kept in the snapshot.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SongsHintEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: SongsHintType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: SongsHintPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum SongsHintType {
+    #[serde(rename = "songs.hint")]
+    SongsHint,
+}
+
+/// A song from the list; show its title as text only.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SongsHintPayload {
+    title: String,
+    /// Empty: no artist.
+    artist: String,
+    /// When it was last sung (RFC 3339); the overlay counts the days in its own time zone.
+    sung_at: String,
+}
+
 fn publish(bus: &EventBus, event_type: &'static str, payload: serde_json::Value) {
     bus.publish(Event {
         id: uuid::Uuid::now_v7().to_string(),
@@ -113,6 +146,22 @@ pub(crate) fn announce_changes(bus: Arc<EventBus>) -> songs::Changed {
         publish(
             &bus,
             QUEUE,
+            serde_json::to_value(payload).expect("plain data serializes"),
+        );
+    })
+}
+
+/// Puts each hint on the bus as `songs.hint`.
+pub(crate) fn announce_hints(bus: Arc<EventBus>) -> songs::Hinted {
+    Arc::new(move |hint: songs::Hint| {
+        let payload = SongsHintPayload {
+            title: hint.title,
+            artist: hint.artist,
+            sung_at: time::millis(hint.sung_at),
+        };
+        publish(
+            &bus,
+            HINT,
             serde_json::to_value(payload).expect("plain data serializes"),
         );
     })
@@ -148,5 +197,26 @@ mod tests {
         );
         assert!(snapshot["payload"].get(CHANGED).is_none());
         assert_eq!(snapshot["seq"], 5);
+    }
+
+    #[test]
+    fn a_hint_goes_to_the_overlay_but_not_into_snapshots() {
+        let bus = Arc::new(EventBus::default());
+        let (_, mut live) = bus.subscribe();
+        announce_hints(bus.clone())(songs::Hint {
+            title: "Lemon".into(),
+            artist: "米津玄師".into(),
+            sung_at: "2026-12-02T12:00:00Z".parse().unwrap(),
+        });
+        let event = live.try_recv().unwrap();
+        assert_eq!(event.event_type, HINT);
+        let wire: serde_json::Value = serde_json::from_str(&event.text).unwrap();
+        assert_eq!(
+            wire["payload"],
+            serde_json::json!({ "title": "Lemon", "artist": "米津玄師", "sungAt": "2026-12-02T12:00:00.000Z" })
+        );
+        let (snapshot, _) = bus.subscribe();
+        let snapshot: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
+        assert!(snapshot["payload"].get(HINT).is_none());
     }
 }

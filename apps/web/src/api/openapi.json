@@ -20766,6 +20766,11 @@
             "description": "Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.",
             "default": true
           },
+          "hints": {
+            "type": "boolean",
+            "description": "A chat line naming a song sung before, which is not queued or singing, shows on the song overlay when it was\nlast sung.",
+            "default": true
+          },
           "per_viewer": {
             "type": "integer",
             "format": "int32",
@@ -20918,6 +20923,74 @@
         "type": "string",
         "enum": [
           "songs.changed"
+        ]
+      },
+      "SongsHintEvent": {
+        "type": "object",
+        "description": "A `songs.hint` event exactly as `/ws/overlay` sends it: chat named a song sung before that is not queued or\nsinging, so the 點歌 overlay shows for a moment when it was last sung. Not kept in the snapshot.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SongsHintPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SongsHintType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "SongsHintPayload": {
+        "type": "object",
+        "description": "A song from the list; show its title as text only.",
+        "required": [
+          "title",
+          "artist",
+          "sungAt"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string",
+            "description": "Empty: no artist."
+          },
+          "sungAt": {
+            "type": "string",
+            "description": "When it was last sung (RFC 3339); the overlay counts the days in its own time zone."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SongsHintType": {
+        "type": "string",
+        "enum": [
+          "songs.hint"
         ]
       },
       "SongsQueueEvent": {

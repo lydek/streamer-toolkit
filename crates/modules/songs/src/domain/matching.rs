@@ -85,9 +85,56 @@ pub(crate) fn guess<'a>(songs: impl IntoIterator<Item = &'a Song>, words: &str) 
     }
 }
 
+/// The shortest folded title a chat line is checked for: a title of letters outside ASCII (Chinese, Japanese) needs
+/// this many characters...
+const MENTION_MIN_CHARS: usize = 2;
+/// ...and one in ASCII (English, or kana as romaji) this many, so a word like "up" is not found inside every line.
+const MENTION_MIN_ASCII: usize = 4;
+
+/// The song among `songs` whose title a chat line holds, both folded; the longest such title (the most specific).
+pub(crate) fn mentioned<'a>(
+    songs: impl IntoIterator<Item = &'a Song>,
+    line: &str,
+) -> Option<&'a Song> {
+    let line = fold(line);
+    songs
+        .into_iter()
+        .map(|s| (s, fold(&s.title)))
+        .filter(|(_, title)| {
+            let min = if title.is_ascii() {
+                MENTION_MIN_ASCII
+            } else {
+                MENTION_MIN_CHARS
+            };
+            title.chars().count() >= min && line.contains(title.as_str())
+        })
+        .max_by_key(|(_, title)| title.chars().count())
+        .map(|(s, _)| s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chat_line_names_the_longest_title_it_holds_in_any_spelling() {
+        let songs = [
+            song("Lemon", "米津玄師"),
+            song("晴天", "周杰倫"),
+            song("晴天娃娃", ""),
+            song("愛", ""),
+            song("Up", ""),
+        ];
+        let named = |line: &str| mentioned(&songs, line).map(|s| s.title.as_str());
+        assert_eq!(named("今天可以唱 LEMON 嗎"), Some("Lemon"));
+        assert_eq!(named("れもん聽過了"), Some("Lemon"));
+        assert_eq!(named("想聽晴天"), Some("晴天"));
+        assert_eq!(named("晴天娃娃好可愛"), Some("晴天娃娃"));
+        // Too short to tell from ordinary words.
+        assert_eq!(named("我愛你"), None);
+        assert_eq!(named("what's up"), None);
+        assert_eq!(named(""), None);
+    }
 
     fn song(title: &str, artist: &str) -> Song {
         Song {

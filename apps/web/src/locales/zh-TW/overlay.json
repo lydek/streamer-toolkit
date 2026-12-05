@@ -94,7 +94,9 @@
     },
     "songs": {
       "singing": "正在唱",
-      "next": "接下來"
+      "next": "接下來",
+      "hint": "「{title}」{days} 天前唱過 · 換一首吧",
+      "hintToday": "「{title}」今天唱過 · 換一首吧"
     },
     "polls": {
       "ended": "投票結束",

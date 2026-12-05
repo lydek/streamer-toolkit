@@ -5,7 +5,9 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::requests::{COMMANDS, Changed, Queue, Say, Settle, Settled, Shown};
+pub use application::requests::{
+    COMMANDS, Changed, Hint, Hinted, Queue, Say, Settle, Settled, Shown,
+};
 pub use infrastructure::{
     Songs,
     db::{MIGRATOR, requesters_between},

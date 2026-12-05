@@ -102,8 +102,12 @@
           <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
         </FormRow>
         <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
-          <ToggleSwitch disabled aria-labelledby="sr-hint" />
-          <template #hint>{{ t('songRules.hintPreview') }}</template>
+          <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" @update:model-value="save" />
+          <template #hint>
+            <span class="hint-pop" data-hint-preview>
+              <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(t, { title: t('songRules.hintSample'), days: 3 }) }}
+            </span>
+          </template>
         </FormRow>
       </FormPanel>
 
@@ -140,6 +144,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import { hintText } from '../overlay/songs/hint'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 
@@ -318,6 +323,18 @@ api(client.GET('/api/admin/rewards')).then(
 
 .reply {
   width: 100%;
+}
+
+/* As the song overlay shows it. */
+.hint-pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 0.8125rem;
 }
 
 .muted {

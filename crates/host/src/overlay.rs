@@ -120,7 +120,11 @@ impl OverlayKind {
             Self::Polls => &["twitch.contest", APPEARANCE],
             Self::Clip => &["clip.state"],
             Self::Credits => &["credits.play", STOPPED],
-            Self::Songs => &[crate::song_events::QUEUE, APPEARANCE],
+            Self::Songs => &[
+                crate::song_events::QUEUE,
+                crate::song_events::HINT,
+                APPEARANCE,
+            ],
             Self::ChatWindow => &[
                 "chat.message",
                 "chat.removed",
@@ -757,6 +761,7 @@ mod tests {
         assert!(sends(Some(Polls), APPEARANCE) && !sends(Some(Bgm), APPEARANCE));
         assert!(sends(Some(Credits), "credits.play") && !sends(Some(Leaderboard), "credits.play"));
         assert!(sends(Some(Songs), "songs.queue") && sends(Some(Songs), APPEARANCE));
+        assert!(sends(Some(Songs), "songs.hint") && !sends(Some(Chat), "songs.hint"));
         assert!(!sends(Some(Polls), "songs.queue"));
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
