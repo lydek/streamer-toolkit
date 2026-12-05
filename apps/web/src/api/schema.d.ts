@@ -2770,6 +2770,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/singing-booth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["booth_overview"];
+        put: operations["set_booth_address"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/singing-booth/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["open_singing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/singing-booth/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/singing-booth/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["open_window"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/song-list": {
         parameters: {
             query?: never;
@@ -3806,6 +3870,24 @@ export interface components {
         };
         /** @enum {string} */
         BoardKind: "bits" | "gifts" | "chat" | "checkins";
+        BoothAddress: {
+            /** @description `127.0.0.1:<port>` or `localhost:<port>`. */
+            address: string;
+        };
+        BoothOverview: {
+            /** @description `<host>:<port>` on this machine. */
+            address: string;
+            connected: boolean;
+            /** @description The accompaniment of each queued or singing request, the one being sung first; empty while not connected. */
+            requests: components["schemas"]["BoothRequest"][];
+        };
+        BoothRequest: {
+            /** @description The song request's ID. */
+            id: string;
+            state: components["schemas"]["BoothState"];
+        };
+        /** @enum {string} */
+        BoothState: "ready" | "preparing" | "failed" | "missing" | "no_link";
         BotCommandBody: {
             allowed: components["schemas"]["Allowed"];
             /**
@@ -6120,6 +6202,14 @@ export interface components {
             /** @description Set once resolved. */
             winningOutcomeId: string | null;
         };
+        PrepareBody: {
+            /** @description Song request IDs, at most 20. */
+            ids: string[];
+        };
+        Prepared: {
+            /** @description The requests the booth said no to; the others are being prepared. */
+            refused: components["schemas"]["Refused"][];
+        };
         /** @description A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one. */
         PresentationQueueEvent: {
             id: string;
@@ -6346,6 +6436,12 @@ export interface components {
         RedemptionStatusName: "unfulfilled" | "fulfilled" | "canceled" | "unknown";
         RefreshBody: {
             input: string;
+        };
+        Refused: {
+            /** @description The song request's ID. */
+            id: string;
+            /** @description The booth's own reason, in Chinese; show it as text only. */
+            reason: string;
         };
         /** @description A log line in the report: no message text, so no names, IDs or secrets. */
         ReportLine: {
@@ -15354,6 +15450,193 @@ export interface operations {
             };
             /** @description `rehearsal.not_running` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    booth_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoothOverview"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_booth_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoothAddress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoothAddress"];
+                };
+            };
+            /** @description `singing_booth.invalid_address`: not `127.0.0.1:<port>` or `localhost:<port>` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_singing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booth opens the song being sung, in its original key */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `singing_booth.nothing_singing`, or `singing_booth.not_ready`: its accompaniment is not ready */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `singing_booth.unreachable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    prepare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrepareBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prepared"];
+                };
+            };
+            /** @description `singing_booth.invalid`: over 20 IDs */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `singing_booth.unreachable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_window: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The booth opens its own window */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `singing_booth.unreachable` */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

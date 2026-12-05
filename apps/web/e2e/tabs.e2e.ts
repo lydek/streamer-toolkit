@@ -11,8 +11,8 @@ const pageTab = (page: Page, category: string, name: string) => pageTabs(page, c
 const more = (page: Page) => tabs(page).getByRole('button', { name: zh.nav.more })
 /** A group tab with no built page to open: grey, not a link. */
 const greyTab = (page: Page, group: string) => tabs(page).locator('[data-group-tab][aria-disabled="true"]', { hasText: zh.nav.groups[group] })
-/** 點歌 turned off: none of its pages is open, so its group tab is grey. */
-const songsOff = { modules: [{ id: 'chat', enabled: true, closed: false }, { id: 'songs', enabled: false, closed: false }] }
+/** 聊天室 and 聊天機器人 turned off: the chat group's only page left is not built yet, so its group tab is grey. */
+const chatOff = { modules: [{ id: 'chat', enabled: false, closed: false }, { id: 'bot', enabled: false, closed: false }] }
 
 test('every group, category and page is one click away, and the current one is marked', async ({ page }) => {
   await openAdmin(page)
@@ -76,10 +76,10 @@ test('the app bar stays in view while the page scrolls', async ({ page }) => {
 
 test('"More" shows only when the groups do not fit, and holds the ones that do not', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 })
-  await openAdmin(page, songsOff)
-  // 點歌, turned off so it has no page to open, saved last in the bar, so it is the one that moves to "More".
+  await openAdmin(page, chatOff)
+  // 聊天, turned off so it has no page to open, saved last in the bar, so it is the one that moves to "More".
   await page.route('**/api/admin/tab-bar', (r) =>
-    r.fulfill({ json: { groups: ['home', 'chat', 'interact', 'media', 'viewers', 'song'], position: 'top' } }),
+    r.fulfill({ json: { groups: ['home', 'song', 'interact', 'media', 'viewers', 'chat'], position: 'top' } }),
   )
   await page.reload()
   await toLiveHome(page)
@@ -95,9 +95,9 @@ test('"More" shows only when the groups do not fit, and holds the ones that do n
   // The last item of "More" is always 「編輯分頁」.
   const items = page.locator('#tabs-more').getByRole('menuitem').filter({ hasNotText: zh.nav.edit })
   expect(visible + (await items.count())).toBe(Object.keys(zh.nav.groups).length)
-  // A group with no page to open (點歌) is in "More" too, but greyed; a usable one opens.
-  await expect(items.filter({ hasText: zh.nav.groups.song })).toHaveAttribute('aria-disabled', 'true')
-  await expect(items.filter({ hasText: zh.nav.groups.song })).toHaveAttribute('title', zh.home.unbuilt)
+  // A group with no page to open (聊天) is in "More" too, but greyed; a usable one opens.
+  await expect(items.filter({ hasText: zh.nav.groups.chat })).toHaveAttribute('aria-disabled', 'true')
+  await expect(items.filter({ hasText: zh.nav.groups.chat })).toHaveAttribute('title', zh.home.unbuilt)
   await page.locator('#tabs-more [role="menuitem"]:not([aria-disabled="true"])').filter({ hasNotText: zh.nav.edit }).last().click()
   await expect(more(page)).toHaveClass(/current/)
 })
@@ -193,7 +193,7 @@ const light = (page: Page, name: string) => page.getByRole('button', { name: new
 
 test('below 600px the tabs are a bottom bar, and a warning replaces the status lights', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
-  await openAdmin(page, songsOff)
+  await openAdmin(page, chatOff)
   const box = await tabs(page).boundingBox()
   expect(Math.round(box!.y + box!.height)).toBe(700)
   await expect(light(page, 'Twitch')).toBeHidden()
@@ -202,9 +202,9 @@ test('below 600px the tabs are a bottom bar, and a warning replaces the status l
   await expect(problem(page)).toBeVisible()
   await expect(problem(page)).toHaveAccessibleName(zh.nav.problem.replace('{names}', 'Twitch'))
 
-  // The first four groups are in the bar (點歌 grey, turned off); the rest are in "More".
-  await expect(greyTab(page, 'song')).toBeVisible()
-  for (const [group, url] of [['chat', /\/admin\/chat-log$/], ['interact', /\/admin\/alerts$/], ['home', /\/admin\/$/]] as const) {
+  // The first four groups are in the bar (聊天 grey, turned off); the rest are in "More".
+  await expect(greyTab(page, 'chat')).toBeVisible()
+  for (const [group, url] of [['song', /\/admin\/songs$/], ['interact', /\/admin\/alerts$/], ['home', /\/admin\/$/]] as const) {
     await tab(page, group).click()
     await expect(page).toHaveURL(url)
     expect(await scrollsSideways(page), group).toBe(false)
@@ -261,10 +261,10 @@ test('sub-tabs stay one row, faded at the edge while more are off to the right',
 })
 
 test('a group with no page to open has a grey tab that goes nowhere, and an unbuilt URL leads home', async ({ page }) => {
-  await openAdmin(page, songsOff)
-  const song = greyTab(page, 'song')
-  await expect(song).toHaveAttribute('title', zh.home.unbuilt)
-  await expect(tabs(page).getByRole('link', { name: zh.nav.groups.song })).toHaveCount(0)
+  await openAdmin(page, chatOff)
+  const chat = greyTab(page, 'chat')
+  await expect(chat).toHaveAttribute('title', zh.home.unbuilt)
+  await expect(tabs(page).getByRole('link', { name: zh.nav.groups.chat })).toHaveCount(0)
   // A category whose only page is not built yet is grey in the second row too.
   await tab(page, 'viewers').click()
   const sub = page.getByRole('navigation', { name: zh.nav.sub })
@@ -275,12 +275,12 @@ test('a group with no page to open has a grey tab that goes nowhere, and an unbu
 })
 
 test('a grey tile for a feature not built yet is no link or button, and the skip link passes it', async ({ page }) => {
-  await openAdmin(page, { homeTiles: ['singing-booth', 'feed'] })
+  await openAdmin(page, { homeTiles: ['chat-filter', 'feed'] })
   const grey = page.locator('#tiles .tile.off')
-  await expect(grey).toContainText(zh.pages.singingBooth.name)
+  await expect(grey).toContainText(zh.pages.chatFilter.name)
   await expect(grey).toContainText(zh.home.unbuilt)
   await expect(grey.getByRole('link')).toHaveCount(0)
-  await expect(page.locator('#tiles').getByRole('button', { name: new RegExp(zh.pages.singingBooth.name) })).toHaveCount(0)
+  await expect(page.locator('#tiles').getByRole('button', { name: new RegExp(zh.pages.chatFilter.name) })).toHaveCount(0)
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-expand="feed"]')).toBeFocused()
@@ -303,7 +303,7 @@ async function openWithTabBar(page: Page, saved: unknown = null, state: Paramete
 
 test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are saved and shown', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
-  const puts = await openWithTabBar(page, null, songsOff)
+  const puts = await openWithTabBar(page, null, chatOff)
   await expect(more(page)).toBeHidden()
   await tabs(page).getByRole('button', { name: zh.nav.edit }).click()
   const editor = page.getByRole('dialog', { name: zh.nav.editor.title })
@@ -313,10 +313,10 @@ test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are 
   await expect(editor).toBeHidden()
   await expect.poll(() => puts).toEqual([{ groups: ['home', 'song', 'chat', 'media', 'interact'], position: 'top' }])
 
-  // 點歌 is turned off: it keeps its place in the bar as a grey tab, not a link.
+  // 聊天 is turned off: it keeps its place in the bar as a grey tab, not a link.
   const order = await tabs(page).getByRole('link').allTextContents()
-  expect(order.map((t) => t.trim())).toEqual(['home', 'chat', 'media', 'interact'].map((g) => zh.nav.groups[g]))
-  await expect(greyTab(page, 'song')).toBeVisible()
+  expect(order.map((t) => t.trim())).toEqual(['home', 'song', 'media', 'interact'].map((g) => zh.nav.groups[g]))
+  await expect(greyTab(page, 'chat')).toBeVisible()
   await expect(more(page)).toBeVisible()
   await more(page).click()
   const items = page.locator('#tabs-more').getByRole('menuitem')

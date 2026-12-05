@@ -131,6 +131,11 @@
       "edit": "編輯",
       "done": "完成"
     },
+    "singingBooth": {
+      "name": "雷虎練唱台",
+      "address": "位址",
+      "notConnected": "沒有連上"
+    },
     "features": "功能",
     "checkin": {
       "command": "打卡指令",

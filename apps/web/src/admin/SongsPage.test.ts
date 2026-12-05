@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import Select from 'primevue/select'
+import { shareModules } from './features'
 import SongsPage from './SongsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -40,6 +41,7 @@ const request = (id: string, title: string, more: object = {}) => ({
   ...more,
 })
 let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[] }
+let booth: { address: string; connected: boolean; requests: { id: string; state: string }[] }
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -53,15 +55,21 @@ beforeEach(() => {
     sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
     reviews: [],
   }
+  booth = { address: '127.0.0.1:8765', connected: false, requests: [] }
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
       path === '/api/admin/song-list'
         ? { songs: [{ id: 's9', title: '倒數', artist: '鄧紫棋', category_id: null, youtube_url: null, last_sung_at: null, request_count: 0 }], categories: [] }
-        : board,
+        : path === '/api/admin/modules'
+          ? []
+          : path === '/api/admin/singing-booth'
+            ? booth
+            : board,
     )) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  shareModules([])
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
@@ -250,4 +258,74 @@ it('takes one click at a time on a review until the queue is read again', async 
   answer()
   await flushPromises()
   expect(del).toHaveBeenCalledTimes(1)
+})
+
+const boothOn = () => shareModules([{ id: 'singing-booth', enabled: true, closed: false }] as never)
+
+it('shows nothing of 練唱台 while it is off', async () => {
+  const w = await open()
+  expect(w.find('[data-booth-status]').exists()).toBe(false)
+  expect(w.find('[data-booth-card]').exists()).toBe(false)
+  expect(w.find('[data-booth-state]').exists()).toBe(false)
+  expect(client.GET).not.toHaveBeenCalledWith('/api/admin/singing-booth')
+})
+
+it('shows each accompaniment from 練唱台 and prepares the next songs that need it', async () => {
+  boothOn()
+  board.queued.push(request('r4', '天后'), request('r5', '倒數'))
+  booth = {
+    address: '127.0.0.1:8765',
+    connected: true,
+    requests: [
+      { id: 'r1', state: 'ready' },
+      { id: 'r2', state: 'preparing' },
+      { id: 'r3', state: 'missing' },
+      { id: 'r4', state: 'failed' },
+      { id: 'r5', state: 'no_link' },
+    ],
+  }
+  const post = vi.spyOn(client, 'POST').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/singing-booth/prepare' ? { refused: [{ id: 'r3', reason: '這首歌已經在下載佇列裡：告白氣球' }] } : undefined)) as never)
+  const w = await open()
+  expect(w.get('[data-booth-status]').text()).toBe(t('singingBooth.connected'))
+  const state = (id: string) => w.get(`[data-request="${id}"] [data-booth-state]`)
+  expect(w.get('[data-singing] [data-booth-state]').text()).toBe(t('singingBooth.state.ready'))
+  expect(state('r2').text()).toBe(t('singingBooth.state.preparing'))
+  expect(state('r5').text()).toBe(t('singingBooth.state.no_link'))
+  // Only missing and failed ones are buttons.
+  expect(state('r2').element.tagName).toBe('SPAN')
+  expect(state('r5').element.tagName).toBe('SPAN')
+  expect(w.get('[data-booth-card]').text()).toContain(t('singingBooth.summary', { n: 4, ready: 0, preparing: 1, waiting: 3 }))
+
+  await state('r4').trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/prepare', { body: { ids: ['r4'] } })
+  // The next 3 queued: 小幸運 is being prepared, so 告白氣球 and 天后.
+  await button(w, t('singingBooth.prepareNext', { n: 3 })).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/prepare', { body: { ids: ['r3', 'r4'] } })
+  // The booth's own reason, as it said it.
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: '這首歌已經在下載佇列裡：告白氣球' }))
+
+  await button(w, t('singingBooth.practice')).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/open')
+})
+
+it('carries on without states while 練唱台 is not connected', async () => {
+  boothOn()
+  const w = await open()
+  expect(w.get('[data-booth-status]').text()).toBe(t('singingBooth.off'))
+  expect(w.get('[data-booth-card]').text()).toContain(t('singingBooth.offBody'))
+  expect(button(w, t('singingBooth.prepareNext', { n: 3 })).attributes('disabled')).toBeDefined()
+  expect(w.find('[data-booth-state]').exists()).toBe(false)
+  expect(button(w, t('singingBooth.practice'))).toBeUndefined()
+  expect(w.get('[data-request="r2"]').text()).toContain('小幸運')
+})
+
+it('opens the song being sung in 練唱台 only once its accompaniment is ready', async () => {
+  boothOn()
+  booth = { address: '127.0.0.1:8765', connected: true, requests: [{ id: 'r1', state: 'preparing' }] }
+  const w = await open()
+  expect(button(w, t('singingBooth.practice')).attributes('disabled')).toBeDefined()
 })

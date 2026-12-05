@@ -8,6 +8,9 @@
     "
     overlay="songs"
   >
+    <template v-if="boothOn" #actions>
+      <BoothStatus :connected="boothConnected" />
+    </template>
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
 
     <!-- Two columns as the prototype: singing and the queue on the left, adding a song and what was sung on the
@@ -20,7 +23,16 @@
             <p class="now-title">
               <b>{{ board.singing.title }}</b> <span class="muted">{{ board.singing.artist }}</span>
             </p>
-            <p v-if="board.singing.viewer" class="muted">{{ t('songs.by', { viewer: board.singing.viewer }) }}</p>
+            <p v-if="board.singing.viewer || states.get(board.singing.id)" class="now-meta muted">
+              <span v-if="board.singing.viewer">{{ t('songs.by', { viewer: board.singing.viewer }) }}</span>
+              <BoothChip
+                v-if="states.get(board.singing.id)"
+                :state="states.get(board.singing.id)!"
+                :title="board.singing.title"
+                :disabled="busy"
+                @prepare="prepare([board.singing.id])"
+              />
+            </p>
           </div>
           <p v-else class="empty-cell">{{ t('songs.nothingNow') }}</p>
           <div class="tbl-foot">
@@ -34,6 +46,14 @@
             />
             <span v-else></span>
             <Button v-if="board.singing" :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
+            <Button
+              v-if="board.singing && boothConnected"
+              :label="t('singingBooth.practice')"
+              icon="pi pi-microphone"
+              severity="secondary"
+              :disabled="states.get(board.singing.id) !== 'ready'"
+              @click="practice"
+            />
             <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="!board.singing" @click="run(() => api(client.POST('/api/admin/song-requests/finish')))" />
           </div>
         </section>
@@ -107,6 +127,7 @@
                 <b>{{ r.title }}</b>
                 <small class="muted">{{ detail(r) }}</small>
               </span>
+              <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
               <span class="acts">
                 <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="`${t('arrange.earlier')}：${r.title}`" @click="move(i, -1)" />
                 <Button
@@ -151,6 +172,21 @@
         <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
         <Button :label="t('songs.addButton')" icon="pi pi-plus" type="submit" :disabled="!pick || busy" />
       </form>
+        <!-- 練唱台: how the next songs' accompaniments stand, while it is on. -->
+        <section v-if="boothOn" class="tbl-wrap" aria-labelledby="song-booth" data-booth-card>
+          <h3 id="song-booth" class="tbl-head">{{ t('pages.singingBooth.name') }}</h3>
+          <p class="booth-body muted">{{ boothConnected ? boothSummary : t('singingBooth.offBody') }}</p>
+          <div class="tbl-foot">
+            <span></span>
+            <Button
+              :label="t('singingBooth.prepareNext', { n: PREPARE_NEXT })"
+              icon="pi pi-play"
+              severity="secondary"
+              :disabled="!boothConnected || !nextToPrepare.length || busy"
+              @click="prepare(nextToPrepare)"
+            />
+          </div>
+        </section>
         <section class="tbl-wrap" aria-labelledby="song-sung">
           <h3 id="song-sung" class="tbl-head">{{ t('songs.sung') }} <span class="count">{{ board.sung.length }}</span></h3>
           <p v-if="!board.sung.length" class="empty-cell">{{ t('songs.nothingSung') }}</p>
@@ -174,11 +210,14 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { useToast } from 'primevue/usetoast'
-import { reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import BoothChip from './BoothChip.vue'
+import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
+import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 
@@ -188,6 +227,9 @@ type Song = Schemas['SongView']
 // The Host's limits, checked again there.
 const VIEWER_MAX = 25
 const TITLE_MAX = 100
+/** 「先準備接下來 3 首」: the queued requests it looks at, and how many the summary counts. */
+const PREPARE_NEXT = 3
+const SUMMARY_NEXT = 5
 
 const { t } = useI18n()
 const toast = useToast()
@@ -210,6 +252,45 @@ const viewer = ref('')
 const busy = ref(false)
 const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
+
+const { on: boothOn, connected: boothConnected, states, refresh: refreshBooth } = useSingingBooth()
+const nextToPrepare = computed(() =>
+  board.value.queued
+    .slice(0, PREPARE_NEXT)
+    .map((r) => r.id)
+    .filter((id) => preparable(states.value.get(id))),
+)
+const boothSummary = computed(() => {
+  const next = board.value.queued.slice(0, SUMMARY_NEXT).map((r) => states.value.get(r.id))
+  const count = (...s: (string | undefined)[]) => next.filter((x) => s.includes(x)).length
+  return t('singingBooth.summary', {
+    n: next.length,
+    ready: count('ready'),
+    preparing: count('preparing'),
+    waiting: count('missing', 'failed', 'no_link'),
+  })
+})
+
+async function prepare(ids: string[]) {
+  busy.value = true
+  try {
+    const { refused } = await api(client.POST('/api/admin/singing-booth/prepare', { body: { ids } }))
+    // The booth's own words, as text.
+    for (const r of refused) toast.add(errorToast(r.reason))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+  await refreshBooth()
+  busy.value = false
+}
+
+async function practice() {
+  try {
+    await api(client.POST('/api/admin/singing-booth/open'))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const songLabel = (s: Song) => (s.artist ? `${s.title} - ${s.artist}` : s.title)
@@ -325,7 +406,10 @@ function onDrop(e: DragEvent, target: string) {
 
 // A request from chat or another window changes the queue; a reconnect may have missed some.
 useLiveEvents(2000, (msg) => {
-  if (msg.type === 'songs.changed' || msg.type === 'snapshot') void load().catch(() => {})
+  if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
+    void load().catch(() => {})
+    void refreshBooth()
+  }
 })
 load().catch((e: unknown) => (loadFailed.value = message(e)))
 loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
@@ -396,6 +480,18 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
 
 .now-body p {
   margin: 0 0 0.25rem;
+}
+
+.now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.booth-body {
+  margin: 0;
+  padding: 0.75rem 1rem 0;
 }
 
 .now-title b {

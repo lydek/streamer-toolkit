@@ -129,6 +129,18 @@ impl Queue {
     }
 }
 
+/// A queued or singing request with its song's YouTube link, for 練唱台 to prepare the accompaniment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upcoming {
+    pub id: String,
+    pub title: String,
+    /// Empty: no artist.
+    pub artist: String,
+    /// `None` when the song has none, or was deleted from the list.
+    pub youtube_url: Option<String>,
+    pub singing: bool,
+}
+
 /// What Twitch made of a settlement; error values are stable `<area>.<reason>` codes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Settled {
@@ -880,6 +892,28 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
     pub async fn announce(&self) {
         let _one = self.lock.lock().await;
         self.tell_changed().await;
+    }
+
+    /// The request being sung, then the queued ones in order.
+    pub async fn upcoming(&self) -> Result<Vec<Upcoming>, RepositoryError> {
+        let (active, songs) = (self.repo.active_requests().await?, self.repo.songs().await?);
+        let mut upcoming: Vec<Upcoming> = active
+            .into_iter()
+            .map(|r| Upcoming {
+                youtube_url: r
+                    .song_id
+                    .as_ref()
+                    .and_then(|id| songs.iter().find(|s| &s.id == id))
+                    .and_then(|s| s.youtube_url.clone()),
+                singing: r.state == RequestState::Singing,
+                id: r.id,
+                title: r.title,
+                artist: r.artist,
+            })
+            .collect();
+        // Stable: the queued ones keep their order.
+        upcoming.sort_by_key(|u| !u.singing);
+        Ok(upcoming)
     }
 
     /// At startup: sends the settlements the last run decided but did not send.

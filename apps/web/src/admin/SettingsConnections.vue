@@ -133,13 +133,38 @@
       </div>
     </div>
   </section>
+
+  <!-- 練唱台, while it is on: where the 雷虎練唱台 program listens on this machine. -->
+  <section v-if="boothOn" v-show="shown" class="card conn-card" aria-labelledby="singing-booth">
+    <div class="card-head">
+      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-headphones"></i></span>
+      <div class="card-title">
+        <h2 id="singing-booth" tabindex="-1">{{ t('settings.singingBooth.name') }}</h2>
+        <span class="sub">
+          <span class="dot" :class="boothConnected ? 'dot-green' : 'dot-muted'" aria-hidden="true"></span>
+          {{ t(boothConnected ? 'home.status.connected' : 'settings.singingBooth.notConnected') }}
+        </span>
+      </div>
+    </div>
+    <div class="obs-rows">
+      <FormRow :label="t('settings.singingBooth.address')" input-id="booth-address">
+        <InputText
+          id="booth-address"
+          v-model="boothAddress.value.value"
+          autocomplete="off"
+          @keydown.enter="boothAddress.commit()"
+          @blur="boothAddress.commit()"
+        />
+      </FormRow>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Tag from 'primevue/tag'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
@@ -148,9 +173,10 @@ import FormRow from './FormRow.vue'
 import { twitchOverview } from './status'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
+import { useSingingBooth } from './singingBooth'
 import TwitchSignIn from './TwitchSignIn.vue'
 
-// Settings › connections: Twitch, its permissions and OBS. `run` is the page's action runner (it sets `busy`,
+// Settings › connections: Twitch, its permissions, OBS and 練唱台. `run` is the page's action runner (it sets `busy`,
 // refreshes the Twitch overview and the modules afterwards and reports failures); `obs` is the live OBS status.
 const props = defineProps<{
   shown: boolean
@@ -259,6 +285,20 @@ async function commitPassword() {
   if (ok) passwordSaved.value = ''
   return ok
 }
+
+// 練唱台's address, as last read or saved; the Host checks it is on this machine.
+const { on: boothOn, connected: boothConnected, overview: boothOverview, refresh: refreshBooth } = useSingingBooth(() => props.shown)
+const boothSaved = ref('')
+watch(
+  () => boothOverview.value?.address,
+  (address) => {
+    if (address !== undefined) boothSaved.value = address
+  },
+)
+const boothAddress = useDrawerSetting(boothSaved, async (address) => {
+  await api(client.PUT('/api/admin/singing-booth', { body: { address } }))
+  await refreshBooth()
+})
 
 // Signing out from the card head: the sign-in button that replaces it takes focus.
 const twitchBody = ref<HTMLElement>()

@@ -1,64 +1,134 @@
 <template>
-  <!-- 練唱台: the singing booth program's screen, embedded. Drawn ahead of its backend (dev mode only): no embed yet. -->
-  <FullPage>
-    <section class="embed" :aria-label="t('pages.singingBooth.name')">
-      <div class="embed-bar">
-        <span>{{ preview ? t('singingBooth.connected', { address: preview.singingBooth.address }) : t('singingBooth.off') }}</span>
-        <Button :label="t('singingBooth.openOwn')" icon="pi pi-external-link" text disabled />
-      </div>
-      <div class="embed-body">
-        <i class="pi pi-microphone" aria-hidden="true"></i>
-        <b v-if="preview">{{ t('singingBooth.singing', { song: preview.singingBooth.song, key: preview.singingBooth.key }) }}</b>
-        <span v-else>{{ t('singingBooth.body') }}</span>
-      </div>
+  <!-- 練唱台: the 雷虎練唱台 program's connection and the accompaniments of the songs to sing; its screen opens in its own
+       window, never in here. -->
+  <FullPage :status="connected ? t('singingBooth.connectedAt', { address: overview!.address }) : t('singingBooth.off')">
+    <template #actions>
+      <Button :label="t('singingBooth.openOwn')" icon="pi pi-external-link" severity="secondary" :disabled="!connected" @click="openWindow" />
+    </template>
+    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <p v-if="!connected" class="banner warn" role="status">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      <span>{{ t('singingBooth.offBody') }}</span>
+      <RouterLink :to="{ path: '/settings/connections', hash: '#singing-booth' }">{{ t('singingBooth.checkAddress') }}</RouterLink>
+    </p>
+    <section class="tbl-wrap" aria-labelledby="booth-queue">
+      <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+      <p v-if="!upcoming.length" class="empty-cell">{{ t('songs.emptyQueue') }}</p>
+      <ol v-else class="queue">
+        <li v-for="(r, i) in upcoming" :key="r.id" :data-request="r.id">
+          <span class="n">{{ i === 0 && board.singing ? t('songs.now') : board.singing ? i : i + 1 }}</span>
+          <span class="t">
+            <b>{{ r.title }}</b>
+            <small class="muted">{{ r.artist }}</small>
+          </span>
+          <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare(r.id)" />
+        </li>
+      </ol>
     </section>
   </FullPage>
 </template>
 
 <script setup lang="ts">
 import Button from 'primevue/button'
-import { shallowRef } from 'vue'
+import { useToast } from 'primevue/usetoast'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
+import BoothChip from './BoothChip.vue'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './liveState'
+import { useSingingBooth } from './singingBooth'
+import { errorToast } from './toasts'
 
 const { t } = useI18n()
-const preview = shallowRef<typeof import('./preview/songs')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
+const toast = useToast()
+const { overview, connected, states, refresh } = useSingingBooth()
+const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
+const upcoming = computed(() => [...(board.value.singing ? [board.value.singing] : []), ...board.value.queued])
+const loadFailed = ref('')
+const busy = ref(false)
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+let reads = 0
+async function load() {
+  const read = ++reads
+  const next = await api(client.GET('/api/admin/song-requests'))
+  if (read === reads) board.value = next
+}
+
+async function prepare(id: string) {
+  busy.value = true
+  try {
+    const { refused } = await api(client.POST('/api/admin/singing-booth/prepare', { body: { ids: [id] } }))
+    // The booth's own words, as text.
+    for (const r of refused) toast.add(errorToast(r.reason))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+  await refresh()
+  busy.value = false
+}
+
+async function openWindow() {
+  try {
+    await api(client.POST('/api/admin/singing-booth/window'))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+useLiveEvents(2000, (msg) => {
+  if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
+    void load().catch(() => {})
+    void refresh()
+  }
+})
+load().catch((e: unknown) => (loadFailed.value = message(e)))
 </script>
 
 <style scoped>
-.embed {
-  border-radius: 6px;
-  background: var(--p-surface-900);
-  overflow: hidden;
+.banner {
+  max-width: 60rem;
 }
 
-.embed-bar {
+.tbl-wrap {
+  max-width: 60rem;
+}
+
+.count {
+  margin-inline-start: 0.375rem;
+  color: var(--p-text-muted-color);
+  font-weight: normal;
+}
+
+.queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem 0.25rem 1rem;
-  border-bottom: 1px solid var(--p-surface-800);
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
 }
 
-/* The dark checkerboard the template previews use, where the booth's screen will show. */
-.embed-body {
+.n {
+  min-width: 2.5rem;
+  color: var(--p-text-muted-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.t {
   display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 0.5rem;
-  min-height: max(18rem, calc(100vh - 20rem));
-  background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem;
-  color: var(--p-text-muted-color);
+  flex: 1;
+  min-width: 0;
 }
 
-.embed-body .pi {
-  font-size: 2.5rem;
-  color: var(--p-primary-color);
+.muted {
+  color: var(--p-text-muted-color);
 }
 </style>

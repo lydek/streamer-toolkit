@@ -255,11 +255,24 @@
     }
   },
   "singingBooth": {
-    "off": "練唱台還沒連線",
-    "openOwn": "在自己的視窗開啟",
-    "body": "連上練唱台後，伴奏與歌詞會顯示在這裡。",
-    "connected": "{address} · 練唱台",
-    "singing": "{song} · KEY {key}"
+    "off": "練唱台沒有連上",
+    "connected": "練唱台 已連線",
+    "connectedAt": "已連線 · {address}",
+    "openOwn": "在練唱台自己的視窗開啟",
+    "offBody": "練唱台沒有連上：點歌照常，只是看不到伴奏狀態。先開啟雷虎練唱台，或檢查設定裡的位址。",
+    "checkAddress": "檢查位址",
+    "queue": "待唱",
+    "practice": "練唱",
+    "prepareNext": "先準備接下來 {n} 首",
+    "prepareLabel": "{state}：{title}",
+    "summary": "接下來 {n} 首：{ready} 首已就緒、{preparing} 首準備中、{waiting} 首待處理",
+    "state": {
+      "ready": "已就緒",
+      "preparing": "準備中",
+      "failed": "失敗 · 重試",
+      "missing": "準備伴奏",
+      "no_link": "練唱台沒有這首"
+    }
   },
   "musicRequests": {
     "summary": "!play 網址 · 播 YouTube 時背景音樂自動暫停，播完再繼續",

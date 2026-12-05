@@ -34,9 +34,9 @@ const GETS: Record<string, unknown> = {
   '/api/admin/update': { current: '0.1.0', available: null, check: true, can_check: true },
 }
 
-async function mountSettings() {
-  const router = testRouter([{ path: '/settings', component: SettingsView }])
-  await router.push('/settings')
+async function mountSettings(section = '') {
+  const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
+  await router.push(`/settings/${section}`)
   const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
   await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
   return wrapper
@@ -122,6 +122,34 @@ describe('SettingsView', () => {
       { host: 'obs-pc', port: 4455 },
       { host: 'obs-pc', port: 4456 },
     ])
+    wrapper.unmount()
+  })
+
+  it('shows the 練唱台 card while it is on, with its connection, and saves its address', async () => {
+    GETS['/api/admin/modules'] = [{ id: 'singing-booth', enabled: true, closed: false }]
+    GETS['/api/admin/singing-booth'] = { address: '127.0.0.1:8765', connected: true, requests: [] }
+    client.PUT.mockResolvedValue(ok({ address: '127.0.0.1:9000' }))
+    try {
+      // Read only while the connections section shows.
+      const wrapper = await mountSettings('connections')
+      const field = () => wrapper.get<HTMLInputElement>('#booth-address')
+      await vi.waitFor(() => expect(field().element.value).toBe('127.0.0.1:8765'))
+      expect(wrapper.get('#singing-booth').element.closest('section')!.textContent).toContain(i18n.global.t('home.status.connected'))
+      await field().setValue('127.0.0.1:9000')
+      await field().trigger('blur')
+      await vi.waitFor(() =>
+        expect(client.PUT).toHaveBeenCalledWith('/api/admin/singing-booth', { body: { address: '127.0.0.1:9000' } }),
+      )
+      wrapper.unmount()
+    } finally {
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+      delete GETS['/api/admin/singing-booth']
+    }
+  })
+
+  it('shows no 練唱台 card while it is off', async () => {
+    const wrapper = await mountSettings()
+    await vi.waitFor(() => expect(wrapper.find('#booth-address').exists()).toBe(false))
     wrapper.unmount()
   })
 

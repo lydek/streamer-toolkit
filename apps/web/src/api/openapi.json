@@ -9171,6 +9171,203 @@
         }
       }
     },
+    "/api/admin/singing-booth": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "booth_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoothOverview"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_booth_address",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoothAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoothAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`singing_booth.invalid_address`: not `127.0.0.1:<port>` or `localhost:<port>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/singing-booth/open": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "open_singing",
+        "responses": {
+          "204": {
+            "description": "The booth opens the song being sung, in its original key"
+          },
+          "409": {
+            "description": "`singing_booth.nothing_singing`, or `singing_booth.not_ready`: its accompaniment is not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`singing_booth.unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/singing-booth/prepare": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "prepare",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Prepared"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`singing_booth.invalid`: over 20 IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`singing_booth.unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/singing-booth/window": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "open_window",
+        "responses": {
+          "204": {
+            "description": "The booth opens its own window"
+          },
+          "503": {
+            "description": "`singing_booth.unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/song-list": {
       "get": {
         "tags": [
@@ -12388,6 +12585,68 @@
           "gifts",
           "chat",
           "checkins"
+        ]
+      },
+      "BoothAddress": {
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "`127.0.0.1:<port>` or `localhost:<port>`."
+          }
+        }
+      },
+      "BoothOverview": {
+        "type": "object",
+        "required": [
+          "address",
+          "connected",
+          "requests"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "`<host>:<port>` on this machine."
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoothRequest"
+            },
+            "description": "The accompaniment of each queued or singing request, the one being sung first; empty while not connected."
+          }
+        }
+      },
+      "BoothRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The song request's ID."
+          },
+          "state": {
+            "$ref": "#/components/schemas/BoothState"
+          }
+        }
+      },
+      "BoothState": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "preparing",
+          "failed",
+          "missing",
+          "no_link"
         ]
       },
       "BotCommandBody": {
@@ -18691,6 +18950,36 @@
           }
         }
       },
+      "PrepareBody": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Song request IDs, at most 20."
+          }
+        }
+      },
+      "Prepared": {
+        "type": "object",
+        "required": [
+          "refused"
+        ],
+        "properties": {
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Refused"
+            },
+            "description": "The requests the booth said no to; the others are being prepared."
+          }
+        }
+      },
       "PresentationQueueEvent": {
         "type": "object",
         "description": "A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one.",
@@ -19311,6 +19600,23 @@
         "properties": {
           "input": {
             "type": "string"
+          }
+        }
+      },
+      "Refused": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The song request's ID."
+          },
+          "reason": {
+            "type": "string",
+            "description": "The booth's own reason, in Chinese; show it as text only."
           }
         }
       },
