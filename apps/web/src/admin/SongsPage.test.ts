@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import Select from 'primevue/select'
 import SongsPage from './SongsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -32,6 +33,8 @@ const request = (id: string, title: string, more: object = {}) => ({
   artist: '',
   viewer: null,
   by_hand: false,
+  points: false,
+  random: false,
   requested_at: '2026-11-28T12:00:00.000000Z',
   finished_at: null,
   ...more,
@@ -43,7 +46,10 @@ beforeEach(() => {
   vi.stubGlobal('WebSocket', FakeSocket)
   board = {
     singing: request('r1', '晴天', { artist: '周杰倫', viewer: '小魚' }),
-    queued: [request('r2', '小幸運', { artist: '田馥甄', viewer: '橘子' }), request('r3', '告白氣球')],
+    queued: [
+      request('r2', '小幸運', { artist: '田馥甄', viewer: '橘子', points: true }),
+      request('r3', '告白氣球', { random: true }),
+    ],
     sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
     reviews: [],
   }
@@ -73,7 +79,10 @@ it('shows the song being sung, the queue in order and what was sung', async () =
   const w = await open()
   expect(w.get('[data-singing]').text()).toContain('晴天')
   expect(w.get('[data-singing]').text()).toContain(t('songs.by', { viewer: '小魚' }))
-  expect(w.findAll('.queue:not(.sung) li').map((li) => li.find('.t').text())).toEqual(['小幸運田馥甄 · @橘子', '告白氣球'])
+  expect(w.findAll('.queue:not(.sung) li').map((li) => li.find('.t').text())).toEqual([
+    `小幸運田馥甄 · @橘子 · ${t('songs.points')}`,
+    `告白氣球${t('songs.random')}`,
+  ])
   expect(w.get('.sung li').text()).toContain('稻香')
   // While a song is being sung, no other one can start.
   expect(w.find(`[aria-label="${t('songs.startLabel', { title: '小幸運' })}"]`).exists()).toBe(false)
@@ -198,4 +207,47 @@ it('puts singing and the queue in one column, adding a song and what was sung in
   const [main, side] = w.findAll('.song-board > .col')
   expect(main.find('[aria-labelledby="song-now"]').exists() && main.find('[aria-labelledby="song-queue"]').exists()).toBe(true)
   expect(side.find('form.add').exists() && side.find('[aria-labelledby="song-sung"]').exists()).toBe(true)
+})
+
+it('marks a review requested with channel points, and leaves out the viewer when there is none', async () => {
+  board.reviews = [{ ...review('v1', '抖音歌', null), viewer: null, points: true }]
+  const w = await open()
+  const text = w.get('[data-review]').text()
+  expect(text).toContain(t('songs.typedNoViewer', { words: '抖音歌' }))
+  expect(text).toContain(t('songs.points'))
+  expect(text).not.toContain('@')
+})
+
+it('queues a review as another song picked from the list, and keeps it when the Host refuses', async () => {
+  board.reviews = [review('v1', '抖音歌', null)]
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => fail('songs.already_queued')) as never)
+  const w = await open()
+  w.findAllComponents(Select)
+    .find((s) => s.props('ariaLabel') === t('songs.pickOther'))!
+    .vm.$emit('update:modelValue', 's9')
+  await flushPromises()
+  expect((w.get(`[data-review] input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).value).toBe('倒數')
+  await w.get('[data-review]').findAll('button').find((b) => b.text() === t('songs.accept'))!.trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/reviews/{id}/accept', {
+    params: { path: { id: 'v1' } },
+    body: { title: '倒數', artist: '鄧紫棋' },
+  })
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.already_queued') }))
+  // Still there, with what was picked.
+  expect((w.get(`[data-review] input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).value).toBe('倒數')
+})
+
+it('takes one click at a time on a review until the queue is read again', async () => {
+  board.reviews = [review('v1', '抖音歌', null)]
+  let answer!: () => void
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => new Promise((resolve) => (answer = () => resolve(ok())))) as never)
+  const w = await open()
+  const skip = button(w, t('songs.skipLabel', { words: '抖音歌' }))
+  await skip.trigger('click')
+  expect(skip.attributes('disabled')).toBeDefined()
+  await skip.trigger('click')
+  answer()
+  await flushPromises()
+  expect(del).toHaveBeenCalledTimes(1)
 })

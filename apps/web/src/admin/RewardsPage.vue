@@ -107,8 +107,9 @@ const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const loadFailed = ref('')
 const busy = ref<string>()
-// What uses each reward: check-in, a reward sound, a reward video or GIF.
+// What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF.
 const checkinReward = ref<string | null>(null)
+const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
 const library = shallowRef<Schemas['SoundLibrary']>()
 const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
@@ -142,6 +143,8 @@ function detail(r: Reward) {
 function usedBy(id: string) {
   const uses: string[] = []
   if (checkinReward.value === id) uses.push(t('rewards.used.checkin'))
+  if (songRewards.value.reward_id === id) uses.push(t('rewards.used.songs'))
+  if (songRewards.value.random_reward_id === id) uses.push(t('rewards.used.random_song'))
   const sound = library.value?.slots[`reward.${id}`]
   const soundName = library.value?.sounds.find((s) => s.id === sound)?.label
   if (soundName) uses.push(t('rewards.used.sound', { name: soundName }))
@@ -178,6 +181,7 @@ async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boole
 // Each is only for the "used by" column; one failing leaves its part out.
 function loadUses() {
   void api(client.GET('/api/admin/checkin/settings')).then((s) => (checkinReward.value = s.reward_id ?? null), () => {})
+  void api(client.GET('/api/admin/song-rules')).then((s) => (songRewards.value = s.rules), () => {})
   void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), () => {})
   void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), () => {})
   void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})

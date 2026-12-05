@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 596258ed62f9dfffdfae4fbe975a29bf9cb8d349a05c7c6ecc9352b2f63959a5 -->
+<!-- source: docs/modules/songs.md source-sha256: 81ffd05a14f57bb6802115b35af23ee453c8ee3af7854a096bd5f9792a76fb8e -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -32,9 +32,16 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - Zhuyin and pinyin are not matched.
 - With the rule off, every request without an exact match waits for review, with no suggestion.
 - At most 50 requests wait for review; once full, a request is treated as not found.
+- Only songs in a category open to requests (or uncategorised) can be requested.
+- The same song is never queued or singing twice at once.
+- At most 100 songs wait in the queue.
+- Each time a song is queued, its request count goes up by 1.
+- The streamer can request a song by hand on the requests page, optionally for a viewer; requests by hand ignore whether the category is open.
+- Simulated events (`source=simulation`) and rehearsals never queue anything; the bot's own messages trigger nothing.
+- With the module off, requests from chat are ignored; songs already queued stay.
 
 ## Request rules
-- The rules apply to viewers' requests (from chat), not to the streamer's requests by hand or to queueing a review.
+- The rules apply to viewers' requests (from chat and channel points), not to the streamer's requests by hand or to queueing a review.
 - Viewers who may not request: a login or display name, ignoring case; at most 200, each 1–25 characters, saved with blanks around and a leading `@` removed, and duplicates kept once. A request from a viewer on the list is always refused, before any matching.
 - Requests per viewer at once (1–20, 2 by default): counts the viewer's singing, queued and in-review requests; at the limit the request is refused, before any matching.
 - Days after a song was sung before it may be requested again (0–365, 3 by default, 0 for no wait): counted from the last-sung time; the reply gives the days left, rounded up.
@@ -46,13 +53,20 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - 加入待唱 (queue): queues the title and artist in the fields. If the list has that song it is used; otherwise the song is first added to the list (uncategorised), then queued. The streamer decided, so open categories do not matter, but the request is still the viewer's, not a request by hand. It is refused when the song is already queued or the queue is full, and the review stays.
 - 略過 (skip): nothing is queued, and the review is deleted.
 - Once queued or skipped, the review is deleted, with no record kept.
-- Only songs in a category open to requests (or uncategorised) can be requested.
-- The same song is never queued or singing twice at once.
-- At most 100 songs wait in the queue.
-- Each time a song is queued, its request count goes up by 1.
-- The streamer can request a song by hand on the requests page, optionally for a viewer; requests by hand ignore whether the category is open.
-- Simulated events (`source=simulation`) and rehearsals never queue anything; the bot's own messages trigger nothing.
-- With the module off, requests from chat are ignored; songs already queued stay.
+
+## Channel points and random requests
+- The request rules page can pick a channel point reward as 點歌 (request): what the viewer types when redeeming it is taken as the text after `!點歌`, matched the same way, under the same request rules, and may wait for review. The queue marks it 頻道點數 (channel points).
+- 隨機點歌 (random request) uses another reward, or the chat command `!隨機點歌` (named 隨機點歌 by default, `songs.random` in the shared command table, with the shared four levels of who may use it). It queues a song picked at random, under the request rules (blocked viewers, the per-viewer limit). The queue marks it 隨機抽歌 (random pick).
+  - It picks only songs that are in a category open to requests (or uncategorised), not queued or singing, not in the same song's cooldown, and not picked at random within the random cooldown (0–365 days, 7 by default, 0 means no limit).
+  - With 很久沒被點的比較容易抽到 (favour songs not requested for long) on (the default), each song's chance is weighted by the days since it was last requested (1 plus the days, counting at most 365; a song never requested weighs the most). Off, every song is equally likely.
+  - With nothing to pick, it replies and refunds the points.
+- The same reward cannot be both 點歌 and 隨機點歌.
+- A song requested with channel points fulfils the redemption on Twitch only through 唱完了 (finished). Every other way out refunds the points: refused by the rules (including not found, several with that title, not open, already queued, queue full), skipped in review, removed from the queue, removed while being sung, a random request with nothing to pick, or a redemption that could not be stored. A review queued with 加入待唱 then follows the queue's ways out.
+- Only rewards the toolkit made can be fulfilled or refunded. When a reward made in the Twitch dashboard is picked, the request rules page says to handle it on Twitch or take it over first on the channel points page. Taking it over moves the 點歌 and 隨機點歌 settings to the new reward, as it does for check-in and sounds.
+- Redemptions of these two rewards are fulfilled or refunded only by song requests, never automatically by what they played.
+- Each redemption is handled once; Twitch delivering it again queues nothing more. The outcome is stored in the same transaction as the request's state, then sent to Twitch: retried while Twitch is unreachable or busy (after 1, 2, 4, 8 and 16 seconds, then at the next start if all fail), and kept as failed without retrying when Twitch refuses it (for example a reward the toolkit did not make). After a restart, outcomes not sent yet are sent.
+- Simulated redemptions (`source=simulation`), redemption status updates and redemptions while the module is off never queue anything and are not refunded.
+- The channel points page's 用在 (used by) column shows 點歌 and 隨機點歌.
 
 ## State transitions
 | From | Can become |
@@ -68,18 +82,20 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The sung list shows the latest sung first.
 
 ## Replies
-- While the chat bot is on, it replies to each request with the result: queued (at which place), waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
+- While the chat bot is on, it replies to each request with the result: queued (at which place), picked at random (at which place), nothing to pick, waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
 - Replies go through the chat bot's queue and follow its posting rules (it never triggers itself, keeps to the rate limit, sends nothing for simulated events); with the chat bot off nothing is replied, and requests are still queued.
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
 ## Data
-- Songs, categories, requests and reviews are kept in the module's own tables; the reply texts and request rules under `songs` in `settings.json`; the command name and who may use it in the shared command table.
+- Songs, categories, requests (including whether picked at random and the channel point redemption), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table.
 
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
 - Requests are queued by matching, open categories, no duplicates and the limit; requests by hand ignore open categories; request counts go up per request.
 - Each request rule has tests; a changed rule applies to later requests, and songs already queued are not affected.
 - Fuzzy matching has tests: common typos, romaji and kana matching each other, and the artist before or after the title; uncertain or unmatched requests wait for review, and each review action updates the queue and the song list.
+- Requests with channel points follow the same matching and rules; only 唱完了 fulfils the redemption and every other way out refunds it; a redemption Twitch delivers again is handled once; outcomes not sent are retried and sent after a restart; taking over a reward moves the settings.
+- Random requests pick only open songs that are not queued and not in a cooldown, favouring songs not requested for long; with nothing to pick, the points are refunded.
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
-- Simulated events, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
+- Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

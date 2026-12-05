@@ -702,6 +702,7 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
         &["channel:manage:redemptions"],
         |s| {
             s.checkin.reward_id = Some("r-dash".into());
+            s.songs.rules.random_reward_id = Some("r-dash".into());
             s.sound.library.push(settings::SoundEntry {
                 id: "s1".into(),
                 label: "喝水".into(),
@@ -745,7 +746,7 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
     assert_eq!(
         json(res).await,
         serde_json::json!({
-            "id": "r-new", "moved": ["checkin", "sound"], "not_moved": [], "pause_failed": false
+            "id": "r-new", "moved": ["checkin", "random_song", "sound"], "not_moved": [], "pause_failed": false
         })
     );
     // The list and the manageable list, read once each.
@@ -774,6 +775,19 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
         .await
         .unwrap();
     assert_eq!(json(res).await["reward_id"], "r-new");
+    let res = app
+        .clone()
+        .oneshot(req(Method::GET, "/api/admin/song-rules", None))
+        .await
+        .unwrap();
+    let rules = json(res).await["rules"].clone();
+    assert_eq!(
+        (
+            rules["reward_id"].clone(),
+            rules["random_reward_id"].clone()
+        ),
+        (serde_json::Value::Null, "r-new".into())
+    );
     let res = app
         .oneshot(req(Method::GET, "/api/admin/sounds", None))
         .await

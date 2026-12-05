@@ -255,8 +255,27 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         }),
         bot_ports::announce_returning(bus.clone()),
     );
-    // Requests from chat answer through the chat bot's queue.
+    // Redemptions are settled on Twitch with the broadcaster's sign-in, like the admin page's buttons.
+    let settle = admin::rewards::settler(config.twitch.helix.clone(), http.clone(), twitch.clone());
+    // Requests from chat answer through the chat bot's queue; song redemptions settle the same way.
     let replies = chat_bot.clone();
+    let settle_song: songs::Settle = {
+        let settle = settle.clone();
+        Arc::new(move |twitch_redemption_id, reward_id, fulfil| {
+            let done = settle(redemption::SettleRequest {
+                twitch_redemption_id,
+                reward_id,
+                fulfil,
+            });
+            Box::pin(async move {
+                match done.await {
+                    redemption::SettleOutcome::Done => songs::Settled::Done,
+                    redemption::SettleOutcome::Refused(code) => songs::Settled::Refused(code),
+                    redemption::SettleOutcome::Failed(code) => songs::Settled::Failed(code),
+                }
+            })
+        })
+    };
     let song_requests = songs::start_requests(
         config.db.clone(),
         modules.clone(),
@@ -264,7 +283,12 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.data_dir.clone(),
         Arc::new(move |text| replies.say(text)),
         song_events::announce_changes(bus.clone()),
+        settle_song,
     );
+    {
+        let song_requests = song_requests.clone();
+        tokio::spawn(async move { song_requests.resume().await });
+    }
     // Per-stream counters go back to 0 once a stream is live (each status repeats it; the counters keep it to once),
     // and the marathon clock runs only while live.
     let (_, stream_events) = bus.subscribe();
@@ -291,8 +315,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         },
     );
     let mut subscriptions = checkin::subscriptions(config.db.clone(), &checkin);
-    // Redemptions are settled on Twitch with the broadcaster's sign-in, like the admin page's buttons.
-    let settle = admin::rewards::settler(config.twitch.helix.clone(), http.clone(), twitch.clone());
     subscriptions.extend(redemption::subscriptions(
         config.db.clone(),
         bus.clone(),

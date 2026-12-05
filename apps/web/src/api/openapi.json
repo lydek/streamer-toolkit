@@ -7884,7 +7884,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Makes a toolkit reward with the original's settings under a new title, then points check-in, the reward sound\nand the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.",
+        "summary": "Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the\nreward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.",
         "operationId": "take_over_reward",
         "parameters": [
           {
@@ -10106,7 +10106,7 @@
             }
           },
           "400": {
-            "description": "`songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters",
+            "description": "`songs.invalid_rules`: per viewer 1–20, same song and random cooldown 0–365 days, at most 200 blocked names of 1–25 characters, reward IDs of letters, digits and `-` (at most 64, not the same one twice), replies at most 500 characters",
             "content": {
               "application/json": {
                 "schema": {
@@ -19399,6 +19399,8 @@
           "artist",
           "viewer",
           "by_hand",
+          "points",
+          "random",
           "requested_at",
           "finished_at"
         ],
@@ -19419,6 +19421,14 @@
           },
           "id": {
             "type": "string"
+          },
+          "points": {
+            "type": "boolean",
+            "description": "Requested with channel points."
+          },
+          "random": {
+            "type": "boolean",
+            "description": "Picked at random (隨機點歌)."
           },
           "requested_at": {
             "type": "string",
@@ -19536,11 +19546,16 @@
           "viewer",
           "song",
           "score",
+          "points",
           "requested_at"
         ],
         "properties": {
           "id": {
             "type": "string"
+          },
+          "points": {
+            "type": "boolean",
+            "description": "Requested with channel points: skipping it refunds them."
           },
           "requested_at": {
             "type": "string",
@@ -19685,7 +19700,9 @@
         "enum": [
           "checkin",
           "sound",
-          "media"
+          "media",
+          "songs",
+          "random_song"
         ]
       },
       "RunScript": {
@@ -20663,6 +20680,16 @@
             "type": "string",
             "default": "{觀眾} 點了「{歌名}」，排在第 {順位} 首"
           },
+          "random_none": {
+            "type": "string",
+            "description": "A random pick found nothing to take (no open song, or all of them waiting).",
+            "default": "{觀眾} 現在沒有能抽的歌"
+          },
+          "random_queued": {
+            "type": "string",
+            "description": "A song picked at random was queued.",
+            "default": "{觀眾} 抽到「{歌名}」，排在第 {順位} 首"
+          },
           "review": {
             "type": "string",
             "description": "No song matched for sure: it waits for the streamer's review.",
@@ -20692,6 +20719,11 @@
             "description": "Viewers who may not request: a login or display name each, compared ignoring case.",
             "default": []
           },
+          "favor_old": {
+            "type": "boolean",
+            "description": "The longer since a song was last requested, the likelier a random pick takes it.",
+            "default": true
+          },
           "fuzzy": {
             "type": "boolean",
             "description": "Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.",
@@ -20703,6 +20735,29 @@
             "description": "Requests one viewer may have queued, singing or waiting for review at once (1–20).",
             "default": 2,
             "minimum": 0
+          },
+          "random_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days a song picked at random is not picked again (0–365).",
+            "default": 7,
+            "minimum": 0
+          },
+          "random_reward_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The channel point reward whose redemptions request a song picked at random (隨機點歌).",
+            "default": null
+          },
+          "reward_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The channel point reward whose redemptions request the song typed in (點歌).",
+            "default": null
           },
           "same_song_days": {
             "type": "integer",

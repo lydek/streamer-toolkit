@@ -43,7 +43,10 @@
           <ul class="reviews">
             <li v-for="r in board.reviews" :key="r.id" :data-review="r.id">
               <p class="review-top">
-                <span class="muted">{{ t('songs.typed', { viewer: r.viewer ?? '', words: r.words }) }}</span>
+                <span class="muted">
+                  {{ r.viewer ? t('songs.typed', { viewer: r.viewer, words: r.words }) : t('songs.typedNoViewer', { words: r.words }) }}
+                  <template v-if="r.points"> · {{ t('songs.points') }}</template>
+                </span>
                 <span class="score" :class="{ none: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
               </p>
               <div class="review-edit">
@@ -71,7 +74,8 @@
                   text
                   severity="secondary"
                   class="skip"
-                  @click="run(() => api(client.DELETE('/api/admin/song-requests/reviews/{id}', { params: { path: { id: r.id } } })))"
+                  :disabled="busy"
+                  @click="skip(r)"
                 />
               </div>
             </li>
@@ -208,23 +212,23 @@ const over = ref<string | null>(null)
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const songLabel = (s: Song) => (s.artist ? `${s.title} - ${s.artist}` : s.title)
-const detail = (r: Request) => [r.artist, r.viewer && `@${r.viewer}`].filter(Boolean).join(' · ')
+const detail = (r: Request) =>
+  [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random')].filter(Boolean).join(' · ')
 const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 
+// Only the latest read is shown (a change pushed over the socket and a button can read at the same time).
+let reads = 0
 async function load() {
+  const read = ++reads
   const next = await api(client.GET('/api/admin/song-requests'))
+  if (read !== reads) return
   for (const id of edits.keys()) if (!next.reviews.some((r) => r.id === id)) edits.delete(id)
+  for (const r of next.reviews) if (!edits.has(r.id)) edits.set(r.id, { title: r.song?.title ?? '', artist: r.song?.artist ?? '' })
   board.value = next
 }
 
-function edit(r: Review) {
-  let e = edits.get(r.id)
-  if (!e) {
-    e = { title: r.song?.title ?? '', artist: r.song?.artist ?? '' }
-    edits.set(r.id, e)
-  }
-  return e
-}
+// Filled in by load() before a review shows.
+const edit = (r: Review) => edits.get(r.id)!
 
 function choose(r: Review, id: string) {
   const song = songs.value.find((s) => s.id === id)
@@ -241,10 +245,16 @@ async function accept(r: Review) {
     void loadSongs().catch(() => {})
   } catch (e) {
     toast.add(errorToast(message(e)))
-  } finally {
-    busy.value = false
   }
+  // Still busy until the queue is read again, so the same review is not sent twice.
   await load().catch(() => {})
+  busy.value = false
+}
+
+async function skip(r: Review) {
+  busy.value = true
+  await run(() => api(client.DELETE('/api/admin/song-requests/reviews/{id}', { params: { path: { id: r.id } } })))
+  busy.value = false
 }
 
 async function loadSongs() {

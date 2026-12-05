@@ -2,11 +2,11 @@
 //! states, and the chat bot's replies. Storage is a port; replies and change notices go out through closures the
 //! Host gives.
 
-use std::{future::Future, path::PathBuf, sync::Arc};
+use std::{future::Future, path::PathBuf, pin::Pin, sync::Arc, time::Duration};
 
 use toolkit_core::{
     commands::{CommandTable, Declared},
-    events::{ChatMessage, Source},
+    events::{ChannelPointsRedemption, ChatMessage, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
     settings::{self, SongReplies, SongRules},
 };
@@ -16,10 +16,11 @@ use crate::domain::{
     SONGS_MAX, Song, checked_song,
     matching::{Guess, guess},
     normalize,
+    random::{self, History},
     requests::{
         BLOCKED_MAX, BLOCKED_NAME_MAX_CHARS, Found, Outcome, PER_VIEWER_MAX, QUEUE_MAX,
-        REPLY_MAX_CHARS, REVIEW_MAX, ReplyVars, Request, RequestState, Review, SAME_SONG_DAYS_MAX,
-        cooldown_left, fill, find, is_blocked, open,
+        REPLY_MAX_CHARS, REVIEW_MAX, Redemption, ReplyVars, Request, RequestState, Review,
+        SAME_SONG_DAYS_MAX, Settlement, cooldown_left, fill, find, is_blocked, open,
     },
     song_key,
 };
@@ -27,12 +28,22 @@ use toolkit_core::time::Timestamp;
 
 /// The request command's key in the shared command table.
 pub const COMMAND_KEY: &str = "songs.request";
-pub const COMMANDS: &[Declared] = &[Declared {
-    key: COMMAND_KEY,
-    module: modules::SONGS,
-    default_name: "點歌",
-    fixed: None,
-}];
+/// 隨機點歌's key in the shared command table.
+pub const RANDOM_KEY: &str = "songs.random";
+pub const COMMANDS: &[Declared] = &[
+    Declared {
+        key: COMMAND_KEY,
+        module: modules::SONGS,
+        default_name: "點歌",
+        fixed: None,
+    },
+    Declared {
+        key: RANDOM_KEY,
+        module: modules::SONGS,
+        default_name: "隨機點歌",
+        fixed: None,
+    },
+];
 
 /// Sung requests listed at most.
 pub(crate) const SUNG_SHOWN: u32 = 50;
@@ -40,11 +51,49 @@ pub(crate) const SUNG_SHOWN: u32 = 50;
 const WORDS_MAX_CHARS: usize = 100;
 /// A name the streamer types for whom a song is, in characters.
 pub(crate) const VIEWER_MAX_CHARS: usize = 25;
+/// A Twitch reward ID, in characters.
+const REWARD_ID_MAX_CHARS: usize = 64;
+
+/// A viewer's words, trimmed and kept to [`WORDS_MAX_CHARS`].
+fn words(text: &str) -> String {
+    text.trim().chars().take(WORDS_MAX_CHARS).collect()
+}
 
 /// Posts a reply through the chat bot, which drops it while it is off.
 pub type Say = Arc<dyn Fn(String) + Send + Sync>;
 /// Tells the admin page the queue changed.
 pub type Changed = Arc<dyn Fn() + Send + Sync>;
+
+/// What Twitch made of a settlement; error values are stable `<area>.<reason>` codes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Settled {
+    /// Done, or no longer waiting on Twitch (handled there already).
+    Done,
+    /// Refused for good (signed out, scope missing, a reward the toolkit did not make): not tried again.
+    Refused(String),
+    /// Worth trying again (Twitch unreachable or busy).
+    Failed(String),
+}
+
+/// Marks a redemption fulfilled or refunds it on Twitch: `(redemption ID, reward ID, fulfil)`. The Host implements
+/// it with Helix.
+pub type Settle = Arc<
+    dyn Fn(String, String, bool) -> Pin<Box<dyn Future<Output = Settled> + Send>> + Send + Sync,
+>;
+
+/// One second; a hundredth of that in tests.
+#[cfg(not(test))]
+const SECOND_MS: u64 = 1000;
+#[cfg(test)]
+const SECOND_MS: u64 = 10;
+/// Waits before each retry of a settlement Twitch could not take.
+const SETTLE_RETRY_DELAYS: [Duration; 5] = [
+    Duration::from_millis(SECOND_MS),
+    Duration::from_millis(2 * SECOND_MS),
+    Duration::from_millis(4 * SECOND_MS),
+    Duration::from_millis(8 * SECOND_MS),
+    Duration::from_millis(16 * SECOND_MS),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RequestError {
@@ -59,6 +108,9 @@ pub(crate) enum RequestError {
     NotAllowed,
     #[error("songs.invalid")]
     Invalid,
+    /// Request rules or replies out of their limits.
+    #[error("songs.invalid_rules")]
+    InvalidRules,
     /// The list changed meanwhile (the same song was just added); trying again finds it.
     #[error("songs.conflict")]
     Conflict,
@@ -80,12 +132,14 @@ pub trait RequestRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Vec<Request>, RepositoryError>> + Send;
     /// Adds a queued request and counts it on its song, in one transaction.
     fn add_request(&self, r: &Request) -> impl Future<Output = Result<(), RepositoryError>> + Send;
-    /// Writes these requests' states, positions and times in order, in one transaction; one that became sung also
-    /// sets its song's last sung time.
+    /// Writes these requests' states, positions and times in order, and keeps `settle` to send to Twitch, in one
+    /// transaction; one that became sung also sets its song's last sung time. The settlements newly kept (one
+    /// decided already stays as it was).
     fn save_requests(
         &self,
         rs: &[Request],
-    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+        settle: &[Settlement],
+    ) -> impl Future<Output = Result<Vec<Settlement>, RepositoryError>> + Send;
     /// Requests waiting for review, the oldest first.
     fn reviews(&self) -> impl Future<Output = Result<Vec<Review>, RepositoryError>> + Send;
     fn add_review(&self, r: &Review) -> impl Future<Output = Result<(), RepositoryError>> + Send;
@@ -96,9 +150,35 @@ pub trait RequestRepository: Send + Sync + 'static {
         review_id: &str,
         r: &Request,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
-    /// `false` when there was none.
-    fn delete_review(&self, id: &str)
-    -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Drops review `id` and keeps `settle` to send to Twitch, in one transaction: whether `settle` was newly kept,
+    /// or `None` when there was no such review.
+    fn delete_review(
+        &self,
+        id: &str,
+        settle: Option<&Settlement>,
+    ) -> impl Future<Output = Result<Option<bool>, RepositoryError>> + Send;
+    /// When each song was last requested and last picked at random.
+    fn history(&self) -> impl Future<Output = Result<History, RepositoryError>> + Send;
+    /// Whether redemption `id` already came here (a request, a review, or settled).
+    fn known_redemption(
+        &self,
+        id: &str,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Keeps what a redemption came to, to send to Twitch; `false` when it was decided already.
+    fn add_settlement(
+        &self,
+        s: &Settlement,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Settlements not sent to Twitch yet, the oldest first.
+    fn pending_settlements(
+        &self,
+    ) -> impl Future<Output = Result<Vec<Settlement>, RepositoryError>> + Send;
+    /// Twitch took the settlement (`error` `None`) or refused it for good.
+    fn finish_settlement(
+        &self,
+        redemption_id: &str,
+        error: Option<&str>,
+    ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
 }
 
 /// What the 點歌 page shows.
@@ -116,7 +196,7 @@ type Named = Option<(String, String)>;
 /// Whether a song may be queued.
 enum Admit {
     /// Yes: this request, at this place among the queued ones.
-    Ready(Request, usize),
+    Ready(Box<Request>, usize),
     Refused(Outcome),
 }
 
@@ -126,6 +206,13 @@ enum Pick<'a> {
     Id(&'a str),
     /// A viewer's words in chat.
     Words(&'a str),
+}
+
+/// What a viewer asked for.
+enum Ask {
+    Words(String),
+    /// 隨機點歌.
+    Random,
 }
 
 /// Who a request is for.
@@ -145,9 +232,10 @@ pub struct RequestsService<R> {
     data_dir: PathBuf,
     say: Say,
     changed: Changed,
+    settle: Settle,
 }
 
-impl<R: SongRepository + RequestRepository> RequestsService<R> {
+impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
     pub(crate) fn new(
         repo: R,
         modules: Arc<Modules>,
@@ -155,6 +243,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         data_dir: PathBuf,
         say: Say,
         changed: Changed,
+        settle: Settle,
     ) -> Self {
         Self {
             repo,
@@ -164,6 +253,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             data_dir,
             say,
             changed,
+            settle,
         }
     }
 
@@ -203,19 +293,11 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         pick: Pick<'_>,
         viewer: Viewer,
         by_hand: bool,
+        redemption: Option<Redemption>,
     ) -> Result<(Outcome, Named), RepositoryError> {
         let rules = settings::load(&self.data_dir).songs.rules;
-        if !by_hand {
-            let (login, name) = (
-                viewer.login.as_deref().unwrap_or_default(),
-                viewer.name.as_deref().unwrap_or_default(),
-            );
-            if is_blocked(&rules.blocked, login, name) {
-                return Ok((Outcome::Blocked, None));
-            }
-            if self.held_by(&viewer).await? >= rules.per_viewer as usize {
-                return Ok((Outcome::TooMany, None));
-            }
+        if !by_hand && let Some(refused) = self.refused(&rules, &viewer).await? {
+            return Ok((refused, None));
         }
         let songs = self.repo.songs().await?;
         let song = match pick {
@@ -225,7 +307,9 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
                 Found::Several => return Ok((Outcome::Several, None)),
                 Found::None => match self.fuzzy(&songs, words, rules.fuzzy).await? {
                     Guess::Sure(s) => Some(s),
-                    Guess::Unsure(suggestion) => return self.hold(words, viewer, suggestion).await,
+                    Guess::Unsure(suggestion) => {
+                        return self.hold(words, viewer, suggestion, redemption).await;
+                    }
                 },
             },
         };
@@ -240,12 +324,74 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             return Ok((Outcome::Cooldown(days), named));
         }
         Ok(match self.admit(song, viewer, by_hand, !by_hand).await? {
-            Admit::Ready(r, place) => {
+            Admit::Ready(mut r, place) => {
+                r.redemption = redemption;
                 self.repo.add_request(&r).await?;
                 (Outcome::Queued(place), named)
             }
             Admit::Refused(outcome) => (outcome, named),
         })
+    }
+
+    /// 隨機點歌: queues an open song for `viewer` that is not queued, not waiting after being sung and not picked at
+    /// random lately, under the viewer's rules.
+    async fn queue_random(
+        &self,
+        viewer: Viewer,
+        redemption: Option<Redemption>,
+    ) -> Result<(Outcome, Named), RepositoryError> {
+        let rules = settings::load(&self.data_dir).songs.rules;
+        if let Some(refused) = self.refused(&rules, &viewer).await? {
+            return Ok((refused, None));
+        }
+        let (songs, categories) = (self.repo.songs().await?, self.repo.categories().await?);
+        let active = self.repo.active_requests().await?;
+        let history = self.repo.history().await?;
+        let now = Timestamp::now();
+        let candidates = songs.iter().filter(|s| {
+            open(s, &categories)
+                && !active.iter().any(|r| r.song_id.as_deref() == Some(&s.id))
+                && cooldown_left(s.last_sung_at, rules.same_song_days, now).is_none()
+        });
+        let Some(song) = random::pick(
+            candidates,
+            &history,
+            rules.random_days,
+            rules.favor_old,
+            now,
+            |n| fastrand::u64(..n),
+        ) else {
+            return Ok((Outcome::NothingToPick, None));
+        };
+        let named = Some((song.title.clone(), song.artist.clone()));
+        Ok(match self.admit(song, viewer, false, true).await? {
+            Admit::Ready(mut r, place) => {
+                r.random = true;
+                r.redemption = redemption;
+                self.repo.add_request(&r).await?;
+                (Outcome::Picked(place), named)
+            }
+            Admit::Refused(outcome) => (outcome, named),
+        })
+    }
+
+    /// Why the rules refuse any request from `viewer` (blocked, or as many requests as allowed), if they do.
+    async fn refused(
+        &self,
+        rules: &SongRules,
+        viewer: &Viewer,
+    ) -> Result<Option<Outcome>, RepositoryError> {
+        let (login, name) = (
+            viewer.login.as_deref().unwrap_or_default(),
+            viewer.name.as_deref().unwrap_or_default(),
+        );
+        if is_blocked(&rules.blocked, login, name) {
+            return Ok(Some(Outcome::Blocked));
+        }
+        if self.held_by(viewer).await? >= rules.per_viewer as usize {
+            return Ok(Some(Outcome::TooMany));
+        }
+        Ok(None)
     }
 
     /// Requests `viewer` has queued, singing or waiting for review; none for nobody or a typed name.
@@ -280,6 +426,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         words: &str,
         viewer: Viewer,
         suggestion: Option<(&Song, u8)>,
+        redemption: Option<Redemption>,
     ) -> Result<(Outcome, Named), RepositoryError> {
         if self.repo.reviews().await?.len() >= REVIEW_MAX {
             return Ok((Outcome::NotFound, None));
@@ -293,6 +440,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
                 song_id: suggestion.map(|(s, _)| s.id.clone()),
                 score: suggestion.map_or(0, |(_, p)| p),
                 requested_at: Timestamp::now(),
+                redemption,
             })
             .await?;
         Ok((
@@ -328,7 +476,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             return Ok(Admit::Refused(Outcome::Full));
         }
         Ok(Admit::Ready(
-            Request {
+            Box::new(Request {
                 id: new_id(),
                 song_id: Some(song.id.clone()),
                 title: song.title.clone(),
@@ -340,7 +488,9 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
                 position: active.iter().map(|r| r.position).max().unwrap_or(0) + 1,
                 requested_at: Timestamp::now(),
                 finished_at: None,
-            },
+                random: false,
+                redemption: None,
+            }),
             queued + 1,
         ))
     }
@@ -351,21 +501,26 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         if source != Source::Twitch || !self.modules.is_enabled(modules::SONGS) {
             return;
         }
-        let entry = self.commands.get(COMMAND_KEY);
-        if !entry.matches(&m.text) || !entry.allowed.permits(m) {
+        let (request, random) = (
+            self.commands.get(COMMAND_KEY),
+            self.commands.get(RANDOM_KEY),
+        );
+        let ask = if request.matches(&m.text) && request.allowed.permits(m) {
+            let words = words(
+                m.text
+                    .trim()
+                    .split_once(char::is_whitespace)
+                    .map_or("", |(_, w)| w),
+            );
+            if words.is_empty() {
+                return;
+            }
+            Ask::Words(words)
+        } else if random.matches(&m.text) && random.allowed.permits(m) {
+            Ask::Random
+        } else {
             return;
-        }
-        let words: String = m
-            .text
-            .trim()
-            .split_once(char::is_whitespace)
-            .map_or("", |(_, w)| w.trim())
-            .chars()
-            .take(WORDS_MAX_CHARS)
-            .collect();
-        if words.is_empty() {
-            return;
-        }
+        };
         let me = self.clone();
         let viewer = Viewer {
             id: Some(m.user_id.clone()),
@@ -373,17 +528,107 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             name: Some(m.user_name.clone()),
         };
         tokio::spawn(async move {
-            if let Err(e) = me.answer_chat(&words, viewer).await {
+            if let Err(e) = me.answer(ask, viewer, None).await {
                 tracing::warn!(code = "songs.storage_failed", error = %e, "song request failed");
             }
         });
     }
 
-    async fn answer_chat(&self, words: &str, viewer: Viewer) -> Result<(), RepositoryError> {
+    /// A channel point redemption from Twitch: `true` when its reward is the 點歌 or 隨機點歌 one, so the Host
+    /// leaves settling it to this module. A new, unfulfilled redemption is then requested like `!點歌` with what the
+    /// viewer typed (or picked at random), and refunded on every way out without being sung. Simulated
+    /// redemptions, and redemptions while the module is off, never queue.
+    pub fn receive_redemption(
+        self: &Arc<Self>,
+        r: &ChannelPointsRedemption,
+        source: Source,
+    ) -> bool {
+        let rules = settings::load(&self.data_dir).songs.rules;
+        let ask = if rules.reward_id.as_deref() == Some(r.reward_id.as_str()) {
+            Ask::Words(words(&r.user_input))
+        } else if rules.random_reward_id.as_deref() == Some(r.reward_id.as_str()) {
+            Ask::Random
+        } else {
+            return false;
+        };
+        if source != Source::Twitch
+            || !self.modules.is_enabled(modules::SONGS)
+            || r.change != RedemptionChange::Added
+            || r.status != RedemptionStatus::Unfulfilled
+        {
+            return true;
+        }
+        let me = self.clone();
+        let viewer = Viewer {
+            id: Some(r.user_id.clone()),
+            login: Some(r.user_login.clone()),
+            name: Some(r.user_name.clone()),
+        };
+        let redemption = Redemption {
+            id: r.id.clone(),
+            reward_id: r.reward_id.clone(),
+        };
+        tokio::spawn(async move {
+            if let Err(e) = me.answer(ask, viewer, Some(redemption)).await {
+                tracing::warn!(code = "songs.storage_failed", error = %e, "song request failed");
+            }
+        });
+        true
+    }
+
+    /// Requests what `viewer` asked for, refunds a redemption that did not get in, and replies.
+    async fn answer(
+        &self,
+        ask: Ask,
+        viewer: Viewer,
+        redemption: Option<Redemption>,
+    ) -> Result<(), RepositoryError> {
         let name = viewer.name.clone().unwrap_or_default();
         let (outcome, named) = {
             let _one = self.lock.lock().await;
-            self.queue(Pick::Words(words), viewer, false).await?
+            // Twitch may deliver a redemption twice.
+            if let Some(r) = &redemption
+                && self.repo.known_redemption(&r.id).await?
+            {
+                return Ok(());
+            }
+            let answered = match &ask {
+                Ask::Words(words) if words.is_empty() => Ok((Outcome::NotFound, None)),
+                Ask::Words(words) => {
+                    self.queue(Pick::Words(words), viewer, false, redemption.clone())
+                        .await
+                }
+                Ask::Random => self.queue_random(viewer, redemption.clone()).await,
+            };
+            let answered = match answered {
+                Ok(answered) => answered,
+                Err(e) => {
+                    // A new redemption that could not be taken in (keeping it is the last step, so nothing was
+                    // kept) gets its points back.
+                    if let Some(r) = redemption {
+                        let refund = Settlement::refund(r);
+                        if self.repo.add_settlement(&refund).await? {
+                            self.send(vec![refund]);
+                        }
+                    }
+                    return Err(e);
+                }
+            };
+            let kept = matches!(
+                answered.0,
+                Outcome::Queued(_) | Outcome::Picked(_) | Outcome::Review
+            );
+            if !kept && let Some(r) = redemption {
+                let refund = Settlement::refund(r);
+                if self.repo.add_settlement(&refund).await? {
+                    self.send(vec![refund]);
+                }
+            }
+            answered
+        };
+        let words = match &ask {
+            Ask::Words(w) => w.as_str(),
+            Ask::Random => "",
         };
         let (title, artist) = named.unwrap_or_default();
         let replies = settings::load(&self.data_dir).songs.replies;
@@ -392,7 +637,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             title: &title,
             artist: &artist,
             position: match outcome {
-                Outcome::Queued(p) => Some(p),
+                Outcome::Queued(p) | Outcome::Picked(p) => Some(p),
                 _ => None,
             },
             words,
@@ -406,7 +651,10 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         if !text.is_empty() {
             (self.say)(text);
         }
-        if matches!(outcome, Outcome::Queued(_) | Outcome::Review) {
+        if matches!(
+            outcome,
+            Outcome::Queued(_) | Outcome::Picked(_) | Outcome::Review
+        ) {
             (self.changed)();
         }
         Ok(())
@@ -434,12 +682,14 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             login: None,
             name: viewer,
         };
-        match self.queue(Pick::Id(song_id), viewer, true).await?.0 {
+        match self.queue(Pick::Id(song_id), viewer, true, None).await?.0 {
             Outcome::Queued(_) => {}
             Outcome::NotFound | Outcome::Several => return Err(RequestError::NotFound),
             Outcome::AlreadyQueued => return Err(RequestError::AlreadyQueued),
             Outcome::Full => return Err(RequestError::QueueFull),
             Outcome::NotOpen
+            | Outcome::Picked(_)
+            | Outcome::NothingToPick
             | Outcome::Review
             | Outcome::TooMany
             | Outcome::Cooldown(_)
@@ -451,11 +701,56 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         Ok(())
     }
 
-    /// Saves `changed` requests and tells the page.
+    /// Saves `changed` requests and tells the page; the ones requested with channel points that left are settled
+    /// on Twitch.
     async fn save(&self, changed: &[Request]) -> Result<(), RequestError> {
-        self.repo.save_requests(changed).await?;
+        let settle: Vec<Settlement> = changed.iter().filter_map(Request::settlement).collect();
+        let kept = self.repo.save_requests(changed, &settle).await?;
+        self.send(kept);
         (self.changed)();
         Ok(())
+    }
+
+    /// Sends `settle` to Twitch, each retried while Twitch is unreachable or busy, then kept as done or failed.
+    fn send(&self, settle: Vec<Settlement>) {
+        for s in settle {
+            let (repo, port) = (self.repo.clone(), self.settle.clone());
+            tokio::spawn(async move {
+                let id = s.redemption.id.clone();
+                let mut delays = SETTLE_RETRY_DELAYS.iter();
+                let failed = loop {
+                    match port(id.clone(), s.redemption.reward_id.clone(), s.fulfil).await {
+                        Settled::Done => break None,
+                        Settled::Refused(code) => break Some(code),
+                        Settled::Failed(code) => match delays.next() {
+                            Some(delay) => {
+                                tracing::warn!(code = %code, redemption = %id, retry_in = ?delay, "song redemption not settled yet");
+                                tokio::time::sleep(*delay).await;
+                            }
+                            None => {
+                                // Still pending: the next start sends it again.
+                                tracing::warn!(code = %code, redemption = %id, "song redemption not settled; sent again at the next start");
+                                return;
+                            }
+                        },
+                    }
+                };
+                if let Some(code) = &failed {
+                    tracing::warn!(code = %code, redemption = %id, "song redemption not settled");
+                }
+                if let Err(e) = repo.finish_settlement(&id, failed.as_deref()).await {
+                    tracing::error!(code = %e, redemption = %id, "song redemption settlement not kept");
+                }
+            });
+        }
+    }
+
+    /// At startup: sends the settlements the last run decided but did not send.
+    pub async fn resume(&self) {
+        match self.repo.pending_settlements().await {
+            Ok(list) => self.send(list),
+            Err(e) => tracing::error!(code = %e, "unsent song redemption settlements not read"),
+        }
     }
 
     /// Starts singing queued request `id`; only while nothing is being sung.
@@ -583,7 +878,8 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             name: review.viewer_name,
         };
         match self.admit(&song, viewer, false, false).await? {
-            Admit::Ready(r, _) => {
+            Admit::Ready(mut r, _) => {
+                r.redemption = review.redemption;
                 if !self.repo.accept_review(id, &r).await? {
                     return Err(RequestError::NotFound);
                 }
@@ -612,14 +908,29 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         for name in &rules.blocked {
             let name = name.trim().trim_start_matches('@').trim();
             if name.is_empty() || name.chars().count() > BLOCKED_NAME_MAX_CHARS {
-                return Err(RequestError::Invalid);
+                return Err(RequestError::InvalidRules);
             }
             if !blocked.iter().any(|b| normalize(b) == normalize(name)) {
                 blocked.push(name.to_owned());
             }
         }
+        let reward = |id: &Option<String>| {
+            id.as_deref().is_none_or(|id| {
+                (1..=REWARD_ID_MAX_CHARS).contains(&id.len())
+                    && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
+        };
+        if !reward(&rules.reward_id)
+            || !reward(&rules.random_reward_id)
+            || (rules.reward_id.is_some() && rules.reward_id == rules.random_reward_id)
+            || rules.random_days > SAME_SONG_DAYS_MAX
+        {
+            return Err(RequestError::InvalidRules);
+        }
         let texts = [
             &replies.queued,
+            &replies.random_queued,
+            &replies.random_none,
             &replies.review,
             &replies.not_found,
             &replies.several,
@@ -635,7 +946,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             || blocked.len() > BLOCKED_MAX
             || texts.iter().any(|t| t.chars().count() > REPLY_MAX_CHARS)
         {
-            return Err(RequestError::Invalid);
+            return Err(RequestError::InvalidRules);
         }
         rules.blocked = blocked;
         let saved = settings::update(&self.data_dir, |s| {
@@ -646,11 +957,49 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         Ok((saved.songs.rules, saved.songs.replies))
     }
 
-    /// Drops review `id` without queueing anything.
+    /// Points the 點歌 and 隨機點歌 settings at reward `to` where they used `from` (a reward taken over): which of
+    /// the two used it, and why saving failed if it did.
+    pub fn repoint_reward(&self, from: &str, to: &str) -> (bool, bool, Result<(), String>) {
+        let rules = settings::load(&self.data_dir).songs.rules;
+        let (song, random) = (
+            rules.reward_id.as_deref() == Some(from),
+            rules.random_reward_id.as_deref() == Some(from),
+        );
+        if !song && !random {
+            return (false, false, Ok(()));
+        }
+        // Checked again inside the update, against the settings it writes.
+        let (mut song, mut random) = (false, false);
+        let saved = settings::update(&self.data_dir, |s| {
+            let rules = &mut s.songs.rules;
+            song = rules.reward_id.as_deref() == Some(from);
+            random = rules.random_reward_id.as_deref() == Some(from);
+            if song {
+                rules.reward_id = Some(to.to_owned());
+            }
+            if random {
+                rules.random_reward_id = Some(to.to_owned());
+            }
+        });
+        (song, random, saved.map(|_| ()).map_err(|e| e.to_string()))
+    }
+
+    /// Drops review `id` without queueing anything; one requested with channel points is refunded.
     pub(crate) async fn skip_review(&self, id: &str) -> Result<(), RequestError> {
         let _one = self.lock.lock().await;
-        if !self.repo.delete_review(id).await? {
+        let refund = self
+            .repo
+            .reviews()
+            .await?
+            .into_iter()
+            .find(|r| r.id == id)
+            .and_then(|r| r.redemption)
+            .map(Settlement::refund);
+        let Some(refund_kept) = self.repo.delete_review(id, refund.as_ref()).await? else {
             return Err(RequestError::NotFound);
+        };
+        if refund_kept {
+            self.send(refund.into_iter().collect());
         }
         (self.changed)();
         Ok(())
@@ -660,6 +1009,8 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
 fn reply(replies: &SongReplies, outcome: Outcome) -> &str {
     match outcome {
         Outcome::Queued(_) => &replies.queued,
+        Outcome::Picked(_) => &replies.random_queued,
+        Outcome::NothingToPick => &replies.random_none,
         Outcome::Review => &replies.review,
         Outcome::NotFound => &replies.not_found,
         Outcome::Several => &replies.several,
