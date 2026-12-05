@@ -51,6 +51,29 @@ impl RequestState {
     }
 }
 
+/// The channel point redemption behind a request (Twitch's IDs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redemption {
+    pub(crate) id: String,
+    pub(crate) reward_id: String,
+}
+
+/// A redemption to settle on Twitch: fulfilled once its song was sung, refunded on every other way out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settlement {
+    pub(crate) redemption: Redemption,
+    pub(crate) fulfil: bool,
+}
+
+impl Settlement {
+    pub(crate) fn refund(redemption: Redemption) -> Self {
+        Self {
+            redemption,
+            fulfil: false,
+        }
+    }
+}
+
 /// One request, with the song's title and artist as they were, so the history survives the song being deleted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
@@ -72,9 +95,26 @@ pub struct Request {
     pub(crate) requested_at: Timestamp,
     /// When it was sung or removed.
     pub(crate) finished_at: Option<Timestamp>,
+    /// Picked at random (隨機點歌).
+    pub(crate) random: bool,
+    /// Requested with channel points.
+    pub(crate) redemption: Option<Redemption>,
 }
 
 impl Request {
+    /// What leaving for `state` settles on Twitch, when it was requested with channel points: sung fulfils it,
+    /// removed refunds it.
+    pub(crate) fn settlement(&self) -> Option<Settlement> {
+        let fulfil = match self.state {
+            RequestState::Sung => true,
+            RequestState::Removed => false,
+            RequestState::Queued | RequestState::Singing => return None,
+        };
+        self.redemption
+            .clone()
+            .map(|redemption| Settlement { redemption, fulfil })
+    }
+
     /// Moves to `next` if the table allows it.
     pub(crate) fn move_to(&mut self, next: RequestState, now: Timestamp) -> bool {
         if !self.state.can_become(next) {
@@ -102,6 +142,8 @@ pub struct Review {
     /// How close the suggestion is, in percent; 0 without one.
     pub(crate) score: u8,
     pub(crate) requested_at: Timestamp,
+    /// Requested with channel points.
+    pub(crate) redemption: Option<Redemption>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -173,6 +215,10 @@ pub(crate) fn cooldown_left(
 pub(crate) enum Outcome {
     /// Queued, at this place among the queued ones (1 is next).
     Queued(usize),
+    /// Picked at random and queued, at this place.
+    Picked(usize),
+    /// A random pick found nothing to take.
+    NothingToPick,
     /// No song matched for sure: waiting for review.
     Review,
     NotFound,

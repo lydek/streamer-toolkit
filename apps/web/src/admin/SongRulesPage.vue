@@ -2,7 +2,7 @@
   <!-- 點歌規則: who can request, how often, how titles are matched, and what the chat bot replies
        (docs/modules/songs.md). Each change is saved at once and applies to requests from then on. -->
   <FullPage :status="t('songRules.summary')">
-    <p v-if="!form">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
+    <p v-if="!form" :role="loadFailed ? 'alert' : undefined">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
     <div v-else class="song-rules">
       <FormPanel>
         <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
@@ -68,14 +68,38 @@
             />
           </div>
         </FormRow>
+        <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`">
+          <Select
+            v-model="form.rules[key]"
+            :options="rewardOptions(key)"
+            option-label="label"
+            option-value="value"
+            :aria-labelledby="`sr-${key}`"
+            :placeholder="t('songRules.noReward')"
+            :pt="{ label: { 'aria-describedby': notOurs(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
+            @update:model-value="save"
+          />
+          <template v-if="notOurs(form.rules[key])" #hint>
+            <span :id="`sr-${key}-hint`">{{ t('songRules.notOurs') }}</span>
+          </template>
+        </FormRow>
         <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random">
           <span class="unit-field">
-            <InputNumber input-id="sr-random" :model-value="7" disabled :use-grouping="false" />
+            <InputNumber
+              v-model="form.rules.random_days"
+              input-id="sr-random"
+              :min="0"
+              :max="365"
+              :use-grouping="false"
+              :allow-empty="false"
+              @blur="save"
+              @keydown.enter="save"
+            />
             <span>{{ t('songRules.days') }}</span>
           </span>
         </FormRow>
         <FormRow :label="t('songRules.favorOld')" label-id="sr-old" end>
-          <ToggleSwitch disabled aria-labelledby="sr-old" />
+          <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
         </FormRow>
         <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
           <ToggleSwitch disabled aria-labelledby="sr-hint" />
@@ -107,6 +131,7 @@
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { useToast } from 'primevue/usetoast'
 import { ref, shallowRef } from 'vue'
@@ -120,32 +145,69 @@ import { errorToast } from './toasts'
 
 type Body = Schemas['SongRulesBody']
 type Category = Schemas['CategoryView']
-const REPLIES = ['queued', 'review', 'not_found', 'several', 'not_open', 'already_queued', 'full', 'too_many', 'cooldown', 'blocked'] as const
+const REPLIES = [
+  'queued',
+  'random_queued',
+  'random_none',
+  'review',
+  'not_found',
+  'several',
+  'not_open',
+  'already_queued',
+  'full',
+  'too_many',
+  'cooldown',
+  'blocked',
+] as const
+const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
 const toast = useToast()
 const form = ref<Body>()
 const loadFailed = ref(false)
 const categories = shallowRef<Category[]>([])
+const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 const name = ref('')
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+// The other song reward is left out (one reward does one thing); the saved one stays listed (by its ID) when Twitch
+// cannot list the channel's rewards or it was deleted.
+function rewardOptions(key: (typeof REWARDS)[number]) {
+  const other = form.value?.rules[key === 'reward_id' ? 'random_reward_id' : 'reward_id']
+  const saved = form.value?.rules[key]
+  const options = [
+    { value: null as string | null, label: t('songRules.noReward') },
+    ...rewards.value.filter((r) => r.id !== other).map((r) => ({ value: r.id, label: r.title })),
+  ]
+  if (saved && !rewards.value.some((r) => r.id === saved)) options.push({ value: saved, label: saved })
+  return options
+}
+
+// Twitch lets only the toolkit's own rewards be refunded.
+const notOurs = (id: string | null | undefined) => rewards.value.some((r) => r.id === id && !r.manageable)
 
 async function load() {
   form.value = await api(client.GET('/api/admin/song-rules'))
 }
 
-// Saves run one at a time, each with the whole form as it is then.
+// Saves (and category switches) run one at a time, each rules save with the whole form as it is then.
 let queue: Promise<unknown> = Promise.resolve()
+let waiting = 0
 function save() {
+  waiting++
   queue = queue.then(async () => {
+    waiting--
     if (!form.value) return
+    const sent = form.value.rules.blocked
     try {
       const saved = await api(client.PUT('/api/admin/song-rules', { body: form.value }))
-      // The Host trims and dedupes the names; the rest comes back as sent.
-      form.value.rules.blocked = saved.rules.blocked
+      // The Host trims and dedupes the names; the rest comes back as sent. Names changed meanwhile stay, for the
+      // save already queued behind this one.
+      if (form.value.rules.blocked === sent) form.value.rules.blocked = saved.rules.blocked
     } catch (e) {
       toast.add(errorToast(message(e)))
-      await load().catch(() => {})
+      // A save queued behind this one carries the changes made since; reading the saved rules now would drop them.
+      if (!waiting) await load().catch(() => {})
     }
   })
   return queue
@@ -154,8 +216,11 @@ function save() {
 function block() {
   const typed = name.value.trim()
   if (!typed || !form.value) return
-  form.value.rules.blocked = [...form.value.rules.blocked, typed]
   name.value = ''
+  // The Host keeps each name once, ignoring case and a leading @.
+  const same = (n: string) => n.replace(/^@/, '').trim().toLowerCase()
+  if (form.value.rules.blocked.some((b) => same(b) === same(typed))) return
+  form.value.rules.blocked = [...form.value.rules.blocked, typed]
   void save()
 }
 
@@ -165,13 +230,17 @@ function unblock(n: string) {
   void save()
 }
 
-async function toggleCategory(c: Category) {
-  try {
-    await api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name: c.name, requestable: !c.requestable } }))
-  } catch (e) {
-    toast.add(errorToast(message(e)))
-  }
-  categories.value = (await api(client.GET('/api/admin/song-list')).catch(() => ({ categories: categories.value }))).categories
+// In the save queue, so two quick switches are read back in order.
+function toggleCategory(c: Category) {
+  queue = queue.then(async () => {
+    try {
+      await api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name: c.name, requestable: !c.requestable } }))
+    } catch (e) {
+      toast.add(errorToast(message(e)))
+    }
+    categories.value = (await api(client.GET('/api/admin/song-list')).catch(() => ({ categories: categories.value }))).categories
+  })
+  return queue
 }
 
 load().catch((e: unknown) => {
@@ -180,6 +249,11 @@ load().catch((e: unknown) => {
 })
 api(client.GET('/api/admin/song-list')).then(
   (list) => (categories.value = list.categories),
+  () => {},
+)
+// Without the scope to read them, only the saved IDs show.
+api(client.GET('/api/admin/rewards')).then(
+  (list) => (rewards.value = list),
   () => {},
 )
 </script>

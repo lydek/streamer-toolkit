@@ -36,6 +36,7 @@ const GETS: Record<string, unknown> = {
     reward('r-dash', 'Hydrate!', false),
   ],
   '/api/admin/checkin/settings': { reward_id: 'r-own' },
+  '/api/admin/song-rules': { rules: { reward_id: 'r-own', random_reward_id: 'r-gone' } },
   '/api/admin/sounds': { sounds: [{ id: 's1', label: '喝水' }], slots: { 'reward.r-own': 's1' } },
   '/api/admin/screen-tools/media': [{ id: 'm1', title: '驚嚇' }],
   '/api/admin/screen-tools/media-rules': [{ reward_id: 'r-own', media_id: 'm1', position: 'center' }],
@@ -70,6 +71,7 @@ it('lists the rewards, what uses each, and leaves those made in the Twitch dashb
   expect(own.text()).toContain(t('rewards.perUser', { n: 3 }))
   expect(own.findAll('.used span').map((s) => s.text())).toEqual([
     t('rewards.used.checkin'),
+    t('rewards.used.songs'),
     t('rewards.used.sound', { name: '喝水' }),
     t('rewards.used.media', { name: '驚嚇' }),
   ])
@@ -230,4 +232,14 @@ describe('opened from the home drawer’s 新增獎勵 (?new=1)', () => {
     expect(dialogOpen(failed)).toBe(false)
     expect(failed.text()).toContain(t('errors.twitch.scope_required'))
   })
+})
+
+it('shows the reward used for random requests', async () => {
+  GETS['/api/admin/song-rules'] = { rules: { reward_id: null, random_reward_id: 'r-own' } }
+  try {
+    const w = await open()
+    expect(row(w, 'r-own').findAll('.used span').map((s) => s.text())).toContain(t('rewards.used.random_song'))
+  } finally {
+    GETS['/api/admin/song-rules'] = { rules: { reward_id: 'r-own', random_reward_id: 'r-gone' } }
+  }
 })

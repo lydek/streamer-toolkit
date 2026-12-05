@@ -930,6 +930,14 @@ pub struct SongRules {
     pub same_song_days: u32,
     /// Viewers who may not request: a login or display name each, compared ignoring case.
     pub blocked: Vec<String>,
+    /// The channel point reward whose redemptions request the song typed in (點歌).
+    pub reward_id: Option<String>,
+    /// The channel point reward whose redemptions request a song picked at random (隨機點歌).
+    pub random_reward_id: Option<String>,
+    /// Days a song picked at random is not picked again (0–365).
+    pub random_days: u32,
+    /// The longer since a song was last requested, the likelier a random pick takes it.
+    pub favor_old: bool,
 }
 
 impl Default for SongRules {
@@ -939,6 +947,10 @@ impl Default for SongRules {
             per_viewer: 2,
             same_song_days: 3,
             blocked: Vec::new(),
+            reward_id: None,
+            random_reward_id: None,
+            random_days: 7,
+            favor_old: true,
         }
     }
 }
@@ -964,6 +976,10 @@ pub struct SongReplies {
     pub cooldown: String,
     /// The viewer may not request.
     pub blocked: String,
+    /// A song picked at random was queued.
+    pub random_queued: String,
+    /// A random pick found nothing to take (no open song, or all of them waiting).
+    pub random_none: String,
 }
 
 impl Default for SongReplies {
@@ -979,6 +995,8 @@ impl Default for SongReplies {
             too_many: "{觀眾} 你點的歌還沒唱完，唱完再點".into(),
             cooldown: "{觀眾}「{歌名}」最近唱過，{天數} 天後才能再點".into(),
             blocked: "{觀眾} 現在不能點歌".into(),
+            random_queued: "{觀眾} 抽到「{歌名}」，排在第 {順位} 首".into(),
+            random_none: "{觀眾} 現在沒有能抽的歌".into(),
         }
     }
 }

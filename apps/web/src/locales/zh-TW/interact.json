@@ -320,6 +320,8 @@
     "unused": "沒有功能用到",
     "used": {
       "checkin": "打卡",
+      "songs": "點歌",
+      "random_song": "隨機點歌",
       "sound": "音效：{name}",
       "media": "影片：{name}"
     },
@@ -340,6 +342,8 @@
       "notPaused": "原本的獎勵是暫停的，但新的「{name}」沒能暫停，觀眾現在就能兌換；請在獎勵頁把它暫停。",
       "uses": {
         "checkin": "打卡",
+        "songs": "點歌",
+        "random_song": "隨機點歌",
         "sound": "音效",
         "media": "影片與 GIF"
       }

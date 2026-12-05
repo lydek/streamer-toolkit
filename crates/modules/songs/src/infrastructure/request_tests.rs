@@ -15,7 +15,7 @@ use axum::{
 };
 use toolkit_core::{
     commands::CommandTable,
-    events::{ChatMessage, Source},
+    events::{ChannelPointsRedemption, ChatMessage, RedemptionChange, RedemptionStatus, Source},
     modules::{self, Modules},
 };
 use tower::ServiceExt;
@@ -23,13 +23,29 @@ use tower::ServiceExt;
 use super::{Songs, db, requests::*, start};
 use crate::application::{
     SongInput,
-    requests::{COMMANDS, RequestError},
+    requests::{COMMANDS, RequestError, Settle, Settled},
 };
+
+/// What was sent to Twitch: (redemption ID, reward ID, fulfil).
+type SentLog = Arc<Mutex<Vec<(String, String, bool)>>>;
+/// What Twitch answers next, in order; `Done` once they run out.
+type Answers = Arc<Mutex<std::collections::VecDeque<Settled>>>;
+
+/// A settle port that logs each call to `sent` and answers from `answers`.
+fn settle_to(sent: SentLog, answers: Answers) -> Settle {
+    Arc::new(move |id, reward, fulfil| {
+        sent.lock().unwrap().push((id, reward, fulfil));
+        let answer = answers.lock().unwrap().pop_front().unwrap_or(Settled::Done);
+        Box::pin(async move { answer })
+    })
+}
 
 struct Fixture {
     songs: Arc<Songs>,
     requests: Arc<Requests>,
     said: Arc<Mutex<Vec<String>>>,
+    sent: SentLog,
+    answers: Answers,
     changes: Arc<AtomicUsize>,
     modules: Arc<Modules>,
     pool: sqlx::SqlitePool,
@@ -45,6 +61,7 @@ async fn fixture() -> Fixture {
     let said: Arc<Mutex<Vec<String>>> = Arc::default();
     let changes: Arc<AtomicUsize> = Arc::default();
     let (to, count) = (said.clone(), changes.clone());
+    let (sent, answers): (SentLog, Answers) = (Arc::default(), Arc::default());
     let requests = start_requests(
         pool.clone(),
         modules.clone(),
@@ -54,6 +71,7 @@ async fn fixture() -> Fixture {
         Arc::new(move || {
             count.fetch_add(1, Ordering::SeqCst);
         }),
+        settle_to(sent.clone(), answers.clone()),
     );
     // One viewer asks for many songs in these tests; the limit has a test of its own.
     toolkit_core::settings::update(&dir, |s| s.songs.rules.per_viewer = 20).unwrap();
@@ -61,6 +79,8 @@ async fn fixture() -> Fixture {
         songs: start(pool.clone()),
         requests,
         said,
+        sent,
+        answers,
         changes,
         modules,
         pool,
@@ -301,6 +321,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
         f.dir.clone(),
         Arc::new(|_| {}),
         Arc::new(|| {}),
+        settle_to(Arc::default(), Arc::default()),
     );
     let titles: Vec<_> = again
         .board()
@@ -815,5 +836,395 @@ async fn an_empty_reply_posts_nothing_and_the_request_is_still_queued() {
     toolkit_core::settings::update(&f.dir, |s| s.songs.replies.queued = String::new()).unwrap();
     f.chat("!點歌 A", Source::Twitch);
     assert!(f.replies(1).await.is_empty());
+    assert_eq!(f.board().await.1, ["A"]);
+}
+
+const SONG_REWARD: &str = "song-reward";
+const RANDOM_REWARD: &str = "random-reward";
+
+impl Fixture {
+    /// Sets the 點歌 and 隨機點歌 rewards.
+    fn use_rewards(&self) {
+        toolkit_core::settings::update(&self.dir, |s| {
+            s.songs.rules.reward_id = Some(SONG_REWARD.into());
+            s.songs.rules.random_reward_id = Some(RANDOM_REWARD.into());
+        })
+        .unwrap();
+    }
+
+    /// A new, unfulfilled redemption of `reward` by `viewer` typing `input`; whether this module took it.
+    fn redeem(
+        &self,
+        viewer: (&str, &str, &str),
+        id: &str,
+        reward: &str,
+        input: &str,
+        source: Source,
+    ) -> bool {
+        self.redeem_as(viewer, id, reward, input, source, RedemptionChange::Added)
+    }
+
+    fn redeem_as(
+        &self,
+        (user_id, login, name): (&str, &str, &str),
+        id: &str,
+        reward: &str,
+        input: &str,
+        source: Source,
+        change: RedemptionChange,
+    ) -> bool {
+        let r = ChannelPointsRedemption {
+            id: id.into(),
+            change,
+            user_id: user_id.into(),
+            user_login: login.into(),
+            user_name: name.into(),
+            reward_id: reward.into(),
+            reward_title: "點歌".into(),
+            reward_cost: 100,
+            user_input: input.into(),
+            status: RedemptionStatus::Unfulfilled,
+            redeemed_at: "2026-12-05T10:00:00Z".into(),
+        };
+        self.requests.receive_redemption(&r, source)
+    }
+
+    /// Waits for `expected` calls to Twitch, then gives them sorted (they run side by side).
+    async fn sent(&self, expected: usize) -> Vec<(String, String, bool)> {
+        for _ in 0..200 {
+            if self.sent.lock().unwrap().len() >= expected {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let mut sent = self.sent.lock().unwrap().clone();
+        sent.sort();
+        sent
+    }
+
+    /// A settlement's state and error, once it is no longer pending.
+    async fn settlement(&self, redemption: &str) -> (String, Option<String>) {
+        for _ in 0..200 {
+            let row: Option<(String, Option<String>)> = sqlx::query_as(
+                "SELECT state, error FROM songs_settlements WHERE redemption_id = ?",
+            )
+            .bind(redemption)
+            .fetch_optional(&self.pool)
+            .await
+            .unwrap();
+            if let Some(row) = row
+                && row.0 != "pending"
+            {
+                return row;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("{redemption} not settled");
+    }
+}
+
+fn settled(id: &str, fulfil: bool) -> (String, String, bool) {
+    (id.into(), SONG_REWARD.into(), fulfil)
+}
+
+#[tokio::test]
+async fn channel_point_requests_queue_and_are_refunded_on_every_way_out_but_sung() {
+    let f = fixture().await;
+    f.use_rewards();
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.blocked = vec!["troll".into()])
+        .unwrap();
+    for title in ["A", "B", "C", "D"] {
+        f.song(title, "", None).await;
+    }
+    let fish = ("7", "fish", "小魚");
+    for (who, id, input) in [
+        (fish, "r1", "A"),
+        (fish, "r2", "B"),
+        (fish, "r3", "C"),
+        (fish, "r4", "抖音歌"),
+        (fish, "r5", ""),
+        (("8", "troll", "路人"), "r6", "D"),
+        (fish, "r7", "新的歌"),
+    ] {
+        let n = f.said.lock().unwrap().len();
+        assert!(f.redeem(who, id, SONG_REWARD, input, Source::Twitch));
+        f.replies(n + 1).await;
+    }
+    let said = f.said.lock().unwrap().clone();
+    assert_eq!(said[0], "小魚 點了「A」，排在第 1 首");
+    assert_eq!(said[3], "小魚「抖音歌」等實況主確認後再排入");
+    assert_eq!(said[4], "小魚 歌單裡找不到「」");
+    assert_eq!(said[5], "路人 現在不能點歌");
+    // Refused ones are refunded at once.
+    assert_eq!(
+        f.sent(2).await,
+        [settled("r5", false), settled("r6", false)]
+    );
+    let b = f.requests.board().await.unwrap();
+    let points: Vec<_> = b
+        .queued
+        .iter()
+        .map(|r| r.redemption.as_ref().map(|x| x.id.as_str()))
+        .collect();
+    assert_eq!(points, [Some("r1"), Some("r2"), Some("r3")]);
+
+    // Twitch delivers a redemption again: nothing changes.
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    assert!(f.redeem(fish, "r5", SONG_REWARD, "", Source::Twitch));
+    assert_eq!(f.replies(8).await.len(), 7);
+    assert_eq!(f.board().await.1, ["A", "B", "C"]);
+
+    // Skipping a review refunds it; accepting one keeps its redemption.
+    let reviews = f.review_ids().await;
+    f.requests.skip_review(&reviews[0]).await.unwrap();
+    f.requests
+        .accept_review(&reviews[1], "新的歌", "")
+        .await
+        .unwrap();
+    // Removing a queued request, and the one being sung, refunds them; only 唱完了 fulfils.
+    let ids = f.queued_ids().await;
+    f.requests.remove(&ids[1]).await.unwrap();
+    f.requests.start(&ids[0]).await.unwrap();
+    f.requests.finish().await.unwrap();
+    let singing = f.requests.board().await.unwrap().singing.unwrap();
+    assert_eq!(singing.title, "C");
+    f.requests.remove(&singing.id).await.unwrap();
+    assert_eq!(
+        f.sent(6).await,
+        [
+            settled("r1", true),
+            settled("r2", false),
+            settled("r3", false),
+            settled("r4", false),
+            settled("r5", false),
+            settled("r6", false),
+        ]
+    );
+    for id in ["r1", "r2", "r3", "r4", "r5", "r6"] {
+        assert_eq!(f.settlement(id).await, ("done".into(), None), "{id}");
+    }
+    let b = f.requests.board().await.unwrap();
+    assert_eq!(b.queued.len(), 1);
+    assert_eq!(b.queued[0].title, "新的歌");
+    assert_eq!(
+        b.queued[0].redemption.as_ref().map(|x| x.id.as_str()),
+        Some("r7")
+    );
+}
+
+#[tokio::test]
+async fn random_requests_pick_an_open_song_and_are_refunded_when_none_is_left() {
+    let f = fixture().await;
+    f.use_rewards();
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.same_song_days = 0).unwrap();
+    let closed = f.category("待練勿點", false).await;
+    f.song("練習中", "", Some(&closed)).await;
+    f.song("晴天", "周杰倫", None).await;
+    let fish = ("7", "fish", "小魚");
+
+    f.chat("!隨機點歌", Source::Twitch);
+    assert_eq!(f.replies(1).await, ["小魚 抽到「晴天」，排在第 1 首"]);
+    let b = f.requests.board().await.unwrap();
+    assert!(b.queued[0].random && b.queued[0].redemption.is_none());
+    assert_eq!(f.changes.load(Ordering::SeqCst), 1);
+
+    // The only open song is queued, so a random redemption finds nothing and is refunded.
+    assert!(f.redeem(fish, "r1", RANDOM_REWARD, "", Source::Twitch));
+    assert_eq!(f.replies(2).await[1], "小魚 現在沒有能抽的歌");
+    assert_eq!(
+        f.sent(1).await,
+        [("r1".into(), RANDOM_REWARD.into(), false)]
+    );
+    assert_eq!(f.changes.load(Ordering::SeqCst), 1);
+
+    // Removed, it still waits its days after a random pick.
+    let id = f.queued_ids().await.remove(0);
+    f.requests.remove(&id).await.unwrap();
+    f.chat("!隨機點歌", Source::Twitch);
+    assert_eq!(f.replies(3).await[2], "小魚 現在沒有能抽的歌");
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.random_days = 0).unwrap();
+    assert!(f.redeem(fish, "r2", RANDOM_REWARD, "", Source::Twitch));
+    assert_eq!(f.replies(4).await[3], "小魚 抽到「晴天」，排在第 1 首");
+    let b = f.requests.board().await.unwrap();
+    assert!(b.queued[0].random);
+    assert_eq!(
+        b.queued[0].redemption.as_ref().map(|x| x.id.as_str()),
+        Some("r2")
+    );
+}
+
+#[tokio::test]
+async fn simulated_updated_and_other_redemptions_never_queue() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    let fish = ("7", "fish", "小魚");
+    // Song rewards stay this module's to settle, even when they queue nothing.
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Simulation));
+    assert!(f.redeem(fish, "r2", RANDOM_REWARD, "", Source::Simulation));
+    assert!(f.redeem_as(
+        fish,
+        "r3",
+        SONG_REWARD,
+        "A",
+        Source::Twitch,
+        RedemptionChange::Updated
+    ));
+    assert!(!f.redeem(fish, "r4", "other-reward", "A", Source::Twitch));
+    f.modules.set_enabled(modules::SONGS, false).unwrap();
+    assert!(f.redeem(fish, "r5", SONG_REWARD, "A", Source::Twitch));
+    assert!(f.replies(1).await.is_empty());
+    assert!(f.sent(1).await.is_empty());
+    assert_eq!(f.board().await.1, Vec::<String>::new());
+    let kept: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM songs_settlements")
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(kept, 0);
+}
+
+#[tokio::test]
+async fn settlements_retry_while_twitch_is_busy_and_resume_after_a_restart() {
+    let f = fixture().await;
+    f.use_rewards();
+    let fish = ("7", "fish", "小魚");
+    f.answers
+        .lock()
+        .unwrap()
+        .extend([Settled::Failed("rewards.unreachable".into()), Settled::Done]);
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "", Source::Twitch));
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+    assert_eq!(
+        f.sent(2).await,
+        [settled("r1", false), settled("r1", false)]
+    );
+
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Refused("rewards.not_ours".into()));
+    assert!(f.redeem(fish, "r2", SONG_REWARD, "", Source::Twitch));
+    assert_eq!(
+        f.settlement("r2").await,
+        ("failed".into(), Some("rewards.not_ours".into()))
+    );
+
+    // Twitch unreachable through every retry: still pending, sent again at the next start.
+    f.answers.lock().unwrap().extend(std::iter::repeat_n(
+        Settled::Failed("rewards.unreachable".into()),
+        6,
+    ));
+    assert!(f.redeem(fish, "r0", SONG_REWARD, "", Source::Twitch));
+    assert_eq!(f.sent(9).await.len(), 9);
+    let state: String =
+        sqlx::query_scalar("SELECT state FROM songs_settlements WHERE redemption_id = 'r0'")
+            .fetch_one(&f.pool)
+            .await
+            .unwrap();
+    assert_eq!(state, "pending");
+
+    // Decided by the last run but not sent: sent at startup.
+    sqlx::query(
+        "INSERT INTO songs_settlements (redemption_id, reward_id, fulfil, decided_at) \
+         VALUES ('r3', 'song-reward', 1, '2026-12-05T10:00:00Z')",
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    f.requests.resume().await;
+    assert_eq!(f.settlement("r3").await, ("done".into(), None));
+    assert_eq!(f.settlement("r0").await, ("done".into(), None));
+    let sent = f.sent(11).await;
+    assert!(sent.contains(&settled("r3", true)));
+    assert_eq!(sent.iter().filter(|s| s.0 == "r0").count(), 7);
+}
+
+#[tokio::test]
+async fn taking_over_a_reward_repoints_the_song_rewards_and_the_ids_are_checked() {
+    use toolkit_core::settings::SongRules;
+
+    let f = fixture().await;
+    f.use_rewards();
+    assert_eq!(
+        f.requests.repoint_reward(SONG_REWARD, "new-1"),
+        (true, false, Ok(()))
+    );
+    assert_eq!(
+        f.requests.repoint_reward(RANDOM_REWARD, "new-2"),
+        (false, true, Ok(()))
+    );
+    assert_eq!(
+        f.requests.repoint_reward("other", "new-3"),
+        (false, false, Ok(()))
+    );
+    let rules = toolkit_core::settings::load(&f.dir).songs.rules;
+    assert_eq!(rules.reward_id.as_deref(), Some("new-1"));
+    assert_eq!(rules.random_reward_id.as_deref(), Some("new-2"));
+
+    let (rules, replies) = f.requests.rules();
+    let bad: [fn(&mut SongRules); 5] = [
+        |r| r.reward_id = Some("a b".into()),
+        |r| r.reward_id = Some(String::new()),
+        |r| r.reward_id = Some("x".repeat(65)),
+        |r| r.random_reward_id = r.reward_id.clone(),
+        |r| r.random_days = 366,
+    ];
+    for change in bad {
+        let mut changed = rules.clone();
+        change(&mut changed);
+        assert!(matches!(
+            f.requests.set_rules(changed, replies.clone()),
+            Err(RequestError::InvalidRules)
+        ));
+    }
+    let mut changed = rules.clone();
+    changed.random_reward_id = None;
+    let (saved, _) = f.requests.set_rules(changed, replies).unwrap();
+    assert_eq!(saved.random_reward_id, None);
+}
+
+#[tokio::test]
+async fn a_new_redemption_that_cannot_be_stored_is_refunded_and_a_known_one_never_is() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    f.song("B", "", None).await;
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    f.replies(1).await;
+
+    // Storing the request fails: the new redemption gets its points back.
+    sqlx::query(
+        "CREATE TRIGGER no_requests BEFORE INSERT ON songs_requests BEGIN SELECT RAISE(ABORT, 'full disk'); END",
+    )
+    .execute(&f.pool)
+    .await
+    .unwrap();
+    assert!(f.redeem(fish, "r2", SONG_REWARD, "B", Source::Twitch));
+    assert_eq!(f.settlement("r2").await, ("done".into(), None));
+    assert_eq!(f.sent(1).await, [settled("r2", false)]);
+    sqlx::query("DROP TRIGGER no_requests")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+
+    // Telling whether a redemption came already fails: r1, queued, is left alone.
+    sqlx::query("ALTER TABLE songs_reviews RENAME TO songs_reviews_away")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    assert_eq!(f.sent(2).await.len(), 1);
+    sqlx::query("ALTER TABLE songs_reviews_away RENAME TO songs_reviews")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    let kept: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM songs_settlements WHERE redemption_id = 'r1'")
+            .fetch_one(&f.pool)
+            .await
+            .unwrap();
+    assert_eq!(kept, 0);
     assert_eq!(f.board().await.1, ["A"]);
 }

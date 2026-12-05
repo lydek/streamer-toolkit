@@ -259,6 +259,7 @@ impl AdminState {
         let contests = self.contests.clone();
         let chat_bot = self.bot.clone();
         let song_requests = self.songs.clone();
+        let song_redemptions = self.songs.clone();
         let thanks = self.bot.clone();
         let raid_shoutouts = self.shoutouts.clone();
         let so_commands = self.shoutouts.clone();
@@ -345,10 +346,12 @@ impl AdminState {
             deliver_redemption: Arc::new(move |r| {
                 redemption_viewers.receive_redemption(&r, Source::Twitch);
                 chat_window.redemption(&r, Source::Twitch);
+                // Song rewards are settled by the songs module (sung or refunded), never by what they played.
+                let song_reward = song_redemptions.receive_redemption(&r, Source::Twitch);
                 let parts = u8::from(sounds.receive_redemption(&r))
                     + u8::from(media.receive_redemption(&r));
                 // Settled by what it plays only when switched on as it arrives.
-                if parts > 0 && rewards::settles_reward(&settle_dir, &r.reward_id) {
+                if !song_reward && parts > 0 && rewards::settles_reward(&settle_dir, &r.reward_id) {
                     redemption.receive_settling(r, parts)
                 } else {
                     redemption.receive(r, Source::Twitch)

@@ -2388,8 +2388,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Makes a toolkit reward with the original's settings under a new title, then points check-in, the reward sound
-         *     and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+         * Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the
+         *     reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
          */
         post: operations["take_over_reward"];
         delete?: never;
@@ -6373,6 +6373,10 @@ export interface components {
             /** @description RFC 3339: when it was sung; `None` until then. */
             finished_at: string | null;
             id: string;
+            /** @description Requested with channel points. */
+            points: boolean;
+            /** @description Picked at random (隨機點歌). */
+            random: boolean;
             /** @description RFC 3339. */
             requested_at: string;
             /** @description `None` once the song was deleted from the list. */
@@ -6411,6 +6415,8 @@ export interface components {
         /** @description A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text. */
         ReviewView: {
             id: string;
+            /** @description Requested with channel points: skipping it refunds them. */
+            points: boolean;
             /** @description RFC 3339. */
             requested_at: string;
             /**
@@ -6469,7 +6475,7 @@ export interface components {
          * @description A setting that used the original reward.
          * @enum {string}
          */
-        RewardUse: "checkin" | "sound" | "media";
+        RewardUse: "checkin" | "sound" | "media" | "songs" | "random_song";
         RunScript: {
             /** @description The script file's text: `{"steps": [{"type": "chat" | "alert" | "checkin" | "stop", "at": <ms>, …}]}`. */
             script: string;
@@ -6820,6 +6826,16 @@ export interface components {
             /** @default {觀眾} 點了「{歌名}」，排在第 {順位} 首 */
             queued: string;
             /**
+             * @description A random pick found nothing to take (no open song, or all of them waiting).
+             * @default {觀眾} 現在沒有能抽的歌
+             */
+            random_none: string;
+            /**
+             * @description A song picked at random was queued.
+             * @default {觀眾} 抽到「{歌名}」，排在第 {順位} 首
+             */
+            random_queued: string;
+            /**
              * @description No song matched for sure: it waits for the streamer's review.
              * @default {觀眾}「{輸入}」等實況主確認後再排入
              */
@@ -6843,6 +6859,11 @@ export interface components {
              */
             blocked: string[];
             /**
+             * @description The longer since a song was last requested, the likelier a random pick takes it.
+             * @default true
+             */
+            favor_old: boolean;
+            /**
              * @description Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.
              * @default true
              */
@@ -6853,6 +6874,22 @@ export interface components {
              * @default 2
              */
             per_viewer: number;
+            /**
+             * Format: int32
+             * @description Days a song picked at random is not picked again (0–365).
+             * @default 7
+             */
+            random_days: number;
+            /**
+             * @description The channel point reward whose redemptions request a song picked at random (隨機點歌).
+             * @default null
+             */
+            random_reward_id: string | null;
+            /**
+             * @description The channel point reward whose redemptions request the song typed in (點歌).
+             * @default null
+             */
+            reward_id: string | null;
             /**
              * Format: int32
              * @description Days after a song was sung before it may be requested again (0–365); 0: no wait.
@@ -16066,7 +16103,7 @@ export interface operations {
                     "application/json": components["schemas"]["SongRulesBody"];
                 };
             };
-            /** @description `songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters */
+            /** @description `songs.invalid_rules`: per viewer 1–20, same song and random cooldown 0–365 days, at most 200 blocked names of 1–25 characters, reward IDs of letters, digits and `-` (at most 64, not the same one twice), replies at most 500 characters */
             400: {
                 headers: {
                     [name: string]: unknown;

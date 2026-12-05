@@ -24,7 +24,7 @@ use super::{
     http::{ErrorBody, error},
 };
 use crate::{
-    application::requests::{Changed, RequestError, RequestsService, Say},
+    application::requests::{Changed, RequestError, RequestsService, Say, Settle},
     domain::{
         Song,
         requests::{Request, Review},
@@ -33,7 +33,8 @@ use crate::{
 
 pub type Requests = RequestsService<SqliteSongs>;
 
-/// Song requests on `pool` (migrated by the Host): replies go out through `say`, and `changed` tells the page.
+/// Song requests on `pool` (migrated by the Host): replies go out through `say`, `changed` tells the page, and
+/// redemptions are settled on Twitch through `settle`. Call [`Requests::resume`] once at startup.
 pub fn start_requests(
     pool: SqlitePool,
     modules: Arc<Modules>,
@@ -41,6 +42,7 @@ pub fn start_requests(
     data_dir: PathBuf,
     say: Say,
     changed: Changed,
+    settle: Settle,
 ) -> Arc<Requests> {
     Arc::new(RequestsService::new(
         SqliteSongs::new(pool),
@@ -49,13 +51,14 @@ pub fn start_requests(
         data_dir,
         say,
         changed,
+        settle,
     ))
 }
 
 fn request_error(e: RequestError) -> Response {
     let status = match e {
         RequestError::NotFound => StatusCode::NOT_FOUND,
-        RequestError::Invalid => StatusCode::BAD_REQUEST,
+        RequestError::Invalid | RequestError::InvalidRules => StatusCode::BAD_REQUEST,
         RequestError::AlreadyQueued
         | RequestError::QueueFull
         | RequestError::NotAllowed
@@ -90,6 +93,10 @@ pub struct RequestView {
     viewer: Option<String>,
     /// Requested by the streamer on the page.
     by_hand: bool,
+    /// Requested with channel points.
+    points: bool,
+    /// Picked at random (隨機點歌).
+    random: bool,
     /// RFC 3339.
     requested_at: String,
     /// RFC 3339: when it was sung; `None` until then.
@@ -106,6 +113,8 @@ impl From<Request> for RequestView {
             artist: r.artist,
             viewer: r.viewer_name,
             by_hand: r.by_hand,
+            points: r.redemption.is_some(),
+            random: r.random,
             requested_at: db::time(r.requested_at),
             finished_at: r.finished_at.map(db::time),
         }
@@ -134,6 +143,8 @@ pub struct ReviewView {
     song: Option<SuggestedSong>,
     /// How close `song` is, in percent (0–99); 0 without one.
     score: u8,
+    /// Requested with channel points: skipping it refunds them.
+    points: bool,
     /// RFC 3339.
     requested_at: String,
 }
@@ -145,6 +156,7 @@ impl From<(Review, Option<Song>)> for ReviewView {
             words: r.words,
             viewer: r.viewer_name,
             score: if song.is_some() { r.score } else { 0 },
+            points: r.redemption.is_some(),
             song: song.map(|s| SuggestedSong {
                 id: s.id,
                 title: s.title,
@@ -352,7 +364,7 @@ async fn song_rules(State(s): State<Arc<Requests>>) -> Json<SongRulesBody> {
     request_body = SongRulesBody,
     responses(
         (status = 200, description = "Saved, as stored; requests from now on follow them", body = SongRulesBody),
-        (status = 400, description = "`songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters", body = ErrorBody),
+        (status = 400, description = "`songs.invalid_rules`: per viewer 1–20, same song and random cooldown 0–365 days, at most 200 blocked names of 1–25 characters, reward IDs of letters, digits and `-` (at most 64, not the same one twice), replies at most 500 characters", body = ErrorBody),
         (status = 500, description = "`settings.save_failed`", body = ErrorBody),
     )
 )]
@@ -361,7 +373,7 @@ async fn set_song_rules(
     body: Result<Json<SongRulesBody>, JsonRejection>,
 ) -> Response {
     let Ok(Json(body)) = body else {
-        return error(StatusCode::BAD_REQUEST, "songs.invalid");
+        return error(StatusCode::BAD_REQUEST, "songs.invalid_rules");
     };
     match s.set_rules(body.rules, body.replies) {
         Ok((rules, replies)) => Json(SongRulesBody { rules, replies }).into_response(),
