@@ -68,7 +68,7 @@
                 </td>
               </template>
               <template v-else>
-                <td class="num muted dash-only" colspan="2">{{ t('rewards.dashboardOnly') }}</td>
+                <td class="num muted" colspan="2">{{ t('rewards.dashboardOnly') }}</td>
                 <td class="num">
                   <Button :label="t('rewards.takeover.button')" text :disabled="full" @click="takeover?.open(r, titles)" />
                 </td>
@@ -252,18 +252,6 @@ small {
 
 .num {
   text-align: end;
-}
-
-/* A narrow page puts each reward on two lines (style.css): the second starts under the name, past the swatch, and
-   drops 要在 Twitch 後台改, which the name's own line already says, so 接管 keeps to that line. */
-@container view (max-width: 45rem) {
-  .table tbody tr > td:nth-child(2) {
-    margin-left: 1.5rem;
-  }
-
-  .dash-only {
-    display: none;
-  }
 }
 
 .note {
