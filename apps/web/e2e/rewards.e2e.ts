@@ -27,7 +27,7 @@ test('the rewards count under the heading lines up with it, not with the card ed
   }
 })
 
-test('on a phone each reward’s second line starts under its name, and 接管 stays on that line', async ({ page }) => {
+test('on a phone each reward is a card: its lines start at the card’s edge, and 接管 ends the card on the right', async ({ page }) => {
   await mockAdmin(page)
   const reward = (id: string, title: string, cost: number) => ({
     id, title, prompt: '', cost, background_color: '#9146FF', is_enabled: true, is_paused: false, is_user_input_required: false,
@@ -45,11 +45,22 @@ test('on a phone each reward’s second line starts under its name, and 接管 s
         range.selectNodeContents(el)
         return range.getBoundingClientRect().left
       }
-      const cost = tr.querySelector('td')!
-      const takeover = tr.querySelector('td:last-child button')!.getBoundingClientRect()
-      const c = cost.getBoundingClientRect()
-      return { aligned: Math.abs(left(tr.querySelector('.name b')!) - left(cost)) <= 1, sameLine: takeover.top < c.bottom && c.top < takeover.bottom }
+      // The card's own edge: the row header (swatch and name) starts there, as in the prototype.
+      const edge = tr.querySelector('th')!.getBoundingClientRect().left
+      const cells = [...tr.querySelectorAll('td')]
+      const action = cells.pop()!
+      const takeover = action.querySelector('button')!.getBoundingClientRect()
+      // The cells that open a line: cost, 用在 and 要在 Twitch 後台改 on a card this narrow.
+      const first = Math.min(...cells.map((td) => td.getBoundingClientRect().left))
+      const opening = cells.filter((td) => td.getBoundingClientRect().left - first <= 1)
+      const row = tr.getBoundingClientRect()
+      return {
+        aligned: opening.length === 3 && opening.every((td) => Math.abs(left(td) - edge) <= 1),
+        last: cells.every((td) => td.getBoundingClientRect().bottom <= takeover.top + 1),
+        right: Math.abs(row.right - parseFloat(getComputedStyle(tr).paddingRight) - takeover.right) <= 1,
+      }
     }),
   )
-  expect(lines).toEqual([{ aligned: true, sameLine: true }, { aligned: true, sameLine: true }])
+  const card = { aligned: true, last: true, right: true }
+  expect(lines).toEqual([card, card])
 })
