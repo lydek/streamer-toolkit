@@ -6,6 +6,16 @@ use toolkit_core::time::Timestamp;
 
 /// Queued requests at most.
 pub(crate) const QUEUE_MAX: usize = 100;
+/// Requests waiting for review at most; past it a request no song matches for sure is not found.
+pub(crate) const REVIEW_MAX: usize = 50;
+/// The rules' limits (docs/modules/songs.md 點歌規則).
+pub(crate) const PER_VIEWER_MAX: u32 = 20;
+pub(crate) const SAME_SONG_DAYS_MAX: u32 = 365;
+pub(crate) const BLOCKED_MAX: usize = 200;
+pub(crate) const BLOCKED_NAME_MAX_CHARS: usize = 25;
+/// A reply's text, as long as a chat message.
+pub(crate) const REPLY_MAX_CHARS: usize = 500;
+const DAY_SECS: i64 = 86_400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestState {
@@ -41,6 +51,29 @@ impl RequestState {
     }
 }
 
+/// The channel point redemption behind a request (Twitch's IDs).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Redemption {
+    pub(crate) id: String,
+    pub(crate) reward_id: String,
+}
+
+/// A redemption to settle on Twitch: fulfilled once its song was sung, refunded on every other way out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settlement {
+    pub(crate) redemption: Redemption,
+    pub(crate) fulfil: bool,
+}
+
+impl Settlement {
+    pub(crate) fn refund(redemption: Redemption) -> Self {
+        Self {
+            redemption,
+            fulfil: false,
+        }
+    }
+}
+
 /// One request, with the song's title and artist as they were, so the history survives the song being deleted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
@@ -62,9 +95,26 @@ pub struct Request {
     pub(crate) requested_at: Timestamp,
     /// When it was sung or removed.
     pub(crate) finished_at: Option<Timestamp>,
+    /// Picked at random (隨機點歌).
+    pub(crate) random: bool,
+    /// Requested with channel points.
+    pub(crate) redemption: Option<Redemption>,
 }
 
 impl Request {
+    /// What leaving for `state` settles on Twitch, when it was requested with channel points: sung fulfils it,
+    /// removed refunds it.
+    pub(crate) fn settlement(&self) -> Option<Settlement> {
+        let fulfil = match self.state {
+            RequestState::Sung => true,
+            RequestState::Removed => false,
+            RequestState::Queued | RequestState::Singing => return None,
+        };
+        self.redemption
+            .clone()
+            .map(|redemption| Settlement { redemption, fulfil })
+    }
+
     /// Moves to `next` if the table allows it.
     pub(crate) fn move_to(&mut self, next: RequestState, now: Timestamp) -> bool {
         if !self.state.can_become(next) {
@@ -76,6 +126,24 @@ impl Request {
         }
         true
     }
+}
+
+/// A request from chat no song matched for sure, waiting for the streamer (待審核).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Review {
+    /// UUID v7.
+    pub(crate) id: String,
+    /// The viewer's words.
+    pub(crate) words: String,
+    pub(crate) viewer_id: Option<String>,
+    pub(crate) viewer_name: Option<String>,
+    /// The closest song open to requests, when one was close enough to suggest; `None` too once it was deleted.
+    pub(crate) song_id: Option<String>,
+    /// How close the suggestion is, in percent; 0 without one.
+    pub(crate) score: u8,
+    pub(crate) requested_at: Timestamp,
+    /// Requested with channel points.
+    pub(crate) redemption: Option<Redemption>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -117,16 +185,52 @@ pub(crate) fn open(song: &Song, categories: &[Category]) -> bool {
         .is_none_or(|c| c.requestable)
 }
 
+/// Whether a viewer (`login`, display `name`) is on the `blocked` list, ignoring case and blanks around.
+pub(crate) fn is_blocked(blocked: &[String], login: &str, name: &str) -> bool {
+    let (login, name) = (normalize(login), normalize(name));
+    blocked
+        .iter()
+        .map(|b| normalize(b))
+        .any(|b| !b.is_empty() && (b == login || b == name))
+}
+
+/// Whole days left (rounded up) before a song sung at `last_sung` may be requested again under a wait of `days`;
+/// `None` when it may be now.
+pub(crate) fn cooldown_left(
+    last_sung: Option<Timestamp>,
+    days: u32,
+    now: Timestamp,
+) -> Option<u32> {
+    let last = last_sung.filter(|_| days > 0)?;
+    let left = i64::from(days) * DAY_SECS - now.duration_since(last).as_secs();
+    (left > 0).then(|| {
+        u32::try_from((left + DAY_SECS - 1) / DAY_SECS)
+            .unwrap_or(days)
+            .min(days)
+    })
+}
+
 /// What a request from chat came to, which picks the reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// Queued, at this place among the queued ones (1 is next).
     Queued(usize),
+    /// Picked at random and queued, at this place.
+    Picked(usize),
+    /// A random pick found nothing to take.
+    NothingToPick,
+    /// No song matched for sure: waiting for review.
+    Review,
     NotFound,
     Several,
     NotOpen,
     AlreadyQueued,
     Full,
+    /// The viewer has as many requests as the rules allow.
+    TooMany,
+    /// The song was sung too recently: this many days left.
+    Cooldown(u32),
+    Blocked,
 }
 
 /// The fixed variables of a reply.
@@ -136,18 +240,21 @@ pub(crate) struct ReplyVars<'a> {
     pub(crate) artist: &'a str,
     pub(crate) position: Option<usize>,
     pub(crate) words: &'a str,
+    pub(crate) days: Option<u32>,
 }
 
-/// The reply with `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` filled in, in one pass: a viewer's words or a title
-/// holding a variable stay as they are.
+/// The reply with `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` filled in, in one pass: a viewer's words or a
+/// title holding a variable stay as they are.
 pub(crate) fn fill(template: &str, v: &ReplyVars) -> String {
     let position = v.position.map(|p| p.to_string()).unwrap_or_default();
+    let days = v.days.map(|d| d.to_string()).unwrap_or_default();
     let vars = [
         ("{觀眾}", v.viewer),
         ("{歌名}", v.title),
         ("{歌手}", v.artist),
         ("{順位}", position.as_str()),
         ("{輸入}", v.words),
+        ("{天數}", days.as_str()),
     ];
     let mut out = String::new();
     let mut rest = template;
@@ -250,13 +357,53 @@ mod tests {
             artist: "",
             position: Some(3),
             words: "{歌名} {計數:x}",
+            days: Some(2),
         };
         assert_eq!(
             fill(
-                "{觀眾} 點了「{歌名}」第 {順位} 首；你打了 {輸入} {未知}",
+                "{觀眾} 點了「{歌名}」第 {順位} 首；你打了 {輸入} {未知}，{天數} 天",
                 &vars
             ),
-            "小魚 點了「{觀眾}」第 3 首；你打了 {歌名} {計數:x} {未知}"
+            "小魚 點了「{觀眾}」第 3 首；你打了 {歌名} {計數:x} {未知}，2 天"
+        );
+    }
+
+    #[test]
+    fn blocked_viewers_match_by_login_or_name_ignoring_case() {
+        let blocked = ["Troll".to_owned(), " 小黑 ".to_owned(), String::new()];
+        assert!(is_blocked(&blocked, "troll", "某人"));
+        assert!(is_blocked(&blocked, "someone", "小黑"));
+        assert!(!is_blocked(&blocked, "fish", "小魚"));
+        assert!(
+            !is_blocked(&blocked, "", ""),
+            "an empty entry blocks nobody"
+        );
+    }
+
+    #[test]
+    fn a_song_waits_whole_days_after_it_was_sung() {
+        let now: Timestamp = "2026-12-05T12:00:00Z".parse().unwrap();
+        let at = |t: &str| Some(t.parse::<Timestamp>().unwrap());
+        assert_eq!(cooldown_left(at("2026-12-05T11:00:00Z"), 3, now), Some(3));
+        assert_eq!(cooldown_left(at("2026-12-03T11:00:00Z"), 3, now), Some(1));
+        assert_eq!(
+            cooldown_left(at("2026-12-02T12:00:00Z"), 3, now),
+            None,
+            "exactly 3 days later"
+        );
+        assert_eq!(
+            cooldown_left(at("2026-12-05T11:00:00Z"), 0, now),
+            None,
+            "no wait"
+        );
+        assert_eq!(cooldown_left(None, 3, now), None, "never sung");
+        // The clock set back: sung "tomorrow".
+        let ahead = at("2026-12-06T12:00:00Z");
+        assert_eq!(cooldown_left(ahead, 0, now), None, "no wait");
+        assert_eq!(
+            cooldown_left(ahead, 3, now),
+            Some(3),
+            "never longer than its days"
         );
     }
 }

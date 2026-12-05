@@ -1,66 +1,267 @@
 <template>
-  <!-- 點歌規則: who can request, how often and how titles are matched. Drawn ahead of its backend (dev mode only). -->
+  <!-- 點歌規則: who can request, how often, how titles are matched, and what the chat bot replies
+       (docs/modules/songs.md). Each change is saved at once and applies to requests from then on. -->
   <FullPage :status="t('songRules.summary')">
-    <FormPanel class="song-rules">
-      <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random">
-        <span class="unit-field">
-          <InputNumber v-model="randomDays" input-id="sr-random" :min="0" :max="365" :use-grouping="false" />
-          <span>{{ t('songRules.days') }}</span>
-        </span>
-      </FormRow>
-      <FormRow :label="t('songRules.favorOld')" label-id="sr-old" end>
-        <ToggleSwitch disabled aria-labelledby="sr-old" />
-      </FormRow>
-      <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
-        <ToggleSwitch disabled aria-labelledby="sr-fuzzy" />
-      </FormRow>
-      <FormRow :label="t('songRules.perViewer')" input-id="sr-per-viewer">
-        <span class="unit-field">
-          <InputNumber v-model="perViewer" input-id="sr-per-viewer" :min="1" :max="20" :use-grouping="false" />
-          <span>{{ t('songRules.songs') }}</span>
-        </span>
-      </FormRow>
-      <FormRow :label="t('songRules.sameSong')" input-id="sr-same">
-        <span class="unit-field">
-          <InputNumber v-model="sameDays" input-id="sr-same" :min="0" :max="365" :use-grouping="false" />
-          <span>{{ t('songRules.sameSongUnit') }}</span>
-        </span>
-      </FormRow>
-      <FormRow :label="t('songRules.blocked')" label-id="sr-blocked">
-        <span class="unit-field">
-          <span class="muted">{{ preview ? t('songRules.blockedCount', { n: preview.blockedViewers }) : t('songRules.noneBlocked') }}</span>
-          <Button :label="t('songRules.change')" text size="small" disabled />
-        </span>
-      </FormRow>
-      <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
-        <ToggleSwitch disabled aria-labelledby="sr-hint" />
-        <template #hint>{{ t('songRules.hintPreview') }}</template>
-      </FormRow>
-    </FormPanel>
+    <p v-if="!form" :role="loadFailed ? 'alert' : undefined">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
+    <div v-else class="song-rules">
+      <FormPanel>
+        <FormRow :label="t('songRules.fuzzy')" label-id="sr-fuzzy" end>
+          <ToggleSwitch v-model="form.rules.fuzzy" aria-labelledby="sr-fuzzy" @update:model-value="save" />
+        </FormRow>
+        <FormRow :label="t('songRules.perViewer')" input-id="sr-per-viewer">
+          <span class="unit-field">
+            <InputNumber
+              v-model="form.rules.per_viewer"
+              input-id="sr-per-viewer"
+              :min="1"
+              :max="20"
+              :use-grouping="false"
+              :allow-empty="false"
+              @blur="save"
+              @keydown.enter="save"
+            />
+            <span>{{ t('songRules.songs') }}</span>
+          </span>
+        </FormRow>
+        <FormRow :label="t('songRules.sameSong')" input-id="sr-same">
+          <span class="unit-field">
+            <InputNumber
+              v-model="form.rules.same_song_days"
+              input-id="sr-same"
+              :min="0"
+              :max="365"
+              :use-grouping="false"
+              :allow-empty="false"
+              @blur="save"
+              @keydown.enter="save"
+            />
+            <span>{{ t('songRules.sameSongUnit') }}</span>
+          </span>
+        </FormRow>
+        <FormRow :label="t('songRules.blocked')" input-id="sr-blocked" top>
+          <div class="blocked">
+            <ul v-if="form.rules.blocked.length" class="names">
+              <li v-for="name in form.rules.blocked" :key="name">
+                {{ name }}
+                <Button icon="pi pi-times" text size="small" :aria-label="t('songRules.unblock', { name })" @click="unblock(name)" />
+              </li>
+            </ul>
+            <form class="add-name" @submit.prevent="block">
+              <InputText id="sr-blocked" v-model="name" :maxlength="25" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
+              <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" :disabled="!name.trim()" />
+            </form>
+          </div>
+        </FormRow>
+        <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open">
+          <div class="chips" role="group" aria-labelledby="sr-open">
+            <Button
+              v-for="c in categories"
+              :key="c.id"
+              :label="c.name"
+              :icon="c.requestable ? 'pi pi-check' : undefined"
+              size="small"
+              :severity="c.requestable ? undefined : 'secondary'"
+              :outlined="!c.requestable"
+              :aria-pressed="c.requestable"
+              :data-category="c.id"
+              @click="toggleCategory(c)"
+            />
+          </div>
+        </FormRow>
+        <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`">
+          <Select
+            v-model="form.rules[key]"
+            :options="rewardOptions(key)"
+            option-label="label"
+            option-value="value"
+            :aria-labelledby="`sr-${key}`"
+            :placeholder="t('songRules.noReward')"
+            :pt="{ label: { 'aria-describedby': notOurs(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
+            @update:model-value="save"
+          />
+          <template v-if="notOurs(form.rules[key])" #hint>
+            <span :id="`sr-${key}-hint`">{{ t('songRules.notOurs') }}</span>
+          </template>
+        </FormRow>
+        <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random">
+          <span class="unit-field">
+            <InputNumber
+              v-model="form.rules.random_days"
+              input-id="sr-random"
+              :min="0"
+              :max="365"
+              :use-grouping="false"
+              :allow-empty="false"
+              @blur="save"
+              @keydown.enter="save"
+            />
+            <span>{{ t('songRules.days') }}</span>
+          </span>
+        </FormRow>
+        <FormRow :label="t('songRules.favorOld')" label-id="sr-old" end>
+          <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
+        </FormRow>
+        <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
+          <ToggleSwitch disabled aria-labelledby="sr-hint" />
+          <template #hint>{{ t('songRules.hintPreview') }}</template>
+        </FormRow>
+      </FormPanel>
+
+      <FormPanel :heading="t('songRules.replies')">
+        <FormRow v-for="key in REPLIES" :key="key" :label="t(`songRules.reply.${key}`)" :input-id="`sr-reply-${key}`">
+          <InputText
+            :id="`sr-reply-${key}`"
+            v-model="form.replies[key]"
+            :maxlength="500"
+            class="reply"
+            autocomplete="off"
+            @blur="save"
+            @keydown.enter="save"
+          />
+        </FormRow>
+        <template #foot>
+          <p class="muted">{{ t('songRules.variables') }}</p>
+        </template>
+      </FormPanel>
+    </div>
   </FullPage>
 </template>
 
 <script setup lang="ts">
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
+import { useToast } from 'primevue/usetoast'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { errorToast } from './toasts'
+
+type Body = Schemas['SongRulesBody']
+type Category = Schemas['CategoryView']
+const REPLIES = [
+  'queued',
+  'random_queued',
+  'random_none',
+  'review',
+  'not_found',
+  'several',
+  'not_open',
+  'already_queued',
+  'full',
+  'too_many',
+  'cooldown',
+  'blocked',
+] as const
+const REWARDS = ['reward_id', 'random_reward_id'] as const
 
 const { t } = useI18n()
-const randomDays = ref(7)
-const perViewer = ref(2)
-const sameDays = ref(3)
-const preview = shallowRef<typeof import('./preview/songs')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.value = m))
+const toast = useToast()
+const form = ref<Body>()
+const loadFailed = ref(false)
+const categories = shallowRef<Category[]>([])
+const rewards = shallowRef<Schemas['ChannelReward'][]>([])
+const name = ref('')
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+// The other song reward is left out (one reward does one thing); the saved one stays listed (by its ID) when Twitch
+// cannot list the channel's rewards or it was deleted.
+function rewardOptions(key: (typeof REWARDS)[number]) {
+  const other = form.value?.rules[key === 'reward_id' ? 'random_reward_id' : 'reward_id']
+  const saved = form.value?.rules[key]
+  const options = [
+    { value: null as string | null, label: t('songRules.noReward') },
+    ...rewards.value.filter((r) => r.id !== other).map((r) => ({ value: r.id, label: r.title })),
+  ]
+  if (saved && !rewards.value.some((r) => r.id === saved)) options.push({ value: saved, label: saved })
+  return options
+}
+
+// Twitch lets only the toolkit's own rewards be refunded.
+const notOurs = (id: string | null | undefined) => rewards.value.some((r) => r.id === id && !r.manageable)
+
+async function load() {
+  form.value = await api(client.GET('/api/admin/song-rules'))
+}
+
+// Saves (and category switches) run one at a time, each rules save with the whole form as it is then.
+let queue: Promise<unknown> = Promise.resolve()
+let waiting = 0
+function save() {
+  waiting++
+  queue = queue.then(async () => {
+    waiting--
+    if (!form.value) return
+    const sent = form.value.rules.blocked
+    try {
+      const saved = await api(client.PUT('/api/admin/song-rules', { body: form.value }))
+      // The Host trims and dedupes the names; the rest comes back as sent. Names changed meanwhile stay, for the
+      // save already queued behind this one.
+      if (form.value.rules.blocked === sent) form.value.rules.blocked = saved.rules.blocked
+    } catch (e) {
+      toast.add(errorToast(message(e)))
+      // A save queued behind this one carries the changes made since; reading the saved rules now would drop them.
+      if (!waiting) await load().catch(() => {})
+    }
+  })
+  return queue
+}
+
+function block() {
+  const typed = name.value.trim()
+  if (!typed || !form.value) return
+  name.value = ''
+  // The Host keeps each name once, ignoring case and a leading @.
+  const same = (n: string) => n.replace(/^@/, '').trim().toLowerCase()
+  if (form.value.rules.blocked.some((b) => same(b) === same(typed))) return
+  form.value.rules.blocked = [...form.value.rules.blocked, typed]
+  void save()
+}
+
+function unblock(n: string) {
+  if (!form.value) return
+  form.value.rules.blocked = form.value.rules.blocked.filter((b) => b !== n)
+  void save()
+}
+
+// In the save queue, so two quick switches are read back in order.
+function toggleCategory(c: Category) {
+  queue = queue.then(async () => {
+    try {
+      await api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name: c.name, requestable: !c.requestable } }))
+    } catch (e) {
+      toast.add(errorToast(message(e)))
+    }
+    categories.value = (await api(client.GET('/api/admin/song-list')).catch(() => ({ categories: categories.value }))).categories
+  })
+  return queue
+}
+
+load().catch((e: unknown) => {
+  loadFailed.value = true
+  toast.add(errorToast(message(e)))
+})
+api(client.GET('/api/admin/song-list')).then(
+  (list) => (categories.value = list.categories),
+  () => {},
+)
+// Without the scope to read them, only the saved IDs show.
+api(client.GET('/api/admin/rewards')).then(
+  (list) => (rewards.value = list),
+  () => {},
+)
 </script>
 
 <style scoped>
 .song-rules {
+  display: grid;
+  gap: 1rem;
   max-width: 60rem;
 }
 
@@ -75,7 +276,52 @@ if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.val
   width: 5rem;
 }
 
+.blocked {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: 0.625rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 999px;
+}
+
+.add-name {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.add-name .p-inputtext {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.reply {
+  width: 100%;
+}
+
 .muted {
+  margin: 0;
   color: var(--p-text-muted-color);
 }
 </style>

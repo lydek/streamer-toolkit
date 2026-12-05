@@ -573,6 +573,8 @@ pub(crate) enum RewardUse {
     Checkin,
     Sound,
     Media,
+    Songs,
+    RandomSong,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -602,8 +604,8 @@ pub(crate) struct TakenOver {
         (status = 502, body = ErrorBody),
     )
 )]
-/// Makes a toolkit reward with the original's settings under a new title, then points check-in, the reward sound
-/// and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+/// Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the
+/// reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
 pub(super) async fn take_over_reward(
     State(s): State<Arc<AdminState>>,
     Path(original): Path<String>,
@@ -668,6 +670,12 @@ pub(super) async fn take_over_reward(
         RewardUse::Checkin,
         s.checkin.repoint_reward(&original, &new_id),
     );
+    let (song, random, saved) = s.songs.repoint_reward(&original, &new_id);
+    for (used, what) in [(song, RewardUse::Songs), (random, RewardUse::RandomSong)] {
+        if used {
+            note(what, saved.clone().map(|()| true));
+        }
+    }
     let (old_slot, new_slot) = (format!("reward.{original}"), format!("reward.{new_id}"));
     if let Some(sound) = s.sounds.slots().get(&old_slot).cloned() {
         let result = s
@@ -851,12 +859,20 @@ pub(super) fn settles(data_dir: &std::path::Path) -> bool {
         .unwrap_or(true)
 }
 
-/// Whether a redemption of `reward_id` arriving now is settled by what it played: the switch is on, and it is not
-/// the check-in reward (check-ins keep their own records and rules).
+/// Whether a redemption of `reward_id` arriving now is settled by what it played: the switch is on, and it is
+/// neither the check-in reward (check-ins keep their own records and rules) nor a song reward (settled once sung
+/// or refunded).
 pub(super) fn settles_reward(data_dir: &std::path::Path, reward_id: &str) -> bool {
     let saved = toolkit_core::settings::load(data_dir);
+    let rules = &saved.songs.rules;
     saved.settle_redemptions.unwrap_or(true)
-        && saved.checkin.reward_id.as_deref() != Some(reward_id)
+        && [
+            &saved.checkin.reward_id,
+            &rules.reward_id,
+            &rules.random_reward_id,
+        ]
+        .iter()
+        .all(|id| id.as_deref() != Some(reward_id))
 }
 
 /// Turns settling redemptions by what they played on or off; it applies to redemptions that arrive from now on.
@@ -889,7 +905,7 @@ mod tests {
     use super::{RewardChange, settles_reward, valid_twitch_id};
 
     #[test]
-    fn the_check_in_reward_and_a_switch_turned_off_are_not_settled() {
+    fn the_check_in_reward_song_rewards_and_a_switch_turned_off_are_not_settled() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         assert!(settles_reward(&dir, "r-1"), "on when never set");
@@ -897,6 +913,14 @@ mod tests {
             .unwrap();
         assert!(settles_reward(&dir, "r-1"));
         assert!(!settles_reward(&dir, "r-checkin"));
+        toolkit_core::settings::update(&dir, |s| {
+            s.songs.rules.reward_id = Some("r-song".into());
+            s.songs.rules.random_reward_id = Some("r-random".into());
+        })
+        .unwrap();
+        assert!(settles_reward(&dir, "r-1"));
+        assert!(!settles_reward(&dir, "r-song"));
+        assert!(!settles_reward(&dir, "r-random"));
         toolkit_core::settings::update(&dir, |s| s.settle_redemptions = Some(false)).unwrap();
         assert!(!settles_reward(&dir, "r-1"));
     }

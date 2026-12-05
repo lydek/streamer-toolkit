@@ -6,7 +6,7 @@ const modules = [{ id: 'songs', enabled: true, closed: false }]
 
 test('the add-song form stays one control high instead of stretching the song picker', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.goto('/admin/songs')
   const form = page.getByRole('form', { name: zh.songs.add })
@@ -28,7 +28,7 @@ test('the add-song form stays one control high instead of stretching the song pi
 
 test('two columns on a wide window, one from 800px down', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.goto('/admin/songs')
   const now = page.getByRole('region', { name: zh.songs.now })
@@ -46,7 +46,7 @@ test('two columns on a wide window, one from 800px down', async ({ page }) => {
 
 test('in the right column the add form is two rows: the song picker, then the viewer and 加入', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/admin/songs')

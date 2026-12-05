@@ -2388,8 +2388,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Makes a toolkit reward with the original's settings under a new title, then points check-in, the reward sound
-         *     and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
+         * Makes a toolkit reward with the original's settings under a new title, then points check-in, 點歌, 隨機點歌, the
+         *     reward sound and the reward video or GIF at it. The original is left as it is: the toolkit cannot change it.
          */
         post: operations["take_over_reward"];
         delete?: never;
@@ -2930,6 +2930,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/song-requests/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["skip_review"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/song-requests/reviews/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/song-requests/{id}": {
         parameters: {
             query?: never;
@@ -2956,6 +2988,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["start_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/song-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["song_rules"];
+        put: operations["set_song_rules"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3401,6 +3449,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptReview: {
+            /** @description At most 100 characters; empty: no artist. */
+            artist?: string;
+            /** @description The song to queue (1–100 characters): one on the list, or added to it uncategorised. */
+            title: string;
+        };
         AddOverlayBody: {
             /**
              * Format: int32
@@ -6301,6 +6355,8 @@ export interface components {
         RequestBoard: {
             /** @description In order; the first one is next. */
             queued: components["schemas"]["RequestView"][];
+            /** @description Waiting for review (待審核), the oldest first. */
+            reviews: components["schemas"]["ReviewView"][];
             singing: components["schemas"]["RequestView"] | null;
             /** @description The latest first, at most 50. */
             sung: components["schemas"]["RequestView"][];
@@ -6317,6 +6373,10 @@ export interface components {
             /** @description RFC 3339: when it was sung; `None` until then. */
             finished_at: string | null;
             id: string;
+            /** @description Requested with channel points. */
+            points: boolean;
+            /** @description Picked at random (隨機點歌). */
+            random: boolean;
             /** @description RFC 3339. */
             requested_at: string;
             /** @description `None` once the song was deleted from the list. */
@@ -6351,6 +6411,24 @@ export interface components {
             message: string;
             /** @description `false`: only tag the chat line (回訪 · N 天沒來); `true`: post the message. */
             post: boolean;
+        };
+        /** @description A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text. */
+        ReviewView: {
+            id: string;
+            /** @description Requested with channel points: skipping it refunds them. */
+            points: boolean;
+            /** @description RFC 3339. */
+            requested_at: string;
+            /**
+             * Format: int32
+             * @description How close `song` is, in percent (0–99); 0 without one.
+             */
+            score: number;
+            song: components["schemas"]["SuggestedSong"] | null;
+            /** @description Who asked (a display name). */
+            viewer: string | null;
+            /** @description What the viewer typed. */
+            words: string;
         };
         /** @description A channel points reward of the signed-in channel, for picking the check-in reward. `title` is raw Twitch text. */
         Reward: {
@@ -6397,7 +6475,7 @@ export interface components {
          * @description A setting that used the original reward.
          * @enum {string}
          */
-        RewardUse: "checkin" | "sound" | "media";
+        RewardUse: "checkin" | "sound" | "media" | "songs" | "random_song";
         RunScript: {
             /** @description The script file's text: `{"steps": [{"type": "chat" | "alert" | "checkin" | "stop", "at": <ms>, …}]}`. */
             script: string;
@@ -6718,6 +6796,111 @@ export interface components {
         SongLibrary: {
             categories: components["schemas"]["CategoryView"][];
             songs: components["schemas"]["SongView"][];
+        };
+        /**
+         * @description One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` are filled in. An empty
+         *     reply posts nothing.
+         */
+        SongReplies: {
+            /** @default {觀眾}「{歌名}」已經在待唱了 */
+            already_queued: string;
+            /**
+             * @description The viewer may not request.
+             * @default {觀眾} 現在不能點歌
+             */
+            blocked: string;
+            /**
+             * @description The song was sung too recently; `{天數}` is the days left.
+             * @default {觀眾}「{歌名}」最近唱過，{天數} 天後才能再點
+             */
+            cooldown: string;
+            /** @default {觀眾} 待唱已經滿了，晚點再點 */
+            full: string;
+            /** @default {觀眾} 歌單裡找不到「{輸入}」 */
+            not_found: string;
+            /**
+             * @description Its category is closed for requests.
+             * @default {觀眾}「{歌名}」現在不開放點
+             */
+            not_open: string;
+            /** @default {觀眾} 點了「{歌名}」，排在第 {順位} 首 */
+            queued: string;
+            /**
+             * @description A random pick found nothing to take (no open song, or all of them waiting).
+             * @default {觀眾} 現在沒有能抽的歌
+             */
+            random_none: string;
+            /**
+             * @description A song picked at random was queued.
+             * @default {觀眾} 抽到「{歌名}」，排在第 {順位} 首
+             */
+            random_queued: string;
+            /**
+             * @description No song matched for sure: it waits for the streamer's review.
+             * @default {觀眾}「{輸入}」等實況主確認後再排入
+             */
+            review: string;
+            /**
+             * @description Several songs have that title.
+             * @default {觀眾} 有好幾首「{輸入}」，請加上歌手
+             */
+            several: string;
+            /**
+             * @description The viewer has as many requests as the rules allow.
+             * @default {觀眾} 你點的歌還沒唱完，唱完再點
+             */
+            too_many: string;
+        };
+        /** @description 點歌規則: they apply to requests from chat (and channel points), never to the streamer's own. */
+        SongRules: {
+            /**
+             * @description Viewers who may not request: a login or display name each, compared ignoring case.
+             * @default []
+             */
+            blocked: string[];
+            /**
+             * @description The longer since a song was last requested, the likelier a random pick takes it.
+             * @default true
+             */
+            favor_old: boolean;
+            /**
+             * @description Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.
+             * @default true
+             */
+            fuzzy: boolean;
+            /**
+             * Format: int32
+             * @description Requests one viewer may have queued, singing or waiting for review at once (1–20).
+             * @default 2
+             */
+            per_viewer: number;
+            /**
+             * Format: int32
+             * @description Days a song picked at random is not picked again (0–365).
+             * @default 7
+             */
+            random_days: number;
+            /**
+             * @description The channel point reward whose redemptions request a song picked at random (隨機點歌).
+             * @default null
+             */
+            random_reward_id: string | null;
+            /**
+             * @description The channel point reward whose redemptions request the song typed in (點歌).
+             * @default null
+             */
+            reward_id: string | null;
+            /**
+             * Format: int32
+             * @description Days after a song was sung before it may be requested again (0–365); 0: no wait.
+             * @default 3
+             */
+            same_song_days: number;
+        };
+        /** @description 點歌規則 and the chat bot's replies. */
+        SongRulesBody: {
+            replies: components["schemas"]["SongReplies"];
+            rules: components["schemas"]["SongRules"];
         };
         /** @description A song on the list. `title`, `artist` and `youtube_url` are the broadcaster's text, shown as text. */
         SongView: {
@@ -7058,6 +7241,12 @@ export interface components {
              * @description This stream's raids from the channel added up.
              */
             viewers: number;
+        };
+        /** @description A song suggested for a review. */
+        SuggestedSong: {
+            artist: string;
+            id: string;
+            title: string;
         };
         /**
          * @description Which tab groups the admin UI pins in its tab bar, in order (the rest go into "More"; `[]` pins none), and
@@ -15690,6 +15879,104 @@ export interface operations {
             };
         };
     };
+    skip_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A request waiting for review */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skipped; nothing is queued */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A request waiting for review */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptReview"];
+            };
+        };
+        responses: {
+            /** @description Queued for the viewer; a song not on the list was added to it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.invalid`: a bad title or artist, or the list is full */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.not_found`: no such review */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     remove_request: {
         parameters: {
             query?: never;
@@ -15765,6 +16052,67 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    song_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongRulesBody"];
+                };
+            };
+        };
+    };
+    set_song_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SongRulesBody"];
+            };
+        };
+        responses: {
+            /** @description Saved, as stored; requests from now on follow them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongRulesBody"];
+                };
+            };
+            /** @description `songs.invalid_rules`: per viewer 1–20, same song and random cooldown 0–365 days, at most 200 blocked names of 1–25 characters, reward IDs of letters, digits and `-` (at most 64, not the same one twice), replies at most 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

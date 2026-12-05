@@ -8,7 +8,8 @@ use crate::{
     application::{RepositoryError, SongRepository, requests::RequestRepository},
     domain::{
         Category, ImportPlan, Song, normalize,
-        requests::{Request, RequestState},
+        random::History,
+        requests::{Redemption, Request, RequestState, Review, Settlement},
         song_key,
     },
 };
@@ -16,6 +17,7 @@ use toolkit_core::time::{self, Timestamp};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
 
+#[derive(Clone)]
 pub struct SqliteSongs {
     pool: SqlitePool,
 }
@@ -219,6 +221,17 @@ struct RequestRow {
     position: i64,
     requested_at: String,
     finished_at: Option<String>,
+    random: bool,
+    redemption_id: Option<String>,
+    reward_id: Option<String>,
+}
+
+/// The redemption stored as its two IDs.
+fn redemption(id: Option<String>, reward_id: Option<String>) -> Option<Redemption> {
+    Some(Redemption {
+        id: id?,
+        reward_id: reward_id?,
+    })
 }
 
 fn parse_time(t: &str) -> Option<Timestamp> {
@@ -241,6 +254,8 @@ impl TryFrom<RequestRow> for Request {
             viewer_name: r.viewer_name,
             by_hand: r.by_hand,
             position: r.position,
+            random: r.random,
+            redemption: redemption(r.redemption_id, r.reward_id),
         })
     }
 }
@@ -248,7 +263,8 @@ impl TryFrom<RequestRow> for Request {
 /// The columns of `songs_requests`, in `RequestRow` order (a macro, so queries stay static strings).
 macro_rules! request_columns {
     () => {
-        "id, song_id, title, artist, viewer_id, viewer_name, by_hand, state, position, requested_at, finished_at"
+        "id, song_id, title, artist, viewer_id, viewer_name, by_hand, state, position, requested_at, finished_at, \
+         random, redemption_id, reward_id"
     };
 }
 
@@ -280,35 +296,22 @@ impl RequestRepository for SqliteSongs {
 
     async fn add_request(&self, r: &Request) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
-        sqlx::query(concat!(
-            "INSERT INTO songs_requests (",
-            request_columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        ))
-        .bind(&r.id)
-        .bind(&r.song_id)
-        .bind(&r.title)
-        .bind(&r.artist)
-        .bind(&r.viewer_id)
-        .bind(&r.viewer_name)
-        .bind(r.by_hand)
-        .bind(r.state.as_str())
-        .bind(r.position)
-        .bind(time(r.requested_at))
-        .bind(r.finished_at.map(time))
-        .execute(&mut *tx)
-        .await
-        .map_err(storage)?;
-        sqlx::query("UPDATE songs_songs SET request_count = request_count + 1 WHERE id = ?")
-            .bind(&r.song_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(storage)?;
+        insert_request(&mut tx, r).await?;
         tx.commit().await.map_err(storage)
     }
 
-    async fn save_requests(&self, rs: &[Request]) -> Result<(), RepositoryError> {
+    async fn save_requests(
+        &self,
+        rs: &[Request],
+        settle: &[Settlement],
+    ) -> Result<Vec<Settlement>, RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
+        let mut kept = Vec::new();
+        for s in settle {
+            if insert_settlement(&mut tx, s).await? {
+                kept.push(s.clone());
+            }
+        }
         for r in rs {
             sqlx::query(
                 "UPDATE songs_requests SET state = ?, position = ?, finished_at = ? WHERE id = ?",
@@ -329,8 +332,237 @@ impl RequestRepository for SqliteSongs {
                     .map_err(storage)?;
             }
         }
-        tx.commit().await.map_err(storage)
+        tx.commit().await.map_err(storage)?;
+        Ok(kept)
     }
+
+    async fn reviews(&self) -> Result<Vec<Review>, RepositoryError> {
+        let rows: Vec<ReviewRow> = sqlx::query_as(
+            "SELECT id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id \
+             FROM songs_reviews ORDER BY requested_at, id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        rows.into_iter().map(Review::try_from).collect()
+    }
+
+    async fn add_review(&self, r: &Review) -> Result<(), RepositoryError> {
+        sqlx::query(
+            "INSERT INTO songs_reviews \
+             (id, words, viewer_id, viewer_name, song_id, score, requested_at, redemption_id, reward_id) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&r.id)
+        .bind(&r.words)
+        .bind(&r.viewer_id)
+        .bind(&r.viewer_name)
+        .bind(&r.song_id)
+        .bind(i64::from(r.score))
+        .bind(time(r.requested_at))
+        .bind(r.redemption.as_ref().map(|x| &x.id))
+        .bind(r.redemption.as_ref().map(|x| &x.reward_id))
+        .execute(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    async fn accept_review(&self, review_id: &str, r: &Request) -> Result<bool, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let gone = sqlx::query("DELETE FROM songs_reviews WHERE id = ?")
+            .bind(review_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?
+            .rows_affected()
+            == 0;
+        if gone {
+            return Ok(false);
+        }
+        insert_request(&mut tx, r).await?;
+        tx.commit().await.map_err(storage)?;
+        Ok(true)
+    }
+
+    async fn delete_review(
+        &self,
+        id: &str,
+        settle: Option<&Settlement>,
+    ) -> Result<Option<bool>, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let done = sqlx::query("DELETE FROM songs_reviews WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        if done.rows_affected() == 0 {
+            return Ok(None);
+        }
+        let kept = match settle {
+            Some(s) => insert_settlement(&mut tx, s).await?,
+            None => false,
+        };
+        tx.commit().await.map_err(storage)?;
+        Ok(Some(kept))
+    }
+
+    async fn history(&self) -> Result<History, RepositoryError> {
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT song_id, MAX(requested_at), MAX(CASE WHEN random THEN requested_at END) \
+             FROM songs_requests WHERE song_id IS NOT NULL GROUP BY song_id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        let mut history = History::default();
+        for (song, any, random) in rows {
+            if let Some(t) = parse_time(&any) {
+                history.last_requested.insert(song.clone(), t);
+            }
+            if let Some(t) = random.as_deref().and_then(parse_time) {
+                history.last_random.insert(song, t);
+            }
+        }
+        Ok(history)
+    }
+
+    async fn known_redemption(&self, id: &str) -> Result<bool, RepositoryError> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM songs_requests WHERE redemption_id = ?1) \
+             OR EXISTS (SELECT 1 FROM songs_reviews WHERE redemption_id = ?1) \
+             OR EXISTS (SELECT 1 FROM songs_settlements WHERE redemption_id = ?1)",
+        )
+        .bind(id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(storage)
+    }
+
+    async fn add_settlement(&self, s: &Settlement) -> Result<bool, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let added = insert_settlement(&mut tx, s).await?;
+        tx.commit().await.map_err(storage)?;
+        Ok(added)
+    }
+
+    async fn pending_settlements(&self) -> Result<Vec<Settlement>, RepositoryError> {
+        let rows: Vec<(String, String, bool)> = sqlx::query_as(
+            "SELECT redemption_id, reward_id, fulfil FROM songs_settlements WHERE state = 'pending' \
+             ORDER BY decided_at",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, reward_id, fulfil)| Settlement {
+                redemption: Redemption { id, reward_id },
+                fulfil,
+            })
+            .collect())
+    }
+
+    async fn finish_settlement(
+        &self,
+        redemption_id: &str,
+        error: Option<&str>,
+    ) -> Result<(), RepositoryError> {
+        sqlx::query(
+            "UPDATE songs_settlements SET state = CASE WHEN ?2 IS NULL THEN 'done' ELSE 'failed' END, error = ?2 \
+             WHERE redemption_id = ?1",
+        )
+        .bind(redemption_id)
+        .bind(error)
+        .execute(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(())
+    }
+}
+
+/// Keeps what a redemption came to, to send to Twitch; `false` when it was decided already (nothing changes).
+async fn insert_settlement(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    s: &Settlement,
+) -> Result<bool, RepositoryError> {
+    let done = sqlx::query(
+        "INSERT INTO songs_settlements (redemption_id, reward_id, fulfil, decided_at) VALUES (?, ?, ?, ?) \
+         ON CONFLICT (redemption_id) DO NOTHING",
+    )
+    .bind(&s.redemption.id)
+    .bind(&s.redemption.reward_id)
+    .bind(s.fulfil)
+    .bind(time(Timestamp::now()))
+    .execute(&mut **tx)
+    .await
+    .map_err(storage)?;
+    Ok(done.rows_affected() > 0)
+}
+
+#[derive(sqlx::FromRow)]
+struct ReviewRow {
+    id: String,
+    words: String,
+    viewer_id: Option<String>,
+    viewer_name: Option<String>,
+    song_id: Option<String>,
+    score: i64,
+    requested_at: String,
+    redemption_id: Option<String>,
+    reward_id: Option<String>,
+}
+
+impl TryFrom<ReviewRow> for Review {
+    type Error = RepositoryError;
+    fn try_from(r: ReviewRow) -> Result<Self, RepositoryError> {
+        let bad = || RepositoryError(format!("songs_reviews row {} is malformed", r.id));
+        Ok(Review {
+            score: u8::try_from(r.score).map_err(|_| bad())?,
+            requested_at: parse_time(&r.requested_at).ok_or_else(bad)?,
+            id: r.id,
+            words: r.words,
+            viewer_id: r.viewer_id,
+            viewer_name: r.viewer_name,
+            song_id: r.song_id,
+            redemption: redemption(r.redemption_id, r.reward_id),
+        })
+    }
+}
+
+/// Inserts a queued request and counts it on its song.
+async fn insert_request(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    r: &Request,
+) -> Result<(), RepositoryError> {
+    sqlx::query(concat!(
+        "INSERT INTO songs_requests (",
+        request_columns!(),
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ))
+    .bind(&r.id)
+    .bind(&r.song_id)
+    .bind(&r.title)
+    .bind(&r.artist)
+    .bind(&r.viewer_id)
+    .bind(&r.viewer_name)
+    .bind(r.by_hand)
+    .bind(r.state.as_str())
+    .bind(r.position)
+    .bind(time(r.requested_at))
+    .bind(r.finished_at.map(time))
+    .bind(r.random)
+    .bind(r.redemption.as_ref().map(|x| &x.id))
+    .bind(r.redemption.as_ref().map(|x| &x.reward_id))
+    .execute(&mut **tx)
+    .await
+    .map_err(storage)?;
+    sqlx::query("UPDATE songs_songs SET request_count = request_count + 1 WHERE id = ?")
+        .bind(&r.song_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once by the name of
