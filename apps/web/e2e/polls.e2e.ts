@@ -54,7 +54,7 @@ test('the scope notice is as wide as the page, and on a phone the icon stays bes
   await page.route('**/api/admin/polls/templates', (r) => r.fulfill({ json: [] }))
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/admin/polls')
-  const notice = page.locator('main > p.service-warn')
+  const notice = page.locator('main > p.banner.warn')
   await expect(notice).toBeVisible()
   const top_ = page.locator('main > .page-top')
   const [n, top] = await Promise.all([notice.boundingBox(), top_.boundingBox()])

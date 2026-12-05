@@ -24,9 +24,9 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label }
 
 test('turning a built feature off hides its tabs, also after a reload, and on brings them back', async ({ page }) => {
   await openFeatures(page)
-  // 31 features can be switched (features.ts, without the always-on ones).
+  // 30 features can be switched (features.ts, without the always-on ones).
   await expect(page.getByRole('status').filter({ hasText: '已開啟' })).toHaveText(
-    zh.features.count.replace('{on}', '5').replace('{all}', '31'),
+    zh.features.count.replace('{on}', '5').replace('{all}', '30'),
   )
 
   await sw(page, 'sound').click()
