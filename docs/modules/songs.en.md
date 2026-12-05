@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 6bc9adb2c625ceba1acc973d73c24edc56db4c9735fbe2cc555b1795e9b58307 -->
+<!-- source: docs/modules/songs.md source-sha256: a35fdfb9a2d1dc1550ade4e8f170aef60525f23d79b8ae36603cd1b40b488a8c -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -89,6 +89,11 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth (original key).
 - The 練唱台 page shows whether it is connected and the accompaniment states of the song being sung and the queue, and can open the booth in its own window; the booth's screen is never embedded in the admin UI.
 - With the booth not running or not reachable, song requests work as usual, only without accompaniment states.
+- The song list page's YouTube 連結 (YouTube links) card shows how many songs have a link; 幫沒有的找 (find the missing ones) hands the songs without a link (artist and title), 5 at a time, to the booth to search YouTube, taking the first video:
+  - A sure find (the video title holds the whole song title, at least 2 characters, and the artist, when there is one, is in the title or the channel name) is saved to the song list at once.
+  - The others are listed: with a video, 用這部 (use this one) or paste a link; with none found, paste a link. Saved links are checked as the song list checks them.
+  - The song list is read again before saving: a link added by hand while searching is kept, and a song whose title or artist changed is listed for you to pick instead; leaving the page stops it, cancelling the search in flight.
+  - With the booth off or not connected the button is disabled, saying to turn the booth on or connect it first. A title holding a YouTube address is not searched (the booth would read it as a whole playlist).
 
 ## State transitions
 | From | Can become |
@@ -121,6 +126,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
 - The song overlay follows each change, showing the song being sung and the next 5, empty with nothing queued, viewers' words as text only.
 - Title hints come only for songs sung before that are not queued or singing, at most once per song in 60 seconds; request commands, the bot's own messages and simulated events never trigger one, and with the rule off there are none.
+- Finding links saves only sure finds, and lets you pick or paste the rest; it is disabled while the booth is not connected.
 - The booth is only reached at an address on this machine; with it not running, song requests work as usual, only without accompaniment states; accompaniment states, preparing and practising are tested against a fake booth.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

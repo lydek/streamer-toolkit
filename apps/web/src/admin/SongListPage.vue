@@ -57,7 +57,36 @@
             </tr>
           </tbody>
         </table>
-        <div class="tbl-foot"><span class="note">{{ t('songList.links', { n: songs.length, linked }) }}</span></div>
+      </section>
+
+      <!-- YouTube 連結: 練唱台 prepares accompaniments from them; it can also search YouTube for the songs without one. -->
+      <section class="tbl-wrap" aria-labelledby="links-head" data-links>
+        <div class="tbl-top">
+          <h3 id="links-head" class="tbl-head">{{ t('songList.youtube') }}</h3>
+          <Button
+            :label="t('songList.findLinks')"
+            icon="pi pi-search"
+            severity="secondary"
+            :disabled="!boothConnected || !unlinked.length || finding"
+            @click="findLinks"
+          />
+        </div>
+        <p class="links-body note" role="status">
+          {{ t('songList.links', { n: songs.length, linked }) }}<template v-if="findNote"> · {{ findNote }}</template>
+        </p>
+        <ul v-if="unsure.length" class="unsure">
+          <li v-for="u in unsure" :key="u.song.id" :data-unsure="u.song.id">
+            <span class="t">
+              <b>{{ u.song.title }}</b>
+              <small class="muted">{{ u.video ? t('songList.foundOne', { title: u.video.title, channel: u.video.channel }) : t('songList.foundNone') }}</small>
+            </span>
+            <Button v-if="u.video" :label="t('songList.useThis')" size="small" :disabled="busy" @click="useLink(u, u.video.url)" />
+            <form class="paste" @submit.prevent="useLink(u, u.pasted)">
+              <InputText v-model="u.pasted" size="small" :placeholder="t('songList.pasteLink')" :aria-label="t('songList.pasteLabel', { title: u.song.title })" />
+              <Button :label="t('songList.saveLink')" type="submit" text size="small" :disabled="busy || !u.pasted.trim()" />
+            </form>
+          </li>
+        </ul>
       </section>
     </div>
 
@@ -131,13 +160,14 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { useToast } from 'primevue/usetoast'
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 
 type Song = Schemas['SongView']
@@ -169,6 +199,91 @@ const draft = reactive({ title: '', artist: '', category_id: UNCATEGORISED, yout
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const linked = computed(() => songs.value.filter((s) => s.youtube_url).length)
+const unlinked = computed(() => songs.value.filter((s) => !s.youtube_url))
+
+// 幫沒有的找: songs go to 練唱台 a few at a time; sure finds are saved at once, the rest wait here for the streamer.
+const FIND_BATCH = 5
+type Found = Schemas['FoundVideo']
+interface Unsure {
+  song: Song
+  video: Found | null
+  pasted: string
+}
+const { on: boothOn, connected: boothConnected } = useSingingBooth()
+const finding = ref(false)
+const progress = reactive({ done: 0, total: 0, saved: 0, ran: false })
+const unsure = ref<Unsure[]>([])
+// Leaving the page stops the search, the request in flight included, and saves nothing more.
+const stop = new AbortController()
+onBeforeUnmount(() => stop.abort())
+const findNote = computed(() => {
+  if (finding.value) return t('songList.finding', { done: progress.done, total: progress.total })
+  if (progress.ran) return t('songList.foundSaved', { n: progress.saved, unsure: unsure.value.length })
+  if (!unlinked.value.length) return ''
+  if (!boothOn.value) return t('songList.findNeedsBooth')
+  return boothConnected.value ? '' : t('songList.findOffline')
+})
+
+/** Saves `url` as the song's link, on the song as last read (it may have changed while searching). */
+async function saveLink(id: string, url: string) {
+  const s = songs.value.find((x) => x.id === id)
+  if (!s) return false
+  try {
+    const body = { title: s.title, artist: s.artist, category_id: s.category_id, youtube_url: url }
+    await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
+    return true
+  } catch (e) {
+    toast.add(errorToast(`${s.title}：${message(e)}`))
+    return false
+  }
+}
+
+async function findLinks() {
+  const todo = unlinked.value
+  finding.value = true
+  Object.assign(progress, { done: 0, total: todo.length, saved: 0, ran: true })
+  unsure.value = []
+  try {
+    for (let i = 0; i < todo.length && !stop.signal.aborted; i += FIND_BATCH) {
+      const batch = todo.slice(i, i + FIND_BATCH)
+      const { found } = await api(
+        client.POST('/api/admin/singing-booth/find-links', {
+          body: { songs: batch.map((s) => ({ id: s.id, title: s.title, artist: s.artist })) },
+          signal: stop.signal,
+        }),
+      )
+      await load()
+      for (const f of found) {
+        if (stop.signal.aborted) return
+        const asked = batch.find((s) => s.id === f.id)!
+        const now = songs.value.find((s) => s.id === f.id)
+        // Changed while searching: a link added by hand stays, and a renamed song is not given the old one's video.
+        if (!now || now.youtube_url) continue
+        const same = now.title === asked.title && now.artist === asked.artist
+        if (same && f.sure && f.video && (await saveLink(now.id, f.video.url))) progress.saved++
+        else unsure.value.push({ song: now, video: f.video ?? null, pasted: '' })
+      }
+      progress.done += batch.length
+    }
+  } catch (e) {
+    if (!stop.signal.aborted) toast.add(errorToast(message(e)))
+  } finally {
+    finding.value = false
+    if (!stop.signal.aborted) await load().catch(() => {})
+  }
+}
+
+async function useLink(u: Unsure, url: string) {
+  // Enter in an empty field still submits; an empty link would clear the song's link, not set one.
+  const link = url.trim()
+  if (busy.value || !link) return
+  busy.value = true
+  if (await saveLink(u.song.id, link)) {
+    unsure.value = unsure.value.filter((x) => x !== u)
+    await load().catch(() => {})
+  }
+  busy.value = false
+}
 const status = computed(() => t('songList.summary', { n: songs.value.length }))
 const categoryName = (id: string | null) => categories.value.find((c) => c.id === id)?.name ?? t('songList.uncategorised')
 const categoryOptions = computed(() => [
@@ -195,6 +310,11 @@ async function load() {
   const library = await api(client.GET('/api/admin/song-list'))
   songs.value = library.songs
   categories.value = library.categories
+  // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
+  unsure.value = unsure.value.flatMap((u) => {
+    const song = library.songs.find((s) => s.id === u.song.id)
+    return song && !song.youtube_url ? [{ ...u, song }] : []
+  })
 }
 
 async function run(action: () => Promise<unknown>) {
@@ -343,6 +463,38 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 .add-category {
   padding-top: 0.75rem;
+}
+
+.links-body {
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+}
+
+.unsure {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unsure li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.unsure .t {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.paste {
+  display: flex;
+  flex-direction: row;
+  gap: 0.25rem;
 }
 
 .tools {

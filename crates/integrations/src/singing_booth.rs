@@ -12,6 +12,10 @@ use crate::tls::HttpsClient;
 
 /// Reads answer at once on this machine; preparing only queues a job.
 const TIMEOUT: Duration = Duration::from_secs(5);
+/// Finding videos searches YouTube for each line, four at a time.
+const FIND_TIMEOUT: Duration = Duration::from_secs(60);
+/// Lines sent to find videos at once.
+pub const FIND_MAX: usize = 5;
 /// The library lists every song with up to 3,000 characters of lyrics each.
 const MAX_BODY: usize = 32 * 1024 * 1024;
 
@@ -73,6 +77,58 @@ pub struct Job {
 struct Status {
     #[serde(default)]
     jobs: Vec<Job>,
+}
+
+/// A YouTube video the booth found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Video {
+    /// `https://www.youtube.com/watch?v=<id>`.
+    pub url: String,
+    pub title: String,
+    pub channel: String,
+}
+
+#[derive(Deserialize)]
+struct Found {
+    #[serde(default)]
+    items: Vec<FoundItem>,
+}
+
+#[derive(Deserialize)]
+struct FoundItem {
+    #[serde(default)]
+    input: String,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    channel: String,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+/// Text as compared for [`sure`]: letters and digits only (full-width ones as half-width), lower case.
+fn bare(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            _ => c,
+        })
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Whether `video` is surely the song `title` by `artist`: its title holds the whole song title (2 characters or
+/// more), and the artist, when there is one, is in its title or channel name. Anything less is for the streamer to
+/// check.
+pub fn sure(title: &str, artist: &str, video: &Video) -> bool {
+    let (title, artist) = (bare(title), bare(artist));
+    let (named, channel) = (bare(&video.title), bare(&video.channel));
+    title.chars().count() >= 2
+        && named.contains(&title)
+        && (artist.is_empty() || named.contains(&artist) || channel.contains(&artist))
 }
 
 #[derive(Deserialize)]
@@ -216,6 +272,16 @@ impl Booth {
         path: &str,
         body: Option<serde_json::Value>,
     ) -> Result<T, BoothError> {
+        self.call_within(TIMEOUT, method, path, body).await
+    }
+
+    async fn call_within<T: DeserializeOwned>(
+        &self,
+        timeout: Duration,
+        method: Method,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Result<T, BoothError> {
         let mut req = Request::builder()
             .method(method)
             .uri(format!("{}{path}", self.base))
@@ -227,7 +293,7 @@ impl Booth {
         let req = req
             .body(Full::from(body.map(|b| b.to_string()).unwrap_or_default()))
             .map_err(|_| BoothError::Unreachable)?;
-        let (status, bytes) = tokio::time::timeout(TIMEOUT, async {
+        let (status, bytes) = tokio::time::timeout(timeout, async {
             let res = self.http.request(req).await.ok()?;
             let status = res.status();
             let bytes = Limited::new(res.into_body(), MAX_BODY)
@@ -290,6 +356,52 @@ impl Booth {
         self.call::<serde_json::Value>(Method::POST, "/api/open-app", Some(serde_json::json!({})))
             .await
             .map(|_| ())
+    }
+
+    /// The first YouTube video the booth finds for each of `queries` (at most [`FIND_MAX`]), in their order; `None` for
+    /// none. A query naming a YouTube address finds nothing (the booth would read a whole playlist for one).
+    pub async fn find_videos(&self, queries: &[String]) -> Result<Vec<Option<Video>>, BoothError> {
+        let lines: Vec<String> = queries
+            .iter()
+            .take(FIND_MAX)
+            .map(|q| q.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect();
+        let asked: Vec<&String> = lines
+            .iter()
+            .filter(|l| {
+                let lower = l.to_lowercase();
+                !l.is_empty() && !lower.contains("youtube.com") && !lower.contains("youtu.be")
+            })
+            .collect();
+        if asked.is_empty() {
+            return Ok(vec![None; lines.len()]);
+        }
+        let found: Found = self
+            .call_within(
+                FIND_TIMEOUT,
+                Method::POST,
+                "/api/youtube/resolve",
+                Some(serde_json::json!({ "lines": asked })),
+            )
+            .await?;
+        Ok(lines
+            .iter()
+            .map(|line| {
+                found
+                    .items
+                    .iter()
+                    .find(|it| &it.input == line && it.error.is_none())
+                    .and_then(|it| {
+                        let url = it.url.as_deref()?;
+                        let id = video_id(url)?;
+                        Some(Video {
+                            url: format!("https://www.youtube.com/watch?v={id}"),
+                            title: it.title.clone(),
+                            channel: it.channel.clone(),
+                        })
+                    })
+            })
+            .collect())
     }
 
     /// Opens song `id` in the booth's own window, in its original key.
@@ -359,6 +471,32 @@ pub(crate) mod tests {
             ));
             Json(serde_json::json!({ "seq": 1 }))
         }
+        async fn resolve(
+            State(seen): State<Seen>,
+            headers: HeaderMap,
+            Json(body): Json<serde_json::Value>,
+        ) -> Json<serde_json::Value> {
+            seen.lock().unwrap().push((
+                "/api/youtube/resolve".into(),
+                body.clone(),
+                headers.contains_key("origin"),
+            ));
+            let items: Vec<_> = body["lines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|line| match line.as_str().unwrap() {
+                    "米津玄師 Lemon" => serde_json::json!({
+                        "id": "SX_ViT4Ra7k", "url": "https://www.youtube.com/watch?v=SX_ViT4Ra7k",
+                        "title": "米津玄師 MV「Lemon」", "channel": "米津玄師", "duration": 276,
+                        "from": "搜尋：米津玄師 Lemon", "input": line, "sheet": null, "row": null, "dup": null }),
+                    "not a video" => serde_json::json!({
+                        "url": "https://example.com/x", "title": "x", "channel": "", "input": line }),
+                    _ => serde_json::json!({ "input": line, "error": "找不到符合的影片", "row": null }),
+                })
+                .collect();
+            Json(serde_json::json!({ "items": items }))
+        }
         let app = Router::new()
             .route(
                 "/api/songs",
@@ -383,6 +521,7 @@ pub(crate) mod tests {
             )
             .route("/api/youtube", post(youtube))
             .route("/api/remote/open", post(open))
+            .route("/api/youtube/resolve", post(resolve))
             .with_state(seen);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -519,6 +658,27 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_video_is_sure_only_with_the_whole_title_and_the_artist() {
+        let video = |title: &str, channel: &str| Video {
+            url: "https://www.youtube.com/watch?v=SX_ViT4Ra7k".into(),
+            title: title.into(),
+            channel: channel.into(),
+        };
+        let mv = video("米津玄師 MV「Lemon」", "米津玄師");
+        assert!(sure("Lemon", "米津玄師", &mv));
+        assert!(sure("ＬＥＭＯＮ", "", &mv));
+        assert!(sure(
+            "Lemon",
+            "米津玄師",
+            &video("Lemon (Official)", "Kenshi Yonezu 米津玄師")
+        ));
+        // Not the artist, part of the title only, or too short to tell.
+        assert!(!sure("Lemon", "YOASOBI", &mv));
+        assert!(!sure("Lemon Tree", "", &mv));
+        assert!(!sure("愛", "", &video("愛", "")));
+    }
+
+    #[test]
     fn song_ids_are_short_lower_case_letters_and_digits() {
         assert!(is_song_id("abc123def4"));
         for bad in [
@@ -565,6 +725,48 @@ pub(crate) mod tests {
             seen[2].1,
             serde_json::json!({ "id": "abc123def4", "key": 0 })
         );
+    }
+
+    #[tokio::test]
+    async fn finds_videos_in_order_and_never_asks_with_a_youtube_address() {
+        let seen: Seen = Arc::default();
+        let addr = fake_booth(seen.clone()).await;
+        let booth = Booth::new(https_client(client_config().unwrap()), &addr).unwrap();
+        let found = booth
+            .find_videos(&[
+                "nothing here".into(),
+                " 米津玄師   Lemon ".into(),
+                "list https://YouTube.com/playlist?list=PL1".into(),
+                "not a video".into(),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(
+            found,
+            [
+                None,
+                Some(Video {
+                    url: "https://www.youtube.com/watch?v=SX_ViT4Ra7k".into(),
+                    title: "米津玄師 MV「Lemon」".into(),
+                    channel: "米津玄師".into(),
+                }),
+                None,
+                None,
+            ]
+        );
+        assert_eq!(
+            seen.lock().unwrap()[0].1,
+            serde_json::json!({ "lines": ["nothing here", "米津玄師 Lemon", "not a video"] })
+        );
+        // Nothing to ask: no request at all.
+        assert_eq!(
+            booth
+                .find_videos(&["https://youtu.be/x".into()])
+                .await
+                .unwrap(),
+            [None]
+        );
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]

@@ -75,7 +75,9 @@ use rewards::{
     set_redemption_status, take_over_reward, update_reward,
 };
 use simulate::{simulate_alert, simulate_chat, simulate_checkin};
-use singing_booth::{booth_overview, open_singing, open_window, prepare, set_booth_address};
+use singing_booth::{
+    booth_overview, find_links, open_singing, open_window, prepare, set_booth_address,
+};
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
@@ -471,6 +473,7 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route("/api/admin/singing-booth/prepare", post(prepare))
         .route("/api/admin/singing-booth/open", post(open_singing))
         .route("/api/admin/singing-booth/window", post(open_window))
+        .route("/api/admin/singing-booth/find-links", post(find_links))
         .layer(middleware::from_fn_with_state(state.clone(), require_token))
         .with_state(state)
 }
