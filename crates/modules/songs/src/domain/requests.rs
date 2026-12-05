@@ -8,6 +8,14 @@ use toolkit_core::time::Timestamp;
 pub(crate) const QUEUE_MAX: usize = 100;
 /// Requests waiting for review at most; past it a request no song matches for sure is not found.
 pub(crate) const REVIEW_MAX: usize = 50;
+/// The rules' limits (docs/modules/songs.md 點歌規則).
+pub(crate) const PER_VIEWER_MAX: u32 = 20;
+pub(crate) const SAME_SONG_DAYS_MAX: u32 = 365;
+pub(crate) const BLOCKED_MAX: usize = 200;
+pub(crate) const BLOCKED_NAME_MAX_CHARS: usize = 25;
+/// A reply's text, as long as a chat message.
+pub(crate) const REPLY_MAX_CHARS: usize = 500;
+const DAY_SECS: i64 = 86_400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestState {
@@ -135,6 +143,31 @@ pub(crate) fn open(song: &Song, categories: &[Category]) -> bool {
         .is_none_or(|c| c.requestable)
 }
 
+/// Whether a viewer (`login`, display `name`) is on the `blocked` list, ignoring case and blanks around.
+pub(crate) fn is_blocked(blocked: &[String], login: &str, name: &str) -> bool {
+    let (login, name) = (normalize(login), normalize(name));
+    blocked
+        .iter()
+        .map(|b| normalize(b))
+        .any(|b| !b.is_empty() && (b == login || b == name))
+}
+
+/// Whole days left (rounded up) before a song sung at `last_sung` may be requested again under a wait of `days`;
+/// `None` when it may be now.
+pub(crate) fn cooldown_left(
+    last_sung: Option<Timestamp>,
+    days: u32,
+    now: Timestamp,
+) -> Option<u32> {
+    let last = last_sung.filter(|_| days > 0)?;
+    let left = i64::from(days) * DAY_SECS - now.duration_since(last).as_secs();
+    (left > 0).then(|| {
+        u32::try_from((left + DAY_SECS - 1) / DAY_SECS)
+            .unwrap_or(days)
+            .min(days)
+    })
+}
+
 /// What a request from chat came to, which picks the reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Outcome {
@@ -147,6 +180,11 @@ pub(crate) enum Outcome {
     NotOpen,
     AlreadyQueued,
     Full,
+    /// The viewer has as many requests as the rules allow.
+    TooMany,
+    /// The song was sung too recently: this many days left.
+    Cooldown(u32),
+    Blocked,
 }
 
 /// The fixed variables of a reply.
@@ -156,18 +194,21 @@ pub(crate) struct ReplyVars<'a> {
     pub(crate) artist: &'a str,
     pub(crate) position: Option<usize>,
     pub(crate) words: &'a str,
+    pub(crate) days: Option<u32>,
 }
 
-/// The reply with `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` filled in, in one pass: a viewer's words or a title
-/// holding a variable stay as they are.
+/// The reply with `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` filled in, in one pass: a viewer's words or a
+/// title holding a variable stay as they are.
 pub(crate) fn fill(template: &str, v: &ReplyVars) -> String {
     let position = v.position.map(|p| p.to_string()).unwrap_or_default();
+    let days = v.days.map(|d| d.to_string()).unwrap_or_default();
     let vars = [
         ("{觀眾}", v.viewer),
         ("{歌名}", v.title),
         ("{歌手}", v.artist),
         ("{順位}", position.as_str()),
         ("{輸入}", v.words),
+        ("{天數}", days.as_str()),
     ];
     let mut out = String::new();
     let mut rest = template;
@@ -270,13 +311,53 @@ mod tests {
             artist: "",
             position: Some(3),
             words: "{歌名} {計數:x}",
+            days: Some(2),
         };
         assert_eq!(
             fill(
-                "{觀眾} 點了「{歌名}」第 {順位} 首；你打了 {輸入} {未知}",
+                "{觀眾} 點了「{歌名}」第 {順位} 首；你打了 {輸入} {未知}，{天數} 天",
                 &vars
             ),
-            "小魚 點了「{觀眾}」第 3 首；你打了 {歌名} {計數:x} {未知}"
+            "小魚 點了「{觀眾}」第 3 首；你打了 {歌名} {計數:x} {未知}，2 天"
+        );
+    }
+
+    #[test]
+    fn blocked_viewers_match_by_login_or_name_ignoring_case() {
+        let blocked = ["Troll".to_owned(), " 小黑 ".to_owned(), String::new()];
+        assert!(is_blocked(&blocked, "troll", "某人"));
+        assert!(is_blocked(&blocked, "someone", "小黑"));
+        assert!(!is_blocked(&blocked, "fish", "小魚"));
+        assert!(
+            !is_blocked(&blocked, "", ""),
+            "an empty entry blocks nobody"
+        );
+    }
+
+    #[test]
+    fn a_song_waits_whole_days_after_it_was_sung() {
+        let now: Timestamp = "2026-12-05T12:00:00Z".parse().unwrap();
+        let at = |t: &str| Some(t.parse::<Timestamp>().unwrap());
+        assert_eq!(cooldown_left(at("2026-12-05T11:00:00Z"), 3, now), Some(3));
+        assert_eq!(cooldown_left(at("2026-12-03T11:00:00Z"), 3, now), Some(1));
+        assert_eq!(
+            cooldown_left(at("2026-12-02T12:00:00Z"), 3, now),
+            None,
+            "exactly 3 days later"
+        );
+        assert_eq!(
+            cooldown_left(at("2026-12-05T11:00:00Z"), 0, now),
+            None,
+            "no wait"
+        );
+        assert_eq!(cooldown_left(None, 3, now), None, "never sung");
+        // The clock set back: sung "tomorrow".
+        let ahead = at("2026-12-06T12:00:00Z");
+        assert_eq!(cooldown_left(ahead, 0, now), None, "no wait");
+        assert_eq!(
+            cooldown_left(ahead, 3, now),
+            Some(3),
+            "never longer than its days"
         );
     }
 }

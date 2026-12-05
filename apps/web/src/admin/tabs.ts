@@ -68,7 +68,7 @@ export const GROUPS: TabGroup[] = [
     pages: [
       { path: '/songs', label: 'pages.songs.name', icon: 'pi pi-microphone' },
       { path: '/song-list', label: 'pages.songList.name', icon: 'pi pi-book' },
-      soon('/song-rules', 'songRules', 'pi pi-sliders-h'),
+      { path: '/song-rules', label: 'pages.songRules.name', icon: 'pi pi-sliders-h' },
       soon('/singing-booth', 'singingBooth', 'pi pi-headphones', true),
     ],
   },

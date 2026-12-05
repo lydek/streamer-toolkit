@@ -289,10 +289,25 @@
     "sameSong": "同一首歌唱完後",
     "sameSongUnit": "天內不能再點",
     "blocked": "不能點歌的觀眾",
-    "noneBlocked": "還沒有",
-    "change": "修改",
+    "blockPlaceholder": "帳號或顯示名稱",
+    "block": "加入",
+    "unblock": "移除：{name}",
+    "open": "開放點歌的分類",
     "hint": "聊天提到歌名時，畫面顯示上次唱的時間",
     "hintPreview": "例如：「歌名」3 天前唱過 · 換一首吧",
-    "blockedCount": "{n} 位"
+    "replies": "機器人回覆",
+    "reply": {
+      "queued": "排入",
+      "review": "進待審核",
+      "not_found": "找不到",
+      "several": "有幾首同名",
+      "not_open": "不開放點",
+      "already_queued": "已經在待唱",
+      "full": "待唱已滿",
+      "too_many": "超過每人上限",
+      "cooldown": "最近唱過",
+      "blocked": "不能點歌的觀眾"
+    },
+    "variables": "可以用 {'{'}觀眾{'}'} {'{'}歌名{'}'} {'{'}歌手{'}'} {'{'}順位{'}'} {'{'}輸入{'}'} {'{'}天數{'}'}；留空就不回覆。"
   }
 }
