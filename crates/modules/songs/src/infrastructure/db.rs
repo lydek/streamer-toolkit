@@ -8,7 +8,7 @@ use crate::{
     application::{RepositoryError, SongRepository, requests::RequestRepository},
     domain::{
         Category, ImportPlan, Song, normalize,
-        requests::{Request, RequestState},
+        requests::{Request, RequestState, Review},
         song_key,
     },
 };
@@ -280,30 +280,7 @@ impl RequestRepository for SqliteSongs {
 
     async fn add_request(&self, r: &Request) -> Result<(), RepositoryError> {
         let mut tx = self.pool.begin().await.map_err(storage)?;
-        sqlx::query(concat!(
-            "INSERT INTO songs_requests (",
-            request_columns!(),
-            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        ))
-        .bind(&r.id)
-        .bind(&r.song_id)
-        .bind(&r.title)
-        .bind(&r.artist)
-        .bind(&r.viewer_id)
-        .bind(&r.viewer_name)
-        .bind(r.by_hand)
-        .bind(r.state.as_str())
-        .bind(r.position)
-        .bind(time(r.requested_at))
-        .bind(r.finished_at.map(time))
-        .execute(&mut *tx)
-        .await
-        .map_err(storage)?;
-        sqlx::query("UPDATE songs_songs SET request_count = request_count + 1 WHERE id = ?")
-            .bind(&r.song_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(storage)?;
+        insert_request(&mut tx, r).await?;
         tx.commit().await.map_err(storage)
     }
 
@@ -331,6 +308,120 @@ impl RequestRepository for SqliteSongs {
         }
         tx.commit().await.map_err(storage)
     }
+
+    async fn reviews(&self) -> Result<Vec<Review>, RepositoryError> {
+        let rows: Vec<ReviewRow> = sqlx::query_as(
+            "SELECT id, words, viewer_id, viewer_name, song_id, score, requested_at \
+             FROM songs_reviews ORDER BY requested_at, id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(storage)?;
+        rows.into_iter().map(Review::try_from).collect()
+    }
+
+    async fn add_review(&self, r: &Review) -> Result<(), RepositoryError> {
+        sqlx::query(
+            "INSERT INTO songs_reviews (id, words, viewer_id, viewer_name, song_id, score, requested_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&r.id)
+        .bind(&r.words)
+        .bind(&r.viewer_id)
+        .bind(&r.viewer_name)
+        .bind(&r.song_id)
+        .bind(i64::from(r.score))
+        .bind(time(r.requested_at))
+        .execute(&self.pool)
+        .await
+        .map_err(storage)?;
+        Ok(())
+    }
+
+    async fn accept_review(&self, review_id: &str, r: &Request) -> Result<bool, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let gone = sqlx::query("DELETE FROM songs_reviews WHERE id = ?")
+            .bind(review_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?
+            .rows_affected()
+            == 0;
+        if gone {
+            return Ok(false);
+        }
+        insert_request(&mut tx, r).await?;
+        tx.commit().await.map_err(storage)?;
+        Ok(true)
+    }
+
+    async fn delete_review(&self, id: &str) -> Result<bool, RepositoryError> {
+        let done = sqlx::query("DELETE FROM songs_reviews WHERE id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map_err(storage)?;
+        Ok(done.rows_affected() > 0)
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct ReviewRow {
+    id: String,
+    words: String,
+    viewer_id: Option<String>,
+    viewer_name: Option<String>,
+    song_id: Option<String>,
+    score: i64,
+    requested_at: String,
+}
+
+impl TryFrom<ReviewRow> for Review {
+    type Error = RepositoryError;
+    fn try_from(r: ReviewRow) -> Result<Self, RepositoryError> {
+        let bad = || RepositoryError(format!("songs_reviews row {} is malformed", r.id));
+        Ok(Review {
+            score: u8::try_from(r.score).map_err(|_| bad())?,
+            requested_at: parse_time(&r.requested_at).ok_or_else(bad)?,
+            id: r.id,
+            words: r.words,
+            viewer_id: r.viewer_id,
+            viewer_name: r.viewer_name,
+            song_id: r.song_id,
+        })
+    }
+}
+
+/// Inserts a queued request and counts it on its song.
+async fn insert_request(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    r: &Request,
+) -> Result<(), RepositoryError> {
+    sqlx::query(concat!(
+        "INSERT INTO songs_requests (",
+        request_columns!(),
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ))
+    .bind(&r.id)
+    .bind(&r.song_id)
+    .bind(&r.title)
+    .bind(&r.artist)
+    .bind(&r.viewer_id)
+    .bind(&r.viewer_name)
+    .bind(r.by_hand)
+    .bind(r.state.as_str())
+    .bind(r.position)
+    .bind(time(r.requested_at))
+    .bind(r.finished_at.map(time))
+    .execute(&mut **tx)
+    .await
+    .map_err(storage)?;
+    sqlx::query("UPDATE songs_songs SET request_count = request_count + 1 WHERE id = ?")
+        .bind(&r.song_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(storage)?;
+    Ok(())
 }
 
 /// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once by the name of

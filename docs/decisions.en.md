@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: b5ab17d9a7c07a5a90aeb0d5b92e0f4c7bf3e04665ee2ca9efc695e6b557f080 -->
+<!-- source: docs/decisions.md source-sha256: e2c8fe0eff279749ddec8098eb9763b76fac9022a66c2df18afd516e755e6433 -->
 [繁體中文](decisions.md) | **English**
 
 # Technical decisions
@@ -80,6 +80,7 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Performance monitor | `sysinfo` (MIT, `system` only): CPU and memory of this computer and of this app's process |
 | Image sizes | `image` (MIT/Apache-2.0, PNG, JPEG, GIF and WebP only) to resize; `oxipng` (MIT, default features off) to compress PNGs losslessly; `color_quant` (MIT) to reduce to 256 colors. Never `libimagequant` (GPL-3) |
 | Song list import | `calamine` (MIT, default features off) reads `.xlsx`; `csv` (MIT/Unlicense) reads CSV |
+| Fuzzy song matching | `strsim` (MIT) for the edit distance; `wana_kana` (MIT, default features off) turns kana into romaji |
 | OpenAPI | `utoipa` |
 | Frontend API types | `openapi-typescript` + `openapi-fetch`; WS event types also live in OpenAPI components |
 | Architecture tests | Custom Rust test: `cargo_metadata` checks crate dependencies and scans `domain/` for any occurrence of `sqlx`/`axum` (including derives and full paths) |

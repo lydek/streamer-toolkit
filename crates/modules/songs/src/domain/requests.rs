@@ -6,6 +6,8 @@ use toolkit_core::time::Timestamp;
 
 /// Queued requests at most.
 pub(crate) const QUEUE_MAX: usize = 100;
+/// Requests waiting for review at most; past it a request no song matches for sure is not found.
+pub(crate) const REVIEW_MAX: usize = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestState {
@@ -78,6 +80,22 @@ impl Request {
     }
 }
 
+/// A request from chat no song matched for sure, waiting for the streamer (待審核).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Review {
+    /// UUID v7.
+    pub(crate) id: String,
+    /// The viewer's words.
+    pub(crate) words: String,
+    pub(crate) viewer_id: Option<String>,
+    pub(crate) viewer_name: Option<String>,
+    /// The closest song open to requests, when one was close enough to suggest; `None` too once it was deleted.
+    pub(crate) song_id: Option<String>,
+    /// How close the suggestion is, in percent; 0 without one.
+    pub(crate) score: u8,
+    pub(crate) requested_at: Timestamp,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Found<'a> {
     One(&'a Song),
@@ -122,6 +140,8 @@ pub(crate) fn open(song: &Song, categories: &[Category]) -> bool {
 pub(crate) enum Outcome {
     /// Queued, at this place among the queued ones (1 is next).
     Queued(usize),
+    /// No song matched for sure: waiting for review.
+    Review,
     NotFound,
     Several,
     NotOpen,

@@ -166,7 +166,7 @@ async fn chat_requests_queue_what_matches_once_and_the_bot_says_why_not() {
         [
             "小魚 點了「晴天」，排在第 1 首",
             "小魚 有好幾首「lemon」，請加上歌手",
-            "小魚 歌單裡找不到「不存在 {觀眾}」",
+            "小魚「不存在 {觀眾}」等實況主確認後再排入",
             "小魚「新歌」現在不開放點",
             "小魚「晴天」已經在待唱了",
         ]
@@ -178,7 +178,8 @@ async fn chat_requests_queue_what_matches_once_and_the_bot_says_why_not() {
         .map(|s| (s.title.as_str(), s.request_count))
         .collect();
     assert!(counts.contains(&("晴天", 1)));
-    assert_eq!(f.changes.load(Ordering::SeqCst), 1);
+    // Queued once, and one waits for review.
+    assert_eq!(f.changes.load(Ordering::SeqCst), 2);
 
     // While the module is off, chat is ignored and what is queued stays.
     f.modules.set_enabled(modules::SONGS, false).unwrap();
@@ -418,4 +419,239 @@ async fn the_page_reads_and_changes_the_queue_through_the_routes() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+}
+
+impl Fixture {
+    /// The reviews: their words, suggested title and score.
+    async fn reviews(&self) -> Vec<(String, Option<String>, u8)> {
+        let b = self.requests.board().await.unwrap();
+        b.reviews
+            .into_iter()
+            .map(|(r, s)| (r.words, s.map(|s| s.title), r.score))
+            .collect()
+    }
+
+    async fn review_ids(&self) -> Vec<String> {
+        let b = self.requests.board().await.unwrap();
+        b.reviews.into_iter().map(|(r, _)| r.id).collect()
+    }
+}
+
+#[tokio::test]
+async fn sure_fuzzy_matches_queue_and_unsure_ones_wait_for_review() {
+    let f = fixture().await;
+    let closed = f.category("待練勿點", false).await;
+    f.song("Lemon", "米津玄師", None).await;
+    f.song("告白氣球", "周杰倫", None).await;
+    f.song("新歌", "", Some(&closed)).await;
+
+    f.chat("!點歌 米津玄師 れもん", Source::Twitch);
+    f.replies(1).await;
+    f.chat("!點歌 告白汽球", Source::Twitch);
+    f.replies(2).await;
+    f.chat("!點歌 那首很紅的抖音歌", Source::Twitch);
+    f.replies(3).await;
+    // A closed song is never suggested, even when close.
+    f.chat("!點歌 新哥", Source::Twitch);
+    assert_eq!(
+        f.replies(4).await,
+        [
+            "小魚 點了「Lemon」，排在第 1 首",
+            "小魚「告白汽球」等實況主確認後再排入",
+            "小魚「那首很紅的抖音歌」等實況主確認後再排入",
+            "小魚「新哥」等實況主確認後再排入",
+        ]
+    );
+    assert_eq!(f.board().await.1, ["Lemon"]);
+    let reviews = f.reviews().await;
+    assert_eq!(reviews[0].0, "告白汽球");
+    assert_eq!(reviews[0].1.as_deref(), Some("告白氣球"));
+    assert!((50..100).contains(&reviews[0].2), "{}", reviews[0].2);
+    assert_eq!(
+        reviews[1..],
+        [
+            ("那首很紅的抖音歌".to_owned(), None, 0),
+            ("新哥".to_owned(), None, 0)
+        ]
+    );
+
+    // Fuzzy matching off: nothing but an exact title queues.
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.fuzzy = false).unwrap();
+    f.chat("!點歌 告白氣球 周杰倫", Source::Twitch);
+    f.replies(5).await;
+    f.chat("!點歌 れもん", Source::Twitch);
+    let said = f.replies(6).await;
+    assert_eq!(said[4], "小魚 點了「告白氣球」，排在第 2 首");
+    assert_eq!(said[5], "小魚「れもん」等實況主確認後再排入");
+    assert_eq!(f.reviews().await[3], ("れもん".to_owned(), None, 0));
+}
+
+#[tokio::test]
+async fn each_review_action_updates_the_queue_and_the_list() {
+    let f = fixture().await;
+    let closed = f.category("待練勿點", false).await;
+    f.song("告白氣球", "周杰倫", None).await;
+    f.song("新歌", "", Some(&closed)).await;
+    for words in ["告白汽球", "抖音歌", "新哥", "不要的"] {
+        let n = f.said.lock().unwrap().len();
+        f.chat(&format!("!點歌 {words}"), Source::Twitch);
+        f.replies(n + 1).await;
+    }
+    let ids = f.review_ids().await;
+    assert_eq!(ids.len(), 4);
+
+    // 加入: the suggested song, for the viewer, counted on the song.
+    f.requests
+        .accept_review(&ids[0], "告白氣球", "周杰倫")
+        .await
+        .unwrap();
+    // 加入歌單: a song not on the list joins it, uncategorised, and is queued.
+    f.requests
+        .accept_review(&ids[1], " 抖音神曲 ", "某人")
+        .await
+        .unwrap();
+    // 搜尋改選: another song on the list, even a closed one (the streamer decided).
+    f.requests.accept_review(&ids[2], "新歌", "").await.unwrap();
+    // 略過: nothing is queued.
+    f.requests.skip_review(&ids[3]).await.unwrap();
+
+    let board = f.requests.board().await.unwrap();
+    assert!(board.reviews.is_empty());
+    let queued: Vec<_> = board
+        .queued
+        .iter()
+        .map(|r| (r.title.as_str(), r.viewer_name.as_deref(), r.by_hand))
+        .collect();
+    assert_eq!(
+        queued,
+        [
+            ("告白氣球", Some("小魚"), false),
+            ("抖音神曲", Some("小魚"), false),
+            ("新歌", Some("小魚"), false),
+        ]
+    );
+    let (songs, _) = f.songs.list().await.unwrap();
+    let added = songs.iter().find(|s| s.title == "抖音神曲").unwrap();
+    assert_eq!(
+        (
+            added.artist.as_str(),
+            &added.category_id,
+            added.request_count
+        ),
+        ("某人", &None, 1)
+    );
+    assert_eq!(
+        songs
+            .iter()
+            .find(|s| s.title == "告白氣球")
+            .unwrap()
+            .request_count,
+        1
+    );
+
+    // A review handled already, a bad title or a song already queued change nothing.
+    assert!(matches!(
+        f.requests.skip_review(&ids[3]).await,
+        Err(RequestError::NotFound)
+    ));
+    assert!(matches!(
+        f.requests
+            .accept_review(&ids[0], "告白氣球", "周杰倫")
+            .await,
+        Err(RequestError::NotFound)
+    ));
+    f.chat("!點歌 告白汽球", Source::Twitch);
+    f.replies(5).await;
+    let id = f.review_ids().await.remove(0);
+    assert!(matches!(
+        f.requests.accept_review(&id, "  ", "").await,
+        Err(RequestError::Invalid)
+    ));
+    assert!(matches!(
+        f.requests.accept_review(&id, "告白氣球", "周杰倫").await,
+        Err(RequestError::AlreadyQueued)
+    ));
+    assert_eq!(f.review_ids().await, [id]);
+}
+
+#[tokio::test]
+async fn reviews_stop_at_their_limit() {
+    let f = fixture().await;
+    for i in 0..50 {
+        f.chat(&format!("!點歌 沒有這首 {i}"), Source::Twitch);
+        f.replies(i + 1).await;
+    }
+    f.chat("!點歌 再一首", Source::Twitch);
+    assert_eq!(f.replies(51).await[50], "小魚 歌單裡找不到「再一首」");
+    assert_eq!(f.review_ids().await.len(), 50);
+}
+
+#[tokio::test]
+async fn the_page_handles_reviews_through_the_routes() {
+    let f = fixture().await;
+    f.song("告白氣球", "周杰倫", None).await;
+    f.chat("!點歌 告白汽球", Source::Twitch);
+    f.replies(1).await;
+    f.chat("!點歌 抖音歌", Source::Twitch);
+    f.replies(2).await;
+    let app = request_routes(f.requests.clone());
+    let res = app
+        .clone()
+        .oneshot(
+            HttpRequest::get("/api/admin/song-requests")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let board: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let first = &board["reviews"][0];
+    assert_eq!(first["words"], "告白汽球");
+    assert_eq!(first["viewer"], "小魚");
+    assert_eq!(first["song"]["title"], "告白氣球");
+    assert_eq!(first["song"]["artist"], "周杰倫");
+    assert_eq!(board["reviews"][1]["song"], serde_json::Value::Null);
+    assert_eq!(board["reviews"][1]["score"], 0);
+    let (a, b) = (
+        first["id"].as_str().unwrap().to_owned(),
+        board["reviews"][1]["id"].as_str().unwrap().to_owned(),
+    );
+    let accept = |id: &str, body: serde_json::Value| {
+        HttpRequest::post(format!("/api/admin/song-requests/reviews/{id}/accept"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let res = app
+        .clone()
+        .oneshot(accept(&a, serde_json::json!({ "title": "x".repeat(101) })))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = app
+        .clone()
+        .oneshot(accept(
+            &a,
+            serde_json::json!({ "title": "告白氣球", "artist": "周杰倫" }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let skip = || {
+        HttpRequest::delete(format!("/api/admin/song-requests/reviews/{b}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    assert_eq!(
+        app.clone().oneshot(skip()).await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        app.clone().oneshot(skip()).await.unwrap().status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(f.board().await.1, ["告白氣球"]);
 }

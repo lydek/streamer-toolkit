@@ -171,6 +171,7 @@
   "songs": {
     "tile": "正在唱的歌、待唱與已唱歌單",
     "summary": "待唱 {n} 首",
+    "summaryReview": "待唱 {n} 首 · 待審核 {review} 首",
     "add": "手動點歌",
     "song": "歌曲",
     "search": "搜尋歌單",
@@ -190,7 +191,16 @@
     "copy": "複製歌名",
     "copied": "已複製「{title}」。",
     "copyFailed": "沒辦法複製歌名，請手動選取。",
-    "nothingSung": "還沒有唱完的歌。"
+    "nothingSung": "還沒有唱完的歌。",
+    "review": "待審核",
+    "typed": "{'@'}{viewer} 輸入：「{words}」",
+    "score": "相似度 {n}%",
+    "noMatch": "找不到相符的歌",
+    "accept": "加入待唱",
+    "pickOther": "搜尋",
+    "skip": "略過",
+    "skipLabel": "略過：{words}",
+    "accepted": "已加入：{title}"
   },
   "songList": {
     "summary": "{n} 首",

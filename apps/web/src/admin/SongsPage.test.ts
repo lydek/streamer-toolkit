@@ -36,7 +36,7 @@ const request = (id: string, title: string, more: object = {}) => ({
   finished_at: null,
   ...more,
 })
-let board: { singing: unknown; queued: unknown[]; sung: unknown[] }
+let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[] }
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -45,6 +45,7 @@ beforeEach(() => {
     singing: request('r1', '晴天', { artist: '周杰倫', viewer: '小魚' }),
     queued: [request('r2', '小幸運', { artist: '田馥甄', viewer: '橘子' }), request('r3', '告白氣球')],
     sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
+    reviews: [],
   }
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
@@ -130,6 +131,51 @@ it('requests a song by hand for someone', async () => {
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/song-requests', { body: { song_id: 's9', viewer: '莓莓' } })
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('songs.added', { title: '倒數' }) }))
+})
+
+const review = (id: string, words: string, song: object | null, score = 0) => ({
+  id,
+  words,
+  viewer: '路人甲',
+  song,
+  score,
+  requested_at: '2026-11-28T12:00:00.000000Z',
+})
+
+it('shows reviews only while there are some, with the suggested song filled in', async () => {
+  let w = await open()
+  expect(w.find('[data-review]').exists()).toBe(false)
+  expect(w.text()).not.toContain(t('songs.review'))
+  w.unmount()
+  board.reviews = [review('v1', '晴天 周董', { id: 's1', title: '晴天', artist: '周杰倫' }, 92), review('v2', '抖音歌', null)]
+  w = await open()
+  const [first, second] = w.findAll('[data-review]')
+  expect(first.text()).toContain(t('songs.typed', { viewer: '路人甲', words: '晴天 周董' }))
+  expect(first.text()).toContain(t('songs.score', { n: 92 }))
+  expect((first.get(`input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).value).toBe('晴天')
+  expect((first.get(`input[aria-label="${t('songList.artist')}"]`).element as HTMLInputElement).value).toBe('周杰倫')
+  expect(second.text()).toContain(t('songs.noMatch'))
+  // Nothing to queue until a title is typed or picked.
+  expect(second.findAll('button').find((b) => b.text() === t('songs.accept'))!.attributes('disabled')).toBeDefined()
+})
+
+it('queues a review as typed, and skips another', async () => {
+  board.reviews = [review('v1', '晴天 周董', { id: 's1', title: '晴天', artist: '周杰倫' }, 92), review('v2', '抖音歌', null)]
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const w = await open()
+  const second = w.findAll('[data-review]')[1]
+  await second.get(`input[aria-label="${t('songList.title')}"]`).setValue(' 抖音神曲 ')
+  await second.findAll('button').find((b) => b.text() === t('songs.accept'))!.trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/reviews/{id}/accept', {
+    params: { path: { id: 'v2' } },
+    body: { title: '抖音神曲', artist: '' },
+  })
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('songs.accepted', { title: '抖音神曲' }) }))
+  await button(w, t('songs.skipLabel', { words: '晴天 周董' })).trigger('click')
+  await flushPromises()
+  expect(del).toHaveBeenCalledWith('/api/admin/song-requests/reviews/{id}', { params: { path: { id: 'v1' } } })
 })
 
 it('copies the title of the song being sung, and says so when it cannot', async () => {

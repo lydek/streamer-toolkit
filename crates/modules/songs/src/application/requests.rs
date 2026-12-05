@@ -12,8 +12,14 @@ use toolkit_core::{
 };
 
 use super::{RepositoryError, SongRepository, new_id};
-use crate::domain::requests::{
-    Found, Outcome, QUEUE_MAX, ReplyVars, Request, RequestState, fill, find, open,
+use crate::domain::{
+    SONGS_MAX, Song, checked_song,
+    matching::{Guess, guess},
+    requests::{
+        Found, Outcome, QUEUE_MAX, REVIEW_MAX, ReplyVars, Request, RequestState, Review, fill,
+        find, open,
+    },
+    song_key,
 };
 use toolkit_core::time::Timestamp;
 
@@ -51,6 +57,9 @@ pub(crate) enum RequestError {
     NotAllowed,
     #[error("songs.invalid")]
     Invalid,
+    /// The list changed meanwhile (the same song was just added); trying again finds it.
+    #[error("songs.conflict")]
+    Conflict,
     #[error(transparent)]
     Storage(#[from] RepositoryError),
 }
@@ -73,6 +82,19 @@ pub trait RequestRepository: Send + Sync + 'static {
         &self,
         rs: &[Request],
     ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Requests waiting for review, the oldest first.
+    fn reviews(&self) -> impl Future<Output = Result<Vec<Review>, RepositoryError>> + Send;
+    fn add_review(&self, r: &Review) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Queues `r` as [`Self::add_request`] does and drops review `review_id`, in one transaction; `false` when that
+    /// review is gone (nothing is written then).
+    fn accept_review(
+        &self,
+        review_id: &str,
+        r: &Request,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// `false` when there was none.
+    fn delete_review(&self, id: &str)
+    -> impl Future<Output = Result<bool, RepositoryError>> + Send;
 }
 
 /// What the 點歌 page shows.
@@ -80,6 +102,18 @@ pub(crate) struct Board {
     pub(crate) singing: Option<Request>,
     pub(crate) queued: Vec<Request>,
     pub(crate) sung: Vec<Request>,
+    /// Waiting for review, the oldest first, each with its suggested song while that is on the list.
+    pub(crate) reviews: Vec<(Review, Option<Song>)>,
+}
+
+/// A song's title and artist.
+type Named = Option<(String, String)>;
+
+/// Whether a song may be queued.
+enum Admit {
+    /// Yes: this request, at this place among the queued ones.
+    Ready(Request, usize),
+    Refused(Outcome),
 }
 
 /// How a request names its song.
@@ -132,54 +166,131 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         let (singing, queued) = active
             .into_iter()
             .partition::<Vec<_>, _>(|r| r.state == RequestState::Singing);
+        let songs = self.repo.songs().await?;
+        let reviews = self
+            .repo
+            .reviews()
+            .await?
+            .into_iter()
+            .map(|r| {
+                let song = r
+                    .song_id
+                    .as_ref()
+                    .and_then(|id| songs.iter().find(|s| &s.id == id))
+                    .cloned();
+                (r, song)
+            })
+            .collect();
         Ok(Board {
             singing: singing.into_iter().next(),
             queued,
             sung: self.repo.sung_requests(SUNG_SHOWN).await?,
+            reviews,
         })
     }
 
     /// Queues the song picked for `viewer` unless the queue rules say no (with `by_hand`, closed categories do not
-    /// matter); the outcome, and the song's title and artist when one was found.
+    /// matter); words no song matches for sure wait for review. The outcome, and the song's title and artist when
+    /// one was found or suggested.
     async fn queue(
         &self,
         pick: Pick<'_>,
         viewer: Viewer,
         by_hand: bool,
-    ) -> Result<(Outcome, Option<(String, String)>), RepositoryError> {
+    ) -> Result<(Outcome, Named), RepositoryError> {
         let songs = self.repo.songs().await?;
-        let found = match pick {
-            Pick::Id(id) => songs
-                .iter()
-                .find(|s| s.id == id)
-                .map_or(Found::None, Found::One),
-            Pick::Words(words) => find(&songs, words),
+        let song = match pick {
+            Pick::Id(id) => songs.iter().find(|s| s.id == id),
+            Pick::Words(words) => match find(&songs, words) {
+                Found::One(s) => Some(s),
+                Found::Several => return Ok((Outcome::Several, None)),
+                Found::None => match self.fuzzy(&songs, words).await? {
+                    Guess::Sure(s) => Some(s),
+                    Guess::Unsure(suggestion) => return self.hold(words, viewer, suggestion).await,
+                },
+            },
         };
-        let song = match found {
-            Found::One(s) => s,
-            Found::Several => return Ok((Outcome::Several, None)),
-            Found::None => return Ok((Outcome::NotFound, None)),
+        let Some(song) = song else {
+            return Ok((Outcome::NotFound, None));
         };
         let named = Some((song.title.clone(), song.artist.clone()));
-        if !by_hand && !open(song, &self.repo.categories().await?) {
-            return Ok((Outcome::NotOpen, named));
+        Ok(match self.admit(song, viewer, by_hand, !by_hand).await? {
+            Admit::Ready(r, place) => {
+                self.repo.add_request(&r).await?;
+                (Outcome::Queued(place), named)
+            }
+            Admit::Refused(outcome) => (outcome, named),
+        })
+    }
+
+    /// The open song closest to `words` when fuzzy matching is on; otherwise nothing is sure or suggested.
+    async fn fuzzy<'a>(
+        &self,
+        songs: &'a [Song],
+        words: &str,
+    ) -> Result<Guess<'a>, RepositoryError> {
+        if !settings::load(&self.data_dir).songs.rules.fuzzy {
+            return Ok(Guess::Unsure(None));
+        }
+        let categories = self.repo.categories().await?;
+        Ok(guess(songs.iter().filter(|s| open(s, &categories)), words))
+    }
+
+    /// Keeps `words` for review with the suggested song, unless the reviews are full (then not found).
+    async fn hold(
+        &self,
+        words: &str,
+        viewer: Viewer,
+        suggestion: Option<(&Song, u8)>,
+    ) -> Result<(Outcome, Named), RepositoryError> {
+        if self.repo.reviews().await?.len() >= REVIEW_MAX {
+            return Ok((Outcome::NotFound, None));
+        }
+        self.repo
+            .add_review(&Review {
+                id: new_id(),
+                words: words.to_owned(),
+                viewer_id: viewer.id,
+                viewer_name: viewer.name,
+                song_id: suggestion.map(|(s, _)| s.id.clone()),
+                score: suggestion.map_or(0, |(_, p)| p),
+                requested_at: Timestamp::now(),
+            })
+            .await?;
+        Ok((
+            Outcome::Review,
+            suggestion.map(|(s, _)| (s.title.clone(), s.artist.clone())),
+        ))
+    }
+
+    /// Whether `song` may be queued for `viewer` now (closed categories matter only with `check_open`), and the
+    /// request to store if so, with its place among the queued ones.
+    async fn admit(
+        &self,
+        song: &Song,
+        viewer: Viewer,
+        by_hand: bool,
+        check_open: bool,
+    ) -> Result<Admit, RepositoryError> {
+        if check_open && !open(song, &self.repo.categories().await?) {
+            return Ok(Admit::Refused(Outcome::NotOpen));
         }
         let active = self.repo.active_requests().await?;
         if active
             .iter()
             .any(|r| r.song_id.as_deref() == Some(&song.id))
         {
-            return Ok((Outcome::AlreadyQueued, named));
+            return Ok(Admit::Refused(Outcome::AlreadyQueued));
         }
         let queued = active
             .iter()
             .filter(|r| r.state == RequestState::Queued)
             .count();
         if queued >= QUEUE_MAX {
-            return Ok((Outcome::Full, named));
+            return Ok(Admit::Refused(Outcome::Full));
         }
-        self.repo
-            .add_request(&Request {
+        Ok(Admit::Ready(
+            Request {
                 id: new_id(),
                 song_id: Some(song.id.clone()),
                 title: song.title.clone(),
@@ -191,9 +302,9 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
                 position: active.iter().map(|r| r.position).max().unwrap_or(0) + 1,
                 requested_at: Timestamp::now(),
                 finished_at: None,
-            })
-            .await?;
-        Ok((Outcome::Queued(queued + 1), named))
+            },
+            queued + 1,
+        ))
     }
 
     /// A chat message from Twitch: a request when it is the request command and its sender may use it. Simulated
@@ -248,7 +359,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             words,
         };
         (self.say)(fill(reply(&replies, outcome), &vars));
-        if matches!(outcome, Outcome::Queued(_)) {
+        if matches!(outcome, Outcome::Queued(_) | Outcome::Review) {
             (self.changed)();
         }
         Ok(())
@@ -280,7 +391,9 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             Outcome::NotFound | Outcome::Several => return Err(RequestError::NotFound),
             Outcome::AlreadyQueued => return Err(RequestError::AlreadyQueued),
             Outcome::Full => return Err(RequestError::QueueFull),
-            Outcome::NotOpen => unreachable!("by hand ignores closed categories"),
+            Outcome::NotOpen | Outcome::Review => {
+                unreachable!("by hand picks a song and ignores closed categories")
+            }
         }
         (self.changed)();
         Ok(())
@@ -372,11 +485,78 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         }
         self.save(&changed).await
     }
+    /// Queues review `id` as the song `title` by `artist`, adding it to the list (uncategorised) when it is not
+    /// there; the streamer decided, so closed categories do not matter, but the request stays the viewer's.
+    pub(crate) async fn accept_review(
+        &self,
+        id: &str,
+        title: &str,
+        artist: &str,
+    ) -> Result<(), RequestError> {
+        let (title, artist, _) =
+            checked_song(title, artist, "").map_err(|_| RequestError::Invalid)?;
+        let _one = self.lock.lock().await;
+        let review = self
+            .repo
+            .reviews()
+            .await?
+            .into_iter()
+            .find(|r| r.id == id)
+            .ok_or(RequestError::NotFound)?;
+        let key = song_key(&title, &artist);
+        let songs = self.repo.songs().await?;
+        let song = match songs.iter().find(|s| song_key(&s.title, &s.artist) == key) {
+            Some(s) => s.clone(),
+            None if songs.len() >= SONGS_MAX => return Err(RequestError::Invalid),
+            None => {
+                let song = Song {
+                    id: new_id(),
+                    title,
+                    artist,
+                    category_id: None,
+                    youtube_url: None,
+                    last_sung_at: None,
+                    request_count: 0,
+                };
+                if !self.repo.save_song(&song).await? {
+                    // Added on the song list page meanwhile.
+                    return Err(RequestError::Conflict);
+                }
+                song
+            }
+        };
+        let viewer = Viewer {
+            id: review.viewer_id,
+            name: review.viewer_name,
+        };
+        match self.admit(&song, viewer, false, false).await? {
+            Admit::Ready(r, _) => {
+                if !self.repo.accept_review(id, &r).await? {
+                    return Err(RequestError::NotFound);
+                }
+            }
+            Admit::Refused(Outcome::AlreadyQueued) => return Err(RequestError::AlreadyQueued),
+            Admit::Refused(_) => return Err(RequestError::QueueFull),
+        }
+        (self.changed)();
+        Ok(())
+    }
+
+    /// Drops review `id` without queueing anything.
+    pub(crate) async fn skip_review(&self, id: &str) -> Result<(), RequestError> {
+        let _one = self.lock.lock().await;
+        if !self.repo.delete_review(id).await? {
+            return Err(RequestError::NotFound);
+        }
+        (self.changed)();
+        Ok(())
+    }
 }
 
 fn reply(replies: &SongReplies, outcome: Outcome) -> &str {
     match outcome {
         Outcome::Queued(_) => &replies.queued,
+        Outcome::Review => &replies.review,
         Outcome::NotFound => &replies.not_found,
         Outcome::Several => &replies.several,
         Outcome::NotOpen => &replies.not_open,

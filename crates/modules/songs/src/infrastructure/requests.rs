@@ -21,7 +21,10 @@ use super::{
 };
 use crate::{
     application::requests::{Changed, RequestError, RequestsService, Say},
-    domain::requests::Request,
+    domain::{
+        Song,
+        requests::{Request, Review},
+    },
 };
 
 pub type Requests = RequestsService<SqliteSongs>;
@@ -49,9 +52,10 @@ fn request_error(e: RequestError) -> Response {
     let status = match e {
         RequestError::NotFound => StatusCode::NOT_FOUND,
         RequestError::Invalid => StatusCode::BAD_REQUEST,
-        RequestError::AlreadyQueued | RequestError::QueueFull | RequestError::NotAllowed => {
-            StatusCode::CONFLICT
-        }
+        RequestError::AlreadyQueued
+        | RequestError::QueueFull
+        | RequestError::NotAllowed
+        | RequestError::Conflict => StatusCode::CONFLICT,
         RequestError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
     };
     let code = match e {
@@ -104,6 +108,49 @@ impl From<Request> for RequestView {
     }
 }
 
+/// A song suggested for a review.
+#[derive(Serialize, ToSchema)]
+pub struct SuggestedSong {
+    id: String,
+    title: String,
+    artist: String,
+}
+
+/// A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text.
+#[derive(Serialize, ToSchema)]
+pub struct ReviewView {
+    id: String,
+    /// What the viewer typed.
+    words: String,
+    /// Who asked (a display name).
+    #[schema(required)]
+    viewer: Option<String>,
+    /// The closest song open to requests; `None` when none was close enough, or it was deleted.
+    #[schema(required)]
+    song: Option<SuggestedSong>,
+    /// How close `song` is, in percent (0–99); 0 without one.
+    score: u8,
+    /// RFC 3339.
+    requested_at: String,
+}
+
+impl From<(Review, Option<Song>)> for ReviewView {
+    fn from((r, song): (Review, Option<Song>)) -> Self {
+        Self {
+            id: r.id,
+            words: r.words,
+            viewer: r.viewer_name,
+            score: if song.is_some() { r.score } else { 0 },
+            song: song.map(|s| SuggestedSong {
+                id: s.id,
+                title: s.title,
+                artist: s.artist,
+            }),
+            requested_at: db::time(r.requested_at),
+        }
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct RequestBoard {
     /// The song being sung.
@@ -113,6 +160,17 @@ pub struct RequestBoard {
     queued: Vec<RequestView>,
     /// The latest first, at most 50.
     sung: Vec<RequestView>,
+    /// Waiting for review (待審核), the oldest first.
+    reviews: Vec<ReviewView>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct AcceptReview {
+    /// The song to queue (1–100 characters): one on the list, or added to it uncategorised.
+    title: String,
+    /// At most 100 characters; empty: no artist.
+    #[serde(default)]
+    artist: String,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -141,6 +199,7 @@ async fn request_board(State(s): State<Arc<Requests>>) -> Response {
             singing: b.singing.map(RequestView::from),
             queued: b.queued.into_iter().map(RequestView::from).collect(),
             sung: b.sung.into_iter().map(RequestView::from).collect(),
+            reviews: b.reviews.into_iter().map(ReviewView::from).collect(),
         })
         .into_response(),
         Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "songs.storage_failed"),
@@ -227,6 +286,43 @@ async fn reorder_requests(
     done(s.reorder(&body.ids).await)
 }
 
+#[utoipa::path(
+    post,
+    path = "/api/admin/song-requests/reviews/{id}/accept",
+    tag = "admin",
+    params(("id" = String, Path, description = "A request waiting for review")),
+    request_body = AcceptReview,
+    responses(
+        (status = 204, description = "Queued for the viewer; a song not on the list was added to it"),
+        (status = 400, description = "`songs.invalid`: a bad title or artist, or the list is full", body = ErrorBody),
+        (status = 404, description = "`songs.not_found`: no such review", body = ErrorBody),
+        (status = 409, description = "`songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again)", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+async fn accept_review(
+    State(s): State<Arc<Requests>>,
+    Path(id): Path<String>,
+    Json(body): Json<AcceptReview>,
+) -> Response {
+    done(s.accept_review(&id, &body.title, &body.artist).await)
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/admin/song-requests/reviews/{id}",
+    tag = "admin",
+    params(("id" = String, Path, description = "A request waiting for review")),
+    responses(
+        (status = 204, description = "Skipped; nothing is queued"),
+        (status = 404, description = "`songs.not_found`", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+async fn skip_review(State(s): State<Arc<Requests>>, Path(id): Path<String>) -> Response {
+    done(s.skip_review(&id).await)
+}
+
 pub fn request_routes(service: Arc<Requests>) -> Router {
     Router::new()
         .route(
@@ -237,6 +333,11 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
         .route("/api/admin/song-requests/order", put(reorder_requests))
         .route("/api/admin/song-requests/{id}/start", post(start_request))
         .route("/api/admin/song-requests/{id}", delete(remove_request))
+        .route(
+            "/api/admin/song-requests/reviews/{id}/accept",
+            post(accept_review),
+        )
+        .route("/api/admin/song-requests/reviews/{id}", delete(skip_review))
         .with_state(service)
 }
 
@@ -247,6 +348,8 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
     start_request,
     finish_request,
     remove_request,
-    reorder_requests
+    reorder_requests,
+    accept_review,
+    skip_review
 ))]
 pub(super) struct RequestsApi;
