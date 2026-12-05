@@ -38,7 +38,27 @@ async fn fake_booth(seen: Seen) -> String {
         .route("/api/youtube", record("/api/youtube"))
         .route("/api/songs/queen00001/process", record("/process"))
         .route("/api/remote/open", record("/api/remote/open"))
-        .route("/api/open-app", record("/api/open-app"));
+        .route("/api/open-app", record("/api/open-app"))
+        .route(
+            "/api/youtube/resolve",
+            post(|Json(body): Json<serde_json::Value>| async move {
+                let items: Vec<_> = body["lines"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|line| {
+                        let title = match line.as_str().unwrap() {
+                            "周杰倫 晴天" => "周杰倫 Jay Chou【晴天】MV",
+                            "陳勢安 天后" => "天后 cover",
+                            _ => return serde_json::json!({ "input": line, "error": "找不到符合的影片" }),
+                        };
+                        serde_json::json!({ "input": line, "url": "https://www.youtube.com/watch?v=sunny000001",
+                                            "title": title, "channel": "某頻道" })
+                    })
+                    .collect();
+                Json(serde_json::json!({ "items": items }))
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -231,6 +251,59 @@ async fn a_booth_that_is_not_running_is_shown_not_connected() {
         .await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
         assert_eq!(body["code"], "singing_booth.unreachable");
+    }
+}
+
+#[tokio::test]
+async fn links_are_found_through_the_booth_and_marked_sure_only_when_title_and_artist_match() {
+    let app = app();
+    let seen: Seen = Arc::default();
+    let booth = fake_booth(seen).await;
+    let (status, _) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/singing-booth",
+        Some(serde_json::json!({ "address": booth })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/admin/singing-booth/find-links",
+        Some(serde_json::json!({ "songs": [
+            { "id": "a", "title": "晴天", "artist": "周杰倫" },
+            { "id": "b", "title": "天后", "artist": "陳勢安" },
+            { "id": "c", "title": "新歌練習中", "artist": "" },
+        ] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let video = |title: &str| serde_json::json!({ "url": "https://www.youtube.com/watch?v=sunny000001", "title": title, "channel": "某頻道" });
+    assert_eq!(
+        body,
+        serde_json::json!({ "found": [
+            { "id": "a", "video": video("周杰倫 Jay Chou【晴天】MV"), "sure": true },
+            // 陳勢安 is in neither the title nor the channel.
+            { "id": "b", "video": video("天后 cover"), "sure": false },
+            { "id": "c", "video": null, "sure": false },
+        ] })
+    );
+    for bad in [
+        serde_json::json!({ "songs": [] }),
+        serde_json::json!({ "songs": vec![serde_json::json!({ "id": "a", "title": "x" }); 6] }),
+        serde_json::json!({ "songs": [{ "id": "a", "title": " " }] }),
+        serde_json::json!({ "songs": [{ "id": "a", "title": "x".repeat(101) }] }),
+    ] {
+        let (status, body) = call(
+            &app,
+            Method::POST,
+            "/api/admin/singing-booth/find-links",
+            Some(bad),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["code"], "singing_booth.invalid");
     }
 }
 

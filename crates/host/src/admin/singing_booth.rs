@@ -5,7 +5,7 @@
 use super::*;
 use axum::extract::rejection::JsonRejection;
 use integrations::singing_booth::{
-    Accompaniment, Booth, BoothError, BoothSong, Job, Wanted, accompaniment, find,
+    Accompaniment, Booth, BoothError, BoothSong, FIND_MAX, Job, Wanted, accompaniment, find, sure,
 };
 use toolkit_core::settings::SingingBoothSettings;
 
@@ -76,6 +76,53 @@ pub(crate) struct Refused {
 pub(crate) struct Prepared {
     /// The requests the booth said no to; the others are being prepared.
     refused: Vec<Refused>,
+}
+
+/// The most a title or artist from the song list holds.
+const TEXT_MAX_CHARS: usize = 100;
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct LinkWanted {
+    /// The song's ID, sent back as it is.
+    #[schema(max_length = 64)]
+    id: String,
+    #[schema(max_length = 100)]
+    title: String,
+    /// Empty: no artist.
+    #[serde(default)]
+    #[schema(max_length = 100)]
+    artist: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct FindLinksBody {
+    /// At most 5 songs.
+    songs: Vec<LinkWanted>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct FoundVideo {
+    /// `https://www.youtube.com/watch?v=<id>`.
+    url: String,
+    /// The video's title and channel, from YouTube; show them as text only.
+    title: String,
+    channel: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct FoundLink {
+    id: String,
+    /// The first video YouTube found; `null` for none.
+    #[schema(nullable)]
+    video: Option<FoundVideo>,
+    /// The video's title holds the whole song title and the artist is in its title or channel: safe to use as it is.
+    sure: bool,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct FoundLinks {
+    /// One per song, in the order asked.
+    found: Vec<FoundLink>,
 }
 
 fn booth(s: &AdminState) -> Option<Booth> {
@@ -299,4 +346,64 @@ pub(super) async fn open_window(State(s): State<Arc<AdminState>>) -> Response {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(_) => unreachable(),
     }
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/admin/singing-booth/find-links",
+    tag = "admin",
+    request_body = FindLinksBody,
+    responses(
+        (status = 200, body = FoundLinks),
+        (status = 400, description = "`singing_booth.invalid`: no songs or over 5, an empty title, or a title, artist or ID over its limit", body = ErrorBody),
+        (status = 503, description = "`singing_booth.unreachable`", body = ErrorBody),
+    )
+)]
+/// Searches YouTube through the booth for each song's video. Nothing is saved: the page saves the links it keeps.
+pub(super) async fn find_links(
+    State(s): State<Arc<AdminState>>,
+    body: Result<Json<FindLinksBody>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "singing_booth.invalid");
+    };
+    let too_long = |t: &str, max: usize| t.chars().count() > max;
+    if body.songs.is_empty()
+        || body.songs.len() > FIND_MAX
+        || body.songs.iter().any(|w| {
+            w.title.trim().is_empty()
+                || too_long(&w.title, TEXT_MAX_CHARS)
+                || too_long(&w.artist, TEXT_MAX_CHARS)
+                || too_long(&w.id, 64)
+        })
+    {
+        return error(StatusCode::BAD_REQUEST, "singing_booth.invalid");
+    }
+    let Some(booth) = booth(&s) else {
+        return unreachable();
+    };
+    let queries: Vec<String> = body
+        .songs
+        .iter()
+        .map(|w| format!("{} {}", w.artist, w.title))
+        .collect();
+    let videos = match booth.find_videos(&queries).await {
+        Ok(videos) => videos,
+        Err(_) => return unreachable(),
+    };
+    let found = body
+        .songs
+        .into_iter()
+        .zip(videos)
+        .map(|(w, video)| FoundLink {
+            sure: video.as_ref().is_some_and(|v| sure(&w.title, &w.artist, v)),
+            video: video.map(|v| FoundVideo {
+                url: v.url,
+                title: v.title,
+                channel: v.channel,
+            }),
+            id: w.id,
+        })
+        .collect();
+    Json(FoundLinks { found }).into_response()
 }

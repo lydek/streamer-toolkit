@@ -61,6 +61,7 @@ use crate::{
         admin::singing_booth::prepare,
         admin::singing_booth::open_singing,
         admin::singing_booth::open_window,
+        admin::singing_booth::find_links,
         admin::checkin_admin::checkin_outbox,
         admin::checkin_admin::retry_dead_letter,
         admin::checkin_admin::skip_dead_letter,

@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { shareModules } from './features'
 import SongListPage from './SongListPage.vue'
 import { testRouter } from './testRouter'
 
@@ -25,6 +26,8 @@ const song = (id: string, title: string, more: object = {}) => ({
   ...more,
 })
 let library: { songs: unknown[]; categories: unknown[] }
+let modules: unknown[]
+let booth: { address: string; connected: boolean; requests: unknown[] }
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -46,10 +49,14 @@ beforeEach(() => {
       { id: 'c2', name: '待練勿點', requestable: false, songs: 1 },
     ],
   }
-  vi.spyOn(client, 'GET').mockImplementation((() => ok(library)) as never)
+  modules = []
+  booth = { address: '127.0.0.1:8765', connected: true, requests: [] }
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    ok(path === '/api/admin/modules' ? modules : path === '/api/admin/singing-booth' ? booth : library)) as never)
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  shareModules([])
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
@@ -146,4 +153,142 @@ it('refuses a file over 5 MB without sending it', async () => {
   await flushPromises()
   expect(post).not.toHaveBeenCalled()
   expect(w.get('.import-dialog [role="alert"]').text()).toBe(t('errors.songs.unreadable_file'))
+})
+
+const boothOn = () => {
+  modules = [{ id: 'singing-booth', enabled: true, closed: false }]
+  shareModules(modules as never)
+}
+const findButton = (w: Awaited<ReturnType<typeof open>>) => w.findAll('button').find((b) => b.text() === t('songList.findLinks'))!
+
+it('cannot look for links without 練唱台, and says why', async () => {
+  let w = await open()
+  expect(findButton(w).attributes('disabled')).toBeDefined()
+  expect(w.get('[data-links]').text()).toContain(t('songList.findNeedsBooth'))
+  w.unmount()
+  boothOn()
+  booth.connected = false
+  w = await open()
+  expect(findButton(w).attributes('disabled')).toBeDefined()
+  expect(w.get('[data-links]').text()).toContain(t('songList.findOffline'))
+})
+
+it('finds links for the songs without one, saves the sure ones and lets the streamer pick or paste the rest', async () => {
+  boothOn()
+  library.songs.push(song('s3', '新歌練習中'), song('s4', '天后', { artist: '陳勢安', category_id: 'c1' }))
+  const video = (title: string) => ({ url: 'https://www.youtube.com/watch?v=SX_ViT4Ra7k', title, channel: '某頻道' })
+  const post = vi.spyOn(client, 'POST').mockImplementation((() =>
+    ok({
+      found: [
+        { id: 's2', video: video('米津玄師 MV「Lemon」'), sure: true },
+        { id: 's3', video: null, sure: false },
+        { id: 's4', video: video('天后 cover'), sure: false },
+      ],
+    })) as never)
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok({})) as never)
+  const w = await open()
+  await findButton(w).trigger('click')
+  await flushPromises()
+  // Only the songs without a link, as they are.
+  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/find-links', {
+    body: { songs: [{ id: 's2', title: 'Lemon', artist: '米津玄師' }, { id: 's3', title: '新歌練習中', artist: '' }, { id: 's4', title: '天后', artist: '陳勢安' }] },
+    signal: expect.any(AbortSignal),
+  })
+  expect(put).toHaveBeenCalledTimes(1)
+  expect(put).toHaveBeenCalledWith('/api/admin/song-list/songs/{id}', {
+    params: { path: { id: 's2' } },
+    body: { title: 'Lemon', artist: '米津玄師', category_id: 'c2', youtube_url: 'https://www.youtube.com/watch?v=SX_ViT4Ra7k' },
+  })
+  expect(w.get('[data-links]').text()).toContain(t('songList.foundSaved', { n: 1, unsure: 2 }))
+  expect(w.get('[data-unsure="s3"]').text()).toContain(t('songList.foundNone'))
+  expect(w.get('[data-unsure="s4"]').text()).toContain(t('songList.foundOne', { title: '天后 cover', channel: '某頻道' }))
+
+  await w.get('[data-unsure="s4"]').findAll('button').find((b) => b.text() === t('songList.useThis'))!.trigger('click')
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/song-list/songs/{id}', {
+    params: { path: { id: 's4' } },
+    body: { title: '天后', artist: '陳勢安', category_id: 'c1', youtube_url: 'https://www.youtube.com/watch?v=SX_ViT4Ra7k' },
+  })
+  expect(w.find('[data-unsure="s4"]').exists()).toBe(false)
+
+  await w.get('[data-unsure="s3"] input').setValue(' https://youtu.be/dQw4w9WgXcQ ')
+  await w.get('[data-unsure="s3"] form').trigger('submit')
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/song-list/songs/{id}', {
+    params: { path: { id: 's3' } },
+    body: { title: '新歌練習中', artist: '', category_id: null, youtube_url: 'https://youtu.be/dQw4w9WgXcQ' },
+  })
+  expect(w.find('[data-unsure]').exists()).toBe(false)
+})
+
+it('never overwrites a link added or a song renamed while searching, and stops when the page is left', async () => {
+  boothOn()
+  library.songs = [song('s2', 'Lemon', { artist: '米津玄師' }), song('s3', '天后', { artist: '陳勢安' })]
+  const video = { url: 'https://www.youtube.com/watch?v=SX_ViT4Ra7k', title: '米津玄師 Lemon 天后 陳勢安', channel: '' }
+  vi.spyOn(client, 'POST').mockImplementation((() => {
+    // While the booth searches, s2 gets a link by hand and s3 is renamed.
+    library.songs = [song('s2', 'Lemon', { artist: '米津玄師', youtube_url: 'https://youtu.be/byhand00000' }), song('s3', '天后 (Live)', { artist: '陳勢安' })]
+    return ok({ found: [{ id: 's2', video, sure: true }, { id: 's3', video, sure: true }] })
+  }) as never)
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok({})) as never)
+  let w = await open()
+  await findButton(w).trigger('click')
+  await flushPromises()
+  expect(put).not.toHaveBeenCalled()
+  expect(w.find('[data-unsure="s2"]').exists()).toBe(false)
+  expect(w.get('[data-unsure="s3"]').text()).toContain('天后 (Live)')
+  w.unmount()
+
+  // Left while the search runs: the answer that comes back saves nothing.
+  library.songs = [song('s2', 'Lemon', { artist: '米津玄師' })]
+  let answer!: () => void
+  const post = vi.spyOn(client, 'POST').mockImplementation(
+    (() => new Promise((r) => (answer = () => r({ data: { found: [{ id: 's2', video, sure: true }] }, response: new Response(null, { status: 200 }) })))) as never,
+  )
+  w = await open()
+  await findButton(w).trigger('click')
+  await flushPromises()
+  expect((post.mock.calls.at(-1)![1] as { signal: AbortSignal }).signal.aborted).toBe(false)
+  w.unmount()
+  expect((post.mock.calls.at(-1)![1] as { signal: AbortSignal }).signal.aborted).toBe(true)
+  answer()
+  await flushPromises()
+  expect(put).not.toHaveBeenCalled()
+})
+
+it('ignores Enter in an empty link field, and drops picks for songs linked or deleted since', async () => {
+  boothOn()
+  library.songs = [song('s3', '新歌練習中'), song('s4', '天后'), song('s5', '倒數')]
+  vi.spyOn(client, 'POST').mockImplementation((() =>
+    ok({ found: ['s3', 's4', 's5'].map((id) => ({ id, video: null, sure: false })) })) as never)
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok({})) as never)
+  const w = await open()
+  await findButton(w).trigger('click')
+  await flushPromises()
+  await w.get('[data-unsure="s3"] form').trigger('submit')
+  await flushPromises()
+  expect(put).not.toHaveBeenCalled()
+  expect(w.find('[data-unsure="s3"]').exists()).toBe(true)
+
+  // Meanwhile 天后 got a link in the song dialog and 倒數 was deleted; saving 新歌練習中 reads the list again.
+  library.songs = [song('s3', '新歌練習中', { youtube_url: 'https://youtu.be/dQw4w9WgXcQ' }), song('s4', '天后', { youtube_url: 'https://youtu.be/byhand00000' })]
+  await w.get('[data-unsure="s3"] input').setValue('https://youtu.be/dQw4w9WgXcQ')
+  await w.get('[data-unsure="s3"] form').trigger('submit')
+  await flushPromises()
+  expect(w.find('[data-unsure]').exists()).toBe(false)
+})
+
+it('keeps a pick when the Host refuses its link, and says why', async () => {
+  boothOn()
+  library.songs = [song('s3', '新歌練習中')]
+  vi.spyOn(client, 'POST').mockImplementation((() => ok({ found: [{ id: 's3', video: null, sure: false }] })) as never)
+  vi.spyOn(client, 'PUT').mockImplementation((() => fail('songs.invalid')) as never)
+  const w = await open()
+  await findButton(w).trigger('click')
+  await flushPromises()
+  await w.get('[data-unsure="s3"] input').setValue('not a link')
+  await w.get('[data-unsure="s3"] form').trigger('submit')
+  await flushPromises()
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.stringContaining('新歌練習中') }))
+  expect(w.find('[data-unsure="s3"]').exists()).toBe(true)
 })

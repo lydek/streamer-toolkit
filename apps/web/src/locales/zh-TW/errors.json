@@ -143,7 +143,7 @@
     },
     "singing_booth": {
       "invalid_address": "位址要是這台電腦的 127.0.0.1:連接埠 或 localhost:連接埠。",
-      "invalid": "一次最多準備 20 首。",
+      "invalid": "內容不正確：一次最多準備 20 首、找 5 首的連結，歌名不能空白。",
       "unreachable": "練唱台沒有連上：先開啟雷虎練唱台，或檢查設定裡的位址。",
       "nothing_singing": "現在沒有正在唱的歌。",
       "not_ready": "這首的伴奏還沒準備好。"

@@ -2786,6 +2786,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/singing-booth/find-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Searches YouTube through the booth for each song's video. Nothing is saved: the page saves the links it keeps. */
+        post: operations["find_links"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/singing-booth/open": {
         parameters: {
             query?: never;
@@ -5284,6 +5301,10 @@ export interface components {
             sound: string | null;
             triggered: components["schemas"]["Triggered"];
         };
+        FindLinksBody: {
+            /** @description At most 5 songs. */
+            songs: components["schemas"]["LinkWanted"][];
+        };
         /** @description The first-run setup: shown until it is finished or skipped (`Settings::setup_finished`). */
         FirstRun: {
             done: boolean;
@@ -5293,6 +5314,23 @@ export interface components {
          * @enum {string}
          */
         Fit: "pad" | "crop" | "manual";
+        FoundLink: {
+            id: string;
+            /** @description The video's title holds the whole song title and the artist is in its title or channel: safe to use as it is. */
+            sure: boolean;
+            video?: components["schemas"]["FoundVideo"] | null;
+        };
+        FoundLinks: {
+            /** @description One per song, in the order asked. */
+            found: components["schemas"]["FoundLink"][];
+        };
+        FoundVideo: {
+            channel: string;
+            /** @description The video's title and channel, from YouTube; show them as text only. */
+            title: string;
+            /** @description `https://www.youtube.com/watch?v=<id>`. */
+            url: string;
+        };
         /** @description Settings → General. The desktop app reads the same `settings.json` flag on every ✕ of the admin window. */
         GeneralSettings: {
             /** @description Show the close hint on ✕; the hint's "Don't show again" turns it off. */
@@ -5472,6 +5510,13 @@ export interface components {
         };
         /** @enum {string} */
         LeaderboardType: "leaderboard.update";
+        LinkWanted: {
+            /** @description Empty: no artist. */
+            artist?: string;
+            /** @description The song's ID, sent back as it is. */
+            id: string;
+            title: string;
+        };
         LiveChannel: {
             /** @description The stream's category; empty when none is set. */
             category: string;
@@ -15517,6 +15562,47 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    find_links: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindLinksBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundLinks"];
+                };
+            };
+            /** @description `singing_booth.invalid`: no songs or over 5, an empty title, or a title, artist or ID over its limit */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `singing_booth.unreachable` */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

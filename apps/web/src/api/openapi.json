@@ -9245,6 +9245,56 @@
         }
       }
     },
+    "/api/admin/singing-booth/find-links": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Searches YouTube through the booth for each song's video. Nothing is saved: the page saves the links it keeps.",
+        "operationId": "find_links",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindLinksBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundLinks"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`singing_booth.invalid`: no songs or over 5, an empty title, or a title, artist or ID over its limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`singing_booth.unreachable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/singing-booth/open": {
       "post": {
         "tags": [
@@ -16309,6 +16359,21 @@
           }
         }
       },
+      "FindLinksBody": {
+        "type": "object",
+        "required": [
+          "songs"
+        ],
+        "properties": {
+          "songs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkWanted"
+            },
+            "description": "At most 5 songs."
+          }
+        }
+      },
       "FirstRun": {
         "type": "object",
         "description": "The first-run setup: shown until it is finished or skipped (`Settings::setup_finished`).",
@@ -16329,6 +16394,69 @@
           "crop",
           "manual"
         ]
+      },
+      "FoundLink": {
+        "type": "object",
+        "required": [
+          "id",
+          "sure"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sure": {
+            "type": "boolean",
+            "description": "The video's title holds the whole song title and the artist is in its title or channel: safe to use as it is."
+          },
+          "video": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FoundVideo",
+                "description": "The first video YouTube found; `null` for none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "FoundLinks": {
+        "type": "object",
+        "required": [
+          "found"
+        ],
+        "properties": {
+          "found": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundLink"
+            },
+            "description": "One per song, in the order asked."
+          }
+        }
+      },
+      "FoundVideo": {
+        "type": "object",
+        "required": [
+          "url",
+          "title",
+          "channel"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "The video's title and channel, from YouTube; show them as text only."
+          },
+          "url": {
+            "type": "string",
+            "description": "`https://www.youtube.com/watch?v=<id>`."
+          }
+        }
       },
       "GeneralSettings": {
         "type": "object",
@@ -16815,6 +16943,29 @@
         "enum": [
           "leaderboard.update"
         ]
+      },
+      "LinkWanted": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string",
+            "description": "Empty: no artist.",
+            "maxLength": 100
+          },
+          "id": {
+            "type": "string",
+            "description": "The song's ID, sent back as it is.",
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
       },
       "LiveChannel": {
         "type": "object",
