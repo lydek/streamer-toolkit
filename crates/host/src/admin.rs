@@ -57,6 +57,7 @@ pub(super) mod polls;
 pub(super) mod raids;
 pub(super) mod rewards;
 pub(super) mod simulate;
+pub(super) mod singing_booth;
 pub(super) mod stream_info;
 pub(super) mod twitch_account;
 
@@ -74,6 +75,7 @@ use rewards::{
     set_redemption_status, take_over_reward, update_reward,
 };
 use simulate::{simulate_alert, simulate_chat, simulate_checkin};
+use singing_booth::{booth_overview, open_singing, open_window, prepare, set_booth_address};
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
@@ -462,6 +464,13 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route("/api/admin/simulate/chat", post(simulate_chat))
         .route("/api/admin/simulate/alert", post(simulate_alert))
         .route("/api/admin/simulate/checkin", post(simulate_checkin))
+        .route(
+            "/api/admin/singing-booth",
+            get(booth_overview).put(set_booth_address),
+        )
+        .route("/api/admin/singing-booth/prepare", post(prepare))
+        .route("/api/admin/singing-booth/open", post(open_singing))
+        .route("/api/admin/singing-booth/window", post(open_window))
         .layer(middleware::from_fn_with_state(state.clone(), require_token))
         .with_state(state)
 }

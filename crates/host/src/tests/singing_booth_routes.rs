@@ -1,0 +1,351 @@
+use super::*;
+use axum::{
+    Json,
+    http::Method,
+    routing::{get, post},
+};
+use std::sync::Mutex;
+
+/// The fake booth's calls: (path, body).
+type Seen = Arc<Mutex<Vec<(String, serde_json::Value)>>>;
+
+/// A booth with 晴天 ready, 天后 downloaded but not prepared, and a download of another video queued.
+async fn fake_booth(seen: Seen) -> String {
+    let record = |path: &'static str| {
+        let seen = seen.clone();
+        post(move |Json(body): Json<serde_json::Value>| async move {
+            seen.lock().unwrap().push((path.into(), body));
+            Json(serde_json::json!({ "id": "new000song", "job": "j9" }))
+        })
+    };
+    let app = Router::new()
+        .route(
+            "/api/songs",
+            get(|| async {
+                Json(serde_json::json!([
+                    { "id": "sunny00001", "title": "晴天 (Live)", "source_url": "https://www.youtube.com/watch?v=sunny000001",
+                      "steps": { "import": true, "separate": true } },
+                    { "id": "queen00001", "title": "天后", "artist": "陳勢安", "steps": { "import": true, "separate": false } },
+                    { "id": "other00001", "title": "YouTube 影片（排隊下載）", "dl_state": "queued",
+                      "source_url": "https://www.youtube.com/watch?v=other000001", "steps": {} }
+                ]))
+            }),
+        )
+        .route(
+            "/api/status",
+            get(|| async { Json(serde_json::json!({ "version": "2", "jobs": [] })) }),
+        )
+        .route("/api/youtube", record("/api/youtube"))
+        .route("/api/songs/queen00001/process", record("/process"))
+        .route("/api/remote/open", record("/api/remote/open"))
+        .route("/api/open-app", record("/api/open-app"));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    addr.to_string()
+}
+
+async fn call(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, serde_json::Value) {
+    let req = get_req(uri, "127.0.0.1:47810")
+        .method(method)
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body.map_or(Body::empty(), |b| Body::from(b.to_string())))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn the_queue_shows_each_accompaniment_and_prepares_and_opens_songs_in_the_booth() {
+    let tmp = db_tempdir();
+    let mut config = test_config();
+    config.db = db::open(tmp.path()).await.unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
+    let seen: Seen = Arc::default();
+    let booth = fake_booth(seen.clone()).await;
+
+    // Not on this machine: refused, and the address stays.
+    for bad in [
+        "192.168.1.2:8765",
+        "example.com:80",
+        "127.0.0.1",
+        "127.0.0.1:+8765",
+    ] {
+        let (status, body) = call(
+            &app,
+            Method::PUT,
+            "/api/admin/singing-booth",
+            Some(serde_json::json!({ "address": bad })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+        assert_eq!(body["code"], "singing_booth.invalid_address");
+    }
+    let (status, saved) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/singing-booth",
+        Some(serde_json::json!({ "address": format!(" {booth} ") })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["address"], booth.as_str());
+
+    let mut ids = vec![];
+    for (title, artist, link) in [
+        ("晴天", "周杰倫", "https://youtu.be/sunny000001"),
+        ("天后", "陳勢安", ""),
+        (
+            "告白氣球",
+            "周杰倫",
+            "https://www.youtube.com/watch?v=balloon0001",
+        ),
+        ("小幸運", "田馥甄", ""),
+    ] {
+        let (status, song) = call(
+            &app,
+            Method::POST,
+            "/api/admin/song-list/songs",
+            Some(serde_json::json!({ "title": title, "artist": artist, "youtube_url": link })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{song}");
+        let (status, _) = call(
+            &app,
+            Method::POST,
+            "/api/admin/song-requests",
+            Some(serde_json::json!({ "song_id": song["id"] })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+    let (_, board) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    for r in board["queued"].as_array().unwrap() {
+        ids.push(r["id"].as_str().unwrap().to_owned());
+    }
+    // Nothing being sung yet.
+    let (status, body) = call(&app, Method::POST, "/api/admin/singing-booth/open", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "singing_booth.nothing_singing");
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        &format!("/api/admin/song-requests/{}/start", ids[0]),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (_, overview) = call(&app, Method::GET, "/api/admin/singing-booth", None).await;
+    assert_eq!(
+        overview,
+        serde_json::json!({ "address": booth, "connected": true, "requests": [
+            { "id": ids[0], "state": "ready" },
+            { "id": ids[1], "state": "failed" },
+            { "id": ids[2], "state": "missing" },
+            { "id": ids[3], "state": "no_link" },
+        ] })
+    );
+
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/admin/singing-booth/prepare",
+        Some(serde_json::json!({ "ids": ids })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, serde_json::json!({ "refused": [] }));
+    let (status, _) = call(&app, Method::POST, "/api/admin/singing-booth/open", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call(&app, Method::POST, "/api/admin/singing-booth/window", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/singing-booth/prepare",
+        Some(serde_json::json!({ "ids": vec!["x"; 21] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Only what needed it, in queue order: the failed one prepared again, the missing one from its link; ready and
+    // unlinked ones not.
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            ("/process".to_owned(), serde_json::json!({})),
+            (
+                "/api/youtube".to_owned(),
+                serde_json::json!({ "url": "https://www.youtube.com/watch?v=balloon0001" })
+            ),
+            (
+                "/api/remote/open".to_owned(),
+                serde_json::json!({ "id": "sunny00001", "key": 0 })
+            ),
+            ("/api/open-app".to_owned(), serde_json::json!({})),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_booth_that_is_not_running_is_shown_not_connected() {
+    let app = app();
+    let free = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = free.local_addr().unwrap().to_string();
+    drop(free);
+    let (status, _) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/singing-booth",
+        Some(serde_json::json!({ "address": addr })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, overview) = call(&app, Method::GET, "/api/admin/singing-booth", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(overview["connected"], false);
+    assert_eq!(overview["requests"], serde_json::json!([]));
+    for path in ["prepare", "open", "window"] {
+        let body = (path == "prepare").then(|| serde_json::json!({ "ids": [] }));
+        let (status, body) = call(
+            &app,
+            Method::POST,
+            &format!("/api/admin/singing-booth/{path}"),
+            body,
+        )
+        .await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert_eq!(body["code"], "singing_booth.unreachable");
+    }
+}
+
+#[tokio::test]
+async fn failed_downloads_are_retried_from_their_link_and_the_booths_refusals_are_told() {
+    let tmp = db_tempdir();
+    let mut config = test_config();
+    config.db = db::open(tmp.path()).await.unwrap();
+    keep_alive(&mut config, tmp);
+    let app = host_app(config);
+    let seen: Seen = Arc::default();
+    let record = seen.clone();
+    // 晴天's download failed (refused again: already queued); 天后's was cancelled before the booth kept its link.
+    let booth = Router::new()
+        .route(
+            "/api/songs",
+            get(|| async {
+                Json(serde_json::json!([
+                    { "id": "sunny00001", "title": "晴天", "dl_state": "failed",
+                      "source_url": "https://www.youtube.com/watch?v=sunny000001", "steps": {} },
+                    { "id": "queen00001", "title": "天后", "dl_state": "cancelled", "source_url": "", "steps": {} }
+                ]))
+            }),
+        )
+        .route(
+            "/api/status",
+            get(|| async { Json(serde_json::json!({ "jobs": [] })) }),
+        )
+        .route(
+            "/api/youtube",
+            post(move |Json(body): Json<serde_json::Value>| async move {
+                let sunny = body["url"] == "https://www.youtube.com/watch?v=sunny000001";
+                record.lock().unwrap().push(("/api/youtube".into(), body));
+                if sunny {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({ "error": "這首歌已經在下載佇列裡：晴天" })),
+                    )
+                } else {
+                    (StatusCode::OK, Json(serde_json::json!({ "id": "queen00001", "job": "j1" })))
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, booth).await.unwrap() });
+    let (status, saved) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/singing-booth",
+        Some(serde_json::json!({ "address": addr })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["address"], addr.as_str());
+
+    for (title, link) in [("晴天", ""), ("天后", "https://youtu.be/queen000001")] {
+        let (_, song) = call(
+            &app,
+            Method::POST,
+            "/api/admin/song-list/songs",
+            Some(serde_json::json!({ "title": title, "artist": "", "youtube_url": link })),
+        )
+        .await;
+        call(
+            &app,
+            Method::POST,
+            "/api/admin/song-requests",
+            Some(serde_json::json!({ "song_id": song["id"] })),
+        )
+        .await;
+    }
+    let (_, board) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    let ids: Vec<String> = board["queued"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_str().unwrap().to_owned())
+        .collect();
+    call(
+        &app,
+        Method::POST,
+        &format!("/api/admin/song-requests/{}/start", ids[0]),
+        None,
+    )
+    .await;
+
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/admin/singing-booth/prepare",
+        Some(serde_json::json!({ "ids": ids })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        serde_json::json!({ "refused": [{ "id": ids[0], "reason": "這首歌已經在下載佇列裡：晴天" }] })
+    );
+    // The booth's own link first; the song list's when the booth kept none.
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            (
+                "/api/youtube".to_owned(),
+                serde_json::json!({ "url": "https://www.youtube.com/watch?v=sunny000001" })
+            ),
+            (
+                "/api/youtube".to_owned(),
+                serde_json::json!({ "url": "https://youtu.be/queen000001" })
+            ),
+        ]
+    );
+    // 晴天 is being sung but its accompaniment is not ready.
+    let (status, body) = call(&app, Method::POST, "/api/admin/singing-booth/open", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "singing_booth.not_ready");
+}

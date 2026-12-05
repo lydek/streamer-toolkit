@@ -47,6 +47,8 @@ pub const SONGS: &str = "songs";
 pub const CLIPS: &str = "clips";
 /// 揪團: starting and canceling a raid on Twitch; the switch only shows or hides its page.
 pub const RAIDS: &str = "raids";
+/// 練唱台: accompaniments from the 雷虎練唱台 program for the song queue (docs/modules/songs.md); needs 點歌.
+pub const SINGING_BOOTH: &str = "singing-booth";
 pub const ALL: &[&str] = &[
     CHAT,
     ALERTS,
@@ -68,10 +70,12 @@ pub const ALL: &[&str] = &[
     SONGS,
     CLIPS,
     RAIDS,
+    SINGING_BOOTH,
 ];
 
-/// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first.
-pub const OFF_BY_DEFAULT: &[&str] = &[STREAM_INFO, REWARDS, POLLS, BOT, RAIDS];
+/// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first, or
+/// (練唱台) a program not everyone has.
+pub const OFF_BY_DEFAULT: &[&str] = &[STREAM_INFO, REWARDS, POLLS, BOT, RAIDS, SINGING_BOOTH];
 
 /// Modules split out of another one, with the one they came from: each starts in that one's state (off, closed).
 const SPLIT: &[(&str, &str)] = &[

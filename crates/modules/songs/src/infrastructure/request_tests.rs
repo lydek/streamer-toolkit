@@ -1358,3 +1358,35 @@ async fn chat_naming_a_song_sung_before_hints_when_it_was_sung_once_a_minute() {
     f.chat("晴天", Source::Twitch);
     assert_eq!(hints_after(&f, 3).await[2], ("晴天".to_owned(), 0));
 }
+
+#[tokio::test]
+async fn upcoming_lists_the_song_being_sung_first_with_each_songs_link() {
+    let f = fixture().await;
+    let link = "https://youtu.be/dQw4w9WgXcQ";
+    let linked = f
+        .songs
+        .save_song(
+            None,
+            SongInput {
+                title: "晴天".into(),
+                artist: "周杰倫".into(),
+                category_id: None,
+                youtube_url: link.into(),
+            },
+        )
+        .await
+        .unwrap()
+        .id;
+    let plain = f.song("小幸運", "", None).await;
+    f.requests.request_by_hand(&plain, None).await.unwrap();
+    f.requests.request_by_hand(&linked, None).await.unwrap();
+    let queued = f.queued_ids().await;
+    f.requests.start(&queued[1]).await.unwrap();
+    let upcoming = f.requests.upcoming().await.unwrap();
+    let seen: Vec<_> = upcoming
+        .iter()
+        .map(|u| (u.title.as_str(), u.youtube_url.as_deref(), u.singing))
+        .collect();
+    assert_eq!(seen, [("晴天", Some(link), true), ("小幸運", None, false)]);
+    assert_eq!(upcoming[0].id, queued[1]);
+}

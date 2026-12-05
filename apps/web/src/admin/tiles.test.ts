@@ -16,7 +16,7 @@ describe('unbuilt tiles', () => {
     expect(ids.length).toBeGreaterThan(0)
     for (const id of ids) expect(id).toMatch(/^[a-z0-9-]{1,32}$/)
     expect(new Set([...ids, ...built]).size).toBe(ids.length + built.length)
-    expect(ids).toContain('singing-booth')
+    expect(ids).toContain('chat-filter')
     // A feature keeps its tile ID once built.
     expect(built).toContain('stream-info')
     expect(built).toContain('polls')

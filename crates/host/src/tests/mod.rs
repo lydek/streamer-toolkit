@@ -9,6 +9,7 @@ mod console;
 mod feature_routes;
 mod guard;
 mod settings_routes;
+mod singing_booth_routes;
 mod sockets;
 mod template_routes;
 mod twitch_write_routes;

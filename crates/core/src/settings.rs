@@ -38,6 +38,8 @@ pub struct Settings {
     pub bot: BotSettings,
     /// 點歌 (docs/modules/songs.md); the command's name and who may use it are in `chat_commands`.
     pub songs: SongSettings,
+    /// 練唱台: where the 雷虎練唱台 program listens (this machine only).
+    pub singing_booth: SingingBoothSettings,
     /// Where obs-websocket listens; its password lives in the Windows Credential Manager.
     pub obs: ObsSettings,
     /// "Don't show again" on the close hint: ✕ hides the admin window without asking.
@@ -638,6 +640,21 @@ pub struct ConsoleSettings {
     pub port: Option<u16>,
 }
 
+/// 練唱台: the 雷虎練唱台 program's address, `<host>:<port>` on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SingingBoothSettings {
+    pub address: String,
+}
+
+impl Default for SingingBoothSettings {
+    fn default() -> Self {
+        Self {
+            address: "127.0.0.1:8765".into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ObsSettings {
@@ -669,6 +686,7 @@ impl Default for Settings {
             poll_templates: Vec::new(),
             bot: BotSettings::default(),
             songs: SongSettings::default(),
+            singing_booth: SingingBoothSettings::default(),
             obs: ObsSettings::default(),
             skip_close_hint: false,
             setup_done: false,

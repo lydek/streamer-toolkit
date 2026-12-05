@@ -5,7 +5,6 @@ import PrimeVue from 'primevue/config'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
-import SingingBoothPage from './SingingBoothPage.vue'
 import ModesPage from './ModesPage.vue'
 import ViewersPage from './ViewersPage.vue'
 import RolesPage from './RolesPage.vue'
@@ -32,15 +31,6 @@ async function page(component: Component, path: string) {
 }
 
 const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
-
-describe('練唱台', () => {
-  it('shows where the booth will be, with opening it disabled', async () => {
-    const w = await page(SingingBoothPage, '/singing-booth')
-    expect(w.get('h1').text()).toBe(t('pages.singingBooth.name'))
-    expect(w.get('.embed-body').text()).toBe(t('singingBooth.body'))
-    expect(button(w, t('singingBooth.openOwn')).attributes('disabled')).toBeDefined()
-  })
-})
 
 describe('模式', () => {
   it('shows no modes, with creating one disabled', async () => {

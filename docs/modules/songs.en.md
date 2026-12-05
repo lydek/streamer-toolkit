@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: fef97d97a4a14ecabab60e225cead20b76c68b23d11bdb1154b9a4134c62027b -->
+<!-- source: docs/modules/songs.md source-sha256: 6bc9adb2c625ceba1acc973d73c24edc56db4c9735fbe2cc555b1795e9b58307 -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -79,6 +79,17 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - The request command's own message (`!點歌`, `!隨機點歌`, whether or not its sender may use it), the bot's own messages, simulated events, and chat with the rule off or the module off never hint.
   - The Host publishes `songs.hint` (title, artist, when it was last sung), not kept in the snapshot.
 
+## Singing booth
+- 練唱台 (singing booth) is a feature of its own (module `singing-booth`) that needs song requests on first, off by default. While it is on, Settings › Connections has a 雷虎練唱台 card: the address (`127.0.0.1:8765` by default; only `127.0.0.1` or `localhost` on this machine) and whether it is connected.
+- The 點歌 page header shows whether the booth is connected; the song being sung and each queued one show their accompaniment state, read again every 5 seconds while the page is open and when the queue changes:
+  - The booth's library is checked first: the same YouTube video; failing that, the same title (and the same artist when both have one; case and blanks do not count).
+  - 已就緒 (ready): the accompaniment is done. 準備中 (preparing): downloading or making the accompaniment. 失敗 · 重試 (failed · retry): the download failed or was cancelled, or the accompaniment was not finished; retrying makes the accompaniment again for a downloaded song and downloads again one that is not.
+  - Not in the library: with a YouTube link on the song list it shows 準備伴奏 (prepare accompaniment), which hands it to the booth to download and make the accompaniment; without a link it shows 練唱台沒有這首 (the booth does not have it).
+  - 先準備接下來 3 首 (prepare the next 3 first) sends only the missing or failed ones among the first 3 queued; when the booth refuses one (for example, already in its download queue), its reason is shown.
+- When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth (original key).
+- The 練唱台 page shows whether it is connected and the accompaniment states of the song being sung and the queue, and can open the booth in its own window; the booth's screen is never embedded in the admin UI.
+- With the booth not running or not reachable, song requests work as usual, only without accompaniment states.
+
 ## State transitions
 | From | Can become |
 |---|---|
@@ -98,7 +109,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
 ## Data
-- Songs, categories, requests (including whether picked at random and the channel point redemption), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table.
+- Songs, categories, requests (including whether picked at random and the channel point redemption), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table; the booth's address under `singing_booth` in `settings.json`.
 
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
@@ -110,5 +121,6 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
 - The song overlay follows each change, showing the song being sung and the next 5, empty with nothing queued, viewers' words as text only.
 - Title hints come only for songs sung before that are not queued or singing, at most once per song in 60 seconds; request commands, the bot's own messages and simulated events never trigger one, and with the rule off there are none.
+- The booth is only reached at an address on this machine; with it not running, song requests work as usual, only without accompaniment states; accompaniment states, preparing and practising are tested against a fake booth.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).
