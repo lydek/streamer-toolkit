@@ -1,9 +1,9 @@
 <template>
-  <p v-if="!records.length">{{ empty }}</p>
+  <p v-if="!records.length" ref="emptyText" tabindex="-1">{{ empty }}</p>
   <!-- Viewer and Twitch text only ever goes in as text ({{ }}), never as markup. -->
   <!-- One line each with its buttons (home's 還沒處理的兌換). -->
-  <ul v-else-if="layout === 'rows'" class="rows">
-    <li v-for="r in records" :key="r.id" class="row">
+  <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId">
+    <li v-for="r in records" :key="r.id" class="row" :data-record="r.id" tabindex="-1">
       <span class="row-text">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
       <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       <p v-if="r.settle_error" class="settle-error">
@@ -13,7 +13,7 @@
   </ul>
   <!-- The full page: one row a record (prototype); narrow, each row is a card (style.css, data-label). -->
   <div v-else-if="layout === 'table'" class="tbl-wrap">
-    <table class="table">
+    <table class="table" :data-list="listId">
       <thead>
         <tr>
           <th v-for="c in COLUMNS" :key="c" scope="col" :class="{ num: c === 'cost' }">{{ t(`redemption.cols.${c}`) }}</th>
@@ -21,7 +21,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r in records" :key="r.id">
+        <tr v-for="r in records" :key="r.id" :data-record="r.id" tabindex="-1">
           <td class="when" :data-label="t('redemption.cols.time')"><time :datetime="r.redeemed_at">{{ formatTime(r.redeemed_at) }}</time></td>
           <td :data-label="t('redemption.cols.viewer')"><span class="who"><ViewerAvatar :name="r.user_name" /><span class="name">{{ r.user_name }}</span></span></td>
           <td class="wrap" :data-label="t('redemption.cols.reward')">{{ r.reward_title }}</td>
@@ -49,8 +49,8 @@
     </table>
     <slot name="foot" />
   </div>
-  <ul v-else class="records">
-    <li v-for="r in records" :key="r.id" class="record">
+  <ul v-else class="records" :data-list="listId">
+    <li v-for="r in records" :key="r.id" class="record" :data-record="r.id" tabindex="-1">
       <div class="head">
         <span class="name">{{ r.user_name }}</span>
         <span>{{ r.reward_title }}</span>
@@ -86,7 +86,7 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -132,6 +132,9 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 
 /** The page and drawer reload on the `redemption.changed` that follows. */
 async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
+  // Disabling the buttons while busy drops focus to <body>; it comes back once done.
+  const hadFocus = !!document.activeElement?.closest(`[data-list="${listId}"]`)
+  const at = props.records.indexOf(r)
   busy.value = r.twitch_id
   try {
     await api(
@@ -145,7 +148,43 @@ async function set(r: RedemptionRecord, status: 'fulfilled' | 'canceled') {
     toast.add(errorToast(message(e)))
   } finally {
     busy.value = undefined
+    if (hadFocus) {
+      await nextTick()
+      focusIn(r.id, at)
+    }
   }
+}
+
+// A handled redemption can leave the list (home lists only waiting ones), taking the focused button with it: focus
+// then moves to the record that took its place (or the one before, or the empty text), not to <body>.
+const listId = useId()
+const emptyText = ref<HTMLElement>()
+let focusedAt = -1
+watch(
+  () => props.records,
+  (_, old) => {
+    const row = document.activeElement?.closest<HTMLElement>(`[data-list="${listId}"] [data-record]`)
+    focusedAt = row ? old.findIndex((r) => r.id === row.dataset.record) : -1
+  },
+  { flush: 'pre' },
+)
+watch(
+  () => props.records,
+  () => {
+    if (focusedAt >= 0) focusIn(undefined, focusedAt)
+    focusedAt = -1
+  },
+  { flush: 'post' },
+)
+/** Focuses the record `id` (or, if it is gone, the one now at `at`), unless focus is already somewhere. */
+function focusIn(id: string | undefined, at: number) {
+  if (document.activeElement && document.activeElement !== document.body) return
+  const list = document.querySelector<HTMLElement>(`[data-list="${listId}"]`)
+  const rows = list ? [...list.querySelectorAll<HTMLElement>('[data-record]')] : []
+  const row = rows.find((x) => x.dataset.record === id) ?? rows[Math.min(at, rows.length - 1)]
+  // A handled record that stays (drawer, full page) has no buttons left: the record itself takes focus, so Tab goes on
+  // from there.
+  ;(row?.querySelector<HTMLElement>('button:not(:disabled)') ?? row ?? emptyText.value)?.focus()
 }
 
 // Refunding gives the viewer the points back, so it is confirmed first.
