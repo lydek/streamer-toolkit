@@ -2,10 +2,7 @@
 
 use std::{
     path::PathBuf,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicUsize, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -23,7 +20,7 @@ use tower::ServiceExt;
 use super::{Songs, db, requests::*, start};
 use crate::application::{
     SongInput,
-    requests::{COMMANDS, RequestError, Settle, Settled},
+    requests::{COMMANDS, Queue, RequestError, Settle, Settled, Shown},
 };
 
 /// What was sent to Twitch: (redemption ID, reward ID, fulfil).
@@ -46,7 +43,8 @@ struct Fixture {
     said: Arc<Mutex<Vec<String>>>,
     sent: SentLog,
     answers: Answers,
-    changes: Arc<AtomicUsize>,
+    /// What each change told the Host, in order.
+    queues: Arc<Mutex<Vec<Queue>>>,
     modules: Arc<Modules>,
     pool: sqlx::SqlitePool,
     dir: PathBuf,
@@ -59,8 +57,8 @@ async fn fixture() -> Fixture {
     let pool = db::tests::pool().await;
     let modules = Arc::new(Modules::load(dir.clone()));
     let said: Arc<Mutex<Vec<String>>> = Arc::default();
-    let changes: Arc<AtomicUsize> = Arc::default();
-    let (to, count) = (said.clone(), changes.clone());
+    let queues: Arc<Mutex<Vec<Queue>>> = Arc::default();
+    let (to, told) = (said.clone(), queues.clone());
     let (sent, answers): (SentLog, Answers) = (Arc::default(), Arc::default());
     let requests = start_requests(
         pool.clone(),
@@ -68,8 +66,8 @@ async fn fixture() -> Fixture {
         Arc::new(CommandTable::load(dir.clone(), COMMANDS.to_vec())),
         dir.clone(),
         Arc::new(move |text| to.lock().unwrap().push(text)),
-        Arc::new(move || {
-            count.fetch_add(1, Ordering::SeqCst);
+        Arc::new(move |queue: Option<Queue>| {
+            told.lock().unwrap().push(queue.expect("the queue is read"))
         }),
         settle_to(sent.clone(), answers.clone()),
     );
@@ -81,7 +79,7 @@ async fn fixture() -> Fixture {
         said,
         sent,
         answers,
-        changes,
+        queues,
         modules,
         pool,
         dir,
@@ -206,7 +204,7 @@ async fn chat_requests_queue_what_matches_once_and_the_bot_says_why_not() {
         .collect();
     assert!(counts.contains(&("晴天", 1)));
     // Queued once, and one waits for review.
-    assert_eq!(f.changes.load(Ordering::SeqCst), 2);
+    assert_eq!(f.queues.lock().unwrap().len(), 2);
 
     // While the module is off, chat is ignored and what is queued stays.
     f.modules.set_enabled(modules::SONGS, false).unwrap();
@@ -320,7 +318,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
         Arc::new(CommandTable::load(f.dir.clone(), COMMANDS.to_vec())),
         f.dir.clone(),
         Arc::new(|_| {}),
-        Arc::new(|| {}),
+        Arc::new(|_| {}),
         settle_to(Arc::default(), Arc::default()),
     );
     let titles: Vec<_> = again
@@ -1027,7 +1025,7 @@ async fn random_requests_pick_an_open_song_and_are_refunded_when_none_is_left() 
     assert_eq!(f.replies(1).await, ["小魚 抽到「晴天」，排在第 1 首"]);
     let b = f.requests.board().await.unwrap();
     assert!(b.queued[0].random && b.queued[0].redemption.is_none());
-    assert_eq!(f.changes.load(Ordering::SeqCst), 1);
+    assert_eq!(f.queues.lock().unwrap().len(), 1);
 
     // The only open song is queued, so a random redemption finds nothing and is refunded.
     assert!(f.redeem(fish, "r1", RANDOM_REWARD, "", Source::Twitch));
@@ -1036,7 +1034,7 @@ async fn random_requests_pick_an_open_song_and_are_refunded_when_none_is_left() 
         f.sent(1).await,
         [("r1".into(), RANDOM_REWARD.into(), false)]
     );
-    assert_eq!(f.changes.load(Ordering::SeqCst), 1);
+    assert_eq!(f.queues.lock().unwrap().len(), 1);
 
     // Removed, it still waits its days after a random pick.
     let id = f.queued_ids().await.remove(0);
@@ -1227,4 +1225,54 @@ async fn a_new_redemption_that_cannot_be_stored_is_refunded_and_a_known_one_neve
             .unwrap();
     assert_eq!(kept, 0);
     assert_eq!(f.board().await.1, ["A"]);
+}
+
+#[tokio::test]
+async fn the_overlay_is_told_the_song_being_sung_and_the_next_five_in_order() {
+    let f = fixture().await;
+    let shown = |title: &str, viewer: Option<&str>| Shown {
+        title: title.into(),
+        artist: String::new(),
+        viewer: viewer.map(Into::into),
+    };
+    let last = || f.queues.lock().unwrap().last().cloned().unwrap();
+    // At startup, before anything changes.
+    f.requests.announce().await;
+    assert_eq!(last(), Queue::default());
+
+    let mut ids = vec![];
+    for i in 1..=7 {
+        let id = f.song(&format!("歌 {i}"), "", None).await;
+        let viewer = (i == 1).then(|| "<b>小魚</b>".to_owned());
+        f.requests.request_by_hand(&id, viewer).await.unwrap();
+        ids.push(id);
+    }
+    assert_eq!(last().next.len(), 5);
+    let queued = f.queued_ids().await;
+    f.requests.start(&queued[0]).await.unwrap();
+    assert_eq!(
+        last(),
+        Queue {
+            // Viewers' words go as they are; the overlay shows them as text.
+            singing: Some(shown("歌 1", Some("<b>小魚</b>"))),
+            next: (2..=6).map(|i| shown(&format!("歌 {i}"), None)).collect(),
+        }
+    );
+    let mut order = f.queued_ids().await;
+    order.reverse();
+    f.requests.reorder(&order).await.unwrap();
+    assert_eq!(last().next[0], shown("歌 7", None));
+    f.requests.finish().await.unwrap();
+    assert_eq!(last().singing, Some(shown("歌 7", None)));
+    for id in f.queued_ids().await {
+        f.requests.remove(&id).await.unwrap();
+    }
+    f.requests.finish().await.unwrap();
+    assert_eq!(last(), Queue::default());
+    // Requests from chat and reviews tell it too.
+    let before = f.queues.lock().unwrap().len();
+    f.chat("!點歌 歌 3", Source::Twitch);
+    f.replies(1).await;
+    assert_eq!(f.queues.lock().unwrap().len(), before + 1);
+    assert_eq!(last().next, [shown("歌 3", Some("小魚"))]);
 }

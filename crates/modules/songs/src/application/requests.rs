@@ -61,8 +61,47 @@ fn words(text: &str) -> String {
 
 /// Posts a reply through the chat bot, which drops it while it is off.
 pub type Say = Arc<dyn Fn(String) + Send + Sync>;
-/// Tells the admin page the queue changed.
-pub type Changed = Arc<dyn Fn() + Send + Sync>;
+/// Tells the Host the queue changed (the admin page reads it again), with what the overlay shows now; `None` when
+/// that could not be read (the overlay keeps what it had until the next change).
+pub type Changed = Arc<dyn Fn(Option<Queue>) + Send + Sync>;
+
+/// Queued requests the overlay lists after the one being sung.
+const NEXT_SHOWN: usize = 5;
+
+/// A request as the 點歌 overlay shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    pub title: String,
+    /// Empty: no artist.
+    pub artist: String,
+    /// Who it is for; `None` for nobody.
+    pub viewer: Option<String>,
+}
+
+/// What the 點歌 overlay shows: the song being sung and the next [`NEXT_SHOWN`] queued, in order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Queue {
+    pub singing: Option<Shown>,
+    pub next: Vec<Shown>,
+}
+
+impl Queue {
+    /// From the queued and singing requests, in queue order.
+    fn of(active: Vec<Request>) -> Self {
+        let shown = |r: Request| Shown {
+            title: r.title,
+            artist: r.artist,
+            viewer: r.viewer_name,
+        };
+        let (singing, queued): (Vec<_>, Vec<_>) = active
+            .into_iter()
+            .partition(|r| r.state == RequestState::Singing);
+        Self {
+            singing: singing.into_iter().next().map(shown),
+            next: queued.into_iter().take(NEXT_SHOWN).map(shown).collect(),
+        }
+    }
+}
 
 /// What Twitch made of a settlement; error values are stable `<area>.<reason>` codes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -624,6 +663,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                     self.send(vec![refund]);
                 }
             }
+            if kept {
+                self.tell_changed().await;
+            }
             answered
         };
         let words = match &ask {
@@ -650,12 +692,6 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         // An empty reply posts nothing.
         if !text.is_empty() {
             (self.say)(text);
-        }
-        if matches!(
-            outcome,
-            Outcome::Queued(_) | Outcome::Picked(_) | Outcome::Review
-        ) {
-            (self.changed)();
         }
         Ok(())
     }
@@ -697,7 +733,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 unreachable!("by hand picks a song and ignores closed categories")
             }
         }
-        (self.changed)();
+        self.tell_changed().await;
         Ok(())
     }
 
@@ -707,7 +743,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         let settle: Vec<Settlement> = changed.iter().filter_map(Request::settlement).collect();
         let kept = self.repo.save_requests(changed, &settle).await?;
         self.send(kept);
-        (self.changed)();
+        self.tell_changed().await;
         Ok(())
     }
 
@@ -743,6 +779,23 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 }
             });
         }
+    }
+
+    /// Tells the Host what the queue is now. Called under the lock, so the notices go out in the order of the changes.
+    async fn tell_changed(&self) {
+        match self.repo.active_requests().await {
+            Ok(active) => (self.changed)(Some(Queue::of(active))),
+            Err(e) => {
+                tracing::warn!(code = %e, "song queue not read for the overlay");
+                (self.changed)(None);
+            }
+        }
+    }
+
+    /// At startup: tells the Host what the queue is, so the overlay has it before anything changes.
+    pub async fn announce(&self) {
+        let _one = self.lock.lock().await;
+        self.tell_changed().await;
     }
 
     /// At startup: sends the settlements the last run decided but did not send.
@@ -887,7 +940,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             Admit::Refused(Outcome::AlreadyQueued) => return Err(RequestError::AlreadyQueued),
             Admit::Refused(_) => return Err(RequestError::QueueFull),
         }
-        (self.changed)();
+        self.tell_changed().await;
         Ok(())
     }
 
@@ -1001,7 +1054,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         if refund_kept {
             self.send(refund.into_iter().collect());
         }
-        (self.changed)();
+        self.tell_changed().await;
         Ok(())
     }
 }

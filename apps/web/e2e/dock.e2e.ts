@@ -37,7 +37,7 @@ async function open(page: Page, saved: { open: boolean; width: number } | null =
         type: 'snapshot',
         version: 1,
         seq: 2,
-        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone'), chat(2, 'Kai', '@me can you sing')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS },
+        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone'), chat(2, 'Kai', '@me can you sing')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [], ...STATUS },
       }),
     )
   })
@@ -159,7 +159,7 @@ test('events lists every alert that arrived, even one no OBS overlay plays', asy
         type: 'snapshot',
         version: 1,
         seq: 1,
-        payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+        payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] },
       }),
     )
     ws.send(JSON.stringify(received))
@@ -190,7 +190,7 @@ test('chat from before a restart shows first, and a message a moderator deletes 
         type: 'snapshot',
         version: 1,
         seq: 1,
-        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+        payload: { 'chat.message': [chat(1, 'Fish', 'hello everyone')], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] },
       }),
     )
   })
@@ -233,7 +233,7 @@ test('badge images, shared chat with 只看本頻道, and display settings that 
         type: 'snapshot',
         version: 1,
         seq: 2,
-        payload: { 'chat.message': [mod, shared], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS },
+        payload: { 'chat.message': [mod, shared], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [], ...STATUS },
       }),
     ),
   )
@@ -342,7 +342,7 @@ test('alerts sit among the chat lines by time, marked when simulated; 事件 off
     payload: { kind: 'follow', userId: id, userLogin: name.toLowerCase(), userName: name, durationMs: 6000, sound: { kind: 'built_in', volume: 100 } },
   })
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
-    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [message(1, 'Fish', 'first line', 0)], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [message(1, 'Fish', 'first line', 0)], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } }))
     ws.send(JSON.stringify(alert('a1', 2, 'Fan', 10)))
     ws.send(JSON.stringify(message(3, 'Kai', 'after the follow', 20)))
     ws.send(JSON.stringify(alert('a2', 4, 'Sim', 30, 'simulation')))
@@ -385,7 +385,7 @@ test('a new alert still scrolls the chat to the end once 100 alerts are kept', a
   const sockets: import('@playwright/test').WebSocketRoute[] = []
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
     sockets.push(ws)
-    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } }))
     for (let n = 1; n <= 100; n++) ws.send(JSON.stringify(alert(n)))
   })
   await page.goto('/admin/')
@@ -415,7 +415,7 @@ test('pausing keeps the alerts already shown after the last chat line', async ({
     payload: { kind: 'follow', userId: 'u1', userLogin: 'fan', userName: 'Fan', durationMs: 6000, sound: { kind: 'built_in', volume: 100 } },
   }
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
-    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [{ ...chat(1, 'Fish', 'before the follow'), occurredAt: '2026-11-18T10:00:00.000Z' }], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] } }))
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [{ ...chat(1, 'Fish', 'before the follow'), occurredAt: '2026-11-18T10:00:00.000Z' }], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } }))
     ws.send(JSON.stringify(follow))
   })
   await page.goto('/admin/')
@@ -460,7 +460,7 @@ test('chat shows Twitch badge and emote images, a coloured initial circle withou
     ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 3, payload: { 'chat.message': [
       line(1, '42', 'me', null, [{ type: 'text', text: 'hi ' }, { type: 'emote', text: 'Kappa', emoteId: '25' }, { type: 'text', text: ' all' }], [{ setId: 'broadcaster', id: '1', info: '' }]),
       line(2, '7', '小魚', '#FFFF00', [{ type: 'emote', text: 'BrokenEmote', emoteId: '404' }, { type: 'emote', text: 'Odd', emoteId: '../x' }], [{ setId: 'vip', id: '1', info: '' }]),
-    ], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...STATUS } })),
+    ], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [], ...STATUS } })),
   )
   await page.goto('/admin/')
   await toLiveHome(page)

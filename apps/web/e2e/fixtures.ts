@@ -163,7 +163,7 @@ export async function mockAdmin(page: Page, state: Partial<AdminState> = {}): Pr
     type: 'snapshot',
     version: 1,
     seq: 0,
-    payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] },
+    payload: { 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] },
   }
   // The Twitch status is pushed (`twitch.status`), taken from `s.overview` as each socket connects.
   const sockets: WebSocketRoute[] = []
@@ -197,7 +197,7 @@ export const overlayConnections = (counts: Partial<Schemas['OverlayCounts']>, se
   seq,
   occurredAt: '2026-11-29T10:00:00.000Z',
   source: 'system',
-  payload: { ...{ chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, other: 0 }, ...counts },
+  payload: { ...{ chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 }, ...counts },
 })
 
 /** A `twitch.status` event for `overview` (`eventsub_connected` defaults to whether it is signed in). */

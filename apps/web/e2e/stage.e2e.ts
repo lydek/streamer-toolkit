@@ -58,7 +58,7 @@ async function open(
           'screen.break': [],
           'screen.warnings': [],
           'screen.appearance': [],
-          'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [],
+          'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [],
           'chat.text_size': [],
           'twitch.status': [twitchStatus(state.overview)],
           'overlay.connections': overlays ? [overlayConnections(overlays, 1)] : [],

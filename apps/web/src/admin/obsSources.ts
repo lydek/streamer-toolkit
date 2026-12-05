@@ -19,7 +19,7 @@ export interface OverlayEntry {
 }
 
 export const OVERLAYS: OverlayEntry[] = [
-  { id: 'songs', group: 'song', size: '500 × 300' },
+  { id: 'songs', group: 'song', path: '/overlay/songs/', module: 'songs', size: '500 × 300' },
   { id: 'chat', group: 'chat', path: '/overlay/chat/', module: 'chat', size: '400 × 600' },
   { id: 'alerts', group: 'interact', path: '/overlay/alerts/', module: 'alerts', size: '1920 × 1080' },
   { id: 'checkin', group: 'interact', path: '/overlay/checkin/', module: 'checkin', size: '800 × 400' },

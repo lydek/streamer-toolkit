@@ -287,7 +287,10 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     {
         let song_requests = song_requests.clone();
-        tokio::spawn(async move { song_requests.resume().await });
+        tokio::spawn(async move {
+            song_requests.announce().await;
+            song_requests.resume().await;
+        });
     }
     // Per-stream counters go back to 0 once a stream is live (each status repeats it; the counters keep it to once),
     // and the marathon clock runs only while live.

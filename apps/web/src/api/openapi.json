@@ -17824,6 +17824,7 @@
           "polls",
           "clip",
           "credits",
+          "songs",
           "other"
         ],
         "properties": {
@@ -17872,6 +17873,10 @@
             "minimum": 0
           },
           "polls": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "songs": {
             "type": "integer",
             "minimum": 0
           },
@@ -20192,6 +20197,30 @@
           }
         }
       },
+      "ShownSong": {
+        "type": "object",
+        "description": "A request as the overlay shows it. Viewers' words: show them as text only.",
+        "required": [
+          "title",
+          "artist"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string",
+            "description": "Empty: no artist."
+          },
+          "title": {
+            "type": "string"
+          },
+          "viewer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who it is for; `null` for nobody."
+          }
+        }
+      },
       "SimulatedAlert": {
         "type": "object",
         "required": [
@@ -20420,7 +20449,8 @@
           "leaderboard.update",
           "clip.state",
           "chat.text_size",
-          "twitch.contest"
+          "twitch.contest",
+          "songs.queue"
         ],
         "properties": {
           "bgm.player": {
@@ -20561,6 +20591,13 @@
               "$ref": "#/components/schemas/WarningsEvent"
             },
             "description": "At most one: the on-stream warnings."
+          },
+          "songs.queue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SongsQueueEvent"
+            },
+            "description": "At most one: what the 點歌 overlay shows."
           },
           "stream.status": {
             "type": "array",
@@ -20881,6 +20918,78 @@
         "type": "string",
         "enum": [
           "songs.changed"
+        ]
+      },
+      "SongsQueueEvent": {
+        "type": "object",
+        "description": "A `songs.queue` event exactly as `/ws/overlay` sends it: what the 點歌 overlay shows, sent at start and with each\nchange of the queue. The snapshot keeps the latest.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/SongsQueuePayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SongsQueueType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "SongsQueuePayload": {
+        "type": "object",
+        "required": [
+          "next"
+        ],
+        "properties": {
+          "next": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShownSong"
+            },
+            "description": "The next queued songs in order, at most 5."
+          },
+          "singing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ShownSong",
+                "description": "The song being sung."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SongsQueueType": {
+        "type": "string",
+        "enum": [
+          "songs.queue"
         ]
       },
       "Sound": {

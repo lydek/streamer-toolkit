@@ -33,7 +33,7 @@ export interface Check {
   fix: string
 }
 
-type OverlayKind = 'chat' | 'alerts' | 'checkin' | 'sound' | 'bgm' | 'polls' | 'clip'
+type OverlayKind = 'chat' | 'alerts' | 'checkin' | 'sound' | 'bgm' | 'polls' | 'clip' | 'songs'
 
 /**
  * Each overlay kind, the module that needs it in OBS, and the page with its OBS address. The counter and marathon
@@ -46,6 +46,7 @@ const OVERLAYS: { kind: OverlayKind; module: string; page: string }[] = [
   { kind: 'sound', module: 'sound', page: '/sounds' },
   { kind: 'bgm', module: 'bgm', page: '/music' },
   { kind: 'polls', module: 'polls', page: '/polls' },
+  { kind: 'songs', module: 'songs', page: '/songs' },
   { kind: 'clip', module: 'clips', page: '/shoutouts' },
 ]
 
