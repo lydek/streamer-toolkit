@@ -160,6 +160,7 @@ use crate::{
         crate::bot_ports::BotReturningEvent,
         crate::song_events::SongsChangedEvent,
         crate::song_events::SongsQueueEvent,
+        crate::song_events::SongsHintEvent,
         chat::ChatMessageEvent,
         alerts::AlertEvent,
         alerts::AlertReceivedEvent,

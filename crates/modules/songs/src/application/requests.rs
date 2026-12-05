@@ -2,7 +2,14 @@
 //! states, and the chat bot's replies. Storage is a port; replies and change notices go out through closures the
 //! Host gives.
 
-use std::{future::Future, path::PathBuf, pin::Pin, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    future::Future,
+    path::PathBuf,
+    pin::Pin,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use toolkit_core::{
     commands::{CommandTable, Declared},
@@ -14,7 +21,7 @@ use toolkit_core::{
 use super::{RepositoryError, SongRepository, new_id};
 use crate::domain::{
     SONGS_MAX, Song, checked_song,
-    matching::{Guess, guess},
+    matching::{Guess, guess, mentioned},
     normalize,
     random::{self, History},
     requests::{
@@ -64,6 +71,25 @@ pub type Say = Arc<dyn Fn(String) + Send + Sync>;
 /// Tells the Host the queue changed (the admin page reads it again), with what the overlay shows now; `None` when
 /// that could not be read (the overlay keeps what it had until the next change).
 pub type Changed = Arc<dyn Fn(Option<Queue>) + Send + Sync>;
+
+/// A song chat named, sung before and not queued: the overlay shows when it was last sung.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hint {
+    pub title: String,
+    /// Empty: no artist.
+    pub artist: String,
+    /// When it was last sung.
+    pub sung_at: Timestamp,
+}
+
+/// Shows a [`Hint`] on the song overlay.
+pub type Hinted = Arc<dyn Fn(Hint) + Send + Sync>;
+
+/// How long the same song is not hinted again.
+#[cfg(not(test))]
+const HINT_AGAIN_AFTER: Duration = Duration::from_secs(60);
+#[cfg(test)]
+const HINT_AGAIN_AFTER: Duration = Duration::from_millis(300);
 
 /// Queued requests the overlay lists after the one being sung.
 const NEXT_SHOWN: usize = 5;
@@ -272,9 +298,13 @@ pub struct RequestsService<R> {
     say: Say,
     changed: Changed,
     settle: Settle,
+    hinted: Hinted,
+    /// When each song was last hinted.
+    hints: Mutex<HashMap<String, Instant>>,
 }
 
 impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         repo: R,
         modules: Arc<Modules>,
@@ -283,6 +313,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         say: Say,
         changed: Changed,
         settle: Settle,
+        hinted: Hinted,
     ) -> Self {
         Self {
             repo,
@@ -293,6 +324,8 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             say,
             changed,
             settle,
+            hinted,
+            hints: Mutex::default(),
         }
     }
 
@@ -534,8 +567,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         ))
     }
 
-    /// A chat message from Twitch: a request when it is the request command and its sender may use it. Simulated
-    /// chat, and chat while the module is off, never queue; the Host leaves out the chat bot's own messages.
+    /// A chat message from Twitch: a request when it is the request command and its sender may use it; any other
+    /// line may name a song for a hint. Simulated chat, and chat while the module is off, never queue or hint; the
+    /// Host leaves out the chat bot's own messages.
     pub fn receive_chat(self: &Arc<Self>, m: &ChatMessage, source: Source) {
         if source != Source::Twitch || !self.modules.is_enabled(modules::SONGS) {
             return;
@@ -558,6 +592,10 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         } else if random.matches(&m.text) && random.allowed.permits(m) {
             Ask::Random
         } else {
+            // A request command, even one its sender may not use, is never a hint.
+            if !request.matches(&m.text) && !random.matches(&m.text) {
+                self.hint_for(&m.text);
+            }
             return;
         };
         let me = self.clone();
@@ -571,6 +609,52 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 tracing::warn!(code = "songs.storage_failed", error = %e, "song request failed");
             }
         });
+    }
+
+    /// Looks for a song `line` names when hints are on.
+    fn hint_for(self: &Arc<Self>, line: &str) {
+        if !settings::load(&self.data_dir).songs.rules.hints {
+            return;
+        }
+        let (me, line) = (self.clone(), line.to_owned());
+        tokio::spawn(async move {
+            if let Err(e) = me.hint(&line).await {
+                tracing::warn!(code = %e, "song hint not checked");
+            }
+        });
+    }
+
+    /// Hints the song `line` names when it was sung before and is not queued or singing, at most once per song in
+    /// [`HINT_AGAIN_AFTER`].
+    // shortcut: reads and folds every song per chat line (at most 5,000); keep the folded titles if busy chats show it.
+    async fn hint(&self, line: &str) -> Result<(), RepositoryError> {
+        // Under the lock, so a song just finished is seen sung now, not queued a moment ago and sung days ago.
+        let _one = self.lock.lock().await;
+        let (songs, active) = (self.repo.songs().await?, self.repo.active_requests().await?);
+        let sung = songs.iter().filter(|s| {
+            s.last_sung_at.is_some() && !active.iter().any(|r| r.song_id.as_ref() == Some(&s.id))
+        });
+        let Some(song) = mentioned(sung, line) else {
+            return Ok(());
+        };
+        let Some(sung_at) = song.last_sung_at else {
+            return Ok(());
+        };
+        let now = Instant::now();
+        {
+            let mut hinted = self.hints.lock().unwrap_or_else(|e| e.into_inner());
+            hinted.retain(|_, at| now.duration_since(*at) < HINT_AGAIN_AFTER);
+            if hinted.contains_key(&song.id) {
+                return Ok(());
+            }
+            hinted.insert(song.id.clone(), now);
+        }
+        (self.hinted)(Hint {
+            title: song.title.clone(),
+            artist: song.artist.clone(),
+            sung_at,
+        });
+        Ok(())
     }
 
     /// A channel point redemption from Twitch: `true` when its reward is the 點歌 or 隨機點歌 one, so the Host

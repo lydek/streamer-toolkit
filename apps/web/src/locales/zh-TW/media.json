@@ -301,7 +301,7 @@
     "unblock": "移除：{name}",
     "open": "開放點歌的分類",
     "hint": "聊天提到歌名時，畫面顯示上次唱的時間",
-    "hintPreview": "例如：「歌名」3 天前唱過 · 換一首吧",
+    "hintSample": "歌名",
     "replies": "機器人回覆",
     "reply": {
       "queued": "排入",

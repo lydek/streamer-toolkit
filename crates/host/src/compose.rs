@@ -284,6 +284,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         Arc::new(move |text| replies.say(text)),
         song_events::announce_changes(bus.clone()),
         settle_song,
+        song_events::announce_hints(bus.clone()),
     );
     {
         let song_requests = song_requests.clone();

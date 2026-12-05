@@ -938,6 +938,9 @@ pub struct SongRules {
     pub random_days: u32,
     /// The longer since a song was last requested, the likelier a random pick takes it.
     pub favor_old: bool,
+    /// A chat line naming a song sung before, which is not queued or singing, shows on the song overlay when it was
+    /// last sung.
+    pub hints: bool,
 }
 
 impl Default for SongRules {
@@ -951,6 +954,7 @@ impl Default for SongRules {
             random_reward_id: None,
             random_days: 7,
             favor_old: true,
+            hints: true,
         }
     }
 }

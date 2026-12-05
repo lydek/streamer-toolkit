@@ -1,5 +1,6 @@
 <template>
   <!-- Viewers' words (titles they typed into the list, their names) go in as text only. -->
+  <div class="stack">
   <section v-if="queue && (queue.singing || queue.next.length)" class="songs" data-songs>
     <template v-if="queue.singing">
       <h1 class="label">{{ t('overlay.songs.singing') }}</h1>
@@ -20,6 +21,8 @@
       </ol>
     </template>
   </section>
+  <p v-if="hint" class="hint" data-hint>{{ hintText(hint) }}</p>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -28,13 +31,21 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
+import { daysAgo, hintText as text } from './hint'
 
 type Queue = components['schemas']['SongsQueuePayload']
+type Hint = components['schemas']['SongsHintPayload']
 
 // `/overlay/songs/`: the song being sung and the next ones, as `songs.queue` says; empty with nothing queued.
 const RETRY_MS = 2000
+/** How long a hint stays. */
+const HINT_MS = 8000
 const { t } = useI18n()
 const queue = shallowRef<Queue>()
+// A song chat named that was sung before (`songs.hint`, never in the snapshot); the latest one replaces it.
+const hint = shallowRef<Hint>()
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+const hintText = (h: Hint) => text(t, { title: h.title, days: daysAgo(h.sungAt) })
 let lastSeq = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -51,6 +62,11 @@ function receive(msg: Incoming) {
   } else if (msg.type === 'songs.queue' && msg.seq > lastSeq) {
     lastSeq = msg.seq
     queue.value = msg.payload
+  } else if (msg.type === 'songs.hint' && msg.seq > lastSeq) {
+    lastSeq = msg.seq
+    hint.value = msg.payload
+    clearTimeout(hintTimer)
+    hintTimer = setTimeout(() => (hint.value = undefined), HINT_MS)
   }
 }
 
@@ -66,6 +82,7 @@ connect()
 onBeforeUnmount(() => {
   stopped = true
   clearTimeout(retry)
+  clearTimeout(hintTimer)
   ws?.close()
 })
 </script>
@@ -79,11 +96,17 @@ body {
 </style>
 
 <style scoped>
+.stack {
+  display: inline-grid;
+  gap: 0.5rem;
+  justify-items: start;
+  max-width: 100%;
+}
+
 .songs {
   display: inline-grid;
   gap: 0.375rem;
   min-width: 16rem;
-  max-width: 100%;
   box-sizing: border-box;
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
@@ -134,5 +157,25 @@ body {
 .viewer {
   margin-left: 0.5em;
   font-size: 0.8em;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0.375em 0.75em;
+  border-radius: 999px;
+  background: var(--ov-bg, rgb(0 0 0 / 70%));
+  color: var(--ov-fg, #fff);
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  font-size: calc(1rem * var(--ov-scale, 1));
+  text-shadow: var(--ov-shadow, 0 1px 2px rgb(0 0 0 / 60%));
+  overflow-wrap: anywhere;
+}
+
+/* Overlays load no icon font. */
+.hint::before {
+  content: '♪';
 }
 </style>

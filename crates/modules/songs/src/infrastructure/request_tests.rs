@@ -20,7 +20,7 @@ use tower::ServiceExt;
 use super::{Songs, db, requests::*, start};
 use crate::application::{
     SongInput,
-    requests::{COMMANDS, Queue, RequestError, Settle, Settled, Shown},
+    requests::{COMMANDS, Hint, Queue, RequestError, Settle, Settled, Shown},
 };
 
 /// What was sent to Twitch: (redemption ID, reward ID, fulfil).
@@ -45,6 +45,8 @@ struct Fixture {
     answers: Answers,
     /// What each change told the Host, in order.
     queues: Arc<Mutex<Vec<Queue>>>,
+    /// Hints shown, in order.
+    hints: Arc<Mutex<Vec<Hint>>>,
     modules: Arc<Modules>,
     pool: sqlx::SqlitePool,
     dir: PathBuf,
@@ -59,6 +61,8 @@ async fn fixture() -> Fixture {
     let said: Arc<Mutex<Vec<String>>> = Arc::default();
     let queues: Arc<Mutex<Vec<Queue>>> = Arc::default();
     let (to, told) = (said.clone(), queues.clone());
+    let hints: Arc<Mutex<Vec<Hint>>> = Arc::default();
+    let hinted = hints.clone();
     let (sent, answers): (SentLog, Answers) = (Arc::default(), Arc::default());
     let requests = start_requests(
         pool.clone(),
@@ -70,6 +74,7 @@ async fn fixture() -> Fixture {
             told.lock().unwrap().push(queue.expect("the queue is read"))
         }),
         settle_to(sent.clone(), answers.clone()),
+        Arc::new(move |hint| hinted.lock().unwrap().push(hint)),
     );
     // One viewer asks for many songs in these tests; the limit has a test of its own.
     toolkit_core::settings::update(&dir, |s| s.songs.rules.per_viewer = 20).unwrap();
@@ -80,6 +85,7 @@ async fn fixture() -> Fixture {
         sent,
         answers,
         queues,
+        hints,
         modules,
         pool,
         dir,
@@ -320,6 +326,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
         Arc::new(|_| {}),
         Arc::new(|_| {}),
         settle_to(Arc::default(), Arc::default()),
+        Arc::new(|_| {}),
     );
     let titles: Vec<_> = again
         .board()
@@ -1275,4 +1282,79 @@ async fn the_overlay_is_told_the_song_being_sung_and_the_next_five_in_order() {
     f.replies(1).await;
     assert_eq!(f.queues.lock().unwrap().len(), before + 1);
     assert_eq!(last().next, [shown("歌 3", Some("小魚"))]);
+}
+
+/// Waits for the hints asked for so far to be checked.
+async fn hints_after(f: &Fixture, expected: usize) -> Vec<(String, u32)> {
+    let now = toolkit_core::time::Timestamp::now();
+    for _ in 0..100 {
+        if f.hints.lock().unwrap().len() >= expected {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // Long enough for one more to show up if it should not.
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    let hints = f.hints.lock().unwrap();
+    // Whole days ago, to check which time was sent; the overlay counts calendar days.
+    hints
+        .iter()
+        .map(|h| {
+            (
+                h.title.clone(),
+                (now.duration_since(h.sung_at).as_secs() / 86_400) as u32,
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn chat_naming_a_song_sung_before_hints_when_it_was_sung_once_a_minute() {
+    let f = fixture().await;
+    let lemon = f.song("Lemon", "米津玄師", None).await;
+    let sunny = f.song("晴天", "周杰倫", None).await;
+    f.song("小幸運", "田馥甄", None).await;
+    // Lemon sung 2 days ago (still in its 3-day cooldown, so `!點歌 Lemon` is refused), 晴天 sung and queued again.
+    for id in [&lemon, &sunny] {
+        f.requests.request_by_hand(id, None).await.unwrap();
+        f.requests.start(&f.queued_ids().await[0]).await.unwrap();
+        f.requests.finish().await.unwrap();
+    }
+    sqlx::query("UPDATE songs_songs SET last_sung_at = ? WHERE id = ?")
+        .bind(db::time(
+            toolkit_core::time::Timestamp::now() - Duration::from_secs(2 * 86_400 + 60),
+        ))
+        .bind(&lemon)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    f.requests.request_by_hand(&sunny, None).await.unwrap();
+
+    f.chat("今天可以唱 lemon 嗎", Source::Twitch);
+    assert_eq!(hints_after(&f, 1).await, [("Lemon".to_owned(), 2)]);
+    // Not again within the minute; never for a song queued or singing, one never sung, or a request command.
+    for line in [
+        "lemon!!",
+        "想聽晴天",
+        "小幸運",
+        "!點歌 Lemon",
+        "!隨機點歌 lemon",
+    ] {
+        f.chat(line, Source::Twitch);
+    }
+    assert_eq!(hints_after(&f, 2).await.len(), 1);
+    // Simulated chat and chat with hints off never hint.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    f.chat("lemon", Source::Simulation);
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.hints = false).unwrap();
+    f.chat("lemon", Source::Twitch);
+    assert_eq!(hints_after(&f, 2).await.len(), 1);
+    // Back on, after the minute: hinted again.
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.hints = true).unwrap();
+    f.chat("lemon", Source::Twitch);
+    assert_eq!(hints_after(&f, 2).await.len(), 2);
+    // A song sung today is 0 days ago.
+    f.requests.remove(&f.queued_ids().await[0]).await.unwrap();
+    f.chat("晴天", Source::Twitch);
+    assert_eq!(hints_after(&f, 3).await[2], ("晴天".to_owned(), 0));
 }

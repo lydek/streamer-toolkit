@@ -6880,6 +6880,12 @@ export interface components {
              */
             fuzzy: boolean;
             /**
+             * @description A chat line naming a song sung before, which is not queued or singing, shows on the song overlay when it was
+             *     last sung.
+             * @default true
+             */
+            hints: boolean;
+            /**
              * Format: int32
              * @description Requests one viewer may have queued, singing or waiting for review at once (1–20).
              * @default 2
@@ -6945,6 +6951,31 @@ export interface components {
         SongsChangedPayload: Record<string, never>;
         /** @enum {string} */
         SongsChangedType: "songs.changed";
+        /**
+         * @description A `songs.hint` event exactly as `/ws/overlay` sends it: chat named a song sung before that is not queued or
+         *     singing, so the 點歌 overlay shows for a moment when it was last sung. Not kept in the snapshot.
+         */
+        SongsHintEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["SongsHintPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["SongsHintType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description A song from the list; show its title as text only. */
+        SongsHintPayload: {
+            /** @description Empty: no artist. */
+            artist: string;
+            /** @description When it was last sung (RFC 3339); the overlay counts the days in its own time zone. */
+            sungAt: string;
+            title: string;
+        };
+        /** @enum {string} */
+        SongsHintType: "songs.hint";
         /**
          * @description A `songs.queue` event exactly as `/ws/overlay` sends it: what the 點歌 overlay shows, sent at start and with each
          *     change of the queue. The snapshot keeps the latest.

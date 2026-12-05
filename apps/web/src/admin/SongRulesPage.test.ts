@@ -38,6 +38,7 @@ type Rules = {
   random_reward_id: string | null
   random_days: number
   favor_old: boolean
+  hints: boolean
 }
 let rules: Rules
 const rewards = [
@@ -56,6 +57,7 @@ beforeEach(() => {
     random_reward_id: 'r-gone',
     random_days: 7,
     favor_old: true,
+    hints: true,
   }
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
@@ -218,4 +220,13 @@ it('adds a name already blocked only once', async () => {
   await flushPromises()
   expect(put).not.toHaveBeenCalled()
   expect(w.findAll('.names li')).toHaveLength(1)
+})
+
+it('turns hints off, with a preview of how the overlay says one', async () => {
+  const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
+  const w = await open()
+  expect(w.get('[data-hint-preview]').text()).toBe(t('overlay.songs.hint', { title: t('songRules.hintSample'), days: 3 }))
+  await w.get('[aria-labelledby="sr-hint"]').trigger('click')
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/song-rules', { body: { rules: { ...rules, hints: false }, replies } })
 })

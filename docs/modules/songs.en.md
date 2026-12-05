@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 75bd66be24f8b0f42cdf69acbcfd900524bb3ab4626f27e186ceb6201d332666 -->
+<!-- source: docs/modules/songs.md source-sha256: fef97d97a4a14ecabab60e225cead20b76c68b23d11bdb1154b9a4134c62027b -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -46,6 +46,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Requests per viewer at once (1–20, 2 by default): counts the viewer's singing, queued and in-review requests; at the limit the request is refused, before any matching.
 - Days after a song was sung before it may be requested again (0–365, 3 by default, 0 for no wait): counted from the last-sung time; the reply gives the days left, rounded up.
 - Categories open to requests: the same as the checkboxes on the song list page.
+- When chat names a song, the screen shows when it was last sung (on by default): see Overlay; the rules page previews the hint.
 - A changed rule applies to requests from then on; songs already queued are not affected.
 
 ## Review
@@ -72,6 +73,11 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - `/overlay/songs/` (`?kind=songs`) shows the song being sung and up to 5 next ones (title, artist, who requested it), and is empty with nothing queued; viewers' words show as text only.
 - After each change of the queue, and at start, the song module reads these under the same lock and hands them to the Host, so they go out in the order of the changes; the Host publishes `songs.queue` (the snapshot keeps only the latest), and the overlay reads only that. When the queue cannot be read, the 點歌 page is still told, and the overlay keeps the last one until the next change.
 - It is listed in the OBS sources and, while the module is on, in the pre-stream checks; the 點歌 page header shows where it is in OBS.
+- Title hints: when a chat message names a song sung before, the overlay shows `「歌名」N 天前唱過 · 換一首吧` ("sung N days ago, pick another"; days are calendar days in the overlay's time zone, and `今天唱過` is for today) for 8 seconds; a new hint replaces the one before.
+  - Matching: the message and titles are folded as for fuzzy matching, and a message holding a whole title names it; when several do, the longest title wins. Titles too short are not looked for: English ones (and kana as romaji) need at least 4 letters, Chinese and Japanese ones at least 2 characters.
+  - Only songs with a last-sung time that are not queued or singing are hinted, each song at most once in 60 seconds (kept in memory).
+  - The request command's own message (`!點歌`, `!隨機點歌`, whether or not its sender may use it), the bot's own messages, simulated events, and chat with the rule off or the module off never hint.
+  - The Host publishes `songs.hint` (title, artist, when it was last sung), not kept in the snapshot.
 
 ## State transitions
 | From | Can become |
@@ -103,5 +109,6 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Random requests pick only open songs that are not queued and not in a cooldown, favouring songs not requested for long; with nothing to pick, the points are refunded.
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
 - The song overlay follows each change, showing the song being sung and the next 5, empty with nothing queued, viewers' words as text only.
+- Title hints come only for songs sung before that are not queued or singing, at most once per song in 60 seconds; request commands, the bot's own messages and simulated events never trigger one, and with the rule off there are none.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

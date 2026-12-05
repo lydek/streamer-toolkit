@@ -73,3 +73,38 @@ it('is empty with nothing queued, and before the Host has said anything', async 
   await send(queue(2, null, []))
   expect(w.find('[data-songs]').exists()).toBe(false)
 })
+
+it('shows a hint for a song chat named for a while, the latest replacing the one before', async () => {
+  vi.useFakeTimers()
+  try {
+    const w = mount(SongsOverlay, { global: { plugins: [i18n] } })
+    await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'songs.queue': [] } })
+    vi.setSystemTime(new Date(2026, 11, 5, 12, 0))
+    const daysBack = (days: number) => new Date(2026, 11, 5 - days, 20, 0).toISOString()
+    const hint = (seq: number, title: string, days: number) => ({
+      id: `h${seq}`,
+      type: 'songs.hint',
+      version: 1,
+      seq,
+      occurredAt: '',
+      source: 'system',
+      payload: { title, artist: '', sungAt: daysBack(days) },
+    })
+    await send(hint(2, '<b>Lemon</b>', 3))
+    expect(w.get('[data-hint]').text()).toBe(t('overlay.songs.hint', { title: '<b>Lemon</b>', days: 3 }))
+    expect(w.find('[data-hint] b').exists()).toBe(false)
+    // Nothing queued: only the hint shows.
+    expect(w.find('[data-songs]').exists()).toBe(false)
+    vi.advanceTimersByTime(5000)
+    await send(hint(3, '晴天', 0))
+    expect(w.get('[data-hint]').text()).toBe(t('overlay.songs.hintToday', { title: '晴天' }))
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(w.find('[data-hint]').exists()).toBe(true)
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(w.find('[data-hint]').exists()).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+})
