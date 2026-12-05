@@ -69,7 +69,7 @@ const tick = async (ms: number) => {
 it('is empty with nothing on, shows a running poll as text with its time left, and its result for a while after', async () => {
   const w = mount(PollsOverlay, { global: { plugins: [i18n] } })
   expect(socket.url).toContain('/ws/overlay?kind=polls')
-  send({ type: 'snapshot', version: 1, seq: 1, payload: { 'twitch.contest': [] } })
+  send({ type: 'snapshot', version: 1, seq: 1, payload: { 'twitch.contest': [], 'songs.queue': [] } })
   await flushPromises()
   expect(w.html()).not.toContain('section')
 

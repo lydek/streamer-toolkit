@@ -5869,6 +5869,7 @@ export interface components {
             marathon: number;
             other: number;
             polls: number;
+            songs: number;
             sound: number;
             warnings: number;
         };
@@ -6654,6 +6655,14 @@ export interface components {
             minutes?: number | null;
             until?: string | null;
         };
+        /** @description A request as the overlay shows it. Viewers' words: show them as text only. */
+        ShownSong: {
+            /** @description Empty: no artist. */
+            artist: string;
+            title: string;
+            /** @description Who it is for; `null` for nobody. */
+            viewer?: string | null;
+        };
         SimulatedAlert: {
             /**
              * Format: int32
@@ -6773,6 +6782,8 @@ export interface components {
             "screen.break": components["schemas"]["BreakEvent"][];
             /** @description At most one: the on-stream warnings. */
             "screen.warnings": components["schemas"]["WarningsEvent"][];
+            /** @description At most one: what the 點歌 overlay shows. */
+            "songs.queue": components["schemas"]["SongsQueueEvent"][];
             /** @description At most one: the latest live state. */
             "stream.status": components["schemas"]["StreamStatusEvent"][];
             /** @description At most one: the chat template in use and its error. Admin only, so absent from overlay snapshots. */
@@ -6934,6 +6945,28 @@ export interface components {
         SongsChangedPayload: Record<string, never>;
         /** @enum {string} */
         SongsChangedType: "songs.changed";
+        /**
+         * @description A `songs.queue` event exactly as `/ws/overlay` sends it: what the 點歌 overlay shows, sent at start and with each
+         *     change of the queue. The snapshot keeps the latest.
+         */
+        SongsQueueEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["SongsQueuePayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["SongsQueueType"];
+            /** Format: int32 */
+            version: number;
+        };
+        SongsQueuePayload: {
+            /** @description The next queued songs in order, at most 5. */
+            next: components["schemas"]["ShownSong"][];
+            singing?: components["schemas"]["ShownSong"] | null;
+        };
+        /** @enum {string} */
+        SongsQueueType: "songs.queue";
         /** @description One imported sound. `label` is broadcaster text: render it as text. Its file is `GET /sounds/{id}`. */
         Sound: {
             /**

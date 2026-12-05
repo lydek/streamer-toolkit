@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 81ffd05a14f57bb6802115b35af23ee453c8ee3af7854a096bd5f9792a76fb8e -->
+<!-- source: docs/modules/songs.md source-sha256: 75bd66be24f8b0f42cdf69acbcfd900524bb3ab4626f27e186ceb6201d332666 -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -68,6 +68,11 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Simulated redemptions (`source=simulation`), redemption status updates and redemptions while the module is off never queue anything and are not refunded.
 - The channel points page's 用在 (used by) column shows 點歌 and 隨機點歌.
 
+## Overlay
+- `/overlay/songs/` (`?kind=songs`) shows the song being sung and up to 5 next ones (title, artist, who requested it), and is empty with nothing queued; viewers' words show as text only.
+- After each change of the queue, and at start, the song module reads these under the same lock and hands them to the Host, so they go out in the order of the changes; the Host publishes `songs.queue` (the snapshot keeps only the latest), and the overlay reads only that. When the queue cannot be read, the 點歌 page is still told, and the overlay keeps the last one until the next change.
+- It is listed in the OBS sources and, while the module is on, in the pre-stream checks; the 點歌 page header shows where it is in OBS.
+
 ## State transitions
 | From | Can become |
 |---|---|
@@ -97,5 +102,6 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Requests with channel points follow the same matching and rules; only 唱完了 fulfils the redemption and every other way out refunds it; a redemption Twitch delivers again is handled once; outcomes not sent are retried and sent after a restart; taking over a reward moves the settings.
 - Random requests pick only open songs that are not queued and not in a cooldown, favouring songs not requested for long; with nothing to pick, the points are refunded.
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
+- The song overlay follows each change, showing the song being sung and the next 5, empty with nothing queued, viewers' words as text only.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

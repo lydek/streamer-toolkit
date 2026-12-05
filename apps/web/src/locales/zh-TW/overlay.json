@@ -92,6 +92,10 @@
       "chat": "聊天最活躍",
       "checkins": "打卡"
     },
+    "songs": {
+      "singing": "正在唱",
+      "next": "接下來"
+    },
     "polls": {
       "ended": "投票結束",
       "locked": "停止下注，等待結果",

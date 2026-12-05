@@ -43,6 +43,7 @@ export type Incoming =
   | components['schemas']['ContestEvent']
   | components['schemas']['BotReturningEvent']
   | components['schemas']['SongsChangedEvent']
+  | components['schemas']['SongsQueueEvent']
   | components['schemas']['CounterTestEvent']
   | components['schemas']['MarathonTestEvent']
   | components['schemas']['BgmTestEvent']

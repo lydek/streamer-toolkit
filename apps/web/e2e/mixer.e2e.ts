@@ -13,7 +13,7 @@ const state = {
 
 async function openMixer(page: Page) {
   await mockAdmin(page, { modules: [{ id: 'mixer', enabled: true, closed: false }] })
-  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [] }
+  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] }
   payload['obs.state'] = [{ id: 'obs.state', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'e2e', payload: state }]
   await page.route('**/api/admin/mixer/**', (r) => r.fulfill({ json: r.request().url().endsWith('/mic') ? { input: '麥克風' } : [] }))
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload })))

@@ -64,7 +64,7 @@ const snapshot = (removed: Snapshot['payload']['chat.removed'] = []): Snapshot =
   payload: {
     'chat.removed': removed, 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [],
     'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [],
-    'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [],
+    'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [],
   },
 })
 const removal = (messageId: string, seq: number): Extract<Incoming, { type: 'chat.removed' }> => ({

@@ -29,7 +29,7 @@ const snapshot = (seq: number, payload: Partial<Schemas['SnapshotPayload']> = {}
   type: 'snapshot',
   version: 1,
   seq,
-  payload: { 'chat.removed': [], 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'chat.text_size': [], ...payload },
+  payload: { 'chat.removed': [], 'chat.message': [], 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [], ...payload },
 })
 
 afterEach(() => {
@@ -113,7 +113,7 @@ describe('applyLive', () => {
   it('takes the Twitch status and the open overlays from the snapshot, then from newer events', () => {
     const signedOut: Schemas['Overview'] = { client_id: 'cid', status: { state: 'signed_out' }, eventsub_connected: false, irc_connected: false, scopes: [] }
     const signedIn: Schemas['Overview'] = { ...signedOut, status: { state: 'signed_in', user_id: '1', login: 'me' }, eventsub_connected: true }
-    const counts = (chat: number): Schemas['OverlayCounts'] => ({ chat, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, other: 0 })
+    const counts = (chat: number): Schemas['OverlayCounts'] => ({ chat, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 })
     const envelope = { version: 1, occurredAt: '', source: 'system' as const }
     let s = applyLive(start, snapshot(2, {
       'twitch.status': [{ id: 'a', type: 'twitch.status', seq: 1, payload: signedOut, ...envelope }],

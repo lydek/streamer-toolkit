@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|chatwindow`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|chatwindow`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
@@ -49,6 +49,7 @@ pub(crate) enum OverlayKind {
     Polls,
     Clip,
     Credits,
+    Songs,
     /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
     ChatWindow,
 }
@@ -70,6 +71,7 @@ impl OverlayKind {
             "polls" => Some(Self::Polls),
             "clip" => Some(Self::Clip),
             "credits" => Some(Self::Credits),
+            "songs" => Some(Self::Songs),
             "chatwindow" => Some(Self::ChatWindow),
             _ => None,
         }
@@ -118,6 +120,7 @@ impl OverlayKind {
             Self::Polls => &["twitch.contest", APPEARANCE],
             Self::Clip => &["clip.state"],
             Self::Credits => &["credits.play", STOPPED],
+            Self::Songs => &[crate::song_events::QUEUE, APPEARANCE],
             Self::ChatWindow => &[
                 "chat.message",
                 "chat.removed",
@@ -179,6 +182,7 @@ pub(crate) struct OverlayConnections {
     polls: AtomicUsize,
     clip: AtomicUsize,
     credits: AtomicUsize,
+    songs: AtomicUsize,
     /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
     chat_window: AtomicUsize,
     other: AtomicUsize,
@@ -207,6 +211,7 @@ impl Default for OverlayConnections {
             polls: AtomicUsize::default(),
             clip: AtomicUsize::default(),
             credits: AtomicUsize::default(),
+            songs: AtomicUsize::default(),
             chat_window: AtomicUsize::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
@@ -232,6 +237,7 @@ impl OverlayConnections {
             Some(OverlayKind::Polls) => &self.polls,
             Some(OverlayKind::Clip) => &self.clip,
             Some(OverlayKind::Credits) => &self.credits,
+            Some(OverlayKind::Songs) => &self.songs,
             Some(OverlayKind::ChatWindow) => &self.chat_window,
             None => &self.other,
         }
@@ -300,6 +306,7 @@ impl OverlayConnections {
             polls: load(&self.polls),
             clip: load(&self.clip),
             credits: load(&self.credits),
+            songs: load(&self.songs),
             other: load(&self.other),
         }
     }
@@ -366,6 +373,7 @@ pub(crate) struct OverlayCounts {
     polls: usize,
     clip: usize,
     credits: usize,
+    songs: usize,
     other: usize,
 }
 
@@ -662,6 +670,9 @@ struct SnapshotPayload {
     /// At most one: the latest poll.
     #[serde(rename = "twitch.contest")]
     twitch_contest: Vec<crate::contests::ContestEvent>,
+    /// At most one: what the 點歌 overlay shows.
+    #[serde(rename = "songs.queue")]
+    songs_queue: Vec<crate::song_events::SongsQueueEvent>,
     /// At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots.
     #[serde(rename = "chat_window.changed", default)]
     chat_window_changed: Vec<crate::chat_window::ChatWindowChangedEvent>,
@@ -710,6 +721,7 @@ mod tests {
             Leaderboard,
             Polls,
             Credits,
+            Songs,
             ChatWindow,
         ];
         for kind in kinds {
@@ -744,6 +756,8 @@ mod tests {
         assert!(sends(Some(Sound), "presentation.stopped"));
         assert!(sends(Some(Polls), APPEARANCE) && !sends(Some(Bgm), APPEARANCE));
         assert!(sends(Some(Credits), "credits.play") && !sends(Some(Leaderboard), "credits.play"));
+        assert!(sends(Some(Songs), "songs.queue") && sends(Some(Songs), APPEARANCE));
+        assert!(!sends(Some(Polls), "songs.queue"));
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
             "alert",
@@ -831,6 +845,7 @@ mod tests {
                 polls: 0,
                 clip: 0,
                 credits: 0,
+                songs: 0,
                 other: 2
             }
         );
@@ -857,6 +872,7 @@ mod tests {
                 polls: 0,
                 clip: 0,
                 credits: 0,
+                songs: 0,
                 other: 0
             }
         );
@@ -1044,6 +1060,18 @@ mod tests {
             source: Source::System,
             payload: serde_json::json!({ "textSize": 32 }),
         });
+        crate::song_events::announce_changes(bus.clone())(Some(songs::Queue {
+            singing: Some(songs::Shown {
+                title: "晴天".into(),
+                artist: "周杰倫".into(),
+                viewer: Some("小魚".into()),
+            }),
+            next: vec![songs::Shown {
+                title: "Lemon".into(),
+                artist: String::new(),
+                viewer: None,
+            }],
+        }));
         bus.retain("chat_window.changed", 1);
         bus.publish(toolkit_core::bus::Event {
             id: "cw".into(),
@@ -1197,6 +1225,10 @@ mod tests {
         let warnings = &wire["payload"]["screen.warnings"][0];
         assert_required("WarningsEvent", warnings);
         assert_required("WarningsPayload", &warnings["payload"]);
+        let queue = &wire["payload"]["songs.queue"][0];
+        assert_required("SongsQueueEvent", queue);
+        assert_required("SongsQueuePayload", &queue["payload"]);
+        assert_required("ShownSong", &queue["payload"]["singing"]);
         let appearance = &wire["payload"]["screen.appearance"][0];
         assert_required("AppearanceEvent", appearance);
         assert_required("AppearancePayload", &appearance["payload"]);

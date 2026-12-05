@@ -17,8 +17,9 @@ describe('overlayRows', () => {
     expect(chat.scenes).toEqual(['Game', 'Talk'])
     expect(rows.find((r) => r.key === 'checkin')!.sources).toHaveLength(1)
     expect(rows.find((r) => r.key === 'bgm')!.sources).toEqual([])
-    const songs = rows.find((r) => r.key === 'songs')!
-    expect([songs.url, songs.entry.path]).toEqual([undefined, undefined])
+    const goals = rows.find((r) => r.key === 'goals')!
+    expect([goals.url, goals.entry.path]).toEqual([undefined, undefined])
+    expect(rows.find((r) => r.key === 'songs')!.url).toContain('/overlay/songs/')
   })
 
   it('gives a leaderboard one row per board and period in OBS, then 「其他」', () => {

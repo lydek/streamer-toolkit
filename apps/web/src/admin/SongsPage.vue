@@ -6,6 +6,7 @@
         ? t('songs.summaryReview', { n: board.queued.length, review: board.reviews.length })
         : t('songs.summary', { n: board.queued.length })
     "
+    overlay="songs"
   >
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
 
