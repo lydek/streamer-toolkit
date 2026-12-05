@@ -8,16 +8,18 @@ use toolkit_core::{
     commands::{CommandTable, Declared},
     events::{ChatMessage, Source},
     modules::{self, Modules},
-    settings::{self, SongReplies},
+    settings::{self, SongReplies, SongRules},
 };
 
 use super::{RepositoryError, SongRepository, new_id};
 use crate::domain::{
     SONGS_MAX, Song, checked_song,
     matching::{Guess, guess},
+    normalize,
     requests::{
-        Found, Outcome, QUEUE_MAX, REVIEW_MAX, ReplyVars, Request, RequestState, Review, fill,
-        find, open,
+        BLOCKED_MAX, BLOCKED_NAME_MAX_CHARS, Found, Outcome, PER_VIEWER_MAX, QUEUE_MAX,
+        REPLY_MAX_CHARS, REVIEW_MAX, ReplyVars, Request, RequestState, Review, SAME_SONG_DAYS_MAX,
+        cooldown_left, fill, find, is_blocked, open,
     },
     song_key,
 };
@@ -60,6 +62,8 @@ pub(crate) enum RequestError {
     /// The list changed meanwhile (the same song was just added); trying again finds it.
     #[error("songs.conflict")]
     Conflict,
+    #[error("settings.save_failed")]
+    SaveFailed,
     #[error(transparent)]
     Storage(#[from] RepositoryError),
 }
@@ -127,6 +131,8 @@ enum Pick<'a> {
 /// Who a request is for.
 struct Viewer {
     id: Option<String>,
+    /// The Twitch login, for the blocked list; `None` when the streamer typed a name.
+    login: Option<String>,
     name: Option<String>,
 }
 
@@ -198,13 +204,26 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         viewer: Viewer,
         by_hand: bool,
     ) -> Result<(Outcome, Named), RepositoryError> {
+        let rules = settings::load(&self.data_dir).songs.rules;
+        if !by_hand {
+            let (login, name) = (
+                viewer.login.as_deref().unwrap_or_default(),
+                viewer.name.as_deref().unwrap_or_default(),
+            );
+            if is_blocked(&rules.blocked, login, name) {
+                return Ok((Outcome::Blocked, None));
+            }
+            if self.held_by(&viewer).await? >= rules.per_viewer as usize {
+                return Ok((Outcome::TooMany, None));
+            }
+        }
         let songs = self.repo.songs().await?;
         let song = match pick {
             Pick::Id(id) => songs.iter().find(|s| s.id == id),
             Pick::Words(words) => match find(&songs, words) {
                 Found::One(s) => Some(s),
                 Found::Several => return Ok((Outcome::Several, None)),
-                Found::None => match self.fuzzy(&songs, words).await? {
+                Found::None => match self.fuzzy(&songs, words, rules.fuzzy).await? {
                     Guess::Sure(s) => Some(s),
                     Guess::Unsure(suggestion) => return self.hold(words, viewer, suggestion).await,
                 },
@@ -214,6 +233,12 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             return Ok((Outcome::NotFound, None));
         };
         let named = Some((song.title.clone(), song.artist.clone()));
+        if !by_hand
+            && let Some(days) =
+                cooldown_left(song.last_sung_at, rules.same_song_days, Timestamp::now())
+        {
+            return Ok((Outcome::Cooldown(days), named));
+        }
         Ok(match self.admit(song, viewer, by_hand, !by_hand).await? {
             Admit::Ready(r, place) => {
                 self.repo.add_request(&r).await?;
@@ -223,13 +248,26 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         })
     }
 
-    /// The open song closest to `words` when fuzzy matching is on; otherwise nothing is sure or suggested.
+    /// Requests `viewer` has queued, singing or waiting for review; none for nobody or a typed name.
+    async fn held_by(&self, viewer: &Viewer) -> Result<usize, RepositoryError> {
+        let Some(id) = viewer.id.as_deref() else {
+            return Ok(0);
+        };
+        let mine = |v: &Option<String>| v.as_deref() == Some(id);
+        let active = self.repo.active_requests().await?;
+        let reviews = self.repo.reviews().await?;
+        Ok(active.iter().filter(|r| mine(&r.viewer_id)).count()
+            + reviews.iter().filter(|r| mine(&r.viewer_id)).count())
+    }
+
+    /// The open song closest to `words` when fuzzy matching is `on`; otherwise nothing is sure or suggested.
     async fn fuzzy<'a>(
         &self,
         songs: &'a [Song],
         words: &str,
+        on: bool,
     ) -> Result<Guess<'a>, RepositoryError> {
-        if !settings::load(&self.data_dir).songs.rules.fuzzy {
+        if !on {
             return Ok(Guess::Unsure(None));
         }
         let categories = self.repo.categories().await?;
@@ -331,6 +369,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         let me = self.clone();
         let viewer = Viewer {
             id: Some(m.user_id.clone()),
+            login: Some(m.user_login.clone()),
             name: Some(m.user_name.clone()),
         };
         tokio::spawn(async move {
@@ -357,8 +396,16 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
                 _ => None,
             },
             words,
+            days: match outcome {
+                Outcome::Cooldown(d) => Some(d),
+                _ => None,
+            },
         };
-        (self.say)(fill(reply(&replies, outcome), &vars));
+        let text = fill(reply(&replies, outcome), &vars);
+        // An empty reply posts nothing.
+        if !text.is_empty() {
+            (self.say)(text);
+        }
         if matches!(outcome, Outcome::Queued(_) | Outcome::Review) {
             (self.changed)();
         }
@@ -384,6 +431,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         let _one = self.lock.lock().await;
         let viewer = Viewer {
             id: None,
+            login: None,
             name: viewer,
         };
         match self.queue(Pick::Id(song_id), viewer, true).await?.0 {
@@ -391,7 +439,11 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
             Outcome::NotFound | Outcome::Several => return Err(RequestError::NotFound),
             Outcome::AlreadyQueued => return Err(RequestError::AlreadyQueued),
             Outcome::Full => return Err(RequestError::QueueFull),
-            Outcome::NotOpen | Outcome::Review => {
+            Outcome::NotOpen
+            | Outcome::Review
+            | Outcome::TooMany
+            | Outcome::Cooldown(_)
+            | Outcome::Blocked => {
                 unreachable!("by hand picks a song and ignores closed categories")
             }
         }
@@ -527,6 +579,7 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         };
         let viewer = Viewer {
             id: review.viewer_id,
+            login: None,
             name: review.viewer_name,
         };
         match self.admit(&song, viewer, false, false).await? {
@@ -540,6 +593,57 @@ impl<R: SongRepository + RequestRepository> RequestsService<R> {
         }
         (self.changed)();
         Ok(())
+    }
+
+    /// The request rules and the replies.
+    pub(crate) fn rules(&self) -> (SongRules, SongReplies) {
+        let songs = settings::load(&self.data_dir).songs;
+        (songs.rules, songs.replies)
+    }
+
+    /// Saves the request rules and replies once they are within the limits (blocked names trimmed, without a
+    /// leading `@`, each once); they apply to requests from now on, never to what is queued. What was saved.
+    pub(crate) fn set_rules(
+        &self,
+        mut rules: SongRules,
+        replies: SongReplies,
+    ) -> Result<(SongRules, SongReplies), RequestError> {
+        let mut blocked: Vec<String> = Vec::new();
+        for name in &rules.blocked {
+            let name = name.trim().trim_start_matches('@').trim();
+            if name.is_empty() || name.chars().count() > BLOCKED_NAME_MAX_CHARS {
+                return Err(RequestError::Invalid);
+            }
+            if !blocked.iter().any(|b| normalize(b) == normalize(name)) {
+                blocked.push(name.to_owned());
+            }
+        }
+        let texts = [
+            &replies.queued,
+            &replies.review,
+            &replies.not_found,
+            &replies.several,
+            &replies.not_open,
+            &replies.already_queued,
+            &replies.full,
+            &replies.too_many,
+            &replies.cooldown,
+            &replies.blocked,
+        ];
+        if !(1..=PER_VIEWER_MAX).contains(&rules.per_viewer)
+            || rules.same_song_days > SAME_SONG_DAYS_MAX
+            || blocked.len() > BLOCKED_MAX
+            || texts.iter().any(|t| t.chars().count() > REPLY_MAX_CHARS)
+        {
+            return Err(RequestError::Invalid);
+        }
+        rules.blocked = blocked;
+        let saved = settings::update(&self.data_dir, |s| {
+            s.songs.rules = rules;
+            s.songs.replies = replies;
+        })
+        .map_err(|_| RequestError::SaveFailed)?;
+        Ok((saved.songs.rules, saved.songs.replies))
     }
 
     /// Drops review `id` without queueing anything.
@@ -562,5 +666,8 @@ fn reply(replies: &SongReplies, outcome: Outcome) -> &str {
         Outcome::NotOpen => &replies.not_open,
         Outcome::AlreadyQueued => &replies.already_queued,
         Outcome::Full => &replies.full,
+        Outcome::TooMany => &replies.too_many,
+        Outcome::Cooldown(_) => &replies.cooldown,
+        Outcome::Blocked => &replies.blocked,
     }
 }

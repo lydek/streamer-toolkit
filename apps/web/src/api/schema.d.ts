@@ -2994,6 +2994,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/song-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["song_rules"];
+        put: operations["set_song_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sounds": {
         parameters: {
             query?: never;
@@ -6774,6 +6790,80 @@ export interface components {
         SongLibrary: {
             categories: components["schemas"]["CategoryView"][];
             songs: components["schemas"]["SongView"][];
+        };
+        /**
+         * @description One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` are filled in. An empty
+         *     reply posts nothing.
+         */
+        SongReplies: {
+            /** @default {觀眾}「{歌名}」已經在待唱了 */
+            already_queued: string;
+            /**
+             * @description The viewer may not request.
+             * @default {觀眾} 現在不能點歌
+             */
+            blocked: string;
+            /**
+             * @description The song was sung too recently; `{天數}` is the days left.
+             * @default {觀眾}「{歌名}」最近唱過，{天數} 天後才能再點
+             */
+            cooldown: string;
+            /** @default {觀眾} 待唱已經滿了，晚點再點 */
+            full: string;
+            /** @default {觀眾} 歌單裡找不到「{輸入}」 */
+            not_found: string;
+            /**
+             * @description Its category is closed for requests.
+             * @default {觀眾}「{歌名}」現在不開放點
+             */
+            not_open: string;
+            /** @default {觀眾} 點了「{歌名}」，排在第 {順位} 首 */
+            queued: string;
+            /**
+             * @description No song matched for sure: it waits for the streamer's review.
+             * @default {觀眾}「{輸入}」等實況主確認後再排入
+             */
+            review: string;
+            /**
+             * @description Several songs have that title.
+             * @default {觀眾} 有好幾首「{輸入}」，請加上歌手
+             */
+            several: string;
+            /**
+             * @description The viewer has as many requests as the rules allow.
+             * @default {觀眾} 你點的歌還沒唱完，唱完再點
+             */
+            too_many: string;
+        };
+        /** @description 點歌規則: they apply to requests from chat (and channel points), never to the streamer's own. */
+        SongRules: {
+            /**
+             * @description Viewers who may not request: a login or display name each, compared ignoring case.
+             * @default []
+             */
+            blocked: string[];
+            /**
+             * @description Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.
+             * @default true
+             */
+            fuzzy: boolean;
+            /**
+             * Format: int32
+             * @description Requests one viewer may have queued, singing or waiting for review at once (1–20).
+             * @default 2
+             */
+            per_viewer: number;
+            /**
+             * Format: int32
+             * @description Days after a song was sung before it may be requested again (0–365); 0: no wait.
+             * @default 3
+             */
+            same_song_days: number;
+        };
+        /** @description 點歌規則 and the chat bot's replies. */
+        SongRulesBody: {
+            replies: components["schemas"]["SongReplies"];
+            rules: components["schemas"]["SongRules"];
         };
         /** @description A song on the list. `title`, `artist` and `youtube_url` are the broadcaster's text, shown as text. */
         SongView: {
@@ -15925,6 +16015,67 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    song_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongRulesBody"];
+                };
+            };
+        };
+    };
+    set_song_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SongRulesBody"];
+            };
+        };
+        responses: {
+            /** @description Saved, as stored; requests from now on follow them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongRulesBody"];
+                };
+            };
+            /** @description `songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

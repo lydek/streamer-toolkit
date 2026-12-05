@@ -55,6 +55,8 @@ async fn fixture() -> Fixture {
             count.fetch_add(1, Ordering::SeqCst);
         }),
     );
+    // One viewer asks for many songs in these tests; the limit has a test of its own.
+    toolkit_core::settings::update(&dir, |s| s.songs.rules.per_viewer = 20).unwrap();
     Fixture {
         songs: start(pool.clone()),
         requests,
@@ -87,12 +89,17 @@ impl Fixture {
     }
 
     fn chat(&self, text: &str, source: Source) {
+        self.chat_as(("7", "fish", "小魚"), text, source);
+    }
+
+    /// Chat from the viewer `(user ID, login, display name)`.
+    fn chat_as(&self, (id, login, name): (&str, &str, &str), text: &str, source: Source) {
         let m = ChatMessage {
             id: uuid::Uuid::now_v7().to_string(),
             broadcaster_id: "42".into(),
-            user_id: "7".into(),
-            user_login: "fish".into(),
-            user_name: "小魚".into(),
+            user_id: id.into(),
+            user_login: login.into(),
+            user_name: name.into(),
             color: None,
             text: text.into(),
             fragments: vec![],
@@ -578,7 +585,12 @@ async fn each_review_action_updates_the_queue_and_the_list() {
 async fn reviews_stop_at_their_limit() {
     let f = fixture().await;
     for i in 0..50 {
-        f.chat(&format!("!點歌 沒有這首 {i}"), Source::Twitch);
+        let id = i.to_string();
+        f.chat_as(
+            (&id, "someone", "某人"),
+            &format!("!點歌 沒有這首 {i}"),
+            Source::Twitch,
+        );
         f.replies(i + 1).await;
     }
     f.chat("!點歌 再一首", Source::Twitch);
@@ -654,4 +666,154 @@ async fn the_page_handles_reviews_through_the_routes() {
         StatusCode::NOT_FOUND
     );
     assert_eq!(f.board().await.1, ["告白氣球"]);
+}
+
+#[tokio::test]
+async fn the_rules_refuse_requests_from_chat_and_say_why() {
+    let f = fixture().await;
+    toolkit_core::settings::update(&f.dir, |s| {
+        s.songs.rules.per_viewer = 2;
+        s.songs.rules.same_song_days = 3;
+        s.songs.rules.blocked = vec!["Troll".into(), "小黑".into()];
+    })
+    .unwrap();
+    let a = f.song("A", "", None).await;
+    f.song("B", "", None).await;
+    f.song("C", "", None).await;
+    f.song("D", "", None).await;
+    // A was sung yesterday.
+    f.requests.request_by_hand(&a, None).await.unwrap();
+    let id = f.queued_ids().await.remove(0);
+    f.requests.start(&id).await.unwrap();
+    f.requests.finish().await.unwrap();
+    sqlx::query("UPDATE songs_songs SET last_sung_at = ? WHERE id = ?")
+        .bind(db::time(
+            toolkit_core::time::Timestamp::now()
+                - toolkit_core::time::SignedDuration::from_hours(25),
+        ))
+        .bind(&a)
+        .execute(&f.pool)
+        .await
+        .unwrap();
+
+    let fish = ("7", "fish", "小魚");
+    for (who, text) in [
+        (("8", "troll", "路人"), "!點歌 B"),
+        (("9", "someone", "小黑"), "!點歌 B"),
+        (fish, "!點歌 A"),
+        (fish, "!點歌 B"),
+        (fish, "!點歌 抖音歌"),
+        // Queued and waiting for review count: two already.
+        (fish, "!點歌 C"),
+    ] {
+        let n = f.said.lock().unwrap().len();
+        f.chat_as(who, text, Source::Twitch);
+        f.replies(n + 1).await;
+    }
+    assert_eq!(
+        *f.said.lock().unwrap(),
+        [
+            "路人 現在不能點歌",
+            "小黑 現在不能點歌",
+            "小魚「A」最近唱過，2 天後才能再點",
+            "小魚 點了「B」，排在第 1 首",
+            "小魚「抖音歌」等實況主確認後再排入",
+            "小魚 你點的歌還沒唱完，唱完再點",
+        ]
+    );
+    assert_eq!(f.board().await.1, ["B"]);
+
+    // The streamer's own requests follow no rule.
+    f.requests.request_by_hand(&a, None).await.unwrap();
+    // A rule changed applies from now on; what is queued stays.
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.per_viewer = 3).unwrap();
+    f.chat_as(fish, "!點歌 C", Source::Twitch);
+    f.replies(7).await;
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.per_viewer = 1).unwrap();
+    f.chat_as(fish, "!點歌 D", Source::Twitch);
+    let said = f.replies(8).await;
+    assert_eq!(said[6], "小魚 點了「C」，排在第 3 首");
+    assert_eq!(said[7], "小魚 你點的歌還沒唱完，唱完再點");
+    assert_eq!(f.board().await.1, ["B", "A", "C"]);
+}
+
+#[tokio::test]
+async fn the_rules_page_reads_and_saves_rules_and_replies_within_their_limits() {
+    let f = fixture().await;
+    let app = request_routes(f.requests.clone());
+    let put = |body: serde_json::Value| {
+        HttpRequest::put("/api/admin/song-rules")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let res = app
+        .clone()
+        .oneshot(
+            HttpRequest::get("/api/admin/song-rules")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let mut saved: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(saved["rules"]["fuzzy"], true);
+    assert_eq!(saved["replies"]["blocked"], "{觀眾} 現在不能點歌");
+
+    saved["rules"]["per_viewer"] = 3.into();
+    saved["rules"]["blocked"] = serde_json::json!([" @Troll ", "troll", "小黑"]);
+    saved["replies"]["queued"] = "".into();
+    let res = app.clone().oneshot(put(saved.clone())).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let back: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(
+        back["rules"]["blocked"],
+        serde_json::json!(["Troll", "小黑"])
+    );
+    let stored = toolkit_core::settings::load(&f.dir).songs;
+    assert_eq!(stored.rules.per_viewer, 3);
+    assert_eq!(stored.replies.queued, "", "an empty reply posts nothing");
+
+    for (field, bad) in [
+        ("per_viewer", serde_json::json!(0)),
+        ("per_viewer", serde_json::json!(21)),
+        ("same_song_days", serde_json::json!(366)),
+        ("blocked", serde_json::json!(["x".repeat(26)])),
+        ("blocked", serde_json::json!(["@"])),
+    ] {
+        let mut body = saved.clone();
+        body["rules"][field] = bad;
+        let res = app.clone().oneshot(put(body)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{field}");
+    }
+    let mut body = saved.clone();
+    body["replies"]["full"] = "字".repeat(501).into();
+    let res = app.clone().oneshot(put(body)).await.unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let res = app
+        .clone()
+        .oneshot(put(serde_json::json!({ "rules": 1 })))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        toolkit_core::settings::load(&f.dir).songs.rules.per_viewer,
+        3
+    );
+}
+
+#[tokio::test]
+async fn an_empty_reply_posts_nothing_and_the_request_is_still_queued() {
+    let f = fixture().await;
+    f.song("A", "", None).await;
+    toolkit_core::settings::update(&f.dir, |s| s.songs.replies.queued = String::new()).unwrap();
+    f.chat("!點歌 A", Source::Twitch);
+    assert!(f.replies(1).await.is_empty());
+    assert_eq!(f.board().await.1, ["A"]);
 }

@@ -19,7 +19,6 @@ export const DRAWN: Record<string, () => Promise<unknown>> = {
   '/captions': () => import('./CaptionsPage.vue'),
   '/goals': () => import('./GoalsPage.vue'),
   '/music-requests': () => import('./MusicRequestsPage.vue'),
-  '/song-rules': () => import('./SongRulesPage.vue'),
 }
 
 // Base /admin/: the Host serves /admin/* with an SPA fallback, and the dev server does the same.
@@ -66,6 +65,7 @@ export const router = createRouter({
     { path: '/raids', component: () => import('./RaidsPage.vue') },
     { path: '/songs', component: () => import('./SongsPage.vue') },
     { path: '/song-list', component: () => import('./SongListPage.vue') },
+    { path: '/song-rules', component: () => import('./SongRulesPage.vue') },
     { path: '/commands', component: () => import('./BotCommandsPage.vue') },
     { path: '/timers', component: () => import('./BotTimersPage.vue') },
     { path: '/greetings', component: () => import('./BotGreetingsPage.vue') },

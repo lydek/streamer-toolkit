@@ -204,5 +204,4 @@ mod tests {
         assert_eq!(sure(&songs, "remon"), None);
         assert_eq!(suggested(&songs, "remon"), Some("Lemon"));
     }
-
 }

@@ -918,22 +918,34 @@ pub struct SongSettings {
     pub rules: SongRules,
 }
 
-/// 點歌規則.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// 點歌規則: they apply to requests from chat (and channel points), never to the streamer's own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(default)]
 pub struct SongRules {
     /// Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.
     pub fuzzy: bool,
+    /// Requests one viewer may have queued, singing or waiting for review at once (1–20).
+    pub per_viewer: u32,
+    /// Days after a song was sung before it may be requested again (0–365); 0: no wait.
+    pub same_song_days: u32,
+    /// Viewers who may not request: a login or display name each, compared ignoring case.
+    pub blocked: Vec<String>,
 }
 
 impl Default for SongRules {
     fn default() -> Self {
-        Self { fuzzy: true }
+        Self {
+            fuzzy: true,
+            per_viewer: 2,
+            same_song_days: 3,
+            blocked: Vec::new(),
+        }
     }
 }
 
-/// One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` are filled in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` are filled in. An empty
+/// reply posts nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(default)]
 pub struct SongReplies {
     pub queued: String,
@@ -946,6 +958,12 @@ pub struct SongReplies {
     pub not_open: String,
     pub already_queued: String,
     pub full: String,
+    /// The viewer has as many requests as the rules allow.
+    pub too_many: String,
+    /// The song was sung too recently; `{天數}` is the days left.
+    pub cooldown: String,
+    /// The viewer may not request.
+    pub blocked: String,
 }
 
 impl Default for SongReplies {
@@ -958,6 +976,9 @@ impl Default for SongReplies {
             not_open: "{觀眾}「{歌名}」現在不開放點".into(),
             already_queued: "{觀眾}「{歌名}」已經在待唱了".into(),
             full: "{觀眾} 待唱已經滿了，晚點再點".into(),
+            too_many: "{觀眾} 你點的歌還沒唱完，唱完再點".into(),
+            cooldown: "{觀眾}「{歌名}」最近唱過，{天數} 天後才能再點".into(),
+            blocked: "{觀眾} 現在不能點歌".into(),
         }
     }
 }

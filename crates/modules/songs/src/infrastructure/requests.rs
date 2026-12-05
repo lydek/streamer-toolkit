@@ -4,14 +4,18 @@ use std::{path::PathBuf, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
-use toolkit_core::{commands::CommandTable, modules::Modules};
+use toolkit_core::{
+    commands::CommandTable,
+    modules::Modules,
+    settings::{SongReplies, SongRules},
+};
 use utoipa::{OpenApi, ToSchema};
 
 use super::{
@@ -56,7 +60,7 @@ fn request_error(e: RequestError) -> Response {
         | RequestError::QueueFull
         | RequestError::NotAllowed
         | RequestError::Conflict => StatusCode::CONFLICT,
-        RequestError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        RequestError::Storage(_) | RequestError::SaveFailed => StatusCode::INTERNAL_SERVER_ERROR,
     };
     let code = match e {
         RequestError::Storage(_) => "songs.storage_failed".to_owned(),
@@ -323,6 +327,48 @@ async fn skip_review(State(s): State<Arc<Requests>>, Path(id): Path<String>) -> 
     done(s.skip_review(&id).await)
 }
 
+/// 點歌規則 and the chat bot's replies.
+#[derive(Serialize, Deserialize, ToSchema)]
+pub struct SongRulesBody {
+    rules: SongRules,
+    replies: SongReplies,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/admin/song-rules",
+    tag = "admin",
+    responses((status = 200, body = SongRulesBody))
+)]
+async fn song_rules(State(s): State<Arc<Requests>>) -> Json<SongRulesBody> {
+    let (rules, replies) = s.rules();
+    Json(SongRulesBody { rules, replies })
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/admin/song-rules",
+    tag = "admin",
+    request_body = SongRulesBody,
+    responses(
+        (status = 200, description = "Saved, as stored; requests from now on follow them", body = SongRulesBody),
+        (status = 400, description = "`songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters", body = ErrorBody),
+        (status = 500, description = "`settings.save_failed`", body = ErrorBody),
+    )
+)]
+async fn set_song_rules(
+    State(s): State<Arc<Requests>>,
+    body: Result<Json<SongRulesBody>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "songs.invalid");
+    };
+    match s.set_rules(body.rules, body.replies) {
+        Ok((rules, replies)) => Json(SongRulesBody { rules, replies }).into_response(),
+        Err(e) => request_error(e),
+    }
+}
+
 pub fn request_routes(service: Arc<Requests>) -> Router {
     Router::new()
         .route(
@@ -338,6 +384,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
             post(accept_review),
         )
         .route("/api/admin/song-requests/reviews/{id}", delete(skip_review))
+        .route("/api/admin/song-rules", get(song_rules).put(set_song_rules))
         .with_state(service)
 }
 
@@ -350,6 +397,8 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
     remove_request,
     reorder_requests,
     accept_review,
-    skip_review
+    skip_review,
+    song_rules,
+    set_song_rules
 ))]
 pub(super) struct RequestsApi;

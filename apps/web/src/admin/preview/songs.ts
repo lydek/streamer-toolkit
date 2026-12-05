@@ -10,8 +10,5 @@ export const musicRequests = [
 /** The length limit the over-long request breaks, in minutes. */
 export const maxMinutes = 6
 
-/** 點歌規則: viewers who cannot request. */
-export const blockedViewers = 2
-
 /** 練唱台: connected, with the song being sung and its key. */
 export const singingBooth = { address: '127.0.0.1:5173', song: '晴天', key: '+2' }

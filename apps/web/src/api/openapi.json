@@ -10061,6 +10061,73 @@
         }
       }
     },
+    "/api/admin/song-rules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "song_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRulesBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_song_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SongRulesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved, as stored; requests from now on follow them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongRulesBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`songs.invalid`: per viewer 1–20, same song 0–365 days, at most 200 blocked names of 1–25 characters, replies at most 500 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/sounds": {
       "get": {
         "tags": [
@@ -20558,6 +20625,107 @@
             "items": {
               "$ref": "#/components/schemas/SongView"
             }
+          }
+        }
+      },
+      "SongReplies": {
+        "type": "object",
+        "description": "One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` `{天數}` are filled in. An empty\nreply posts nothing.",
+        "properties": {
+          "already_queued": {
+            "type": "string",
+            "default": "{觀眾}「{歌名}」已經在待唱了"
+          },
+          "blocked": {
+            "type": "string",
+            "description": "The viewer may not request.",
+            "default": "{觀眾} 現在不能點歌"
+          },
+          "cooldown": {
+            "type": "string",
+            "description": "The song was sung too recently; `{天數}` is the days left.",
+            "default": "{觀眾}「{歌名}」最近唱過，{天數} 天後才能再點"
+          },
+          "full": {
+            "type": "string",
+            "default": "{觀眾} 待唱已經滿了，晚點再點"
+          },
+          "not_found": {
+            "type": "string",
+            "default": "{觀眾} 歌單裡找不到「{輸入}」"
+          },
+          "not_open": {
+            "type": "string",
+            "description": "Its category is closed for requests.",
+            "default": "{觀眾}「{歌名}」現在不開放點"
+          },
+          "queued": {
+            "type": "string",
+            "default": "{觀眾} 點了「{歌名}」，排在第 {順位} 首"
+          },
+          "review": {
+            "type": "string",
+            "description": "No song matched for sure: it waits for the streamer's review.",
+            "default": "{觀眾}「{輸入}」等實況主確認後再排入"
+          },
+          "several": {
+            "type": "string",
+            "description": "Several songs have that title.",
+            "default": "{觀眾} 有好幾首「{輸入}」，請加上歌手"
+          },
+          "too_many": {
+            "type": "string",
+            "description": "The viewer has as many requests as the rules allow.",
+            "default": "{觀眾} 你點的歌還沒唱完，唱完再點"
+          }
+        }
+      },
+      "SongRules": {
+        "type": "object",
+        "description": "點歌規則: they apply to requests from chat (and channel points), never to the streamer's own.",
+        "properties": {
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Viewers who may not request: a login or display name each, compared ignoring case.",
+            "default": []
+          },
+          "fuzzy": {
+            "type": "boolean",
+            "description": "Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.",
+            "default": true
+          },
+          "per_viewer": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requests one viewer may have queued, singing or waiting for review at once (1–20).",
+            "default": 2,
+            "minimum": 0
+          },
+          "same_song_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days after a song was sung before it may be requested again (0–365); 0: no wait.",
+            "default": 3,
+            "minimum": 0
+          }
+        }
+      },
+      "SongRulesBody": {
+        "type": "object",
+        "description": "點歌規則 and the chat bot's replies.",
+        "required": [
+          "rules",
+          "replies"
+        ],
+        "properties": {
+          "replies": {
+            "$ref": "#/components/schemas/SongReplies"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/SongRules"
           }
         }
       },

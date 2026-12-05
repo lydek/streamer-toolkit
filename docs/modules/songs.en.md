@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: f23fad522938b5224e3eace7e9a1a715cdf85849c5a9bd8f12f2326ec682d14d -->
+<!-- source: docs/modules/songs.md source-sha256: 596258ed62f9dfffdfae4fbe975a29bf9cb8d349a05c7c6ecc9352b2f63959a5 -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -33,6 +33,14 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - With the rule off, every request without an exact match waits for review, with no suggestion.
 - At most 50 requests wait for review; once full, a request is treated as not found.
 
+## Request rules
+- The rules apply to viewers' requests (from chat), not to the streamer's requests by hand or to queueing a review.
+- Viewers who may not request: a login or display name, ignoring case; at most 200, each 1–25 characters, saved with blanks around and a leading `@` removed, and duplicates kept once. A request from a viewer on the list is always refused, before any matching.
+- Requests per viewer at once (1–20, 2 by default): counts the viewer's singing, queued and in-review requests; at the limit the request is refused, before any matching.
+- Days after a song was sung before it may be requested again (0–365, 3 by default, 0 for no wait): counted from the last-sung time; the reply gives the days left, rounded up.
+- Categories open to requests: the same as the checkboxes on the song list page.
+- A changed rule applies to requests from then on; songs already queued are not affected.
+
 ## Review
 - While requests wait for review, the requests page shows each one: what the viewer typed, the viewer, and the suggested song with its closeness. The title and artist fields start with the suggested song; they can be edited, or another song picked by searching the list.
 - 加入待唱 (queue): queues the title and artist in the fields. If the list has that song it is used; otherwise the song is first added to the list (uncategorised), then queued. The streamer decided, so open categories do not matter, but the request is still the viewer's, not a request by hand. It is refused when the song is already queued or the queue is full, and the review stays.
@@ -60,7 +68,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The sung list shows the latest sung first.
 
 ## Replies
-- While the chat bot is on, it replies to each request with the result: queued (at which place), waiting for review, not found, several with that title, not open to requests, already queued, or the queue full. The texts are changed on the request rules page and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}` and `{輸入}`, fixed replacements only.
+- While the chat bot is on, it replies to each request with the result: queued (at which place), waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
 - Replies go through the chat bot's queue and follow its posting rules (it never triggers itself, keeps to the rate limit, sends nothing for simulated events); with the chat bot off nothing is replied, and requests are still queued.
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
@@ -70,6 +78,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
 - Requests are queued by matching, open categories, no duplicates and the limit; requests by hand ignore open categories; request counts go up per request.
+- Each request rule has tests; a changed rule applies to later requests, and songs already queued are not affected.
 - Fuzzy matching has tests: common typos, romaji and kana matching each other, and the artist before or after the title; uncertain or unmatched requests wait for review, and each review action updates the queue and the song list.
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
 - Simulated events, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
