@@ -179,6 +179,65 @@ describe('handling a waiting redemption', () => {
     expect(w.find('.actions').exists()).toBe(false)
   })
 
+  it('keeps keyboard focus in the list when a handled redemption leaves it (home lists only waiting ones)', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    const [a, b, c] = [record(), record({ id: 'r2', twitch_id: 'rd-2' }), record({ id: 'r3', twitch_id: 'rd-3' })]
+    const w = mount(RedemptionList, {
+      props: { records: [a, b, c], empty: '沒有紀錄', layout: 'rows' },
+      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const fulfil = (i: number) => w.findAll('.row')[i].findAll('button').find((x) => x.text() === t('redemption.fulfil'))!.element
+
+    // The middle one goes: focus moves to the one that took its place.
+    fulfil(1).focus()
+    await w.setProps({ records: [a, c] })
+    expect(document.activeElement).toBe(fulfil(1))
+    expect(w.findAll('.row')[1].text()).toContain(t('redemption.fulfil'))
+
+    // The last one goes: focus moves up to the one before it.
+    await w.setProps({ records: [a] })
+    expect(document.activeElement).toBe(fulfil(0))
+
+    // None left: focus lands on the text that says so.
+    await w.setProps({ records: [] })
+    expect(document.activeElement?.textContent).toBe('沒有紀錄')
+
+    // Handling one disables its buttons, which drops focus to <body> in a browser; it comes back once done.
+    await w.setProps({ records: [a, b] })
+    vi.spyOn(client, 'PUT').mockImplementation((() => {
+      ;(document.activeElement as HTMLElement).blur()
+      return ok()
+    }) as never)
+    fulfil(1).focus()
+    fulfil(1).click()
+    await flushPromises()
+    expect(document.activeElement).toBe(fulfil(1))
+
+    // Another one going while focus is elsewhere leaves focus alone.
+    await w.setProps({ records: [a, b] })
+    const outside = document.body.appendChild(document.createElement('button'))
+    outside.focus()
+    await w.setProps({ records: [a] })
+    expect(document.activeElement).toBe(outside)
+  })
+
+  it('keeps focus on a handled redemption that stays in the list (drawer, full page) once its buttons are gone', async () => {
+    signedIn(['channel:manage:redemptions'])
+    vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
+    vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+    const [a, b] = [record(), record({ id: 'r2', twitch_id: 'rd-2' })]
+    const w = list([a, b])
+    await flushPromises()
+    const [, second] = w.findAll('.record')
+    second.findAll('button').find((x) => x.text() === t('redemption.fulfil'))!.element.focus()
+    await w.setProps({ records: [a, { ...b, status: 'fulfilled' }] })
+    expect(w.findAll('.record')[1].find('button').exists()).toBe(false)
+    expect(document.activeElement).toBe(w.findAll('.record')[1].element)
+  })
+
   it('reads the rewards only when something is waiting', async () => {
     signedIn([])
     const get = vi.spyOn(client, 'GET').mockImplementation((() => ok(rewards)) as never)
