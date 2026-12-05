@@ -9849,6 +9849,122 @@
         }
       }
     },
+    "/api/admin/song-requests/reviews/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "skip_review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A request waiting for review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Skipped; nothing is queued"
+          },
+          "404": {
+            "description": "`songs.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/song-requests/reviews/{id}/accept": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "accept_review",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A request waiting for review",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Queued for the viewer; a song not on the list was added to it"
+          },
+          "400": {
+            "description": "`songs.invalid`: a bad title or artist, or the list is full",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`songs.not_found`: no such review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/song-requests/{id}": {
       "delete": {
         "tags": [
@@ -11211,6 +11327,22 @@
   },
   "components": {
     "schemas": {
+      "AcceptReview": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string",
+            "description": "At most 100 characters; empty: no artist."
+          },
+          "title": {
+            "type": "string",
+            "description": "The song to queue (1–100 characters): one on the list, or added to it uncategorised."
+          }
+        }
+      },
       "AddOverlayBody": {
         "type": "object",
         "required": [
@@ -19137,7 +19269,8 @@
         "required": [
           "singing",
           "queued",
-          "sung"
+          "sung",
+          "reviews"
         ],
         "properties": {
           "queued": {
@@ -19146,6 +19279,13 @@
               "$ref": "#/components/schemas/RequestView"
             },
             "description": "In order; the first one is next."
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewView"
+            },
+            "description": "Waiting for review (待審核), the oldest first."
           },
           "singing": {
             "oneOf": [
@@ -19317,6 +19457,55 @@
           "post": {
             "type": "boolean",
             "description": "`false`: only tag the chat line (回訪 · N 天沒來); `true`: post the message."
+          }
+        }
+      },
+      "ReviewView": {
+        "type": "object",
+        "description": "A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text.",
+        "required": [
+          "id",
+          "words",
+          "viewer",
+          "song",
+          "score",
+          "requested_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How close `song` is, in percent (0–99); 0 without one.",
+            "minimum": 0
+          },
+          "song": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedSong",
+                "description": "The closest song open to requests; `None` when none was close enough, or it was deleted."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viewer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who asked (a display name)."
+          },
+          "words": {
+            "type": "string",
+            "description": "What the viewer typed."
           }
         }
       },
@@ -21336,6 +21525,26 @@
             "format": "int32",
             "description": "This stream's raids from the channel added up.",
             "minimum": 0
+          }
+        }
+      },
+      "SuggestedSong": {
+        "type": "object",
+        "description": "A song suggested for a review.",
+        "required": [
+          "id",
+          "title",
+          "artist"
+        ],
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         }
       },

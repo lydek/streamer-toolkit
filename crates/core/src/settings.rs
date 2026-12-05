@@ -915,6 +915,21 @@ pub struct PollTemplate {
 pub struct SongSettings {
     /// What the chat bot answers to a request from chat.
     pub replies: SongReplies,
+    pub rules: SongRules,
+}
+
+/// 點歌規則.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SongRules {
+    /// Words that are not exactly a title are matched for typos, romaji and kana; off, they all wait for review.
+    pub fuzzy: bool,
+}
+
+impl Default for SongRules {
+    fn default() -> Self {
+        Self { fuzzy: true }
+    }
 }
 
 /// One reply per outcome of a request; `{觀眾}` `{歌名}` `{歌手}` `{順位}` `{輸入}` are filled in.
@@ -922,6 +937,8 @@ pub struct SongSettings {
 #[serde(default)]
 pub struct SongReplies {
     pub queued: String,
+    /// No song matched for sure: it waits for the streamer's review.
+    pub review: String,
     pub not_found: String,
     /// Several songs have that title.
     pub several: String,
@@ -935,6 +952,7 @@ impl Default for SongReplies {
     fn default() -> Self {
         Self {
             queued: "{觀眾} 點了「{歌名}」，排在第 {順位} 首".into(),
+            review: "{觀眾}「{輸入}」等實況主確認後再排入".into(),
             not_found: "{觀眾} 歌單裡找不到「{輸入}」".into(),
             several: "{觀眾} 有好幾首「{輸入}」，請加上歌手".into(),
             not_open: "{觀眾}「{歌名}」現在不開放點".into(),

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: bd5fa7ca5e6013378a4fb918258416df9dcfe82c8532a6d7752766f52c5073d4 -->
+<!-- source: docs/modules/songs.md source-sha256: f23fad522938b5224e3eace7e9a1a715cdf85849c5a9bd8f12f2326ec682d14d -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -23,7 +23,21 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 
 ## Requesting
 - A viewer types `!點歌 text` in chat: the command is named 點歌 by default and shares the command table with other features (`songs.request`), so a name belongs to only one feature; who may use it follows the four shared levels.
-- Matching: the text, normalised, equals a title exactly, or is "title artist" or "artist title" (matching typos is P4-3). It is queued only when exactly one song matches; when several share the title, the viewer is asked to add the artist.
+- Matching: the text, normalised, equals a title exactly, or is "title artist" or "artist title". It is queued only when exactly one song matches; when several share the title, the viewer is asked to add the artist.
+- Without an exact match, and while the request rule 比對打錯字、羅馬拼音、假名 (match typos, romaji and kana) is on (it is by default), matching is fuzzy, among songs in open categories (or uncategorised) only:
+  - The text, titles and artists are first put in a form for matching: normalised, kana as romaji, blanks and punctuation removed, and `l` as `r` (romaji has no `l`, so "remon" and "れもん" both match "Lemon").
+  - Closeness comes from the edit distance (0–1), the highest of the title alone, "title artist" and "artist title"; text holding a whole title (at least 2 characters) plus something more (such as a nickname for the artist) is at least 0.75.
+  - When the closest song is at least 0.8 and at least 0.1 closer than the next one, it is queued, under the same rules as an exact match.
+  - Otherwise the request waits for review: the closest song is suggested when it is at least 0.5, and nothing is suggested below that.
+  - Zhuyin and pinyin are not matched.
+- With the rule off, every request without an exact match waits for review, with no suggestion.
+- At most 50 requests wait for review; once full, a request is treated as not found.
+
+## Review
+- While requests wait for review, the requests page shows each one: what the viewer typed, the viewer, and the suggested song with its closeness. The title and artist fields start with the suggested song; they can be edited, or another song picked by searching the list.
+- 加入待唱 (queue): queues the title and artist in the fields. If the list has that song it is used; otherwise the song is first added to the list (uncategorised), then queued. The streamer decided, so open categories do not matter, but the request is still the viewer's, not a request by hand. It is refused when the song is already queued or the queue is full, and the review stays.
+- 略過 (skip): nothing is queued, and the review is deleted.
+- Once queued or skipped, the review is deleted, with no record kept.
 - Only songs in a category open to requests (or uncategorised) can be requested.
 - The same song is never queued or singing twice at once.
 - At most 100 songs wait in the queue.
@@ -46,16 +60,17 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The sung list shows the latest sung first.
 
 ## Replies
-- While the chat bot is on, it replies to each request with the result: queued (at which place), not found, several with that title, not open to requests, already queued, or the queue full. The texts are changed on the request rules page and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}` and `{輸入}`, fixed replacements only.
+- While the chat bot is on, it replies to each request with the result: queued (at which place), waiting for review, not found, several with that title, not open to requests, already queued, or the queue full. The texts are changed on the request rules page and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}` and `{輸入}`, fixed replacements only.
 - Replies go through the chat bot's queue and follow its posting rules (it never triggers itself, keeps to the rate limit, sends nothing for simulated events); with the chat bot off nothing is replied, and requests are still queued.
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
 ## Data
-- Songs, categories and requests are kept in the module's own tables; the reply texts under `songs` in `settings.json`; the command name and who may use it in the shared command table.
+- Songs, categories, requests and reviews are kept in the module's own tables; the reply texts and request rules under `songs` in `settings.json`; the command name and who may use it in the shared command table.
 
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
 - Requests are queued by matching, open categories, no duplicates and the limit; requests by hand ignore open categories; request counts go up per request.
+- Fuzzy matching has tests: common typos, romaji and kana matching each other, and the artist before or after the title; uncertain or unmatched requests wait for review, and each review action updates the queue and the song list.
 - States change only as in the table above; at most one song is singing; 唱完了 updates the last-sung time.
 - Simulated events, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

@@ -2930,6 +2930,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/song-requests/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["skip_review"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/song-requests/reviews/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/song-requests/{id}": {
         parameters: {
             query?: never;
@@ -3401,6 +3433,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptReview: {
+            /** @description At most 100 characters; empty: no artist. */
+            artist?: string;
+            /** @description The song to queue (1–100 characters): one on the list, or added to it uncategorised. */
+            title: string;
+        };
         AddOverlayBody: {
             /**
              * Format: int32
@@ -6301,6 +6339,8 @@ export interface components {
         RequestBoard: {
             /** @description In order; the first one is next. */
             queued: components["schemas"]["RequestView"][];
+            /** @description Waiting for review (待審核), the oldest first. */
+            reviews: components["schemas"]["ReviewView"][];
             singing: components["schemas"]["RequestView"] | null;
             /** @description The latest first, at most 50. */
             sung: components["schemas"]["RequestView"][];
@@ -6351,6 +6391,22 @@ export interface components {
             message: string;
             /** @description `false`: only tag the chat line (回訪 · N 天沒來); `true`: post the message. */
             post: boolean;
+        };
+        /** @description A request from chat no song matched for sure. `words` and `viewer` are text from chat, shown as text. */
+        ReviewView: {
+            id: string;
+            /** @description RFC 3339. */
+            requested_at: string;
+            /**
+             * Format: int32
+             * @description How close `song` is, in percent (0–99); 0 without one.
+             */
+            score: number;
+            song: components["schemas"]["SuggestedSong"] | null;
+            /** @description Who asked (a display name). */
+            viewer: string | null;
+            /** @description What the viewer typed. */
+            words: string;
         };
         /** @description A channel points reward of the signed-in channel, for picking the check-in reward. `title` is raw Twitch text. */
         Reward: {
@@ -7058,6 +7114,12 @@ export interface components {
              * @description This stream's raids from the channel added up.
              */
             viewers: number;
+        };
+        /** @description A song suggested for a review. */
+        SuggestedSong: {
+            artist: string;
+            id: string;
+            title: string;
         };
         /**
          * @description Which tab groups the admin UI pins in its tab bar, in order (the rest go into "More"; `[]` pins none), and
@@ -15673,6 +15735,104 @@ export interface operations {
             };
             /** @description `songs.invalid`: not every queued request once */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    skip_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A request waiting for review */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skipped; nothing is queued */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A request waiting for review */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptReview"];
+            };
+        };
+        responses: {
+            /** @description Queued for the viewer; a song not on the list was added to it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.invalid`: a bad title or artist, or the list is full */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.not_found`: no such review */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.already_queued`, `songs.queue_full` or `songs.conflict` (the song was just added; try again) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
