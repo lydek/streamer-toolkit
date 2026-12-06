@@ -1,4 +1,4 @@
-<!-- source: docs/scope.md source-sha256: 035246ddfffb7b0d4b828dc8c2380c0a879bb7d563ebf638f25bdaf5d2e3f38e -->
+<!-- source: docs/scope.md source-sha256: 30a6f9c91b1514df3919355e09e8518b49674a9a0562d28f1d08a14fda81c031 -->
 [繁體中文](../scope.md) | **English**
 
 # Scope
@@ -30,7 +30,7 @@ All of these are done; the phases below build on them.
 | 7 | Windows portable package | Usable on another PC after extracting the zip; the zip includes a list of third-party licenses and instructions for handling SmartScreen warnings and unblocking the zip. When a new version is available, the admin UI notifies the user; extracting the new zip over the existing folder updates the app without affecting existing data |
 
 ## Phases
-Each phase depends only on earlier phases; the order within a phase follows streaming needs. Details are in GitHub Issues (labels `phase-0` to `phase-9`); technical follow-ups are listed in [decisions.md](decisions.md).
+Each phase depends only on earlier phases; the order within a phase follows streaming needs. Details are in GitHub Issues (labels `phase-0` to `phase-10`); technical follow-ups are listed in [decisions.md](decisions.md).
 
 | # | Contents |
 |---|---|
@@ -44,6 +44,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 | 7 | Advanced viewer features, personal badges, chat moderation, chat filtering |
 | 8 | Avatars (VTuber Plus, VSeeFace), live captions |
 | 9 | Hotkeys, always-on-top chat window, profiles, bot account, themes and languages |
+| 10 | Overlay templates: every overlay that shows something uses one template system; click a part of the preview to adjust its details and drag to lay it out; a draft does not change the screen until it is applied to OBS; templates can be exported and imported as zip files (run early; see [design/overlay-templates.md](design/overlay-templates.md)) |
 
 **Other ideas:** go to the backlog; not scheduled, no specs.
 

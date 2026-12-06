@@ -29,7 +29,7 @@
 | 7 | Windows 可攜版 | 另一台電腦解壓縮即可使用；zip 附第三方授權清單，以及 SmartScreen 與「解除封鎖」的操作說明；有新版時管理 UI 會提示，解壓縮覆蓋舊資料夾就能更新，資料不受影響 |
 
 ## 階段
-每個階段只依賴前面的階段；同一階段內的順序依直播需要調整。細項在 GitHub Issues（label `phase-0`～`phase-9`），技術面的後續項目見 [decisions.md](decisions.md)。
+每個階段只依賴前面的階段；同一階段內的順序依直播需要調整。細項在 GitHub Issues（label `phase-0`～`phase-10`），技術面的後續項目見 [decisions.md](decisions.md)。
 
 | # | 內容 |
 |---|---|
@@ -43,6 +43,7 @@
 | 7 | 觀眾進階、個人徽章、聊天室管理、聊天過濾 |
 | 8 | 虛擬形象（VTuber Plus、VSeeFace）、即時字幕 |
 | 9 | 快速鍵、置頂聊天室、設定檔、機器人帳號、主題與語言 |
+| 10 | Overlay 樣板：所有有畫面的 Overlay 用同一套樣板，在預覽上點部位調細節、拖拉排版，草稿套用到 OBS 前不影響畫面，可匯出／匯入 zip（提前執行，見 [design/overlay-templates.md](design/overlay-templates.md)） |
 
 **其他想法：** 記在 backlog，不排程，不寫規格。
 
