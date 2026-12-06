@@ -47,6 +47,7 @@ const themeOf = (pick) => (pick === 'system' ? (matchMedia('(prefers-color-schem
   color-scheme: dark;
   --s0: #ffffff; --s300: #cfd3e7; --s400: #9b9fb2; --s500: #6e7183; --s600: #505364;
   --s700: #3d3f50; --s800: #252736; --s900: #151725; --s950: #070815;
+  --edge: var(--s800); /* container edges */
   --primary: #d8b7ff; --primary-600: #9675cc; --on-primary: #1a1030;
   --green: #4ade80; --yellow: #facc15; --red: #f87171; --blue: #60a5fa;
   /* Solid tints (14% of the hue over surface-900), not alpha. */
@@ -76,7 +77,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
   border-radius: 999px; background: var(--s900); cursor: pointer; font-size: 0.875rem; }
 .pill:hover { background: var(--s800); }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
-.icon-btn { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: var(--radius);
+.icon-btn { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: var(--radius);
   background: transparent; color: var(--s300); cursor: pointer; font-size: 1.0625rem; }
 .icon-btn:hover { background: var(--s900); color: var(--s0); }
 
@@ -99,11 +100,11 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .group-head h2 { font-size: 1.125rem; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1rem; list-style: none; padding: 0; margin: 0; }
 .tile { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.875rem; width: 100%;
-  padding: 1rem 1.125rem; border: 1px solid transparent; border-radius: var(--radius); background: var(--s900);
+  padding: 1rem 1.125rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900);
   text-align: start; cursor: pointer; }
 .tile:hover { background: var(--s800); }
 .tile[aria-expanded="true"] { border-color: var(--primary); }
-.badge-icon { grid-row: span 3; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+.badge-icon { flex: none; grid-row: span 3; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
   border-radius: var(--radius); font-size: 1.25rem; }
 .tile .name { font-weight: 600; }
 .tile .num { font-size: 1.75rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -122,7 +123,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .layout > .main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 2rem; }
 /* Groups sit side by side, each as wide as its tile count (--n); they stack when too narrow. */
 .group { flex: var(--n, 1) 1 0; min-width: min(100%, 30rem); }
-.drawer { position: sticky; top: 1.25rem; width: 24rem; flex: none; border-radius: var(--radius); background: var(--s900); }
+.drawer { position: sticky; top: 1.25rem; width: 24rem; flex: none; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 /* Head and foot stay put; only the body scrolls when the drawer is taller than the window. */
 .drawer { display: flex; flex-direction: column; max-height: calc(100vh - var(--appbar-h, 0px) - var(--pin-h, 0px) - 1.5rem); }
 .drawer-head, .drawer-foot { flex: none; }
@@ -137,7 +138,7 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
 .kv b { display: block; font-size: 1.375rem; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
 .list li { display: flex; align-items: center; gap: 0.75rem; }
-.avatar { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8125rem;
+.avatar { flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.8125rem;
   font-weight: 700; background: #3a3f6b; color: #fff; flex: none; }
 .list .when { margin-left: auto; color: var(--s400); font-size: 0.8125rem; }
 .sim { display: grid; gap: 0.75rem; padding: 0.875rem; border-radius: var(--radius); border: 1px dashed var(--s600); }
@@ -186,7 +187,7 @@ label.switch:has(input:focus-visible) { outline: 2px solid var(--primary); outli
 .feat-group { scroll-margin-top: calc(var(--appbar-h, 0px) + var(--pin-h, 0px) + 1rem); }
 /* One section at a time; cards stack inside it. */
 .panel > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-.card { border-radius: var(--radius); background: var(--s900); }
+.card { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .card-head { display: flex; align-items: center; gap: 0.875rem; padding: 1rem 1.25rem; }
 .card-head .badge-icon { width: 2.5rem; height: 2.5rem; font-size: 1.0625rem; grid-row: auto; }
 .card-head h2 { font-size: 1.0625rem; }
@@ -215,7 +216,7 @@ details.more > summary:hover { color: var(--s0); }
 .drop.over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .modlist { list-style: none; margin: 0; padding: 0.5rem 0; }
 .modlist > li + li { border-top: 1px solid var(--s800); }
-.mod { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 1.25rem; }
+.modlist .mod { display: flex; align-items: center; gap: 0.875rem; padding: 0.75rem 1.25rem; }
 .mod .badge-icon { width: 2.25rem; height: 2.25rem; font-size: 1rem; grid-row: auto; }
 .mname { display: flex; flex-direction: column; margin-right: auto; font-weight: 600; }
 .mname small { font-weight: 400; font-size: 0.8125rem; }
@@ -261,9 +262,9 @@ details.more > summary:hover { color: var(--s0); }
 /* template picker: whole card is the radio's label */
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
 .tpl-grid.compact { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
-.tpl { position: relative; display: grid; gap: 0.75rem; padding: 0.75rem; border: 2px solid transparent; border-radius: var(--radius);
+.tpl { position: relative; display: grid; gap: 0.75rem; padding: 0.75rem; border: 2px solid var(--edge); border-radius: var(--radius);
   background: var(--s900); cursor: pointer; }
-.tpl:hover { background: var(--s800); }
+.tpl:hover { border-color: var(--s500); } /* the card keeps its colour, so the preview stays true */
 .tpl:has(input:checked) { border-color: var(--primary); }
 .tpl:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 .tpl input { position: absolute; opacity: 0; }
@@ -275,7 +276,7 @@ details.more > summary:hover { color: var(--s0); }
 .tpl:has(input:checked) .applied { display: inline; }
 /* Stands in for the sandboxed overlay iframe. */
 .obs { aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; padding: 0.75rem; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.375rem;
-  background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem; font-size: 0.8125rem; }
+  background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem; color: #fff; font-size: 0.8125rem; }
 .obs .msg b { margin-right: 0.375rem; }
 .obs .msg .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
 .obs.bubble .msg { align-self: flex-start; padding: 0.25rem 0.625rem; border-radius: 0.875rem; background: #ffffffe6; color: #1a1a2a; }
@@ -292,7 +293,7 @@ details.more > summary:hover { color: var(--s0); }
 /* replay: the button sits beside the frame (the frame is aria-hidden); .pv-on restarts the entrance animation */
 .obs-box { position: relative; }
 .obs-replay { position: absolute; top: 0.375rem; right: 0.375rem; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: var(--radius);
-  background: #000000a0; color: var(--s0); font-size: 0.8125rem; cursor: pointer; }
+  background: #000000a0; color: #fff; font-size: 0.8125rem; cursor: pointer; }
 .obs-replay:hover { background: #000000d0; }
 .obs-replay:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 @keyframes pv-slide { from { transform: translateX(-1.5rem); opacity: 0; } }
@@ -311,7 +312,7 @@ details.more > summary:hover { color: var(--s0); }
 @media (prefers-reduced-motion: reduce) { .obs.pv-on * { animation: none !important; } }
 
 /* filter bar */
-.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--s900); }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; padding: 1rem 1.25rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .field { display: grid; gap: 0.25rem; }
 .field label { font-size: 0.8125rem; color: var(--s400); }
 .filters .input, .filters .select { width: auto; min-width: 9rem; }
@@ -321,18 +322,20 @@ details.more > summary:hover { color: var(--s0); }
 .filters .sep { width: 1px; align-self: stretch; background: var(--s800); }
 
 /* tables */
-.tbl-wrap { border-radius: var(--radius); background: var(--s900); overflow-x: auto; }
+.tbl-wrap { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); overflow-x: auto; }
+.card .tbl-wrap { border: 0; }
 /* only the table scrolls, so the footer menu (加入 Overlay) can open past the box */
 .tbl-wrap:has(> .tbl-scroll) { overflow: visible; }
 .tbl-scroll { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; }
-.tbl th { padding: 0.75rem 1rem; text-align: start; font-size: 0.8125rem; font-weight: 600; color: var(--s400); white-space: nowrap; }
+.tbl th { padding: 0.75rem 1rem; text-align: start; font-size: 0.875rem; font-weight: 600; color: var(--s300); white-space: nowrap; }
 /* Short cells never wrap (narrow windows scroll the table sideways); only free text wraps. */
 .tbl td { padding: 0.75rem 1rem; border-top: 1px solid var(--s800); vertical-align: middle; white-space: nowrap; }
 .tbl td.note { white-space: normal; min-width: 10rem; }
 .fp-body > section > .slot-list { max-width: 52rem; }
 .tbl tbody tr:hover { background: #1a1c2b; }
 .tbl .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl td.num > .icon-btn { margin-left: auto; }
 .tbl .when { color: var(--s400); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tbl .note { color: var(--s300); max-width: 24rem; }
 .who { display: flex; align-items: center; gap: 0.625rem; white-space: nowrap; }
@@ -356,7 +359,7 @@ details.more > summary:hover { color: var(--s0); }
 .stamp-bar i { display: block; height: 100%; background: var(--green); }
 
 /* sounds */
-.sound-list { list-style: none; margin: 0; padding: 0; border-radius: var(--radius); background: var(--s900); }
+.sound-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .sound-list > li { border-top: 1px solid var(--s800); }
 .sound-list > li:first-child { border-top: 0; }
 .snd { display: grid; grid-template-columns: auto minmax(10rem, 1fr) minmax(12rem, 16rem) auto; gap: 0.375rem 1rem; align-items: center; padding: 0.75rem 1.25rem; }
@@ -518,7 +521,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .btn-danger-outline { background: transparent; color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
 .btn-danger-outline:hover { background: var(--t-red); }
 .check { display: flex; align-items: center; gap: 0.5rem; }
-.check input { width: 1.125rem; height: 1.125rem; accent-color: var(--primary); }
+.check input { flex: none; width: 1.125rem; height: 1.125rem; accent-color: var(--primary); }
 /* above the drawer (7) and the phone tab bar (6) */
 .toasts { position: fixed; right: 3rem; bottom: 1.5rem; z-index: 8; display: grid; gap: 0.5rem; width: min(24rem, calc(100vw - 2rem)); }
 /* toasts stay clear of a docked chat (its input is at the bottom too) */
@@ -559,7 +562,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .steps li::before { content: ''; height: 0.25rem; border-radius: 999px; background: var(--s700); }
 .steps li.done::before, .steps li.on::before { background: var(--primary); }
 .steps li.on { color: var(--s0); font-weight: 600; }
-.ob-card { display: grid; gap: 1.125rem; padding: 1.5rem; border-radius: var(--radius); background: var(--s900); }
+.ob-card { display: grid; gap: 1.125rem; padding: 1.5rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .ob-card h1 { font-size: 1.375rem; }
 .ob-card ol.howto { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
 .copyline { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.375rem 0.375rem 0.75rem; border-radius: var(--radius); background: var(--s950); border: 1px solid var(--s700); }
@@ -578,7 +581,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 /* ---------- song requests ---------- */
 .song-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (max-width: 1100px) { .song-board { grid-template-columns: 1fr; } }
-.zone { border-radius: var(--radius); background: var(--s900); }
+.zone { border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .zone-head { display: flex; align-items: center; gap: 0.625rem; padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--s800); }
 .zone-head h2 { font-size: 1rem; }
 .count { min-width: 1.5rem; padding: 0 0.4375rem; border-radius: 999px; background: var(--s800); color: var(--s300); font-size: 0.8125rem; text-align: center; }
@@ -641,7 +644,7 @@ dialog.dlg::backdrop { background: #000000b0; }
   section[id^="view-"] > .cat-tabs { position: sticky; top: calc(var(--appbar-h, 0px) + var(--head-h, 0px)); z-index: 4; background: var(--s950); }
 }
 .tabs button { flex: none; white-space: nowrap; }
-.chatpage { display: flex; flex-direction: column; height: calc(100vh - 15rem); min-height: 14rem; border-radius: var(--radius); background: var(--s900); overflow: hidden; }
+.chatpage { display: flex; flex-direction: column; height: calc(100vh - 15rem); min-height: 14rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); overflow: hidden; }
 .chat-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.875rem; padding: 0.875rem 1rem; border-bottom: 1px solid var(--s800); }
 .chips { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.625rem 1rem; border-bottom: 1px solid var(--s800); }
 .chipf { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border: 1px solid var(--s700); border-radius: 999px; background: transparent;
@@ -873,7 +876,7 @@ dialog.dlg-wide { width: min(38rem, calc(100vw - 2rem)); }
 .form-grid .input, .form-grid .select { max-width: none; width: 100%; }
 .btn-danger-text { color: var(--red); }
 @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
-.dlg .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 /* chat bot: variable chips, live check, test result */
 .var-bar { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .var-bar.top { padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--s800); }
@@ -977,7 +980,7 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .ctr-act { display: flex; gap: 0.5rem; }
 .av-sm { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.25rem; border-radius: 50%; background: #2f4b5a; color: #fff; font-size: 0.6875rem; font-weight: 700; vertical-align: -0.25rem; }
 .native-prev { padding: 2rem; border-radius: var(--radius); background: linear-gradient(135deg, #1f4b5a, #3a2f5a); }
-.native-win { display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: #000000b3; font-size: 0.875rem; max-width: 22rem; }
+.native-win { display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: #000000b3; color: #fff; font-size: 0.875rem; max-width: 22rem; }
 .native-win .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
 .native-win.no-bdg .bdg { display: none; }
 /* the chat overlay templates; default drops its per-line backdrop here, the window opacity is the only background */
@@ -1036,10 +1039,10 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .mode-card ul { margin: 0; padding-left: 1.125rem; color: var(--s300); font-size: 0.875rem; display: grid; gap: 0.25rem; }
 .mode-act { display: flex; gap: 0.5rem; }
 .song-note { padding: 0 1.25rem 1.25rem; display: grid; gap: 0.375rem; }
-.note-pop { display: inline-flex; align-items: center; gap: 0.5rem; justify-self: start; padding: 0.375rem 0.75rem; border-radius: 999px; background: #000000b3; font-size: 0.8125rem; }
+.note-pop { display: inline-flex; align-items: center; gap: 0.5rem; justify-self: start; padding: 0.375rem 0.75rem; border-radius: 999px; background: #000000b3; color: #fff; font-size: 0.8125rem; }
 .credit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1rem; }
 .cl { margin: 0; padding: 0 1.25rem 1.25rem; color: var(--s300); font-size: 0.875rem; }
-.break-card { display: grid; justify-items: center; gap: 0.25rem; padding: 1rem 1.75rem; border-radius: 0.75rem; background: #000000b3; }
+.break-card { display: grid; justify-items: center; gap: 0.25rem; padding: 1rem 1.75rem; border-radius: 0.75rem; background: #000000b3; color: #fff; }
 .break-card .pi { font-size: 1.5rem; color: var(--yellow); }
 .bk-num { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* The preview is the OBS canvas scaled down: sizes follow the box width, so the text never wraps where OBS would not. */
@@ -1211,9 +1214,10 @@ body.l-tabs .w-chat { display: none; }
 .wsgrid.editing .wg-edit { display: flex; }
 .wsgrid.editing .wg { outline: 2px dashed var(--s600); outline-offset: 3px; border-radius: var(--radius); cursor: grab; }
 .wsgrid.editing .wg > :not(.wg-edit) { pointer-events: none; }
-.wg[data-act] { display: flex; flex-direction: column; height: 100%; border: 1px solid transparent; border-radius: var(--radius); background: var(--s900); }
+.wg[data-act] { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
 .wg[data-act]:hover { background: var(--s800); }
 .wg[data-act]:has(> .tile[aria-expanded="true"]) { border-color: var(--primary); }
+.wg[data-act] > .tile { border-color: transparent; } /* the widget draws the edge */
 #wsgrid .wg[data-act] > .wg-s { height: auto; flex: 1 0 auto; border: 0; background: transparent; padding-bottom: 0.375rem; }
 #wsgrid .wg[data-act] > .wg-s:hover { background: transparent; }
 .wg[data-act] .wg-s .line { display: none; }
@@ -1340,9 +1344,10 @@ body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
 .tabs-edit { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; max-height: 22rem; overflow-y: auto; }
 .tabs-edit li { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; border-radius: var(--radius); }
 .tabs-edit li.on { background: var(--s800); }
-.tabs-edit li label { margin-right: auto; gap: 0.625rem; }
-.tabs-edit li .muted { font-size: 0.75rem; min-width: 0; }
-.tabs-edit .te-name { white-space: nowrap; }
+.tabs-edit li label { flex: 1; min-width: 0; gap: 0.625rem; }
+.tabs-edit li label > i, .tabs-edit .icon-btn, .tabs-edit .tb-grip { flex: none; }
+.tabs-edit li .muted { flex: 1; min-width: 0; font-size: 0.75rem; }
+.tabs-edit .te-name { flex: none; min-width: 5.5rem; white-space: nowrap; }
 .tabs-edit .icon-btn { width: 1.875rem; height: 1.875rem; font-size: 0.8125rem; }
 .tabs-edit .icon-btn:disabled { opacity: 0.3; }
 
@@ -1372,7 +1377,7 @@ body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
   body.l-tabs .shell { padding-bottom: 5rem; }
   .topbar { gap: 0.5rem; margin-bottom: 1rem; }
   .topbar .pill:not(.live), #live-meta, .brand small.profile { display: none; }
-  .modes button { font-size: 0; padding: 0.375rem 0.5rem; }
+  .modes button { font-size: 0; gap: 0; padding: 0.375rem 0.5rem; }
   .modes button .pi { font-size: 0.875rem; }
   .brand h1 { font-size: 1.0625rem; }
 }
@@ -1553,6 +1558,7 @@ body.cs-comfy .cm .cav { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
 :root[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #7e5a6a; --s500: #9a7686; --s600: #d2b6c2; --s700: #ead5de; --s800: #f2e0e8; --s900: #fffafc; --s950: #f8ecf2; --primary: #b02e76; --primary-600: #b01c60; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #916100; --red: #bb3426; --blue: #3164c8; --t-primary: #fbe1ec; --t-green: #e3f2e8; --t-yellow: #f8eccf; --t-red: #f9e0dc; --t-blue: #e2eafa; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
 :root[data-theme="slate"] { color-scheme: light; --s0: #1c2430; --s300: #384150; --s400: #545e70; --s500: #6e788a; --s600: #8892a4; --s700: #bac1cd; --s800: #e2e7ef; --s900: #fafbfd; --s950: #eef1f5; --primary: #355a8a; --primary-600: #304f78; --on-primary: #ffffff; --green: #226844; --yellow: #855900; --red: #b02e32; --blue: #0369a1; --t-primary: #dde7f4; --t-green: #ddf0e6; --t-yellow: #f5e9ce; --t-red: #f7dfe0; --t-blue: #e0f0f8; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
 :root[data-theme="contrast-light"] { color-scheme: light; --s0: #000000; --s300: #1a1a1a; --s400: #333333; --s500: #595959; --s600: #757575; --s700: #949494; --s800: #ebebeb; --s900: #ffffff; --s950: #f5f5f5; --primary: #3d0a91; --primary-600: #310874; --on-primary: #ffffff; --green: #00632a; --yellow: #7a4100; --red: #b00020; --blue: #00579e; --t-primary: #ece6f4; --t-green: #e6f0ea; --t-yellow: #f2ece6; --t-red: #f7e6e9; --t-blue: #e6eef5; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #00635a; --pink: #9c004f; --nick-mix: 35%; }
+:root[data-theme="contrast"], :root[data-theme="contrast-light"] { --edge: var(--s700); } /* container edges stay visible at high contrast */
 :root[data-theme] .tile:hover, :root[data-theme] .tbl tbody tr:hover, :root[data-theme] .queue li:hover { background: var(--s800); }
 :root[data-theme] .clog li.mention, :root[data-theme] .cm.mention { background: var(--t-primary); }
 .themes.big { grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr)); }
@@ -1778,7 +1784,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.obs-src td.num .btn { font-size: 0; gap: 0; }
   .tbl.obs-src td.num .btn .pi { font-size: 1rem; }
 }
-.obs-src tr.grp th, .bot-cmd tr.grp th { padding: 1.25rem 1rem 0.375rem; color: var(--s300); font-size: 0.8125rem; border-top: 1px solid var(--s800); }
+.obs-src tr.grp th, .bot-cmd tr.grp th { padding: 1.25rem 1rem 0.375rem; color: var(--s300); font-size: 0.875rem; border-top: 1px solid var(--s800); }
 .obs-src tbody tr.grp:first-child th, .bot-cmd tbody tr.grp:first-child th { border-top: 0; padding-top: 0.75rem; }
 .obs-src tr.grp:hover, .bot-cmd tr.grp:hover { background: none; }
 .obs-src tbody tr.grp + tr { border-top: 0; }
@@ -1861,6 +1867,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .card-head { padding: 0.75rem 1rem; }
 .card-head .badge-icon { width: 2.25rem; height: 2.25rem; }
 .rows { padding: 0 1rem; }
+.card-foot, details.more > summary, .modlist .mod, .zone-head, .pend, .queue li, .pack-sec, .var-bar.top, .logs, .song-note, .cl, .modlist > .feat-cat,
+  .remote-btns, .remote-chat, .combos, .outfits, .mix-head, .mix-sec, .mix-row, .snd, .perf, .cf-rules, .cf-allow-add { padding-inline: 1rem; }
+.lb { padding-right: 1rem; }
 .row { padding: 0.625rem 0; }
 .tbl th, .tbl td { padding: 0.5rem 0.875rem; }
 .tile { padding: 0.75rem 1rem; }
@@ -1896,6 +1905,117 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .ws-phase span { padding-block: 0.4375rem; }
   .pending-item { padding-block: 0.5rem; }
 }
+/* ---- Overlay templates: library cards and the shared editor ---- */
+.tpl-cell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; }
+.tpl-cell > .tpl { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.tpl-acts { display: flex; align-items: center; gap: 0.125rem; padding-inline: 0.25rem; }
+.tpl-acts .btn-text { margin-right: auto; white-space: nowrap; }
+.tag.t-mine { background: var(--s800); color: var(--s300); }
+.tag.t-bad { background: var(--t-red); color: var(--red); }
+.tag.t-on { background: var(--t-green); color: var(--green); }
+.obs.bubble.big .msg { font-size: 1.15em; background: #fdf4ffeb; }
+.obs.neon .msg { color: #e0f2fe; text-shadow: 0 0 6px #38bdf8; }
+.alert-big.flash { color: #fde047; text-shadow: 0 0 10px #f59e0b; }
+.scard.paper { color: #3b2a1a; } .scard.paper small { color: #6b5a48; } .scard.paper .sc-grid i { border-color: #3b2a1a40; }
+.banner.info { background: var(--s800); } .banner.info > .pi { color: var(--primary); }
+.banner ul { flex: 1 1 100%; margin: 0; padding-left: 1.75rem; font-size: 0.875rem; }
+.banner code { color: inherit; }
+#view-tpledit .fp-body { container-type: inline-size; }
+.te { display: grid; grid-template-columns: 13rem minmax(0, 1fr) minmax(19rem, 24rem); gap: 1rem; align-items: start; }
+.te-prev { position: sticky; top: 1rem; z-index: 1; }
+@container (max-width: 960px) { .te { grid-template-columns: 13rem minmax(0, 1fr); } .te-panel-card { grid-column: 1 / -1; } .te-prev { position: static; } } /* sticky would float over the panel below */
+@container (max-width: 600px) { .te { grid-template-columns: minmax(0, 1fr); } .te-prev { position: static; order: -1; } }
+.te-tools-end { display: flex; gap: 0.25rem; margin-left: auto; }
+.te-flip { transform: scaleX(-1); }
+.te-bgs { display: inline-flex; gap: 2px; }
+.te-bgs [aria-pressed="true"] { background: var(--s800); color: var(--s0); }
+.te-stage.ref .te-frame { background: var(--te-ref) center / cover no-repeat, #000; } /* preview only */
+.te-stage.light .te-frame { background: repeating-conic-gradient(#e5e7eb 0 25%, #f8fafc 0 50%) 0 0 / 24px 24px; }
+#te-form .te-adv .row { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
+#te-form .te-adv .te-xy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.375rem; align-items: end; }
+.te-num { display: grid; gap: 0.125rem; min-width: 0; }
+.te-num small { color: var(--s400); font-size: 0.75rem; }
+#te-form .te-adv .te-xy .input, #te-form .te-adv .te-xy .select { width: 100%; min-width: 0; max-width: none !important; }
+#te-form .te-adv .te-xy .select { grid-column: span 2; white-space: nowrap; }
+.te-assets { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.te-assets li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+.te-assets li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-ev { display: flex; align-items: center; gap: 1.5cqw; padding: 1.2cqw 2.5cqw; }
+.te-rtag { display: inline-block; margin: 0 0.4em 0 0.3em; padding: 0 0.35em; border-radius: 0.3em; background: color-mix(in srgb, var(--rc) 22%, transparent); color: var(--rc); font-size: 0.7em; font-weight: 700; vertical-align: 0.1em; text-shadow: none; }
+.te-ricon { display: inline-block; width: 1em; height: 1em; margin-right: 0.3em; border-radius: 0.2em; vertical-align: -0.12em; }
+.te-fill.role-focus > :not(.hit) { opacity: 0.3; }
+.te-ev.te-off { opacity: 0.35; }
+.te-words { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.te-words > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.te-words small { display: block; }
+.te-fields { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+.ev-word { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.ev-word .input { flex: 1; min-width: 0; max-width: none; }
+.te-pick { width: auto; max-width: 20rem; padding-block: 0.25rem; font-size: 1.125rem; font-weight: 700; }
+.te-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
+.fp-head .te-head .sub { display: inline; }
+.te-sub { margin: 0; padding: 0.75rem 0.75rem 0.25rem; color: var(--s400); font-size: 0.75rem; font-weight: 600; }
+.te-layers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0 0.75rem; list-style: none; }
+.te-layer { display: flex; align-items: center; gap: 0.125rem; min-width: 0; }
+.te-layer .icon-btn { width: 1.5rem; height: 1.75rem; flex: none; }
+.te-lsel { display: flex; flex: 1; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.375rem 0.5rem; border: 0; border-radius: 6px; background: transparent; color: var(--s300); font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
+.te-lsel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.te-lsel:hover { background: var(--s800); }
+.te-lsel[aria-pressed="true"] { background: var(--s800); color: var(--s0); box-shadow: inset 2px 0 0 var(--primary); }
+.te-lsel:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.te-layer.off .te-lsel { opacity: 0.5; }
+.te-layer [data-eye][aria-pressed="true"] { color: var(--s500); }
+.te-layer [data-eye][aria-pressed="true"]:hover, .te-layer [data-eye]:focus-visible { color: var(--s0); }
+.te-layer [data-eye][aria-pressed="false"] { color: var(--s300); }
+.te-add { display: flex; gap: 0.5rem; padding: 0.75rem; }
+.te-lbl { display: block; margin: 0.75rem 0 0.375rem; color: var(--s300); font-size: 0.875rem; }
+.te-fs { margin: 0; padding: 0; border: 0; }
+.te-radio { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+.te-radio input { accent-color: var(--primary); }
+.te-add .btn { flex: 1; justify-content: center; padding-inline: 0.5rem; white-space: nowrap; }
+.te-frame .te-fill { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; }
+.te-frame .lyr { position: absolute; box-sizing: border-box; cursor: move; overflow-wrap: anywhere; }
+.te-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.te-tools .select { width: auto; }
+.te-stage { margin-inline: auto; }
+.te-stage.r-chat { max-width: min(22rem, 46vh); }
+.te-frame { position: relative; container-type: inline-size; aspect-ratio: var(--ar); overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--s600); touch-action: none; user-select: none;
+  background: repeating-conic-gradient(#1b1d2b 0 25%, #23263a 0 50%) 0 0 / 24px 24px; }
+.te-frame [data-part], .te-frame [data-layer] { outline: 1px dashed transparent; outline-offset: 1px; cursor: pointer; }
+.te-frame [data-part]:hover, .te-frame [data-layer]:hover { outline-color: #ffffff70; }
+.te-frame .sel { outline: 2px solid var(--primary); }
+.te-frame [data-part]:focus-visible, .te-frame [data-layer]:focus-visible { outline: 2px solid var(--primary); }
+.te-frame .mv { position: absolute; box-sizing: border-box; }
+.te-frame .mv.sel, .te-frame .nd.sel { cursor: move; }
+.te-frame .nd { position: relative; }
+.te-handle { position: absolute; right: 0; bottom: 0; z-index: 1; width: 0.8rem; height: 0.8rem; border: 2px solid var(--s950); border-radius: 2px; background: var(--primary); cursor: nwse-resize; }
+.te-frame.pv-on [data-anim="slide"] { animation: pv-slide 0.6s ease-out both; }
+.te-frame.pv-on [data-anim="fade"] { animation: pv-fade 0.8s ease-out both; }
+.te-frame.pv-on [data-anim="pop"] { animation: pv-pop 0.5s ease-out both; }
+.te-msg { display: flex; align-items: flex-start; gap: 1.5cqw; padding: 1.5cqw 2.5cqw; }
+.te-av { flex: none; display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; font-size: 0.8em; color: #fff; }
+.te-bdg { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; margin-right: 0.4em; padding-inline: 0.3em; border-radius: 0.35em; background: var(--green); color: #052e16; font-size: 0.65em; font-weight: 700; vertical-align: 0.15em; text-shadow: none; }
+.te-msg b { margin-right: 1.5cqw; }
+.te-emote { display: inline-block; width: 1.2em; height: 1.2em; border-radius: 0.25em; background: #fbbf24; vertical-align: -0.2em; }
+.te-alert { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6cqw; text-align: center; }
+.te-alert.horiz { flex-direction: row; gap: 1.5cqw; }
+.te-panel-card .card-head { padding-bottom: 0.25rem; }
+.te-stamps { display: grid; justify-content: center; }
+.te-stamps i { box-sizing: border-box; display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-size: 2.2cqw; }
+.te-xy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; }
+.te-xy small { color: var(--s400); font-size: 0.8125rem; }
+#te-form .row { grid-template-columns: 6rem minmax(0, 1fr); gap: 0.25rem 0.75rem; }
+#te-form > details.more { margin-inline: -1rem; }
+#te-form .te-xy .input { width: 4.5rem; max-width: 4.5rem !important; padding: 0.3125rem 0.5rem; }
+.te-align { display: grid; grid-template-columns: repeat(3, 1.75rem); gap: 0.25rem; }
+.te-align button { width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid var(--s600); border-radius: 4px; background: var(--s950); cursor: pointer; }
+.te-align button::after { content: ''; display: block; width: 0.375rem; height: 0.375rem; margin: auto; border-radius: 50%; background: var(--s400); }
+.te-align button:hover::after { background: var(--primary); }
+.te-align button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.te-file { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.875rem 1rem 1.25rem; border-top: 1px solid var(--s800); }
+.te-css { width: 100%; min-height: 6rem; font-family: ui-monospace, Consolas, monospace; font-size: 0.8125rem; resize: vertical; }
+.te-hist li { flex-wrap: wrap; }
+.te-hist .btn-text { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -2734,30 +2854,53 @@ primevue 4 — MIT
   </div>
   <div id="chat-tpl-panel" role="tabpanel" aria-labelledby="tab-tpl" hidden>
     <section aria-labelledby="chat-tpl">
-      <div class="sec-head"><h2 id="chat-tpl">樣板</h2><span class="muted">點一下就套用到 OBS</span><button class="chip fulfilled src-link" type="button" style="margin-left:auto" data-go="obssrc">在 OBS：5 個場景，含直播中</button></div>
-      <div class="tpl-grid compact">
-        <label class="tpl"><input type="radio" name="chat-tpl" checked>
-          <span class="choice"><span class="radio"></span>預設<span class="applied">使用中</span></span>
+      <div class="sec-head"><h2 id="chat-tpl">樣板</h2><span class="muted">點一下設成預設</span><button class="btn btn-secondary" type="button" style="margin-left:auto" data-tpl-new="chat"><i class="pi pi-plus"></i>新增樣板</button><button class="btn btn-secondary" type="button" data-tpl-import="櫻花對話框"><i class="pi pi-upload"></i>匯入</button><button class="chip fulfilled src-link" type="button" data-go="obssrc">在 OBS：5 個場景，含直播中</button></div>
+      <div class="tpl-grid compact" role="radiogroup" aria-labelledby="chat-tpl">
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="chat-tpl" checked>
+          <span class="choice"><span class="radio"></span>預設<span class="applied">預設</span></span>
           <div class="obs-box"><div class="obs default r-chat pv-on" aria-hidden="true">
             <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
-        <label class="tpl"><input type="radio" name="chat-tpl">
-          <span class="choice"><span class="radio"></span>精簡單行<span class="applied">使用中</span></span>
+          <div class="tpl-acts" data-tpl="chat:default" data-name="預設"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="chat-tpl">
+          <span class="choice"><span class="radio"></span>精簡單行<span class="applied">預設</span></span>
           <div class="obs-box"><div class="obs compact r-chat pv-on" aria-hidden="true">
             <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
-        <label class="tpl"><input type="radio" name="chat-tpl">
-          <span class="choice"><span class="radio"></span>泡泡<span class="applied">使用中</span></span>
+          <div class="tpl-acts" data-tpl="chat:compact" data-name="精簡單行"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="chat-tpl">
+          <span class="choice"><span class="radio"></span>泡泡<span class="applied">預設</span></span>
           <div class="obs-box"><div class="obs bubble r-chat pv-on" aria-hidden="true">
             <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#0369a1">小魚</b>哈囉！這是預覽用的範例訊息。</div>
             <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
             <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#be185d">莓莓</b>OBS 裡的聊天室會長這樣。</div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="chat:bubble" data-name="泡泡"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="chat-tpl">
+          <span class="choice"><span class="radio"></span>大泡泡（直播用）<span class="tag t-mine">我的</span><span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs bubble big r-chat pv-on" aria-hidden="true">
+            <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#0369a1">小魚</b>哈囉！這是預覽用的範例訊息。</div>
+            <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
+            <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#be185d">莓莓</b>OBS 裡的聊天室會長這樣。</div>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="chat:big" data-name="大泡泡（直播用）" data-mine></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="chat-tpl">
+          <span class="choice"><span class="radio"></span>霓虹<span class="tag t-mine">我的</span><span class="tag t-bad">檔案有錯</span><span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs neon r-chat pv-on" aria-hidden="true">
+            <div class="msg"><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b>哈囉！這是預覽用的範例訊息。</div>
+            <div class="msg"><b>阿凱</b>沒有設定名稱顏色的觀眾</div>
+            <div class="msg"><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b>OBS 裡的聊天室會長這樣。</div>
+          </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="chat:neon" data-name="霓虹" data-mine></div></div>
       </div>
+    </section>
+    <section aria-labelledby="chat-ev" style="margin-top:1.5rem">
+      <div class="sec-head"><h2 id="chat-ev">事件</h2><span class="muted">在 OBS 聊天室裡夾一行；文字所有樣板共用，留空用內建文字</span></div>
+      <div class="card"><div class="rows" id="chat-ev-rows"></div></div>
     </section>
   </div>
 </section>
@@ -2772,17 +2915,24 @@ primevue 4 — MIT
   </header>
   <div class="fp-body">
     <section aria-labelledby="alert-tpl">
-      <div class="sec-head"><h2 id="alert-tpl">樣板</h2><span class="muted">點一下就套用到 OBS</span></div>
+      <div class="sec-head"><h2 id="alert-tpl">樣板</h2><span class="muted">點一下設成預設</span><button class="btn btn-secondary" type="button" style="margin-left:auto" data-tpl-new="alerts"><i class="pi pi-plus"></i>新增樣板</button><button class="btn btn-secondary" type="button" data-tpl-import="像素風"><i class="pi pi-upload"></i>匯入</button></div>
       <div class="tpl-grid compact" role="radiogroup" aria-labelledby="alert-tpl">
-        <label class="tpl"><input type="radio" name="alert-tpl" checked>
-          <span class="choice"><span class="radio"></span>預設<span class="applied">使用中</span></span>
-          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-big"><i class="pi pi-star-fill"></i><strong>阿凱</strong>訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
-        <label class="tpl"><input type="radio" name="alert-tpl">
-          <span class="choice"><span class="radio"></span>橫幅<span class="applied">使用中</span></span>
-          <div class="obs-box"><div class="obs pv-on" aria-hidden="true" style="justify-content:flex-start"><div class="alert-banner">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
-        <label class="tpl"><input type="radio" name="alert-tpl">
-          <span class="choice"><span class="radio"></span>純文字<span class="applied">使用中</span></span>
-          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-text">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="alert-tpl" checked>
+          <span class="choice"><span class="radio"></span>預設<span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-big"><i class="pi pi-star-fill"></i><span data-words-thumb="alerts:subscribe" data-thumb-name><strong>阿凱</strong>訂閱了 Tier 1</span></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="alerts:default" data-name="預設"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="alert-tpl">
+          <span class="choice"><span class="radio"></span>橫幅<span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs  pv-on" aria-hidden="true" style="justify-content:flex-start"><div class="alert-banner" data-words-thumb="alerts:subscribe">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="alerts:banner" data-name="橫幅"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="alert-tpl">
+          <span class="choice"><span class="radio"></span>純文字<span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-text" data-words-thumb="alerts:subscribe">阿凱 訂閱了 Tier 1</div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="alerts:text" data-name="純文字"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="alert-tpl">
+          <span class="choice"><span class="radio"></span>大字閃光<span class="tag t-mine">我的</span><span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center pv-on" aria-hidden="true"><div class="alert-big flash"><i class="pi pi-star-fill"></i><span data-words-thumb="alerts:subscribe" data-thumb-name><strong>阿凱</strong>訂閱了 Tier 1</span></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="alerts:flash" data-name="大字閃光" data-mine></div></div>
       </div>
     </section>
     <section aria-labelledby="alert-snd">
@@ -2826,6 +2976,10 @@ primevue 4 — MIT
           <select class="select ev-dur" aria-label="「慈善捐款」顯示秒數"><option value="sound">跟音效一樣長</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="6" selected>6 秒</option><option value="9">9 秒</option><option value="12">12 秒</option><option value="15">15 秒</option><option value="20">20 秒</option></select>
           <button class="btn btn-text" type="button" data-toast="info:已在 OBS 試播「慈善捐款」。"><i class="pi pi-play"></i>試播</button></div>
       </div></div>
+    </section>
+    <section aria-labelledby="alert-words">
+      <div class="sec-head"><h2 id="alert-words">顯示文字</h2><span class="muted">所有樣板共用；留空用內建文字</span></div>
+      <div class="card"><div class="rows" id="alert-words-rows"></div></div>
     </section>
     <section aria-labelledby="ae-h">
       <div class="sec-head"><h2 id="ae-h">最近事件</h2><span class="muted">可以用目前的設定重播；重播不會重新寫入紀錄</span></div>
@@ -2926,35 +3080,43 @@ primevue 4 — MIT
       </div>
     </div>
     <section aria-labelledby="cs-h">
-      <div class="sec-head"><h2 id="cs-h">卡片樣式</h2><span class="muted">不用寫程式；改了右邊馬上看到</span></div>
+      <div class="sec-head"><h2 id="cs-h">樣板</h2><span class="muted">點一下設成預設</span><button class="btn btn-secondary" type="button" style="margin-left:auto" data-tpl-new="checkin"><i class="pi pi-plus"></i>新增樣板</button><button class="btn btn-secondary" type="button" data-tpl-import="楓葉"><i class="pi pi-upload"></i>匯入</button></div>
+      <div class="tpl-grid compact" role="radiogroup" aria-labelledby="cs-h">
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="cstyle" checked>
+          <span class="choice"><span class="radio"></span>簡約<span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center scaled r-card pv-on" aria-hidden="true"><div class="scard" data-mini data-anim="slide" style="--cbg:#1e1b3a;--cst:#d8b7ff;--cols:5;--rows:2"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b>小魚 的集點卡</b><small>集滿 10 格換一首點歌</small></div><span class="sc-plus">+1</span></div><div class="sc-grid"></div></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="checkin:simple" data-name="簡約"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="cstyle">
+          <span class="choice"><span class="radio"></span>手帳<span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center scaled r-card pv-on" aria-hidden="true"><div class="scard paper" data-mini data-anim="fade" style="--cbg:#f5efe1;--cst:#b45309;--cols:5;--rows:2"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b>小魚 的集點卡</b><small>集滿 10 格換一首點歌</small></div><span class="sc-plus">+1</span></div><div class="sc-grid"></div></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="checkin:journal" data-name="手帳"></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="cstyle">
+          <span class="choice"><span class="radio"></span>夜空<span class="tag t-mine">我的</span><span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center scaled r-card pv-on" aria-hidden="true"><div class="scard" data-mini data-anim="pop" style="--cbg:linear-gradient(160deg,#0b1026,#2a1b4a);--cst:#fde68a;--cols:5;--rows:2"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b>小魚 的集點卡</b><small>集滿 10 格換一首點歌</small></div><span class="sc-plus">+1</span></div><div class="sc-grid"></div></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="checkin:night" data-name="夜空" data-mine></div></div>
+        <div class="tpl-cell"><label class="tpl"><input type="radio" name="cstyle">
+          <span class="choice"><span class="radio"></span>櫻花飄落<span class="tag t-mine">我的</span><span class="applied">預設</span></span>
+          <div class="obs-box"><div class="obs center scaled r-card pv-on" aria-hidden="true"><div class="scard paper" data-mini data-anim="pop" style="--cbg:#fde2ea;--cst:#e11d74;--cols:5;--rows:2"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b>小魚 的集點卡</b><small>集滿 10 格換一首點歌</small></div><span class="sc-plus">+1</span></div><div class="sc-grid"></div></div></div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div></label>
+          <div class="tpl-acts" data-tpl="checkin:sakura" data-name="櫻花飄落" data-mine></div></div>
+      </div>
+    </section>
+    <section aria-labelledby="cc-h">
+      <div class="sec-head"><h2 id="cc-h">卡片內容</h2><span class="muted">改了右邊馬上看到</span></div>
       <div class="editor">
         <section class="card">
           <div class="rows">
-            <div class="row"><span>樣式</span><div class="seg" role="radiogroup" aria-label="樣式"><label><input type="radio" name="cstyle" checked><span>內建：簡約</span></label><label><input type="radio" name="cstyle"><span>內建：手帳</span></label><label><input type="radio" name="cstyle"><span>動畫包：夜空</span></label></div></div>
-            <div class="row"><span>背景圖</span><span><button class="btn btn-secondary" type="button"><i class="pi pi-image"></i>選擇圖片</button> <span class="muted" style="font-size:.8125rem">目前：純色</span></span></div>
-            <div class="row"><label for="ce-bg">背景顏色</label><input id="ce-bg" type="color" value="#1e1b3a" class="input" style="padding:.125rem;height:2.25rem;max-width:5rem"></div>
-            <div class="row"><span>印章圖案</span><span><button class="btn btn-secondary" type="button"><i class="pi pi-image"></i>選擇圖片</button> <span class="muted" style="font-size:.8125rem">目前：星星</span></span></div>
-            <div class="row"><label for="ce-st">印章顏色</label><input id="ce-st" type="color" value="#d8b7ff" class="input" style="padding:.125rem;height:2.25rem;max-width:5rem"></div>
-            <div class="row"><label for="ce-cols">每排幾格</label><div class="vol"><input id="ce-cols" type="range" min="1" max="20" value="5"><output id="ce-cols-out">5</output></div></div>
             <div class="row"><label for="ce-title">標題文字</label><input id="ce-title" class="input" value="#觀眾# 的集點卡"></div>
             <div class="row"><label for="ce-sub">說明文字</label><input id="ce-sub" class="input" value="集滿 #格數# 格換一首點歌"><span class="hint">可用：#觀眾# #章數# #次數# #格數#</span></div>
-            <div class="row"><label for="ce-anim">進場動畫</label><select id="ce-anim" class="select"><option value="slide">滑入</option><option value="fade">淡入</option><option value="pop">彈出</option><option value="none">沒有動畫</option></select></div>
+            <div class="row"><label for="ce-cols">每排幾格</label><div class="vol"><input id="ce-cols" type="range" min="1" max="20" value="5"><output id="ce-cols-out">5</output></div></div>
             <div class="row"><span>今天已打過卡時</span><div class="seg" role="radiogroup" aria-label="重複打卡"><label><input type="radio" name="crep" checked><span>顯示「今天已打卡」</span></label><label><input type="radio" name="crep"><span>不顯示</span></label></div></div>
-          </div>
-          <div class="pack-sec">
-            <div class="sec-head" style="margin:0"><h3 style="margin:0;font-size:1rem">動畫包</h3><span class="muted" style="font-size:.8125rem">只在 OBS 和隔離的預覽框裡執行</span><span style="margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem .5rem;justify-content:flex-end"><button class="btn btn-text" type="button" data-dialog="packhelp"><i class="pi pi-book"></i>格式說明</button><button class="btn btn-secondary" type="button" data-pack-sample><i class="pi pi-download"></i>下載範例</button><button class="btn btn-secondary" type="button"><i class="pi pi-upload"></i>上傳動畫包</button></span></div>
-            <ul class="pack-list">
-              <li><b>夜空</b><span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span><button class="icon-btn" type="button" aria-label="刪除動畫包「夜空」" data-toast="info:「夜空」正在使用，先換成別的樣式再刪除。"><i class="pi pi-trash"></i></button></li>
-              <li><b>櫻花飄落</b><button class="icon-btn" type="button" aria-label="刪除動畫包「櫻花飄落」" data-toast="success:已刪除動畫包「櫻花飄落」。"><i class="pi pi-trash"></i></button></li>
-            </ul>
           </div>
         </section>
         <section aria-label="預覽" class="ce-prev-wrap">
           <div class="seg" role="radiogroup" aria-label="預覽情境" style="margin-bottom:.75rem"><label><input type="radio" name="cprev" value="new" checked><span>打卡成功 +1</span></label><label><input type="radio" name="cprev" value="rep"><span>今天已打過</span></label></div>
           <div class="obs-box"><div class="obs center scaled r-card pv-on" id="scard-frame">
-            <div class="scard" id="scard"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b id="sc-title">小魚 的集點卡</b><small id="sc-sub">集滿 10 格換一首點歌</small></div><span class="sc-plus" id="sc-plus">+1</span></div><div class="sc-grid" id="sc-grid"></div></div>
+            <div class="scard" id="scard" data-anim="slide"><div class="sc-head"><span class="avatar" style="background:#3a3f6b">魚</span><div><b id="sc-title">小魚 的集點卡</b><small id="sc-sub">集滿 10 格換一首點歌</small></div><span class="sc-plus" id="sc-plus">+1</span></div><div class="sc-grid" id="sc-grid"></div></div>
           </div><button class="obs-replay" type="button" aria-label="重播預覽動畫"><i class="pi pi-replay" aria-hidden="true"></i></button></div>
-          <div style="display:flex;gap:.5rem;margin-top:.75rem"><button class="btn btn-primary" type="button" data-toast="success:已儲存卡片樣式。">儲存</button><button class="btn btn-secondary" type="button" data-toast="info:已在 OBS 播放一次預覽（測試，不寫紀錄）。"><i class="pi pi-play"></i>在 OBS 試播</button></div>
+          <div style="display:flex;gap:.5rem;margin-top:.75rem"><button class="btn btn-primary" type="button" data-toast="success:已儲存卡片內容。">儲存</button><button class="btn btn-secondary" type="button" data-toast="info:已在 OBS 播放一次預覽（測試，不寫紀錄）。"><i class="pi pi-play"></i>在 OBS 試播</button></div>
         </section>
       </div>
     </section>
@@ -4052,6 +4214,7 @@ primevue 4 — MIT
     <div><h1>Overlay 外觀</h1><span class="sub">主題：深色</span></div>
   </header>
   <div class="fp-body">
+      <div class="banner info" style="max-width:52rem"><i class="pi pi-info-circle" aria-hidden="true"></i><span>這裡只影響還沒改用樣板的 Overlay；聊天室、特效與打卡卡片到各自的「樣板」調整。</span></div>
       <section class="card" style="max-width:52rem" aria-label="Overlay 外觀"><div class="rows">
         <div class="row" style="align-items:start"><span style="padding-top:.5rem">主題</span>
           <div class="themes" role="radiogroup" aria-label="疊加層主題">
@@ -4059,7 +4222,7 @@ primevue 4 — MIT
             <label class="theme"><input type="radio" name="otheme"><span class="tp" style="--bg:#fbf6ee;--tx:#3b2a1a;--ac:#8a5a2b"><i>正在演唱</i><b>歌曲名稱</b></span><span class="tn">奶油</span></label>
             <label class="theme"><input type="radio" name="otheme"><span class="tp" style="--bg:#000;--tx:#fff;--ac:#ffd400"><i>正在演唱</i><b>歌曲名稱</b></span><span class="tn">高對比</span></label>
           </div></div>
-        <div class="row"><label for="ov-fs">文字大小</label><div class="vol" style="max-width:20rem"><input id="ov-fs" type="range" value="100"><output>100%</output></div><span class="hint">套用到所有內建 Overlay（含聊天室）；只改字的大小，OBS 來源的尺寸不變</span></div>
+        <div class="row"><label for="ov-fs">文字大小</label><div class="vol" style="max-width:20rem"><input id="ov-fs" type="range" value="100"><output>100%</output></div><span class="hint">只改字的大小，OBS 來源的尺寸不變</span></div>
       </div></section>
   </div>
 </section>
@@ -4476,6 +4639,78 @@ primevue 4 — MIT
 </section>
 
 <!-- ================= STATES GALLERY ================= -->
+<!-- ================= FULL PAGE: TEMPLATE EDITOR (opened from each feature's 樣板) ================= -->
+<section id="view-tpledit" hidden>
+  <header class="fp-head">
+    <button class="btn btn-secondary" type="button" id="te-back" data-go="chat"><i class="pi pi-arrow-left"></i>返回</button>
+    <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-palette"></i></span>
+    <div class="te-head"><h1 class="sr-only" id="te-name">預設</h1><select class="select te-pick" id="te-pick" aria-label="樣板"></select><span class="sub" id="te-kind">聊天室</span></div>
+    <span class="chip fulfilled" id="te-status" role="status">已套用</span>
+    <div class="actions">
+      <button class="icon-btn" type="button" id="te-more" aria-label="更多" aria-haspopup="menu" aria-expanded="false"><i class="pi pi-ellipsis-h"></i></button>
+      <button class="btn btn-primary" type="button" id="te-apply" disabled><i class="pi pi-check"></i>套用到 OBS</button>
+      <div class="pop-menu" id="te-menu" role="menu" hidden>
+        <button type="button" role="menuitem" data-te="hist"><i class="pi pi-history"></i>版本</button>
+        <button type="button" role="menuitem" data-te="rename"><i class="pi pi-pen-to-square"></i>重新命名</button>
+        <button type="button" role="menuitem" data-te="saveas"><i class="pi pi-clone"></i>另存新樣板</button>
+        <button type="button" role="menuitem" data-te="url"><i class="pi pi-link"></i>複製 OBS 網址</button>
+        <button type="button" role="menuitem" data-te="export"><i class="pi pi-download"></i>匯出</button>
+        <button type="button" role="menuitem" data-te="discard"><i class="pi pi-times-circle"></i>捨棄未套用的變更</button>
+      </div>
+    </div>
+  </header>
+  <div class="fp-body">
+    <div class="banner info" id="te-builtin" hidden><i class="pi pi-info-circle" aria-hidden="true"></i><span id="te-builtin-text">內建樣板不能直接改；第一次修改時會自動複製一份。</span></div>
+    <div class="banner error" id="te-errors" role="alert" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>本機檔案有問題，修好才能套用：</span>
+      <ul><li><code>template.html</code> 第 14 行第 3 欄：<code>data-part="glow"</code> 沒有在 <code>template.json</code> 宣告</li><li><code>template.html</code> 第 20 行第 9 欄：不能用 <code>onclick</code> 屬性</li></ul></div>
+    <div class="te">
+      <section class="card te-side" id="te-side" aria-label="圖層">
+        <div class="te-layers" style="padding-top:0.375rem"><button type="button" class="te-lsel" id="te-whole-btn" aria-pressed="true"><i class="pi pi-sliders-h" aria-hidden="true"></i><span>整體</span></button></div>
+        <h2 class="te-sub" id="te-core-h">部位</h2>
+        <ul class="te-layers" id="te-core" aria-labelledby="te-core-h"></ul>
+        <h2 class="te-sub" id="te-custom-h">圖層</h2>
+        <ul class="te-layers" id="te-custom" aria-labelledby="te-custom-h"></ul>
+        <div class="te-add">
+          <button class="btn btn-secondary" type="button" id="te-add-img" aria-label="加圖片"><i class="pi pi-plus"></i>圖片</button>
+          <button class="btn btn-secondary" type="button" id="te-add-text" aria-label="加文字"><i class="pi pi-plus"></i>文字</button>
+        </div>
+      </section>
+      <section class="te-prev" aria-label="預覽">
+        <div class="te-tools">
+          <select class="select" id="te-sample" aria-label="範例資料"></select>
+          <button class="btn btn-secondary" type="button" id="te-replay"><i class="pi pi-replay"></i>重播</button>
+          <span class="te-tools-end">
+            <button class="icon-btn" type="button" id="te-undo" aria-label="復原" title="復原（Ctrl+Z）" disabled><i class="pi pi-undo"></i></button>
+            <button class="icon-btn" type="button" id="te-redo" aria-label="重做" title="重做（Ctrl+Y）" disabled><i class="pi pi-undo te-flip"></i></button>
+            <span class="te-bgs" role="group" aria-label="畫布背景">
+              <button class="icon-btn" type="button" data-bg="" aria-label="深色棋盤" title="深色棋盤" aria-pressed="true"><i class="pi pi-moon"></i></button>
+              <button class="icon-btn" type="button" data-bg="light" aria-label="淺色棋盤" title="淺色棋盤" aria-pressed="false"><i class="pi pi-sun"></i></button>
+              <button class="icon-btn" type="button" data-bg="ref" aria-label="參考底圖" title="參考底圖" aria-pressed="false"><i class="pi pi-image"></i></button>
+              <button class="icon-btn" type="button" id="te-ref-swap" aria-label="換一張參考底圖" title="換一張參考底圖" hidden><i class="pi pi-refresh"></i></button>
+            </span>
+            <input type="file" id="te-ref-file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          </span>
+        </div>
+        <div class="te-stage" id="te-stage"><div class="te-frame pv-on" id="te-frame" translate="no"></div></div>
+      </section>
+      <section class="card te-panel-card" aria-labelledby="te-part-h">
+        <div class="card-head"><h2 id="te-part-h">整體</h2></div>
+        <div class="rows" id="te-form"></div>
+        <div id="te-whole">
+          <details class="more">
+            <summary>附加 CSS</summary>
+            <div class="rows" style="padding-bottom:1rem"><textarea class="input te-css" id="te-css" spellcheck="false" aria-label="附加 CSS" placeholder="[data-part=&quot;msg&quot;] { box-shadow: 0 2px 8px #0008; }"></textarea><p id="te-css-err" role="alert" hidden style="margin:0.5rem 0 0;color:var(--red);font-size:0.8125rem">附加 CSS 超過 64 KB，沒有套用。</p></div>
+          </details>
+          <div class="te-file">
+            <button class="btn btn-secondary" type="button" id="te-folder" data-toast="info:已在檔案總管開啟樣板資料夾。"><i class="pi pi-folder-open"></i>開啟樣板資料夾</button>
+            <button class="btn btn-text" type="button" data-dialog="tplhelp"><i class="pi pi-book"></i>格式說明</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
 <section id="view-states" hidden>
   <header class="fp-head">
     <button class="btn btn-secondary" type="button" data-go="home"><i class="pi pi-arrow-left"></i>回首頁</button>
@@ -4792,24 +5027,98 @@ primevue 4 — MIT
     <button class="btn btn-primary" type="button" data-close="deduct" data-toast="success:已扣小魚 2 格，還有 10 格可用。">確定扣除</button>
   </div>
 </dialog>
-<dialog class="dlg dlg-wide" id="dlg-packhelp" aria-labelledby="ph-h">
+<dialog class="dlg dlg-wide" id="dlg-tplhelp" aria-labelledby="ph-h">
   <div class="dlg-body">
-    <h2 id="ph-h">動畫包格式</h2>
+    <h2 id="ph-h">樣板格式</h2>
     <div class="rows" style="padding:0">
       <div class="row" style="align-items:start"><span>檔案</span><ul class="stack-sm" style="margin:0;padding-left:1.25rem">
-        <li><code>pack.json</code>：<code>{"name": "夜空"}</code>，名稱 1–100 字</li>
-        <li><code>index.html</code>：用 <code>data-card-stage</code> 和 <code>&lt;template data-card&gt;</code> 標出卡片</li>
-        <li>欄位用 <code>data-field</code> 指定：<code>title</code> <code>description</code> <code>name</code> <code>count</code> <code>banner</code> <code>avatar</code> <code>slots</code></li>
-        <li>CSS、圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）</li>
+        <li><code>template.json</code>：名稱、部位（<code>parts</code>）、變數（<code>vars</code>）、自訂圖層（<code>layers</code>）</li>
+        <li><code>template.html</code>：用 <code>data-field</code>、<code>data-list</code>、<code>data-part</code> 標出欄位、清單和部位</li>
+        <li><code>style.css</code>；<code>vars.json</code> 和 <code>layout.json</code> 由編輯器寫，<code>custom.css</code> 是附加 CSS</li>
+        <li><code>layout.css</code> 由 Toolkit 依 <code>layout.json</code> 產生，手改會被覆蓋</li>
+        <li>圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）</li>
       </ul></div>
       <div class="row" style="align-items:start"><span>不行</span><span><code>.js</code>、<code>&lt;script&gt;</code>、<code>on*</code> 屬性、<code>javascript:</code>、SVG</span></div>
+      <div class="row" style="align-items:start"><span>聊天室</span><span>每則訊息帶 <code>data-roles</code>（<code>broadcaster</code>、<code>moderator</code>、<code>vip</code>、<code>subscriber</code>、<code>role-&lt;id&gt;</code>）、<code>data-first</code>、<code>data-bits</code>、<code>data-highlighted</code>；事件行寫在 <code>&lt;template data-item data-kind="event"&gt;</code>，每則帶 <code>data-kind</code>。附加 CSS 可以用這些屬性選取特定身分或事件</span></div>
       <div class="row"><span>大小</span><span>zip 最多 10 MB、200 個檔案，解開後最多 20 MB</span></div>
-      <div class="row"><span>做法</span><span>下載範例，改 <code>index.html</code> 和 CSS，壓回 zip 再上傳，右邊預覽馬上看到</span></div>
+      <div class="row"><span>做法</span><span>按「開啟樣板資料夾」用自己的編輯器改，存檔後預覽馬上更新；按「套用到 OBS」才會上直播</span></div>
     </div>
   </div>
   <div class="dlg-foot">
-    <button class="btn btn-secondary" type="button" data-close data-pack-sample><i class="pi pi-download"></i>下載範例</button>
     <button class="btn btn-primary" type="button" data-close autofocus>關閉</button>
+  </div>
+</dialog>
+<dialog class="dlg dlg-wide" id="dlg-tpl-history" aria-labelledby="th-h">
+  <div class="dlg-body">
+    <h2 id="th-h">版本</h2>
+    <p class="muted">保留最近 10 次套用。還原會直接套用到 OBS。</p>
+    <ul class="pack-list te-hist" id="th-list"></ul>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-primary" type="button" data-close autofocus>關閉</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-tpl-name" aria-labelledby="tnm-h">
+  <div class="dlg-body">
+    <h2 id="tnm-h">重新命名</h2>
+    <label class="te-lbl" for="tnm-name">名稱</label>
+    <input class="input" id="tnm-name" maxlength="40" autocomplete="off" autofocus>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close>取消</button>
+    <button class="btn btn-primary" type="button" data-close="ok">確定</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-tpl-words" aria-labelledby="tw-h" aria-describedby="tw-note">
+  <div class="dlg-body">
+    <h2 id="tw-h">文字</h2>
+    <p class="muted" id="tw-note"></p>
+    <label class="te-lbl" for="tw-text">文字</label>
+    <input class="input" id="tw-text" maxlength="100" autocomplete="off" aria-describedby="tw-err" autofocus>
+    <div class="te-fields" id="tw-fields" role="group" aria-label="插入欄位"></div>
+    <p id="tw-err" role="status" hidden style="margin:0.5rem 0 0;color:var(--yellow);font-size:0.8125rem"></p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" id="tw-reset" style="margin-right:auto">用內建文字</button>
+    <button class="btn btn-text" type="button" data-close>取消</button>
+    <button class="btn btn-primary" type="button" data-close="ok">儲存</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-tpl-new" aria-labelledby="tn-h">
+  <div class="dlg-body">
+    <h2 id="tn-h">新增樣板</h2>
+    <label class="te-lbl" for="tn-name">名稱</label>
+    <input class="input" id="tn-name" maxlength="40" placeholder="新樣板" autocomplete="off" autofocus>
+    <fieldset class="te-fs"><legend class="te-lbl">從哪一款開始</legend><div id="tn-base"></div></fieldset>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close>取消</button>
+    <button class="btn btn-primary" type="button" data-close="create">建立</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-tpl-import" aria-labelledby="ti-h">
+  <div class="dlg-body">
+    <h2 id="ti-h">匯入樣板</h2>
+    <p class="muted">收 HTML、CSS、圖片、字型與音效；有腳本或 SVG 的 zip 不能匯入。</p>
+    <button class="btn btn-secondary" type="button" id="ti-pick"><i class="pi pi-folder-open"></i>選擇 zip</button>
+    <p id="ti-ok" hidden><i class="pi pi-file" aria-hidden="true"></i> <b id="ti-file"></b> · 6 個檔案 <span class="tag t-on">可以匯入</span></p>
+    <div class="banner" id="ti-bad" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span><b>霓虹2.zip</b> 不能匯入</span><ul><li><code>template.html</code> 第 20 行第 9 欄：不能用 onclick 屬性</li></ul></div>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-primary" type="button" data-close="import" id="ti-ok-btn" disabled>匯入</button>
+  </div>
+</dialog>
+<dialog class="dlg" id="dlg-tpl-delete" aria-labelledby="td-h">
+  <div class="dlg-body">
+    <h2 id="td-h">刪除樣板？</h2>
+    <p>這些場景還在用，刪除後改用預設樣板：</p>
+    <ul class="stack-sm" id="td-scenes" style="margin:0;padding-left:1.25rem"><li>聊天</li><li>唱歌</li></ul>
+    <p class="muted"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> OBS 沒連上，無法檢查沒開的場景。</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="delete" id="td-ok">刪除</button>
   </div>
 </dialog>
 <dialog class="dlg dlg-wide" id="dlg-audit" aria-labelledby="au-h">
@@ -4992,7 +5301,7 @@ const dockEl = document.getElementById('dock'), rail = document.getElementById('
 const newBtn = document.getElementById('dock-new'), railCount = document.getElementById('rail-count'), sep = document.getElementById('dock-resize')
 const saved = store.json('proto-dock', { open: false, width: 340 })
 if (!saved.side) saved.side = 'right'
-let unread = 0, missed = 0, dockPaused = false
+let unread = 0, missed = 0, dockPaused = false, editorFold = true
 const save = () => store.set('proto-dock', JSON.stringify(saved))
 const setWidth = (w) => { saved.width = Math.min(640, Math.max(260, Math.round(w))); document.documentElement.style.setProperty('--dock-w', saved.width + 'px'); sep.setAttribute('aria-valuenow', saved.width) }
 const chatEnabled = () => document.querySelector('li[data-feat="chat"] input[role="switch"]')?.checked !== false
@@ -5005,9 +5314,13 @@ function render() {
   if (!enabled) document.body.classList.remove('chat-sheet')
   // 聊天紀錄 shows the same live messages, so the docked chat steps aside there and comes back after
   const onLog = document.getElementById('view-chat') && !document.getElementById('view-chat').hidden
-  dockEl.hidden = !(enabled && saved.open) || onLog
-  rail.hidden = !enabled || saved.open || onLog
-  rail.setAttribute('aria-expanded', String(saved.open))
+  // the template editor needs three columns: the dock folds to the rail on each visit (not saved) and comes back after
+  const onEditor = document.getElementById('view-tpledit') && !document.getElementById('view-tpledit').hidden
+  if (!onEditor) editorFold = true
+  const open = saved.open && !(onEditor && editorFold)
+  dockEl.hidden = !(enabled && open) || onLog
+  rail.hidden = !enabled || open || onLog
+  rail.setAttribute('aria-expanded', String(open))
   railCount.hidden = unread === 0
   railCount.textContent = unread > 99 ? '99+' : unread
 }
@@ -5066,7 +5379,7 @@ const setPaused = (on) => {
 }
 pauseBtn.addEventListener('click', () => setPaused(!dockPaused))
 newBtn.addEventListener('click', () => setPaused(false))
-rail.addEventListener('click', () => { saved.open = true; unread = 0; save(); render(); if (!dockPaused) list.scrollTop = list.scrollHeight; document.getElementById('dock-close').focus() })
+rail.addEventListener('click', () => { saved.open = true; editorFold = false; unread = 0; save(); render(); if (!dockPaused) list.scrollTop = list.scrollHeight; document.getElementById('dock-close').focus() })
 document.getElementById('dock-close').addEventListener('click', () => { saved.open = false; save(); render(); rail.focus() })
 sep.addEventListener('pointerdown', (e) => {
   sep.setPointerCapture(e.pointerId); document.body.classList.add('resizing')
@@ -5898,15 +6211,14 @@ setInterval(() => { const m = document.getElementById('jp-meter'); if (m && !m.c
   renderStamps()
 }
 const fill = (t) => t.replaceAll('#觀眾#', '小魚').replaceAll('#章數#', '7').replaceAll('#次數#', '47').replaceAll('#格數#', '10')
-const ce = { bg: document.getElementById('ce-bg'), st: document.getElementById('ce-st'), cols: document.getElementById('ce-cols'), title: document.getElementById('ce-title'), sub: document.getElementById('ce-sub') }
+const ce = { cols: document.getElementById('ce-cols'), title: document.getElementById('ce-title'), sub: document.getElementById('ce-sub') }
 function renderCard() {
   const card = document.getElementById('scard'), rep = document.querySelector('input[name="cprev"]:checked').value === 'rep'
-  card.style.setProperty('--cbg', ce.bg.value); card.style.setProperty('--cst', ce.st.value); card.style.setProperty('--cols', ce.cols.value); card.style.setProperty('--rows', Math.ceil(10 / ce.cols.value))
+  card.style.setProperty('--cols', ce.cols.value); card.style.setProperty('--rows', Math.ceil(10 / ce.cols.value))
   document.getElementById('ce-cols-out').textContent = ce.cols.value
   document.getElementById('sc-title').textContent = fill(ce.title.value)
   document.getElementById('sc-sub').textContent = fill(ce.sub.value)
   card.classList.toggle('rep', rep)
-  card.dataset.anim = document.getElementById('ce-anim').value
   document.getElementById('sc-plus').textContent = rep ? '今天已打卡' : '+1'
   const grid = document.getElementById('sc-grid'); grid.replaceChildren()
   for (let i = 1; i <= 10; i++) { const d = document.createElement('i'); if (i <= 7) d.className = 'on' + (i === 7 && !rep ? ' new' : ''); d.textContent = i <= 7 ? '★' : String(i); grid.append(d) }
@@ -5915,12 +6227,6 @@ Object.values(ce).forEach((el) => el.addEventListener('input', renderCard))
 // replay: restart the entrance animation of the frame next to the button; other form changes update the card without replaying
 function replayPreview(frame) { frame.classList.remove('pv-on'); void frame.offsetWidth; frame.classList.add('pv-on') }
 document.addEventListener('click', (e) => { const b = e.target.closest('.obs-replay'); if (b) replayPreview(b.closest('.obs-box').querySelector('.obs')) })
-document.getElementById('ce-anim').addEventListener('change', () => { renderCard(); replayPreview(document.getElementById('scard-frame')) })
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('[data-pack-sample]')) return
-  const label = document.querySelector('input[name="cstyle"]:checked').nextElementSibling.textContent
-  toast('success', `已下載「${label.startsWith('內建：') ? label.slice(3) : '簡約'}」範例動畫包。`)
-})
 document.querySelectorAll('input[name="cprev"]').forEach((r) => r.addEventListener('change', () => { renderCard(); replayPreview(document.getElementById('scard-frame')) }))
 renderCard()
 // ---- every page change closes the 更多 menu ----
@@ -6386,6 +6692,7 @@ function splitPage(fromId, toId, title, icon, tint, sectionSel) {
 }
 splitPage('song', 'songlist', '歌單', 'pi-book', 'tint-primary', 'section[aria-labelledby="sl-h"]')
 splitPage('checkin', 'cardstyle', '卡片樣式', 'pi-palette', 'tint-green', 'section[aria-labelledby="cs-h"]')
+document.querySelector('#view-cardstyle .fp-body').append(document.querySelector('#view-checkin section[aria-labelledby="cc-h"]'))
 splitPage('checkin', 'checkinrules', '打卡規則', 'pi-sliders-h', 'tint-green', 'section[aria-labelledby="ck-rules-h"]')
 document.querySelector('#view-songlist .sub').textContent = '128 首 · 來源：本機檔案 songs.xlsx'
 document.querySelector('#view-songlist .fp-body').append(document.querySelector('#view-song section[aria-labelledby="yt-find-h"]'))
@@ -6595,7 +6902,7 @@ buildTabsDialog = function () {
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = pinned; cb.disabled = id === 'home'
     cb.addEventListener('change', () => { draftTabs = cb.checked ? [...draftTabs, id] : draftTabs.filter((x) => x !== id); buildTabsDialog() })
     const ic = document.createElement('i'); ic.className = `pi ${icon}`
-    const sm = document.createElement('small'); sm.className = 'muted'; sm.textContent = pages.length > 1 ? `　${pages.map((p) => page(p)[1]).join('、')}` : ''
+    const sm = document.createElement('small'); sm.className = 'muted'; sm.textContent = pages.length > 1 ? pages.map((p) => page(p)[1]).join('、') : ''
     const nm = document.createElement('span'); nm.className = 'te-name'; nm.textContent = name
     label.append(cb, ic, nm, sm); li.append(label)
     if (pinned) for (const [d, icn, lbl] of [[-1, 'pi-arrow-up', '往前'], [1, 'pi-arrow-down', '往後']]) {
@@ -7208,10 +7515,13 @@ const OBS_GROUPS = [
 {
   const win = document.getElementById('nw-win'), pick = document.getElementById('nw-tpl')
   const TPLS = ['default', 'compact', 'bubble']
-  const obsTpl = () => TPLS[[...document.querySelectorAll('input[name="chat-tpl"]')].findIndex((r) => r.checked)] || 'default'
+  const obsTpl = () => {
+    const a = document.querySelector('input[name="chat-tpl"]:checked')?.closest('.tpl-cell')?.querySelector('.tpl-acts'), b = a?.dataset.base || a?.dataset.tpl?.split(':')[1]
+    return TPLS.includes(b) ? b : 'default'
+  }
   const apply = () => { win.classList.remove(...TPLS); win.classList.add(pick.value === 'obs' ? obsTpl() : pick.value) }
   pick.addEventListener('change', apply)
-  document.querySelectorAll('input[name="chat-tpl"]').forEach((r) => r.addEventListener('change', apply))
+  document.addEventListener('change', (e) => { if (e.target.matches('input[name="chat-tpl"]')) apply() }) // cards copied later are covered too
   document.getElementById('nw-bdg').addEventListener('change', (e) => win.classList.toggle('no-bdg', !e.target.checked))
   apply()
 }
@@ -7459,6 +7769,950 @@ document.querySelectorAll('input[name="bk-what"]').forEach((r) => r.addEventList
   document.querySelectorAll('[role="tabpanel"][aria-labelledby]').forEach((p) => {
     if (!document.getElementById(p.getAttribute('aria-labelledby'))) { p.removeAttribute('role'); p.removeAttribute('aria-labelledby') }
   })
+})()
+</script>
+<script>
+// ---- Overlay templates: the library's buttons, then the shared editor (click a part, drag it, draft and apply) ----
+;(() => {
+  const $ = (id) => document.getElementById(id)
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  // library: every card gets 編輯 / 複製網址 / 匯出, and 刪除 when it is the streamer's own
+  // a template that has never been applied has no snapshot for OBS yet
+  const urlToast = (n, fresh) => fresh ? `info:「${n}」還沒套用過，先套用到 OBS，這個網址才會有內容。` : `success:已複製「${n}」的 OBS 網址，貼到 OBS 的瀏覽器來源就會用這個樣板。`
+  function fillActs(el) {
+    const n = esc(el.dataset.name)
+    el.innerHTML = `<button class="btn btn-text" type="button" data-tpl-edit="${el.dataset.tpl}"><i class="pi pi-pencil"></i>編輯</button>`
+      + `<button class="icon-btn" type="button" aria-label="複製「${n}」" data-tpl-copy="${el.dataset.tpl}"><i class="pi pi-copy"></i></button>`
+      + `<button class="icon-btn" type="button" aria-label="複製「${n}」的 OBS 網址" data-toast="${urlToast(n, 'fresh' in el.dataset)}"><i class="pi pi-link"></i></button>`
+      + `<button class="icon-btn" type="button" aria-label="匯出「${n}」" data-toast="success:已匯出「${n}.zip」。"><i class="pi pi-download"></i></button>`
+      + ('mine' in el.dataset ? `<button class="icon-btn" type="button" aria-label="刪除「${n}」" data-tpl-del><i class="pi pi-trash"></i></button>` : '')
+  }
+  document.querySelectorAll('.tpl-acts[data-tpl]').forEach(fillActs)
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tpl-del]'); if (!b) return
+    const cell = b.closest('.tpl-cell'), n = cell.querySelector('.tpl-acts').dataset.name
+    if (cell.querySelector('input').checked) { toast('info', `「${n}」是預設樣板，先把別的樣板設成預設再刪除。`); return }
+    $('td-h').textContent = `刪除「${n}」？`
+    const key = cell.querySelector('.tpl-acts').dataset.tpl
+    openDialog('tpl-delete', (v) => { if (v === 'delete') { cell.remove(); delete TPL[key]; delete states[key]; toast('success', `已刪除「${n}」。`) } })
+  })
+  document.addEventListener('change', (e) => {
+    const r = e.target.closest('input[name="cstyle"]'); if (!r) return
+    const key = r.closest('.tpl-cell').querySelector('.tpl-acts').dataset.tpl, card = $('scard')
+    const v = states[key]?.vals || { ...KINDS.checkin.defaults, ...TPL[key]?.v }
+    card.classList.toggle('paper', v.bgImg === 'paper.jpg')
+    card.style.setProperty('--cbg', v.cardBg); card.style.setProperty('--cst', v.stampColor)
+    card.dataset.anim = v.anim
+    replayPreview($('scard-frame'))
+  })
+  document.querySelectorAll('.scard[data-mini] .sc-grid').forEach((g) => {
+    for (let i = 1; i <= 10; i++) { const d = document.createElement('i'); if (i <= 7) d.className = 'on' + (i === 7 ? ' new' : ''); d.textContent = i <= 7 ? '★' : String(i); g.append(d) }
+  })
+
+  // what each kind of overlay lets the streamer change: whole-template variables, named parts (data-part) and custom layers
+  const FONT_OPTS = [['noto', 'Noto Sans TC'], ['round', 'jf open 粉圓'], ['serif', 'Noto Serif TC']]
+  const FONT_CSS = { noto: "'Noto Sans TC', sans-serif", round: "'jf-openhuninn', 'Noto Sans TC', sans-serif", serif: "'Noto Serif TC', serif" }
+  const fontCss = (f) => FONT_CSS[f] || "'Klee One', 'Noto Serif TC', serif" // an uploaded font file; the preview fakes it with a stand-in
+  const ANIMS = [['slide', '滑入'], ['fade', '淡入'], ['pop', '彈出'], ['none', '沒有動畫']]
+  // sample images: the preview draws gradients in place of real files
+  const IMG = { 'night.png': 'linear-gradient(160deg,#0b1026,#2a1b4a)', 'paper.jpg': 'repeating-linear-gradient(0deg,#0000000a 0 2px,transparent 2px 6px),#f5efe1',
+    'cat.gif': 'radial-gradient(circle at 50% 45%,#fde68a 0 22%,transparent 23%),linear-gradient(135deg,#f472b6,#a78bfa)', 'paw.png': 'radial-gradient(circle,#fff 0 30%,transparent 31%)',
+    'sticker.png': 'radial-gradient(circle at 35% 35%,#fff8 0 12%,transparent 13%),radial-gradient(circle,#fb7185 0 60%,transparent 61%)', 'petals.png': 'radial-gradient(circle at 20% 30%,#f9a8d4 0 4%,transparent 5%),radial-gradient(circle at 70% 20%,#fbcfe8 0 3%,transparent 4%),radial-gradient(circle at 85% 70%,#f9a8d4 0 4%,transparent 5%),radial-gradient(circle at 40% 80%,#fbcfe8 0 3%,transparent 4%)',
+    'logo.png': 'linear-gradient(135deg,#38bdf8,#818cf8)' }
+  const POOL = ['sticker.png', 'logo.png', 'cat.gif', 'petals.png'], FONT_POOL = ['HanaMin.woff2', 'Cubic11.ttf']
+  const V = (k, type, label, o = {}) => ({ k, type, label, ...o })
+  const size = (k, label, min, max) => V(k, 'range', label, { min, max, unit: 'px' })
+  const pct = (k, label) => V(k, 'range', label, { min: 0, max: 100, unit: '%' })
+  // full: a 1920×1080 overlay whose card moves on the canvas; otherwise the overlay is the component, and OBS places it
+  // parts: move = the box moves and resizes; nudge = shifts by an offset inside the layout; size = the variable the corner handle changes; show = the variable the eye toggles
+  // wording lives in the alerts and chat settings, shared by every template of that overlay; a template only decides where and how it shows
+  const LABEL = { user: '觀眾', tier: '方案', months: '月數', count: '數量', viewers: '人數', reward: '獎勵', level: '等級', channel: '頻道', amount: '金額' }
+  const FIELD = Object.fromEntries(Object.entries(LABEL).map(([k, l]) => [l, k]))
+  // kind: [label, built-in text, fields, sample values]
+  const WORDS = {
+    alerts: {
+      follow: ['追隨', '{觀眾} 追隨了！', ['user'], { user: '小雨' }],
+      subscribe: ['新訂閱', '{觀眾} 訂閱了 {方案}', ['user', 'tier'], { user: '阿凱', tier: 'Tier 1' }],
+      resubscribe: ['續訂', '{觀眾} 續訂了 {月數} 個月！', ['user', 'months'], { user: '莓莓', months: 6 }],
+      gift: ['送禮訂閱', '{觀眾} 送了 {數量} 份訂閱！', ['user', 'count'], { user: '小魚', count: 5 }],
+      cheer: ['小奇點', '{觀眾} 送出 {數量} 小奇點', ['user', 'count'], { user: '莓莓', count: 500 }],
+      raid: ['揪團', '{觀眾} 帶著 {人數} 人揪團', ['user', 'viewers'], { user: 'nightowl_tw', viewers: 12 }],
+      hypetrain: ['熱力列車', '熱力列車第 {等級} 級！', ['level'], { level: 3 }],
+      shared: ['共享聊天', '和 {頻道} 開始共享聊天', ['channel'], { channel: 'pianocat' }],
+      charity: ['慈善捐款', '{觀眾} 捐了 {金額}', ['user', 'amount'], { user: '橘子', amount: 'NT$100' }],
+    },
+    chat: {
+      follow: ['追隨', '{觀眾} 追隨了', ['user'], { user: '小雨' }],
+      sub: ['訂閱', '{觀眾} 訂閱了', ['user', 'tier', 'months'], { user: '阿凱', tier: 'Tier 1', months: 6 }],
+      raid: ['揪團', '{觀眾} 帶 {人數} 人來了', ['user', 'viewers'], { user: 'nightowl_tw', viewers: 12 }],
+      redeem: ['點數兌換', '{觀眾} 兌換了「{獎勵}」', ['user', 'reward'], { user: '橘子', reward: '喝水提醒' }],
+    },
+  }
+  const custom = { alerts: {}, chat: {} } // the streamer's wording; a kind left out uses the built-in text
+  // each field value goes in as text; {觀眾} becomes its own part so the name can look different; a field the kind does not have stays as typed
+  function wordsHtml(o, kind, v) {
+    const [, def, fields, sample] = WORDS[o][kind]
+    return (custom[o][kind] || def).split(/(\{[^{}]+\})/).map((seg) => {
+      const m = /^\{(.+)\}$/.exec(seg), f = m && (FIELD[m[1]] || m[1])
+      if (!m || !fields.includes(f)) return esc(seg)
+      const val = esc(String(sample[f]))
+      return f === 'user' ? `<span data-part="title-name" style="color:${v.tnSame ? 'inherit' : v.tnColor};font-weight:${v.tnBold ? 800 : 400}">${val}</span>` : val
+    }).join('')
+  }
+  const tn = (same) => ({ id: 'title-name', label: same === '標題' ? '標題裡的名字' : '事件裡的名字', icon: 'pi-user', vars: [V('tnColor', 'color', '顏色', { same: 'tnSame' }), V('tnBold', 'toggle', '粗體')] })
+  const KINDS = {
+    chat: { name: '聊天室', from: 'chattpl', w: 400, h: 600, ratio: '2 / 3', stage: 'r-chat', files: ['night.png'],
+      samples: [['3', '3 則訊息'], ['8', '8 則訊息'], ['long', '長名字和表情'], ['mix', '身分和事件']],
+      whole: [V('font', 'font', '字型'), V('bgColor', 'color', '背景'), pct('bgAlpha', '背景不透明度'), V('bgImg', 'image', '背景圖', { none: '不用' }), size('gap', '訊息間距', 0, 24), V('flow', 'select', '新訊息', { opts: [['bottom', '在下面'], ['top', '在上面']] })],
+      parts: [
+        { id: 'msg', label: '訊息框', icon: 'pi-comment', vars: [V('msgBg', 'color', '底色'), pct('msgAlpha', '不透明度'), size('radius', '圓角', 0, 24)] },
+        { id: 'avatar', label: '頭像', icon: 'pi-user', show: 'avatarOn', vars: [V('avatarOn', 'toggle', '顯示'), V('avatarSide', 'select', '位置', { opts: [['left', '左邊'], ['right', '右邊']] })] },
+        { id: 'badge', label: '徽章', icon: 'pi-shield', show: 'badgeOn', vars: [V('badgeOn', 'toggle', '顯示')] },
+        { id: 'name', label: '名稱', icon: 'pi-id-card', vars: [V('nameTwitch', 'toggle', '用觀眾的 Twitch 顏色'), V('nameColor', 'color', '預設顏色'), size('nameSize', '字級', 12, 40), V('nameBold', 'toggle', '粗體')] },
+        { id: 'role-tag', label: '身分組標籤', icon: 'pi-tags', show: 'roleOn', vars: [V('roleOn', 'toggle', '顯示')] },
+        { id: 'text', label: '內文', icon: 'pi-align-left', vars: [V('textColor', 'color', '顏色'), size('textSize', '字級', 12, 40), V('stroke', 'select', '效果', { opts: [['none', '無'], ['stroke', '描邊'], ['shadow', '陰影']] })] },
+        { id: 'event', label: '事件框', icon: 'pi-bell', sample: 'mix', vars: [V('evBg', 'color', '底色'), pct('evAlpha', '不透明度')] },
+        { id: 'event-icon', label: '事件圖示', icon: 'pi-star', show: 'evIconOn', sample: 'mix', vars: [V('evIconOn', 'toggle', '顯示'), V('evIconColor', 'color', '顏色')] },
+        { id: 'event-title', label: '事件文字', icon: 'pi-pencil', sample: 'mix', words: true, vars: [V('evColor', 'color', '顏色'), size('evSize', '字級', 12, 40)] },
+        { ...tn('事件文字'), sample: 'mix' },
+      ],
+      defaults: { font: 'noto', bgColor: '#000000', bgAlpha: 0, bgImg: '', gap: 6, flow: 'bottom', msgBg: '#000000', msgAlpha: 63, radius: 4, avatarOn: false, avatarSide: 'left', badgeOn: true, nameTwitch: true, nameColor: '#ffffff', nameSize: 22, nameBold: true, roleOn: true, textColor: '#ffffff', textSize: 22, stroke: 'none',
+        evBg: '#000000', evAlpha: 40, evIconOn: true, evIconColor: '#f472b6', evColor: '#e2e8f0', evSize: 18, tnSame: true, tnColor: '#ffffff', tnBold: true } },
+    alerts: { name: '特效', from: 'alerts', w: 1920, h: 1080, ratio: '16 / 9', full: true, files: ['cat.gif'],
+      samples: Object.entries(WORDS.alerts).map(([k, [l]]) => [k, l]),
+      whole: [V('font', 'font', '字型'), V('stroke', 'select', '文字效果', { opts: [['none', '無'], ['stroke', '描邊'], ['shadow', '陰影']] }), V('anim', 'select', '進場動畫', { opts: ANIMS })],
+      parts: [
+        { id: 'card', label: '外框', icon: 'pi-stop', move: true, vars: [V('cardBg', 'color', '底色'), pct('cardAlpha', '不透明度'), size('radius', '圓角', 0, 80), V('layout', 'select', '排列', { opts: [['col', '直的'], ['row', '橫的']] })] },
+        { id: 'icon', label: '圖示', icon: 'pi-star', nudge: true, size: 'iconSize', show: 'iconOn', vars: [V('iconOn', 'toggle', '顯示'), V('iconImg', 'image', '圖片', { none: '內建圖示' }), V('iconColor', 'color', '顏色'), size('iconSize', '大小', 24, 240)] },
+        { id: 'title', label: '標題', icon: 'pi-pencil', nudge: true, size: 'titleSize', words: true, vars: [V('titleColor', 'color', '顏色'), size('titleSize', '字級', 24, 160)] },
+        tn('標題'),
+        { id: 'message', label: '留言', icon: 'pi-comment', nudge: true, size: 'msgSize', show: 'msgOn', sample: 'cheer', vars: [V('msgOn', 'toggle', '顯示'), V('msgColor', 'color', '顏色'), size('msgSize', '字級', 16, 96)] },
+      ],
+      defaults: { font: 'noto', stroke: 'none', anim: 'pop', cardBg: '#14162a', cardAlpha: 85, radius: 24, layout: 'col', iconOn: true, iconImg: '', iconColor: '#fbbf24', iconSize: 70, titleColor: '#ffffff', titleSize: 64, tnSame: true, tnColor: '#fde68a', tnBold: true, msgOn: true, msgColor: '#cbd5e1', msgSize: 36 },
+      pos: { card: { x: 560, y: 340, w: 800, h: 400 } } },
+    checkin: { name: '打卡卡片', from: 'cardstyle', w: 800, h: 400, ratio: '2 / 1', files: ['night.png', 'paper.jpg', 'paw.png'],
+      samples: [['new', '打卡成功 +1'], ['rep', '今天已打過'], ['full', '剛好集滿']],
+      whole: [V('cardBg', 'color', '背景'), pct('cardAlpha', '背景不透明度'), V('bgImg', 'image', '背景圖', { none: '不用' }), size('radius', '圓角', 0, 48), V('font', 'font', '字型'), V('anim', 'select', '進場動畫', { opts: ANIMS })],
+      parts: [
+        { id: 'avatar', label: '頭像', icon: 'pi-user', nudge: true, size: 'avatarSize', show: 'avatarOn', vars: [V('avatarOn', 'toggle', '顯示'), size('avatarSize', '大小', 24, 96)] },
+        { id: 'title', label: '標題', icon: 'pi-pencil', nudge: true, size: 'titleSize', vars: [V('titleColor', 'color', '顏色'), size('titleSize', '字級', 14, 48)] },
+        { id: 'desc', label: '說明', icon: 'pi-align-left', nudge: true, show: 'descOn', vars: [V('descOn', 'toggle', '顯示'), V('descColor', 'color', '顏色')] },
+        { id: 'stamps', label: '印章', icon: 'pi-th-large', vars: [V('stampColor', 'color', '顏色'), V('stampImg', 'image', '圖案', { none: '星星' }), V('stampShape', 'select', '形狀', { opts: [['circle', '圓形'], ['square', '方形']] })] },
+        { id: 'plus', label: '+1 標記', icon: 'pi-plus', nudge: true, vars: [V('plusColor', 'color', '顏色')] },
+      ],
+      defaults: { cardBg: '#1e1b3a', cardAlpha: 100, bgImg: '', radius: 16, font: 'noto', anim: 'slide', avatarOn: true, avatarSize: 48, titleColor: '#ffffff', titleSize: 22, descOn: true, descColor: '#cbd5e1', stampColor: '#d8b7ff', stampImg: '', stampShape: 'circle', plusColor: '#d8b7ff' } },
+  }
+  const TPL = {
+    'chat:default': { name: '預設', builtin: true },
+    'chat:compact': { name: '精簡單行', builtin: true, v: { msgAlpha: 0, gap: 0, nameSize: 18, textSize: 18, stroke: 'stroke' } },
+    'chat:bubble': { name: '泡泡', builtin: true, v: { msgBg: '#ffffff', msgAlpha: 90, radius: 14, textColor: '#1a1a2a' } },
+    'chat:big': { name: '大泡泡（直播用）', v: { msgBg: '#fdf4ff', msgAlpha: 92, radius: 18, textColor: '#1a1a2a', nameTwitch: false, nameColor: '#4c1d95', nameSize: 26, textSize: 26, avatarOn: true, evBg: '#fdf4ff', evAlpha: 80, evColor: '#4c1d95' } },
+    'chat:neon': { name: '霓虹', errors: true, v: { msgAlpha: 0, textColor: '#e0f2fe', stroke: 'shadow' } },
+    'alerts:default': { name: '預設', builtin: true },
+    'alerts:banner': { name: '橫幅', builtin: true, v: { layout: 'row', radius: 0, anim: 'slide', titleSize: 48, iconSize: 54, msgOn: false }, pos: { card: { x: 0, y: 0, w: 1920, h: 160 } } },
+    'alerts:text': { name: '純文字', builtin: true, v: { cardAlpha: 0, iconOn: false, stroke: 'stroke' } },
+    'alerts:flash': { name: '大字閃光', v: { titleColor: '#fde047', titleSize: 96, iconSize: 106, cardAlpha: 0, stroke: 'shadow' } },
+    'checkin:simple': { name: '簡約', builtin: true },
+    'checkin:journal': { name: '手帳', builtin: true, v: { cardBg: '#f5efe1', bgImg: 'paper.jpg', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#b45309', plusColor: '#b45309', anim: 'fade' } },
+    'checkin:night': { name: '夜空', v: { bgImg: 'night.png', stampColor: '#fde68a', plusColor: '#fde68a', anim: 'pop' } },
+    'checkin:sakura': { name: '櫻花飄落', files: ['petals.png'], fonts: ['Sakura.woff2'], v: { cardBg: '#fde2ea', font: 'Sakura.woff2', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#e11d74', plusColor: '#e11d74' },
+      layers: [{ id: 'img1', type: 'image', file: 'petals.png', x: 520, y: 0, w: 280, h: 160, opacity: 80, radius: 0, visible: true }] },
+  }
+
+  const frame = $('te-frame')
+  const states = {}
+  let st = null, opener = null
+  const partOf = (id) => st.k.parts.find((p) => p.id === id)
+  const layerOf = (id) => st.layers.find((l) => l.id === id)
+  const allVars = () => st.k.whole.concat(st.k.parts.flatMap((p) => p.vars))
+  const cq = (px) => `${(px / st.k.w * 100).toFixed(3)}cqw` // overlay pixels to the frame's width, so the preview scales like OBS
+  const rgba = (hex, a) => hex + Math.round(a / 100 * 255).toString(16).padStart(2, '0')
+  const pctBox = (p) => `left:${p.x / st.k.w * 100}%;top:${p.y / st.k.h * 100}%;width:${p.w / st.k.w * 100}%` + (p.h == null ? '' : `;height:${p.h / st.k.h * 100}%`)
+  const EFFECT = { none: 'none', stroke: '0 0 0.12em #000, 0 0 0.12em #000, 0 0 0.12em #000', shadow: '0 0.08em 0.25em #000c' }
+  // sample viewers; roles are what the message carries in data-roles (Twitch roles, then custom roles as role-<id>)
+  const CHAT = [{ n: '小魚', c: '#7dd3fc', av: '#3a3f6b', roles: ['moderator', 'subscriber', 'role-r1'], t: '可以點晴天嗎' }, { n: '阿凱', c: null, av: '#3f5a4a', roles: [], t: '晚安～今天唱什麼' },
+    { n: '莓莓', c: '#f9a8d4', av: '#5a3f4f', roles: ['vip', 'subscriber', 'role-r2'], t: '歡迎揪團的大家！' }, { n: '橘子', c: '#fdba74', av: '#4b4a2f', roles: [], t: '主播喝水' }, { n: '小雨', c: '#a5b4fc', av: '#2f4b5a', roles: ['subscriber'], t: '+1' }]
+  const MIX = [{ n: 'streamer_demo', c: '#c4b5fd', av: '#5a3f6b', roles: ['broadcaster', 'subscriber'], t: '好喔等等唱' }, CHAT[0], { ev: 'follow' }, CHAT[2], { ev: 'redeem' },
+    { n: '路人甲', c: null, av: '#33384f', roles: [], first: true, t: '第一次來，這裡好熱鬧' }, { n: '橘子', c: '#fdba74', av: '#4b4a2f', roles: [], bits: 100, t: 'Cheer100 加油' }, { ev: 'sub' },
+    { n: '小雨', c: '#a5b4fc', av: '#2f4b5a', roles: ['subscriber'], highlighted: true, t: '醒目訊息：生日快樂！' }, { ev: 'raid' }]
+  const ROLES = [['broadcaster', '實況主'], ['moderator', '管理員'], ['vip', 'VIP'], ['role-r1', '繪師'], ['role-r2', '老觀眾'], ['subscriber', '訂閱者']] // priority order, highest first
+  const ROLE_ORDER = ['subscriber', 'role-r2', 'role-r1', 'vip', 'moderator', 'broadcaster'] // later wins when a viewer has several
+  const CUSTOM_ROLES = { 'role-r1': ['繪師', '#f472b6'], 'role-r2': ['老觀眾', '#facc15'] }
+  const BDG = { broadcaster: '主', moderator: 'M', vip: 'V', subscriber: 'S' }
+  const EV_ICON = { follow: 'pi-heart-fill', sub: 'pi-star-fill', raid: 'pi-users', redeem: 'pi-gift' }
+  const A_ICON = { follow: 'pi-heart-fill', subscribe: 'pi-star-fill', resubscribe: 'pi-star-fill', gift: 'pi-gift', cheer: 'pi-bolt', raid: 'pi-users', hypetrain: 'pi-bolt', shared: 'pi-link', charity: 'pi-heart' }
+  const A_MSG = { resubscribe: '最喜歡這裡了', cheer: '主播今天也好好聽！' }
+  const render = {
+    // component: the message list fills the canvas
+    chat: (v) => {
+      let list = Array.from({ length: st.sample === '8' ? 8 : 3 }, (_, i) => CHAT[i % CHAT.length])
+      if (st.sample === 'long') list = [CHAT[0], { n: '超級無敵長的名字一號觀眾_tw', c: '#86efac', av: '#2f4b5a', roles: ['subscriber'], t: '這則訊息比較長，看看換行和表情 <span class="te-emote"></span> 會不會擠在一起 <span class="te-emote"></span>' }, CHAT[2]]
+      if (st.sample === 'mix') list = MIX
+      const focus = st.roleOpen && !st.sel && st.role
+      const ev = (k) => `<div class="te-ev${evOn(k) ? '' : ' te-off'}" data-part="event" data-kind="${k}" style="background:${rgba(v.evBg, v.evAlpha)};border-radius:${cq(v.radius)};color:${v.evColor};font-size:${cq(v.evSize)};text-shadow:${EFFECT[v.stroke]}">`
+        + (v.evIconOn ? `<i class="pi ${EV_ICON[k]}" data-part="event-icon" style="color:${v.evIconColor}"></i>` : '') + `<span data-part="event-title">${wordsHtml('chat', k, v)}</span></div>`
+      const msg = (m) => {
+        const icon = ROLE_ORDER.reduce((f, r) => (m.roles.includes(r) && st.variants['role:' + r]?.icon) || f, '') // the runtime inserts the icon of the highest role that has one
+        const top = ['broadcaster', 'moderator', 'vip', 'subscriber'].find((r) => m.roles.includes(r)), tag = m.roles.map((r) => CUSTOM_ROLES[r]).find(Boolean)
+        return `<div class="te-msg${focus && m.roles.includes(focus) ? ' hit' : ''}" data-part="msg" data-roles="${m.roles.join(' ')}"${m.first ? ' data-first' : ''}${m.bits ? ` data-bits="${m.bits}"` : ''}${m.highlighted ? ' data-highlighted' : ''} style="background:${rgba(v.msgBg, v.msgAlpha)};border-radius:${cq(v.radius)};font-size:${cq(v.textSize)};text-shadow:${EFFECT[v.stroke]};flex-direction:${v.avatarSide === 'right' ? 'row-reverse' : 'row'}">`
+          + (v.avatarOn ? `<span class="te-av" data-part="avatar" style="background:${m.av}">${esc(m.n[0])}</span>` : '')
+          + `<span>${icon ? `<span class="te-ricon" style="background:${IMG[icon] || '#64748b'} center / cover"></span>` : ''}${v.badgeOn && top ? `<span class="te-bdg" data-part="badge">${BDG[top]}</span>` : ''}`
+          + `<b data-part="name" style="color:${v.nameTwitch && m.c ? m.c : v.nameColor};font-size:${cq(v.nameSize)};font-weight:${v.nameBold ? 800 : 500}">${esc(m.n)}</b>`
+          + (v.roleOn && tag ? `<span class="te-rtag" data-part="role-tag" style="--rc:${tag[1]}">${esc(tag[0])}</span>` : '') + `<span data-part="text" style="color:${v.textColor}">${m.t}</span></span></div>`
+      }
+      return `<div class="te-fill${focus ? ' role-focus' : ''}" style="display:flex;flex-direction:${v.flow === 'top' ? 'column-reverse' : 'column'};justify-content:flex-end;gap:${cq(v.gap)};padding:${cq(12)};background:${v.bgImg ? IMG[v.bgImg] + ',' : ''}${rgba(v.bgColor, v.bgAlpha)};font-family:${fontCss(v.font)}">${list.map((m) => m.ev ? ev(m.ev) : msg(m)).join('')}</div>`
+    },
+    // full screen: the card is a box on a 1920×1080 canvas
+    alerts: (v) => {
+      const k = st.sample, message = A_MSG[k]
+      const icon = !v.iconOn ? '' : v.iconImg ? `<span data-part="icon" style="display:inline-block;width:${cq(v.iconSize)};height:${cq(v.iconSize)};border-radius:20%;background:${IMG[v.iconImg]}"></span>`
+        : `<i class="pi ${A_ICON[k]}" data-part="icon" style="color:${v.iconColor};font-size:${cq(v.iconSize)}"></i>`
+      return `<div class="mv te-alert${v.layout === 'row' ? ' horiz' : ''}" data-part="card" data-kind="${k}" data-anim="${v.anim}" style="${pctBox(st.pos.card)};background:${rgba(v.cardBg, v.cardAlpha)};border-radius:${cq(v.radius)};font-family:${fontCss(v.font)};text-shadow:${EFFECT[v.stroke]}">`
+        + icon + `<div><div data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize)};font-weight:800">${wordsHtml('alerts', k, v)}</div>`
+        + (v.msgOn && message ? `<div data-part="message" style="color:${v.msgColor};font-size:${cq(v.msgSize)}">${message}</div>` : '') + '</div></div>'
+    },
+    // component: the card is the whole overlay
+    checkin: (v) => {
+      const rep = st.sample === 'rep', on = st.sample === 'full' ? 10 : 7, cols = +ce.cols.value
+      const stamps = Array.from({ length: 10 }, (_, i) => `<i style="${i < on ? `background:${v.stampImg ? IMG[v.stampImg] + ',' : ''}${v.stampColor};color:#1a1030` : `border:0.3cqw dashed ${v.titleColor}55`};border-radius:${v.stampShape === 'circle' ? '50%' : '18%'}${i === on - 1 && !rep ? ';box-shadow:0 0 0 0.5cqw #ffffffcc' : ''}">${i < on ? (v.stampImg ? '' : '★') : i + 1}</i>`).join('')
+      return `<div class="te-fill" data-anim="${v.anim}" style="display:flex;flex-direction:column;gap:${cq(14)};padding:${cq(28)};border-radius:${cq(v.radius)};background:${v.bgImg ? IMG[v.bgImg] + ',' : ''}${rgba(v.cardBg, v.cardAlpha)};font-family:${fontCss(v.font)}">`
+        + `<div style="display:flex;align-items:center;gap:${cq(12)}">${v.avatarOn ? `<span class="avatar" data-part="avatar" style="background:#3a3f6b;width:${cq(v.avatarSize)};height:${cq(v.avatarSize)};font-size:${cq(v.avatarSize * 0.46)}">魚</span>` : ''}`
+        + `<div style="display:grid;margin-right:auto"><b data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize)}">${esc(fill(ce.title.value))}</b>${v.descOn ? `<small data-part="desc" style="color:${v.descColor};font-size:${cq(15)}">${esc(fill(ce.sub.value))}</small>` : ''}</div>`
+        + `<span data-part="plus" style="color:${rep ? '#94a3b8' : v.plusColor};font-size:${cq(rep ? 16 : 28)};font-weight:800">${rep ? '今天已打卡' : on === 10 ? '集滿！' : '+1'}</span></div>`
+        + `<div class="te-stamps" data-part="stamps" style="grid-template-columns:repeat(${cols},${cq(Math.min(60, (680 - (cols - 1) * 8) / cols))});gap:${cq(8)}">${stamps}</div></div>`
+    },
+  }
+  // custom layers sit above the template; later in the list is further front
+  const layerHtml = (l, i) => {
+    const base = `class="lyr" data-layer="${l.id}" style="${pctBox(l.type === 'text' ? { ...l, h: null } : l)};z-index:${10 + i}`
+    if (l.type === 'image') return `<div ${base};opacity:${l.opacity / 100};border-radius:${cq(l.radius)};background:${IMG[l.file] || '#64748b'} center / cover"></div>`
+    return `<div ${base};font-family:${fontCss(l.font)};font-size:${cq(l.size)};color:${l.color};text-shadow:${EFFECT[l.stroke]};font-weight:700;line-height:1.3">${esc(l.text)}</div>`
+  }
+
+  // advanced style: structured fields the Host validates and turns into CSS
+  const ADV = { padY: [0, 200], padX: [0, 200], bw: [0, 40], sx: [-100, 100], sy: [-100, 100], sb: [0, 100], ls: [-10, 40], lh: [0.8, 3], rot: [-180, 180], op: [0, 100] }
+  const ADV_SEL = { bs: ['solid', 'dashed', 'dotted'], ta: ['', 'left', 'center', 'right'] }
+  const copyOf = (n) => `${n}${/[A-Za-z0-9]$/.test(n) ? ' ' : ''}的副本`
+  const keyOf = (s) => `${s.t}:${s.id}`
+  const fromKey = (key) => ({ t: key[0], id: key.slice(2) })
+  function advDecl(a = {}) { // the declarations the Host would write into layout.css for these fields
+    const n = (k) => a[k] ?? 0, d = []
+    if (a.padY != null || a.padX != null) d.push(`padding: ${cq(n('padY'))} ${cq(n('padX'))}`)
+    if (n('bw') > 0) d.push(`border: ${cq(a.bw)} ${a.bs || 'solid'} ${a.bc || '#ffffff'}`)
+    if (n('sx') || n('sy') || n('sb')) d.push(`box-shadow: ${cq(n('sx'))} ${cq(n('sy'))} ${cq(n('sb'))} ${a.sc || '#000000'}`)
+    if (a.ls != null) d.push(`letter-spacing: ${cq(a.ls)}`)
+    if (a.lh != null) d.push(`line-height: ${a.lh}`)
+    if (a.ta) d.push(`text-align: ${a.ta}`)
+    if (a.rot) d.push(`rotate: ${a.rot}deg`)
+    if (a.op != null) d.push(`opacity: ${a.op / 100}`)
+    return d.join('; ')
+  }
+
+  // selection is { t: 'p' | 'l', id }, or null for the whole template
+  const same = (a, b) => (!a && !b) || !!(a && b && a.t === b.t && a.id === b.id)
+  const selQuery = (s) => s.t === 'l' ? `[data-layer="${s.id}"]` : `[data-part="${s.id}"]`
+  const movable = (s) => !!s && (s.t === 'l' || !!(partOf(s.id).move || partOf(s.id).nudge))
+  const resizable = (s) => !!s && (s.t === 'l' || !!(partOf(s.id).move || partOf(s.id).size))
+  const nameOf = (s) => !s ? '整體' : s.t === 'l' ? layerName(layerOf(s.id)) : partOf(s.id).label
+  const layerName = (l) => l.type === 'image' ? l.file : l.text.slice(0, 12) || '文字'
+  const OFF0 = { x: 0, y: 0 }
+  const offOf = (id) => st.off[id] || OFF0
+  const isShown = (p) => p.show ? !!st.vals[p.show] : !st.hide[p.id]
+
+  // prototype only: inline values stand in for the template's style.css and layout.css, which custom.css overrides in the app
+  function yieldInline(rules = [...frame.querySelectorAll('style')].flatMap((sh) => [...(sh.sheet?.cssRules || [])])) {
+    for (const r of rules) {
+      if (r.media && !matchMedia(r.media.mediaText).matches) continue
+      if (r.conditionText && r.constructor.name === 'CSSSupportsRule' && !CSS.supports(r.conditionText)) continue
+      if (!r.selectorText && r.cssRules) { yieldInline([...r.cssRules]); continue } // @scope, @media, @supports, @layer
+      if (!r.selectorText || !r.style) continue
+      let els; try { els = frame.querySelectorAll(r.selectorText) } catch { continue }
+      els.forEach((el) => { for (let i = 0; i < r.style.length; i++) el.style.removeProperty(r.style[i]) })
+    }
+  }
+  // prototype stand-in for the rules the Host writes into layout.css from variants: one rule per role with only its fields, lowest priority first;
+  // background and opacity go through custom properties, so a higher role overrides only the fields it sets
+  function roleCss() {
+    const q = (r, part) => `:is([data-roles~="${r}"][data-part="${part}"], [data-roles~="${r}"] [data-part="${part}"])`, bgRoles = []
+    const rules = ROLE_ORDER.map((r) => {
+      const x = st.variants['role:' + r]?.vars; if (!x) return ''
+      const d = [x.msgBg && `--role-msg-bg: ${x.msgBg}`, x.msgAlpha != null && `--role-msg-alpha: ${x.msgAlpha}`].filter(Boolean)
+      if (d.length) bgRoles.push(r)
+      return (x.nameColor ? `${q(r, 'name')} { color: ${x.nameColor}; }\n` : '') + (x.textColor ? `${q(r, 'text')} { color: ${x.textColor}; }\n` : '') + (d.length ? `${q(r, 'msg')} { ${d.join('; ')}; }\n` : '')
+    }).join('')
+    return rules + (bgRoles.length ? `:is(${bgRoles.map((r) => q(r, 'msg')).join(', ')}) { background: color-mix(in srgb, var(--role-msg-bg, ${st.vals.msgBg}) calc(var(--role-msg-alpha, ${st.vals.msgAlpha}) * 1%), transparent); }` : '')
+  }
+  // viewOnly: a redraw that is not an edit (sample switch, new wording) must not write back the offsets it pulls in
+  function draw(viewOnly) {
+    frame.classList.remove('pv-on') // redraws show the end state; only replayPreview plays the entrance again
+    const tooBig = new Blob([st.css]).size > 65536
+    $('te-css-err').hidden = !tooBig
+    frame.innerHTML = render[st.kind](st.vals) + st.layers.map((l, i) => l.visible ? layerHtml(l, i) : '').join('')
+    // prototype only: extra CSS is scoped to the canvas; the app applies it inside the sandboxed preview frame
+    if (st.kind === 'chat') { const rc = roleCss(); if (rc) frame.append(Object.assign(document.createElement('style'), { textContent: `@scope { ${rc} }` })) } // same scope as the extra CSS, so specificity and order decide
+    if (st.css && !tooBig) frame.append(Object.assign(document.createElement('style'), { textContent: `@scope { ${st.css} }` }))
+    for (const p of st.k.parts) frame.querySelectorAll(`[data-part="${p.id}"]`).forEach((el) => {
+      if (p.nudge) { el.classList.add('nd'); el.style.translate = `${cq(offOf(p.id).x)} ${cq(offOf(p.id).y)}` }
+      if (!p.show && st.hide[p.id]) el.style.visibility = 'hidden'
+    })
+    // same order as the app: template style, then layout.css (positions, advanced style), then custom.css
+    for (const [key, a] of Object.entries(st.style)) frame.querySelectorAll(selQuery(fromKey(key))).forEach((el) => { el.style.cssText += ';' + advDecl(a) })
+    yieldInline()
+    for (const id of Object.keys(st.off)) { // a part that grew or a frame that changed can push an offset part out; pull it back in
+      const o = st.off[id], g = offRange(id), c = { x: Math.round(clamp(o.x, g.x)), y: Math.round(clamp(o.y, g.y)) }
+      if (c.x !== o.x || c.y !== o.y) { if (!viewOnly) st.off[id] = c; frame.querySelectorAll(`[data-part="${id}"]`).forEach((el) => { el.style.translate = `${cq(c.x)} ${cq(c.y)}` }) }
+    }
+    st.tall = st.layers.some((l) => l.type === 'text' && l.visible && (frame.querySelector(`[data-layer="${l.id}"]`)?.offsetHeight || 0) > frame.clientHeight)
+    if ($('te-status')) status()
+    frame.querySelectorAll('.mv, .nd, .lyr').forEach((el) => { el.tabIndex = 0; el.setAttribute('aria-label', `${nameOf(el.dataset.layer ? { t: 'l', id: el.dataset.layer } : { t: 'p', id: el.dataset.part })}（方向鍵移動）`) })
+    if (!st.sel) return
+    frame.querySelectorAll(selQuery(st.sel)).forEach((el) => el.classList.add('sel'))
+    const cur = frame.querySelector(selQuery(st.sel))
+    if (cur && resizable(st.sel)) cur.append(Object.assign(document.createElement('span'), { className: 'te-handle', title: '拖曳調整大小' }))
+  }
+
+  // left: core parts (toggle only) and custom layers (toggle, order, delete)
+  function layers() {
+    const eye = (on, n) => `<button class="icon-btn" type="button" data-eye aria-pressed="${on}" aria-label="顯示「${esc(n)}」"><i class="pi ${on ? 'pi-eye' : 'pi-eye-slash'}"></i></button>`
+    const pick = (s, icon, n) => `<button type="button" class="te-lsel" data-t="${s.t}" data-id="${s.id}" aria-pressed="${same(s, st.sel)}"><i class="pi ${icon}" aria-hidden="true"></i><span>${esc(n)}</span></button>`
+    $('te-core').innerHTML = st.k.parts.map((p) => `<li class="te-layer${isShown(p) ? '' : ' off'}" data-t="p" data-id="${p.id}">${pick({ t: 'p', id: p.id }, p.icon, p.label)}${eye(isShown(p), p.label)}</li>`).join('')
+    const n = st.layers.length
+    $('te-custom').innerHTML = st.layers.map((l, i) => ({ l, i })).reverse().map(({ l, i }) => `<li class="te-layer${l.visible ? '' : ' off'}" data-t="l" data-id="${l.id}">${pick({ t: 'l', id: l.id }, l.type === 'image' ? 'pi-image' : 'pi-pencil', layerName(l))}${eye(l.visible, layerName(l))}`
+      + `<button class="icon-btn" type="button" data-move="1" aria-label="「${esc(layerName(l))}」往前"${i === n - 1 ? ' disabled' : ''}><i class="pi pi-arrow-up"></i></button>`
+      + `<button class="icon-btn" type="button" data-move="-1" aria-label="「${esc(layerName(l))}」往後"${i === 0 ? ' disabled' : ''}><i class="pi pi-arrow-down"></i></button>`
+      + `<button class="icon-btn" type="button" data-del aria-label="刪除「${esc(layerName(l))}」"><i class="pi pi-trash"></i></button></li>`).join('')
+    $('te-custom-h').hidden = !n
+    $('te-whole-btn').setAttribute('aria-pressed', !st.sel)
+    $('te-add-img').disabled = $('te-add-text').disabled = n >= MAX_LAYERS
+  }
+
+  const ALIGN = [['tl', '左上'], ['tc', '上方置中'], ['tr', '右上'], ['ml', '左側置中'], ['mc', '正中間'], ['mr', '右側置中'], ['bl', '左下'], ['bc', '下方置中'], ['br', '右下']]
+  const fileOpts = (none, v) => (none ? [['', none]] : []).concat(st.files.map((f) => [f, f])).map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${l}</option>`).join('')
+  const fontOpts = (v) => FONT_OPTS.concat(st.fonts.map((f) => [f, f])).map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${l}</option>`).join('')
+  // one form row per variable; attr says where the value lives (data-var: template variable, data-lvar: the selected layer)
+  function row(d, v, attr = 'var') {
+    const id = `te${attr}-${d.k}`, a = `id="${id}" data-${attr}="${d.k}"`
+    if (d.type === 'color' && d.same) return `<div class="row"><span>自訂${d.label}</span><div class="te-xy"><label class="switch"><input type="checkbox" role="switch" data-same="${d.same}" aria-label="自訂${d.label}"${st.vals[d.same] ? '' : ' checked'}><span></span></label><input ${a} class="input" type="color" value="${v}" aria-label="${d.label}"${st.vals[d.same] ? ' disabled' : ''} style="padding:.125rem;height:2.25rem;max-width:5rem"></div></div>`
+    if (d.type === 'color') return `<div class="row"><label for="${id}">${d.label}</label><input ${a} class="input" type="color" value="${v}" style="padding:.125rem;height:2.25rem;max-width:5rem"></div>`
+    if (d.type === 'range') return `<div class="row"><label for="${id}">${d.label}</label><div class="vol"><input ${a} type="range" min="${d.min}" max="${d.max}" value="${v}"><output>${v}${d.unit}</output></div></div>`
+    if (d.type === 'toggle') return `<div class="row"><span>${d.label}</span><label class="switch"><input type="checkbox" role="switch" ${a} aria-label="${d.label}"${v ? ' checked' : ''}><span></span></label></div>`
+    if (d.type === 'text') return `<div class="row"><label for="${id}">${d.label}</label><input ${a} class="input" type="text" maxlength="200" value="${esc(v)}"></div>`
+    if (d.type === 'image') return `<div class="row"><label for="${id}">${d.label}</label><div class="te-xy"><select ${a} class="select" style="width:auto">${fileOpts(d.none, v)}</select><button class="btn btn-secondary" type="button" data-upload="image" data-for="${id}"><i class="pi pi-upload"></i>上傳</button></div></div>`
+    if (d.type === 'font') return `<div class="row"><label for="${id}">${d.label}</label><div class="te-xy"><select ${a} class="select" style="width:auto">${fontOpts(v)}</select><button class="btn btn-secondary" type="button" data-upload="font" data-for="${id}"><i class="pi pi-upload"></i>上傳</button></div></div>`
+    return `<div class="row"><label for="${id}">${d.label}</label><select ${a} class="select">${d.opts.map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`
+  }
+  const num = (attr, k, l, v, min, aria = l) => `<small>${l}</small><input class="input" type="number" data-${attr}="${k}" value="${v}" aria-label="${aria}"${min == null ? '' : ` min="${min}"`}>`
+  const RESET = '<button class="btn btn-text" type="button" data-reset>重設位置</button>'
+  const alignRow = (extra) => `<div class="row"><span>對齊</span><div class="te-xy"><div class="te-align" role="group" aria-label="對齊">${ALIGN.map(([a, l]) => `<button type="button" data-align="${a}" aria-label="${l}" title="${l}"></button>`).join('')}</div><small>邊距</small><input class="input" type="number" id="te-margin" min="0" value="${st.margin}" aria-label="邊距">${extra}</div></div>`
+  const boxRows = (p, text, extra = '') => `<div class="row"><span>位置</span><div class="te-xy">${num('pos', 'x', 'X', p.x, 0)}${num('pos', 'y', 'Y', p.y, 0)}</div></div>`
+    + `<div class="row"><span>${text ? '框寬' : '大小'}</span><div class="te-xy">${num('pos', 'w', '寬', p.w, 1)}${text ? '' : num('pos', 'h', '高', p.h, 1)}${st.k.full ? `<small>畫面 ${st.k.w} × ${st.k.h}</small>` : ''}</div></div>` + alignRow(extra)
+  // right: only what the selected thing has; nothing selected shows the whole template
+  function form() {
+    const s = st.sel
+    $('te-part-h').textContent = nameOf(s)
+    $('te-whole').hidden = !!s
+    let h = ''
+    if (!s) h = st.k.whole.map((d) => row(d, st.vals[d.k])).join('')
+    else if (s.t === 'l') {
+      const l = layerOf(s.id)
+      h = l.type === 'image'
+        ? row(V('file', 'image', '圖片'), l.file, 'lvar') + boxRows(l, false, RESET) + row(pct('opacity', '不透明度'), l.opacity, 'lvar') + row(size('radius', '圓角', 0, Math.round(st.k.w / 8)), l.radius, 'lvar')
+        : row(V('text', 'text', '內容'), l.text, 'lvar') + row(V('font', 'font', '字型'), l.font, 'lvar') + row(size('size', '字級', 12, Math.round(st.k.w / 8)), l.size, 'lvar')
+          + row(V('color', 'color', '顏色'), l.color, 'lvar') + row(V('stroke', 'select', '效果', { opts: [['none', '無'], ['stroke', '描邊'], ['shadow', '陰影']] }), l.stroke, 'lvar') + boxRows(l, true, RESET)
+    } else {
+      const part = partOf(s.id)
+      if (part.move) h += boxRows(st.pos[part.id], false, RESET)
+      if (part.nudge) h += `<div class="row"><span>位移</span><div class="te-xy">${num('off', 'x', 'X', offOf(part.id).x, null, '位移 X')}${num('off', 'y', 'Y', offOf(part.id).y, null, '位移 Y')}${RESET}</div></div>`
+      h += part.vars.map((d) => row(d, st.vals[d.k])).join('')
+      if (part.words) h += wordsRow()
+    }
+    if (s) h += advBox(s) + `<div class="te-file"><button class="btn btn-text" type="button" data-sel-css><i class="pi pi-code"></i>在附加 CSS 寫這個${s.t === 'l' ? '圖層' : '部位'}</button></div>`
+    else h += (st.kind === 'chat' ? rolesBox() : '') + assetBox()
+    $('te-form').innerHTML = h
+  }
+  const evOn = (k) => !!document.querySelector(`[data-chat-ev="${k}"]`)?.checked // the chat settings decide which events OBS shows
+  // the wording is not part of the template: the row shows it and opens a dialog that saves to the settings at once
+  const curKind = () => st.kind === 'alerts' ? st.sample : (st.wordKind || 'follow')
+  function wordsRow() {
+    const o = st.kind, kind = curKind(), [label, def] = WORDS[o][kind]
+    return (o === 'chat' ? `<div class="row"><label for="te-wkind">事件</label><select id="te-wkind" class="select">${Object.entries(WORDS.chat).map(([k, [l]]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`
+        + `<div class="row"><span>在 OBS 顯示</span><label class="switch"><input type="checkbox" role="switch" data-ev-on="${kind}" aria-label="在 OBS 聊天室顯示「${label}」"${evOn(kind) ? ' checked' : ''}><span></span></label></div>` : '')
+      + `<div class="row"><span>${o === 'chat' ? '文字' : `${label}的文字`}</span><div class="te-words"><span>${esc(custom[o][kind] || def)}</span>`
+      + `<button class="btn btn-text" type="button" data-words aria-label="修改「${label}」的文字">修改</button></div></div>`
+  }
+  // phase-one role looks: name color, background and an icon per role; only the fields switched on override the template
+  function rolesBox() {
+    const x = st.variants['role:' + st.role] || {}, xv = x.vars || {}
+    const sw = (k, l) => `<label class="switch"><input type="checkbox" role="switch" data-rv="${k}" aria-label="${l}"${xv[k] != null ? ' checked' : ''}><span></span></label>`
+    const col = (k, l) => `<input class="input" type="color" data-rc="${k}" value="${xv[k] || st.vals[k]}" aria-label="${l}"${xv[k] ? '' : ' disabled'} style="padding:.125rem;height:2.25rem;max-width:5rem">`
+    const a = xv.msgAlpha ?? st.vals.msgAlpha
+    return `<details class="more" data-box="roles"${st.roleOpen ? ' open' : ''}><summary>身分樣式</summary><div class="rows" style="padding-bottom:1rem">`
+      + `<div class="row"><label for="te-role">身分</label><select id="te-role" class="select">${ROLES.map(([r, l]) => `<option value="${r}"${r === st.role ? ' selected' : ''}${CUSTOM_ROLES[r] ? ' disabled' : ''}>${l}${st.variants['role:' + r] ? '（已改）' : ''}</option>`).join('')}</select></div>`
+      + `<div class="row"><span>名字顏色</span><div class="te-xy">${sw('nameColor', '改名字顏色')}${col('nameColor', '名字顏色')}</div></div>`
+      + `<div class="row"><span>內文顏色</span><div class="te-xy">${sw('textColor', '改內文顏色')}${col('textColor', '內文顏色')}</div></div>`
+      + `<div class="row"><span>底色</span><div class="te-xy">${sw('msgBg', '改底色')}${col('msgBg', '底色')}</div></div>`
+      + `<div class="row"><span>不透明度</span><div class="te-xy">${sw('msgAlpha', '改底色不透明度')}<div class="vol"><input id="te-ralpha" type="range" data-rc="msgAlpha" min="0" max="100" value="${a}" aria-label="底色不透明度"${xv.msgAlpha != null ? '' : ' disabled'}><output>${a}%</output></div></div></div>`
+      + `<div class="row"><label for="te-ricon">圖示</label><div class="te-xy"><select id="te-ricon" data-ricon class="select" style="width:auto">${fileOpts('不用', x.icon || '')}</select><button class="btn btn-secondary" type="button" data-upload="image" data-for="te-ricon"><i class="pi pi-upload"></i>上傳</button></div></div>`
+      + `<div class="te-file" style="padding:0"><button class="btn btn-text" type="button" data-role-reset${st.variants['role:' + st.role] ? '' : ' disabled'}><i class="pi pi-refresh"></i>重設這個身分</button></div>`
+      + '</div></details>'
+  }
+  function advBox(s) {
+    const a = st.style[keyOf(s)] || {}
+    const n = (k, l, aria, step = 1) => `<label class="te-num"><small>${l}</small><input class="input" type="number" data-adv="${k}" min="${ADV[k][0]}" max="${ADV[k][1]}" step="${step}" value="${a[k] ?? ''}" placeholder="0" aria-label="${aria}"></label>`
+    const c = (k, def, aria) => `<input class="input" type="color" data-adv="${k}" value="${a[k] || def}" aria-label="${aria}" style="padding:.125rem;height:2.25rem">`
+    const sel = (k, opts, aria) => `<select class="select" data-adv="${k}" aria-label="${aria}">${opts.map(([o, l]) => `<option value="${o}"${(a[k] || '') === o ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+    return `<details class="more" data-box="adv"${st.advOpen ? ' open' : ''}><summary>進階樣式</summary><div class="rows te-adv" style="padding-bottom:1rem">`
+      + `<div class="row"><span>內距</span><div class="te-xy">${n('padY', '上下', '內距上下')}${n('padX', '左右', '內距左右')}</div></div>`
+      + `<div class="row"><span>外框線</span><div class="te-xy">${n('bw', '寬', '外框線寬')}${c('bc', '#ffffff', '外框線顏色')}${sel('bs', [['solid', '實線'], ['dashed', '虛線'], ['dotted', '點線']], '外框線樣式')}</div></div>`
+      + `<div class="row"><span>陰影</span><div class="te-xy">${n('sx', 'X', '陰影 X')}${n('sy', 'Y', '陰影 Y')}${n('sb', '模糊', '陰影模糊')}${c('sc', '#000000', '陰影顏色')}</div></div>`
+      + `<div class="row"><span>字距</span><div class="te-xy">${n('ls', 'px', '字距')}</div></div>`
+      + `<div class="row"><span>行高</span><div class="te-xy">${n('lh', '倍', '行高', 0.1)}</div></div>`
+      + `<div class="row"><span>文字對齊</span><div class="te-xy">${sel('ta', [['', '不變'], ['left', '靠左'], ['center', '置中'], ['right', '靠右']], '文字對齊')}</div></div>`
+      + `<div class="row"><span>旋轉</span><div class="te-xy">${n('rot', '度', '旋轉')}</div></div>`
+      + (s.t === 'l' && layerOf(s.id).type === 'image' ? '' : `<div class="row"><label for="te-adv-op">不透明度</label><div class="vol"><input id="te-adv-op" type="range" data-adv="op" min="0" max="100" value="${a.op ?? 100}"><output>${a.op ?? 100}%</output></div></div>`)
+      + `<div class="te-file" style="padding:0"><button class="btn btn-text" type="button" data-adv-reset${st.style[keyOf(s)] ? '' : ' disabled'}><i class="pi pi-refresh"></i>重設樣式</button></div>`
+      + '</div></details>'
+  }
+  // files the template carries; one still used by a variable or a layer cannot be deleted
+  function inUse(f) { return Object.values(st.vals).includes(f) || st.layers.some((l) => l.file === f || l.font === f) || Object.values(st.variants).some((x) => x.icon === f) }
+  function assetItems() {
+    const li = (f, kind) => `<li><i class="pi ${kind === 'font' ? 'pi-file' : 'pi-image'}" aria-hidden="true"></i><span>${esc(f)}</span>`
+      + `<button class="icon-btn" type="button" data-asset-del="${kind}:${esc(f)}" aria-label="${inUse(f) ? `「${esc(f)}」使用中，不能刪除` : `刪除「${esc(f)}」`}"${inUse(f) ? ' disabled' : ''}><i class="pi pi-trash"></i></button></li>`
+    return st.files.map((f) => li(f, 'image')).join('') + st.fonts.map((f) => li(f, 'font')).join('') || '<li class="muted">沒有素材。</li>'
+  }
+  function assetState() { // an upload, or a file just picked or let go, changes the list and what can be deleted
+    const ul = $('te-form').querySelector('.te-assets'); if (ul) ul.innerHTML = assetItems()
+  }
+  function assetBox() {
+    return `<details class="more" data-box="asset"${st.assetOpen ? ' open' : ''}><summary>素材</summary><div class="rows" style="padding-bottom:1rem">`
+      + `<ul class="te-assets">${assetItems()}</ul></div></details>`
+  }
+  function status() {
+    const s = $('te-status'), a = $('te-apply')
+    const big = new Blob([st.css]).size > 65536, bad = st.errors || big || st.tall
+    s.textContent = st.errors ? '檔案有錯' : big ? '附加 CSS 太大' : st.tall ? '文字超出畫面' : st.dirty ? '有未套用的變更' : '已套用'
+    s.className = 'chip ' + (bad ? 'canceled' : st.dirty ? 'unfulfilled' : 'fulfilled')
+    a.disabled = bad || !st.dirty
+    $('te-undo').disabled = !st.undo.length && !st.pending; $('te-redo').disabled = !st.redo.length
+  }
+  function picker() {
+    $('te-pick').innerHTML = Object.keys(TPL).filter((key) => key.startsWith(st.kind + ':')).map((key) => `<option value="${key}"${key === st.key ? ' selected' : ''}>${esc(states[key]?.name || TPL[key].name)}</option>`).join('')
+  }
+  // a copy of a built-in template joins the library next to the original, as the streamer's own
+  function addCell(from, key, name) {
+    const src = document.querySelector(`.tpl-acts[data-tpl="${from}"]`).closest('.tpl-cell'), cell = src.cloneNode(true), choice = cell.querySelector('.choice')
+    cell.querySelector('input').checked = false
+    choice.querySelector('.radio').nextSibling.textContent = name
+    choice.querySelectorAll('.tag').forEach((t) => t.remove())
+    choice.querySelector('.applied').before(Object.assign(document.createElement('span'), { className: 'tag t-mine', textContent: '我的' }))
+    const acts = cell.querySelector('.tpl-acts'), base = src.querySelector('.tpl-acts').dataset.base || from.split(':')[1]
+    Object.assign(acts.dataset, { tpl: key, name, mine: '', base })
+    if (TPL[key]?.fresh) { acts.dataset.fresh = ''; cell.querySelector('input').disabled = true; cell.querySelector('.choice').title = '套用到 OBS 之後才能設成預設' }
+    fillActs(acts); src.after(cell)
+    return acts
+  }
+  function change() {
+    if (st.builtin) { // the first change copies a built-in template; the copy is what gets changed
+      const from = st.key
+      st.builtin = false; st.name = copyOf(st.name); st.key = newKey(st.kind)
+      TPL[st.key] = { name: st.name, fresh: true }; states[st.key] = st; delete states[from]
+      opener = addCell(from, st.key, st.name).querySelector('[data-tpl-edit]')
+      $('te-name').textContent = st.name; $('te-kind').textContent = st.k.name; $('te-folder').hidden = false
+      $('te-builtin-text').textContent = `已複製成「${st.name}」，改的是這份。` // swap the text instead of hiding it, so the canvas does not jump mid-drag
+      picker()
+    }
+    st.dirty = true; track(st); status()
+  }
+  // undo: a pause of 400 ms closes one step, so a whole drag or a run of typing is undone at once
+  function track(s) { s.pending = true; clearTimeout(s.tick); s.tick = setTimeout(() => commit(s), 400) }
+  function commit(s) {
+    clearTimeout(s.tick); s.pending = false
+    const now = snap(s)
+    if (!sameSnap(now, s.cur)) { s.undo = [...s.undo, s.cur].slice(-50); s.redo = []; s.cur = now }
+    if (s === st) status()
+  }
+  // puts a saved state into the draft: version restore, discard, undo and redo all go through here
+  function load(sn) {
+    Object.assign(st, structuredClone(sn))
+    if (st.sel && st.sel.t === 'l' && !layerOf(st.sel.id)) st.sel = null
+    $('te-css').value = st.css
+    st.dirty = !st.hist.length || !sameSnap(st.hist.at(-1).snap, snap(st))
+    refresh()
+  }
+  function jump(sn) { commit(st); st.undo = [...st.undo, st.cur].slice(-50); st.redo = []; load(sn); st.cur = snap(st); status() } // a big jump is one undo step
+  function step(dir) {
+    commit(st)
+    const from = dir < 0 ? st.undo : st.redo; if (!from.length) return
+    ;(dir < 0 ? st.redo : st.undo).push(st.cur); load(from.pop()); st.cur = snap(st); status()
+  }
+  function refresh() { draw(); layers(); form() }
+  function select(s) {
+    const need = s && s.t === 'p' && partOf(s.id).sample // a part only some samples show (an alert's message): switch to a sample that has it
+    if (need && st.sample !== need) { st.sample = need; $('te-sample').value = need }
+    const inList = $('te-side').contains(document.activeElement)
+    st.sel = s; refresh()
+    if (inList) (s ? $('te-side').querySelector(`.te-layer[data-t="${s.t}"][data-id="${s.id}"] .te-lsel`) : $('te-whole-btn'))?.focus()
+  }
+  function setVar(k, val) {
+    const d = allVars().find((x) => x.k === k)
+    st.vals[k] = Math.round(Math.min(d.max, Math.max(d.min, val)))
+    draw(); form(); change()
+  }
+  // the box of the card or a layer; text layers have no height of their own, so the rendered height counts
+  const boxOf = (s) => s.t === 'l' ? layerOf(s.id) : st.pos[s.id]
+  function heightOf(s) {
+    const b = boxOf(s); if (b.h != null && !(s.t === 'l' && b.type === 'text')) return b.h
+    const el = frame.querySelector(selQuery(s))
+    return el ? Math.round(el.getBoundingClientRect().height * st.k.w / frame.getBoundingClientRect().width) : 0
+  }
+  function setBox(s, p, resize) {
+    const k = st.k, min = Math.round(k.w / 20), b = boxOf(s), text = s.t === 'l' && b.type === 'text'
+    if (resize) { p.w = Math.min(p.w, k.w - p.x); if (!text) p.h = Math.min(p.h, k.h - p.y) }
+    p.w = Math.round(Math.min(k.w, Math.max(min, p.w)))
+    if (!text) p.h = Math.round(Math.min(k.h, Math.max(min, p.h)))
+    Object.assign(b, { w: p.w, ...(text ? {} : { h: p.h }) })
+    const el0 = frame.querySelector(selQuery(s)); if (text && el0) el0.style.width = `${b.w / k.w * 100}%` // wrap at the new width before measuring
+    const h = text ? heightOf(s) : b.h
+    b.x = Math.round(Math.min(k.w - b.w, Math.max(0, p.x))); b.y = Math.round(Math.min(Math.max(0, k.h - h), Math.max(0, p.y)))
+    const el = frame.querySelector(selQuery(s))
+    if (el) Object.assign(el.style, { left: `${b.x / k.w * 100}%`, top: `${b.y / k.h * 100}%`, width: `${b.w / k.w * 100}%`, ...(text ? {} : { height: `${b.h / k.h * 100}%` }) })
+    $('te-form').querySelectorAll('[data-pos]').forEach((i) => { i.value = b[i.dataset.pos] }) // show the clamped value, also in the field just typed in
+    change()
+  }
+  const clamp = (v, [a, b]) => Math.max(a, Math.min(b, v))
+  function offRange(id) { // the offsets that keep the part's box inside the canvas, measured from where it sits without an offset
+    const el = frame.querySelector(`[data-part="${id}"]`), k = st.k
+    if (!el) return { x: [-k.w, k.w], y: [-k.h, k.h] }
+    const f = frame.getBoundingClientRect(), r = el.getBoundingClientRect(), sc = k.w / f.width, o = offOf(id)
+    const l = (r.left - f.left) * sc - o.x, t = (r.top - f.top) * sc - o.y
+    return { x: [Math.round(-l), Math.round(k.w - l - r.width * sc)], y: [Math.round(-t), Math.round(k.h - t - r.height * sc)] }
+  }
+  function setOff(id, o) {
+    const g = offRange(id)
+    o = { x: Math.round(clamp(o.x, g.x)), y: Math.round(clamp(o.y, g.y)) }
+    st.off[id] = o
+    frame.querySelectorAll(`[data-part="${id}"]`).forEach((el) => { el.style.translate = `${cq(o.x)} ${cq(o.y)}` })
+    $('te-form').querySelectorAll('[data-off]').forEach((i) => { i.value = o[i.dataset.off] })
+    change()
+  }
+  const MAX_LAYERS = 20
+  function addLayer(type) {
+    if (st.layers.length >= MAX_LAYERS) return
+    const k = st.k, n = st.layers.filter((l) => l.type === type).length + 1
+    const l = type === 'image'
+      ? { id: `img${n}`, type, file: st.files.find((f) => POOL.includes(f)) || upload('image'), x: Math.round(k.w * 0.4), y: Math.round(k.h * 0.35), w: Math.round(k.w * 0.2), h: Math.round(k.w * 0.2), opacity: 100, radius: 0, visible: true }
+      : { id: `text${n}`, type, text: '今天也要開心', font: 'noto', size: Math.round(k.w / 16), color: '#ffffff', stroke: 'stroke', x: Math.round(k.w * 0.3), y: Math.round(k.h * 0.4), w: Math.round(k.w * 0.4), visible: true }
+    while (st.layers.some((x) => x.id === l.id) || st.lbase[l.id]) l.id += 'b'
+    st.lbase[l.id] = { x: l.x, y: l.y, w: l.w, h: l.h }
+    st.layers.push(l); change(); select({ t: 'l', id: l.id })
+  }
+  // uploading is faked: the next sample file joins the template's files
+  function upload(type) {
+    const pool = type === 'font' ? FONT_POOL : POOL, list = type === 'font' ? st.fonts : st.files
+    const f = pool.find((x) => !list.includes(x)) || pool[0]
+    if (!list.includes(f)) list.push(f)
+    toast('success', `已把 ${f} 加進樣板。`)
+    return f
+  }
+
+  // copying keeps everything the source has now, its draft included; the copy joins the library next to the card it was made from
+  const snap = (s) => structuredClone({ vals: s.vals, pos: s.pos, off: s.off, hide: s.hide, layers: s.layers, lbase: s.lbase, files: s.files, fonts: s.fonts, style: s.style, variants: s.variants, css: s.css })
+  const sameSnap = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const newKey = (kind) => { let n = 1; while (TPL[`${kind}:copy${n}`]) n++; return `${kind}:copy${n}` }
+  const BLANK = { chat: { msgAlpha: 0, avatarOn: false, badgeOn: false, roleOn: false, evAlpha: 0, evIconOn: false }, alerts: { cardAlpha: 0, iconOn: false, msgOn: false }, checkin: { cardAlpha: 0, avatarOn: false, descOn: false } }
+  function dup(from, name) {
+    const key = newKey(from.split(':')[0]), s = states[from]
+    TPL[key] = s ? { name, fresh: true, errors: s.errors, v: { ...s.vals }, pos: structuredClone(s.pos), off: structuredClone(s.off), hide: { ...s.hide }, layers: structuredClone(s.layers), files: [...s.files], fonts: [...s.fonts], lbase: structuredClone(s.lbase), style: structuredClone(s.style), variants: structuredClone(s.variants), css: s.css }
+      : { ...structuredClone(TPL[from]), name, builtin: false, fresh: true }
+    addCell(from, key, name)
+    return key
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tpl-copy]'); if (!b) return
+    const from = b.dataset.tplCopy, key = dup(from, copyOf(states[from]?.name || TPL[from].name))
+    toast('success', `已複製成「${TPL[key].name}」。`)
+    document.querySelector(`[data-tpl-edit="${key}"]`).focus()
+  })
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tpl-new]'); if (!b) return
+    const kind = b.dataset.tplNew, keys = Object.keys(TPL).filter((x) => x.startsWith(kind + ':'))
+    $('tn-name').value = ''
+    $('tn-base').innerHTML = keys.filter((x) => TPL[x].builtin).map((x, i) => `<label class="te-radio"><input type="radio" name="tn-base" value="${x}"${i ? '' : ' checked'}>${esc(TPL[x].name)}</label>`).join('')
+      + '<label class="te-radio"><input type="radio" name="tn-base" value="">空白</label>'
+    openDialog('tpl-new', (v) => {
+      if (v !== 'create') return
+      const name = $('tn-name').value.trim() || '新樣板', base = document.querySelector('input[name="tn-base"]:checked').value
+      let key
+      if (base) key = dup(base, name)
+      else { key = newKey(kind); TPL[key] = { name, fresh: true, v: { ...BLANK[kind] } }; addCell(keys[0], key, name) }
+      setTimeout(() => open(key))
+    })
+  })
+
+  // each template keeps its draft while the page is open, so leaving and coming back shows the same state
+  function open(key) {
+    endDrag()
+    if (!states[key]) {
+      const kind = key.split(':')[0], t = TPL[key], k = KINDS[kind]
+      states[key] = { key, kind, k, name: t.name, builtin: !!t.builtin, errors: !!t.errors, dirty: !!(t.errors || t.fresh), vals: { ...k.defaults, ...t.v },
+        pos: structuredClone({ ...k.pos, ...t.pos }), off: structuredClone(t.off || {}), hide: { ...t.hide }, layers: structuredClone(t.layers || []), files: [...new Set([...k.files, ...(t.files || [])])], fonts: [...(t.fonts || [])],
+        style: structuredClone(t.style || {}), variants: structuredClone(t.variants || {}), css: t.css || '', sel: null, undo: [], redo: [], sample: k.samples[0][0], margin: Math.round(k.w / 40), role: 'moderator', roleOpen: false, wordKind: null }
+      states[key].base = structuredClone(states[key].pos)
+      states[key].lbase = { ...Object.fromEntries(states[key].layers.map((l) => [l.id, { x: l.x, y: l.y, w: l.w, h: l.h }])), ...structuredClone(t.lbase || {}) }
+      states[key].cur = states[key].origin = snap(states[key])
+      states[key].hist = t.builtin || t.fresh || t.errors ? [] : [{ at: '12/05 22:03', snap: snap(states[key]) }]
+    }
+    st = states[key]
+    const k = st.k
+    if (!$('view-tpledit').contains(document.activeElement)) opener = document.activeElement
+    $('te-name').textContent = st.name; $('te-kind').textContent = k.name + (st.builtin ? ' · 內建' : '')
+    $('te-back').dataset.go = k.from
+    $('te-builtin').hidden = !st.builtin; $('te-builtin-text').textContent = `內建樣板不能直接改；第一次修改時會自動複製成「${copyOf(st.name)}」。`
+    $('te-errors').hidden = !st.errors; $('te-folder').hidden = st.builtin; $('te-css').value = st.css
+    $('te-sample').innerHTML = k.samples.map(([v, l]) => `<option value="${v}">${l}</option>`).join(''); $('te-sample').value = st.sample
+    $('te-stage').className = 'te-stage ' + (k.stage || '') + (' ' + (document.querySelector('.te-bgs [aria-pressed="true"]')?.dataset.bg || '')); frame.style.setProperty('--ar', k.ratio)
+    picker()
+    show('tpledit'); refresh(); status(); replayPreview(frame)
+    $('te-pick').focus()
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-tpl-edit]'); if (b) open(b.dataset.tplEdit) })
+  $('te-pick').addEventListener('change', (e) => open(e.target.value))
+  $('te-back').addEventListener('click', () => setTimeout(() => { if (opener?.isConnected) opener.focus() }))
+
+  $('te-side').addEventListener('click', (e) => {
+    const li = e.target.closest('.te-layer'); if (!li) return
+    const s = { t: li.dataset.t, id: li.dataset.id }
+    if (e.target.closest('[data-eye]')) {
+      if (s.t === 'l') layerOf(s.id).visible = !layerOf(s.id).visible
+      else { const p = partOf(s.id); if (p.show) st.vals[p.show] = !st.vals[p.show]; else st.hide[p.id] = !st.hide[p.id] }
+      change(); refresh(); $('te-side').querySelector(`.te-layer[data-t="${s.t}"][data-id="${s.id}"] [data-eye]`).focus()
+    } else if (e.target.closest('[data-move]')) {
+      const i = st.layers.findIndex((l) => l.id === s.id), j = i + +e.target.closest('[data-move]').dataset.move
+      st.layers.splice(j, 0, st.layers.splice(i, 1)[0]); change(); refresh()
+      $('te-side').querySelector(`.te-layer[data-id="${s.id}"] .te-lsel`).focus()
+    } else if (e.target.closest('[data-del]')) {
+      st.layers = st.layers.filter((l) => l.id !== s.id); if (same(st.sel, s)) st.sel = null
+      delete st.style[keyOf(s)]
+      change(); refresh(); toast('success', '已刪除圖層。'); $('te-add-img').focus()
+    } else if (e.target.closest('.te-lsel')) select(s)
+  })
+  $('te-whole-btn').addEventListener('click', () => select(null))
+  $('te-add-img').addEventListener('click', () => addLayer('image'))
+  $('te-add-text').addEventListener('click', () => addLayer('text'))
+  $('te-sample').addEventListener('change', (e) => { st.sample = e.target.value; draw(true); if (st.sel) form(); replayPreview(frame) })
+  $('te-replay').addEventListener('click', () => replayPreview(frame))
+  frame.addEventListener('dblclick', (e) => { // double-click a title to change its wording
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-part="title"], [data-part="event-title"], [data-part="title-name"]') // a drag's pointer capture retargets the click to the frame
+    if (!t || !frame.contains(t) || !WORDS[st.kind]) return
+    const kind = st.kind === 'alerts' ? st.sample : t.closest('[data-kind]')?.dataset.kind; if (!kind) return
+    if (st.kind === 'chat') st.wordKind = kind
+    openWords(st.kind, kind)
+  })
+  // wording dialog: saves to the alerts or chat settings at once; not a draft change, not an undo step
+  function setWords(o, kind, text) {
+    if (text) custom[o][kind] = text; else delete custom[o][kind]
+    const inp = document.querySelector(`[data-words-set="${o}:${kind}"]`); if (inp) inp.value = text
+    const [, def, fields, sample] = WORDS[o][kind], segs = (text || def).split(/(\{[^{}]+\})/).filter(Boolean)
+    document.querySelectorAll(`[data-words-thumb="${o}:${kind}"]`).forEach((el) => el.replaceChildren(...segs.map((seg) => {
+      const m = /^\{(.+)\}$/.exec(seg), f = m && (FIELD[m[1]] || m[1])
+      if (!m || !fields.includes(f)) return document.createTextNode(seg)
+      return f === 'user' && 'thumbName' in el.dataset ? Object.assign(document.createElement('strong'), { textContent: sample[f] }) : document.createTextNode(String(sample[f]))
+    })))
+    if (st && st.kind === o) { draw(true); form() }
+  }
+  let wordsFor = null
+  function wordsCheck() {
+    const fields = WORDS[wordsFor[0]][wordsFor[1]][2]
+    const bad = [...$('tw-text').value.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((x) => !fields.includes(FIELD[x] || x))
+    $('tw-err').hidden = !bad.length
+    $('tw-err').textContent = bad.length ? `${bad.map((x) => `{${x}}`).join('、')} 不是這個事件的欄位，會照原樣顯示。` : ''
+  }
+  function openWords(o, kind) {
+    const [label, def, fields] = WORDS[o][kind]; wordsFor = [o, kind]
+    $('tw-h').textContent = `「${label}」的文字`
+    $('tw-note').textContent = `所有${o === 'alerts' ? '特效' : '聊天室'}樣板共用，存檔後馬上生效。`
+    $('tw-text').value = custom[o][kind] || ''; $('tw-text').placeholder = def
+    $('tw-fields').innerHTML = fields.map((f) => `<button type="button" class="chipf" data-ins="${LABEL[f]}" aria-label="插入「${LABEL[f]}」">${LABEL[f]}</button>`).join('')
+    wordsCheck()
+    openDialog('tpl-words', (r) => {
+      if (r !== 'ok') return
+      setWords(o, kind, $('tw-text').value.trim())
+      toast('success', `已儲存「${label}」的文字，OBS 馬上使用。`)
+      setTimeout(() => $('te-form').querySelector('[data-words]')?.focus())
+    })
+  }
+  $('tw-text').addEventListener('input', wordsCheck)
+  $('tw-fields').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ins]'); if (!b) return
+    const i = $('tw-text'), ins = `{${b.dataset.ins}}`, a = i.selectionStart ?? i.value.length
+    if (i.value.length - ((i.selectionEnd ?? a) - a) + ins.length > 100) return // setRangeText skips maxlength
+    i.setRangeText(ins, a, i.selectionEnd ?? a, 'end'); i.focus(); wordsCheck()
+  })
+  $('tw-reset').addEventListener('click', () => { $('tw-text').value = ''; $('tw-text').focus(); wordsCheck() })
+  // the settings pages: the same wording, typed in place; chat events each switch on by themselves
+  $('alert-words-rows').innerHTML = Object.entries(WORDS.alerts).map(([k, [l, def]]) => `<div class="row"><label for="aw-${k}">${l}</label><input class="input" id="aw-${k}" data-words-set="alerts:${k}" maxlength="100" autocomplete="off" placeholder="${esc(def)}"></div>`).join('')
+  $('chat-ev-rows').innerHTML = Object.entries(WORDS.chat).map(([k, [l, def]]) => `<div class="row"><label for="cw-${k}">${l}</label><div class="ev-word"><input class="input" id="cw-${k}" data-words-set="chat:${k}" maxlength="100" autocomplete="off" placeholder="${esc(def)}">`
+    + `<label class="switch"><input type="checkbox" role="switch" data-chat-ev="${k}" aria-label="在 OBS 聊天室顯示「${l}」"><span></span></label></div></div>`).join('')
+  function setEvOn(kind, on) {
+    document.querySelector(`[data-chat-ev="${kind}"]`).checked = on
+    if (st && st.kind === 'chat') draw(true)
+    toast('success', `已${on ? '開啟' : '關閉'}「${WORDS.chat[kind][0]}」，OBS 聊天室馬上${on ? '顯示' : '不顯示'}。`)
+  }
+  document.addEventListener('change', (e) => {
+    const c = e.target.closest('[data-chat-ev]'); if (c && st && st.kind === 'chat') { draw(true); if (st.sel) form() }
+    const i = e.target.closest('[data-words-set]'); if (!i) return
+    const [o, kind] = i.dataset.wordsSet.split(':'); setWords(o, kind, i.value.trim())
+    toast('success', `已儲存「${WORDS[o][kind][0]}」的文字，OBS 馬上使用。`)
+  })
+  $('te-css').addEventListener('input', (e) => { st.css = e.target.value; change(); draw() })
+  const now = () => '今天 ' + new Date().toTimeString().slice(0, 5)
+  function applied() {
+    st.hist = [...st.hist, { at: now(), snap: snap(st) }].slice(-10); st.dirty = false
+    const acts = document.querySelector(`.tpl-acts[data-tpl="${st.key}"]`)
+    if (TPL[st.key].fresh) { delete TPL[st.key].fresh; if (acts) { delete acts.dataset.fresh; fillActs(acts); const cell = acts.closest('.tpl-cell'); cell.querySelector('input').disabled = false; cell.querySelector('.choice').removeAttribute('title') } }
+    status()
+  }
+  $('te-apply').addEventListener('click', () => { applied(); toast('success', `已把「${st.name}」套用到 OBS。`) })
+  function renderHist() {
+    const last = st.hist.length - 1, btn = (i) => `<button class="btn btn-text" type="button" data-close data-restore="${i}">還原</button>`
+    $('th-list').innerHTML = st.hist.length ? st.hist.map((h, i) => `<li><b>${h.at}</b>${i === last ? '<span class="tag t-on">OBS 正在用</span>' + (st.dirty ? btn(i) : '') : btn(i)}</li>`).reverse().join('')
+      : '<li class="muted">還沒套用過。</li>'
+  }
+  $('dlg-tpl-history').addEventListener('click', (e) => { // restoring makes that version both the draft and what OBS shows
+    const b = e.target.closest('[data-restore]'); if (!b) return
+    const h = st.hist[+b.dataset.restore]
+    jump(h.snap); applied(); toast('success', `已還原到 ${h.at} 的版本，OBS 已更新。`)
+  })
+  // the ⋯ menu: actions used now and then
+  const menu = $('te-menu'), more = $('te-more')
+  function closeMenu(back) { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); if (back) more.focus() }
+  more.addEventListener('click', () => {
+    if (!menu.hidden) { closeMenu(); return }
+    menu.querySelector('[data-te="rename"]').hidden = menu.querySelector('[data-te="hist"]').hidden = st.builtin
+    menu.querySelector('[data-te="discard"]').disabled = !st.dirty
+    menu.hidden = false; more.setAttribute('aria-expanded', 'true')
+    const r = more.getBoundingClientRect()
+    menu.style.top = `${Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`; menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`
+    menu.querySelector('button:not(:disabled):not([hidden])').focus()
+  })
+  document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('#te-menu, #te-more')) closeMenu() })
+  document.addEventListener('scroll', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeMenu() }, true)
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll('button:not(:disabled):not([hidden])')], i = items.indexOf(document.activeElement)
+    if (e.key === 'Escape') { e.preventDefault(); closeMenu(true) }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus() }
+  })
+  function askName(title, value, done) {
+    $('tnm-h').textContent = title; $('tnm-name').value = value
+    openDialog('tpl-name', (v) => { const n = $('tnm-name').value.trim(); if (v === 'ok' && n) done(n) })
+  }
+  menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-te]'); if (!b) return
+    closeMenu(true)
+    const act = b.dataset.te
+    if (act === 'rename') askName('重新命名', st.name, (n) => {
+      st.name = TPL[st.key].name = n; $('te-name').textContent = n; picker()
+      const acts = document.querySelector(`.tpl-acts[data-tpl="${st.key}"]`)
+      if (acts) { acts.dataset.name = n; acts.closest('.tpl-cell').querySelector('.radio').nextSibling.textContent = n; fillActs(acts) }
+      toast('success', `已改名為「${n}」。`)
+    })
+    if (act === 'saveas') askName('另存新樣板', copyOf(st.name), (n) => { const key = dup(st.key, n); toast('success', `已另存成「${n}」，原樣板不變。`); setTimeout(() => open(key)) })
+    if (act === 'url') { const [k, ...m] = urlToast(st.name, !!TPL[st.key]?.fresh).split(':'); toast(k, m.join(':')) }
+    if (act === 'hist') { renderHist(); openDialog('tpl-history') }
+    if (act === 'export') toast('success', `已匯出「${st.name}.zip」。`)
+    if (act === 'discard') { jump(st.hist.at(-1)?.snap || st.origin); toast('success', '已捨棄未套用的變更，按復原可以拿回來。') }
+  })
+  $('te-undo').addEventListener('click', () => step(-1))
+  $('te-redo').addEventListener('click', () => step(1))
+  document.addEventListener('keydown', (e) => { // text boxes keep their own undo
+    if ($('view-tpledit').hidden || document.querySelector('dialog[open]') || !(e.ctrlKey || e.metaKey) || e.altKey) return
+    if (e.target.closest?.('input:not([type="range"]):not([type="checkbox"]):not([type="color"]), textarea, select, [contenteditable]')) return
+    const k = e.key.toLowerCase()
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); step(-1) }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); step(1) }
+  })
+  // canvas background: dark or light checks, or a reference image (preview only: never uploaded, saved, sent to OBS or backed up)
+  // a data: URL, since the admin CSP allows data: images and not blob:
+  let refImg = '', reader = null
+  function dropRef() {
+    reader?.abort(); reader = null; refImg = ''
+    $('te-stage').style.removeProperty('--te-ref'); if ($('te-stage').classList.contains('ref')) setBg('')
+  }
+  const editorShow = show
+  show = (name, ...rest) => { if (name !== 'tpledit' && (refImg || reader)) dropRef(); return editorShow(name, ...rest) }
+  function setBg(m) {
+    document.querySelectorAll('.te-bgs [data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === m)))
+    $('te-ref-swap').hidden = m !== 'ref'
+    $('te-stage').classList.toggle('light', m === 'light'); $('te-stage').classList.toggle('ref', m === 'ref')
+  }
+  document.querySelector('.te-bgs').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    if (b.id === 'te-ref-swap' || (b.dataset.bg === 'ref' && !refImg)) $('te-ref-file').click(); else setBg(b.dataset.bg)
+  })
+  $('te-ref-file').addEventListener('change', (e) => {
+    const f = e.target.files[0]; e.target.value = ''
+    if (!f) return
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) { toast('warn', '參考底圖只收 PNG、JPG、GIF、WebP。'); return }
+    if (f.size > 20 * 1024 * 1024) { toast('warn', '參考底圖最多 20 MB。'); return }
+    reader?.abort()
+    const r = (reader = new FileReader())
+    r.onload = () => { if (reader !== r) return; reader = null; refImg = r.result; $('te-stage').style.setProperty('--te-ref', `url("${refImg}")`); setBg('ref') }
+    r.readAsDataURL(f)
+  })
+  $('te-form').addEventListener('input', (e) => {
+    const t = e.target
+    if (t.id === 'te-role') { st.role = t.value; form(); draw(true); $('te-role').focus(); return }
+    if (t.id === 'te-wkind') { st.wordKind = t.value; form(); $('te-wkind').focus(); return }
+    if (t.dataset.same) { st.vals[t.dataset.same] = !t.checked; change(); draw(); form(); $('te-form').querySelector(`[data-same="${t.dataset.same}"]`).focus(); return }
+    if (t.dataset.evOn) { setEvOn(t.dataset.evOn, t.checked); return } // a chat setting, not the template: saves at once
+    if (t.dataset.rv || t.dataset.rc || 'ricon' in t.dataset) { // a role's look
+      const key = 'role:' + st.role, x = (st.variants[key] ||= { vars: {} }), k = t.dataset.rv || t.dataset.rc
+      if (t.dataset.rv) {
+        if (!t.checked) delete x.vars[k]
+        else x.vars[k] = st.vals[k]
+      } else if ('ricon' in t.dataset) { if (t.value) x.icon = t.value; else delete x.icon }
+      else if (k === 'msgAlpha') { x.vars.msgAlpha = clamp(+t.value, [0, 100]); t.nextElementSibling.textContent = t.value + '%' }
+      else if (/^#[0-9a-f]{6}$/i.test(t.value)) x.vars[k] = t.value
+      if (!Object.keys(x.vars).length && !x.icon) delete st.variants[key]
+      change(); draw(); assetState()
+      if (t.dataset.rv || 'ricon' in t.dataset) { const q = t.dataset.rv ? `[data-rv="${k}"]` : '#te-ricon'; form(); $('te-form').querySelector(q).focus() } // shows or hides fields, marks the role as changed
+      return
+    }
+    if (t.dataset.adv) { // advanced style: each field is checked against its range or list before it reaches the preview
+      const k = t.dataset.adv, a = (st.style[keyOf(st.sel)] ||= {})
+      if (ADV[k]) { const v = +t.value; if (t.value === '') delete a[k]; else if (Number.isFinite(v)) a[k] = Math.min(ADV[k][1], Math.max(ADV[k][0], v)); if (k === 'op') t.nextElementSibling.textContent = t.value + '%' }
+      else if (ADV_SEL[k]) { if (ADV_SEL[k].includes(t.value)) a[k] = t.value }
+      else if (/^#[0-9a-f]{6}$/i.test(t.value)) a[k] = t.value
+      $('te-form').querySelector('[data-adv-reset]').disabled = !Object.keys(a).length
+      change(); draw()
+      if (st.sel.t === 'l' && layerOf(st.sel.id).type === 'text') setBox(st.sel, { ...layerOf(st.sel.id) })
+      return
+    }
+    if (t.dataset.lvar) { // a layer property
+      const l = layerOf(st.sel.id), k = t.dataset.lvar
+      l[k] = t.type === 'range' ? +t.value : t.value
+      if (t.type === 'range') t.nextElementSibling.textContent = t.value + (k === 'opacity' ? '%' : 'px')
+      change(); draw(); assetState(); if (k === 'text' || k === 'file') { layers(); $('te-part-h').textContent = nameOf(st.sel) }
+      if (l.type === 'text') setBox(st.sel, { ...l }) // new text, font or size can make it taller
+      return
+    }
+    const d = t.dataset.var && allVars().find((x) => x.k === t.dataset.var); if (!d) return
+    st.vals[d.k] = d.type === 'toggle' ? t.checked : d.type === 'range' ? +t.value : t.value
+    if (d.type === 'range') t.nextElementSibling.textContent = t.value + d.unit
+    if (d.k === 'layout') st.off = {} // offsets were set for the other layout and would push parts off
+    change(); draw(); assetState(); if (st.k.parts.some((p) => p.show === d.k)) layers(); if (d.k === 'anim') replayPreview(frame)
+  })
+  $('te-form').addEventListener('change', (e) => {
+    const t = e.target, v = +t.value
+    if (t.dataset.adv && ADV[t.dataset.adv] && t.value !== '') { const a = st.style[keyOf(st.sel)]; if (a && a[t.dataset.adv] != null) t.value = a[t.dataset.adv]; return } // show the clamped value
+    if (!t.dataset.pos && !t.dataset.off) return
+    if (t.value === '' || !Number.isFinite(v)) return
+    if (t.dataset.pos) setBox(st.sel, { ...boxOf(st.sel), [t.dataset.pos]: v }, t.dataset.pos === 'w' || t.dataset.pos === 'h')
+    else setOff(st.sel.id, { ...offOf(st.sel.id), [t.dataset.off]: v })
+  })
+  $('te-form').addEventListener('toggle', (e) => {
+    const b = e.target.dataset?.box; if (b === 'adv') st.advOpen = e.target.open; if (b === 'asset') st.assetOpen = e.target.open
+    if (b === 'roles' && st.roleOpen !== e.target.open) { // the canvas shows every role and dims the others while role looks are open
+      st.roleOpen = e.target.open
+      if (st.roleOpen && st.sample !== 'mix') { st.sample = 'mix'; $('te-sample').value = 'mix' }
+      draw(true)
+    }
+  }, true) // keep the folds open across redraws
+  $('te-form').addEventListener('click', (e) => {
+    if (e.target.closest('[data-words]')) { openWords(st.kind, curKind()); return }
+    if (e.target.closest('[data-role-reset]')) { delete st.variants['role:' + st.role]; change(); draw(); assetState(); form(); $('te-role').focus(); return }
+    if (e.target.closest('[data-adv-reset]')) { delete st.style[keyOf(st.sel)]; change(); refresh(); return }
+    if (e.target.closest('[data-sel-css]')) { // start a rule for this part in the extra CSS, cursor inside the braces
+      const rule = `${selQuery(st.sel)} {\n  \n}`
+      st.css = (st.css.trim() ? st.css.replace(/\s*$/, '\n\n') : '') + rule
+      $('te-css').value = st.css; change(); select(null)
+      const box = $('te-css'); box.closest('details').open = true; box.focus(); box.setSelectionRange(st.css.length - 2, st.css.length - 2)
+      return
+    }
+    const del = e.target.closest('[data-asset-del]')
+    if (del) {
+      const [kind, ...rest] = del.dataset.assetDel.split(':'), f = rest.join(':')
+      if (inUse(f)) return
+      if (kind === 'font') st.fonts = st.fonts.filter((x) => x !== f); else st.files = st.files.filter((x) => x !== f)
+      change(); form(); toast('success', `已刪除 ${f}。`)
+      ;($('te-form').querySelector('[data-asset-del]:not(:disabled)') || $('te-form').querySelector('details[data-box="asset"] summary'))?.focus()
+      return
+    }
+    const up = e.target.closest('[data-upload]')
+    if (up) { const sel = $(up.dataset.for), f = upload(up.dataset.upload); if (![...sel.options].some((o) => o.value === f)) sel.add(new Option(f, f)); sel.value = f; sel.dispatchEvent(new Event('input', { bubbles: true })); return }
+    const a = e.target.closest('[data-align]'), k = st.k, s = st.sel
+    if (e.target.closest('[data-reset]')) { if (s.t === 'l') setBox(s, { ...st.lbase[s.id] }); else if (partOf(s.id).nudge) setOff(s.id, { ...OFF0 }); else setBox(s, { ...st.base[s.id] }); return }
+    if (!a) return
+    const m = Math.max(0, +$('te-margin').value || 0), p = { ...boxOf(s) }, h = heightOf(s), [v, hz] = a.dataset.align
+    st.margin = m
+    p.x = hz === 'l' ? m : hz === 'r' ? k.w - p.w - m : (k.w - p.w) / 2
+    p.y = v === 't' ? m : v === 'b' ? k.h - h - m : (k.h - h) / 2
+    setBox(s, p)
+  })
+  // pressing selects what is under the pointer (empty canvas: the whole template); dragging moves that same thing, if it can move
+  let drag = null
+  function endDrag() { if (drag) { const stop = drag; drag = null; stop() } }
+  frame.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || drag) return
+    const handle = e.target.closest('.te-handle'), hit = e.target.closest('[data-layer], [data-part]')
+    if (!hit) { if (st.sel) select(null); return }
+    const s = hit.dataset.layer ? { t: 'l', id: hit.dataset.layer } : { t: 'p', id: hit.dataset.part }
+    const wk = st.kind === 'chat' && hit.closest('[data-kind]')?.dataset.kind // the event clicked is the one whose wording the panel shows
+    if (wk && wk !== st.wordKind) { st.wordKind = wk; if (same(s, st.sel)) form() }
+    if (!same(s, st.sel)) select(s)
+    if (!movable(s) && !handle) return
+    e.preventDefault()
+    const el = frame.querySelector(selQuery(s)), pid = e.pointerId, sx = e.clientX, sy = e.clientY
+    const scale = st.k.w / frame.getBoundingClientRect().width, w0 = el.getBoundingClientRect().width
+    const nd = s.t === 'p' && partOf(s.id).nudge, sv = nd && partOf(s.id).size, v0 = sv ? st.vals[sv] : 0
+    const p0 = nd ? { ...offOf(s.id) } : { ...boxOf(s) }, resize = !!handle
+    let moved = false
+    const move = (ev) => {
+      if (ev.pointerId !== pid) return
+      const dx = (ev.clientX - sx) * scale, dy = (ev.clientY - sy) * scale
+      if (!moved && Math.hypot(dx, dy) < 4 * scale) return
+      moved = true
+      if (nd && resize) setVar(sv, v0 * (1 + (ev.clientX - sx) / w0))
+      else if (nd) setOff(s.id, { ...p0, x: p0.x + dx, y: p0.y + dy })
+      else setBox(s, resize ? { ...p0, w: p0.w + dx, h: (p0.h ?? 0) + dy } : { ...p0, x: p0.x + dx, y: p0.y + dy }, resize)
+    }
+    const up = (ev) => { if (ev.pointerId === pid) endDrag() }
+    const evs = ['pointerup', 'pointercancel', 'lostpointercapture']
+    frame.addEventListener('pointermove', move); evs.forEach((t) => frame.addEventListener(t, up))
+    drag = () => {
+      frame.removeEventListener('pointermove', move); evs.forEach((t) => frame.removeEventListener(t, up))
+      if (frame.hasPointerCapture(pid)) frame.releasePointerCapture(pid)
+    }
+    try { frame.setPointerCapture(pid) } catch { /* synthetic events have no active pointer */ }
+  })
+  frame.addEventListener('keydown', (e) => {
+    const el = e.target.closest('.mv, .nd, .lyr'), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (!el || !d) return
+    e.preventDefault()
+    const s = el.dataset.layer ? { t: 'l', id: el.dataset.layer } : { t: 'p', id: el.dataset.part }, step = Math.max(1, Math.round(st.k.w / 200)) * (e.shiftKey ? 10 : 1)
+    if (!same(s, st.sel)) { select(s); frame.querySelector(selQuery(s)).focus() }
+    if (s.t === 'p' && partOf(s.id).nudge) { const o = offOf(s.id); setOff(s.id, { x: o.x + d[0] * step, y: o.y + d[1] * step }) }
+    else { const p = { ...boxOf(s) }; p.x += d[0] * step; p.y += d[1] * step; setBox(s, p) }
+  })
+
+  // import: pick a zip, see whether it passes the checks, then add it (the first pick passes, the next shows a rejected file)
+  let picks = 0, importName = ''
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tpl-import]'); if (!b) return
+    importName = b.dataset.tplImport; picks = 0
+    const kind = b.parentElement.querySelector('[data-tpl-new]').dataset.tplNew
+    $('ti-ok').hidden = true; $('ti-bad').hidden = true; $('ti-ok-btn').disabled = true; $('ti-file').textContent = importName + '.zip'
+    openDialog('tpl-import', (v) => {
+      if (v !== 'import') return
+      const key = newKey(kind); TPL[key] = { name: importName, fresh: true }
+      addCell(Object.keys(TPL).find((x) => x.startsWith(kind + ':')), key, importName)
+      toast('success', `已匯入「${importName}」。`)
+    })
+  })
+  $('ti-pick').addEventListener('click', () => { const bad = picks++ % 2 === 1; $('ti-ok').hidden = bad; $('ti-bad').hidden = !bad; $('ti-ok-btn').disabled = bad })
+
+  // reloading on the editor's address has no template chosen yet; open the default chat template
+  if (START_PAGE === 'tpledit') open('chat:default')
 })()
 </script>
 <script>
