@@ -1,12 +1,12 @@
-<!-- source: docs/modules/checkin.md source-sha256: 4a7defa7f93f0276d10661c70b8678ed464f5ea4b6151010608504c8f9125b6f -->
-[繁體中文](checkin.md) | **English**
+<!-- source: docs/modules/checkin.md source-sha256: 688df05474629054408aed66e6e84736300d467e1983277124ed338afff312d0 -->
+[繁體中文](../../modules/checkin.md) | **English**
 
 # Daily check-in
 
-A complex module (see [architecture.en.md](../architecture.en.md) §3). This document covers only rules and acceptance.
+A complex module (see [architecture.md](../architecture.md) §3). This document covers only rules and acceptance.
 
 ## Rules
-- A viewer checks in by typing `!<command>` in chat: only the first word of the message counts, and ASCII letters ignore case. The command (default `打卡`, stored without the `!`) and who may use it (default everyone) live in the shared chat command table ([architecture.md](../architecture.en.md) "Chat commands"); a name another feature's command has is refused when saving, saying who has it. Someone not allowed typing the command does not check in; the broadcaster always may.
+- A viewer checks in by typing `!<command>` in chat: only the first word of the message counts, and ASCII letters ignore case. The command (default `打卡`, stored without the `!`) and who may use it (default everyone) live in the shared chat command table ([architecture.md](../architecture.md) "Chat commands"); a name another feature's command has is refused when saving, saying who has it. Someone not allowed typing the command does not check in; the broadcaster always may.
 - A channel points reward can also be chosen in the settings (its Twitch reward ID is stored; the list is read from Twitch): redeeming it checks the viewer in. The check-in module receives redemption records' `RedemptionRecorded` through the outbox; with no reward set, or for any other reward, nothing is checked in. A refunded redemption does not undo the check-in.
 - One redemption checks in only once: handled event IDs are kept in an inbox, written in the same transaction as the check-in, so redelivery changes nothing.
 - A viewer counts once per business day, whether the command or the redemption came first. A unique constraint in the database (viewer + business day) also blocks repeats, not just the code.
@@ -15,7 +15,7 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 - Redemptions made while the program is closed never arrive (a Twitch limitation); redemptions received while it runs but not yet handled are applied after a restart, counted for the business day of the redemption.
 - While the module is disabled, chat check-in commands are dropped, like other in-memory events; existing records are kept.
 - When a chat check-in fails to write (for example, the database is briefly busy), it is retried after 1, 2 and 4 seconds while later check-ins wait in order; if it still fails, it is logged, the number of such failures since this start is returned as `failed_writes` with the viewer list, and the check-in page shows a notice.
-- Disabling offers "pause" or "off" ([architecture.en.md](../architecture.en.md) §4):
+- Disabling offers "pause" or "off" ([architecture.md](../architecture.md) §4):
   - Pause: redemptions stay in the outbox and retries are not counted; the settings page shows how many are waiting and when the oldest was redeemed; after re-enabling they check in in order, on the business day of each redemption.
   - Off: a warning comes first; redemptions from the disabled period (including those kept while paused) are marked skipped and never applied after re-enabling. Switching from pause to off skips the kept ones too.
 - A redemption that keeps failing (5 attempts) moves to the failed list and no longer holds back later ones; the settings page lists it with "retry" (attempts start over) and "skip".
@@ -32,7 +32,7 @@ A complex module (see [architecture.en.md](../architecture.en.md) §3). This doc
 - `/overlay/checkin/`: a successful check-in shows the viewer's name, avatar and stamp card, with a different effect when the card fills up; many check-ins at once show one card at a time, in order; repeat check-ins on the same day show nothing by default, and the card style can choose to show them (nothing is recorded; a redelivered redemption event never shows again).
 - Card style (the 卡片樣式 tab): a built-in preset (簡約 simple, 手帳 journal), a background color or image, a stamp color or image, slots per row, a title and a description (they may hold `#觀眾#` `#章數#` `#次數#` `#格數#`, filled in by the Host and shown by the overlay as text only), and the entry animation (slide, fade, pop or none; with none the stamp stays still too); an animation pack (a zip of HTML, CSS, images, fonts and sounds, with no code) can also be uploaded and picked like a preset, 格式說明 (format help) says what a zip may hold, and 下載範例 (download sample) saves a sample pack that uploads unchanged (the journal one while the journal style is picked, otherwise the simple one). The preview is 2:1 like the suggested OBS size; with few slots per row and many slots, the built-in card shrinks until all of it fits. The preview replays only on the replay button, a new entry animation or the other preview case; other changes just update it. After saving, the next card uses the new style; 在 OBS 試播 (test in OBS) queues a sample card in the saved style without recording anything. Images may only be PNG, JPG, GIF or WebP (no SVG), the extension must match the start of the file, at most 5 MB; they are stored in the data folder's `checkin/` and backed up and restored with the rest.
 - Each row of the full page can push the viewer's stamp card to the screen (queued on the presentation queue, no check-in recorded); 隱藏畫面卡片 at the top takes the card on screen away at once.
-- The simulator in the drawer tests the overlay without writing records. Details in [architecture.en.md](../architecture.en.md) "Stamp card overlay".
+- The simulator in the drawer tests the overlay without writing records. Details in [architecture.md](../architecture.md) "Stamp card overlay".
 
 ## Import
 - Pick a JSON file on the full page: the admin UI reads the file and sends its content to the Host for a preview (how many viewers would be added or updated, and how many entries would be skipped, with reasons), and writes it in one transaction only after confirmation. The original file is never changed. Files are limited to 5 MB.

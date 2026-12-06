@@ -1,9 +1,9 @@
-<!-- source: docs/design/pairing.md source-sha256: b894e55c1af074943d2f4f4c8ea717d5678cee74a102dd89e033a5ddb38dfdc3 -->
-[繁體中文](pairing.md) | **English**
+<!-- source: docs/design/pairing.md source-sha256: 1906ae07f2a1807a898f2e216d5be459cd88ec4e221d4c5325b5408caca6b717 -->
+[繁體中文](../../design/pairing.md) | **English**
 
 # Pairing: phone console and OBS dock
 
-Status: design decided (2026-11-29), not implemented. The rules in force are in [architecture.en.md](../architecture.en.md) ("local API security"); the rule changes in section 10 need approval first.
+Status: design decided (2026-11-29), not implemented. The rules in force are in [architecture.md](../architecture.md) ("local API security"); the rule changes in section 10 need approval first.
 
 ## 1. Goal and scope
 
@@ -165,7 +165,7 @@ Log successful pairing, revocation, a code voided for too many wrong attempts, a
 
 ## 10. Proposed changes to the `AGENTS.md` security rules
 
-Not applied; once approved, they change in the same PR as the implementation, and [architecture.en.md](../architecture.en.md) and [dev.en.md](../dev.en.md) are updated with them. All concern the `Security` item under Hard rules.
+Not applied; once approved, they change in the same PR as the implementation, and [architecture.md](../architecture.md) and [dev.md](../dev.md) are updated with them. All concern the `Security` item under Hard rules.
 
 **Proposal A (bind address)**, replaces `bind HTTP/WebSocket to 127.0.0.1 only.`:
 
@@ -228,4 +228,4 @@ What to check:
 - A session expires after 90 days idle; at most 10 devices.
 - Pairing needs no extra "Allow" on the computer.
 - No QR code in the first version.
-- This document lives in `docs/design/`, and "documentation rules" in [dev.en.md](../dev.en.md) lists the folder.
+- This document lives in `docs/design/`, and "documentation rules" in [dev.md](../dev.md) lists the folder.

@@ -1,9 +1,9 @@
-<!-- source: docs/modules/songs.md source-sha256: a357c95de9562748ad55260f08dae3c6d1bd00d5b33bed58d80eab4d3946a9a3 -->
-[繁體中文](songs.md) | **English**
+<!-- source: docs/modules/songs.md source-sha256: c0ca44cec7aedbfc412a75599c4fbfc98403dcb04e2ab9fd2287949609fa2302 -->
+[繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
 
-A complex module (see [architecture.en.md](../architecture.en.md) §3): a song is stored only once, requests have illegal state transitions, the rules (per-viewer limits, the same song's cooldown) must hold the same way for every way of requesting, and songs requested with channel points involve refunds, so mistakes hurt viewers' trust directly. This file covers only rules, state transitions and acceptance.
+A complex module (see [architecture.md](../architecture.md) §3): a song is stored only once, requests have illegal state transitions, the rules (per-viewer limits, the same song's cooldown) must hold the same way for every way of requesting, and songs requested with channel points involve refunds, so mistakes hurt viewers' trust directly. This file covers only rules, state transitions and acceptance.
 
 Module `songs` (the feature list's song requests: the requests, song list and request rules pages), on by default (it needs no Twitch scope).
 

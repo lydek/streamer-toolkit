@@ -1,15 +1,15 @@
-<!-- source: docs/decisions.md source-sha256: e2c8fe0eff279749ddec8098eb9763b76fac9022a66c2df18afd516e755e6433 -->
-[繁體中文](decisions.md) | **English**
+<!-- source: docs/decisions.md source-sha256: 1ed4959086b9aad167f8746775491403ab4f8a9e23aafb7d9e4652db57f789b0 -->
+[繁體中文](../decisions.md) | **English**
 
 # Technical decisions
 
-Everything below is decided (2026-11-12). Change an item only when it causes a real problem, and add one line to the "Change log" at the bottom when you do. Layer and module rules are in [architecture.en.md](architecture.en.md).
+Everything below is decided (2026-11-12). Change an item only when it causes a real problem, and add one line to the "Change log" at the bottom when you do. Layer and module rules are in [architecture.md](architecture.md).
 
 ## Choices
 | Item | Decision |
 |---|---|
 | Architecture | DDD + Clean Architecture, implemented as a Modular Monolith |
-| DDD scope | Tactical patterns only in complex modules; criteria in architecture.en.md |
+| DDD scope | Tactical patterns only in complex modules; criteria in architecture.md |
 | Module layout | Cargo workspace, one crate per module, with `domain`/`application`/`infrastructure` folders inside; thin modules keep all three layers too |
 | Module communication | Public application service traits + domain events (through the outbox); integration events such as chat are only broadcast in memory |
 | Data ownership | One SQLite file, tables owned by modules, no cross-module joins; write transactions always use `BEGIN IMMEDIATE` (or a single writer connection) |
@@ -17,7 +17,7 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Backend | Rust + Axum |
 | Desktop/frontend | Tauri 2 + Vue 3 + TypeScript |
 | Database access | SQLite + SQLx, schema managed by migrations |
-| Communication | All clients use HTTP (commands/queries) + WebSocket (events), with snapshot + resync on reconnect; the exception is a few Tauri IPC commands (see architecture.en.md) |
+| Communication | All clients use HTTP (commands/queries) + WebSocket (events), with snapshot + resync on reconnect; the exception is a few Tauri IPC commands (see architecture.md) |
 | API contract | Code-first: generate OpenAPI and TS types from Rust |
 | Event format | Envelope from the first version: `id`, `type`, `version`, `seq`, `occurredAt`, `source` |
 | Host lifecycle | Same process as Tauri; closing the window hides it to the system tray; single instance |
@@ -27,9 +27,9 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Releases | Always built with `tauri build`; never distribute builds without `tauri/custom-protocol` |
 | Overlay customization | First version allows HTML/CSS templates only; the chat and alert templates are picked from built-in styles in the admin UI (alerts have no folder template), with no in-app editing, uploads or font and color adjustments; the admin UI has no entry for the chat's custom template in the data folder (`custom`); it is set by hand in `settings.json` and takes effect after a restart |
 | Platforms | Windows first; macOS to be evaluated later; Linux not supported |
-| Decision records | This file + architecture.en.md; no ADRs |
+| Decision records | This file + architecture.md; no ADRs |
 | Document structure | README + four files under `docs/` (scope/architecture/decisions/dev); complex modules also get `docs/modules/<module>.md` |
-| Document language | README and `docs/` are bilingual: Traditional Chinese is authoritative, the English version is the matching `.en.md`; write Chinese only while working and generate English before committing docs; sync is checked by hash (rules in dev.en.md). Archived documents are not translated |
+| Document language | README and `docs/` are bilingual: Traditional Chinese is authoritative, the English version sits at the matching path under `docs/en/`; write Chinese only while working and generate English before committing docs; sync is checked by hash (rules in dev.md). Archived documents are not translated |
 | Code language conventions | Identifiers, comments, API/DB fields and error codes are always English |
 | Commits | English Conventional Commits, e.g. `feat(checkin): add daily check-in rule` |
 | Backlog | GitHub Issues (labels by phase, `phase-0` to `phase-9`, plus `later` and `bug`), not in documents |
@@ -50,9 +50,9 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Token refresh | Only one refresh at a time; write the new refresh token to keyring before using the new access token, and if that write fails, keep the new tokens in memory and retry the write (if the app closes before the retry succeeds, the next start requires logging in again); if refresh fails (400/401), restart the Device Code Flow and show "login required" in the UI. Public-client refresh tokens expire after 30 days, so long inactivity requires logging in again |
 | Admin window | Loads the Host URL `http://127.0.0.1:<port>/admin` (same origin as the API, no CORS); may only navigate to `/admin` paths, and opening new windows is always denied; `/admin` sends a strict CSP; the Twitch verification page is opened in the system browser by a Rust command; zoom hotkeys enabled (`zoom_hotkeys_enabled(true)`: `Ctrl` with `+`/`-`, `Ctrl` with the mouse wheel); minimum content area 360×480 (width×height) |
 | Tauri IPC permissions | App commands declared with `AppManifest`; three capabilities: small port-change page (`port` window only), admin window dev (local, `admin` window only), admin window release build (remote, created at startup for the actual port, URLs limited to the Host origin, path restricted by `on_navigation`); "dev" means the `tauri/custom-protocol` feature is off (`cfg(dev)`): `tauri build` turns it on and is the only distributable build; `tauri dev` and plain cargo commands are dev; `apps/desktop` decides and tells the Host through runtime configuration |
-| Local API security | Per-launch random admin token, delivered to the admin window over an IPC command and kept in memory only; Host header allowlist; Origin checks (`Origin: null` rejected); overlays are read-only, carry no token, and every response on overlay and template paths sends `script-src 'self'; object-src 'none'`; the template directory serves only non-script files with `nosniff`; template previews go in a sandboxed iframe and receive data via `postMessage` (details in architecture.en.md) |
+| Local API security | Per-launch random admin token, delivered to the admin window over an IPC command and kept in memory only; Host header allowlist; Origin checks (`Origin: null` rejected); overlays are read-only, carry no token, and every response on overlay and template paths sends `script-src 'self'; object-src 'none'`; the template directory serves only non-script files with `nosniff`; template previews go in a sandboxed iframe and receive data via `postMessage` (details in architecture.md) |
 | Port | Fixed default port `47810` (`47811` in a dev build's new directory). If the configured port is occupied, do not change it automatically; instead, open the small port-change page for the user to choose another port and retry. On the first launch of a data directory, if the default port is occupied, automatically select and save an available port |
-| Data directory | Each data directory serves as an application data unit, identified by its `instance-id`: the one given by `--data-dir`, otherwise the `data` folder next to the executable; settings, logs, cache and WebView2 data all live in it; only one instance may run per data directory, different data directories can run side by side; Twitch sign-in is per data directory; an unwritable data directory shows an error and exits (details in architecture.en.md §6) |
+| Data directory | Each data directory serves as an application data unit, identified by its `instance-id`: the one given by `--data-dir`, otherwise the `data` folder next to the executable; settings, logs, cache and WebView2 data all live in it; only one instance may run per data directory, different data directories can run side by side; Twitch sign-in is per data directory; an unwritable data directory shows an error and exits (details in architecture.md §6) |
 | Frontend files | Admin UI and overlays embedded into the executable with `rust-embed`, served by the Host; the small port-change page serves as Tauri's `frontendDist`; `app.windows: []`, with all windows created from Rust (in `setup` or after a successful port retry); the build `assets/` directory and the template paths (`/templates`, built-in templates included) send `Access-Control-Allow-Origin: *` so the preview iframe can load them |
 | Dev mode | Vite dev server + proxy (`/api`, `/ws`, `/templates`, `/sounds`, `/music`, `/media`, `/checkin`, target `http://127.0.0.1:<port>`, with the port read from the dev data folder's `settings.json` on every request, `changeOrigin: true` and `ws: true`) to the Host; Tauri `build.devUrl` set to the Vite URL, Vite `server.strictPort: true`; Vite sends the same CSP as the Host (the `/admin` or overlay one); in dev mode Vite allows the `null` origin on everything except `/api`, `/ws`, `/templates`, `/sounds`, `/music`, `/media` and `/checkin` (`server.cors: false` + middleware), with Cargo's `target` folder and any `DEV_DATA_DIR` added to `server.fs.deny` (dev data folders the `null` origin must not read); dev mode adds the Vite origin to the Origin allowlist |
 | Test fakes | `crates/fakes` (binary `fake-services`): a fake OBS (obs-websocket 5) and a fake Twitch that answer only the requests this app sends and bind `127.0.0.1` only; no crate depends on it, it is not in the release zip, and it is not published on its own. It lives in this repo so the fakes change in the same commit as the `integrations` clients, and integration tests run the real clients against them. Its WebSocket servers use `axum` (`obws` and `tokio-tungstenite` stay in `integrations`) |
@@ -63,20 +63,20 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 ## Packages
 | Purpose | Package |
 |---|---|
-| Domain event dispatch | Custom outbox dispatcher: events are written to the outbox table in the same transaction as the business data, dispatched in the background with delivery state tracked per subscriber, retried on failure and shown in the UI, and resent after a restart; when disabling a module the streamer chooses "pause" (events kept and delivered after re-enabling) or "off" (after a warning, events from the disabled period skipped); events past the retry cap move to a dead-letter queue; fully delivered events are cleaned up periodically; subscribers deduplicate by event ID with an inbox table (details in architecture.en.md) |
-| Migrations | Each module has its own folder, files use timestamp versions (globally unique); `host` merges them into a single SQLx Migrator at startup; rules and dev command in architecture.en.md |
+| Domain event dispatch | Custom outbox dispatcher: events are written to the outbox table in the same transaction as the business data, dispatched in the background with delivery state tracked per subscriber, retried on failure and shown in the UI, and resent after a restart; when disabling a module the streamer chooses "pause" (events kept and delivered after re-enabling) or "off" (after a warning, events from the disabled period skipped); events past the retry cap move to a dead-letter queue; fully delivered events are cleaned up periodically; subscribers deduplicate by event ID with an inbox table (details in architecture.md) |
+| Migrations | Each module has its own folder, files use timestamp versions (globally unique); `host` merges them into a single SQLx Migrator at startup; rules and dev command in architecture.md |
 | Error handling | `thiserror` (domain/application, mapped to error codes) + `anyhow` (only in the host composition root and startup); error codes use `<area>.<reason>` (e.g. `twitch.sign_in_required`), the API returns `{"code": …}`, the UI shows the message for the resource key `errors.<code>`, and logs use a `code` field too |
 | Time | `jiff` (the time zone data is built into the program; the Windows time zone settings are not read); stored and sent times are UTC RFC 3339 ending in `Z`, with the formats kept in `toolkit_core::time` |
 | IDs | UUID v7 (`uuid`); external IDs (e.g. Twitch redemption IDs) stored in separate columns |
 | Randomness | `fastrand`: the background music's shuffled order; never used for anything security-related |
-| Twitch | Hand-written serde types (only the Helix, OAuth and EventSub fields we use) + custom EventSub WebSocket connection (`tokio-tungstenite`); chat via EventSub `channel.chat.message`, and the follow, sub, Bits and raid alerts via EventSub too (subscription list in architecture.en.md) |
+| Twitch | Hand-written serde types (only the Helix, OAuth and EventSub fields we use) + custom EventSub WebSocket connection (`tokio-tungstenite`); chat via EventSub `channel.chat.message`, and the follow, sub, Bits and raid alerts via EventSub too (subscription list in architecture.md) |
 | Outgoing HTTPS | `hyper-util` + `hyper-rustls` + `rustls` (`ring`) + `rustls-platform-verifier`: certificates checked against the Windows store; EventSub `wss://` shares the same TLS config |
 | OBS | `obws`; connected, reads the state of scenes, items, inputs and outputs, and can switch scenes, show or hide items and lock items |
 | Credentials | `keyring-core` + `windows-native-keyring-store` (the combination keyring 4 recommends apps link directly), compiled on Windows only; never falls back to a mock store |
 | Secrets | `secrecy`: tokens are wrapped in `SecretString` and never logged |
 | Logging | `tracing` + `tracing-subscriber` (JSON) + `tracing-appender` (daily rotation with a 14-day retention period); written to the data directory's `logs/`, level adjustable with `RUST_LOG`; output-layer masking is only a backup |
 | Embedded frontend | `rust-embed` (with `debug-embed`) |
-| Backup files | `zip` (deflate only: `flate2` + `zlib-rs`) + `sha2`; format in architecture.en.md §6 "Backup files" |
+| Backup files | `zip` (deflate only: `flate2` + `zlib-rs`) + `sha2`; format in architecture.md §6 "Backup files" |
 | Performance monitor | `sysinfo` (MIT, `system` only): CPU and memory of this computer and of this app's process |
 | Image sizes | `image` (MIT/Apache-2.0, PNG, JPEG, GIF and WebP only) to resize; `oxipng` (MIT, default features off) to compress PNGs losslessly; `color_quant` (MIT) to reduce to 256 colors. Never `libimagequant` (GPL-3) |
 | Song list import | `calamine` (MIT, default features off) reads `.xlsx`; `csv` (MIT/Unlicense) reads CSV |
@@ -103,10 +103,10 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 ## Adoption timing
 | When | Items |
 |---|---|
-| **Build with the skeleton** | Module enable/disable switch (data kept when disabled; in-memory events dropped while disabled), small port-change page shown when the port is taken, structured logs + error codes, event simulator (`source=simulation`), data directory layout (program and data kept apart; see "Data directory" above), UI string resource keys (vue-i18n, `zh-TW` only at first), a11y baseline (defined in dev.en.md), tokens in Windows Credential Manager, CI, architecture tests, `cargo-deny` license and security advisory checks, local API security (admin token, Host and Origin checks, no CORS on the API), Twitch app registration guide and Device Code Flow login, automatic token refresh |
+| **Build with the skeleton** | Module enable/disable switch (data kept when disabled; in-memory events dropped while disabled), small port-change page shown when the port is taken, structured logs + error codes, event simulator (`source=simulation`), data directory layout (program and data kept apart; see "Data directory" above), UI string resource keys (vue-i18n, `zh-TW` only at first), a11y baseline (defined in dev.md), tokens in Windows Credential Manager, CI, architecture tests, `cargo-deny` license and security advisory checks, local API security (admin token, Host and Origin checks, no CORS on the API), Twitch app registration guide and Device Code Flow login, automatic token refresh |
 | **When the slice needs it** | SQLite and the automatic backup before migrations (redemption records slice, the first table; built in slice 3), outbox and the "pause/off" choice when disabling (check-in slice; built in slice 4), portable backup format `.stbackup` (backup and restore slice; built in slice 6), release workflow and `THIRD_PARTY_LICENSES` (portable package slice; built in slice 7) |
 | **Later** | OBS Dock, macOS installer, PostgreSQL/NAS storage (Storage Port), plugin SDK, mutation testing, second language `en`, remote/mobile control, portable auto-update (verify an ed25519 signature after download; replace only when the user chooses to), sandbox for custom overlay JS, diagnostic report export, dark/light theme and DPI checks |
-| **Not doing** | Lightweight harness (only the "never loosen acceptance criteria" rule is kept, in dev.en.md), microservices, GraphQL/gRPC, WebSocket RPC, general rules engine, Linux, native mobile apps |
+| **Not doing** | Lightweight harness (only the "never loosen acceptance criteria" rule is kept, in dev.md), microservices, GraphQL/gRPC, WebSocket RPC, general rules engine, Linux, native mobile apps |
 
 ## Change log
 | Date | What changed | Why |

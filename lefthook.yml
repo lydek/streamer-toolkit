@@ -42,7 +42,7 @@ pre-push:
       exclude: &docs-but-decisions-and-rust
         - "*.md"
         - "docs/{architecture,dev,scope}.md"
-        - "docs/**/*.en.md"
+        - "docs/en/**"
         - "docs/modules/**"
         - "prototype/**"
         - ".agents/**"

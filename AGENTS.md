@@ -22,8 +22,8 @@ Streamer Toolkit: a local-first Twitch streaming toolkit for Windows. Goal: feat
 - The repo is public. Never commit secrets, tokens or personal data. Twitch auth uses the Device Code Flow, so there is no client secret; each user registers their own Twitch app and stores the Client ID in settings, so never hard-code one.
 
 ## Conventions
-- Docs: `README.md` and everything under `docs/` (except `docs/archive/`) are written in Traditional Chinese (`zh-TW`), which is authoritative. Each has an English translation `<name>.en.md`. This file is English only.
-- Write Chinese only while working. Before committing docs, create or update each `<name>.en.md`, set its `source-sha256` header, have the user review it, and run `node scripts/check-translations.mjs` (details in `docs/dev.md`).
+- Docs: `README.md` and everything under `docs/` (except `docs/archive/` and `docs/en/`) are written in Traditional Chinese (`zh-TW`), which is authoritative. Each has an English translation at the matching path under `docs/en/` (`docs/<path>` maps to `docs/en/<path>`, `README.md` to `docs/en/README.md`). This file is English only.
+- Write Chinese only while working. Before committing docs, create or update each translation under `docs/en/`, set its `source-sha256` header, have the user review it, and run `node scripts/check-translations.mjs` (details in `docs/dev.md`).
 - Code identifiers, comments, API/DB fields and error codes: English.
 - Commits: English Conventional Commits, e.g. `feat(checkin): add daily check-in rule`.
 - Branches and PRs: work on a branch, open a PR, rebase-merge into `main` (`gh pr merge <n> --rebase`) after CI passes; the repo allows only rebase-merge, so `main` stays linear.

@@ -1,5 +1,5 @@
-<!-- source: docs/scope.md source-sha256: fd50137aaaac7827ce7ac561954a67e64962bf8f6fe2d9489fe861b2c9c0d364 -->
-[繁體中文](scope.md) | **English**
+<!-- source: docs/scope.md source-sha256: 035246ddfffb7b0d4b828dc8c2380c0a879bb7d563ebf638f25bdaf5d2e3f38e -->
+[繁體中文](../scope.md) | **English**
 
 # Scope
 
@@ -20,17 +20,17 @@ All of these are done; the phases below build on them.
 
 | # | Slice | What you can see when it is done |
 |---|---|---|
-| 0 | Walking skeleton | First-run setup guides registering a Twitch app and entering its Client ID, logs in with the Device Code Flow, stores tokens in keyring and refreshes them automatically; the Tauri window starts the local Host (if the port is taken, it says so and lets you change it); an OBS Browser Source loads a local URL and shows Twitch chat; every foundation marked "Build with the skeleton" in [decisions.en.md](decisions.en.md) is in place |
+| 0 | Walking skeleton | First-run setup guides registering a Twitch app and entering its Client ID, logs in with the Device Code Flow, stores tokens in keyring and refreshes them automatically; the Tauri window starts the local Host (if the port is taken, it says so and lets you change it); an OBS Browser Source loads a local URL and shows Twitch chat; every foundation marked "Build with the skeleton" in [decisions.md](decisions.md) is in place |
 | 1 | Custom chat overlay | Picking a built-in template applies in OBS immediately; on disconnect the overlay shows the status and reconnects automatically; the admin UI shows Twitch and OBS (OBS WebSocket) connection status |
 | 2 | Follows, subscriptions, Bits and raids | Follows, new subs, resubs, gift subs, Bits and raids trigger overlay animations and sounds; several at once play one after another, and one gift of subs plays only once; pick from built-in templates; testable with the event simulator, without waiting for a real follow |
 | 3 | Redemption records | Every channel-point redemption received is stored (deduplicated by redemption ID) and searchable in the UI; the first complex module |
-| 4 | Daily check-in | Viewers check in by redeeming channel points or with a chat command; the streamer can manually register or backfill check-ins in the UI; one check-in per viewer per business day, with the day boundary set by the streamer's time zone; a stamp card shows progress from the total check-ins; old check-in data can be imported (preview before import, deduplication, original file untouched; JSON format, see [modules/checkin.en.md](modules/checkin.en.md)) |
+| 4 | Daily check-in | Viewers check in by redeeming channel points or with a chat command; the streamer can manually register or backfill check-ins in the UI; one check-in per viewer per business day, with the day boundary set by the streamer's time zone; a stamp card shows progress from the total check-ins; old check-in data can be imported (preview before import, deduplication, original file untouched; JSON format, see [modules/checkin.md](modules/checkin.md)) |
 | 5 | Sound management | Import local sound files (MP3, WAV, OGG) and choose what alerts, check-ins and each channel point reward play; all sound plays in OBS, with reward sounds played in order on a separate OBS URL |
 | 6 | Backup and restore | One-click export/import of settings and records, with all data preserved after import |
 | 7 | Windows portable package | Usable on another PC after extracting the zip; the zip includes a list of third-party licenses and instructions for handling SmartScreen warnings and unblocking the zip. When a new version is available, the admin UI notifies the user; extracting the new zip over the existing folder updates the app without affecting existing data |
 
 ## Phases
-Each phase depends only on earlier phases; the order within a phase follows streaming needs. Details are in GitHub Issues (labels `phase-0` to `phase-9`); technical follow-ups are listed in [decisions.en.md](decisions.en.md).
+Each phase depends only on earlier phases; the order within a phase follows streaming needs. Details are in GitHub Issues (labels `phase-0` to `phase-9`); technical follow-ups are listed in [decisions.md](decisions.md).
 
 | # | Contents |
 |---|---|

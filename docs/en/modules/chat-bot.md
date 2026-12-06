@@ -1,9 +1,9 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 9dc9f2b96348b302e3d77d37a348fbc2db2af3263ab055cc2b43d740fa36f453 -->
-[繁體中文](chat-bot.md) | **English**
+<!-- source: docs/modules/chat-bot.md source-sha256: 4aec38f2672da0a33d71a6b91b805a07749ca24437e61445425af1b0f31b3a43 -->
+[繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
 
-A complex module (see [architecture.en.md](../architecture.en.md) §3): the bot must never trigger itself, simulated events must never post, and posting past Twitch's limit makes Twitch ignore the streamer's account for 1 hour, so mistakes hurt viewers' trust directly. This file covers only rules and acceptance.
+A complex module (see [architecture.md](../architecture.md) §3): the bot must never trigger itself, simulated events must never post, and posting past Twitch's limit makes Twitch ignore the streamer's account for 1 hour, so mistakes hurt viewers' trust directly. This file covers only rules and acceptance.
 
 Module `bot` (the feature list's chat bot: the commands, timed messages, and thanks and greetings pages), off by default; turning it on first asks for `user:write:chat`.
 
