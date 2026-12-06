@@ -1,9 +1,9 @@
-<!-- source: docs/modules/redemption.md source-sha256: c5cedca62bc5006a9566ac8a391dc184824646976e05bbcfef822b1fa5b3fcce -->
-[繁體中文](redemption.md) | **English**
+<!-- source: docs/modules/redemption.md source-sha256: 8135ac6d3595526132c1d3f7f1f3922c23741bdd15b64f662d9f16a49b8028e8 -->
+[繁體中文](../../modules/redemption.md) | **English**
 
 # Redemption records
 
-A complex module (see [architecture.en.md](../architecture.en.md) §3). This document covers only rules, status transitions and acceptance.
+A complex module (see [architecture.md](../architecture.md) §3). This document covers only rules, status transitions and acceptance.
 
 ## Rules
 - When a viewer redeems a custom channel points reward, one record is stored: viewer, reward name, points, the text the viewer typed, redemption time and status.

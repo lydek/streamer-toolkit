@@ -1,4 +1,4 @@
-**繁體中文** | [English](pairing.en.md)
+**繁體中文** | [English](../en/design/pairing.md)
 
 # 配對：手機遙控台與 OBS Dock
 
@@ -34,7 +34,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 預設 port `47820`（dev 建置 `47821`），存在 `settings.json`。被佔用時遙控台不啟動，管理視窗顯示原因並可改 port；主 Host 照常。
 
-**為什麼不共用主 port：** cookie 驗證是瀏覽器自動帶上的。Overlay、使用者樣板和匯入的動畫包都和管理 API 同源，現在它們沒有權限是因為沒有 token；改用 cookie 後，在已配對的瀏覽器裡打開的任何同源頁面（包括有漏洞的 Overlay）就直接有權限。分開 port 之後：
+**為什麼不共用主 port：** cookie 驗證是瀏覽器自動帶上的。Overlay、使用者樣板和匯入的動畫包都和管理 API 同源，現在它們沒有權限是因為沒有 token；改用 cookie 後，已配對的瀏覽器只要開啟任何同源頁面（包括有漏洞的 Overlay），該頁面就直接有權限。分開 port 之後：
 
 - Overlay 和樣板的 origin 不是遙控台的 origin，改變狀態的請求被 Origin 檢查擋下，回應也讀不到（沒有 CORS）。
 - 區網開放只影響遙控台 port。Overlay、媒體檔與管理 token 的 API 永遠不出現在區網上。
@@ -44,7 +44,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 
 ## 4. 配對流程
 
-1. 管理視窗「設定 › 遙控台」按「新增裝置」。Host 產生一次性配對碼並顯示，同時顯示遙控台網址。
+1. 管理視窗「設定 › 遙控台」按「新增裝置」。Host 產生只能用一次的配對碼並顯示，同時顯示遙控台網址。
 2. 裝置打開遙控台網址。沒有有效 session 時只看得到配對畫面：輸入配對碼與裝置名稱。
 3. 裝置送 `POST /pair`（`{ "code", "name" }`）。正確時 Host 回 `Set-Cookie`，配對碼立刻作廢。
 4. 管理視窗提示「已配對：<名稱>」，裝置清單多一筆。
@@ -90,7 +90,7 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 | 撤銷全部裝置 | 停駐視窗回到配對畫面 |
 | OBS 關閉時移走 `obs_profile_cookies` | 要重新配對 |
 
-原本依 OBS 原始碼（`frontend/widgets/OBSBasic_Browser.cpp`）推論 cookie 依設定檔分開、換設定檔要重新配對；實測換設定檔不影響配對。
+原本依 OBS 原始程式碼（`frontend/widgets/OBSBasic_Browser.cpp`）推論 cookie 依設定檔分開、換設定檔要重新配對；實測換設定檔不影響配對。
 
 ### 手機（區網開放之後）
 
@@ -128,11 +128,11 @@ Host 只綁 `127.0.0.1`。管理 API 要每次啟動的管理 token（`Authoriza
 另外：
 
 - `/pair` 也要過第 1–3 項，且只收 `application/json`。
-- `GET` 不得改變任何狀態。cookie 不分 port，同一台電腦上別的 port 的頁面發出的 `GET` 會帶 cookie，但沒有 CORS 所以讀不到回應。
+- `GET` 不得改變任何狀態。cookie 不分 port，同一台電腦上其他 port 的頁面發出 `GET` 時會帶 cookie，但沒有 CORS 所以讀不到回應。
 - 遙控台頁面送嚴格 CSP：比照 `/admin`，但不含 IPC、不框任何頁面，並加 `frame-ancestors 'none'`（同主機不同 port 算同一個 site，`SameSite=Strict` 擋不住被框起來點擊）。
 - WebSocket 在升級前就驗 Origin 與 cookie。事件型別用另一份白名單，新事件預設不送。
 
-**cookie 不分 port 的限制：** 瀏覽器會把這個 cookie 也送給同一主機的其他 port。主 port 不讀 cookie。同一台電腦上的惡意程式若架一個服務並讓 Dock 或手機去開它，可以拿到 cookie；本設計不防這種情況，因為能做到這件事的程式已經能直接讀使用者的資料。
+**cookie 不分 port 的限制：** 瀏覽器會把這個 cookie 也送給同一主機的其他 port。主 port 不讀 cookie。同一台電腦上的惡意程式若架一個服務並讓 Dock 或手機去開它，可以拿到 cookie；本設計不防這種情況，因為能做到這一步的程式，本來就能直接讀取使用者資料。
 
 ## 7. 遙控台能做什麼
 
@@ -214,7 +214,7 @@ Pairing codes stay in memory; console session values never go into localStorage,
 - 配對碼過期、用過、輸錯 5 次後都失敗；兩個裝置搶同一組只有一個成功。
 - 撤銷後 HTTP 回 401，開著的 WebSocket 被關閉。
 - 錯的 Host、錯的或缺少的 Origin、缺自訂標頭各自被拒。
-- 主 port 的 origin 對遙控台發改變狀態的請求被拒；遙控台 cookie 打主 port 管理 API 回 401；管理 token 打遙控台回 401。
+- 來自主 port origin、會改變狀態的遙控台請求被拒；遙控台 cookie 打主 port 管理 API 回 401；管理 token 打遙控台回 401。
 - 列舉所有管理路由，不在白名單的一律 403 或 404。
 - 備份檔不含 `paired-devices.json`；記錄檔不含配對碼與 cookie。
 - 實機：Dock 在重開 OBS、重開本工具後仍維持配對。
