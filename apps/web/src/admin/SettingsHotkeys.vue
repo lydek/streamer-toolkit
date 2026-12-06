@@ -1,5 +1,5 @@
 <template>
-  <!-- 設定 › 快捷鍵: global shortcuts that work in other windows too. Drawn ahead of its backend (dev mode only). -->
+  <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. Drawn ahead of its backend (dev mode only). -->
   <FormPanel>
     <FormRow :label="t('hotkeys.global')" label-id="hk-global" end>
       <ToggleSwitch disabled aria-labelledby="hk-global" />
