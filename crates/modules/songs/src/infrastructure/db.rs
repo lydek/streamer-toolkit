@@ -470,7 +470,7 @@ impl RequestRepository for SqliteSongs {
     ) -> Result<(), RepositoryError> {
         sqlx::query(
             "UPDATE songs_settlements SET state = CASE WHEN ?2 IS NULL THEN 'done' ELSE 'failed' END, error = ?2 \
-             WHERE redemption_id = ?1",
+             WHERE redemption_id = ?1 AND state = 'pending'",
         )
         .bind(redemption_id)
         .bind(error)
@@ -478,6 +478,40 @@ impl RequestRepository for SqliteSongs {
         .await
         .map_err(storage)?;
         Ok(())
+    }
+
+    async fn settled_elsewhere(&self, s: &Settlement) -> Result<bool, RepositoryError> {
+        let id = &s.redemption.id;
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let requests = sqlx::query(
+            "UPDATE songs_requests SET redemption_id = NULL, reward_id = NULL \
+             WHERE redemption_id = ? AND state IN ('queued', 'singing')",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        let reviews = sqlx::query(
+            "UPDATE songs_reviews SET redemption_id = NULL, reward_id = NULL WHERE redemption_id = ?",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        let let_go = requests.rows_affected() + reviews.rows_affected() > 0;
+        if let_go {
+            // Still known once nothing holds it, so Twitch sending it again never queues it again.
+            insert_settlement(&mut tx, s).await?;
+        }
+        sqlx::query(
+            "UPDATE songs_settlements SET state = 'done', error = NULL WHERE redemption_id = ? AND state = 'pending'",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(storage)?;
+        tx.commit().await.map_err(storage)?;
+        Ok(let_go)
     }
 }
 
