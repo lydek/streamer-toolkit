@@ -130,7 +130,7 @@ describe('YouTube 點播', () => {
   })
 })
 
-describe('設定 › 設定檔與快捷鍵', () => {
+describe('設定 › 設定檔與快速鍵', () => {
   it('shows no other profiles and no hotkeys, with adding them and global hotkeys disabled', async () => {
     const profiles = await page(SettingsProfiles, '/settings/profiles')
     expect(profiles.get('.empty-cell').text()).toBe(t('profiles.empty'))

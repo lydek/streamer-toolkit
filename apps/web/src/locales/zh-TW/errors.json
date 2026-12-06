@@ -135,7 +135,7 @@
       "storage_failed": "讀不到觀眾資料。"
     },
     "update": {
-      "invalid_version": "版本號格式不正確。"
+      "invalid_version": "版本編號格式不正確。"
     },
     "outbox": {
       "storage_failed": "無法讀取或更新待處理的事件。",
@@ -185,7 +185,7 @@
     },
     "simulate": {
       "invalid_checkin": "模擬打卡的內容不正確。",
-      "invalid_stamps": "已蓋的格數要在 1 到集點卡的格數之間。",
+      "invalid_stamps": "已蓋格數要介於 1 和集點卡格數之間。",
       "invalid_text": "請輸入 1 到 500 字的訊息。",
       "invalid_count": "一次可以送 1 到 20 則。",
       "invalid_name": "名稱最多 25 個字。",
@@ -241,7 +241,7 @@
       "invalid": "自動處理兌換的設定格式不正確。"
     },
     "twitch": {
-      "scope_required": "目前的 Twitch 登入沒有這個功能需要的權限，請重新登入並授權。",
+      "scope_required": "目前登入的 Twitch 帳號缺少這項功能所需權限，請重新登入並授權。",
       "client_id_required": "請先設定 Client ID。",
       "unknown_client_id": "Twitch 找不到這個 Client ID。回到 app 的「Manage」頁重新複製，前後不要多空白，並確認 Client Type 選的是 Public。",
       "sign_in_required": "請重新登入 Twitch。",
