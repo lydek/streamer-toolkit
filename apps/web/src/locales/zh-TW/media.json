@@ -189,6 +189,7 @@
     "emptyQueue": "還沒有人點歌。",
     "startLabel": "開始唱：{title}",
     "removeLabel": "移除：{title}",
+    "redrawLabel": "重新抽一首：{title}",
     "sung": "已唱歌單",
     "copy": "複製歌名",
     "copied": "已複製「{title}」。",

@@ -300,6 +300,41 @@ impl RequestRepository for SqliteSongs {
         tx.commit().await.map_err(storage)
     }
 
+    async fn redraw(&self, id: &str, song: &Song) -> Result<bool, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let old: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT song_id FROM songs_requests WHERE id = ? AND state = 'queued'",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(storage)?;
+        let Some(old) = old else {
+            return Ok(false);
+        };
+        // The request time stays: the credits find each stream's requesters by it.
+        sqlx::query("UPDATE songs_requests SET song_id = ?, title = ?, artist = ? WHERE id = ?")
+            .bind(&song.id)
+            .bind(&song.title)
+            .bind(&song.artist)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        sqlx::query("UPDATE songs_songs SET request_count = request_count - 1 WHERE id = ? AND request_count > 0")
+            .bind(old)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        sqlx::query("UPDATE songs_songs SET request_count = request_count + 1 WHERE id = ?")
+            .bind(&song.id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        tx.commit().await.map_err(storage)?;
+        Ok(true)
+    }
+
     async fn save_requests(
         &self,
         rs: &[Request],

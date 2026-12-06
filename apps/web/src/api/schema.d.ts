@@ -3059,6 +3059,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/song-requests/{id}/redraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["redraw_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/song-requests/{id}/start": {
         parameters: {
             query?: never;
@@ -16431,6 +16447,53 @@ export interface operations {
             };
             /** @description `songs.not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    redraw_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A queued request picked at random */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Another song drawn in its place */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.not_allowed`: not queued or not picked at random; `songs.nothing_to_pick`: no other song to draw */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

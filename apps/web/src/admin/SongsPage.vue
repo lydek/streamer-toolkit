@@ -144,6 +144,7 @@
                   :aria-label="t('songs.startLabel', { title: r.title })"
                   @click="run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } })))"
                 />
+                <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
                 <Button
                   icon="pi pi-times"
                   text
@@ -350,6 +351,11 @@ async function run(action: () => Promise<unknown>) {
     toast.add(errorToast(message(e)))
   }
   await load().catch(() => {})
+}
+
+async function redraw(id: string) {
+  await run(() => api(client.POST('/api/admin/song-requests/{id}/redraw', { params: { path: { id } } })))
+  await refreshBooth()
 }
 
 async function add() {

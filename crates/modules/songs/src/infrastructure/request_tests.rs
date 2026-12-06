@@ -1176,6 +1176,97 @@ async fn redemptions_settled_elsewhere_let_go_of_their_requests_and_are_never_se
 }
 
 #[tokio::test]
+async fn a_random_request_draws_another_song_in_its_place() {
+    let f = fixture().await;
+    f.use_rewards();
+    let (a, b, c) = (
+        f.song("A", "", None).await,
+        f.song("B", "", None).await,
+        f.song("C", "", None).await,
+    );
+    let counts = || async {
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT title, request_count FROM songs_songs ORDER BY title",
+        )
+        .fetch_all(&f.pool)
+        .await
+        .unwrap()
+    };
+    f.requests.request_by_hand(&c, None).await.unwrap();
+    assert!(f.redeem(
+        ("7", "fish", "小魚"),
+        "r1",
+        RANDOM_REWARD,
+        "",
+        Source::Twitch
+    ));
+    f.replies(1).await;
+    let before = f.requests.board().await.unwrap().queued;
+    let (hand, drawn) = (before[0].clone(), before[1].clone());
+    assert!(drawn.random);
+    let other = if drawn.song_id.as_deref() == Some(a.as_str()) {
+        "B"
+    } else {
+        "A"
+    };
+
+    // Only a queued request picked at random can be drawn again.
+    assert!(matches!(
+        f.requests.redraw(&hand.id).await,
+        Err(RequestError::NotAllowed)
+    ));
+    assert!(matches!(
+        f.requests.redraw("missing").await,
+        Err(RequestError::NotFound)
+    ));
+
+    // The only song left to draw: never the same one, nor C (queued).
+    f.requests.redraw(&drawn.id).await.unwrap();
+    let after = f.requests.board().await.unwrap().queued;
+    assert_eq!(after[1].id, drawn.id);
+    assert_eq!(after[1].title, other);
+    assert_eq!(after[1].position, drawn.position);
+    assert_eq!(after[1].viewer_name, drawn.viewer_name);
+    assert_eq!(after[1].redemption, drawn.redemption);
+    // The credits find each stream's requesters by the request time.
+    assert_eq!(after[1].requested_at, drawn.requested_at);
+    assert!(after[1].random);
+    // The song drawn away counts one request less, and is not counted as picked at random: it is drawn back.
+    let mut expected = vec![
+        ("A".to_owned(), 0),
+        ("B".to_owned(), 0),
+        ("C".to_owned(), 1),
+    ];
+    expected.iter_mut().find(|(t, _)| t == other).unwrap().1 = 1;
+    assert_eq!(counts().await, expected);
+    f.requests.redraw(&drawn.id).await.unwrap();
+    assert_eq!(
+        f.requests.board().await.unwrap().queued[1].title,
+        drawn.title
+    );
+
+    // Nothing else to draw: the request stays as it was.
+    let last = if other == "A" { &a } else { &b };
+    f.requests.request_by_hand(last, None).await.unwrap();
+    assert!(matches!(
+        f.requests.redraw(&drawn.id).await,
+        Err(RequestError::NothingToPick)
+    ));
+    assert_eq!(
+        f.requests.board().await.unwrap().queued[1].title,
+        drawn.title
+    );
+    let changes = f.queues.lock().unwrap().len();
+
+    // Sung: the original redemption is completed.
+    f.requests.remove(&hand.id).await.unwrap();
+    f.requests.start(&drawn.id).await.unwrap();
+    f.requests.finish().await.unwrap();
+    assert!(f.queues.lock().unwrap().len() > changes);
+    assert_eq!(f.sent(1).await, [("r1".into(), RANDOM_REWARD.into(), true)]);
+}
+
+#[tokio::test]
 async fn a_settlement_being_retried_stops_when_settled_elsewhere() {
     let f = fixture().await;
     f.use_rewards();
