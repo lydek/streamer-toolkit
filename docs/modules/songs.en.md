@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 5969fd3ee23847a453bc1a8feeb95ad0da421cf19f7065d97e74f5d9fb49a4ce -->
+<!-- source: docs/modules/songs.md source-sha256: a357c95de9562748ad55260f08dae3c6d1bd00d5b33bed58d80eab4d3946a9a3 -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -61,6 +61,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - It picks only songs that are in a category open to requests (or uncategorised), not queued or singing, not in the same song's cooldown, and not picked at random within the random cooldown (0–365 days, 7 by default, 0 means no limit).
   - With 很久沒被點的比較容易抽到 (favour songs not requested for long) on (the default), each song's chance is weighted by the days since it was last requested (1 plus the days, counting at most 365; a song never requested weighs the most). Off, every song is equally likely.
   - With nothing to pick, it replies and refunds the points.
+  - A queued song picked at random has 重新抽一首 (draw another): another song is drawn by the rules above (never the same one); its place, viewer and channel point redemption stay, and the per-viewer limit and blocked viewers are not checked again. The song drawn away counts one request less and no longer counts as picked at random; the new one counts one more. With nothing else to draw, it says so and the song stays.
 - The same reward cannot be both 點歌 and 隨機點歌.
 - A song requested with channel points fulfils the redemption on Twitch only through 唱完了 (finished). Every other way out refunds the points: refused by the rules (including not found, several with that title, not open, already queued, queue full), skipped in review, removed from the queue, removed while being sung, a random request with nothing to pick, or a redemption that could not be stored. A review queued with 加入待唱 then follows the queue's ways out.
 - Only rewards the toolkit made can be fulfilled or refunded. When a reward made in the Twitch dashboard is picked, the request rules page says to handle it on Twitch or take it over first on the channel points page. Taking it over moves the 點歌 and 隨機點歌 settings to the new reward, as it does for check-in and sounds.

@@ -157,6 +157,7 @@
       "queue_full": "待唱已經滿了（最多 100 首）。",
       "not_allowed": "現在不能這樣做：同時只能唱一首，唱完了要先有正在唱的歌。",
       "conflict": "歌單剛好加入了同一首歌，請再按一次。",
+      "nothing_to_pick": "沒有別首能抽：其他開放點歌的歌都在待唱、正在唱或冷卻中。",
       "unreadable_file": "讀不出這個檔案：要是 .xlsx，或 UTF-8 的 .csv，5 MB 以內。",
       "storage_failed": "無法讀取或寫入歌單。"
     },

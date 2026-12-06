@@ -119,6 +119,25 @@ it('moves a queued song and removes one', async () => {
   expect(del).toHaveBeenCalledWith('/api/admin/song-requests/{id}', { params: { path: { id: 'r3' } } })
 })
 
+it('draws another song for a request picked at random, reading the queue and 練唱台 again, and says when there is none', async () => {
+  boothOn()
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+  const w = await open()
+  expect(w.find(`[aria-label="${t('songs.redrawLabel', { title: '小幸運' })}"]`).exists()).toBe(false)
+  const reads = (path: string) => (vi.mocked(client.GET).mock.calls as unknown[][]).filter(([p]) => p === path).length
+  const [queue, states] = [reads('/api/admin/song-requests'), reads('/api/admin/singing-booth')]
+  await button(w, t('songs.redrawLabel', { title: '告白氣球' })).trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/song-requests/{id}/redraw', { params: { path: { id: 'r3' } } })
+  expect(reads('/api/admin/song-requests')).toBeGreaterThan(queue)
+  expect(reads('/api/admin/singing-booth')).toBeGreaterThan(states)
+
+  post.mockImplementation((() => fail('songs.nothing_to_pick')) as never)
+  await button(w, t('songs.redrawLabel', { title: '告白氣球' })).trigger('click')
+  await flushPromises()
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.nothing_to_pick') }))
+})
+
 it('starts a queued song when none is being sung, and shows why the Host refused', async () => {
   board.singing = null
   vi.spyOn(client, 'POST').mockImplementation((() => fail('songs.not_allowed')) as never)

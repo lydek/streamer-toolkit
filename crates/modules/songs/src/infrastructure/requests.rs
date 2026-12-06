@@ -66,6 +66,7 @@ fn request_error(e: RequestError) -> Response {
         RequestError::AlreadyQueued
         | RequestError::QueueFull
         | RequestError::NotAllowed
+        | RequestError::NothingToPick
         | RequestError::Conflict => StatusCode::CONFLICT,
         RequestError::Storage(_) | RequestError::SaveFailed => StatusCode::INTERNAL_SERVER_ERROR,
     };
@@ -274,6 +275,22 @@ async fn finish_request(State(s): State<Arc<Requests>>) -> Response {
 }
 
 #[utoipa::path(
+    post,
+    path = "/api/admin/song-requests/{id}/redraw",
+    tag = "admin",
+    params(("id" = String, Path, description = "A queued request picked at random")),
+    responses(
+        (status = 204, description = "Another song drawn in its place"),
+        (status = 404, description = "`songs.not_found`", body = ErrorBody),
+        (status = 409, description = "`songs.not_allowed`: not queued or not picked at random; `songs.nothing_to_pick`: no other song to draw", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+async fn redraw_request(State(s): State<Arc<Requests>>, Path(id): Path<String>) -> Response {
+    done(s.redraw(&id).await)
+}
+
+#[utoipa::path(
     delete,
     path = "/api/admin/song-requests/{id}",
     tag = "admin",
@@ -394,6 +411,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
         .route("/api/admin/song-requests/finish", post(finish_request))
         .route("/api/admin/song-requests/order", put(reorder_requests))
         .route("/api/admin/song-requests/{id}/start", post(start_request))
+        .route("/api/admin/song-requests/{id}/redraw", post(redraw_request))
         .route("/api/admin/song-requests/{id}", delete(remove_request))
         .route(
             "/api/admin/song-requests/reviews/{id}/accept",
@@ -410,6 +428,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
     request_song,
     start_request,
     finish_request,
+    redraw_request,
     remove_request,
     reorder_requests,
     accept_review,

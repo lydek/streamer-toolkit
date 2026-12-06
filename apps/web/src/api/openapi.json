@@ -10255,6 +10255,59 @@
         }
       }
     },
+    "/api/admin/song-requests/{id}/redraw": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "redraw_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A queued request picked at random",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Another song drawn in its place"
+          },
+          "404": {
+            "description": "`songs.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`songs.not_allowed`: not queued or not picked at random; `songs.nothing_to_pick`: no other song to draw",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/song-requests/{id}/start": {
       "post": {
         "tags": [

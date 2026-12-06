@@ -20,7 +20,7 @@ use toolkit_core::{
 
 use super::{RepositoryError, SongRepository, new_id};
 use crate::domain::{
-    SONGS_MAX, Song, checked_song,
+    Category, SONGS_MAX, Song, checked_song,
     matching::{Guess, guess, mentioned},
     normalize,
     random::{self, History},
@@ -185,6 +185,9 @@ pub(crate) enum RequestError {
     NotAllowed,
     #[error("songs.invalid")]
     Invalid,
+    /// 隨機點歌 has no other song to draw.
+    #[error("songs.nothing_to_pick")]
+    NothingToPick,
     /// Request rules or replies out of their limits.
     #[error("songs.invalid_rules")]
     InvalidRules,
@@ -234,6 +237,14 @@ pub trait RequestRepository: Send + Sync + 'static {
         id: &str,
         settle: Option<&Settlement>,
     ) -> impl Future<Output = Result<Option<bool>, RepositoryError>> + Send;
+    /// Puts `song` in queued request `id` in one transaction: its title and artist change, its place, viewer, request
+    /// time and redemption stay; the song it had counts one request less, `song` one more. `false` when there is no
+    /// such queued request.
+    fn redraw(
+        &self,
+        id: &str,
+        song: &Song,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     /// When each song was last requested and last picked at random.
     fn history(&self) -> impl Future<Output = Result<History, RepositoryError>> + Send;
     /// Whether redemption `id` already came here (a request, a review, or settled).
@@ -439,13 +450,8 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         let active = self.repo.active_requests().await?;
         let history = self.repo.history().await?;
         let now = Timestamp::now();
-        let candidates = songs.iter().filter(|s| {
-            open(s, &categories)
-                && !active.iter().any(|r| r.song_id.as_deref() == Some(&s.id))
-                && cooldown_left(s.last_sung_at, rules.same_song_days, now).is_none()
-        });
         let Some(song) = random::pick(
-            candidates,
+            drawable(&songs, &categories, &active, rules.same_song_days, now),
             &history,
             rules.random_days,
             rules.favor_old,
@@ -1019,6 +1025,39 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         self.save(&[r]).await
     }
 
+    /// Puts another song in queued request `id` picked at random (隨機點歌), drawn as 隨機點歌 draws; never the same
+    /// one. Its place, viewer and redemption stay, and the viewer's rules are not checked again: the streamer chose it.
+    pub(crate) async fn redraw(&self, id: &str) -> Result<(), RequestError> {
+        let _one = self.lock.lock().await;
+        let active = self.repo.active_requests().await?;
+        let r = active
+            .iter()
+            .find(|r| r.id == id)
+            .ok_or(RequestError::NotFound)?;
+        if r.state != RequestState::Queued || !r.random {
+            return Err(RequestError::NotAllowed);
+        }
+        let rules = settings::load(&self.data_dir).songs.rules;
+        let (songs, categories) = (self.repo.songs().await?, self.repo.categories().await?);
+        let history = self.repo.history().await?;
+        let now = Timestamp::now();
+        // The request's own song is queued, so it is never drawn again.
+        let song = random::pick(
+            drawable(&songs, &categories, &active, rules.same_song_days, now),
+            &history,
+            rules.random_days,
+            rules.favor_old,
+            now,
+            |n| fastrand::u64(..n),
+        )
+        .ok_or(RequestError::NothingToPick)?;
+        if !self.repo.redraw(id, song).await? {
+            return Err(RequestError::NotFound);
+        }
+        self.tell_changed().await;
+        Ok(())
+    }
+
     /// Puts the queued requests in the order of `ids`, which must name each of them once.
     pub(crate) async fn reorder(&self, ids: &[String]) -> Result<(), RequestError> {
         let _one = self.lock.lock().await;
@@ -1237,4 +1276,19 @@ fn reply(replies: &SongReplies, outcome: Outcome) -> &str {
         Outcome::Cooldown(_) => &replies.cooldown,
         Outcome::Blocked => &replies.blocked,
     }
+}
+
+/// The songs 隨機點歌 can draw: open, not queued or being sung, and not waiting after being sung.
+fn drawable<'a>(
+    songs: &'a [Song],
+    categories: &'a [Category],
+    active: &'a [Request],
+    same_song_days: u32,
+    now: Timestamp,
+) -> impl Iterator<Item = &'a Song> {
+    songs.iter().filter(move |s| {
+        open(s, categories)
+            && !active.iter().any(|r| r.song_id.as_deref() == Some(&s.id))
+            && cooldown_left(s.last_sung_at, same_song_days, now).is_none()
+    })
 }
