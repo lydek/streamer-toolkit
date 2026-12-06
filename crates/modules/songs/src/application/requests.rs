@@ -250,12 +250,19 @@ pub trait RequestRepository: Send + Sync + 'static {
     fn pending_settlements(
         &self,
     ) -> impl Future<Output = Result<Vec<Settlement>, RepositoryError>> + Send;
-    /// Twitch took the settlement (`error` `None`) or refused it for good.
+    /// Twitch took the settlement (`error` `None`) or refused it for good; one no longer pending stays as it was.
     fn finish_settlement(
         &self,
         redemption_id: &str,
         error: Option<&str>,
     ) -> impl Future<Output = Result<(), RepositoryError>> + Send;
+    /// Redemption `s` was settled on Twitch elsewhere, in one transaction: queued and singing requests and reviews
+    /// let go of it, it is kept as settled when they did (so it is still known), and a settlement still pending is
+    /// done. Whether a request or review let go of it; nothing is written for a redemption never seen here.
+    fn settled_elsewhere(
+        &self,
+        s: &Settlement,
+    ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
 }
 
 /// What the 點歌 page shows.
@@ -678,6 +685,24 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         r: &ChannelPointsRedemption,
         source: Source,
     ) -> bool {
+        // Found by its ID, not the rewards set now: requests from a reward changed since let go too.
+        if source == Source::Twitch
+            && r.change == RedemptionChange::Updated
+            && matches!(
+                r.status,
+                RedemptionStatus::Fulfilled | RedemptionStatus::Canceled
+            )
+        {
+            let me = self.clone();
+            let settled = Settlement {
+                redemption: Redemption {
+                    id: r.id.clone(),
+                    reward_id: r.reward_id.clone(),
+                },
+                fulfil: r.status == RedemptionStatus::Fulfilled,
+            };
+            tokio::spawn(async move { me.settled_elsewhere(settled).await });
+        }
         let rules = settings::load(&self.data_dir).songs.rules;
         let ask = if rules.reward_id.as_deref() == Some(r.reward_id.as_str()) {
             Ask::Words(words(&r.user_input))
@@ -709,6 +734,19 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             }
         });
         true
+    }
+
+    /// A redemption completed or refunded on Twitch (by this module, the reward queue or another tool): the requests
+    /// and reviews holding it no longer say 頻道點數, and nothing more is sent to Twitch for it.
+    async fn settled_elsewhere(&self, s: Settlement) {
+        let _one = self.lock.lock().await;
+        match self.repo.settled_elsewhere(&s).await {
+            Ok(true) => self.tell_changed().await,
+            Ok(false) => {}
+            Err(e) => {
+                tracing::warn!(code = %e, redemption = %s.redemption.id, "song redemption settled elsewhere not kept");
+            }
+        }
     }
 
     /// Requests what `viewer` asked for, refunds a redemption that did not get in, and replies.
@@ -858,6 +896,13 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                             Some(delay) => {
                                 tracing::warn!(code = %code, redemption = %id, retry_in = ?delay, "song redemption not settled yet");
                                 tokio::time::sleep(*delay).await;
+                                // Settled on Twitch elsewhere meanwhile: nothing more to send.
+                                let pending = repo.pending_settlements().await;
+                                if !pending
+                                    .map_or(true, |p| p.iter().any(|x| x.redemption.id == id))
+                                {
+                                    return;
+                                }
                             }
                             None => {
                                 // Still pending: the next start sends it again.

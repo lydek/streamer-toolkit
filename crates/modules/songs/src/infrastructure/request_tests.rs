@@ -894,6 +894,28 @@ impl Fixture {
         self.requests.receive_redemption(&r, source)
     }
 
+    /// Redemption `id` of `reward` completed (`fulfilled`) or refunded on Twitch, outside this module.
+    fn settle_elsewhere(&self, id: &str, reward: &str, fulfilled: bool, source: Source) -> bool {
+        let r = ChannelPointsRedemption {
+            id: id.into(),
+            change: RedemptionChange::Updated,
+            user_id: "7".into(),
+            user_login: "fish".into(),
+            user_name: "小魚".into(),
+            reward_id: reward.into(),
+            reward_title: "點歌".into(),
+            reward_cost: 100,
+            user_input: String::new(),
+            status: if fulfilled {
+                RedemptionStatus::Fulfilled
+            } else {
+                RedemptionStatus::Canceled
+            },
+            redeemed_at: "2026-12-05T10:00:00Z".into(),
+        };
+        self.requests.receive_redemption(&r, source)
+    }
+
     /// Waits for `expected` calls to Twitch, then gives them sorted (they run side by side).
     async fn sent(&self, expected: usize) -> Vec<(String, String, bool)> {
         for _ in 0..200 {
@@ -1087,6 +1109,96 @@ async fn simulated_updated_and_other_redemptions_never_queue() {
         .await
         .unwrap();
     assert_eq!(kept, 0);
+}
+
+#[tokio::test]
+async fn redemptions_settled_elsewhere_let_go_of_their_requests_and_are_never_sent_again() {
+    let f = fixture().await;
+    f.use_rewards();
+    for title in ["A", "B"] {
+        f.song(title, "", None).await;
+    }
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    assert!(f.redeem(fish, "r2", SONG_REWARD, "zzz", Source::Twitch));
+    assert!(f.redeem(fish, "r3", SONG_REWARD, "B", Source::Twitch));
+    f.replies(3).await;
+    let changes = f.queues.lock().unwrap().len();
+
+    // Simulated updates change nothing.
+    f.settle_elsewhere("r1", SONG_REWARD, true, Source::Simulation);
+    // The reward is changed since: r1 is still found by its ID.
+    toolkit_core::settings::update(&f.dir, |s| {
+        s.songs.rules.reward_id = Some("new-reward".into())
+    })
+    .unwrap();
+    assert!(!f.settle_elsewhere("r1", SONG_REWARD, true, Source::Twitch));
+    assert!(!f.settle_elsewhere("r2", SONG_REWARD, false, Source::Twitch));
+    f.use_rewards();
+    for _ in 0..200 {
+        let b = f.requests.board().await.unwrap();
+        if b.queued[0].redemption.is_none() && b.reviews[0].0.redemption.is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    let b = f.requests.board().await.unwrap();
+    assert!(b.queued[0].redemption.is_none(), "r1 let go");
+    assert!(b.reviews[0].0.redemption.is_none(), "r2 let go");
+    assert!(b.queued[1].redemption.is_some(), "r3 kept");
+    assert!(f.queues.lock().unwrap().len() > changes, "the page is told");
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+    assert_eq!(f.settlement("r2").await, ("done".into(), None));
+
+    // Removed, skipped or sung: nothing goes to Twitch for them. Sent again by Twitch: never queued again.
+    let (a, review) = (b.queued[0].id.clone(), b.reviews[0].0.id.clone());
+    f.requests.remove(&a).await.unwrap();
+    f.requests.skip_review(&review).await.unwrap();
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    assert!(f.sent(1).await.is_empty());
+    assert_eq!(f.board().await.1, ["B"]);
+
+    // A redemption never seen here, or one sung already, keeps nothing new.
+    let ids = f.queued_ids().await;
+    f.requests.start(&ids[0]).await.unwrap();
+    f.requests.finish().await.unwrap();
+    assert_eq!(f.sent(1).await, [settled("r3", true)]);
+    f.settle_elsewhere("r3", SONG_REWARD, true, Source::Twitch);
+    f.settle_elsewhere("r9", SONG_REWARD, false, Source::Twitch);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(f.board().await.2, ["B"]);
+    let kept: Vec<String> =
+        sqlx::query_scalar("SELECT redemption_id FROM songs_settlements ORDER BY redemption_id")
+            .fetch_all(&f.pool)
+            .await
+            .unwrap();
+    assert_eq!(kept, ["r1", "r2", "r3"]);
+}
+
+#[tokio::test]
+async fn a_settlement_being_retried_stops_when_settled_elsewhere() {
+    let f = fixture().await;
+    f.use_rewards();
+    let fish = ("7", "fish", "小魚");
+    // Twitch stays busy for every try (6 in all, the retry delays in tests are 10 ms and up).
+    f.answers
+        .lock()
+        .unwrap()
+        .extend((0..6).map(|_| Settled::Failed("rewards.unreachable".into())));
+    // Nothing to pick: refunded, and Twitch is busy.
+    assert!(f.redeem(fish, "r1", RANDOM_REWARD, "", Source::Twitch));
+    while f.sent.lock().unwrap().is_empty() {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    f.settle_elsewhere("r1", RANDOM_REWARD, false, Source::Twitch);
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+    // A try already past its check may still go out; none after it.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let tries = f.sent.lock().unwrap().len();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(f.sent.lock().unwrap().len(), tries);
+    assert!(tries < 6, "{tries} tries");
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
 }
 
 #[tokio::test]

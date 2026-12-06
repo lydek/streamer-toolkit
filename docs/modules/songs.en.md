@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: a35fdfb9a2d1dc1550ade4e8f170aef60525f23d79b8ae36603cd1b40b488a8c -->
+<!-- source: docs/modules/songs.md source-sha256: 5969fd3ee23847a453bc1a8feeb95ad0da421cf19f7065d97e74f5d9fb49a4ce -->
 [繁體中文](songs.md) | **English**
 
 # Song requests
@@ -67,6 +67,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Redemptions of these two rewards are fulfilled or refunded only by song requests, never automatically by what they played.
 - Each redemption is handled once; Twitch delivering it again queues nothing more. The outcome is stored in the same transaction as the request's state, then sent to Twitch: retried while Twitch is unreachable or busy (after 1, 2, 4, 8 and 16 seconds, then at the next start if all fail), and kept as failed without retrying when Twitch refuses it (for example a reward the toolkit did not make). After a restart, outcomes not sent yet are sent.
 - Simulated redemptions (`source=simulation`), redemption status updates and redemptions while the module is off never queue anything and are not refunded.
+- When a redemption is completed or refunded elsewhere (on Twitch, or on the redemption history page), the queued, singing or review entry holding it no longer says 頻道點數, and nothing is sent to Twitch for it when it is sung, removed or skipped later; a settlement being retried stops. Sung records stay as they are. It is found by its redemption ID, so it is found even after the reward is changed; simulated events are ignored.
 - The channel points page's 用在 (used by) column shows 點歌 and 隨機點歌.
 
 ## Overlay
