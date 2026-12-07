@@ -37,12 +37,12 @@ export const theme = definePreset(Aura, {
           500: '#6e7183',
           600: '#505364',
           700: '#3d3f50',
-          800: '#252736',
-          900: '#151725',
+          800: '#2b2d3c',
+          900: '#1c1e2c',
           950: '#070815',
         },
         formField: {
-          // Aura's surface.600 is ~2.5:1 here; surface.500 is 3.7:1 on surface.900, 4.1:1 on surface.950 (WCAG 1.4.11).
+          // Aura's surface.600 is ~2.5:1 here; surface.500 is 3.4:1 on surface.900, 4.1:1 on surface.950 (WCAG 1.4.11).
           borderColor: '{surface.500}',
           hoverBorderColor: '{surface.400}',
           shadow: 'none',
@@ -51,9 +51,14 @@ export const theme = definePreset(Aura, {
     },
   },
   components: {
+    // SelectButton: the checked option is a card-coloured chip with an edge, so it stands out on the track in light themes too.
+    togglebutton: {
+      content: { checkedShadow: '0 0 0 1px {surface.500}' },
+      colorScheme: { dark: { content: { checkedBackground: '{surface.900}' } } },
+    },
     toggleswitch: {
       colorScheme: {
-        // Explicit border on the unchecked track: surface.500 is 3.7:1 on surface.900 and 4.1:1 on surface.950 (WCAG 1.4.11).
+        // Explicit border on the unchecked track: surface.500 is 3.4:1 on surface.900 and 4.1:1 on surface.950 (WCAG 1.4.11).
         dark: {
           root: {
             background: '{surface.800}',
@@ -77,7 +82,7 @@ export const theme = definePreset(Aura, {
     toast: {
       colorScheme: {
         // Flat (docs/decisions.md 視覺風格): Aura's dark toasts are translucent with blur and a colored shadow.
-        // Text on surface.900: green.400 10.2:1, red.400 6.4:1, blue.400 and yellow.400 higher.
+        // Text on surface.900: green.400 9.5:1, red.400 6.0:1, blue.400 6.5:1, yellow.400 10.8:1.
         dark: {
           root: { blur: '0' },
           ...Object.fromEntries(

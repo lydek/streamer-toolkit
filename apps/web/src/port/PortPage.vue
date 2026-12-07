@@ -71,7 +71,7 @@ main {
   width: min(30rem, 100%);
   padding: 1.5rem;
   border-radius: 6px;
-  background: #151725;
+  background: #1c1e2c;
 }
 
 .badge {
@@ -80,7 +80,7 @@ main {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 6px;
-  background: #353023;
+  background: #3b3629;
   color: #facc15;
   font-size: 1.25rem;
 }
