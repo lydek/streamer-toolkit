@@ -136,7 +136,10 @@ async fn the_chat_log_lists_streams_and_the_chat_between_and_one_periods_message
         let unauthorized = get_req(path, "127.0.0.1:47810")
             .body(Body::empty())
             .unwrap();
-        assert_eq!(status(unauthorized).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            status_on(&app, unauthorized).await,
+            StatusCode::UNAUTHORIZED
+        );
     }
 }
 

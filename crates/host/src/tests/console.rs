@@ -1086,8 +1086,10 @@ fn live_events_are_sent_only_when_listed_and_twitch_status_is_reduced() {
 
 #[tokio::test]
 async fn the_main_listener_does_not_serve_the_console_page() {
+    let app = app();
     for path in ["/console/", "/console/index.html"] {
-        let res = app()
+        let res = app
+            .clone()
             .oneshot(
                 get_req(path, "127.0.0.1:47810")
                     .body(Body::empty())

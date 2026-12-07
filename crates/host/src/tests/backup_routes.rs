@@ -2,6 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn backup_routes_require_the_token() {
+    let app = app();
     for (method, uri) in [
         (Method::GET, "/api/admin/backup"),
         (Method::POST, "/api/admin/backup/restore/upload"),
@@ -15,7 +16,11 @@ async fn backup_routes_require_the_token() {
             .header(header::ORIGIN, "http://127.0.0.1:47810")
             .body(Body::empty())
             .unwrap();
-        assert_eq!(status(req).await, StatusCode::UNAUTHORIZED, "{uri}");
+        assert_eq!(
+            status_on(&app, req).await,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
     }
 }
 
@@ -106,6 +111,7 @@ async fn backup_download_can_be_cancelled_and_retried() {
 
 #[tokio::test]
 async fn update_routes_require_the_token() {
+    let app = app();
     for (method, uri) in [
         (Method::GET, "/api/admin/update"),
         (Method::PUT, "/api/admin/update/check"),
@@ -116,6 +122,10 @@ async fn update_routes_require_the_token() {
             .header(header::ORIGIN, "http://127.0.0.1:47810")
             .body(Body::empty())
             .unwrap();
-        assert_eq!(status(req).await, StatusCode::UNAUTHORIZED, "{uri}");
+        assert_eq!(
+            status_on(&app, req).await,
+            StatusCode::UNAUTHORIZED,
+            "{uri}"
+        );
     }
 }
