@@ -571,23 +571,35 @@ onBeforeUnmount(() => {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
+  position: relative;
   background: var(--p-red-500, #ef4444);
+}
+
+/* The pulse is a pseudo-element scaled and faded: compositor only, so hours of live time cost no repaints. */
+.live-pill .dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
   animation: live 1.8s ease-out infinite;
 }
 
 @keyframes live {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-red-500, #ef4444) 60%, transparent);
+    opacity: 0.6;
+    transform: scale(1);
   }
 
   70%,
   100% {
-    box-shadow: 0 0 0 0.4rem transparent;
+    opacity: 0;
+    transform: scale(2.6);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .live-pill .dot {
+  .live-pill .dot::after {
     animation: none;
   }
 }
@@ -608,6 +620,9 @@ onBeforeUnmount(() => {
 
 .live-pill.offline .dot {
   background: var(--p-surface-500);
+}
+
+.live-pill.offline .dot::after {
   animation: none;
 }
 

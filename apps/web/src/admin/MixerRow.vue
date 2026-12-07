@@ -8,7 +8,7 @@
     </span>
     <span class="mix-fader">
     <!-- OBS's level, apart from the fader; empty while muted. -->
-    <span class="mix-meter" aria-hidden="true"><i :style="{ width: `${100 - meterFill(level, input.muted)}%` }"></i></span>
+    <span class="mix-meter" aria-hidden="true"><i :style="{ transform: `scaleX(${1 - meterFill(level, input.muted) / 100})` }"></i></span>
     <!-- OBS's own fader: its curve, 0 dB at the top. More gain is only typed; the thumb then stays at the top. -->
     <input
       type="range"
@@ -243,7 +243,8 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
   gap: 0.125rem;
 }
 
-/* The scale shows through where the level reaches; the cover hides the rest. */
+/* The scale shows through where the level reaches; the cover hides the rest. It scales instead of resizing, so
+   meter updates never trigger layout. */
 .mix-meter {
   position: relative;
   height: 0.375rem;
@@ -254,8 +255,9 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
 
 .mix-meter i {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: 0;
   background: var(--p-surface-700);
+  transform-origin: right;
 }
 
 .mix-name .pi {
