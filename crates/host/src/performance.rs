@@ -103,13 +103,25 @@ pub(crate) fn start(obs: Arc<ObsLink>) -> PerformanceState {
         latest: Arc::default(),
     };
     let latest = state.latest.clone();
+    // The first CPU reading opens Windows' performance counters, which blocks for 0.4 s or more. A plain thread
+    // rather than `spawn_blocking`: dropping a runtime waits for its blocking tasks.
+    let (opened, open) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let system = System::new_with_specifics(RefreshKind::nothing()).map(|mut system| {
+            system.refresh_cpu_usage();
+            system
+        });
+        let _ = opened.send(system);
+    });
     tokio::spawn(async move {
-        let mut system = match System::new_with_specifics(RefreshKind::nothing()) {
-            Ok(system) => system,
-            Err(e) => {
+        let mut system = match open.await {
+            Ok(Ok(system)) => system,
+            Ok(Err(e)) => {
                 tracing::warn!(error = %e, "performance monitor not started");
                 return;
             }
+            // The thread panicked; the panic hook has already reported it.
+            Err(_) => return,
         };
         let me = Pid::from_u32(std::process::id());
         let mut readings: VecDeque<Reading> = VecDeque::new();

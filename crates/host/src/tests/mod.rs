@@ -8,6 +8,7 @@ mod chat_routes;
 mod console;
 mod feature_routes;
 mod guard;
+mod performance_routes;
 mod settings_routes;
 mod singing_booth_routes;
 mod sockets;
