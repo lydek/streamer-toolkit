@@ -6,3 +6,8 @@ allowBuilds:
   esbuild: false
   # lefthook's postinstall only runs `lefthook install`; the root `prepare` script already does that.
   lefthook: false
+
+overrides:
+  # @vue/test-utils 2.6.0 bundles js-beautify into its dist and never loads the package; drop it (and its glob/minimatch
+  # subtree). Remove this if an upgrade stops bundling it.
+  "@vue/test-utils>js-beautify": "-"
