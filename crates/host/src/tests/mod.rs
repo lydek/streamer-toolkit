@@ -161,5 +161,10 @@ fn get_req(uri: &str, host: &str) -> axum::http::request::Builder {
 }
 
 async fn status(req: Request) -> StatusCode {
-    app().oneshot(req).await.unwrap().status()
+    status_on(&app(), req).await
+}
+
+/// Building a Host is most of a request's cost, so a test whose requests change nothing sends them all to one.
+async fn status_on(app: &Router, req: Request) -> StatusCode {
+    app.clone().oneshot(req).await.unwrap().status()
 }

@@ -3,6 +3,7 @@ use super::*;
 /// Every documented admin route, so one added later is covered without touching this test.
 #[tokio::test]
 async fn every_admin_route_in_the_openapi_document_requires_the_token() {
+    let app = app();
     let doc = openapi::openapi();
     let mut checked = Vec::new();
     for (path, item) in doc.paths.paths.iter() {
@@ -31,7 +32,7 @@ async fn every_admin_route_in_the_openapi_document_requires_the_token() {
                 .body(Body::from("{}"))
                 .unwrap();
             assert_eq!(
-                status(req).await,
+                status_on(&app, req).await,
                 StatusCode::UNAUTHORIZED,
                 "{method} {path}"
             );
@@ -54,22 +55,23 @@ async fn every_admin_route_in_the_openapi_document_requires_the_token() {
 
 #[tokio::test]
 async fn admin_api_requires_the_token() {
+    let app = app();
     let no_token = get_req("/api/admin/twitch", "127.0.0.1:47810")
         .body(Body::empty())
         .unwrap();
-    assert_eq!(status(no_token).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(status_on(&app, no_token).await, StatusCode::UNAUTHORIZED);
 
     let wrong = get_req("/api/admin/twitch", "127.0.0.1:47810")
         .header(header::AUTHORIZATION, "Bearer nope")
         .body(Body::empty())
         .unwrap();
-    assert_eq!(status(wrong).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(status_on(&app, wrong).await, StatusCode::UNAUTHORIZED);
 
     let ok = get_req("/api/admin/twitch", "127.0.0.1:47810")
         .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
         .body(Body::empty())
         .unwrap();
-    let res = app().oneshot(ok).await.unwrap();
+    let res = app.clone().oneshot(ok).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     let body = axum::body::to_bytes(res.into_body(), 4096).await.unwrap();
     let overview: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -128,26 +130,31 @@ async fn rejects_foreign_host_header() {
 
 #[tokio::test]
 async fn accepts_loopback_host_header() {
+    let app = app();
     for host in ["127.0.0.1:47810", "localhost:47810"] {
         let req = get_req("/api/health", host).body(Body::empty()).unwrap();
-        assert_eq!(status(req).await, StatusCode::OK, "{host}");
+        assert_eq!(status_on(&app, req).await, StatusCode::OK, "{host}");
     }
 }
 
 #[tokio::test]
 async fn websocket_requires_allowed_origin() {
-    assert_eq!(status(ws_req(None)).await, StatusCode::FORBIDDEN);
-    assert_eq!(status(ws_req(Some("null"))).await, StatusCode::FORBIDDEN);
+    let app = app();
+    assert_eq!(status_on(&app, ws_req(None)).await, StatusCode::FORBIDDEN);
     assert_eq!(
-        status(ws_req(Some("https://evil.example"))).await,
+        status_on(&app, ws_req(Some("null"))).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        status_on(&app, ws_req(Some("https://evil.example"))).await,
         StatusCode::FORBIDDEN
     );
     assert_ne!(
-        status(ws_req(Some("http://127.0.0.1:47810"))).await,
+        status_on(&app, ws_req(Some("http://127.0.0.1:47810"))).await,
         StatusCode::FORBIDDEN
     );
     assert_ne!(
-        status(ws_req(Some("http://localhost:5173"))).await,
+        status_on(&app, ws_req(Some("http://localhost:5173"))).await,
         StatusCode::FORBIDDEN
     );
 }
@@ -163,8 +170,10 @@ async fn state_changing_request_requires_origin() {
 
 #[tokio::test]
 async fn admin_gets_csp_and_spa_fallback() {
+    let app = app();
     for uri in ["/admin", "/admin/settings"] {
-        let res = app()
+        let res = app
+            .clone()
             .oneshot(get_req(uri, "127.0.0.1:47810").body(Body::empty()).unwrap())
             .await
             .unwrap();
@@ -185,6 +194,7 @@ async fn admin_gets_csp_and_spa_fallback() {
 
 #[tokio::test]
 async fn overlay_gets_overlay_csp_and_assets_get_cors() {
+    let app = app();
     for page in [
         "/overlay/chat",
         "/overlay/alerts",
@@ -198,7 +208,8 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         "/overlay/leaderboard",
         "/overlay/credits",
     ] {
-        let res = app()
+        let res = app
+            .clone()
             .oneshot(
                 get_req(page, "127.0.0.1:47810")
                     .body(Body::empty())
@@ -210,7 +221,8 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         assert_eq!(res.headers()[header::CONTENT_SECURITY_POLICY], OVERLAY_CSP);
     }
 
-    let res = app()
+    let res = app
+        .clone()
         .oneshot(
             get_req("/overlay/clip", "127.0.0.1:47810")
                 .body(Body::empty())
@@ -227,7 +239,8 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
     let asset = Web::iter()
         .find(|p| p.starts_with("assets/"))
         .expect("built assets");
-    let res = app()
+    let res = app
+        .clone()
         .oneshot(
             get_req(&format!("/{asset}"), "127.0.0.1:47810")
                 .body(Body::empty())
@@ -243,6 +256,7 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
 /// changes nothing.
 #[tokio::test]
 async fn public_routes_answer_the_same_with_or_without_the_token() {
+    let app = app();
     use StatusCode as S;
     let file = |path| {
         [
@@ -282,7 +296,7 @@ async fn public_routes_answer_the_same_with_or_without_the_token() {
                 req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
             }
             assert_eq!(
-                status(req.body(Body::empty()).unwrap()).await,
+                status_on(&app, req.body(Body::empty()).unwrap()).await,
                 expected,
                 "{method} {uri}, token: {}",
                 token.is_some()
@@ -295,6 +309,7 @@ async fn public_routes_answer_the_same_with_or_without_the_token() {
 /// behind the token check (without the token the same request is 401), not lost to the static files (404).
 #[tokio::test]
 async fn every_admin_route_is_served_behind_the_token() {
+    let app = app();
     let doc = openapi::openapi();
     for (path, item) in doc.paths.paths.iter() {
         if !path.starts_with("/api/admin/") {
@@ -327,7 +342,7 @@ async fn every_admin_route_is_served_behind_the_token() {
                 req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
             }
             assert_eq!(
-                status(req.body(Body::empty()).unwrap()).await,
+                status_on(&app, req.body(Body::empty()).unwrap()).await,
                 expected,
                 "{method} {path}, token: {}",
                 token.is_some()
