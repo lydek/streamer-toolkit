@@ -344,7 +344,9 @@ details.more > summary:hover { color: var(--s0); }
 .fp-body > section > .slot-list { max-width: 52rem; }
 .tbl tbody tr:hover { background: var(--s800); }
 .tbl .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tbl td.num > .icon-btn { margin-left: auto; }
+.tbl td.num > .icon-btn { display: inline-grid; vertical-align: middle; } /* inline, so a text button and an icon button share one line, right-aligned */
+/* A table wider than its card scrolls sideways; its trailing actions column stays pinned at the right edge, padded, so the actions are always in view */
+.tbl-wrap .tbl tr > td:last-child:has(> button, > .obs-acts), .tbl-wrap .tbl thead th:last-child:empty { position: sticky; right: 0; background: var(--s900); }
 .tbl td > .select.media-pick { width: auto; max-width: none; } /* file names in the options are not cut off */
 .tbl .when { color: var(--s400); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tbl .note { color: var(--s300); max-width: 24rem; }
