@@ -559,6 +559,8 @@ dialog.dlg::backdrop { background: #000000b0; }
 .empty { display: grid; justify-items: center; gap: 0.5rem; padding: 2.5rem 1rem; text-align: center; color: var(--s400); }
 .empty .pi { font-size: 2rem; color: var(--s500); }
 .empty b { color: var(--s0); }
+[id^="view-"].feat-off > :not(.off-card) { display: none !important; }
+.modlist > li.moved { animation: moved 2.4s ease-out; }
 .failed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--t-red); }
 .failed .pi { color: var(--red); }
 .failed p { margin: 0 auto 0 0; }
@@ -6916,11 +6918,30 @@ let offPages = new Set()
   })
 })()
 const groupsShow = show
+// A turned-off feature's page keeps its address (bookmark, copied link, back) and shows one card leading to the feature in settings.
+const offCard = document.createElement('div'); offCard.className = 'card off-card'
+offCard.innerHTML = '<div class="empty"><i class="pi pi-power-off" aria-hidden="true"></i><b></b><button class="btn btn-secondary" type="button">前往設定</button></div>'
+const featOf = (page) => [...document.querySelectorAll('[data-panel="modules"] li[data-feat]')].find((li) => li.dataset.pages?.split(' ').includes(page))
+offCard.querySelector('button').addEventListener('click', () => {
+  const li = featOf(offCard.dataset.page)
+  show('settings'); document.querySelector('[data-section="modules"]').click()
+  const q = document.getElementById('feat-q'); if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')) }
+  if (!li) return
+  li.scrollIntoView({ block: 'center' }); li.classList.remove('moved'); void li.offsetWidth; li.classList.add('moved')
+  li.querySelector('input[role="switch"]')?.focus({ preventScroll: true })
+})
 show = (name, fromHistory) => {
-  if (offPages.has(name)) name = groupOf(name)?.[3].find((id) => !offPages.has(id) && views[id]) || 'home'
+  const off = offPages.has(name) && !!views[name]
+  offCard.parentElement?.classList.remove('feat-off')
+  if (off) {
+    offCard.dataset.page = name
+    offCard.querySelector('b').textContent = `${featOf(name)?.querySelector('.mname').firstChild.textContent.trim() ?? page(name)?.[1] ?? name}已關閉`
+    views[name].classList.add('feat-off'); views[name].prepend(offCard)
+  } else offCard.remove()
   groupsShow(name)
   const g = groupOf(name === 'ws' ? 'home' : name)
-  if (g) { lastPage[g[0]] = name; document.querySelectorAll(`[data-group-tab="${g[0]}"]`).forEach((b) => { b.dataset.go = name }) }
+  // an off page never becomes its group tab's target, or the tab would lead back to it
+  if (g && !off) { lastPage[g[0]] = name; document.querySelectorAll(`[data-group-tab="${g[0]}"]`).forEach((b) => { b.dataset.go = name }) }
   markCurrent()
   // every page has its own address (#id): reload, copy and back all land on it
   if (!booting && location.hash.slice(1) !== name) history[fromHistory ? 'replaceState' : 'pushState'](null, '', '#' + name)
@@ -7264,6 +7285,7 @@ document.addEventListener('click', (e) => {
     })
     const pages = off.flatMap((li) => li.dataset.pages.split(' '))
     offPages = new Set(pages); if (typeof markCurrent === 'function') markCurrent()
+    for (const gid in lastPage) if (offPages.has(lastPage[gid])) delete lastPage[gid] // a rebuilt tab bar would lead back to it
     document.querySelectorAll('[data-group-tab]').forEach((b) => {
       if (!offPages.has(b.dataset.go)) return
       const alt = GROUPS.find((g) => g[0] === b.dataset.groupTab)?.[3].find((id) => !offPages.has(id)); if (alt) b.dataset.go = alt
