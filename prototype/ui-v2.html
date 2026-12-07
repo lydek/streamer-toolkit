@@ -305,6 +305,7 @@ details.more > summary:hover { color: var(--s0); }
   background: #000000a0; color: #fff; font-size: 0.8125rem; cursor: pointer; }
 .obs-replay:hover { background: #000000d0; }
 .obs-replay:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.obs-box:has(.alert-banner) .obs-replay { top: auto; bottom: 0.375rem; } /* the banner runs along the top edge, so its replay sits at the bottom */
 @keyframes pv-slide { from { transform: translateX(-1.5rem); opacity: 0; } }
 @keyframes pv-fade { from { opacity: 0; } }
 @keyframes pv-pop { from { transform: scale(0.8); opacity: 0; } }
@@ -433,7 +434,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .cm .badge { display: inline-grid; place-items: center; width: 1rem; height: 1rem; margin-right: 0.25rem; border-radius: 3px; font-size: 0.625rem;
   vertical-align: -0.125rem; color: #0b0c14; font-weight: 700; }
 .emote { display: inline-block; width: 1.25rem; height: 1.25rem; border-radius: 4px; vertical-align: -0.3rem; background: var(--yellow); }
-.dock-new { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); padding: 0.375rem 0.875rem; border: 0; border-radius: 999px;
+/* In the flow under the list, not over it: while it shows, the list ends above it, so the last visible message stays readable */
+.dock-new { align-self: center; margin: 0.375rem 0 0.5rem; padding: 0.375rem 0.875rem; border: 0; border-radius: 999px;
   background: var(--primary); color: var(--on-primary); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .dock-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Closed: a slim tab on the right edge with the unread count. */
@@ -1025,6 +1027,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .vd-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .vd-stats div { display: grid; padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--s800); }
 .vd-stats b { font-size: 1.25rem; }
+.vd-stats .muted { word-break: keep-all; } /* a long label breaks before its bracket (累計打卡 / （永久）), never inside a word */
 .adjust { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: var(--radius); background: var(--s950); }
 .adjust-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 @media (max-width: 600px) { .vd-stats { grid-template-columns: repeat(2, 1fr); } }
@@ -1237,6 +1240,7 @@ body.l-tabs .w-chat { display: none; }
 .wg-attn { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0.5rem; }
 .wg-edit { display: none; position: absolute; bottom: 0.375rem; right: 0.375rem; z-index: 2; gap: 0.125rem; padding: 0.1875rem; border-radius: var(--radius); background: var(--s700); box-shadow: 0 0 0 1px var(--s600); }
 .wsgrid.editing .wg-edit { display: flex; }
+.wsgrid.editing .wg { padding-bottom: 2.375rem; } /* room for the tool bar, so it never covers the tile's text */
 .wsgrid.editing .wg { outline: 2px dashed var(--s600); outline-offset: 3px; border-radius: var(--radius); cursor: grab; }
 .wsgrid.editing .wg > :not(.wg-edit) { pointer-events: none; }
 .wg[data-act] { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--s900); }
@@ -1843,7 +1847,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .w-head [data-clear-queue] { margin-left: auto; padding-inline: 0.5rem; white-space: nowrap; }
 .pq-list .btn { flex: none; white-space: nowrap; }
 .keep-opts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
-.keep-opt { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.keep-opt { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; white-space: nowrap; } /* 保存 never breaks into 保／存 */
 .keep-opt input[type="number"] { width: 5.5rem; padding: 0.3125rem 0.5rem; }
 .keep-note { display: flex; margin-top: 0.25rem; align-items: center; gap: 0.375rem; color: var(--yellow); }
 .drop .btn { flex: none; white-space: nowrap; }
