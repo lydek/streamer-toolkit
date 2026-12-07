@@ -1642,14 +1642,23 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 /* F7: the top bar sizes by its own width, so docking chat squeezes it the same way as a narrow window */
 .appbar { container: top / inline-size; margin-bottom: 0.375rem; } /* the container stops the last row's margin collapsing, so it now pads inside the sticky bar */
 .tb-break { display: none; }
-@container top (max-width: 70rem) {
+/* Everything shown (Twitch 已連線, simulate label, mode labels, live meta) needs about 1320px of bar, so those go first */
+@container top (max-width: 84rem) {
   .topbar > .pill.ok { display: none; }
-  .modes button[aria-pressed="false"] { font-size: 0; gap: 0; padding-inline: 0.5rem; }
-  .modes button[aria-pressed="false"] .pi { font-size: 0.875rem; }
   .topbar > .simulate-open { font-size: 0; gap: 0; } /* icon only; the text stays the accessible name */
   .topbar > .simulate-open .pi { font-size: 1rem; }
 }
+@container top (max-width: 70rem) {
+  .modes button[aria-pressed="false"] { font-size: 0; gap: 0; padding-inline: 0.5rem; }
+  .modes button[aria-pressed="false"] .pi { font-size: 0.875rem; }
+}
 @container top (max-width: 62rem) { #live-meta { display: none; } } /* the meta needs about 971px of bar; 1366 with chat docked gives 962 */
+/* Desktop bar: one line. If the live text still runs long (more viewers, a longer status), it ends in an ellipsis instead of wrapping. */
+@container top (min-width: 52.0625rem) {
+  .topbar { flex-wrap: nowrap; }
+  .topbar > .pill.live { min-width: 0; white-space: nowrap; }
+  .topbar > .pill.live > :is(#live-meta, .obs-out) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 @container top (min-width: 34rem) and (max-width: 52rem) {
   .topbar > .icon-btn, .topbar > .simulate-open { order: 1; }
   .topbar { row-gap: 0.625rem; }
