@@ -93,11 +93,11 @@ describe('MixerPage', () => {
     sockets[1]!.onmessage!({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: levels }) })
     await flushPromises()
     const cover = (input: string) =>
-      (wrapper.findAll('.mix-row').find((r) => r.get('.mix-name b').text() === input)!.get('.mix-meter i').element as HTMLElement).style.width
-    expect(cover('Game audio')).toBe('50%')
+      (wrapper.findAll('.mix-row').find((r) => r.get('.mix-name b').text() === input)!.get('.mix-meter i').element as HTMLElement).style.transform
+    expect(cover('Game audio')).toBe('scaleX(0.5)')
     // Discord is muted: its level does not show.
-    expect(cover('Discord')).toBe('100%')
-    expect(cover('Mic')).toBe('100%')
+    expect(cover('Discord')).toBe('scaleX(1)')
+    expect(cover('Mic')).toBe('scaleX(1)')
     expect(wrapper.get('.mix-name .pi-microphone').element.closest('b')!.textContent).toBe('Mic')
 
     const micPicker = wrapper.findAllComponents(Select).find((s) => s.props('inputId') === 'mix-mic')!

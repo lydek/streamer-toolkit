@@ -459,11 +459,13 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 .sim-rows .what { min-width: 8rem; font-weight: 600; }
 .sim-rows .select { width: auto; }
 .pill.live:hover { background: color-mix(in srgb, var(--red) 24%, var(--s900)); }
-.pill.live .dot { background: var(--red); box-shadow: 0 0 0 0 var(--red); animation: live 1.8s ease-out infinite; }
-.pill.offline .dot { background: var(--s500); animation: none; }
+.pill.live .dot { position: relative; background: var(--red); }
+.pill.live .dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: live 1.8s ease-out infinite; }
+.pill.offline .dot { background: var(--s500); }
+.pill.offline .dot::after { animation: none; }
 .pill.offline { background: var(--s900); color: var(--s400); }
-@keyframes live { 0% { box-shadow: 0 0 0 0 #f8717199; } 70%, 100% { box-shadow: 0 0 0 0.4rem #f8717100; } }
-@media (prefers-reduced-motion: reduce) { .pill.live .dot { animation: none; } }
+@keyframes live { 0% { opacity: 0.6; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.6); } }
+@media (prefers-reduced-motion: reduce) { .pill.live .dot::after { animation: none; } }
 /* ---------- MVP gap screens ---------- */
 body.bare :is(.topbar, .tabbar, .subtabs, .sidenav, .dock, .rail) { display: none !important; } /* setup steps: no way to wander off */
 .section-label { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--s400); }
@@ -1073,7 +1075,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .obs.scaled .break-card .pi { font-size: 3.6cqw; }
 .obs.scaled .bk-num { font-size: 6cqw; }
 .meter { position: relative; height: 0.75rem; border-radius: 999px; background: var(--s700); overflow: hidden; max-width: 20rem; }
-.meter i { display: block; height: 100%; background: var(--green); transition: width .12s; }
+.meter i { display: block; height: 100%; background: var(--green); transform-origin: left; transition: transform .12s; }
 .meter .thr { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--yellow); }
 .combos { display: grid; gap: 0.75rem; padding: 0 1.25rem 1.25rem; }
 .combo { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; padding: 0.75rem; border-radius: var(--radius); background: var(--s800); }
@@ -1266,7 +1268,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) #view-obssrc > .fp-body { --fit-bot
 .mix-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mix-name small { font-size: 0.75rem; }
 .mix-meter { position: relative; height: 0.5rem; border-radius: 999px; overflow: hidden; background: linear-gradient(90deg, var(--green) 0 70%, var(--yellow) 70% 90%, var(--red) 90%); }
-.mix-meter > i { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: var(--s700); transition: width .12s linear; }
+.mix-meter > i { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: var(--s700); transform-origin: right; transition: transform .12s linear; }
 .mix-meter { grid-area: meter; } .mix-vol { grid-area: vol; } .mix-db { grid-area: db; } .mix-mute { grid-area: mute; } .mix-row .mix-mon { grid-area: mon; }
 .mix-vol { width: 100%; accent-color: var(--primary); }
 .mix-db { display: inline-flex; align-items: center; justify-content: end; gap: 0.25rem; font-size: 0.8125rem; color: var(--s300); }
@@ -3718,7 +3720,7 @@ primevue 4 — MIT
         <section class="card">
           <div class="rows">
             <div class="row"><label for="jp-mic">麥克風</label><select id="jp-mic" class="select"><option>麥克風（USB Audio）</option></select></div>
-            <div class="row"><span>即時音量</span><div class="meter"><i id="jp-meter" style="width:42%"></i><b class="thr" style="left:30%" title="講話門檻"></b></div></div>
+            <div class="row"><span>即時音量</span><div class="meter"><i id="jp-meter" style="transform:scaleX(.42)"></i><b class="thr" style="left:30%" title="講話門檻"></b></div></div>
             <div class="row"><label for="jp-thr">講話門檻</label><div class="vol"><input id="jp-thr" type="range" value="30"><output>30%</output></div></div>
             <div class="row"><span>擋低頻雜音（高通濾波）</span><div class="row-switch"><span></span><label class="switch"><input type="checkbox" role="switch" checked aria-label="高通濾波"><span></span></label></div></div>
             <div class="row"><label for="jp-sm">平滑（不讓敲鍵盤觸發）</label><div class="vol"><input id="jp-sm" type="range" value="60"><output>60%</output></div></div>
@@ -5369,7 +5371,7 @@ function dockMatch(li) {
 function applyDock() { list.querySelectorAll('li').forEach((li) => { li.hidden = !dockMatch(li) }); if (!dockPaused) list.scrollTop = list.scrollHeight }
 for (let i = 0; i < 30; i++) addMessage()
 unread = 0
-setInterval(addMessage, 2500)
+setInterval(() => { if (!document.hidden) addMessage() }, 2500)
 list.addEventListener('scroll', () => { if (!dockPaused && atBottom()) { missed = 0; newBtn.hidden = true } })
 // WCAG 2.2.2: the header's pause stops the list moving without scrolling; scrolling up also holds it in place.
 const pauseBtn = document.getElementById('dock-pause')
@@ -5411,7 +5413,7 @@ function renderLive() {
   liveMeta.textContent = isLive ? `${hms(Date.now() - liveSince)} · 42 位觀眾` : ''
 }
 liveEl.addEventListener('dblclick', () => { isLive = !isLive; if (isLive) liveSince = Date.now(); renderLive() })
-setInterval(renderLive, 1000)
+setInterval(() => { if (!document.hidden) renderLive() }, 1000)
 renderLive()
 document.querySelector('.brand[data-go]').addEventListener('keydown', (e) => { if (e.key === 'Enter') show('home') })
 // ---- MVP gap screens: per-module drawers, toasts, dialogs, Twitch states, arrange, restore, onboarding ----
@@ -6190,7 +6192,7 @@ document.getElementById('estop').addEventListener('click', () => {
   document.querySelectorAll('.pq-list li').forEach((li) => li.remove())
   toast('warn', '已停止正在播的 1 個、取消排隊中的 2 個；已記錄的資料不受影響。')
 })
-setInterval(() => { const m = document.getElementById('jp-meter'); if (m && !m.closest('[hidden]')) m.style.width = (15 + Math.random() * 60).toFixed(0) + '%' }, 300)
+setInterval(() => { if (document.hidden) return; const m = document.getElementById('jp-meter'); if (m && !m.closest('[hidden]')) m.style.transform = `scaleX(${(0.15 + Math.random() * 0.6).toFixed(2)})` }, 300)
 // 集點卡 progress from the lifetime count and 集點卡格數 (docs/modules/checkin.md): up to 20 slots as dots, more as a bar; text "stamps/slots" either way
 {
   const renderStamps = () => {
@@ -6451,7 +6453,7 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
       const m = MIX.find((x) => x.id === r.dataset.mix)
       const talk = m.id !== 'mic' || Math.random() > 0.25
       const lvl = m.mute || !talk ? -60 : m.lvl + m.db + (Math.random() * 12 - 6)
-      r.querySelector('.mix-meter > i').style.width = `${100 - Math.max(0, Math.min(100, ((lvl + 60) / 60) * 100))}%`
+      r.querySelector('.mix-meter > i').style.transform = `scaleX(${1 - Math.max(0, Math.min(1, (lvl + 60) / 60))})`
     })
   }, 150)
   renderMix()
@@ -8763,6 +8765,10 @@ if (START_PAGE && views[START_PAGE]) show(START_PAGE)
   const mo = new MutationObserver((ms) => {
     if (lang !== 'en') return
     mo.disconnect()
+    if (ms.some((m) => m.removedNodes.length)) {
+      orig.forEach((_, n) => { if (!n.isConnected) orig.delete(n) })
+      origAttr.forEach((_, el) => { if (!el.isConnected) origAttr.delete(el) })
+    }
     ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) apply(n); else if (n.nodeType === 3 && n.parentElement) apply(n.parentElement) }))
     watch()
   })
