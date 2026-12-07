@@ -101,7 +101,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny,cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.152
 
       - run: cargo fmt --all --check
 
@@ -130,6 +130,20 @@ jobs:
       - name: API contracts are up to date (run pnpm api:gen and commit)
         run: git diff --exit-code HEAD -- apps/web/src/api
 
+  # Its own job so a new RustSec advisory fails the PR in about a minute, not after `rust`'s build and tests. Reads
+  # only Cargo.lock, the manifests and the advisory database; deny.toml pins the Windows target, so Linux checks the
+  # same graph.
+  deny:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # cargo metadata runs under the toolchain rust-toolchain.toml pins.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
       - name: Licenses and advisories
         run: cargo deny check
 
@@ -155,7 +169,7 @@ jobs:
   # The one required check. A skipped required check counts as passing, so this runs always and accepts
   # `skipped` only where the PR's files allow it.
   check:
-    needs: [changes, web, rust, fakes-ui]
+    needs: [changes, web, rust, deny, fakes-ui]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -165,15 +179,16 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           WEB: ${{ needs.web.result }}
           RUST: ${{ needs.rust.result }}
+          DENY: ${{ needs.deny.result }}
           FAKES_UI: ${{ needs.fakes-ui.result }}
           RUN_WEB: ${{ needs.changes.outputs.web }}
           RUN_RUST: ${{ needs.changes.outputs.rust }}
           RUN_FAKES_UI: ${{ needs.changes.outputs.fakes_ui }}
         run: |
-          echo "changes=$CHANGES web=$WEB (run=$RUN_WEB) rust=$RUST (run=$RUN_RUST) fakes-ui=$FAKES_UI (run=$RUN_FAKES_UI)"
+          echo "changes=$CHANGES web=$WEB (run=$RUN_WEB) rust=$RUST deny=$DENY (run=$RUN_RUST) fakes-ui=$FAKES_UI (run=$RUN_FAKES_UI)"
           [ "$CHANGES" = success ] && [ "$WEB" = success ] || exit 1
           # `web` always runs, but a missing flag would silently skip its frontend steps.
           [ "$RUN_WEB" = true ] || [ "$RUN_WEB" = false ] || exit 1
           # A job that had to run must pass; it may be skipped only when its flag is false.
           ok() { case "$2" in true) [ "$1" = success ] ;; false) [ "$1" = skipped ] ;; *) false ;; esac; }
-          ok "$RUST" "$RUN_RUST" && ok "$FAKES_UI" "$RUN_FAKES_UI"
+          ok "$RUST" "$RUN_RUST" && ok "$DENY" "$RUN_RUST" && ok "$FAKES_UI" "$RUN_FAKES_UI"
