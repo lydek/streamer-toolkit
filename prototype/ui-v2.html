@@ -888,6 +888,17 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .var-warn { margin: 0; color: var(--yellow); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .test-out { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--radius); background: var(--s800); white-space: pre-wrap; overflow-wrap: anywhere; }
 .var-warn:empty, .test-out:empty { display: none; }
+/* variable fields: chips and a preview under the focused field only */
+.vf-pop { display: grid; gap: 0.375rem; flex-basis: 100%; order: 1; min-width: 0; padding-top: 0.25rem; }
+.vf-pop[hidden] { display: none; }
+.row > .vf-pop { grid-column: -2; } /* the control column, or the only one on narrow rows */
+.vf-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.vf-prev, .vf-msg { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.vf-prev { color: var(--s300); line-height: 1.8; }
+.vf-prev.muted { color: var(--s400); }
+.vf-msg { color: var(--yellow); }
+.vf-prev:empty, .vf-msg:empty { display: none; }
+.var.bad { background: var(--t-red); color: var(--red); }
 .var-field { display: grid; gap: 0.25rem; min-width: 0; }
 .var-line { display: flex; align-items: center; gap: 0.25rem; }
 .var-line .input { flex: 1; min-width: 0; }
@@ -1951,8 +1962,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .te-words { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .te-words > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .te-words small { display: block; }
-.te-fields { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
-.ev-word { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.ev-word { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; min-width: 0; }
 .ev-word .input { flex: 1; min-width: 0; max-width: none; }
 .te-pick { width: auto; max-width: 20rem; padding-block: 0.25rem; font-size: 1.125rem; font-weight: 700; }
 .te-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-width: 0; }
@@ -3108,8 +3118,8 @@ primevue 4 — MIT
       <div class="editor">
         <section class="card">
           <div class="rows">
-            <div class="row"><label for="ce-title">標題文字</label><input id="ce-title" class="input" value="#觀眾# 的集點卡"></div>
-            <div class="row"><label for="ce-sub">說明文字</label><input id="ce-sub" class="input" value="集滿 #格數# 格換一首點歌"><span class="hint">可用：#觀眾# #章數# #次數# #格數#</span></div>
+            <div class="row"><label for="ce-title">標題文字</label><input id="ce-title" class="input" value="#觀眾# 的集點卡" data-vf="觀眾 章數 次數 格數" data-vf-delim="#"></div>
+            <div class="row"><label for="ce-sub">說明文字</label><input id="ce-sub" class="input" value="集滿 #格數# 格換一首點歌" data-vf="觀眾 章數 次數 格數" data-vf-delim="#"></div>
             <div class="row"><label for="ce-cols">每排幾格</label><div class="vol"><input id="ce-cols" type="range" min="1" max="20" value="5"><output id="ce-cols-out">5</output></div></div>
             <div class="row"><span>今天已打過卡時</span><div class="seg" role="radiogroup" aria-label="重複打卡"><label><input type="radio" name="crep" checked><span>顯示「今天已打卡」</span></label><label><input type="radio" name="crep"><span>不顯示</span></label></div></div>
           </div>
@@ -5077,9 +5087,7 @@ primevue 4 — MIT
     <h2 id="tw-h">文字</h2>
     <p class="muted" id="tw-note"></p>
     <label class="te-lbl" for="tw-text">文字</label>
-    <input class="input" id="tw-text" maxlength="100" autocomplete="off" aria-describedby="tw-err" autofocus>
-    <div class="te-fields" id="tw-fields" role="group" aria-label="插入欄位"></div>
-    <p id="tw-err" role="status" hidden style="margin:0.5rem 0 0;color:var(--yellow);font-size:0.8125rem"></p>
+    <input class="input" id="tw-text" maxlength="100" autocomplete="off" autofocus>
   </div>
   <div class="dlg-foot">
     <button class="btn btn-text" type="button" id="tw-reset" style="margin-right:auto">用內建文字</button>
@@ -7542,6 +7550,85 @@ document.getElementById('obs-src-body').addEventListener('change', (e) => {
 renderObsSources()
 </script>
 <script>
+// ---- variable fields: a native input; chips and a preview show under the focused field; Backspace removes a whole variable ----
+// data-vf = chip names, data-vf-names = other accepted names, data-vf-delim="#" for #name# (check-in card text)
+;(() => {
+  const pop = document.createElement('div')
+  pop.className = 'vf-pop'; pop.hidden = true
+  pop.innerHTML = '<div class="vf-chips" role="group" aria-label="插入變數"></div><p class="vf-prev" aria-hidden="true"></p><p class="vf-msg" aria-live="polite"></p>'
+  const [chips, prev, msg] = pop.children
+  let cur = null, dirty = false // dirty: edited by a chip or Backspace since the field's last change event
+  const hash = (f) => f.dataset.vfDelim === '#'
+  const wrap = (f, n) => (hash(f) ? `#${n}#` : `{${n}}`)
+  const ok = (f, inner) => `${f.dataset.vf || ''} ${f.dataset.vfNames || ''}`.split(' ').includes(f.dataset.vars ? inner.split(':')[0] : inner)
+  function paint() {
+    const f = cur, text = f.value || f.placeholder, bad = [], out = []
+    let i = 0
+    for (const m of text.matchAll(hash(f) ? /#([^#\s]+)#/g : /\{([^{}]+)\}/g)) {
+      if (m.index > i) out.push(text.slice(i, m.index))
+      const good = ok(f, m[1]); if (!good) bad.push(m[0])
+      out.push(Object.assign(document.createElement('span'), { className: good ? 'var' : 'var bad', textContent: good ? m[1] : m[0] }))
+      i = m.index + m[0].length
+    }
+    out.push(text.slice(i))
+    prev.replaceChildren(...out); prev.classList.toggle('muted', !f.value)
+    msg.textContent = bad.length ? `${[...new Set(bad)].join('、')} 不是這個欄位的變數，會照原樣顯示。` : ''
+  }
+  // the English preview translates chip labels, so the inserted name lives in data-n
+  const commit = () => { if (cur && dirty) cur.dispatchEvent(new Event('change', { bubbles: true })) }
+  function open(f) {
+    cur = f; dirty = false
+    chips.replaceChildren(...f.dataset.vf.split(' ').map((n) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'var', textContent: n, title: `插入 ${wrap(f, n)}` })
+      b.dataset.n = n; return b
+    }))
+    f.after(pop); pop.hidden = false; paint()
+  }
+  const close = () => { pop.hidden = true; cur = null }
+  // a press that blurs the field: closing at once would shift what is below it before the release, and the click would miss
+  let pressing = false
+  document.addEventListener('pointerdown', () => { pressing = true }, true)
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { pressing = false }, true)
+  function closeAfterPress(was) {
+    const later = () => {
+      for (const t of ['pointerup', 'pointercancel']) document.removeEventListener(t, later, true)
+      setTimeout(() => { if (cur === was && document.activeElement !== was && !pop.contains(document.activeElement)) close() })
+    }
+    for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, later, true)
+  }
+  document.addEventListener('focusin', (e) => { const f = e.target.closest?.('[data-vf]'); if (f && f !== cur) { commit(); open(f) } })
+  document.addEventListener('focusout', (e) => {
+    if (!cur || (e.target !== cur && !pop.contains(e.target))) return
+    const to = e.relatedTarget
+    if (to && (to === cur || pop.contains(to) || to.matches('[data-vf]'))) return
+    commit()
+    if (pressing) closeAfterPress(cur); else close()
+  })
+  document.addEventListener('change', (e) => { if (e.target === cur) dirty = false })
+  document.addEventListener('input', (e) => { if (e.target === cur) paint() })
+  pop.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault() }) // keep the caret in the input
+  // execCommand keeps the edit in the input's own undo history; setRangeText is the fallback
+  const edit = (f, text, a, z) => {
+    f.focus(); f.setSelectionRange(a, z); dirty = true
+    if (!document.execCommand(text ? 'insertText' : 'delete', false, text)) { f.setRangeText(text, a, z, 'end'); f.dispatchEvent(new Event('input', { bubbles: true })) }
+  }
+  chips.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !cur) return
+    const f = cur, ins = wrap(f, b.dataset.n), a = f.selectionStart ?? f.value.length, z = f.selectionEnd ?? a
+    if (f.maxLength > 0 && f.value.length - (z - a) + ins.length > f.maxLength) return
+    edit(f, ins, a, z)
+  })
+  document.addEventListener('keydown', (e) => {
+    const f = e.target
+    if (e.key !== 'Backspace' || e.isComposing || e.ctrlKey || e.altKey || !f.matches?.('[data-vf], [data-vf-names]')) return
+    const a = f.selectionStart; if (a == null || a !== f.selectionEnd) return
+    const m = (hash(f) ? /#([^#\s]+)#$/ : /\{([^{}]+)\}$/).exec(f.value.slice(0, a))
+    if (!m || !ok(f, m[1])) return
+    e.preventDefault(); edit(f, '', a - m[0].length, a)
+  })
+})()
+</script>
+<script>
 // ---- chat bot: variable chips (Chinese label, English token), live check, reply test, other features' commands ----
 ;(() => {
   // Both names are accepted. key = English name; zh = the chip label and the older spelling.
@@ -7586,6 +7673,7 @@ renderObsSources()
     const user = (dlg && $('botcmd-tv').value.trim()) || '小魚', args = dlg ? $('botcmd-ta').value.trim() : ''
     return { user, args, target: args.split(/\s+/)[0].replace(/^@/, '') || user, amount: f.dataset.amount || '100', visits: '5' }
   }
+  document.querySelectorAll('[data-vars]:is(input, textarea)').forEach((f) => { f.dataset.vfNames = allowedOf(f).flatMap((k) => [k, BY_KEY.get(k).zh]).join(' ') })
   const warnOf = (f) => f.closest('.field, .var-field').querySelector('.var-warn')
   const short = (t) => (t.length > 16 ? t.slice(0, 15) + '…' : t)
   function check(f) {
@@ -8423,20 +8511,14 @@ document.querySelectorAll('input[name="bk-what"]').forEach((r) => r.addEventList
     })))
     if (st && st.kind === o) { draw(true); form() }
   }
-  let wordsFor = null
-  function wordsCheck() {
-    const fields = WORDS[wordsFor[0]][wordsFor[1]][2]
-    const bad = [...$('tw-text').value.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]).filter((x) => !fields.includes(FIELD[x] || x))
-    $('tw-err').hidden = !bad.length
-    $('tw-err').textContent = bad.length ? `${bad.map((x) => `{${x}}`).join('、')} 不是這個事件的欄位，會照原樣顯示。` : ''
-  }
+  // variable field attributes: chips in Chinese; the English names are accepted too
+  const vfAttrs = (fields) => `data-vf="${fields.map((f) => LABEL[f]).join(' ')}" data-vf-names="${fields.join(' ')}"`
   function openWords(o, kind) {
-    const [label, def, fields] = WORDS[o][kind]; wordsFor = [o, kind]
+    const [label, def, fields] = WORDS[o][kind]
     $('tw-h').textContent = `「${label}」的文字`
     $('tw-note').textContent = `所有${o === 'alerts' ? '特效' : '聊天室'}樣板共用，存檔後馬上生效。`
     $('tw-text').value = custom[o][kind] || ''; $('tw-text').placeholder = def
-    $('tw-fields').innerHTML = fields.map((f) => `<button type="button" class="chipf" data-ins="${LABEL[f]}" aria-label="插入「${LABEL[f]}」">${LABEL[f]}</button>`).join('')
-    wordsCheck()
+    Object.assign($('tw-text').dataset, { vf: fields.map((f) => LABEL[f]).join(' '), vfNames: fields.join(' ') })
     openDialog('tpl-words', (r) => {
       if (r !== 'ok') return
       setWords(o, kind, $('tw-text').value.trim())
@@ -8444,17 +8526,10 @@ document.querySelectorAll('input[name="bk-what"]').forEach((r) => r.addEventList
       setTimeout(() => $('te-form').querySelector('[data-words]')?.focus())
     })
   }
-  $('tw-text').addEventListener('input', wordsCheck)
-  $('tw-fields').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ins]'); if (!b) return
-    const i = $('tw-text'), ins = `{${b.dataset.ins}}`, a = i.selectionStart ?? i.value.length
-    if (i.value.length - ((i.selectionEnd ?? a) - a) + ins.length > 100) return // setRangeText skips maxlength
-    i.setRangeText(ins, a, i.selectionEnd ?? a, 'end'); i.focus(); wordsCheck()
-  })
-  $('tw-reset').addEventListener('click', () => { $('tw-text').value = ''; $('tw-text').focus(); wordsCheck() })
+  $('tw-reset').addEventListener('click', () => { const i = $('tw-text'); i.value = ''; i.focus(); i.dispatchEvent(new Event('input', { bubbles: true })) })
   // the settings pages: the same wording, typed in place; chat events each switch on by themselves
-  $('alert-words-rows').innerHTML = Object.entries(WORDS.alerts).map(([k, [l, def]]) => `<div class="row"><label for="aw-${k}">${l}</label><input class="input" id="aw-${k}" data-words-set="alerts:${k}" maxlength="100" autocomplete="off" placeholder="${esc(def)}"></div>`).join('')
-  $('chat-ev-rows').innerHTML = Object.entries(WORDS.chat).map(([k, [l, def]]) => `<div class="row"><label for="cw-${k}">${l}</label><div class="ev-word"><input class="input" id="cw-${k}" data-words-set="chat:${k}" maxlength="100" autocomplete="off" placeholder="${esc(def)}">`
+  $('alert-words-rows').innerHTML = Object.entries(WORDS.alerts).map(([k, [l, def, fields]]) => `<div class="row"><label for="aw-${k}">${l}</label><input class="input" id="aw-${k}" data-words-set="alerts:${k}" ${vfAttrs(fields)} maxlength="100" autocomplete="off" placeholder="${esc(def)}"></div>`).join('')
+  $('chat-ev-rows').innerHTML = Object.entries(WORDS.chat).map(([k, [l, def, fields]]) => `<div class="row"><label for="cw-${k}">${l}</label><div class="ev-word"><input class="input" id="cw-${k}" data-words-set="chat:${k}" ${vfAttrs(fields)} maxlength="100" autocomplete="off" placeholder="${esc(def)}">`
     + `<label class="switch"><input type="checkbox" role="switch" data-chat-ev="${k}" aria-label="在 OBS 聊天室顯示「${l}」"><span></span></label></div></div>`).join('')
   function setEvOn(kind, on) {
     document.querySelector(`[data-chat-ev="${kind}"]`).checked = on
