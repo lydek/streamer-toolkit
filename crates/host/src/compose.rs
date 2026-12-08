@@ -376,22 +376,25 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         chat::routes(config.db.clone(), chat.clone()).merge(chat_log::routes(config.db.clone()));
     let launched_at = Timestamp::now();
     let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
+    let broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync> = {
+        let twitch = twitch.clone();
+        // Never waits: a sign-in being written leaves the broadcaster in this once.
+        // The user ID, not the login: records under a login from before a rename stay left out.
+        Arc::new(move || Some(twitch.try_read().ok()?.token()?.user_id).filter(|id| !id.is_empty()))
+    };
     let credits_routes = credits::routes(credits::CreditsState {
         pool: config.db.clone(),
         presenter: presenter.clone(),
         bus: bus.clone(),
         data_dir: config.data_dir.clone(),
-        broadcaster: {
-            let twitch = twitch.clone();
-            // Never waits: a sign-in being written leaves the broadcaster in this once.
-            Arc::new(move || Some(twitch.try_read().ok()?.token()?.login))
-        },
+        broadcaster: broadcaster.clone(),
     });
     let credits_files = credits::file_routes(config.data_dir.clone());
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),
         checkin: checkin.clone(),
         launched_at,
+        broadcaster,
     };
     leaderboard::start(ranks.clone(), bus.clone(), overlays.clone());
     let leaderboard_routes = leaderboard::routes(ranks);

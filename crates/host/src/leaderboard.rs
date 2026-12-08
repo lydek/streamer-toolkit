@@ -1,8 +1,8 @@
 //! The leaderboard (排行榜): bits, gifted subs, chat messages and check-ins, for this stream, this month and all
 //! records kept. Each module ranks its own records; the Host only composes them, so nothing joins across modules.
 //! 本月 starts with the check-in business day (time zone and reset hour); 全部 is whatever the record retention kept,
-//! except check-ins, whose 全部 is the lifetime total the check-in page shows. Known chat bots are left out, and
-//! simulated events are never stored. The boards are announced as `leaderboard.update` for the overlay when they
+//! except check-ins, whose 全部 is the lifetime total the check-in page shows. Known chat bots and the signed-in
+//! broadcaster are left out, and simulated events are never stored. The boards are announced as `leaderboard.update` for the overlay when they
 //! change, worked out again after the events that change them while something shows them (the overlay, a page
 //! without a known kind or the admin leaderboard page); admin routes need the token (the caller adds it).
 
@@ -47,12 +47,13 @@ pub(crate) const BOTS: [&str; 6] = [
 /// How many viewers each board lists.
 const TOP: u32 = 10;
 /// The events that change a board: a chat message, an alert (bits, gifted subs), a check-in, the stream starting or
-/// ending.
-const TRIGGERS: [&str; 4] = [
+/// ending, and a Twitch sign-in or logout (the broadcaster left out changes).
+const TRIGGERS: [&str; 5] = [
     "chat.message",
     "alert.received",
     "checkin.changed",
     "stream.status",
+    "twitch.status",
 ];
 /// After a trigger, the boards wait until no other came for this long (records are written in batches, a burst of
 /// chat becomes one update)...
@@ -131,6 +132,8 @@ pub(crate) struct LeaderboardState {
     pub(crate) pool: SqlitePool,
     pub(crate) checkin: Arc<CheckinService>,
     pub(crate) launched_at: Timestamp,
+    /// The signed-in broadcaster's Twitch user ID, left out of every board under any login it went by.
+    pub(crate) broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
 /// Works out every board now.
@@ -144,6 +147,8 @@ pub(crate) async fn boards(
         .map_or((s.launched_at, None), |session| {
             (session.started_at, session.ended_at)
         });
+    let broadcaster = (s.broadcaster)();
+    let me = broadcaster.as_deref();
     let mut boards = Vec::new();
     for (period, from, until) in [
         (Period::Stream, Some(stream_from), stream_until),
@@ -158,16 +163,32 @@ pub(crate) async fn boards(
         ] {
             let ranked = match board {
                 BoardKind::Bits => {
-                    activity::ranking(&s.pool, activity::Ranking::Bits, from, until, &BOTS, TOP)
-                        .await?
+                    activity::ranking(
+                        &s.pool,
+                        activity::Ranking::Bits,
+                        from,
+                        until,
+                        &BOTS,
+                        me,
+                        TOP,
+                    )
+                    .await?
                 }
                 BoardKind::Gifts => {
-                    activity::ranking(&s.pool, activity::Ranking::Gifts, from, until, &BOTS, TOP)
-                        .await?
+                    activity::ranking(
+                        &s.pool,
+                        activity::Ranking::Gifts,
+                        from,
+                        until,
+                        &BOTS,
+                        me,
+                        TOP,
+                    )
+                    .await?
                 }
-                BoardKind::Chat => chat::top_chatters(&s.pool, from, until, &BOTS, TOP).await?,
+                BoardKind::Chat => chat::top_chatters(&s.pool, from, until, &BOTS, me, TOP).await?,
                 BoardKind::Checkins => {
-                    checkin::top_checkins(&s.pool, from, until, &BOTS, TOP).await?
+                    checkin::top_checkins(&s.pool, from, until, &BOTS, me, TOP).await?
                 }
             };
             boards.push(Board {
@@ -426,6 +447,17 @@ mod tests {
         let start = tokio::time::Instant::now();
         assert!(wait_for_change(&mut events, std::future::pending()).await);
         assert_eq!(start.elapsed(), FALLBACK);
+    }
+
+    // Named here, not read from TRIGGERS: a sign-in alone changes who is left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_twitch_sign_in_change_wakes_it() {
+        let bus = Arc::new(EventBus::default());
+        let (_, mut events) = bus.subscribe();
+        let start = tokio::time::Instant::now();
+        event(&bus, "twitch.status");
+        assert!(wait_for_change(&mut events, std::future::pending()).await);
+        assert_eq!(start.elapsed(), QUIET);
     }
 
     #[tokio::test(start_paused = true)]

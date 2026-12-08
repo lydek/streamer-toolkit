@@ -171,11 +171,11 @@ async fn the_latest_stream_lists_each_kind_from_its_own_module() {
 async fn the_broadcaster_is_not_thanked_for_chatting() {
     let pool = crate::db::memory_migrated().await;
     seed(&pool, false).await;
-    let c = credits(&pool, Some("fish")).await.unwrap().unwrap();
+    let c = credits(&pool, Some("1")).await.unwrap().unwrap();
     assert_eq!(
         names(&c.chatters),
         [("阿凱", Some(3)), ("莓莓", Some(2)), ("橘子", Some(1))],
-        "the most active, after the streamer's own login is left out"
+        "the most active, after the streamer's own user ID is left out"
     );
 }
 

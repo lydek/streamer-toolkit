@@ -123,14 +123,16 @@ pub enum Ranking {
 }
 
 /// The top `limit` viewers from `from` until `until` (open ends when `None`), most first: name and amount. Logins in
-/// `exclude` (lowercase) and anonymous gifts or cheers are left out; simulated events are never stored. A viewer goes
-/// by the login and name of their latest entry counted, so a rename shows.
+/// `exclude` (lowercase), the Twitch user `exclude_id` under any login it ever had, and anonymous gifts or cheers are
+/// left out; simulated events are never stored. A viewer goes by the login and name of their latest entry counted, so
+/// a rename shows.
 pub async fn ranking(
     pool: &SqlitePool,
     by: Ranking,
     from: Option<Timestamp>,
     until: Option<Timestamp>,
     exclude: &[&str],
+    exclude_id: Option<&str>,
     limit: u32,
 ) -> Result<Vec<(String, u64)>, sqlx::Error> {
     // Static queries: one per ranking.
@@ -139,7 +141,8 @@ pub async fn ranking(
             "WITH ranked AS (SELECT user_id, user_login, user_name, bits AS amount, occurred_at, \
              ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY occurred_at DESC, id DESC) AS latest \
              FROM activity_events WHERE kind = 'cheer' AND user_id IS NOT NULL \
-             AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2)) \
+             AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2) \
+             AND (?3 IS NULL OR user_id <> ?3)) \
              SELECT LOWER(COALESCE(MAX(CASE WHEN latest = 1 THEN user_login END), '')), \
              COALESCE(MAX(CASE WHEN latest = 1 THEN user_name END), ''), SUM(COALESCE(amount, 0)) AS total \
              FROM ranked GROUP BY user_id ORDER BY total DESC, MIN(occurred_at)"
@@ -148,7 +151,8 @@ pub async fn ranking(
             "WITH ranked AS (SELECT user_id, user_login, user_name, count AS amount, occurred_at, \
              ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY occurred_at DESC, id DESC) AS latest \
              FROM activity_events WHERE kind = 'gift' AND user_id IS NOT NULL \
-             AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2)) \
+             AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2) \
+             AND (?3 IS NULL OR user_id <> ?3)) \
              SELECT LOWER(COALESCE(MAX(CASE WHEN latest = 1 THEN user_login END), '')), \
              COALESCE(MAX(CASE WHEN latest = 1 THEN user_name END), ''), SUM(COALESCE(amount, 0)) AS total \
              FROM ranked GROUP BY user_id ORDER BY total DESC, MIN(occurred_at)"
@@ -157,6 +161,7 @@ pub async fn ranking(
     let rows: Vec<(String, String, i64)> = sqlx::query_as(sql)
         .bind(from.map(time_text))
         .bind(until.map(time_text))
+        .bind(exclude_id)
         .fetch_all(pool)
         .await?;
     Ok(rows
@@ -819,12 +824,24 @@ pub(crate) mod tests {
         );
         for by in [Ranking::Bits, Ranking::Gifts] {
             assert_eq!(
-                ranking(&pool, by, from, until, &[], 10).await.unwrap(),
+                ranking(&pool, by, from, until, &[], None, 10)
+                    .await
+                    .unwrap(),
                 [("Kai".to_owned(), 500), ("Ann".to_owned(), 160)],
                 "{by:?}"
             );
             assert_eq!(
-                ranking(&pool, by, from, until, &["ann"], 10).await.unwrap(),
+                ranking(&pool, by, from, until, &["ann"], None, 10)
+                    .await
+                    .unwrap(),
+                [("Kai".to_owned(), 500)],
+                "{by:?}"
+            );
+            // The user ID leaves out every login it went by, the ones before a rename too.
+            assert_eq!(
+                ranking(&pool, by, None, None, &[], Some("u1"), 10)
+                    .await
+                    .unwrap(),
                 [("Kai".to_owned(), 500)],
                 "{by:?}"
             );
