@@ -13,7 +13,7 @@
         :label="log.paused ? t('chat.jump') : t('chat.pause')"
         :icon="log.paused ? 'pi pi-arrow-down' : 'pi pi-pause'"
         size="small"
-        outlined
+        severity="secondary"
         @click="log.paused ? jump() : emit('update:log', pause(log))"
       />
       <ChatDisplayMenu class="display" :dock-side="dockSide" />

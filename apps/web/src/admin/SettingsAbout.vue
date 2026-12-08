@@ -10,7 +10,7 @@
             :label="t('settings.checkNow.button')"
             icon="pi pi-refresh"
             size="small"
-            outlined
+            severity="secondary"
             :disabled="!canCheck || checking"
             :aria-describedby="canCheck ? undefined : 'check-now-why'"
             @click="checkNow"

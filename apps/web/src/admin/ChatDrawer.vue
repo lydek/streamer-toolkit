@@ -10,7 +10,7 @@
         <InputText id="sim-text" v-model="simText" autocomplete="off" maxlength="500" required />
         <Button type="submit" :label="t('simulate.send')" icon="pi pi-send" :disabled="busy" />
         <!-- The message, then lines from other viewers one after another, to see a busy chat. -->
-        <Button :label="t('simulate.burst')" icon="pi pi-comments" outlined :disabled="busy || !simText.trim()" @click="sendChat(BURST)" />
+        <Button :label="t('simulate.burst')" icon="pi pi-comments" severity="secondary" :disabled="busy || !simText.trim()" @click="sendChat(BURST)" />
       </form>
       <DrawerNotice />
     </template>

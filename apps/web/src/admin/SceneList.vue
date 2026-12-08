@@ -21,7 +21,7 @@
     <li v-for="s in state.scenes" :key="s.name">
       <Button
         :label="s.name"
-        :outlined="s.name !== picked"
+        :severity="s.name !== picked ? 'secondary' : undefined"
         :aria-pressed="s.name === picked"
         :disabled="busy"
         @click="choose(s.name)"

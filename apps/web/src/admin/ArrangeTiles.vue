@@ -5,7 +5,7 @@
     <div class="arrange-bar">
       <i class="pi pi-arrows-alt" aria-hidden="true"></i>
       <p>{{ t('arrange.hint', { stage: stageName }) }}</p>
-      <Button :label="t('arrange.restore')" icon="pi pi-replay" severity="secondary" outlined @click="restore" />
+      <Button :label="t('arrange.restore')" icon="pi pi-replay" severity="secondary" @click="restore" />
       <Button data-arrange-done :label="t('arrange.done')" icon="pi pi-check" @click="emit('done')" />
     </div>
 
@@ -70,7 +70,6 @@
             :aria-label="t('arrange.for', { action: t('arrange.add'), name: name(tile.id) })"
             icon="pi pi-plus"
             severity="secondary"
-            outlined
             size="small"
             @click="add(tile.id)"
           />

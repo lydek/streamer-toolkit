@@ -11,8 +11,8 @@
         <li v-for="c in counters" :key="c.id">
           <span>{{ c.name }}</span>
           <output class="counter-value">{{ c.value }}</output>
-          <Button icon="pi pi-minus" :aria-label="t('counter.minusOneFor', { name: c.name })" outlined @click="stepCounter(c.id, -1).catch(failed)" />
-          <Button icon="pi pi-plus" :aria-label="`${t('counter.plusOne')}：${c.name}`" outlined @click="stepCounter(c.id, 1).catch(failed)" />
+          <Button icon="pi pi-minus" :aria-label="t('counter.minusOneFor', { name: c.name })" severity="secondary" @click="stepCounter(c.id, -1).catch(failed)" />
+          <Button icon="pi pi-plus" :aria-label="`${t('counter.plusOne')}：${c.name}`" severity="secondary" @click="stepCounter(c.id, 1).catch(failed)" />
         </li>
       </ul>
     </template>

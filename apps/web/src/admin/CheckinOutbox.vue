@@ -9,7 +9,7 @@
             {{ t('checkin.outbox.oldest') }}<time :datetime="outbox.oldest_pending_at">{{ formatTime(outbox.oldest_pending_at) }}</time>
           </template>
         </p>
-        <Button :label="t('checkin.outbox.switchToClose')" outlined :disabled="busy" @click="emit('close', outbox?.pending ?? 0)" />
+        <Button :label="t('checkin.outbox.switchToClose')" severity="secondary" :disabled="busy" @click="emit('close', outbox?.pending ?? 0)" />
       </template>
     </template>
     <template v-if="outbox?.dead_letters.length">
@@ -23,7 +23,7 @@
           <span class="error">{{ d.error }}</span>
           <span class="buttons">
             <Button :label="t('checkin.outbox.retry')" size="small" :disabled="busy" @click="act(d.event_id, 'retry')" />
-            <Button :label="t('checkin.outbox.skip')" size="small" outlined :disabled="busy" @click="act(d.event_id, 'skip')" />
+            <Button :label="t('checkin.outbox.skip')" size="small" severity="secondary" :disabled="busy" @click="act(d.event_id, 'skip')" />
           </span>
         </li>
       </ul>

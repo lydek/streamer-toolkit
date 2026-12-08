@@ -20,13 +20,13 @@
     <Button
       ref="button"
       :label="label ?? t('filePick.choose')"
-      outlined
+      severity="secondary"
       :disabled="disabled"
       :aria-describedby="describedBy"
     />
   </div>
   <span v-else class="pick">
-    <Button ref="button" :label="label" :icon="icon" outlined :disabled="disabled" :aria-describedby="describedBy" @click="open" />
+    <Button ref="button" :label="label" :icon="icon" severity="secondary" :disabled="disabled" :aria-describedby="describedBy" @click="open" />
     <span v-if="hint" :id="hintId" class="hint">{{ hint }}</span>
   </span>
   <input :id="inputId" ref="input" type="file" hidden :accept="accept" :multiple="multiple" :disabled="disabled" @change="changed" />

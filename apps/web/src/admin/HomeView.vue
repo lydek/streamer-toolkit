@@ -39,7 +39,6 @@
             :label="t('home.arrange')"
             icon="pi pi-pencil"
             severity="secondary"
-            outlined
             :disabled="!modules"
             @click="enterArrange"
           />
@@ -66,11 +65,11 @@
         />
         <div v-else-if="folded" class="block folded">
           <p>{{ t('home.numbers.folded') }}</p>
-          <Button :label="t('home.numbers.peek')" outlined @click="peek = true" />
+          <Button :label="t('home.numbers.peek')" severity="secondary" @click="peek = true" />
         </div>
         <div v-else-if="!tiles.length" class="stack">
           <p>{{ t('home.empty') }}</p>
-          <Button :label="t('home.arrange')" icon="pi pi-pencil" outlined data-drawer-arrange @click="enterArrange" />
+          <Button :label="t('home.arrange')" icon="pi pi-pencil" severity="secondary" data-drawer-arrange @click="enterArrange" />
         </div>
         <ul v-else class="plain tiles">
           <li v-for="tile in tiles" :key="tile.id" :class="sizeOf(tile) && `size-${sizeOf(tile)}`">
@@ -161,12 +160,12 @@
                   :label="d < 0 ? '−1' : '+1'"
                   :aria-label="`${t(d < 0 ? 'counter.minusOne' : 'counter.plusOne')}：${live.counters[0].name}`"
                   size="small"
-                  outlined
+                  severity="secondary"
                   @click="tileAction(stepCounter(live.counters[0].id, d))"
                 />
               </template>
               <template v-else-if="tile.id === 'sound' && sounds.state === 'ready' && sounds.items.length" #actions>
-                <Button v-for="s in sounds.items.slice(0, 3)" :key="s.id" :label="s.label" size="small" outlined @click="tileAction(testSound(s.id))" />
+                <Button v-for="s in sounds.items.slice(0, 3)" :key="s.id" :label="s.label" size="small" severity="secondary" @click="tileAction(testSound(s.id))" />
               </template>
               <!-- The chosen mic's mute; disabled, with the reason beside it, while it cannot be used. -->
               <template v-else-if="tile.id === 'mixer'" #actions>
@@ -174,11 +173,10 @@
                   :label="t(micState.input?.muted ? 'mixer.tile.unmute' : 'mixer.tile.mute')"
                   :icon="micState.input?.muted ? 'pi pi-microphone' : 'pi pi-volume-off'"
                   :aria-pressed="!!micState.input?.muted"
-                  :severity="micState.input?.muted ? 'danger' : undefined"
+                  :severity="micState.input?.muted ? 'danger' : 'secondary'"
                   :disabled="!micState.input || micBusy"
                   :aria-describedby="micState.reason ? 'mic-reason' : undefined"
                   size="small"
-                  outlined
                   @click="toggleMic"
                 />
                 <!-- Read out for the disabled button; the tile's value already says it in short. -->

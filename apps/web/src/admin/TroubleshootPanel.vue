@@ -70,8 +70,8 @@
         </li>
       </ol>
       <div class="actions">
-        <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" outlined @click="openFolder" />
-        <Button :label="t('troubleshoot.export')" icon="pi pi-download" outlined @click="exportReport" />
+        <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" severity="secondary" @click="openFolder" />
+        <Button :label="t('troubleshoot.export')" icon="pi pi-download" severity="secondary" @click="exportReport" />
       </div>
       <p v-if="notice" :role="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
     </section>

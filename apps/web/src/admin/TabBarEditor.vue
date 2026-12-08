@@ -55,7 +55,7 @@
     </fieldset>
     <div class="buttons sheet-actions">
       <Button :label="t('nav.editor.save')" :disabled="busy" @click="save(arrangement())" />
-      <Button :label="t('nav.editor.restore')" outlined :disabled="busy" @click="save(null)" />
+      <Button :label="t('nav.editor.restore')" severity="secondary" :disabled="busy" @click="save(null)" />
       <Button :label="t('nav.editor.cancel')" text @click="dialog?.close()" />
     </div>
   </AppDialog>
