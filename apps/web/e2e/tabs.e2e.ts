@@ -347,6 +347,11 @@ test('the tab bar can sit at the bottom, also after a restart, and restoring the
   const puts = await openWithTabBar(page, { groups: ['home', 'song', 'chat', 'interact', 'media', 'viewers'], position: 'bottom' })
   const box = (await tabs(page).boundingBox())!
   expect(Math.round(box.y + box.height)).toBe(800)
+  // The home drawer ends above the bar, so its bottom row stays reachable.
+  await page.locator('[data-drawer-tile]').first().click()
+  const drawer = page.locator('.drawer-aside:visible')
+  const barTop = (await page.locator('#bottom-tabs').boundingBox())!.y
+  await expect.poll(async () => { const d = (await drawer.boundingBox())!; return d.y + d.height }).toBeLessThanOrEqual(barTop + 0.5)
   await tab(page, 'chat').click()
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
 

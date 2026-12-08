@@ -206,3 +206,29 @@ test('stacked, the scenes go in a grid and the items table fills its card; on a 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(measure).toEqual({ columns: 1, tableFills: true, nameWhole: true, noSideScroll: true })
 })
+
+test('with the tab bar at the bottom both panes end above it; at the top they reach lower', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  let position = 'bottom'
+  await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position } }))
+  // Enough items that the right pane is as tall as the window lets it be.
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, source: `Source ${i + 1}`, kind: 'image_source', enabled: true, locked: false }))
+  const state = { scene: 'Game', scenes: [{ name: 'Game', items }], inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } })),
+  )
+  const panes = page.locator('.scene-panes > .pane')
+  const bottoms = () => panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom))
+  const barTop = async () => (await page.locator('#bottom-tabs').boundingBox())!.y
+
+  await page.goto('/admin/scenes')
+  await expect(panes).toHaveCount(2)
+  await expect.poll(async () => Math.max(...(await bottoms())) - (await barTop())).toBeLessThanOrEqual(0)
+
+  position = 'top'
+  await page.reload()
+  await expect(panes).toHaveCount(2)
+  await expect.poll(async () => Math.max(...(await bottoms()))).toBeGreaterThan(800 - 60)
+})
