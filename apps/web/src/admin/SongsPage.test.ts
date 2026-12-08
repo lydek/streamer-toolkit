@@ -87,7 +87,7 @@ it('shows the song being sung, the queue in order and what was sung', async () =
   const w = await open()
   expect(w.get('[data-singing]').text()).toContain('晴天')
   expect(w.get('[data-singing]').text()).toContain(t('songs.by', { viewer: '小魚' }))
-  expect(w.findAll('.queue:not(.sung) li').map((li) => li.find('.t').text())).toEqual([
+  expect(w.findAll('.timeline.queue li').map((li) => li.find('.t').text())).toEqual([
     `小幸運田馥甄 · @橘子 · ${t('songs.points')}`,
     `告白氣球${t('songs.random')}`,
   ])
@@ -101,7 +101,7 @@ it('finishes the song and reads the queue again', async () => {
   const w = await open()
   const get = vi.mocked(client.GET)
   get.mockClear()
-  await button(w, t('songs.finish')).trigger('click')
+  await button(w, t('songs.finishNext')).trigger('click')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/song-requests/finish')
   expect(get).toHaveBeenCalledWith('/api/admin/song-requests')
@@ -143,7 +143,7 @@ it('starts a queued song when none is being sung, and shows why the Host refused
   vi.spyOn(client, 'POST').mockImplementation((() => fail('songs.not_allowed')) as never)
   const w = await open()
   expect(w.text()).toContain(t('songs.nothingNow'))
-  expect(button(w, t('songs.finish')).attributes('disabled')).toBeDefined()
+  expect(button(w, t('songs.finishNext')).attributes('disabled')).toBeDefined()
   await button(w, t('songs.startLabel', { title: '小幸運' })).trigger('click')
   await flushPromises()
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.not_allowed') }))
@@ -229,11 +229,67 @@ it('copies the title of the song being sung, and says so when it cannot', async 
   expect(toastAdd.mock.calls.at(-1)![0].summary).toBe(t('songs.copyFailed'))
 })
 
-it('puts singing and the queue in one column, adding a song and what was sung in the other', async () => {
+it('puts singing, what comes next and the folded sung list in the main column, adding a song beside them', async () => {
+  boothOn()
   const w = await open()
-  const [main, side] = w.findAll('.song-board > .col')
-  expect(main.find('[aria-labelledby="song-now"]').exists() && main.find('[aria-labelledby="song-queue"]').exists()).toBe(true)
-  expect(side.find('form.add').exists() && side.find('[aria-labelledby="song-sung"]').exists()).toBe(true)
+  const main = w.get('.song-board > .sb-main')
+  const side = w.get('.song-board > .sb-side')
+  expect(main.findAll(':scope > *').map((el) => el.attributes('aria-labelledby') ?? el.element.tagName)).toEqual(['song-now', 'song-queue', 'DETAILS'])
+  // 已唱 starts folded, its summary naming the latest ones.
+  const sung = main.get<HTMLDetailsElement>('details[data-sung]')
+  expect(sung.element.open).toBe(false)
+  expect(sung.get('summary').text()).toContain(t('songs.sungSummary', { n: 1 }))
+  expect(sung.get('summary').text()).toContain('稻香')
+  expect(side.find('form.add').exists() && side.find('[data-booth-card]').exists()).toBe(true)
+  // Whether 練唱台 is connected sits on its card, not in the page header.
+  expect(side.find('[data-booth-card] [data-booth-status]').exists()).toBe(true)
+})
+
+it('shows each way a song was asked for on the stage, channel points and a random pick side by side', async () => {
+  board.singing = request('r1', '晴天', { artist: '周杰倫', viewer: '小魚', points: true, random: true })
+  const w = await open()
+  const meta = w.get('[data-singing] .st-meta').text()
+  for (const m of [t('songs.by', { viewer: '小魚' }), t('songs.points'), t('songs.random')]) expect(meta).toContain(m)
+  w.unmount()
+  board.singing = request('r1', '晴天')
+  const plain = await open()
+  expect(plain.get('[data-singing] .st-meta').text()).toBe('')
+})
+
+it('stops singing a song without finishing it', async () => {
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+  const w = await open()
+  await button(w, t('songs.skipSong')).trigger('click')
+  await flushPromises()
+  expect(del).toHaveBeenCalledWith('/api/admin/song-requests/{id}', { params: { path: { id: 'r1' } } })
+  expect(post).not.toHaveBeenCalled()
+})
+
+it('shows only the reviews on request, and all again once the last one is handled', async () => {
+  board.reviews = [review('v1', '抖音歌', null)]
+  const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+  vi.spyOn(client, 'DELETE').mockImplementation((() => {
+    // A new board each read, as the Host sends.
+    board = { ...board, reviews: [] }
+    return ok()
+  }) as never)
+  const w = await open()
+  const reviewsOnly = button(w, t('songs.showReviews', { n: 1 }))
+  expect(reviewsOnly.attributes('aria-pressed')).toBe('false')
+  await reviewsOnly.trigger('click')
+  expect(reviewsOnly.attributes('aria-pressed')).toBe('true')
+  expect(w.find('[data-review]').exists()).toBe(true)
+  expect(w.find('.timeline.queue').exists()).toBe(false)
+
+  await button(w, t('songs.skipLabel', { words: '抖音歌' })).trigger('click')
+  await flushPromises()
+  expect(w.find(`[aria-label="${t('songs.show')}"]`).exists()).toBe(false)
+  expect(w.findAll('.timeline.queue li')).toHaveLength(2)
+  // Reordering still sends only the queued requests.
+  await button(w, `${t('arrange.later')}：小幸運`).trigger('click')
+  await flushPromises()
+  expect(put).toHaveBeenCalledWith('/api/admin/song-requests/order', { body: { ids: ['r3', 'r2'] } })
 })
 
 it('marks a review requested with channel points, and leaves out the viewer when there is none', async () => {

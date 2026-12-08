@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: c0ca44cec7aedbfc412a75599c4fbfc98403dcb04e2ab9fd2287949609fa2302 -->
+<!-- source: docs/modules/songs.md source-sha256: 0317bc3c7e7cb45511b6d53e405c9c26bc524a0f8c4cd57136aedddcb394d2cb -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -83,7 +83,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 
 ## Singing booth
 - 練唱台 (singing booth) is a feature of its own (module `singing-booth`) that needs song requests on first, off by default. While it is on, Settings › Connections has a 雷虎練唱台 card: the address (`127.0.0.1:8765` by default; only `127.0.0.1` or `localhost` on this machine) and whether it is connected.
-- The 點歌 page header shows whether the booth is connected; the song being sung and each queued one show their accompaniment state, read again every 5 seconds while the page is open and when the queue changes:
+- The 練唱台 card on the 點歌 page shows beside its title whether the booth is connected; the song being sung and each queued one show their accompaniment state, read again every 5 seconds while the page is open and when the queue changes:
   - The booth's library is checked first: the same YouTube video; failing that, the same title (and the same artist when both have one; case and blanks do not count).
   - 已就緒 (ready): the accompaniment is done. 準備中 (preparing): downloading or making the accompaniment. 失敗 · 重試 (failed · retry): the download failed or was cancelled, or the accompaniment was not finished; retrying makes the accompaniment again for a downloaded song and downloads again one that is not.
   - Not in the library: with a YouTube link on the song list it shows 準備伴奏 (prepare accompaniment), which hands it to the booth to download and make the accompaniment; without a link it shows 練唱台沒有這首 (the booth does not have it).
