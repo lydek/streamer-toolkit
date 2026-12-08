@@ -206,13 +206,6 @@ async function add() {
   font-variant-numeric: tabular-nums;
 }
 
-.unit-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.unit-field :deep(.p-inputnumber-input),
 .add :deep(.p-inputnumber-input) {
   width: 4.5rem;
 }

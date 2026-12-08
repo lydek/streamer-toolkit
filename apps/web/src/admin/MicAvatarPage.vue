@@ -148,15 +148,10 @@ if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.val
   background: var(--p-text-muted-color);
 }
 
-.range,
-.unit-field {
+.range {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.unit-field :deep(.p-inputnumber-input) {
-  width: 5rem;
 }
 
 .range input {

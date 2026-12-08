@@ -50,16 +50,17 @@
               />
               <label class="days">
                 {{ t('bot.greetings.returning.after') }}
-                <InputNumber
-                  v-model="g.returning.days"
-                  :min="1"
-                  :max="365"
-                  :use-grouping="false"
-                  input-class="days-input"
-                  :aria-label="t('bot.greetings.returning.after')"
-                  @blur="save"
-                />
-                {{ t('bot.greetings.returning.days') }}
+                <span class="unit-field">
+                  <InputNumber
+                    v-model="g.returning.days"
+                    :min="1"
+                    :max="365"
+                    :use-grouping="false"
+                    :aria-label="t('bot.greetings.returning.after')"
+                    @blur="save"
+                  />
+                  <span>{{ t('bot.greetings.returning.days') }}</span>
+                </span>
               </label>
             </template>
           </div>
@@ -182,10 +183,6 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   gap: 0.5rem;
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
-}
-
-.days :deep(.days-input) {
-  width: 4.5rem;
 }
 
 .note {

@@ -270,17 +270,6 @@ api(client.GET('/api/admin/rewards')).then(
   max-width: 60rem;
 }
 
-.unit-field {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.unit-field :deep(.p-inputnumber-input) {
-  width: 5rem;
-}
-
 .blocked {
   display: grid;
   gap: 0.5rem;

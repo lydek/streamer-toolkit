@@ -8,18 +8,20 @@
     <div class="warn-row">
       <span class="mic">
         <span id="warn-mic">{{ t('screenTools.warnings.mic') }}</span>
-        <InputNumber
-          v-model="seconds.value.value"
-          :min="1"
-          :max="3600"
-          :allow-empty="false"
-          :use-grouping="false"
-          :aria-label="t('screenTools.warnings.seconds')"
-          :disabled="!warnings"
-          @keydown.enter="seconds.commit()"
-          @blur="seconds.commit()"
-        />
-        <span>{{ t('screenTools.warnings.secondsUnit') }}</span>
+        <span class="unit-field">
+          <InputNumber
+            v-model="seconds.value.value"
+            :min="1"
+            :max="3600"
+            :allow-empty="false"
+            :use-grouping="false"
+            :aria-label="t('screenTools.warnings.seconds')"
+            :disabled="!warnings"
+            @keydown.enter="seconds.commit()"
+            @blur="seconds.commit()"
+          />
+          <span>{{ t('screenTools.warnings.secondsUnit') }}</span>
+        </span>
       </span>
       <ToggleSwitch v-model="mic.value.value" aria-labelledby="warn-mic" :disabled="!warnings" @update:model-value="mic.commit()" />
     </div>
@@ -134,10 +136,6 @@ const inputChoices = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-.mic :deep(.p-inputnumber-input) {
-  width: 5rem;
 }
 
 .hint {
