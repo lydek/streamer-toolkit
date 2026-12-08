@@ -508,8 +508,9 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* Narrow (the prototype's rule): the tools stay beside the name, the status takes the second row. */
-@container top (max-width: 52rem) {
+/* Narrow (the prototype's rule): the tools stay beside the name, the status takes the second row. In px, not rem: a
+   large text size must not force the second row on a bar where everything still fits. */
+@container top (max-width: 832px) {
   .bar-tools {
     order: 1;
   }
@@ -887,9 +888,9 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Smallest phones (about 375px and below): the logo stands for the name (screen readers still hear it), so the
-   warning and simulate join the icon buttons and no button wraps alone. After the phone rules, so it wins. */
-@container top (max-width: 21rem) {
+/* The logo stands for the name (screen readers still hear it) on the smallest phones (about 375px and below) and, at a
+   large text size, on a wide bar too small for one row with it (never at 100%, where 44rem is not over 832px). */
+@container top ((max-width: 21rem) or ((width > 832px) and (max-width: 44rem))) {
   .brand-name {
     position: absolute;
     width: 1px;
@@ -898,7 +899,11 @@ onBeforeUnmount(() => {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
 
+/* Smallest phones: the warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so
+   it wins. */
+@container top (max-width: 21rem) {
   .bar-tools > .problem,
   .bar-tools > .simulate-open {
     order: 1;

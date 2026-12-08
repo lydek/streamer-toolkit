@@ -302,6 +302,7 @@ import { changesCredits, changesFeed, feedResult, feedText } from './feed'
 import { changesRecords } from './redemptions'
 import { useHomeData } from './homeData'
 import { tileLines, tileName } from './homeLines'
+import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
 
 const { t, te, locale } = useI18n()
@@ -327,7 +328,9 @@ const STAGE_ICONS: Record<Stage, string> = {
 }
 const setTopHeight = () => {
   const el = topEl.value
-  const pinned = el && getComputedStyle(el).position === 'sticky'
+  if (!el) return
+  const pinned = canPinTop()
+  el.classList.toggle('pinned', pinned)
   document.documentElement.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
 }
 const topObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(setTopHeight)
@@ -687,17 +690,15 @@ onBeforeUnmount(() => {
   margin-bottom: 0.75rem;
 }
 
-/* Same sticky rule as FullPage.vue: pinned under the app bar while the window is wide and tall enough. */
-@media (min-width: 601px) and (min-height: 560px) {
-  .top {
-    position: sticky;
-    top: var(--appbar-h, 0px);
-    z-index: 2;
-    margin-top: -0.5rem;
-    margin-bottom: 0;
-    padding: 0.5rem 0 0.75rem;
-    background: var(--p-surface-950);
-  }
+/* Same sticky rule as FullPage.vue (canPinTop): pinned under the app bar while the window is wide and tall enough. */
+.top.pinned {
+  position: sticky;
+  top: var(--appbar-h, 0px);
+  z-index: 2;
+  margin-top: -0.5rem;
+  margin-bottom: 0;
+  padding: 0.5rem 0 0.75rem;
+  background: var(--p-surface-950);
 }
 
 .stage-switch {
@@ -734,7 +735,7 @@ onBeforeUnmount(() => {
 
 /* A short window: a slimmer stage row, so the tiles start higher. */
 @media (min-width: 601px) and (min-height: 560px) and (max-height: 800px) {
-  .top {
+  .top.pinned {
     padding-block: 0.25rem 0.5rem;
   }
 

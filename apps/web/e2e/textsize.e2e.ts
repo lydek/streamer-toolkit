@@ -70,3 +70,35 @@ test('at 150% the docked chat keeps its header buttons in the window', async ({ 
     for (const button of await buttons.all()) await expect(button, path).toBeInViewport({ ratio: 1 })
   }
 })
+
+/** The height stuck to the window's top: the app bar, plus the page's title block (home: the stage row) while it is pinned. */
+const pinnedTop = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.app-bar')!
+    const top = document.querySelector<HTMLElement>('.page-top, header.top')!
+    return bar.offsetHeight + (getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0)
+  })
+
+for (const [width, height, size] of [[1280, 800, 150], [800, 600, 100]]) {
+  test(`at ${size}% in ${width}×${height} the pinned header takes at most 35% of the window`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await mockAdmin(page)
+    await mockTextSize(page, size)
+    await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340, side: 'right' } }))
+    for (const path of ['/', '/commands', '/checkin', '/music']) {
+      await page.goto(`/admin${path}`)
+      await expect.poll(() => rootSize(page)).toBe(size === 100 ? '' : `${size}%`)
+      await expect(page.locator('.page-top, header.top')).toBeVisible()
+      await expect.poll(() => pinnedTop(page), path).toBeLessThanOrEqual(height * 0.35)
+    }
+  })
+}
+
+test('at 100% in 1280×800 the page title stays pinned under the app bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  await page.goto('/admin/commands')
+  await expect(page.locator('.page-top')).toHaveCSS('position', 'sticky')
+  await page.goto('/admin/')
+  await expect(page.locator('header.top')).toHaveCSS('position', 'sticky')
+})
