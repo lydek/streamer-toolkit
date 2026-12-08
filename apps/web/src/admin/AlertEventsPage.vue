@@ -1,6 +1,6 @@
 <template>
   <!-- 每種事件: each alert kind's sound, with a test that plays the kind with the current template and sound. -->
-  <FullPage tile="alerts" overlay="alerts">
+  <FullPage tile="alerts" overlay="alerts" :status="t('alerts.eventCount', { n: ALERT_KINDS.length })">
     <p v-if="secondsFailed" role="alert">{{ secondsFailed }}</p>
     <SoundSlots
       built-in

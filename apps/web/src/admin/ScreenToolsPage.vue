@@ -1,6 +1,6 @@
 <template>
   <!-- 休息卡片, the first of the screen widget pages (警語 is WarningsPage.vue). -->
-  <FullPage tile="screen-tools" overlay="break" :status="status">
+  <FullPage tile="screen-tools" overlay="break" intro="" :status="status">
     <BreakCardSettings :card="live.breakCard" @error="report" />
 
 

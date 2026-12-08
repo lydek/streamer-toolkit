@@ -1,5 +1,6 @@
 {
   "alerts": {
+    "eventCount": "{n} 種事件",
     "test": "試播",
     "testKind": "試播「{kind}」",
     "seconds": { "title": "顯示秒數", "of": "「{kind}」顯示秒數", "sound": "跟音效一樣長", "n": "{n} 秒" },

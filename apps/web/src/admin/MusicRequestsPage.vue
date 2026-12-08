@@ -1,6 +1,6 @@
 <template>
   <!-- YouTube 點播: viewers queue YouTube songs with !play. Drawn ahead of its backend (dev mode only). -->
-  <FullPage :status="t('musicRequests.summary')">
+  <FullPage :intro="t('musicRequests.summary')">
     <div class="requests">
       <div class="bar">
         <SelectButton

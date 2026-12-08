@@ -1,6 +1,6 @@
 <template>
   <!-- SO: the clip queue played on `/overlay/clip/`. Durations and states are the Host's estimates. -->
-  <FullPage overlay="clip">
+  <FullPage overlay="clip" :status="t('shoutouts.summary')">
     <div class="shoutouts">
       <!-- Focus is caught on the way down, before the box lists the suggestions, so they are read again first. -->
       <form class="add" data-shoutout @submit.prevent="sendShoutout" @focus.capture="readAgain">
