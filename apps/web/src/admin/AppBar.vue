@@ -430,7 +430,7 @@ onMounted(() => {
   tabsObserver = new ResizeObserver(() => {
     moreMenu.value?.hide()
     void fit()
-    checkSubEnd()
+    revealSubTab()
   })
   if (tabsEl.value) tabsObserver.observe(tabsEl.value)
   void nextTick(revealSubTab)

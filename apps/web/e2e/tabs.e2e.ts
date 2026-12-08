@@ -416,3 +416,24 @@ test('the page icon is as tall as the title block, the page tabs have room, and 
   await expect(tabs.locator('a[aria-current]')).toHaveText(name)
   expect(await widths()).toEqual(before)
 })
+
+test('narrowing the window scrolls the sub-tabs and the settings menu to the current one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  for (const [path, current] of [['/polls', '.sub-tabs [aria-current]'], ['/settings/about', '.settings-menu [aria-current]']]) {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/admin${path}`)
+    await expect(page.locator(current)).toBeVisible()
+    // Settled first, so the page's own first scroll to the tab cannot stand in for the one after the resize.
+    await page.waitForLoadState('networkidle')
+    await page.setViewportSize({ width: 390, height: 800 })
+    // Measured, not toBeInViewport, which can still see the frame from before the resize.
+    const inRow = () =>
+      page.locator(current).evaluate((el) => {
+        const row = el.closest('nav')!.getBoundingClientRect()
+        const tab = el.getBoundingClientRect()
+        return row.width <= 390 && tab.left >= row.left - 0.5 && tab.right <= row.right + 0.5
+      })
+    await expect.poll(inRow, path).toBe(true)
+  }
+})

@@ -222,7 +222,7 @@ function checkMenuEnd() {
   const el = menuEl.value
   menuAtEnd.value = !el || el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
 }
-const menuObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(checkMenuEnd)
+const menuObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSection)
 /** Scrolls the sideways row to the open section (a no-op for the side menu), then updates the fade. */
 function revealSection() {
   revealCurrentTab(menuEl.value)
