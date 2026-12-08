@@ -73,6 +73,7 @@ import { servicesDown, twitchOverview } from './status'
 import { missingScopes, requestScopes } from './scopes'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { navOpened } from './page'
+import { canPinTop } from './pinTop'
 import { categoryOf, isGrey, revealCurrentTab, tabPage } from './tabs'
 
 const props = defineProps<{
@@ -128,12 +129,16 @@ async function grant() {
 }
 
 // The pinned block's height (0 when the window is too small to pin it) is --page-top-h, so the error bar, focused
-// elements and anchor targets land below it instead of under it.
+// elements and anchor targets land below it instead of under it. The height needed is counted in text sizes (672px at
+// 100%, 1008px at 150%), which a media query cannot see; a new text size resizes the block, so the observer runs this.
 const top = ref<HTMLElement>()
 const setTopHeight = () => {
   const el = top.value
-  const pinned = el && getComputedStyle(el).position === 'sticky'
-  document.documentElement.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
+  if (!el) return
+  const root = document.documentElement
+  const pinned = canPinTop()
+  el.classList.toggle('pinned', pinned)
+  root.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
 }
 const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(setTopHeight)
 // A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
@@ -175,16 +180,14 @@ onMounted(() => {
   padding-bottom: 1rem;
 }
 
-/* Short or narrow windows let it scroll away to keep room for the page. */
-@media (min-width: 601px) and (min-height: 560px) {
-  .page-top {
-    position: sticky;
-    top: var(--appbar-h, 0px);
-    z-index: 2;
-    margin-top: -0.5rem;
-    padding-top: 0.5rem;
-    background: var(--p-surface-950);
-  }
+/* Short or narrow windows (setTopHeight) let it scroll away to keep room for the page. */
+.page-top.pinned {
+  position: sticky;
+  top: var(--appbar-h, 0px);
+  z-index: 2;
+  margin-top: -0.5rem;
+  padding-top: 0.5rem;
+  background: var(--p-surface-950);
 }
 
 .page-header {

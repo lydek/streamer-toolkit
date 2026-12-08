@@ -293,7 +293,8 @@ tbody th[scope='row'] {
   }
 }
 
-/* Wide and tall enough: the page fits the window; the table's rows scroll under its fixed head. */
+/* Wide and tall enough: the page fits the window; the table's rows scroll under its fixed head. When the title is not
+   pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
 @media (min-width: 601px) and (min-height: 560px) {
   .table-scroll {
     /* Also the containing block of the rows' screen-reader-only text: absolutely placed against the page, it
