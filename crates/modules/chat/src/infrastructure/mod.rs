@@ -575,6 +575,8 @@ mod tests {
         chat.first_chat("early".into());
         chat.receive(db::tests::message("early", "7", "hi", &now), Source::Twitch);
         assert_eq!(next(&mut rx)["payload"]["firstChat"], true);
+        // Then said as chat.first too: the chat bot greets on that.
+        assert_eq!(next(&mut rx)["type"], "chat.first");
 
         // The message comes first: shown unmarked, then chat.first, and the snapshot has the mark.
         chat.receive(db::tests::message("late", "8", "yo", &now), Source::Twitch);

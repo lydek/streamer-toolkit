@@ -132,10 +132,10 @@ const EARLY_MARKS: usize = 200;
 const MAX_RETRY: Duration = Duration::from_secs(30);
 const FIRST_RETRY: Duration = Duration::from_millis(500);
 
-/// The IDs of messages shown lately, and first-chat marks that came before their message.
+/// The IDs of messages shown lately (and whether each already has its first-chat mark), and first-chat marks that came before their message.
 #[derive(Default)]
 struct Firsts {
-    shown: VecDeque<String>,
+    shown: VecDeque<(String, bool)>,
     early: VecDeque<String>,
 }
 
@@ -326,15 +326,16 @@ impl ChatService {
             }
             return;
         }
-        let early = firsts.early.iter().position(|id| *id == message.id);
-        if let Some(i) = early {
-            firsts.early.remove(i);
-        }
+        let early = firsts
+            .early
+            .iter()
+            .position(|id| *id == message.id)
+            .and_then(|i| firsts.early.remove(i));
+        let first = early.is_some();
         if firsts.shown.len() == RECENT_IDS {
             firsts.shown.pop_front();
         }
-        firsts.shown.push_back(message.id.clone());
-        let first = early.is_some();
+        firsts.shown.push_back((message.id.clone(), first));
         if source == Source::Twitch
             && let Some((tx, ask)) = &self.storage
         {
@@ -355,6 +356,10 @@ impl ChatService {
             }
         }
         (self.publish)(message, source, first);
+        // The chat bot greets on the mark, so one that came early is said again, after its message.
+        if let Some(id) = early {
+            (self.publish_first)(&id);
+        }
         drop(firsts);
     }
 
@@ -363,13 +368,18 @@ impl ChatService {
     pub fn first_chat(&self, id: String) {
         // Held while publishing and queueing, as in `receive`, so the mark never overtakes its message.
         let mut firsts = self.firsts.lock().unwrap();
+        let shown = firsts.shown.iter().position(|(m, _)| *m == id);
         if self.stopping.load(Ordering::Relaxed) {
-            if firsts.shown.contains(&id) {
+            if shown.is_some() {
                 self.record_missed_write(Lost::FirstMark);
             }
             return;
         }
-        if firsts.shown.contains(&id) {
+        if let Some(i) = shown {
+            // Marked once: a second mark would greet the sender again.
+            if std::mem::replace(&mut firsts.shown[i].1, true) {
+                return;
+            }
             (self.publish_first)(&id);
             if let Some((tx, _)) = &self.storage
                 && (tx.capacity() <= MODERATION_RESERVE
@@ -699,6 +709,40 @@ mod tests {
             wait_for(&repo.log, 2).await,
             ["store m1", "remove Message { id: \"m1\" }"],
             "nothing lost and the removal still comes after the message"
+        );
+    }
+
+    #[test]
+    fn a_first_chat_mark_is_said_once_after_its_message_whichever_arrives_first() {
+        let (_tmp, modules) = modules();
+        let published = Arc::new(Mutex::new(Vec::new()));
+        let (on_message, on_first) = (published.clone(), published.clone());
+        let chat = ChatService::with_publisher(
+            modules,
+            move |m, _, first| {
+                on_message
+                    .lock()
+                    .unwrap()
+                    .push(format!("message {} {first}", m.id))
+            },
+            |_| {},
+            move |id| on_first.lock().unwrap().push(format!("first {id}")),
+        );
+        chat.first_chat("early".into());
+        chat.receive(message("early"), Source::Twitch);
+        chat.first_chat("early".into());
+        chat.receive(message("late"), Source::Twitch);
+        chat.first_chat("late".into());
+        chat.first_chat("late".into());
+
+        assert_eq!(
+            *published.lock().unwrap(),
+            [
+                "message early true",
+                "first early",
+                "message late false",
+                "first late"
+            ]
         );
     }
 
