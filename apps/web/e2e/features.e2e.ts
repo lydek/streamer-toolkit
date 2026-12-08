@@ -91,3 +91,18 @@ test("on a phone each feature's switch stays on its name's line, at the row's ri
   )
   expect(off).toEqual([])
 })
+
+test('at 320px each group keeps its title and on-count on one line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await openAdmin(page, { modules: structuredClone(ALL_ON) })
+  await page.goto('/admin/settings/features')
+  const counts = page.locator('.group-count')
+  await expect(counts.first()).toBeVisible()
+  const wrapped = await counts.evaluateAll((spans) =>
+    spans
+      .flatMap((span) => [span, span.closest('h3')!])
+      .filter((el) => el.getBoundingClientRect().height >= 2 * parseFloat(getComputedStyle(el).fontSize))
+      .map((el) => el.textContent),
+  )
+  expect(wrapped).toEqual([])
+})

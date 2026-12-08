@@ -358,7 +358,8 @@ const tintOf = (f: Feature) =>
 
 .feat-group h3 {
   display: flex;
-  flex: 1;
+  /* From its own width, not 0: the buttons go to the next line before the title is squeezed. */
+  flex: auto;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
@@ -374,6 +375,7 @@ const tintOf = (f: Feature) =>
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .feat-settings {
