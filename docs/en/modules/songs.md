@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 1346e0240a4d42e0d1be06799ea62405313fa7d4fe3ea39e0aa93e56f16d7d91 -->
+<!-- source: docs/modules/songs.md source-sha256: f49f2a22d9b011db3ee78e25db7e146ac990729510cafbc2dde751abdc68204e -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -61,7 +61,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - It picks only songs that are in a category open to requests (or uncategorised), not queued or singing, not in the same song's cooldown, and not picked at random within the random cooldown (0–365 days, 7 by default, 0 means no limit).
   - With 很久沒被點的比較容易抽到 (favour songs not requested for long) on (the default), each song's chance is weighted by the days since it was last requested (1 plus the days, counting at most 365; a song never requested weighs the most). Off, every song is equally likely.
   - With nothing to pick, it replies and refunds the points.
-  - A queued song picked at random has 重新抽一首 (draw another): another song is drawn by the rules above (never the same one); its place, viewer and channel point redemption stay, and the per-viewer limit and blocked viewers are not checked again. The song drawn away counts one request less and no longer counts as picked at random; the new one counts one more. With nothing else to draw, it says so and the song stays.
+  - A queued song picked at random has 重新抽一首 (draw another): another song is drawn by the rules above (never the same one); its place, viewer and channel point redemption stay, its KEY goes back to 0, and the per-viewer limit and blocked viewers are not checked again. The song drawn away counts one request less and no longer counts as picked at random; the new one counts one more. With nothing else to draw, it says so and the song stays.
 - The same reward cannot be both 點歌 and 隨機點歌.
 - A song requested with channel points fulfils the redemption on Twitch only through 唱完了 (finished). Every other way out refunds the points: refused by the rules (including not found, several with that title, not open, already queued, queue full), skipped in review, removed from the queue, removed while being sung, a random request with nothing to pick, or a redemption that could not be stored. A review queued with 加入待唱 then follows the queue's ways out.
 - Only rewards the toolkit made can be fulfilled or refunded. When a reward made in the Twitch dashboard is picked, the request rules page says to handle it on Twitch or take it over first on the channel points page. Taking it over moves the 點歌 and 隨機點歌 settings to the new reward, as it does for check-in and sounds.
@@ -89,6 +89,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - Not in the library: with a YouTube link on the song list it shows 準備伴奏 (prepare accompaniment), which hands it to the booth to download and make the accompaniment; without a link it shows 練唱台沒有這首 (the booth does not have it).
   - 先準備接下來 3 首 (prepare the next 3 first) sends only the missing or failed ones among the first 3 queued; when the booth refuses one (for example, already in its download queue), its reason is shown.
 - When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth (original key).
+- Each queued or singing request keeps a KEY: a whole number from −6 to +6 (positive is up, negative down, 0 the original key; the booth's range). It is kept on the request, so the song's later requests all start at 0. Sung and removed requests no longer change; a value out of range is refused and the record stays as it was. After a change the 點歌 page reads it again.
 - The 練唱台 page shows whether it is connected and the accompaniment states of the song being sung and the queue, and can open the booth in its own window; the booth's screen is never embedded in the admin UI.
 - With the booth not running or not reachable, song requests work as usual, only without accompaniment states.
 - The song list page's YouTube 連結 (YouTube links) card shows how many songs have a link; 幫沒有的找 (find the missing ones) hands the songs without a link (artist and title), 5 at a time, to the booth to search YouTube, taking the first video:
@@ -117,7 +118,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - What viewers typed and song titles are shown and sent as text only, never read as variables.
 
 ## Data
-- Songs, categories, requests (including whether picked at random and the channel point redemption), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table; the booth's address under `singing_booth` in `settings.json`.
+- Songs, categories, requests (including whether picked at random, the channel point redemption and the KEY), reviews, and the redemption outcomes to send to Twitch (fulfil or refund, and whether sent) are kept in the module's own tables; the reply texts and request rules (including the two rewards) under `songs` in `settings.json`; the command name and who may use it in the shared command table; the booth's address under `singing_booth` in `settings.json`.
 
 ## Acceptance
 - A song is stored only once (the database blocks it too); deleting a category deletes no songs; the import's preview, deduplication and skip reasons are visible, blank cells never overwrite stored values, and importing the same file twice gives the same result.
@@ -130,6 +131,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - The song overlay follows each change, showing the song being sung and the next 5, empty with nothing queued, viewers' words as text only.
 - Title hints come only for songs sung before that are not queued or singing, at most once per song in 60 seconds; request commands, the bot's own messages and simulated events never trigger one, and with the rule off there are none.
 - Finding links saves only sure finds, and lets you pick or paste the rest; it is disabled while the booth is not connected.
+- Only queued and singing requests take a KEY, from −6 to +6, and a refused change leaves the record as it was; old records after the upgrade and new requests start at 0, drawing another song puts it back to 0, and it survives a restart.
 - The booth is only reached at an address on this machine; with it not running, song requests work as usual, only without accompaniment states; accompaniment states, preparing and practising are tested against a fake booth.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

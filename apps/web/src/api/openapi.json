@@ -10255,6 +10255,79 @@
         }
       }
     },
+    "/api/admin/song-requests/{id}/key": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_key_shift",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "A queued or singing request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyShift"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Kept on this request; the page is told"
+          },
+          "400": {
+            "description": "`songs.invalid_key`: not a whole number from -6 to 6",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`songs.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`songs.request_finished`: sung or removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/song-requests/{id}/redraw": {
       "post": {
         "tags": [
@@ -16936,6 +17009,21 @@
           }
         }
       },
+      "KeyShift": {
+        "type": "object",
+        "required": [
+          "key_shift"
+        ],
+        "properties": {
+          "key_shift": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The KEY to sing it in (not a step): semitones up (+) or down (−) from the song's own key, 0.",
+            "maximum": 6,
+            "minimum": -6
+          }
+        }
+      },
       "LeaderboardEvent": {
         "type": "object",
         "description": "A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change; the snapshot keeps only\nthe latest one.",
@@ -19917,7 +20005,8 @@
           "points",
           "random",
           "requested_at",
-          "finished_at"
+          "finished_at",
+          "key_shift"
         ],
         "properties": {
           "artist": {
@@ -19936,6 +20025,13 @@
           },
           "id": {
             "type": "string"
+          },
+          "key_shift": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Semitones up (+) or down (−) to sing it in; 0: the song's own key.",
+            "maximum": 6,
+            "minimum": -6
           },
           "points": {
             "type": "boolean",

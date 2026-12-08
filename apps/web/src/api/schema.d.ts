@@ -3059,6 +3059,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/song-requests/{id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_key_shift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/song-requests/{id}/redraw": {
         parameters: {
             query?: never;
@@ -5505,6 +5521,13 @@ export interface components {
              */
             rotation: number;
         };
+        KeyShift: {
+            /**
+             * Format: int32
+             * @description The KEY to sing it in (not a step): semitones up (+) or down (−) from the song's own key, 0.
+             */
+            key_shift: number;
+        };
         /**
          * @description A `leaderboard.update` event exactly as `/ws/overlay` sends it when the boards change; the snapshot keeps only
          *     the latest one.
@@ -6531,6 +6554,11 @@ export interface components {
             /** @description RFC 3339: when it was sung; `None` until then. */
             finished_at: string | null;
             id: string;
+            /**
+             * Format: int32
+             * @description Semitones up (+) or down (−) to sing it in; 0: the song's own key.
+             */
+            key_shift: number;
             /** @description Requested with channel points. */
             points: boolean;
             /** @description Picked at random (隨機點歌). */
@@ -16447,6 +16475,66 @@ export interface operations {
             };
             /** @description `songs.not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_key_shift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A queued or singing request */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyShift"];
+            };
+        };
+        responses: {
+            /** @description Kept on this request; the page is told */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `songs.invalid_key`: not a whole number from -6 to 6 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `songs.request_finished`: sung or removed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

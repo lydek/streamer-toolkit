@@ -15,6 +15,8 @@ pub(crate) const BLOCKED_MAX: usize = 200;
 pub(crate) const BLOCKED_NAME_MAX_CHARS: usize = 25;
 /// A reply's text, as long as a chat message.
 pub(crate) const REPLY_MAX_CHARS: usize = 500;
+/// How far a request's KEY moves up or down, in semitones; 練唱台 takes −6 to +6.
+pub(crate) const KEY_SHIFT_MAX: i8 = 6;
 const DAY_SECS: i64 = 86_400;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +101,9 @@ pub struct Request {
     pub(crate) random: bool,
     /// Requested with channel points.
     pub(crate) redemption: Option<Redemption>,
+    /// Semitones up (+) or down (−) to sing it in, −6 to +6; 0: the song's own key. Kept on the request, so the
+    /// song's next request starts at 0 again.
+    pub(crate) key_shift: i8,
 }
 
 impl Request {
