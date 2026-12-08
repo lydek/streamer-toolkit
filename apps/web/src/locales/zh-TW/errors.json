@@ -276,6 +276,7 @@
       "invalid_placement": "位置要在 -100000 到 100000 之間。",
       "invalid_transform": "旋轉要在 -360 到 360 度之間，裁切每邊最多 100000 px。",
       "invalid_source": "這個來源或 Overlay 的設定不正確。",
+      "indirect_source": "這個 Overlay 是透過群組或巢狀場景放進這個場景的，請回 OBS 修改。",
       "source_not_editable": "這種來源只能在 OBS 修改。",
       "not_local": "OBS 在另一台電腦，本工具的 Overlay 網址在那台電腦打不開，所以不能從這裡加進場景。"
     },

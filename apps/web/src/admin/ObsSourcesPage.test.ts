@@ -17,7 +17,7 @@ const sources = {
   local: true,
   live_scene: 'Game',
   scenes: ['Opening', 'Game', 'Chatting'],
-  sources: [{ name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game', 'Chatting'] }],
+  sources: [{ name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game', 'Chatting'], indirect: [] }],
 }
 
 enableAutoUnmount(afterEach)
@@ -43,6 +43,36 @@ describe('OBS 來源', () => {
     await flushPromises()
     expect(post).toHaveBeenCalled()
     expect((alerts().element as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('shows a switch on but disabled, with how, where the overlay is only in a group or a nested scene', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    const only = (name: string, overlay: string, via: 'group' | 'nested') => ({ name, overlay, scenes: ['Game'], indirect: [{ scene: 'Game', via }] })
+    const data = {
+      ...sources,
+      sources: [
+        only('Chat', '/overlay/chat/', 'group'),
+        only('Alerts', '/overlay/alerts/', 'nested'),
+        // A second source of the sound is an item of the scene itself, so that one can be taken out.
+        only('Sound', '/overlay/sound/', 'nested'),
+        { name: 'Sound 2', overlay: '/overlay/sound/', scenes: ['Game'], indirect: [] },
+      ],
+    }
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data: path === '/api/admin/obs/sources' ? data : [],
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const w = mount(ObsSourcesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+    await flushPromises()
+    const cell = (id: string) => {
+      const input = w.get(`input[aria-label="${t('obsSources.inSceneFor', { name: t(`obsSources.names.${id}`), scene: 'Game' })}"]`)
+      const element = input.element as HTMLInputElement
+      return [element.checked, element.disabled, element.closest('td')!.textContent!.trim()]
+    }
+    expect(cell('chat')).toEqual([true, true, t('obsSources.via.group')])
+    expect(cell('alerts')).toEqual([true, true, t('obsSources.via.nested')])
+    expect(cell('sound')).toEqual([true, false, ''])
   })
 
   it('shows another scene from the list, moves focus to the picker and leaves the scene on air alone', async () => {

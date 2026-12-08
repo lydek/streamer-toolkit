@@ -1970,12 +1970,14 @@ export interface paths {
         put?: never;
         /**
          * Puts an overlay in a scene: the browser source already showing it gets a new item there, or a new browser
-         *     source opens the overlay's address on this Host (never with a token). Only while OBS runs on this computer.
+         *     source opens the overlay's address on this Host (never with a token). Nothing is added to a scene that already
+         *     holds it, even through a group or a nested scene. Only while OBS runs on this computer.
          */
         post: operations["add_overlay"];
         /**
          * Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other
-         *     sources are never touched; the sources stay in the other scenes.
+         *     sources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a
+         *     scene that holds the overlay only through one answers 409 `obs.indirect_source`.
          */
         delete: operations["remove_overlay"];
         options?: never;
@@ -5422,6 +5424,10 @@ export interface components {
             /** Format: int64 */
             updated: number;
         };
+        IndirectScene: {
+            scene: string;
+            via: components["schemas"]["Via"];
+        };
         /**
          * @description An input that has sound (the ones OBS can mute), with its fader and monitoring. Volume and monitoring belong to
          *     the input, not to a scene.
@@ -6050,11 +6056,13 @@ export interface components {
             warnings: number;
         };
         OverlaySource: {
+            /** @description The ones of `scenes` that hold it only through a group or a nested scene; it can be taken out in OBS only. */
+            indirect: components["schemas"]["IndirectScene"][];
             /** @description The source's name in OBS. */
             name: string;
             /** @description The overlay it shows: its path and query, e.g. `/overlay/leaderboard/?board=bits&period=stream`. */
             overlay: string;
-            /** @description The scenes it is an item of (items inside a group are not counted). */
+            /** @description The scenes that hold it: as their own item, inside one of their groups, or through a scene nested in them. */
             scenes: string[];
         };
         OverlayTest: {
@@ -7685,6 +7693,8 @@ export interface components {
         UploadStarted: {
             id: string;
         };
+        /** @enum {string} */
+        Via: "group" | "nested";
         /** @description One viewer's count. `login` and `display_name` are viewer text: render them as text. */
         ViewerCountBody: {
             display_name: string;

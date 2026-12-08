@@ -3,7 +3,7 @@ import { i18n } from '../i18n'
 import { client } from './api'
 import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, presenceTint, sourceSize, useObsSources } from './obsSources'
 
-const source = (name: string, overlay: string, scenes: string[]) => ({ name, overlay, scenes })
+const source = (name: string, overlay: string, scenes: string[], indirect: { scene: string; via: 'group' | 'nested' }[] = []) => ({ name, overlay, scenes, indirect })
 
 describe('overlayRows', () => {
   it('gathers the sources of each overlay, the scenes they are in, and keeps grey rows for unbuilt ones', () => {

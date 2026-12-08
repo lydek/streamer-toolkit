@@ -45,13 +45,15 @@
           </th>
           <td :data-label="t('obsSources.shows')" class="muted">{{ t(r.key === 'leaderboard-other' ? 'obsSources.desc.leaderboardOther' : `obsSources.desc.${r.entry.id}`) }}</td>
           <td :data-label="t('obsSources.inScene', { scene })" v-if="scene">
-            <ToggleSwitch
-              v-if="r.url"
-              :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
-              :disabled="!data?.local || !!saving"
-              :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
-              @update:model-value="(on: boolean) => setInScene(r, on)"
-            />
+            <template v-if="r.url">
+              <ToggleSwitch
+                :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
+                :disabled="!data?.local || !!saving || !!indirectIn(r, scene)"
+                :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
+                @update:model-value="(on: boolean) => setInScene(r, on)"
+              />
+              <small v-if="indirectIn(r, scene)" class="muted via">{{ t(`obsSources.via.${indirectIn(r, scene)}`) }}</small>
+            </template>
           </td>
           <td :data-label="t('obsSources.otherScenes')" v-if="scene">
             <!-- Keyed by the scene: a jump to another one leaves every list closed. -->
@@ -99,7 +101,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { type OverlayRow, overlayName, overlayRows, setOverlayInScene } from './obsSources'
+import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene } from './obsSources'
 import { GROUPS } from './tabs'
 
 const { t } = useI18n()
@@ -189,6 +191,11 @@ watch(
 
 .table {
   max-width: 72rem;
+}
+
+.via {
+  margin-left: 0.5rem;
+  vertical-align: middle;
 }
 
 .group th {

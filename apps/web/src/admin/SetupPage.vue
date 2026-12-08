@@ -99,10 +99,11 @@
                   <td :data-label="t('setup.overlays.addTo', { scene })">
                     <ToggleSwitch
                       :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
-                      :disabled="!!saving"
+                      :disabled="!!saving || !!indirectIn(r, scene)"
                       :aria-label="t('setup.overlays.addFor', { name: overlayName(r, t), scene })"
                       @update:model-value="(on: boolean) => setInScene(r, on)"
                     />
+                    <small v-if="indirectIn(r, scene)" class="muted via">{{ t(`obsSources.via.${indirectIn(r, scene)}`) }}</small>
                   </td>
                   <td><Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" /></td>
                 </tr>
@@ -151,7 +152,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { followTwitch, setTwitchOverview, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
-import { type OverlayRow, overlayName, overlayRows, setOverlayInScene } from './obsSources'
+import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
 
@@ -476,6 +477,11 @@ onMounted(async () => {
 }
 
 /* The panel has the table's own background: a border sets it apart. */
+.via {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
 .tbl-wrap {
   margin-top: 0;
   border: 1px solid var(--p-surface-700);
