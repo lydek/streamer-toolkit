@@ -14,7 +14,7 @@
           <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="edit()" />
         </div>
         <p v-if="!rewards && !loadFailed" class="empty-cell">{{ t('app.loading') }}</p>
-        <p v-else-if="rewards && !rewards.length" class="empty-cell">{{ t('rewards.empty') }}</p>
+        <div v-else-if="rewards && !rewards.length" class="empty"><i class="pi pi-star" aria-hidden="true"></i><b>{{ t('rewards.empty') }}</b></div>
         <table v-else-if="rewards" class="table">
           <thead>
             <tr>

@@ -5,7 +5,7 @@
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-timers">
         <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
-        <p v-if="!timers.length" class="empty-cell">{{ t('bot.timers.empty') }}</p>
+        <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
         <table v-else class="table">
           <thead>
             <tr>

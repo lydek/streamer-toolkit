@@ -58,7 +58,7 @@ it('lists each kind with its count, names as plain text', async () => {
   expect(section(w, 'subs').find('b').exists()).toBe(false)
   expect(section(w, 'bits').get('.names').text()).toBe('阿凱（1,100）')
   expect(section(w, 'chatters').get('.names').text()).toBe('小魚（212 則）')
-  expect(section(w, 'follows').get('.empty-cell').text()).toBe(t('credits.none'))
+  expect(section(w, 'follows').get('.empty').text()).toBe(t('credits.none'))
 })
 
 it('says live streams are this one, and shows an empty state before the first stream', async () => {
@@ -70,7 +70,7 @@ it('says live streams are this one, and shows an empty state before the first st
   respond(null)
   const none = await mountPage()
   expect(none.get('.status').text()).toBe(t('credits.noStream'))
-  expect(none.findAll('.empty-cell')).toHaveLength(7)
+  expect(none.findAll('.empty')).toHaveLength(7)
 })
 
 it('plays either list on the overlay, and not before the first stream', async () => {

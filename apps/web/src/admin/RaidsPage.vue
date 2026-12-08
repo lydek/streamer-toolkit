@@ -66,7 +66,7 @@
               <Button :label="t('raids.choose')" text size="small" @click="choose(c)" />
             </li>
           </ul>
-          <p v-else-if="emptyText" class="empty-cell">{{ emptyText }}</p>
+          <div v-else-if="emptyText" class="empty"><i class="pi pi-send" aria-hidden="true"></i><b>{{ emptyText }}</b></div>
           <div v-if="settings" class="exclude">
             <label for="raid-exclude">{{ t('raids.exclude') }}</label>
             <span class="unit-field">

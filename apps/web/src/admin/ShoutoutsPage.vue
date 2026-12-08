@@ -84,7 +84,7 @@
                 </tr>
               </tbody>
             </table>
-            <p v-else class="empty-cell">{{ t('shoutouts.emptyQueue') }}</p>
+            <div v-else class="empty"><i class="pi pi-video" aria-hidden="true"></i><b>{{ t('shoutouts.emptyQueue') }}</b></div>
           </section>
 
           <section class="tbl-wrap" aria-labelledby="so-history">
@@ -121,7 +121,7 @@
                 </tr>
               </tbody>
             </table>
-            <p v-else class="empty-cell">{{ t('shoutouts.emptyHistory') }}</p>
+            <div v-else class="empty"><i class="pi pi-history" aria-hidden="true"></i><b>{{ t('shoutouts.emptyHistory') }}</b></div>
           </section>
         </div>
 

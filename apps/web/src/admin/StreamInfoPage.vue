@@ -57,7 +57,7 @@
 
       <section class="tbl-wrap" aria-labelledby="si-templates">
         <h3 id="si-templates" class="tbl-head">{{ t('streamInfo.templates.heading') }}</h3>
-        <p class="empty-cell">{{ t('streamInfo.templates.empty') }}</p>
+        <div class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('streamInfo.templates.empty') }}</b></div>
         <div class="tbl-foot"><span class="note">{{ t('streamInfo.scope') }}</span></div>
       </section>
     </div>

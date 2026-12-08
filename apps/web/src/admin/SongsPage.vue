@@ -135,7 +135,7 @@
           </ul>
 
           <template v-if="!reviewsOnly">
-            <p v-if="!board.queued.length" class="empty muted">{{ t('songs.emptyQueue') }}</p>
+            <p v-if="!board.queued.length" class="none muted">{{ t('songs.emptyQueue') }}</p>
             <ol v-else class="timeline queue" :aria-label="t('songs.queue')">
               <li
                 v-for="(r, i) in board.queued"
@@ -190,7 +190,7 @@
             <i class="pi pi-history" aria-hidden="true"></i>{{ t('songs.sungSummary', { n: board.sung.length }) }}
             <span v-if="board.sung.length" class="muted">{{ board.sung.slice(0, 3).map((r) => r.title).join('、') }}</span>
           </summary>
-          <p v-if="!board.sung.length" class="empty muted">{{ t('songs.nothingSung') }}</p>
+          <p v-if="!board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
           <ol v-else class="queue sung">
             <li v-for="r in board.sung" :key="r.id">
               <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
@@ -754,7 +754,7 @@ p {
   margin-inline-start: auto;
 }
 
-.empty {
+.none {
   padding: 0.75rem 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);

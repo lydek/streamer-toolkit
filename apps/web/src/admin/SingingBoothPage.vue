@@ -13,7 +13,7 @@
     </p>
     <section class="tbl-wrap" aria-labelledby="booth-queue">
       <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
-      <p v-if="!upcoming.length" class="empty-cell">{{ t('songs.emptyQueue') }}</p>
+      <div v-if="!upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
       <ol v-else class="queue">
         <li v-for="(r, i) in upcoming" :key="r.id" :data-request="r.id">
           <span class="n">{{ i === 0 && board.singing ? t('songs.now') : board.singing ? i : i + 1 }}</span>
