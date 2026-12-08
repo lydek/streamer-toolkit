@@ -596,6 +596,15 @@ code {
   color: var(--p-green-400);
 }
 
+/* Missing Twitch permissions (prototype `.notice.need-scope`). */
+.banner.perm {
+  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
+}
+
+.banner.perm > .pi {
+  color: var(--p-primary-400);
+}
+
 /* A page-level notice under the header. */
 .banner.page {
   margin: 0 0 1rem;
