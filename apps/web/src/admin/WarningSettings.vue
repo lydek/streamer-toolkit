@@ -1,5 +1,5 @@
 <template>
-  <FormPanel>
+  <FormPanel fit>
     <div class="warn-row">
       <span id="warn-chat">{{ t('screenTools.warnings.chatOverlay') }}</span>
       <ToggleSwitch v-model="chat.value.value" aria-labelledby="warn-chat" :disabled="!warnings" @update:model-value="chat.commit()" />

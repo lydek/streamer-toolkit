@@ -140,7 +140,7 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
 
 <style scoped>
 .greetings {
-  max-width: 60rem;
+  max-width: 56rem;
 }
 
 .bar {

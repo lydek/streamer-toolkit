@@ -79,7 +79,7 @@
         </section>
       </div>
 
-      <FormPanel :heading="t('polls.new')">
+      <FormPanel class="new" :heading="t('polls.new')">
         <template #aside>
           <SelectButton
             v-model="kind"
@@ -342,6 +342,10 @@ void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.val
   display: grid;
   gap: 1rem;
   max-width: 72rem;
+}
+
+.new {
+  max-width: 52rem;
 }
 
 .current {

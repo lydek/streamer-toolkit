@@ -213,7 +213,7 @@ loadUses()
 
 <style scoped>
 .rewards {
-  max-width: 72rem;
+  max-width: 68rem;
 }
 
 .sub,

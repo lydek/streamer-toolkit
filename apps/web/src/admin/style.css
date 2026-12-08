@@ -6,6 +6,15 @@
   /* Focused or linked elements scroll clear of the sticky app bar and a page's pinned title (FullPage.vue). */
   scroll-padding-top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  /* Room at the window's left and right edges: the page, the app bar and the tab rows line up on it (prototype
+     `.shell`). */
+  --gutter: 2rem;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --gutter: 1.25rem;
+  }
 }
 
 /* Thin scrollbars in the theme's colours, a little stronger on hover (as the prototype). A rule that hides a row's
@@ -106,7 +115,7 @@ main {
   container: view / inline-size;
   max-width: 120rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.25rem var(--gutter);
 }
 
 /* Pages use the full width; forms and running text keep a readable width. */
@@ -464,7 +473,7 @@ main :is(form, .stack) > .p-inputnumber:not(.wide) .p-inputnumber-input {
 /* Short windows (760px or less): one step tighter, so the controls keep the room. */
 @media (max-height: 760px) {
   main {
-    padding: 0.75rem 1rem;
+    padding: 0.75rem var(--gutter);
   }
 
   form,
