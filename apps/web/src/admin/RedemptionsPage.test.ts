@@ -69,4 +69,29 @@ describe('RedemptionsPage', () => {
       expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('redemption.writeFailed', { n: 2 })),
     )
   })
+
+  it('shows an empty state in place of the table, with a way to clear filters that match nothing', async () => {
+    client.GET.mockResolvedValue(ok({ items: [], total: 0, failed_writes: 0 }))
+    const router = testRouter([{ path: '/redemptions', component: RedemptionsPage }])
+    await router.push('/redemptions')
+    const wrapper = mount(RedemptionsPage, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
+    await vi.waitFor(() => expect(wrapper.find('.empty').exists()).toBe(true))
+    expect(wrapper.find('table').exists()).toBe(false)
+    expect(wrapper.get('.empty b').text()).toBe(i18n.global.t('redemption.empty'))
+    expect(wrapper.get('.empty i').classes()).toContain('pi-gift')
+    expect(wrapper.get('.empty span').text()).toBe(i18n.global.t('redemption.emptyNote'))
+
+    await wrapper.get('#rf-viewer').setValue('nobody')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(wrapper.get('.empty b').text()).toBe(i18n.global.t('redemption.noMatch')))
+    expect(wrapper.get('.empty i').classes()).toContain('pi-filter-slash')
+    const clear = wrapper.get('.empty button')
+    expect(clear.text()).toBe(i18n.global.t('redemption.clear'))
+    await clear.trigger('click')
+    await vi.waitFor(() => expect(wrapper.get('.empty b').text()).toBe(i18n.global.t('redemption.empty')))
+    expect((wrapper.get('#rf-viewer').element as HTMLInputElement).value).toBe('')
+    // The button went with the filters: the keyboard is on the new count, not lost.
+    await vi.waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('status'))
+    wrapper.unmount()
+  })
 })
