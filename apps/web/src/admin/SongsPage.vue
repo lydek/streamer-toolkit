@@ -242,6 +242,22 @@
             />
           </div>
         </section>
+        <section class="tbl-wrap" :aria-label="t('songs.today')" data-today>
+          <dl class="sb-today">
+            <div>
+              <dt>{{ t('songs.sungToday') }}</dt>
+              <dd>{{ today.sung }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('songs.byViewers') }}</dt>
+              <dd>{{ today.byViewers }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('songs.randomCooldown') }}</dt>
+              <dd>{{ randomDays === undefined ? '—' : randomDays ? t('songs.days', { n: randomDays }) : t('songs.noCooldown') }}</dd>
+            </div>
+          </dl>
+        </section>
       </aside>
     </div>
   </FullPage>
@@ -252,7 +268,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -275,6 +291,8 @@ const PREPARE_NEXT = 3
 const SUMMARY_NEXT = 5
 /** 加歌: how many matches show. */
 const MATCHES_SHOWN = 5
+/** The Host's cap on the sung list (`SUNG_SHOWN` in crates/modules/songs): with that many all from today, today's counts are at least these. */
+const SUNG_MAX = 50
 
 const { t } = useI18n()
 const toast = useToast()
@@ -305,6 +323,21 @@ watch(
     if (!n) reviewsOnly.value = false
   },
 )
+// 今天: songs finished on today's local date. shortcut: counted from the latest 50 sung only, shown with + when all
+// 50 are from today; add a count to RequestBoard if a whole day's total is ever needed.
+const now = ref(Date.now())
+// Midnight starts a new day with no event to tell the page.
+const minuteTimer = window.setInterval(() => (now.value = Date.now()), 60_000)
+onBeforeUnmount(() => window.clearInterval(minuteTimer))
+const today = computed(() => {
+  const day = new Date(now.value).toDateString()
+  const sung = board.value.sung.filter((r) => r.finished_at && new Date(r.finished_at).toDateString() === day)
+  const more = board.value.sung.length >= SUNG_MAX && sung.length === board.value.sung.length ? '+' : ''
+  return { sung: sung.length + more, byViewers: sung.filter((r) => !r.by_hand).length + more }
+})
+// 隨機冷卻 from the request rules; undefined while unread or when reading failed (the rest of the page goes on).
+const randomDays = ref<number>()
+
 // Who asked and how, each shown on its own: a channel point request can also be a random one.
 const singingMeta = computed(() => {
   const r = board.value.singing
@@ -496,6 +529,9 @@ useLiveEvents(2000, (msg) => {
 })
 load().catch((e: unknown) => (loadFailed.value = message(e)))
 loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
+api(client.GET('/api/admin/song-rules'))
+  .then((r) => (randomDays.value = r.rules.random_days))
+  .catch(() => {})
 </script>
 
 <style scoped>
@@ -833,6 +869,31 @@ p {
 
 .results li.muted {
   padding-block: 0.5rem;
+}
+
+.sb-today {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+}
+
+.sb-today div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.sb-today dd {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-today dt {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
 }
 
 .booth-body {

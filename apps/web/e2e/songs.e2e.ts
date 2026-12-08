@@ -92,13 +92,15 @@ test('the columns follow the content width: chat docked wide at 1280px stacks th
   }
 })
 
-test('at 390px long titles, a review and every row button fit without scrolling sideways; 已唱 starts folded', async ({ page }) => {
+test('at 390px long titles, a review, every row button and the 今天 tiles fit without scrolling sideways; 已唱 starts folded', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: fullBoard }))
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { random_days: 7 }, replies: {} } }))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/admin/songs')
   await expect(page.locator('[data-review]')).toBeVisible()
+  await expect(page.locator('[data-today]')).toContainText(zh.songs.days.replace('{n}', '7'))
   expect(await scrollsSideways(page)).toBe(false)
   const sung = page.locator('details[data-sung]')
   await expect(sung.locator('li')).toBeHidden()

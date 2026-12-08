@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 0317bc3c7e7cb45511b6d53e405c9c26bc524a0f8c4cd57136aedddcb394d2cb -->
+<!-- source: docs/modules/songs.md source-sha256: 1346e0240a4d42e0d1be06799ea62405313fa7d4fe3ea39e0aa93e56f16d7d91 -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -109,6 +109,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Illegal transitions are refused, and the record stays as it was.
 - The queue can be reordered by dragging; removing or starting a song leaves the others' order as it was.
 - The sung list shows the latest sung first.
+- The 點歌 page's three 今天 (today) tiles: 今天唱了 (sung today) and 觀眾點的 (requested by viewers, leaving out the streamer's own) count only songs finished on today's local date, from the latest 50 sung; when all 50 are from today both get a "+" for "at least". 隨機冷卻 (random cooldown) is the request rules' days, "不限" (no limit) for 0 and "—" when it cannot be read. Left open past midnight, the page counts again within a minute. 上次唱 (last sung) in the add results counts the last 24 hours as today (as on the song list page), unlike the calendar day here: a song sung at 23:50 last night shows 今天 there at 00:10, but is not counted here.
 
 ## Replies
 - While the chat bot is on, it replies to each request with the result: queued (at which place), picked at random (at which place), nothing to pick, waiting for review, not found, several with that title, not open to requests, already queued, the queue full, over the per-viewer limit, sung too recently, or not allowed to request. The texts are changed on the request rules page (at most 500 characters each; an empty one posts nothing) and may use `{觀眾}`, `{歌名}`, `{歌手}`, `{順位}`, `{輸入}` and `{天數}`, fixed replacements only.
