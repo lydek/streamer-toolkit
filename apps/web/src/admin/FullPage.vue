@@ -70,7 +70,7 @@ import { categoryOf, isGrey, revealCurrentTab, tabPage } from './tabs'
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
   title?: string
-  /** The home tile this page belongs to, for its colored icon. */
+  /** The home tile this page belongs to, for its icon's color when the page tab has none (settings, not found). */
   tile?: string
   /** The line under the title: what this page holds now, e.g. 目前場景：聊天; nothing on pages without one. */
   status?: string
@@ -89,7 +89,8 @@ const look = computed(() => TILES.find((tile) => tile.id === props.tile))
 const page = computed(() => tabPage(route.path))
 const heading = computed(() => (page.value ? t(page.value.label) : props.title))
 const icon = computed(() => page.value?.icon ?? page.value?.soon?.icon ?? look.value?.icon)
-const tint = computed(() => look.value?.tint ?? page.value?.tint ?? 'muted')
+// The page's own color first (the prototype's page header can differ from its home tile); grey while not built.
+const tint = computed(() => (page.value && isGrey(page.value) ? 'muted' : (page.value?.tint ?? look.value?.tint ?? 'muted')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))
