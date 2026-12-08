@@ -350,9 +350,12 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
+/* At a large text size the buttons no longer fit beside the title: they wrap, never past the window's edge. */
 .head {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem 0.5rem 0.5rem 0.875rem;
