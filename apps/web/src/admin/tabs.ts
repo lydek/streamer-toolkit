@@ -248,12 +248,6 @@ export function firstPage(g: TabGroup, hidden: Set<string> = new Set()): string 
   return (pages.find((p) => !isGrey(p)) ?? pages[0] ?? g.pages[0]).path
 }
 
-/** Where a turned-off page leads instead: the first open page of its group, or home when none is left. */
-export function closedPageTarget(path: string, hidden: Set<string>): string | undefined {
-  if (!hidden.has(path)) return undefined
-  const g = groupOf(path)
-  return g && groupUsable(g, hidden) ? firstPage(g, hidden) : '/'
-}
 
 /**
  * How many tabs fit in `available` pixels, given each tab's width and the gap between items. The last slot holds

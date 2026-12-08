@@ -5,7 +5,9 @@
     <div class="app-main">
       <!-- First-run setup is a page of its own: no app bar or chat panel around it. -->
       <AppBar v-if="!bare" />
-      <RouterView />
+      <!-- A turned-off feature's page keeps its address and says so in place of the page. -->
+      <FeatureOffPage v-if="closed" :key="closed.id" :feature="closed" />
+      <RouterView v-else />
       <!-- The group tabs move here when the user puts them at the bottom. -->
       <div id="bottom-tabs"></div>
     </div>
@@ -26,6 +28,8 @@ import { applyTextSize, useTextSize } from './textsize'
 import CloseHint from './CloseHint.vue'
 import ScopePicker from './ScopePicker.vue'
 import { computed, watchEffect } from 'vue'
+import FeatureOffPage from './FeatureOffPage.vue'
+import { closedFeature, useModules } from './features'
 import { useAppEvents } from './appEvents'
 import { useRoute } from 'vue-router'
 import { measureUnmeasured } from './sounds'
@@ -35,6 +39,9 @@ useAppEvents()
 
 const route = useRoute()
 const bare = computed(() => route.path === '/setup')
+// Follows the switches: turning the feature on or off elsewhere swaps the page and the notice without reloading.
+const { hidden } = useModules()
+const closed = computed(() => closedFeature(route.matched.at(-1)?.path ?? route.path, hidden.value))
 
 // The saved text size applies to the whole window.
 const textSize = useTextSize()

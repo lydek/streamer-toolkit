@@ -138,6 +138,14 @@ async function reloadModules() {
   modules.value = await api(client.GET('/api/admin/modules'))
 }
 
+// A switch flipped in another window: read them again when this one comes back to the front.
+let following = false
+function followOtherWindows() {
+  if (following || typeof window === 'undefined') return
+  following = true
+  window.addEventListener('focus', () => void reloadModules().catch(() => {}))
+}
+
 /** Waits for the first load of the shared module states (a failed load leaves every page shown). */
 export async function modulesLoaded() {
   useModules()
@@ -146,6 +154,7 @@ export async function modulesLoaded() {
 
 /** The shared module states, loaded on first use (a failed load leaves every page shown). */
 export function useModules() {
+  followOtherWindows()
   loading ??= reloadModules().catch(() => {
     loading = undefined
   })
@@ -162,6 +171,14 @@ export const SERVICE_NEEDS: Record<Service, string[]> = {
 export const servicesOf = (featureId: string) => (Object.keys(SERVICE_NEEDS) as Service[]).filter((s) => SERVICE_NEEDS[s].includes(featureId))
 /** The feature a page belongs to. */
 export const featureOfPage = (path: string) => FEATURES.find((f) => f.pages.includes(path))
+
+/**
+ * The turned-off feature whose page `path` is (the matched route's path, so letter case and a trailing slash do not
+ * matter): the page shows that it is off in its place, at its own address; undefined while it can open.
+ */
+export function closedFeature(path: string, hidden: Set<string>): Feature | undefined {
+  return hidden.has(path) ? featureOfPage(path) : undefined
+}
 
 /**
  * The unused services a feature cannot do without: needed by the feature itself or by a feature it requires (練唱台

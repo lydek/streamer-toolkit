@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
+import { FEATURES } from './features'
 import { setTwitchOverview, twitchOverview } from './status'
 import { TILES } from './tiles'
 import { setServices } from './services'
@@ -66,6 +67,36 @@ describe('FeatureList', () => {
     } finally {
       setServices({ unused: [], parked: [] })
       vi.unstubAllEnvs()
+    }
+  })
+
+  it('lands on the feature a turned-off page sends here: clears the search, focuses its switch, else its row', async () => {
+    const bot = FEATURES.find((f) => f.id === 'bot')!
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    const router = testRouter()
+    await router.push('/settings/features')
+    const wrapper = mount(FeatureList, {
+      props: { modules: [{ id: bot.module!, enabled: false, closed: false }], busy: false, loadText: '' },
+      global: { plugins: [router, i18n, PrimeVue] },
+      attachTo: document.body,
+    })
+    try {
+      await wrapper.get('input[type="search"]').setValue('zzz')
+      await router.push('/settings/features#feat-bot')
+      await flushPromises()
+      expect((wrapper.get('input[type="search"]').element as HTMLInputElement).value).toBe('')
+      expect(document.activeElement?.id).toBe(`module-${bot.module}`)
+      expect(scroll).toHaveBeenCalled()
+      // Twitch not used locks the switch: the row takes the focus.
+      setServices({ unused: ['twitch'], parked: [] })
+      await router.push('/settings/features')
+      await router.push('/settings/features#feat-bot')
+      await flushPromises()
+      expect(document.activeElement?.id).toBe('feat-bot')
+    } finally {
+      setServices({ unused: [], parked: [] })
+      wrapper.unmount()
     }
   })
 
