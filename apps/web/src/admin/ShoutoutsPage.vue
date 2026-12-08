@@ -78,7 +78,7 @@
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
                   <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
-                  <td class="end">
+                  <td class="cell-end">
                     <Button :label="t('shoutouts.remove')" text size="small" :aria-label="t('shoutouts.removeOf', { clip: c.title })" @click="remove(c.entry)" />
                   </td>
                 </tr>
@@ -108,7 +108,7 @@
                     <Tag v-if="s.shoutoutError" :value="t('shoutouts.notSent')" severity="warn" />
                   </td>
                   <td class="text" :data-label="t('shoutouts.clip')">{{ s.clip ? `${s.clip.title} · ${duration(s.clip.durationMs)}` : t(s.shoutoutError ? 'shoutouts.noClipAtAll' : 'shoutouts.noClip') }}</td>
-                  <td class="end">
+                  <td class="cell-end">
                     <Button
                       v-if="s.clip"
                       :label="t('shoutouts.replayClip')"
@@ -536,7 +536,7 @@ void loadHistory()
   color: var(--p-text-muted-color);
 }
 
-.end {
+.cell-end {
   text-align: end;
 }
 
