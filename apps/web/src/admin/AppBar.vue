@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 0;
   z-index: 5;
-  padding: 0.75rem 1rem 0;
+  padding: 0.75rem var(--gutter) 0;
   background: var(--p-surface-950);
   border-bottom: 1px solid var(--p-surface-800);
 }
@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
 /* The holder in App.vue is what sticks: a sticky element cannot leave its parent's box. */
 .tabs.bottom {
   margin: 0;
-  padding: 0 1rem;
+  padding: 0 var(--gutter);
   border-top: 1px solid var(--p-surface-800);
   background: var(--p-surface-950);
 }
@@ -759,7 +759,7 @@ onBeforeUnmount(() => {
 /* At the bottom: above the group tabs (teleported after them, so moved up by order). */
 .sub-tabs.bottom {
   order: -1;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem var(--gutter);
   border-top: 1px solid var(--p-surface-800);
   background: var(--p-surface-950);
 }
@@ -884,9 +884,9 @@ onBeforeUnmount(() => {
 
   /* The category row scrolls edge to edge; its first item lines up with the page. */
   .sub-tabs {
-    margin: 0 -1rem;
-    padding-inline: 1rem;
-    scroll-padding-inline: 1rem;
+    margin: 0 calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
   }
 }
 

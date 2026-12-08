@@ -1,7 +1,7 @@
 <template>
   <!-- 字幕: live captions of what the streamer says, on screen. Drawn ahead of its backend (dev mode only). -->
   <FullPage :status="t('captions.summary')">
-    <FormPanel class="captions">
+    <FormPanel fit>
       <FormRow :label="t('captions.on')" label-id="cap-on" end>
         <ToggleSwitch disabled aria-labelledby="cap-on" />
         <template #hint>{{ t('captions.onHint') }}</template>
@@ -36,9 +36,3 @@ const preview = shallowRef<typeof import('./preview/chat')>()
 // Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
 if (import.meta.env.DEV) void import('./preview/chat').then((m) => (preview.value = m))
 </script>
-
-<style scoped>
-.captions {
-  max-width: 60rem;
-}
-</style>

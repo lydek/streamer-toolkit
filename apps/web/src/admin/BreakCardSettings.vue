@@ -185,6 +185,14 @@ async function hide() {
   width: 100%;
 }
 
+/* Stacked over the preview (two 26rem columns no longer fit): a form card on its own, 36rem at most (prototype
+   `.card.fit`, which stops applying beside the preview). */
+@container view (max-width: 53.25rem) {
+  .break-panel {
+    max-width: 36rem;
+  }
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

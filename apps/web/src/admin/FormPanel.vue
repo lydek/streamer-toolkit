@@ -1,6 +1,6 @@
 <template>
   <!-- A label-left form on a tinted panel (prototype `.card > .rows`): FormRow children, one setting per row. -->
-  <section class="form-panel" :aria-labelledby="heading ? id : undefined">
+  <section class="form-panel" :class="{ fit }" :aria-labelledby="heading ? id : undefined">
     <slot name="head" />
     <div v-if="heading" class="panel-top">
       <h3 :id="id" class="panel-head">{{ heading }}</h3>
@@ -15,7 +15,12 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 
-defineProps<{ heading?: string }>()
+defineProps<{
+  heading?: string
+  /** A card of short label + control rows on its own: it ends at 36rem instead of spreading the controls across the
+   * page (prototype `.card.fit`). Not for a panel beside a preview, which fills its column. */
+  fit?: boolean
+}>()
 const id = useId()
 </script>
 
@@ -25,6 +30,10 @@ const id = useId()
   container-type: inline-size;
   border-radius: 6px;
   background: var(--p-surface-900);
+}
+
+.form-panel.fit {
+  max-width: 36rem;
 }
 
 .panel-top {

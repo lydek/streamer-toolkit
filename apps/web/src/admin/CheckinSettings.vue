@@ -1,6 +1,6 @@
 <template>
   <p v-if="!loaded">{{ t(loadFailed ? 'home.loadFailed' : 'app.loading') }}</p>
-  <FormPanel v-else class="rules-panel">
+  <FormPanel v-else class="rules-panel" fit>
     <FormRow :label="t('settings.checkin.command')" input-id="checkin-command">
       <div class="command">
         <span aria-hidden="true">!</span>
@@ -186,7 +186,6 @@ onMounted(async () => {
 
 <style scoped>
 .rules-panel {
-  max-width: 52rem;
   margin-top: 0.75rem;
 }
 

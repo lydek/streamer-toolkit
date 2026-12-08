@@ -53,6 +53,6 @@ if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.v
 }
 
 .roles {
-  max-width: 72rem;
+  max-width: 52rem;
 }
 </style>
