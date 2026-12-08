@@ -194,7 +194,7 @@ pub(crate) async fn part(
     params(("id" = String, Path, description = "From the upload's start")),
     responses(
         (status = 200, body = RestorePreview),
-        (status = 400, description = "`backup.invalid`: damaged or not a backup; `backup.newer_version`: made by a newer version", body = ErrorBody),
+        (status = 400, description = "`backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version", body = ErrorBody),
         (status = 404, description = "`backup.upload_gone`", body = ErrorBody),
         (status = 409, description = "`backup.upload_offset`, with `received`: not all of it has arrived", body = ErrorBody),
         (status = 413, description = "`backup.too_large`", body = ErrorBody),

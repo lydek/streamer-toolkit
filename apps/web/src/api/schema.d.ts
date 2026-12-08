@@ -6095,7 +6095,7 @@ export interface components {
         };
         /** @description Why a zip was refused; `detail` names the file (and the line and column in `index.html`). */
         PackRefused: {
-            /** @description `card_pack.invalid`, `card_pack.too_large` or `card_pack.script`. */
+            /** @description `card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`. */
             code: string;
             detail: string;
         };
@@ -8253,7 +8253,7 @@ export interface operations {
                     "application/json": components["schemas"]["RestorePreview"];
                 };
             };
-            /** @description `backup.invalid`: damaged or not a backup; `backup.newer_version`: made by a newer version */
+            /** @description `backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -9733,7 +9733,7 @@ export interface operations {
                     "application/json": components["schemas"]["CardPack"];
                 };
             };
-            /** @description `card_pack.invalid` or `card_pack.script`, with the file (and place) in `detail` */
+            /** @description `card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail` */
             400: {
                 headers: {
                     [name: string]: unknown;

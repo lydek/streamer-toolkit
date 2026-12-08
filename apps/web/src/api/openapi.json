@@ -530,7 +530,7 @@
             }
           },
           "400": {
-            "description": "`backup.invalid`: damaged or not a backup; `backup.newer_version`: made by a newer version",
+            "description": "`backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version",
             "content": {
               "application/json": {
                 "schema": {
@@ -2236,7 +2236,7 @@
             }
           },
           "400": {
-            "description": "`card_pack.invalid` or `card_pack.script`, with the file (and place) in `detail`",
+            "description": "`card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail`",
             "content": {
               "application/json": {
                 "schema": {
@@ -18616,7 +18616,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "`card_pack.invalid`, `card_pack.too_large` or `card_pack.script`."
+            "description": "`card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`."
           },
           "detail": {
             "type": "string"

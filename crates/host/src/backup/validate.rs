@@ -77,7 +77,7 @@ type Archive = ZipArchive<BufReader<fs::File>>;
 /// Checks a backup file before anything is written: the limits, every path, each file's size and hash, and that this
 /// version can read it. Entries are read in small pieces, so memory does not grow with the backup's size.
 pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> {
-    use BackupError::{Invalid, NewerVersion, TooLarge};
+    use BackupError::{DuplicateName, Invalid, NewerVersion, TooLarge};
     let file = fs::File::open(path).map_err(stage_failed)?;
     if file.metadata().map_err(stage_failed)?.len() > MAX_ARCHIVE_BYTES {
         return Err(TooLarge);
@@ -85,6 +85,10 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
     let mut zip = ZipArchive::new(BufReader::new(file)).map_err(|_| Invalid)?;
     if zip.len() > MAX_ENTRIES {
         return Err(TooLarge);
+    }
+    // The zip reader keeps only one of two entries with the very same name.
+    if zip.has_duplicate_names() {
+        return Err(DuplicateName);
     }
     let mut text = Vec::new();
     zip.by_name(MANIFEST)
@@ -114,11 +118,12 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
     let mut paths = HashSet::new();
     let mut expanded = 0u64;
     for file in &manifest.files {
-        if !allowed_path(&file.path)
-            || !contents.contains(&Content::of(&file.path))
-            || !paths.insert(file.path.as_str())
-        {
+        if !allowed_path(&file.path) || !contents.contains(&Content::of(&file.path)) {
             return Err(Invalid);
+        }
+        // Windows file names ignore case: one of the two would overwrite the other.
+        if !paths.insert(file.path.to_uppercase()) {
+            return Err(DuplicateName);
         }
         expanded = expanded.saturating_add(file.size);
     }
@@ -127,7 +132,8 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
     }
     // Exactly the listed files plus the manifest: nothing unlisted, nothing twice.
     let with_data = contents.contains(&Content::Data);
-    if with_data != paths.contains(db::DB_FILE) || zip.len() != manifest.files.len() + 1 {
+    let has_db = manifest.files.iter().any(|f| f.path == db::DB_FILE);
+    if with_data != has_db || zip.len() != manifest.files.len() + 1 {
         return Err(Invalid);
     }
     for file in &manifest.files {

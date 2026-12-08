@@ -445,6 +445,29 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         repack(&e)
     };
     let no_manifest = repack(&entries[..entries.len() - 1]);
+    // A second template listed in the manifest too, differing only in case.
+    let other_case = {
+        let mut e = entries.clone();
+        let content = b"<b>x</b>".to_vec();
+        e.push(("templates/chat/Template.html".into(), content.clone()));
+        with_manifest(&repack(&e), |m| {
+            m["files"].as_array_mut().unwrap().push(serde_json::json!({
+                "path": "templates/chat/Template.html",
+                "size": content.len(),
+                "sha256": sha256(&content),
+            }))
+        })
+    };
+    // The very same name twice: `ZipWriter` refuses to write it, so rename one afterwards.
+    let same_name = {
+        let mut e = entries.clone();
+        e.push(("templates/chat/template.htmX".into(), b"x".to_vec()));
+        let mut zip = repack(&e);
+        while let Some(at) = zip.windows(13).position(|w| w == b"template.htmX") {
+            zip[at..at + 13].copy_from_slice(b"template.html");
+        }
+        zip
+    };
     entries.extend((0..MAX_ENTRIES).map(|i| (format!("sounds/{i}.mp3"), Vec::new())));
     let too_many = repack(&entries);
     let cases: Vec<(&str, Vec<u8>, &str)> = vec![
@@ -452,6 +475,12 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         ("tampered", tampered, "backup.invalid"),
         ("unlisted file", unlisted, "backup.invalid"),
         ("no manifest", no_manifest, "backup.invalid"),
+        (
+            "names differing in case",
+            other_case,
+            "backup.duplicate_name",
+        ),
+        ("the same name twice", same_name, "backup.duplicate_name"),
         ("too many files", too_many, "backup.too_large"),
         (
             "zip slip",

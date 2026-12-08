@@ -94,6 +94,35 @@ fn types_and_magic_bytes_are_checked_and_svg_is_refused() {
 }
 
 #[test]
+fn duplicate_names_are_refused_whatever_their_case() {
+    for (first, second) in [
+        ("index.html", "Index.html"),
+        ("Index.html", "index.html"),
+        ("pack.json", "PACK.JSON"),
+        ("img/star.png", "IMG/Star.png"),
+    ] {
+        let mut files = good();
+        files.retain(|(n, _)| !n.eq_ignore_ascii_case(first));
+        files.push((first, b"{}"));
+        if first.ends_with(".png") {
+            files.last_mut().unwrap().1 = PNG;
+        }
+        files.push((second, b"<script></script>"));
+        let r = refused_with(&files);
+        assert_eq!(r.code, "card_pack.duplicate", "{first} {second}");
+        assert_eq!(r.detail, second);
+    }
+    // The very same name twice: `ZipWriter` refuses to write it, so rename one afterwards.
+    let mut files = good();
+    files.push(("index.htmX", b"<script></script>"));
+    let mut zip = zip_of(&files);
+    while let Some(at) = zip.windows(10).position(|w| w == b"index.htmX") {
+        zip[at..at + 10].copy_from_slice(b"index.html");
+    }
+    assert_eq!(read_pack(&zip).unwrap_err().code, "card_pack.duplicate");
+}
+
+#[test]
 fn paths_never_leave_the_pack() {
     for name in [
         "../evil.css",
@@ -101,6 +130,9 @@ fn paths_never_leave_the_pack() {
         "a/../../b.css",
         "c:/x.css",
         "a\\b.css",
+        "img./star.png",
+        "img /star.png",
+        "star.png.",
     ] {
         let mut files = good();
         files.push((name, b"x"));
