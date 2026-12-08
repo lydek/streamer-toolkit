@@ -16,7 +16,7 @@
           <Button :label="t('modes.edit')" text size="small" disabled />
         </li>
       </ul>
-      <p v-else class="empty-cell">{{ t('modes.empty') }}</p>
+      <div v-else class="empty"><i class="pi pi-sliders-v" aria-hidden="true"></i><b>{{ t('modes.empty') }}</b></div>
     </section>
   </FullPage>
 </template>

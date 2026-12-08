@@ -63,7 +63,7 @@
           </tr>
         </tbody>
       </table>
-      <p v-else class="empty-cell">{{ t('screenTools.media.empty') }}</p>
+      <div v-else class="empty"><i class="pi pi-images" aria-hidden="true"></i><b>{{ t('screenTools.media.empty') }}</b></div>
       <div class="tbl-foot">
         <span class="muted">{{ t('screenTools.media.fileHint') }}</span>
         <FilePick
@@ -215,12 +215,6 @@ void refresh()
 .missing {
   color: var(--p-red-400);
   font-size: 0.8125rem;
-}
-
-.empty-cell {
-  margin: 0;
-  padding: 1rem 0.75rem;
-  color: var(--p-text-muted-color);
 }
 
 .seconds {

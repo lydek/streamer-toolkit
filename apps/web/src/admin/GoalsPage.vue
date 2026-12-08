@@ -11,7 +11,7 @@
           </span>
         </li>
       </ul>
-      <p v-else class="empty-cell">{{ t('goals.empty') }}</p>
+      <div v-else class="empty"><i class="pi pi-flag" aria-hidden="true"></i><b>{{ t('goals.empty') }}</b></div>
     </div>
   </FullPage>
 </template>

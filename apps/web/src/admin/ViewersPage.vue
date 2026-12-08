@@ -43,7 +43,7 @@
           </tr>
         </tbody>
       </table>
-      <p v-else class="empty-cell">{{ t('viewers.empty') }}</p>
+      <div v-else class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
       <div v-if="preview" class="tbl-foot">
         <span class="note">{{ t('viewers.page', { n: preview.viewerPages }) }}</span>
         <span>

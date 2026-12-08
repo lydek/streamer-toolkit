@@ -62,7 +62,7 @@
             <Button v-if="!s.active" :label="t('avatar.use')" text size="small" disabled />
           </li>
         </ul>
-        <p v-else class="empty-cell">{{ t('avatar.noSets') }}</p>
+        <div v-else class="empty"><i class="pi pi-microphone" aria-hidden="true"></i><b>{{ t('avatar.noSets') }}</b></div>
       </section>
     </div>
   </FullPage>
