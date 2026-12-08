@@ -51,7 +51,7 @@
     </form>
 
     <!-- Always in the DOM, so screen readers announce changes to the count. -->
-    <p role="status">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
+    <p ref="total" role="status" tabindex="-1">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
     <p v-if="page?.failed_writes" role="alert" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('redemption.writeFailed', { n: page.failed_writes }) }}</span>
@@ -59,7 +59,16 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
-      <RedemptionList layout="table" :records="page.items" :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')">
+      <RedemptionList
+        layout="table"
+        :records="page.items"
+        :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')"
+        :empty-icon="filtered ? 'pi-filter-slash' : 'pi-gift'"
+      >
+        <template #empty>
+          <Button v-if="filtered" :label="t('redemption.clear')" text @click="clearFromEmpty" />
+          <span v-else>{{ t('redemption.emptyNote') }}</span>
+        </template>
         <template #foot>
           <div v-if="pages > 1" class="tbl-foot">
             <span class="note">{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
@@ -143,6 +152,16 @@ function apply() {
 function clear() {
   Object.assign(form, noFilters())
   apply()
+}
+
+// The button goes with the empty state, so the keyboard lands on the new count instead of <body>.
+const total = ref<HTMLElement>()
+async function clearFromEmpty() {
+  Object.assign(form, noFilters())
+  applied.value = noFilters()
+  pageIndex.value = 0
+  await load()
+  total.value?.focus()
 }
 
 function go(step: -1 | 1) {

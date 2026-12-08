@@ -1,5 +1,11 @@
 <template>
-  <p v-if="!records.length" ref="emptyText" tabindex="-1">{{ empty }}</p>
+  <!-- The full page's empty state takes the table's place, in its card (prototype .empty). -->
+  <div v-if="!records.length && layout === 'table'" class="tbl-wrap">
+    <div ref="emptyText" class="empty" tabindex="-1">
+      <i :class="['pi', emptyIcon ?? 'pi-gift']" aria-hidden="true"></i><b>{{ empty }}</b><slot name="empty" />
+    </div>
+  </div>
+  <p v-else-if="!records.length" ref="emptyText" tabindex="-1">{{ empty }}</p>
   <!-- Viewer and Twitch text only ever goes in as text ({{ }}), never as markup. -->
   <!-- One line each with its buttons (home's 還沒處理的兌換). -->
   <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId">
@@ -101,7 +107,13 @@ import ViewerAvatar from './ViewerAvatar.vue'
 
 const SCOPE = 'channel:manage:redemptions'
 
-const props = defineProps<{ records: RedemptionRecord[]; empty: string; layout?: 'rows' | 'table' }>()
+const props = defineProps<{
+  records: RedemptionRecord[]
+  empty: string
+  layout?: 'rows' | 'table'
+  /** The table's empty state icon (a `pi-*` class). */
+  emptyIcon?: string
+}>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const router = useRouter()

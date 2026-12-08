@@ -21,7 +21,7 @@ it('imports pictures, says why one is refused, and removes them', async () => {
   const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined, 204))
   const w = mount(CreditsBackgrounds, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
-  expect(w.get('.empty').text()).toBe(t('credits.noBackgrounds'))
+  expect(w.get('.none').text()).toBe(t('credits.noBackgrounds'))
 
   const big = new File(['x'], 'big.png')
   Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 })

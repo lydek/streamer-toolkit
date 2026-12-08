@@ -7,7 +7,7 @@
         <Button icon="pi pi-trash" text rounded severity="danger" :aria-label="t('credits.removeBackground')" @click="remove(b)" />
       </li>
     </ul>
-    <p v-else-if="list" class="empty">{{ t('credits.noBackgrounds') }}</p>
+    <p v-else-if="list" class="none">{{ t('credits.noBackgrounds') }}</p>
     <FilePick :label="t('credits.addBackgrounds')" icon="pi pi-image" :hint="t('credits.backgroundHint')" :accept="IMAGE_ACCEPT" multiple @pick="add" />
     <p v-for="(f, i) in failed" :key="i" role="alert" class="failed">{{ f }}</p>
   </div>
@@ -111,12 +111,12 @@ void load()
   background: var(--p-content-background);
 }
 
-.empty,
+.none,
 .failed {
   margin: 0;
 }
 
-.empty {
+.none {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
 }
