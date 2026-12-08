@@ -27,7 +27,7 @@
             </div>
             <span class="sub">{{ t('polls.voters', { n: totalVotes }) }}</span>
           </div>
-          <p v-else class="empty-cell">{{ t('polls.none.poll') }}</p>
+          <div v-else class="empty"><i class="pi pi-chart-bar" aria-hidden="true"></i><b>{{ t('polls.none.poll') }}</b></div>
         </section>
         <section class="tbl-wrap" aria-labelledby="polls-prediction">
           <div class="tbl-top">
@@ -75,7 +75,7 @@
               />
             </div>
           </div>
-          <p v-else class="empty-cell">{{ t('polls.none.prediction') }}</p>
+          <div v-else class="empty"><i class="pi pi-chart-bar" aria-hidden="true"></i><b>{{ t('polls.none.prediction') }}</b></div>
         </section>
       </div>
 
@@ -138,7 +138,7 @@
 
       <section v-if="kind === 'poll'" class="tbl-wrap" aria-labelledby="polls-saved">
         <h3 id="polls-saved" class="tbl-head">{{ t('polls.saved') }}</h3>
-        <p v-if="!templates.length" class="empty-cell">{{ t('polls.noSaved') }}</p>
+        <div v-if="!templates.length" class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('polls.noSaved') }}</b></div>
         <ul v-else class="saved">
           <li v-for="(tpl, i) in templates" :key="i">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>

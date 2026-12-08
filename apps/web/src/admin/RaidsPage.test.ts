@@ -177,10 +177,10 @@ it('lists the live followed channels to choose from or pick at random', async ()
 
 it('says when nobody is live, and when everyone live was raided lately', async () => {
   live = { channels: [], excluded: 0 }
-  expect((await open(ALL)).get('.empty-cell').text()).toBe(t('raids.noneLive'))
+  expect((await open(ALL)).get('.empty').text()).toBe(t('raids.noneLive'))
   live = { channels: [], excluded: 2 }
   const w = await open(ALL)
-  expect(w.get('.empty-cell').text()).toBe(t('raids.allExcluded', { n: 2 }))
+  expect(w.get('.empty').text()).toBe(t('raids.allExcluded', { n: 2 }))
   await button(w, t('raids.pick')).trigger('click')
   await flushPromises()
   expect((w.get('#raid-channel').element as HTMLInputElement).value).toBe('')
@@ -190,7 +190,7 @@ it('disables the list without the follows scope', async () => {
   const get = vi.mocked(client.GET)
   const w = await open(['channel:manage:raids', 'user:write:chat'])
   expect(get).not.toHaveBeenCalledWith('/api/admin/raids/live')
-  expect(w.get('.empty-cell').text()).toBe(t('raids.followsNeeded'))
+  expect(w.get('.empty').text()).toBe(t('raids.followsNeeded'))
   expect(button(w, t('raids.pick')).attributes('disabled')).toBeDefined()
   expect(w.get('.grant').text()).toContain('user:read:follows')
 })

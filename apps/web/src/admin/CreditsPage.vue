@@ -14,7 +14,7 @@
             {{ t(`credits.kinds.${k}`) }} <span v-if="credits?.[k].length" class="count">{{ credits[k].length }}</span>
           </h3>
           <p v-if="credits?.[k].length" class="names">{{ names(k) }}</p>
-          <p v-else class="empty-cell">{{ t('credits.none') }}</p>
+          <div v-else class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('credits.none') }}</b></div>
         </section>
       </div>
       <p class="note">

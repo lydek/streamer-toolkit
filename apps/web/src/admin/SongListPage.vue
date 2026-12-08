@@ -28,7 +28,7 @@
             @click="saveCategory(c, c.name, !c.requestable)"
           />
         </div>
-        <p v-if="!songs.length" class="empty-cell">{{ t('songList.empty') }}</p>
+        <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <table v-else class="table">
           <thead>
             <tr>

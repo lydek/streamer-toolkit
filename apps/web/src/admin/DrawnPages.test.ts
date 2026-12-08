@@ -65,11 +65,8 @@ describe('聊天過濾', () => {
     const switches = w.findAll('[role="switch"]')
     expect(switches).toHaveLength(6)
     expect(switches.every((s) => s.attributes('disabled') !== undefined)).toBe(true)
-    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([
-      t('chatFilter.noTerms'),
-      t('chatFilter.noUrls'),
-      t('chatFilter.noRecent'),
-    ])
+    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('chatFilter.noTerms'), t('chatFilter.noUrls')])
+    expect(w.get('.empty').text()).toBe(t('chatFilter.noRecent'))
     expect(button(w, t('chatFilter.addUrlButton')).attributes('disabled')).toBeDefined()
     // The prototype's thresholds, and a timeout length only on the rules that time out (repeats, characters).
     expect(w.find(`[aria-label="${t('chatFilter.limits.repeats.seconds')}"]`).exists()).toBe(true)

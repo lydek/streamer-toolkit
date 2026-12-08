@@ -116,7 +116,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty-cell">{{ t('chatFilter.noRecent') }}</p>
+        <div v-else class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
       </section>
       <p class="note">{{ t('chatFilter.scopes') }}</p>
     </div>

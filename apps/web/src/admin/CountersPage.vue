@@ -36,7 +36,9 @@
       </form>
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="!counters">{{ t('app.loading') }}</p>
-      <p v-else-if="!counters.length">{{ t('counter.empty') }}</p>
+      <div v-else-if="!counters.length" class="tbl-wrap">
+        <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
+      </div>
       <ul v-else class="ctr-grid">
         <CounterRow
           v-for="c in counters"
@@ -75,7 +77,7 @@
             @error="report"
           />
         </table>
-        <p v-else-if="viewerCounters?.length === 0" class="empty-cell">{{ t('counter.empty') }}</p>
+        <div v-else-if="viewerCounters?.length === 0" class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="muted"></span>
           <Button
@@ -283,12 +285,6 @@ void loadViewerCounters()
 .viewer-wrap {
   max-width: 52rem;
   margin-top: 0;
-}
-
-.empty-cell {
-  margin: 0;
-  padding: 1rem 0.75rem;
-  color: var(--p-text-muted-color);
 }
 
 .add-panel {

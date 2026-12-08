@@ -6,7 +6,7 @@
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
         <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
-        <p v-if="!commands.length" class="empty-cell">{{ t('bot.commands.empty') }}</p>
+        <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length || others.length" class="table">
           <thead>
             <tr>
