@@ -42,8 +42,8 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import Button from 'primevue/button'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import { useToast } from 'openvue/usetoast'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { version } from '../../../desktop/tauri.conf.json'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -12,7 +12,7 @@ import { testRouter } from './testRouter'
 const t = i18n.global.t
 
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const failed = () => Promise.resolve({ error: { code: 'e2e.unmocked' }, response: new Response(null, { status: 404 }) })
@@ -60,7 +60,7 @@ describe('首次設定', () => {
             : ok()) as never)
     const router = testRouter([{ path: '/setup', component: SetupPage }])
     await router.push('/setup')
-    const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     return { w, router }
   }
@@ -95,7 +95,7 @@ describe('首次設定', () => {
           : ok()) as never)
     const router = testRouter([{ path: '/setup', component: SetupPage }])
     await router.push('/setup')
-    const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     await button(w, t('setup.next')).trigger('click')
     await flushPromises()

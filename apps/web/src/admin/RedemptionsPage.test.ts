@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import ToastService from 'primevue/toastservice'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { testRouter } from './testRouter'
@@ -24,7 +24,7 @@ const ok = (data: unknown) => ({ data, response: new Response(null, { status: 20
 async function mountPage() {
   const router = testRouter([{ path: '/redemptions', component: RedemptionsPage }])
   await router.push('/redemptions')
-  return mount(RedemptionsPage, { global: { plugins: [router, i18n, PrimeVue, ToastService] } })
+  return mount(RedemptionsPage, { global: { plugins: [router, i18n, OpenVue, ToastService] } })
 }
 
 beforeEach(() => {

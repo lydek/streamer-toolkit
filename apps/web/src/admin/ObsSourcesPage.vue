@@ -86,10 +86,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Select from 'primevue/select'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

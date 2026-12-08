@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { i18n } from '../i18n'
@@ -14,7 +14,7 @@ import { testRouter } from './testRouter'
 const t = i18n.global.t
 
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const hiddenPages = vi.hoisted(() => ({ set: new Set<string>() }))
 vi.mock('./features', async (original) => ({
   ...(await original<typeof import('./features')>()),
@@ -22,7 +22,7 @@ vi.mock('./features', async (original) => ({
 }))
 
 const page = (props: Record<string, string>) =>
-  mount(FullPage, { props: { title: '背景音樂', ...props }, global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  mount(FullPage, { props: { title: '背景音樂', ...props }, global: { plugins: [testRouter(), i18n, OpenVue] } })
 
 afterEach(() => {
   toastAdd.mockReset()
@@ -44,17 +44,17 @@ describe('FullPage header', () => {
   it("titles a page tab with the tab's own name and icon, and other pages with the title given", async () => {
     const router = testRouter()
     await router.push('/alert-events')
-    const tab = mount(FullPage, { props: { title: '特效', tile: 'alerts' }, global: { plugins: [router, i18n, PrimeVue] } })
+    const tab = mount(FullPage, { props: { title: '特效', tile: 'alerts' }, global: { plugins: [router, i18n, OpenVue] } })
     expect(tab.get('h1').text()).toBe(t('pages.alertEvents.name'))
     expect(tab.get('.badge i').classes()).toContain('pi-list')
     expect(tab.get('.badge').classes()).toContain('tint-yellow')
     expect(tab.find('button').exists()).toBe(false)
     // A page without a home tile takes its own color.
     await router.push('/leaderboard')
-    const board = mount(FullPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const board = mount(FullPage, { global: { plugins: [router, i18n, OpenVue] } })
     expect(board.get('.badge').classes()).toContain('tint-yellow')
     await router.push('/settings')
-    const other = mount(FullPage, { props: { title: '設定' }, global: { plugins: [router, i18n, PrimeVue] } })
+    const other = mount(FullPage, { props: { title: '設定' }, global: { plugins: [router, i18n, OpenVue] } })
     expect(other.get('h1').text()).toBe('設定')
   })
 
@@ -69,7 +69,7 @@ describe('FullPage page tabs', () => {
   const at = async (path: string) => {
     const router = testRouter()
     await router.push(path)
-    return mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] } })
+    return mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] } })
   }
 
   it("lists the category's pages, marks the open one and names the row after the category", async () => {
@@ -113,18 +113,18 @@ describe('FullPage page tabs', () => {
     const router = testRouter()
     await router.push('/card-style')
     navOpened.path = '/card-style'
-    const viaTab = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const viaTab = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     expect(document.activeElement?.textContent).toBe(t('pages.cardStyle.name'))
     viaTab.unmount()
     await router.push('/card-style')
-    const direct = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const direct = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     expect(document.activeElement?.tagName).toBe('H1')
     expect(document.activeElement?.textContent).toBe(t('pages.cardStyle.name'))
     direct.unmount()
     // The header's first button when it has some.
     const withActions = mount(FullPage, {
       slots: { actions: '<button type="button">隱藏</button><button type="button">匯入</button>' },
-      global: { plugins: [router, i18n, PrimeVue] },
+      global: { plugins: [router, i18n, OpenVue] },
       attachTo: document.body,
     })
     expect(document.activeElement?.textContent).toBe('隱藏')
@@ -133,7 +133,7 @@ describe('FullPage page tabs', () => {
     // Disabled buttons cannot take focus: the title does when they all are.
     const allDisabled = mount(FullPage, {
       slots: { actions: '<button type="button" disabled>播放</button>' },
-      global: { plugins: [router, i18n, PrimeVue] },
+      global: { plugins: [router, i18n, OpenVue] },
       attachTo: document.body,
     })
     expect(document.activeElement?.tagName).toBe('H1')
@@ -144,7 +144,7 @@ describe('FullPage page tabs', () => {
     await router.push('/card-style')
     category.focus()
     navOpened.path = '/card-style'
-    const viaCategory = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const viaCategory = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     expect(document.activeElement).toBe(category)
     viaCategory.unmount()
     category.remove()
@@ -156,7 +156,7 @@ describe('FullPage service notice', () => {
   const at = async (path: string) => {
     const router = testRouter()
     await router.push(path)
-    const wrapper = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     return wrapper
   }
@@ -183,7 +183,7 @@ describe('FullPage service notice', () => {
     setServicesDown({ twitch: false, obs: true })
     const router = testRouter()
     await router.push('/music-playlists')
-    const wrapper = mount(FullPage, { props: { title: 'x', withoutObs: true }, global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(FullPage, { props: { title: 'x', withoutObs: true }, global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.find('.banner').exists()).toBe(false)
     await wrapper.setProps({ withoutObs: false })
@@ -206,7 +206,7 @@ describe('Twitch scopes a page needs', () => {
   const at = async (path: string) => {
     const router = testRouter([{ path: '/settings/:section', component: { render: () => null } }])
     await router.push(path)
-    return { wrapper: mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, PrimeVue] } }), router }
+    return { wrapper: mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] } }), router }
   }
 
   it('says which scopes are missing while signed in, and signs in again for them', async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import ToastService from 'primevue/toastservice'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
@@ -33,7 +33,7 @@ function setup(log: ChatLog, broadcasterId?: string) {
         void Promise.resolve().then(() => wrapper.setProps({ log: current }))
       },
     },
-    global: { plugins: [i18n, PrimeVue, ToastService] },
+    global: { plugins: [i18n, OpenVue, ToastService] },
     attachTo: document.body,
   })
   return wrapper
@@ -152,7 +152,7 @@ describe('ChatNow', () => {
     const paused = receive(pause(receive(EMPTY_LOG, [chat(1)])), [chat(2)])
     const wrapper = mount(ChatNow, {
       props: { log: paused, inDock: true },
-      global: { plugins: [i18n, PrimeVue, ToastService] },
+      global: { plugins: [i18n, OpenVue, ToastService] },
       attachTo: document.body,
     })
     await flushPromises()

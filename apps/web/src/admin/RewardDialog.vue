@@ -77,12 +77,12 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import Select from 'primevue/select'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
+import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

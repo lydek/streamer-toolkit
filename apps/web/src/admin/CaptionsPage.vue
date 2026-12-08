@@ -20,8 +20,8 @@
 </template>
 
 <script setup lang="ts">
-import Select from 'primevue/select'
-import ToggleSwitch from 'primevue/toggleswitch'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormPanel from './FormPanel.vue'

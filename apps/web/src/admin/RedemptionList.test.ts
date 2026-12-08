@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
@@ -11,7 +11,7 @@ import type { RedemptionRecord } from './redemptions'
 import { testRouter } from './testRouter'
 
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 
@@ -33,7 +33,7 @@ const record = (over: Partial<RedemptionRecord> = {}): RedemptionRecord => ({
 })
 
 const list = (records: RedemptionRecord[]) =>
-  mount(RedemptionList, { props: { records, empty: '沒有紀錄' }, global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  mount(RedemptionList, { props: { records, empty: '沒有紀錄' }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
 
 // Lists left mounted would still react to signing in and out.
 enableAutoUnmount(afterEach)
@@ -95,7 +95,7 @@ it('says why settling a waiting redemption failed, and nothing once it was handl
 
 it('names each list’s refund dialog apart, so two lists on one page never share a title', () => {
   const Two = defineComponent({ setup: () => () => [1, 2].map(() => h(RedemptionList, { records: [record()], empty: '' })) })
-  const wrapper = mount(Two, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  const wrapper = mount(Two, { global: { plugins: [testRouter(), i18n, OpenVue] } })
   const [first, second] = wrapper.findAll('dialog').map((d) => d.attributes('aria-labelledby'))
   expect(first).not.toBe(second)
   expect(wrapper.findAll('dialog h2').map((h2) => h2.attributes('id'))).toEqual([first, second])
@@ -185,7 +185,7 @@ describe('handling a waiting redemption', () => {
     const [a, b, c] = [record(), record({ id: 'r2', twitch_id: 'rd-2' }), record({ id: 'r3', twitch_id: 'rd-3' })]
     const w = mount(RedemptionList, {
       props: { records: [a, b, c], empty: '沒有紀錄', layout: 'rows' },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     await flushPromises()
@@ -262,7 +262,7 @@ it('as rows (home), each waiting redemption is one line, and refunding is still 
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
   const wrapper = mount(RedemptionList, {
     props: { records: [record({ user_input: '<b>晴天</b>' })], empty: '', layout: 'rows' },
-    global: { plugins: [testRouter(), i18n, PrimeVue] },
+    global: { plugins: [testRouter(), i18n, OpenVue] },
     attachTo: document.body,
   })
   await flushPromises()

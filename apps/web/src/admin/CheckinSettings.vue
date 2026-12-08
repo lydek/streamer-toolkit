@@ -79,8 +79,8 @@
 </template>
 
 <script setup lang="ts">
-import InputText from 'primevue/inputtext'
-import Select from 'primevue/select'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-// A modal <dialog> (every drawer, and the edit dialogs, which are AppDialog) is in the top layer, so a PrimeVue overlay appended to
+// A modal <dialog> (every drawer, and the edit dialogs, which are AppDialog) is in the top layer, so a OpenVue overlay appended to
 // `body` opens behind it. Inside one, overlays need `append-to="self"` (see drawer.ts).
 const sources = import.meta.glob<string>('./**/*.vue', { eager: true, query: '?raw', import: 'default' })
 const files = Object.keys(sources).map((path) => path.slice(2))

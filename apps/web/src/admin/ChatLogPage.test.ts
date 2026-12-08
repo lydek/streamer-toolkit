@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { i18n } from '../i18n'
@@ -23,7 +23,7 @@ const calls = vi.hoisted(() => ({
 }))
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('./api', async (original) => ({
   ...(await original<typeof import('./api')>()),
   client: {
@@ -83,7 +83,7 @@ beforeEach(() => {
 async function setup() {
   const wrapper = mount(ChatLogPage, {
     global: {
-      plugins: [i18n, PrimeVue, testRouter()],
+      plugins: [i18n, OpenVue, testRouter()],
       stubs: { FullPage: { template: '<div><slot /></div>' }, ChatComposer: true, ChatDisplayMenu: true },
     },
   })

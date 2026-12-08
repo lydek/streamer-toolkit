@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -14,7 +14,7 @@ const { previewRestore, saveBackup, toastAdd } = vi.hoisted(() => ({
   toastAdd: vi.fn(),
 }))
 vi.mock('./backup', async (original) => ({ ...(await original<typeof import('./backup')>()), previewRestore, saveBackup }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 beforeEach(() => {
   vi.spyOn(client, 'GET').mockResolvedValue({
@@ -26,7 +26,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
 
 it('shows each choice with its size, exports the chosen kind and names the saved file', async () => {
-  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
   const choices = wrapper.findAll('[aria-labelledby="backup-choice"] button')
   // Literal on purpose: the sizes' wording and rounding are what this checks.
@@ -50,7 +50,7 @@ it('says which kinds a backup holds and that only those are replaced', async () 
     media: 0,
     contents: ['media'],
   })
-  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, OpenVue] } })
   const input = wrapper.get('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'm.stbackup')], configurable: true })
   await input.trigger('change')
@@ -72,7 +72,7 @@ it('shows the upload, then the check, and cancelling stops it with no error and 
         signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
       }),
   )
-  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(BackupRestore, { global: { plugins: [i18n, OpenVue] } })
   const input = wrapper.get<HTMLInputElement>('input[type="file"]')
   Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'big.stbackup')], configurable: true })
   await input.trigger('change')

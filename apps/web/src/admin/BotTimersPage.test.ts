@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -10,7 +10,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const timer = (id: string, nextAt: string | null, enabled = true) => ({
@@ -44,7 +44,7 @@ afterEach(() => {
 
 async function open(list: unknown[]) {
   vi.spyOn(client, 'GET').mockImplementation((() => ok(list)) as never)
-  const w = mount(BotTimersPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const w = mount(BotTimersPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return w
 }

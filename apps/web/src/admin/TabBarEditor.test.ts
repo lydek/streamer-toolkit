@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import { i18n } from '../i18n'
@@ -26,7 +26,7 @@ beforeAll(() => {
 async function opened() {
   const wrapper = mount(TabBarEditor, {
     props: { groups: ['home', 'interact', 'chat'] },
-    global: { plugins: [i18n, PrimeVue] },
+    global: { plugins: [i18n, OpenVue] },
     attachTo: document.body,
   })
   ;(wrapper.vm as unknown as { open: () => void }).open()

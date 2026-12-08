@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import InputNumber from 'primevue/inputnumber'
-import Menu from 'primevue/menu'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import InputNumber from 'openvue/inputnumber'
+import Menu from 'openvue/menu'
+import Select from 'openvue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -12,7 +12,7 @@ import { kindKey } from './scenes'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 const ok = () => Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) })
@@ -57,7 +57,7 @@ function snapshot(state: object) {
 let put: ReturnType<typeof vi.fn>
 
 async function page() {
-  const wrapper = mount(ScenesPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(ScenesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -265,7 +265,7 @@ describe('ScenesPage', () => {
     const four = ['A', 'B', 'C', 'D'].map((n, i) => item(10 + i, n, 'browser_source'))
     snapshot(connected('Game', four))
     await flushPromises()
-    // The row menu's entries, as PrimeVue's popup Menu gets them.
+    // The row menu's entries, as OpenVue's popup Menu gets them.
     const pick = async (name: string, label: string) => {
       await wrapper.get(`button[aria-label="${t('scene.moreMoves', { item: name })}"]`).trigger('click')
       const menu = wrapper.findAllComponents(Menu).find((m) => m.props('model')?.some((i) => i.label === label))!

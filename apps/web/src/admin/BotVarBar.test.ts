@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import BotVarBar from './BotVarBar.vue'
@@ -20,7 +20,7 @@ function setup(value: string, maxlength = 500, usable?: ['user']) {
   document.body.append(field)
   const input = vi.fn()
   field.addEventListener('input', input)
-  const w = mount(BotVarBar, { props: { field: 'msg', vars: COMMAND_VARS, usable }, global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  const w = mount(BotVarBar, { props: { field: 'msg', vars: COMMAND_VARS, usable }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   return { field, input, chip: (v: string) => w.get(`[data-var="${v}"]`) }
 }
 

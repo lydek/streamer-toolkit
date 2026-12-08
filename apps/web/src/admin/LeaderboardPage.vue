@@ -41,7 +41,7 @@
 </template>
 
 <script setup lang="ts">
-import SelectButton from 'primevue/selectbutton'
+import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

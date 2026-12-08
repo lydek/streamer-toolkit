@@ -30,8 +30,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import ToggleSwitch from 'primevue/toggleswitch'
+import Button from 'openvue/button'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'

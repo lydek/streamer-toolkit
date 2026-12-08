@@ -89,11 +89,11 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

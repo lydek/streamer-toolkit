@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import SoundSlots from './SoundSlots.vue'
@@ -16,7 +16,7 @@ vi.mock('./api', async (original) => ({
 }))
 
 beforeEach(() => {
-  // PrimeVue's Select reads matchMedia, which jsdom lacks.
+  // OpenVue's Select reads matchMedia, which jsdom lacks.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   calls.get.mockResolvedValue({
     sounds: [{ id: 'bell', label: 'Bell', volume: 100, used_by: [], duration_ms: 3000 }],
@@ -39,7 +39,7 @@ describe('SoundSlots', () => {
   it('turns the OBS play button into a stop until the sound has had its length', async () => {
     const wrapper = mount(SoundSlots, {
       props: { slots: [{ slot: 'reward.r1', label: 'A' }, { slot: 'reward.r2', label: 'B' }], playable: true },
-      global: { plugins: [i18n, PrimeVue] },
+      global: { plugins: [i18n, OpenVue] },
     })
     await flushPromises()
     vi.useFakeTimers()
@@ -79,7 +79,7 @@ describe('SoundSlots', () => {
     const slots = ['follow', 'raid', 'subscribe', 'cheer', 'gift'].map((k) => ({ slot: `alert.${k}`, label: k }))
     const wrapper = mount(SoundSlots, {
       props: { slots, builtIn: true, volumes: true, layout: 'table' },
-      global: { plugins: [i18n, PrimeVue] },
+      global: { plugins: [i18n, OpenVue] },
     })
     await flushPromises()
     const sliders = wrapper.findAll<HTMLInputElement>('input[type="range"]')

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -11,7 +11,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 let post: ReturnType<typeof vi.fn>
@@ -37,7 +37,7 @@ afterEach(() => {
 async function open() {
   const router = testRouter([{ path: '/settings/:section', component: { render: () => null } }])
   await router.push('/')
-  return { w: mount(ChatComposer, { global: { plugins: [router, i18n, PrimeVue] } }), router }
+  return { w: mount(ChatComposer, { global: { plugins: [router, i18n, OpenVue] } }), router }
 }
 
 it('waits for a sign-in, and offers to grant the chat scope when it is missing', async () => {

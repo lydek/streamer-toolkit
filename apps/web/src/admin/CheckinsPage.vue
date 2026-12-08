@@ -162,11 +162,11 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import Menu from 'primevue/menu'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import Menu from 'openvue/menu'
+import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -16,7 +16,7 @@ afterEach(() => vi.useRealTimers())
 
 it('takes the end time in 24-hour form', async () => {
   const put = vi.spyOn(client, 'PUT').mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) } as never)
-  const wrapper = mount(BreakCardSettings, { props: { card: { ...card(null), mode: 'until' } }, global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(BreakCardSettings, { props: { card: { ...card(null), mode: 'until' } }, global: { plugins: [i18n, OpenVue] } })
   const input = wrapper.get<HTMLInputElement>('#break-until')
   expect(input.element.value).toBe('20:00')
   await input.setValue('21:30')
@@ -36,7 +36,7 @@ const card = (endsAt: string | null): BreakCard => ({
 })
 
 it('previews a card that was just shown at its full length, between clock ticks', async () => {
-  const wrapper = mount(BreakCardSettings, { props: { card: card(null) }, global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(BreakCardSettings, { props: { card: card(null) }, global: { plugins: [i18n, OpenVue] } })
   expect(wrapper.get('output').text()).toBe('10:00')
   expect(wrapper.find('.card .pi-moon').exists()).toBe(true)
   // Shown 300 ms after the last tick: it must not read 10:01 first.

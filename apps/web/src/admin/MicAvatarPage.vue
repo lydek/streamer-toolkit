@@ -69,11 +69,11 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import Select from 'primevue/select'
-import Tag from 'primevue/tag'
-import ToggleSwitch from 'primevue/toggleswitch'
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import Select from 'openvue/select'
+import Tag from 'openvue/tag'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormPanel from './FormPanel.vue'

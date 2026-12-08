@@ -121,10 +121,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import Menu from 'openvue/menu'
+import type { MenuItem } from 'openvue/menuitem'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'

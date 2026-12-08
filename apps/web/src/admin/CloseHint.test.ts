@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import CloseHint from './CloseHint.vue'
@@ -13,7 +13,7 @@ vi.mock('@tauri-apps/api/event', () => ({ listen }))
 let emit: (show: boolean) => void
 
 async function open() {
-  const wrapper = mount(CloseHint, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CloseHint, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   emit(true)
   await flushPromises()

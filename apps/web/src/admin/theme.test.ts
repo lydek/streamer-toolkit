@@ -17,6 +17,7 @@ beforeEach(() => {
       return light
     },
     addEventListener: (_: string, f: () => void) => (flip = f),
+    removeEventListener: () => {},
   }))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -62,4 +63,17 @@ it('shows a pick at once, keeps it over a late read, and puts the saved theme ba
   put.mockRejectedValueOnce(new Error('down'))
   await expect(saveTheme('graphite')).rejects.toThrow('down')
   expect(shown()).toBe('sakura')
+})
+
+it("keeps the old Aura rule that options and menu items change colour at once, which OpenVue's Aura dropped", async () => {
+  const [{ mount }, { default: OpenVue }, { default: Select }, { theme }] = await Promise.all([
+    import('@vue/test-utils'),
+    import('openvue/config'),
+    import('openvue/select'),
+    import('./theme'),
+  ])
+  const wrapper = mount(Select, { global: { plugins: [[OpenVue, { theme: { preset: theme } }]] } })
+  const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n')
+  expect(css).toMatch(/li\.p-select-option,[^{]*div\.p-menu-item-content,[^{]*\{\s*transition:\s*none;/)
+  wrapper.unmount()
 })

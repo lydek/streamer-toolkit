@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -9,7 +9,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toasts = vi.hoisted(() => [] as { summary: string }[])
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: (m: { summary: string }) => toasts.push(m) }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: (m: { summary: string }) => toasts.push(m) }) }))
 
 const CREDITS: Schemas['Credits'] = {
   startedAt: '2026-11-21T10:00:00.000Z',
@@ -32,7 +32,7 @@ function respond(data: Schemas['Credits'] | null) {
 }
 
 const mountPage = async () => {
-  const w = mount(CreditsPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  const w = mount(CreditsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
   await flushPromises()
   return w
 }

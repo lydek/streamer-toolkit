@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import ToastService from 'primevue/toastservice'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import CheckinRulesPage from './CheckinRulesPage.vue'
@@ -24,7 +24,7 @@ const GETS: Record<string, unknown> = {
 async function mountSettings() {
   const router = testRouter([{ path: '/checkin-rules', component: CheckinRulesPage }])
   await router.push('/checkin-rules')
-  const wrapper = mount(CheckinRulesPage, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+  const wrapper = mount(CheckinRulesPage, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }

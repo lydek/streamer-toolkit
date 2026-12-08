@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -11,7 +11,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
 let socket: { onmessage?: (e: { data: string }) => void }
@@ -84,7 +84,7 @@ afterEach(() => {
 })
 
 async function page(payload = card, w = warnings, component: typeof ScreenToolsPage | typeof WarningsPage | typeof OverlayLookPage = ScreenToolsPage) {
-  const wrapper = mount(component, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(component, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   socket.onmessage!({ data: JSON.stringify(snapshot(payload, w)) })
   await flushPromises()
   return wrapper

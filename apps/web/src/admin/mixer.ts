@@ -12,7 +12,7 @@ type Input = Schemas['Input']
 
 /** The pick that follows the preview scene in studio mode; anything but these two is a scene name. */
 export const FOLLOW_PREVIEW = '\u0000preview'
-/** The pick that follows the live scene. Never '': PrimeVue's Select shows '' as nothing picked. */
+/** The pick that follows the live scene. Never '': OpenVue's Select shows '' as nothing picked. */
 export const FOLLOW_LIVE = '\u0000live'
 
 /** The mixer's pick, kept while the admin window is open: a picked scene sticks until 「跟著直播中」 is picked again. */

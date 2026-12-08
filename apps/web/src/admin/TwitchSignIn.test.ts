@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
@@ -10,7 +10,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { PUT: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
@@ -41,7 +41,7 @@ function mountSignIn(overview: Schemas['Overview'], after: Schemas['Overview']) 
         await wrapper.setProps({ overview: after })
       },
     },
-    global: { plugins: [i18n, PrimeVue] },
+    global: { plugins: [i18n, OpenVue] },
     attachTo: document.body,
   })
   return wrapper
@@ -140,7 +140,7 @@ describe('TwitchSignIn code and place', () => {
     client.PUT.mockResolvedValue(ok())
     const wrapper = mount(TwitchSignIn, {
       props: { overview: signedIn, busy: false, run: async (action: () => Promise<unknown>) => void (await action()), place: 'settings' },
-      global: { plugins: [i18n, PrimeVue] },
+      global: { plugins: [i18n, OpenVue] },
       attachTo: document.body,
     })
     const box = wrapper.get('details.client-id').element as HTMLDetailsElement
@@ -157,7 +157,7 @@ describe('TwitchSignIn code and place', () => {
   it('leaves out 變更 Client ID in first-run setup, which has a step for it', async () => {
     const label = (w: ReturnType<typeof mount>) => w.findAll('button').some((b) => b.text() === t('twitch.changeClientId'))
     expect(label(mountSignIn(signedOut, signedOut))).toBe(true)
-    const setup = mount(TwitchSignIn, { props: { overview: signedOut, busy: false, run: async () => {}, place: 'setup' }, global: { plugins: [i18n, PrimeVue] } })
+    const setup = mount(TwitchSignIn, { props: { overview: signedOut, busy: false, run: async () => {}, place: 'setup' }, global: { plugins: [i18n, OpenVue] } })
     expect(label(setup)).toBe(false)
   })
 })

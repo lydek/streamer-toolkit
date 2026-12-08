@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import ArrangeTiles from './ArrangeTiles.vue'
@@ -29,7 +29,7 @@ function arrange(saved: string[] | null, modules = [{ id: 'chat', enabled: true,
   })
   const wrapper = mount(ArrangeTiles, {
     props: { saved, save: (next: string[] | null) => save(next), modules, name: (id: string) => names[id] ?? id, lines: {}, stageName: '直播中', hidden },
-    global: { plugins: [i18n, PrimeVue] },
+    global: { plugins: [i18n, OpenVue] },
     attachTo: document.body,
   })
   return wrapper

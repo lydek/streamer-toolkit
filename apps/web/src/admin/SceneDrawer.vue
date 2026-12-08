@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import ToggleSwitch from 'primevue/toggleswitch'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'

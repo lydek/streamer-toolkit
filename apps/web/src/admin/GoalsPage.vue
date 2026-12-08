@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import ProgressBar from 'primevue/progressbar'
+import ProgressBar from 'openvue/progressbar'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'

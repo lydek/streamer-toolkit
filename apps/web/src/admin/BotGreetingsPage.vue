@@ -77,10 +77,10 @@
 </template>
 
 <script setup lang="ts">
-import InputNumber from 'primevue/inputnumber'
-import SelectButton from 'primevue/selectbutton'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { useToast } from 'primevue/usetoast'
+import InputNumber from 'openvue/inputnumber'
+import SelectButton from 'openvue/selectbutton'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

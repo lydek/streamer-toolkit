@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, h, nextTick, ref } from 'vue'
 import { i18n } from '../i18n'
@@ -230,7 +230,7 @@ describe('AppDrawer (side by side)', () => {
     const wrapper = mount(AppDrawer, {
       props: { id: 'chat', title: 'Chat' },
       slots: { now: () => h('p', 'now') },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     const aside = wrapper.get('aside').element as HTMLElement

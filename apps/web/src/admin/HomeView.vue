@@ -247,10 +247,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import ToggleSwitch from 'primevue/toggleswitch'
-import SelectButton from 'primevue/selectbutton'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import ToggleSwitch from 'openvue/toggleswitch'
+import SelectButton from 'openvue/selectbutton'
+import { useToast } from 'openvue/usetoast'
 import QueueArea from './QueueArea.vue'
 import StageCard from './StageCard.vue'
 import { testSound } from './simulate'

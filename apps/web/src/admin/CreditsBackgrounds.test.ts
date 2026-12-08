@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -19,7 +19,7 @@ it('imports pictures, says why one is refused, and removes them', async () => {
   vi.spyOn(client, 'GET').mockResolvedValue(ok([]))
   const post = vi.spyOn(client, 'POST').mockResolvedValueOnce(refused('credits.unsupported_image', 400)).mockResolvedValueOnce(ok(stored))
   const del = vi.spyOn(client, 'DELETE').mockResolvedValue(ok(undefined, 204))
-  const w = mount(CreditsBackgrounds, { global: { plugins: [i18n, PrimeVue] } })
+  const w = mount(CreditsBackgrounds, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
   expect(w.get('.empty').text()).toBe(t('credits.noBackgrounds'))
 

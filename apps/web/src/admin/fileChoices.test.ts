@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { ApiError } from './api'
 import BackupRestore from './BackupRestore.vue'
 import CheckinImport from './CheckinImport.vue'
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 // GET: the backup page's sizes, which these tests do not look at.
 const { client } = vi.hoisted(() => ({ client: { POST: vi.fn(), GET: vi.fn(() => new Promise(() => {})) } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
@@ -33,7 +33,7 @@ afterEach(() => (document.body.innerHTML = ''))
 // fixed.
 describe('a refused file can be chosen again', () => {
   it('in the check-in import', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, PrimeVue] } })
+    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     expect(await choose(input, new File(['{oops'], 'bad.json')), 'not JSON').toEqual([''])
     client.POST.mockRejectedValueOnce(new ApiError('checkin.import_invalid'))
@@ -41,7 +41,7 @@ describe('a refused file can be chosen again', () => {
   })
 
   it('in the backup restore', async () => {
-    const wrapper = mount(BackupRestore, { global: { plugins: [i18n, PrimeVue] } })
+    const wrapper = mount(BackupRestore, { global: { plugins: [i18n, OpenVue] } })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     previewRestore.mockRejectedValueOnce(new ApiError('backup.invalid'))
     expect(await choose(input, new File(['x'], 'bad.stbackup'))).toEqual([''])
@@ -51,7 +51,7 @@ describe('a refused file can be chosen again', () => {
 
 describe('CheckinImport', () => {
   it('moves focus to the file button once the import is done and its confirm button is gone', async () => {
-    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement
     client.POST.mockResolvedValueOnce(ok({ added: 1, updated: 0, skipped: [] }))
     await choose(input, new File(['{"1":{"totalCheckIns":1}}'], 'ok.json'))

@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import Select from 'primevue/select'
+import Select from 'openvue/select'
 import SongRulesPage from './SongRulesPage.vue'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const fail = (code: string) => Promise.resolve({ error: { code }, response: new Response(null, { status: 400 }) })
@@ -76,7 +76,7 @@ afterEach(() => {
 })
 
 async function open() {
-  const w = mount(SongRulesPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const w = mount(SongRulesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return w
 }

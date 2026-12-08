@@ -115,9 +115,9 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
-import Select from 'primevue/select'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import Select from 'openvue/select'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { positionMs } from '../overlay/bgm/player'

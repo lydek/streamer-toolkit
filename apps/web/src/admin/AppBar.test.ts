@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { i18n } from '../i18n'
@@ -11,7 +11,7 @@ import { useDrawer } from './drawer'
 import { testRouter } from './testRouter'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -32,7 +32,7 @@ it('opens the connection drawer from the live pill on home, and its settings els
   vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: undefined, response: new Response(null, { status: 200 }) })) as never)
   const router = testRouter()
   const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
-  const wrapper = mount(App, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(App, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
   await router.isReady().catch(() => {})
   await router.push('/')
   const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size'].map((k) => [k, []]))
@@ -67,7 +67,7 @@ it('removes the listeners it adds when it goes away', async () => {
   vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: undefined, response: new Response(null, { status: 200 }) })) as never)
   // The bar reads what the app starts (App.vue).
   const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
-  const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(listening.size).toBeGreaterThan(0)
   wrapper.unmount()

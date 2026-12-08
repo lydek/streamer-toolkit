@@ -82,9 +82,9 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import Tag from 'primevue/tag'
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import Tag from 'openvue/tag'
 import { nextTick, ref, shallowRef } from 'vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'

@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
+import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
 import { type BotVar, VAR_SAMPLES, token } from './botVars'
 

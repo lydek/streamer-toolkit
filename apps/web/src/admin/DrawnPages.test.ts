@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Pages drawn ahead of their backend (UI-G): they render the prototype's layout empty, with backend actions disabled.
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
@@ -21,13 +21,13 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-// PrimeVue's Select reads matchMedia, which jsdom lacks.
+// OpenVue's Select reads matchMedia, which jsdom lacks.
 beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })))
 
 async function page(component: Component, path: string) {
   const router = testRouter([{ path, component }])
   await router.push(path)
-  return mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] } })
+  return mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue] } })
 }
 
 const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!

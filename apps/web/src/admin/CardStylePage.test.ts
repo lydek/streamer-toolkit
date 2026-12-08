@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
-import SelectButton from 'primevue/selectbutton'
+import SelectButton from 'openvue/selectbutton'
 import CardStylePage from './CardStylePage.vue'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const style: Schemas['CardStyleBody'] = {
@@ -59,7 +59,7 @@ afterEach(() => {
 })
 
 it('switches to the journal colors, uploads a stamp image, saves and tests in OBS', async () => {
-  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   wrapper.findComponent(SelectButton).vm.$emit('update:modelValue', 'journal')
   await flushPromises()
@@ -79,7 +79,7 @@ it('switches to the journal colors, uploads a stamp image, saves and tests in OB
 })
 
 it('installs an animation pack as a preset and names the file a refused one holds', async () => {
-  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const input = wrapper.get<HTMLInputElement>('#cs-pack')
   Object.defineProperty(input.element, 'files', { value: [new File(['PK'], 'stars.zip')], configurable: true })
@@ -107,7 +107,7 @@ it('explains the pack format and saves the sample of the built-in style picked',
   })
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false }
-  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
   await button(t('cardStyle.packs.help')).trigger('click')
@@ -122,7 +122,7 @@ it('explains the pack format and saves the sample of the built-in style picked',
 })
 
 it('picks the cells per row with a 1–20 slider, kept as a number', async () => {
-  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const slider = wrapper.get<HTMLInputElement>('#cs-per-row')
   expect([slider.element.type, slider.element.min, slider.element.max]).toEqual(['range', '1', '20'])

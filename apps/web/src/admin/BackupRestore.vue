@@ -46,10 +46,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import ProgressBar from 'primevue/progressbar'
-import SelectButton from 'primevue/selectbutton'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import ProgressBar from 'openvue/progressbar'
+import SelectButton from 'openvue/selectbutton'
+import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas } from './api'

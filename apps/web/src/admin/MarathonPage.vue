@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import { useToast } from 'primevue/usetoast'
+import { useToast } from 'openvue/usetoast'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FullPage from './FullPage.vue'

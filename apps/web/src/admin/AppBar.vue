@@ -173,13 +173,13 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
+import Button from 'openvue/button'
+import Menu from 'openvue/menu'
+import type { MenuItem } from 'openvue/menuitem'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { useToast } from 'primevue/usetoast'
+import { useToast } from 'openvue/usetoast'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { useAppEventsState } from './appEvents'
@@ -531,7 +531,7 @@ onBeforeUnmount(() => {
 
 .estop {
   position: relative;
-  /* PrimeVue clips its buttons; the divider sits outside. */
+  /* OpenVue clips its buttons; the divider sits outside. */
   overflow: visible;
   margin-left: 0.5rem;
   color: var(--p-red-400, #f87171);

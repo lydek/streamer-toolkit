@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import OutputDevicePicker from './OutputDevicePicker.vue'
@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 it('shows the default device as chosen until another is picked, and back', async () => {
-  const wrapper = mount(OutputDevicePicker, { global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(OutputDevicePicker, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
   expect(wrapper.get('.p-select-label').text()).toBe(t('outputDevice.default'))
 

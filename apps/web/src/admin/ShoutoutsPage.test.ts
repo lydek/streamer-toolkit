@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
@@ -10,7 +10,7 @@ import ShoutoutsPage from './ShoutoutsPage.vue'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn(), PUT: vi.fn(), DELETE: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 // The admin socket: the test pushes events by hand.
@@ -78,7 +78,7 @@ async function page() {
   const router = testRouter([{ path: '/shoutouts', component: ShoutoutsPage }])
   await router.push('/shoutouts')
   const wrapper = mount(ShoutoutsPage, {
-    global: { plugins: [router, i18n, PrimeVue], stubs: { ObsStatusLink: true } },
+    global: { plugins: [router, i18n, OpenVue], stubs: { ObsStatusLink: true } },
   })
   await flushPromises()
   return wrapper

@@ -50,9 +50,9 @@
 </template>
 
 <script setup lang="ts">
-import InputNumber from 'primevue/inputnumber'
-import Select from 'primevue/select'
-import ToggleSwitch from 'primevue/toggleswitch'
+import InputNumber from 'openvue/inputnumber'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'

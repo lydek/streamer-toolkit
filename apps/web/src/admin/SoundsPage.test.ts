@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import SoundsPage from './SoundsPage.vue'
 import { testRouter } from './testRouter'
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const stubBrowser = () => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 
@@ -22,7 +22,7 @@ describe('SoundsPage', () => {
     const put = vi
       .spyOn(client, 'PUT')
       .mockResolvedValue({ data: { ...sound, volume: 40 }, response: new Response(null, { status: 200 }) } as never)
-    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.get('li.sound .used').text()).toBe(i18n.global.t('sound.where.checkinFull'))
     await wrapper.get('#sound-volume-s1').setValue('40')
@@ -41,7 +41,7 @@ describe('SoundsPage', () => {
       response: new Response(null, { status: 200 }),
     })) as never)
     const put = vi.spyOn(client, 'PUT').mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) } as never)
-    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
     await flushPromises()
     const slider = wrapper.get<HTMLInputElement>('#sound-master')
     expect(slider.element.value).toBe('80')

@@ -14,7 +14,7 @@ import { ApiError } from './api'
  * - Focus returns to the opener on close, else to `[data-drawer-tile="<id>"]`, the first home tile
  *   (`[data-drawer-tile]`, or `[data-expand]`: a tile that opens in place, or its block's 收合), then
  *   `[data-drawer-arrange]` (「編輯首頁」). Tiles and that button carry these attributes.
- * - Settings inside a drawer or on a full page (FullPage.vue shows `error` there) use `useDrawerSetting`; PrimeVue overlays inside it (Select, DatePicker…) need
+ * - Settings inside a drawer or on a full page (FullPage.vue shows `error` there) use `useDrawerSetting`; OpenVue overlays inside it (Select, DatePicker…) need
  *   `appendTo="self"`, because a modal `<dialog>` is in the top layer and covers anything appended to `body`.
  */
 

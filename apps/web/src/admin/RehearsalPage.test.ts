@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -9,7 +9,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 let post: ReturnType<typeof vi.fn>
@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 it('plays a built-in script at the chosen speed, stops it, and names the line of a broken file', async () => {
-  const wrapper = mount(RehearsalPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(RehearsalPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await wrapper.findAll('[aria-labelledby="rh-speed"] button').find((b) => b.text() === t('rehearsal.speeds.double'))!.trigger('click')
   await wrapper.findAll('li').find((l) => l.text().includes(t('rehearsal.scripts.checkins')))!.get('button').trigger('click')
   await flushPromises()

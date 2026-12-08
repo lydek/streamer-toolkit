@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -8,7 +8,7 @@ import RewardPicker from './RewardPicker.vue'
 
 const t = i18n.global.t
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const ok = (data: unknown) => Promise.resolve({ data, response: new Response(null, { status: data === undefined ? 204 : 200 }) })
 let post: ReturnType<typeof vi.fn>
@@ -36,7 +36,7 @@ enableAutoUnmount(afterEach)
 
 describe('RewardPicker', () => {
   it("plays only a reward's local effect, and says when it has none", async () => {
-    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     await flushPromises()
     const play = (title: string) => wrapper.findAll('button').find((b) => b.attributes('aria-label') === t('dock.rewards.playLabel', { title }))!
@@ -55,7 +55,7 @@ describe('RewardPicker', () => {
   })
 
   it('moves the panel left when it would run past the window', async () => {
-    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ right: window.innerWidth + 100 } as DOMRect)
     await wrapper.get('button').trigger('click')
     await flushPromises()
@@ -64,7 +64,7 @@ describe('RewardPicker', () => {
   })
 
   it('reads the rewards and their effects again each time it opens', async () => {
-    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const reads = () => vi.mocked(client.GET).mock.calls.filter((c) => (c[0] as string) === '/api/admin/checkin/rewards').length
     await wrapper.get('button').trigger('click')
     await flushPromises()
@@ -75,7 +75,7 @@ describe('RewardPicker', () => {
   })
 
   it('simulates the check-in reward with a stamp card for the viewer named, only while check-ins are on', async () => {
-    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     await wrapper.get('button').trigger('click')
     await flushPromises()
     await wrapper.get('input').setValue('小魚')
@@ -89,7 +89,7 @@ describe('RewardPicker', () => {
 
     checkinOn = false
     post.mockClear()
-    const off = mount(RewardPicker, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+    const off = mount(RewardPicker, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     await off.get('button').trigger('click')
     await flushPromises()
     await off.findAll('button').find((b) => b.attributes('aria-label') === t('dock.rewards.simulateLabel', { title: '跳舞' }))!.trigger('click')

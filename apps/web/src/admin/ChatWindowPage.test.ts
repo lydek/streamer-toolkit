@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { invoke } from '@tauri-apps/api/core'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
@@ -11,7 +11,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
@@ -19,7 +19,7 @@ const SHOWN = { time: true, badges: true, firstChat: true, redemptions: true, su
 const refused = (code: string) => Promise.resolve({ error: { code }, response: new Response(null, { status: 400 }) })
 
 beforeEach(() => {
-  // PrimeVue's Select reads matchMedia, which jsdom lacks.
+  // OpenVue's Select reads matchMedia, which jsdom lacks.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
@@ -40,7 +40,7 @@ afterEach(() => {
 async function open() {
   const router = testRouter([{ path: '/chat-window', component: ChatWindowPage }])
   await router.push('/chat-window')
-  const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, PrimeVue] } })
+  const w = mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue] } })
   await flushPromises()
   return w
 }
