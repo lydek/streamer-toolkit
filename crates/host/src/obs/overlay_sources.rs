@@ -1,6 +1,6 @@
 //! The browser sources that show this Host's overlays: listing them, and adding or removing one in a scene.
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use axum::{
     Json,
@@ -10,7 +10,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
-use toolkit_core::streaming::{BrowserSource, StreamingError, StreamingSoftware};
+use toolkit_core::streaming::{BrowserSource, Scene, SceneItem, StreamingError, StreamingSoftware};
 use utoipa::ToSchema;
 
 use super::{ObsLink, routes::command_response};
@@ -63,8 +63,68 @@ pub(crate) struct OverlaySource {
     name: String,
     /// The overlay it shows: its path and query, e.g. `/overlay/leaderboard/?board=bits&period=stream`.
     overlay: String,
-    /// The scenes it is an item of (items inside a group are not counted).
+    /// The scenes that hold it: as their own item, inside one of their groups, or through a scene nested in them.
     scenes: Vec<String>,
+    /// The ones of `scenes` that hold it only through a group or a nested scene; it can be taken out in OBS only.
+    indirect: Vec<IndirectScene>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct IndirectScene {
+    scene: String,
+    via: Via,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Via {
+    /// Inside one of the scene's own groups.
+    Group,
+    /// Through another scene used as a source, however deep.
+    Nested,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hold {
+    Direct,
+    Indirect(Via),
+}
+
+/// How `scene` holds one of `sources`, if it does; its own item counts before a group's, and a group's before a
+/// nested scene's.
+pub(super) fn hold(scenes: &[Scene], scene: &Scene, sources: &[String]) -> Option<Hold> {
+    let ours = |i: &SceneItem| sources.contains(&i.source);
+    if scene.items.iter().any(ours) {
+        Some(Hold::Direct)
+    } else if scene.items.iter().flat_map(|i| &i.children).any(ours) {
+        Some(Hold::Indirect(Via::Group))
+    } else {
+        let mut seen = HashSet::from([scene.name.as_str()]);
+        reaches(scenes, scene, sources, &mut seen).then_some(Hold::Indirect(Via::Nested))
+    }
+}
+
+/// Whether `scene`, its groups or the scenes nested in them have an item of `sources`. `seen` stops scenes that nest
+/// each other.
+fn reaches<'a>(
+    scenes: &'a [Scene],
+    scene: &'a Scene,
+    sources: &[String],
+    seen: &mut HashSet<&'a str>,
+) -> bool {
+    scene
+        .items
+        .iter()
+        .flat_map(|i| std::iter::once(i).chain(&i.children))
+        .any(|i| {
+            sources.contains(&i.source)
+                || i.kind == "scene"
+                    && seen.insert(&i.source)
+                    && scenes
+                        .iter()
+                        .find(|s| s.name == i.source)
+                        .is_some_and(|s| reaches(scenes, s, sources, seen))
+        })
 }
 
 /// Where this Host's overlays are in OBS: one entry per browser source showing one, with the scenes it is in.
@@ -97,16 +157,26 @@ pub(crate) async fn overlay_sources(State(link): State<Arc<ObsLink>>) -> Respons
         .into_iter()
         .filter_map(|source| {
             let overlay = own_overlay(&source.url, link.port)?;
-            let scenes = state
-                .scenes
-                .iter()
-                .filter(|s| s.items.iter().any(|i| i.source == source.name))
-                .map(|s| s.name.clone())
-                .collect();
+            let mut scenes = Vec::new();
+            let mut indirect = Vec::new();
+            for scene in &state.scenes {
+                let Some(held) = hold(&state.scenes, scene, std::slice::from_ref(&source.name))
+                else {
+                    continue;
+                };
+                scenes.push(scene.name.clone());
+                if let Hold::Indirect(via) = held {
+                    indirect.push(IndirectScene {
+                        scene: scene.name.clone(),
+                        via,
+                    });
+                }
+            }
             Some(OverlaySource {
                 name: source.name,
                 overlay,
                 scenes,
+                indirect,
             })
         })
         .collect();
@@ -175,7 +245,8 @@ pub(crate) struct AddOverlayBody {
 }
 
 /// Puts an overlay in a scene: the browser source already showing it gets a new item there, or a new browser
-/// source opens the overlay's address on this Host (never with a token). Only while OBS runs on this computer.
+/// source opens the overlay's address on this Host (never with a token). Nothing is added to a scene that already
+/// holds it, even through a group or a nested scene. Only while OBS runs on this computer.
 #[utoipa::path(
     post,
     path = "/api/admin/obs/sources",
@@ -219,13 +290,11 @@ pub(crate) async fn add_overlay(
             .flat_map(|s| s.items.iter().map(|i| i.source.clone())),
     );
     let existing = sources_of(browser, &body.overlay, link.port);
-    let in_scene = |source: &String| {
-        state
-            .scenes
-            .iter()
-            .any(|s| s.name == body.scene && s.items.iter().any(|i| &i.source == source))
-    };
-    let result = if existing.iter().any(in_scene) {
+    let held = state
+        .scenes
+        .iter()
+        .any(|s| s.name == body.scene && hold(&state.scenes, s, &existing).is_some());
+    let result = if held {
         Ok(())
     } else if let Some(source) = existing.first() {
         link.add_source(&body.scene, source).await
@@ -246,8 +315,33 @@ pub(crate) struct RemoveOverlayQuery {
     overlay: String,
 }
 
+/// The items to remove to take `sources` out of `scene`: its own only, since groups and nested scenes are never
+/// edited.
+pub(super) fn removable(
+    scenes: &[Scene],
+    scene: &str,
+    sources: &[String],
+) -> Result<Vec<i64>, (StatusCode, &'static str)> {
+    const NOT_FOUND: (StatusCode, &str) = (StatusCode::NOT_FOUND, "obs.not_found");
+    let scene = scenes.iter().find(|s| s.name == scene).ok_or(NOT_FOUND)?;
+    let items: Vec<i64> = scene
+        .items
+        .iter()
+        .filter(|i| sources.contains(&i.source))
+        .map(|i| i.id)
+        .collect();
+    if !items.is_empty() {
+        Ok(items)
+    } else if hold(scenes, scene, sources).is_some() {
+        Err((StatusCode::CONFLICT, "obs.indirect_source"))
+    } else {
+        Err(NOT_FOUND)
+    }
+}
+
 /// Takes an overlay out of a scene: removes that scene's items whose source shows the overlay. Items of other
-/// sources are never touched; the sources stay in the other scenes.
+/// sources are never touched; the sources stay in the other scenes. Groups and nested scenes are never edited: a
+/// scene that holds the overlay only through one answers 409 `obs.indirect_source`.
 #[utoipa::path(
     delete,
     path = "/api/admin/obs/sources",
@@ -273,18 +367,10 @@ pub(crate) async fn remove_overlay(
         Err(e) => return command_response(Err(e)),
     };
     let sources = sources_of(browser, &query.overlay, link.port);
-    let items: Vec<i64> = link
-        .state()
-        .scenes
-        .iter()
-        .filter(|s| s.name == query.scene)
-        .flat_map(|s| s.items.iter())
-        .filter(|i| sources.contains(&i.source))
-        .map(|i| i.id)
-        .collect();
-    if items.is_empty() {
-        return error(StatusCode::NOT_FOUND, "obs.not_found");
-    }
+    let items = match removable(&link.state().scenes, &query.scene, &sources) {
+        Ok(items) => items,
+        Err((status, code)) => return error(status, code),
+    };
     for item in items {
         if let Err(e) = link.remove_item(&query.scene, item).await {
             return command_response(Err(e));

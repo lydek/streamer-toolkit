@@ -114,10 +114,10 @@ describe('首次設定', () => {
 
   it('adds an overlay to the scene on air from the last step, and shows the ones already there as on', async () => {
     overview = { client_id: 'abc', irc_connected: false, status: { state: 'signed_in' } }
-    const chat = { name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game'] }
+    const chat = { name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game'], indirect: [] }
     const obs = { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [chat] }
     const post = vi.spyOn(client, 'POST').mockImplementation((() => {
-      obs.sources = [chat, { name: 'Sound', overlay: '/overlay/sound/', scenes: ['Game'] }]
+      obs.sources = [chat, { name: 'Sound', overlay: '/overlay/sound/', scenes: ['Game'], indirect: [] }]
       return ok()
     }) as never)
     const { w } = await open(obs)
@@ -139,6 +139,16 @@ describe('首次設定', () => {
     expect(post).toHaveBeenCalledTimes(2)
     expect(toastAdd).toHaveBeenCalled()
     expect(checked('alerts')).toBe(false)
+  })
+
+  it('shows an overlay only in a group on the last step as on, labelled and not switchable', async () => {
+    overview = { client_id: 'abc', irc_connected: false, status: { state: 'signed_in' } }
+    const chat = { name: 'Chat', overlay: '/overlay/chat/', scenes: ['Game'], indirect: [{ scene: 'Game', via: 'group' }] }
+    const { w } = await open({ connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [chat] })
+    const toggle = w.get(`input[aria-label="${t('setup.overlays.addFor', { name: t('obsSources.names.chat'), scene: 'Game' })}"]`)
+      .element as HTMLInputElement
+    expect([toggle.checked, toggle.disabled]).toEqual([true, true])
+    expect(toggle.closest('td')!.textContent).toContain(t('obsSources.via.group'))
   })
 
   it('lists only addresses and sizes on the last step while OBS is not connected', async () => {

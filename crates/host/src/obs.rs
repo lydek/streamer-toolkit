@@ -20,7 +20,7 @@ mod tests {
     use super::*;
     use super::{
         events::{STATE_EVENT, STATUS_EVENT},
-        overlay_sources::{free_name, sources_of, valid_overlay},
+        overlay_sources::{Hold, Via, free_name, hold, removable, sources_of, valid_overlay},
         routes::valid_host,
     };
     use integrations::{
@@ -267,6 +267,65 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn overlays_in_groups_and_nested_scenes_are_found_but_never_removed() {
+        use axum::http::StatusCode;
+        use toolkit_core::streaming::{Scene, SceneItem};
+        let item = |id, source: &str, kind: &str, children| SceneItem {
+            id,
+            source: source.into(),
+            enabled: true,
+            locked: false,
+            kind: kind.into(),
+            children,
+        };
+        let chat = |id| item(id, "Chat", "browser_source", vec![]);
+        let nest = |id, scene| item(id, scene, "scene", vec![]);
+        let scene = |name: &str, items| Scene {
+            name: name.into(),
+            items,
+        };
+        let scenes = [
+            scene("Direct", vec![chat(1), nest(2, "Grouped")]),
+            scene(
+                "Grouped",
+                vec![item(3, "Set", "group", vec![chat(4)]), nest(5, "Direct")],
+            ),
+            scene("Nested", vec![nest(6, "Grouped")]),
+            // The scene sits in a group, two levels above the overlay.
+            scene(
+                "Deep",
+                vec![item(7, "Wrap", "group", vec![nest(8, "Nested")])],
+            ),
+            // Two scenes nesting each other end the walk.
+            scene("Loop A", vec![nest(9, "Loop B")]),
+            scene("Loop B", vec![nest(10, "Loop A")]),
+        ];
+        let sources = ["Chat".to_owned()];
+        let held: Vec<_> = scenes.iter().map(|s| hold(&scenes, s, &sources)).collect();
+        let nested = Some(Hold::Indirect(Via::Nested));
+        assert_eq!(
+            held,
+            [
+                Some(Hold::Direct),
+                Some(Hold::Indirect(Via::Group)),
+                nested,
+                nested,
+                None,
+                None
+            ]
+        );
+
+        assert_eq!(removable(&scenes, "Direct", &sources), Ok(vec![1]));
+        let indirect = Err((StatusCode::CONFLICT, "obs.indirect_source"));
+        for name in ["Grouped", "Nested", "Deep"] {
+            assert_eq!(removable(&scenes, name, &sources), indirect, "{name}");
+        }
+        let missing = Err((StatusCode::NOT_FOUND, "obs.not_found"));
+        assert_eq!(removable(&scenes, "Loop A", &sources), missing);
+        assert_eq!(removable(&scenes, "Nowhere", &sources), missing);
     }
 
     #[test]

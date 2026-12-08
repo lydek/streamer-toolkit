@@ -72,6 +72,16 @@ export function sourceSize(size: string): [number, number] {
   return [width, height]
 }
 
+/**
+ * How `scene` holds the row's overlay when no source of it is an item of the scene itself: through a group or a nested
+ * scene, which the app never edits.
+ */
+export function indirectIn(r: OverlayRow, scene: string) {
+  const via = r.sources.filter((s) => s.scenes.includes(scene)).map((s) => s.indirect.find((i) => i.scene === scene)?.via)
+  if (!via.every(Boolean)) return undefined
+  return via.includes('group') ? 'group' : via[0]
+}
+
 /** Puts a row's overlay in `scene` (POST /api/admin/obs/sources), naming a new source after it. */
 export function addOverlay(scene: string, r: OverlayRow, t: T) {
   const [width, height] = sourceSize(r.entry.size)

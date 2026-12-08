@@ -2323,6 +2323,7 @@ dependencies = [
  "clips",
  "color_quant 2.0.0",
  "counter",
+ "fakes",
  "futures-util",
  "getrandom 0.4.3",
  "image",
