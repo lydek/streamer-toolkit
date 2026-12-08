@@ -65,6 +65,26 @@ async fn fake_booth(seen: Seen) -> String {
     addr.to_string()
 }
 
+/// `call` with a body as it is, which need not be JSON.
+async fn call_raw(app: &Router, uri: &str, body: &str) -> (StatusCode, serde_json::Value) {
+    let req = get_req(uri, "127.0.0.1:47810")
+        .method(Method::POST)
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_owned()))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
 async fn call(
     app: &Router,
     method: Method,
@@ -94,6 +114,7 @@ async fn the_queue_shows_each_accompaniment_and_prepares_and_opens_songs_in_the_
     let tmp = db_tempdir();
     let mut config = test_config();
     config.db = db::open(tmp.path()).await.unwrap();
+    let pool = config.db.clone();
     keep_alive(&mut config, tmp);
     let app = host_app(config);
     let seen: Seen = Arc::default();
@@ -219,6 +240,127 @@ async fn the_queue_shows_each_accompaniment_and_prepares_and_opens_songs_in_the_
             ),
             ("/api/open-app".to_owned(), serde_json::json!({})),
         ]
+    );
+    seen.lock().unwrap().clear();
+
+    // The song being sung, asked for by its request or by an empty body, opens at the KEY kept on it.
+    let open = |id: &str, song: &serde_json::Value| serde_json::json!({ "request_id": id, "song_id": song });
+    let (_, board) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    let sunny = board["singing"]["song_id"].clone();
+    let (queen, lucky) = (
+        board["queued"][0]["song_id"].clone(),
+        board["queued"][2]["song_id"].clone(),
+    );
+    let (status, _) = call(
+        &app,
+        Method::PUT,
+        &format!("/api/admin/song-requests/{}/key", ids[0]),
+        Some(serde_json::json!({ "key_shift": 3 })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let path = "/api/admin/singing-booth/open";
+    let (status, _) = call(&app, Method::POST, path, Some(open(&ids[0], &sunny))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call(&app, Method::POST, path, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let at_3 = (
+        "/api/remote/open".to_owned(),
+        serde_json::json!({ "id": "sunny00001", "key": 3 }),
+    );
+    assert_eq!(*seen.lock().unwrap(), [at_3.clone(), at_3]);
+    seen.lock().unwrap().clear();
+
+    // Refused, and nothing is opened or prepared (`seen` keeps only the calls that change the booth; reading its
+    // library is fine): bodies that are not a request,
+    for body in [
+        "{",
+        "null",
+        "{}",
+        "[]",
+        r#"{"request_id":"x"}"#,
+        r#"{"request_id":1,"song_id":null}"#,
+        r#"{"request_id":"x","song_id":5}"#,
+    ] {
+        let (status, res) = call_raw(&app, path, body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(res["code"], "singing_booth.invalid", "{body}");
+    }
+    // one whose accompaniment is not ready,
+    let (status, res) = call(&app, Method::POST, path, Some(open(&ids[1], &queen))).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(res["code"], "singing_booth.not_ready");
+    // one drawn again since the page showed it,
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/song-list/songs",
+        Some(serde_json::json!({ "title": "倒數", "artist": "鄧紫棋", "youtube_url": "" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    sqlx::query("UPDATE songs_requests SET random = 1 WHERE id = ?")
+        .bind(&ids[3])
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        &format!("/api/admin/song-requests/{}/redraw", ids[3]),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    // and ones no longer queued or singing: sung (天后 started next), removed, or never there.
+    let (status, _) = call(&app, Method::POST, "/api/admin/song-requests/finish", None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call(
+        &app,
+        Method::DELETE,
+        &format!("/api/admin/song-requests/{}", ids[2]),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    for (id, song) in [
+        (ids[3].as_str(), &lucky),
+        (ids[0].as_str(), &sunny),
+        (ids[2].as_str(), &board["queued"][1]["song_id"]),
+        ("missing", &serde_json::Value::Null),
+    ] {
+        let (status, res) = call(&app, Method::POST, path, Some(open(id, song))).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{id}");
+        assert_eq!(res["code"], "singing_booth.request_gone", "{id}");
+    }
+    assert!(seen.lock().unwrap().is_empty());
+
+    // A queued request opens at its own KEY, and the queue stays as it was.
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/song-requests",
+        Some(serde_json::json!({ "song_id": sunny })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, before) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    let again = before["queued"].as_array().unwrap().last().unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(again, ids[0]);
+    let (status, _) = call(&app, Method::POST, path, Some(open(&again, &sunny))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, after) = call(&app, Method::GET, "/api/admin/song-requests", None).await;
+    assert_eq!(after["singing"], before["singing"]);
+    assert_eq!(after["queued"], before["queued"]);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [(
+            "/api/remote/open".to_owned(),
+            serde_json::json!({ "id": "sunny00001", "key": 0 })
+        )]
     );
 }
 

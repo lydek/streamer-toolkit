@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: f49f2a22d9b011db3ee78e25db7e146ac990729510cafbc2dde751abdc68204e -->
+<!-- source: docs/modules/songs.md source-sha256: 7f232b9aedcf3784e9317a600cc59e01ee0b0e83e433bf5fade91ddc6cb89651 -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -88,7 +88,8 @@ Module `songs` (the feature list's song requests: the requests, song list and re
   - 已就緒 (ready): the accompaniment is done. 準備中 (preparing): downloading or making the accompaniment. 失敗 · 重試 (failed · retry): the download failed or was cancelled, or the accompaniment was not finished; retrying makes the accompaniment again for a downloaded song and downloads again one that is not.
   - Not in the library: with a YouTube link on the song list it shows 準備伴奏 (prepare accompaniment), which hands it to the booth to download and make the accompaniment; without a link it shows 練唱台沒有這首 (the booth does not have it).
   - 先準備接下來 3 首 (prepare the next 3 first) sends only the missing or failed ones among the first 3 queued; when the booth refuses one (for example, already in its download queue), its reason is shown.
-- When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth (original key).
+- When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth at the KEY kept on it.
+- The Host can also open any queued song (once its accompaniment is ready), likewise at the KEY kept on that request: the page sends the request and the song it shows, and a request no longer queued or singing (missing, sung or removed), or whose song changed (drawn again), is refused, with nothing opened or prepared. Opening a queued song leaves its place and state as they were.
 - Each queued or singing request keeps a KEY: a whole number from −6 to +6 (positive is up, negative down, 0 the original key; the booth's range). It is kept on the request, so the song's later requests all start at 0. Sung and removed requests no longer change; a value out of range is refused and the record stays as it was. After a change the 點歌 page reads it again.
 - The 練唱台 page shows whether it is connected and the accompaniment states of the song being sung and the queue, and can open the booth in its own window; the booth's screen is never embedded in the admin UI.
 - With the booth not running or not reachable, song requests work as usual, only without accompaniment states.
@@ -132,6 +133,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Title hints come only for songs sung before that are not queued or singing, at most once per song in 60 seconds; request commands, the bot's own messages and simulated events never trigger one, and with the rule off there are none.
 - Finding links saves only sure finds, and lets you pick or paste the rest; it is disabled while the booth is not connected.
 - Only queued and singing requests take a KEY, from −6 to +6, and a refused change leaves the record as it was; old records after the upgrade and new requests start at 0, drawing another song puts it back to 0, and it survives a restart.
+- Practising opens a song at its request's KEY; a request sung, removed or with another song is refused, with nothing opened or prepared; opening a queued song leaves the queue as it was.
 - The booth is only reached at an address on this machine; with it not running, song requests work as usual, only without accompaniment states; accompaniment states, preparing and practising are tested against a fake booth.
 - Simulated events and redemptions, rehearsals and the bot's own messages never queue anything; with the chat bot off nothing is replied but requests are still queued.
 - All of the above have tests (the repository on real SQLite).

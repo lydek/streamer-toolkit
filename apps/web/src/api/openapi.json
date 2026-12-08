@@ -9301,12 +9301,39 @@
           "admin"
         ],
         "operationId": "open_singing",
+        "requestBody": {
+          "description": "Absent (an empty body): the song being sung. JSON `null` is refused like any other body that is not `request_id` and `song_id`.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OpenBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
-            "description": "The booth opens the song being sung, in its original key"
+            "description": "The booth opens the song at the request's KEY; the queue does not change"
+          },
+          "400": {
+            "description": "`singing_booth.invalid`: a body that is not `request_id` and `song_id`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           },
           "409": {
-            "description": "`singing_booth.nothing_singing`, or `singing_booth.not_ready`: its accompaniment is not ready",
+            "description": "`singing_booth.nothing_singing`; `singing_booth.request_gone`: the request is not queued or singing, or its song is not `song_id`; or `singing_booth.not_ready`: its accompaniment is not ready",
             "content": {
               "application/json": {
                 "schema": {
@@ -18263,6 +18290,27 @@
         "enum": [
           "obs.status"
         ]
+      },
+      "OpenBody": {
+        "type": "object",
+        "description": "Which request to open: the one the page shows, still with the song it shows.",
+        "required": [
+          "request_id",
+          "song_id"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "A queued or singing song request."
+          },
+          "song_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The song the page shows for it; `null` once the song was deleted from the list. A request whose song changed\nsince (drawn again) is not opened."
+          }
+        }
       },
       "OtherCommandView": {
         "type": "object",

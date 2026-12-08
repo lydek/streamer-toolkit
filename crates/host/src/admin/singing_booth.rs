@@ -1,9 +1,9 @@
 //! 練唱台: the 雷虎練唱台 program on this machine. Its address lives in `settings.json`; the queued and singing song
-//! requests (from the songs module) are matched with its library to show and prepare their accompaniments, and the
-//! song being sung can be opened in it.
+//! requests (from the songs module) are matched with its library to show and prepare their accompaniments, and any of
+//! them can be opened in it at its KEY.
 
 use super::*;
-use axum::extract::rejection::JsonRejection;
+use axum::{body::Bytes, extract::rejection::JsonRejection};
 use integrations::singing_booth::{
     Accompaniment, Booth, BoothError, BoothSong, FIND_MAX, Job, Wanted, accompaniment, find, sure,
 };
@@ -76,6 +76,23 @@ pub(crate) struct Refused {
 pub(crate) struct Prepared {
     /// The requests the booth said no to; the others are being prepared.
     refused: Vec<Refused>,
+}
+
+/// Which request to open: the one the page shows, still with the song it shows.
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct OpenBody {
+    /// A queued or singing song request.
+    request_id: String,
+    /// The song the page shows for it; `null` once the song was deleted from the list. A request whose song changed
+    /// since (drawn again) is not opened.
+    #[serde(deserialize_with = "present")]
+    #[schema(required)]
+    song_id: Option<String>,
+}
+
+/// A field that must be there, `null` or not.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Option::deserialize(d)
 }
 
 /// The most a title or artist from the song list holds.
@@ -304,14 +321,25 @@ pub(super) async fn prepare(
     post,
     path = "/api/admin/singing-booth/open",
     tag = "admin",
+    request_body(content = Option<OpenBody>, description = "Absent (an empty body): the song being sung. JSON `null` is refused like any other body that is not `request_id` and `song_id`."),
     responses(
-        (status = 204, description = "The booth opens the song being sung, in its original key"),
-        (status = 409, description = "`singing_booth.nothing_singing`, or `singing_booth.not_ready`: its accompaniment is not ready", body = ErrorBody),
+        (status = 204, description = "The booth opens the song at the request's KEY; the queue does not change"),
+        (status = 400, description = "`singing_booth.invalid`: a body that is not `request_id` and `song_id`", body = ErrorBody),
+        (status = 409, description = "`singing_booth.nothing_singing`; `singing_booth.request_gone`: the request is not queued or singing, or its song is not `song_id`; or `singing_booth.not_ready`: its accompaniment is not ready", body = ErrorBody),
         (status = 503, description = "`singing_booth.unreachable`", body = ErrorBody),
         (status = 500, body = ErrorBody),
     )
 )]
-pub(super) async fn open_singing(State(s): State<Arc<AdminState>>) -> Response {
+pub(super) async fn open_singing(State(s): State<Arc<AdminState>>, body: Bytes) -> Response {
+    // Read as bytes: an empty body, with or without a JSON content type, means the song being sung.
+    let wanted = if body.is_empty() {
+        None
+    } else {
+        match serde_json::from_slice::<OpenBody>(&body) {
+            Ok(b) => Some(b),
+            Err(_) => return error(StatusCode::BAD_REQUEST, "singing_booth.invalid"),
+        }
+    };
     let Some(booth) = booth(&s) else {
         return unreachable();
     };
@@ -319,13 +347,25 @@ pub(super) async fn open_singing(State(s): State<Arc<AdminState>>) -> Response {
         Ok(list) => list,
         Err(res) => return res,
     };
-    match list.into_iter().find(|(u, ..)| u.singing) {
-        None => error(StatusCode::CONFLICT, "singing_booth.nothing_singing"),
-        Some((_, Accompaniment::Ready, Some(song))) => match booth.open(&song.id).await {
+    let found = match &wanted {
+        None => match list.into_iter().find(|(u, ..)| u.singing) {
+            Some(found) => found,
+            None => return error(StatusCode::CONFLICT, "singing_booth.nothing_singing"),
+        },
+        Some(w) => match list
+            .into_iter()
+            .find(|(u, ..)| u.id == w.request_id && u.song_id == w.song_id)
+        {
+            Some(found) => found,
+            None => return error(StatusCode::CONFLICT, "singing_booth.request_gone"),
+        },
+    };
+    match found {
+        (u, Accompaniment::Ready, Some(song)) => match booth.open(&song.id, u.key_shift).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
             Err(_) => unreachable(),
         },
-        Some(_) => error(StatusCode::CONFLICT, "singing_booth.not_ready"),
+        _ => error(StatusCode::CONFLICT, "singing_booth.not_ready"),
     }
 }
 

@@ -5987,6 +5987,16 @@ export interface components {
         };
         /** @enum {string} */
         ObsStatusType: "obs.status";
+        /** @description Which request to open: the one the page shows, still with the song it shows. */
+        OpenBody: {
+            /** @description A queued or singing song request. */
+            request_id: string;
+            /**
+             * @description The song the page shows for it; `null` once the song was deleted from the list. A request whose song changed
+             *     since (drawn again) is not opened.
+             */
+            song_id: string | null;
+        };
         /** @description Another feature's command, shown read-only so a name clash is seen before saving. */
         OtherCommandView: {
             allowed: components["schemas"]["Allowed"];
@@ -15663,16 +15673,30 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Absent (an empty body): the song being sung. JSON `null` is refused like any other body that is not `request_id` and `song_id`. */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OpenBody"] | null;
+            };
+        };
         responses: {
-            /** @description The booth opens the song being sung, in its original key */
+            /** @description The booth opens the song at the request's KEY; the queue does not change */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description `singing_booth.nothing_singing`, or `singing_booth.not_ready`: its accompaniment is not ready */
+            /** @description `singing_booth.invalid`: a body that is not `request_id` and `song_id` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `singing_booth.nothing_singing`; `singing_booth.request_gone`: the request is not queued or singing, or its song is not `song_id`; or `singing_booth.not_ready`: its accompaniment is not ready */
             409: {
                 headers: {
                     [name: string]: unknown;
