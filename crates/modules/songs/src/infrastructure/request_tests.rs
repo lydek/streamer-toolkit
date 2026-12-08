@@ -1221,8 +1221,10 @@ async fn a_random_request_draws_another_song_in_its_place() {
     ));
 
     // The only song left to draw: never the same one, nor C (queued).
+    f.requests.set_key_shift(&drawn.id, 2).await.unwrap();
     f.requests.redraw(&drawn.id).await.unwrap();
     let after = f.requests.board().await.unwrap().queued;
+    assert_eq!(after[1].key_shift, 0, "the KEY was for the song drawn away");
     assert_eq!(after[1].id, drawn.id);
     assert_eq!(after[1].title, other);
     assert_eq!(after[1].position, drawn.position);
@@ -1585,6 +1587,8 @@ async fn upcoming_lists_the_song_being_sung_first_with_each_songs_link() {
     f.requests.request_by_hand(&linked, None).await.unwrap();
     let queued = f.queued_ids().await;
     f.requests.start(&queued[1]).await.unwrap();
+    f.requests.set_key_shift(&queued[0], -2).await.unwrap();
+    f.requests.set_key_shift(&queued[1], 3).await.unwrap();
     let upcoming = f.requests.upcoming().await.unwrap();
     let seen: Vec<_> = upcoming
         .iter()
@@ -1592,4 +1596,159 @@ async fn upcoming_lists_the_song_being_sung_first_with_each_songs_link() {
         .collect();
     assert_eq!(seen, [("晴天", Some(link), true), ("小幸運", None, false)]);
     assert_eq!(upcoming[0].id, queued[1]);
+    let keys: Vec<_> = upcoming
+        .iter()
+        .map(|u| (u.song_id.as_deref(), u.key_shift))
+        .collect();
+    assert_eq!(
+        keys,
+        [(Some(linked.as_str()), 3), (Some(plain.as_str()), -2)]
+    );
+}
+
+#[tokio::test]
+async fn a_request_keeps_its_own_key_while_queued_or_sung_and_a_refusal_changes_nothing() {
+    let f = fixture().await;
+    let (a, b) = (
+        f.song("晴天", "", None).await,
+        f.song("小幸運", "", None).await,
+    );
+    f.requests.request_by_hand(&a, None).await.unwrap();
+    f.requests.request_by_hand(&b, None).await.unwrap();
+    let ids = f.queued_ids().await;
+    let keys = async || {
+        let board = f.requests.board().await.unwrap();
+        let mut all: Vec<_> = board
+            .singing
+            .into_iter()
+            .chain(board.queued)
+            .chain(board.sung)
+            .collect();
+        all.sort_by(|x, y| x.title.cmp(&y.title));
+        all.into_iter()
+            .map(|r| (r.title, r.key_shift))
+            .collect::<Vec<_>>()
+    };
+    let notices = || f.queues.lock().unwrap().len();
+
+    let before = notices();
+    f.requests.set_key_shift(&ids[0], 6).await.unwrap();
+    assert_eq!(notices(), before + 1, "the page is told");
+    f.requests.start(&ids[0]).await.unwrap();
+    f.requests.set_key_shift(&ids[0], -6).await.unwrap();
+    assert_eq!(
+        keys().await,
+        [("小幸運".to_owned(), 0), ("晴天".to_owned(), -6)]
+    );
+
+    let before = notices();
+    for wrong in [7, -7, i8::MIN, i8::MAX] {
+        assert!(matches!(
+            f.requests.set_key_shift(&ids[0], wrong).await,
+            Err(RequestError::InvalidKey)
+        ));
+    }
+    assert!(matches!(
+        f.requests.set_key_shift("missing", 1).await,
+        Err(RequestError::NotFound)
+    ));
+    assert_eq!(notices(), before, "a refusal tells nobody");
+    // Sung, and removed: neither changes any more.
+    f.requests.finish().await.unwrap();
+    f.requests.remove(&ids[1]).await.unwrap();
+    let before = notices();
+    for id in &ids {
+        assert!(matches!(
+            f.requests.set_key_shift(id, 1).await,
+            Err(RequestError::Finished)
+        ));
+    }
+    assert_eq!(notices(), before, "a refusal tells nobody");
+    assert_eq!(
+        keys().await,
+        [("晴天".to_owned(), -6)],
+        "the sung one keeps the KEY it was sung in"
+    );
+
+    // The song's next request starts in its own key.
+    f.requests.request_by_hand(&a, None).await.unwrap();
+    assert_eq!(f.requests.board().await.unwrap().queued[0].key_shift, 0);
+}
+
+#[tokio::test]
+async fn the_page_sets_a_requests_key_through_the_route() {
+    let f = fixture().await;
+    let song = f.song("晴天", "", None).await;
+    f.requests.request_by_hand(&song, None).await.unwrap();
+    let id = f.queued_ids().await[0].clone();
+    let app = request_routes(f.requests.clone());
+    let put = |id: &str, body: &str| {
+        HttpRequest::builder()
+            .method(Method::PUT)
+            .uri(format!("/api/admin/song-requests/{id}/key"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_owned()))
+            .unwrap()
+    };
+    let code = async |res: axum::response::Response| {
+        let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let res = app
+        .clone()
+        .oneshot(put(&id, r#"{"key_shift":-3}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    for body in [
+        r#"{"key_shift":7}"#,
+        r#"{"key_shift":1.5}"#,
+        r#"{"key_shift":"2"}"#,
+        "{}",
+        "null",
+        "{",
+    ] {
+        let res = app.clone().oneshot(put(&id, body)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(code(res).await, "songs.invalid_key", "{body}");
+    }
+    let res = app
+        .clone()
+        .oneshot(put("missing", r#"{"key_shift":1}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    let res = app
+        .clone()
+        .oneshot(
+            HttpRequest::builder()
+                .method(Method::GET)
+                .uri("/api/admin/song-requests")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let board: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(
+        board["queued"][0]["key_shift"], -3,
+        "the refusals left it as it was"
+    );
+
+    f.requests.remove(&id).await.unwrap();
+    let res = app
+        .clone()
+        .oneshot(put(&id, r#"{"key_shift":1}"#))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::CONFLICT);
+    assert_eq!(code(res).await, "songs.request_finished");
 }

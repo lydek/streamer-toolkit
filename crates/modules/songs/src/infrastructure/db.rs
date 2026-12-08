@@ -224,6 +224,7 @@ struct RequestRow {
     random: bool,
     redemption_id: Option<String>,
     reward_id: Option<String>,
+    key_shift: i8,
 }
 
 /// The redemption stored as its two IDs.
@@ -256,6 +257,7 @@ impl TryFrom<RequestRow> for Request {
             position: r.position,
             random: r.random,
             redemption: redemption(r.redemption_id, r.reward_id),
+            key_shift: r.key_shift,
         })
     }
 }
@@ -264,7 +266,7 @@ impl TryFrom<RequestRow> for Request {
 macro_rules! request_columns {
     () => {
         "id, song_id, title, artist, viewer_id, viewer_name, by_hand, state, position, requested_at, finished_at, \
-         random, redemption_id, reward_id"
+         random, redemption_id, reward_id, key_shift"
     };
 }
 
@@ -312,8 +314,10 @@ impl RequestRepository for SqliteSongs {
         let Some(old) = old else {
             return Ok(false);
         };
-        // The request time stays: the credits find each stream's requesters by it.
-        sqlx::query("UPDATE songs_requests SET song_id = ?, title = ?, artist = ? WHERE id = ?")
+        // The request time stays: the credits find each stream's requesters by it. The KEY was for the song drawn away.
+        sqlx::query(
+            "UPDATE songs_requests SET song_id = ?, title = ?, artist = ?, key_shift = 0 WHERE id = ?",
+        )
             .bind(&song.id)
             .bind(&song.title)
             .bind(&song.artist)
@@ -333,6 +337,37 @@ impl RequestRepository for SqliteSongs {
             .map_err(storage)?;
         tx.commit().await.map_err(storage)?;
         Ok(true)
+    }
+
+    async fn set_key_shift(
+        &self,
+        id: &str,
+        key_shift: i8,
+    ) -> Result<Option<bool>, RepositoryError> {
+        let mut tx = self.pool.begin().await.map_err(storage)?;
+        let state: Option<String> =
+            sqlx::query_scalar("SELECT state FROM songs_requests WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(storage)?;
+        let Some(state) = state else {
+            return Ok(None);
+        };
+        if !matches!(
+            RequestState::parse(&state),
+            Some(RequestState::Queued | RequestState::Singing)
+        ) {
+            return Ok(Some(false));
+        }
+        sqlx::query("UPDATE songs_requests SET key_shift = ? WHERE id = ?")
+            .bind(key_shift)
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(storage)?;
+        tx.commit().await.map_err(storage)?;
+        Ok(Some(true))
     }
 
     async fn save_requests(
@@ -607,7 +642,7 @@ async fn insert_request(
     sqlx::query(concat!(
         "INSERT INTO songs_requests (",
         request_columns!(),
-        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ))
     .bind(&r.id)
     .bind(&r.song_id)
@@ -623,6 +658,7 @@ async fn insert_request(
     .bind(r.random)
     .bind(r.redemption.as_ref().map(|x| &x.id))
     .bind(r.redemption.as_ref().map(|x| &x.reward_id))
+    .bind(r.key_shift)
     .execute(&mut **tx)
     .await
     .map_err(storage)?;
@@ -710,6 +746,52 @@ pub(crate) mod tests {
             ["橘子", "小魚", "太晚"],
             "a live stream has no end yet"
         );
+    }
+
+    #[tokio::test]
+    async fn a_requests_key_starts_at_0_after_the_upgrade_and_outlives_a_restart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let options = SqliteConnectOptions::new()
+            .filename(tmp.path().join("songs.db"))
+            .create_if_missing(true)
+            .foreign_keys(true);
+        let open = async || {
+            SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(options.clone())
+                .await
+                .unwrap()
+        };
+        // A database from before the KEY: every migration but the last, and a request written then.
+        let pool = open().await;
+        let migrations: Vec<_> = MIGRATOR.iter().collect();
+        let (last, earlier) = migrations.split_last().unwrap();
+        assert!(
+            last.sql.as_str().contains("key_shift"),
+            "the KEY is the latest migration"
+        );
+        for m in earlier {
+            sqlx::raw_sql(m.sql.clone()).execute(&pool).await.unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO songs_requests (id, title, state, position, requested_at) \
+             VALUES ('old', '晴天', 'queued', 1, '2026-12-01T10:00:00.000000Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::raw_sql(last.sql.clone())
+            .execute(&pool)
+            .await
+            .unwrap();
+        let songs = SqliteSongs::new(pool.clone());
+        assert_eq!(songs.active_requests().await.unwrap()[0].key_shift, 0);
+
+        assert_eq!(songs.set_key_shift("old", -4).await.unwrap(), Some(true));
+        pool.close().await;
+        let songs = SqliteSongs::new(open().await);
+        assert_eq!(songs.active_requests().await.unwrap()[0].key_shift, -4);
+        assert_eq!(songs.set_key_shift("gone", 1).await.unwrap(), None);
     }
 
     /// A migrated database in memory, with foreign keys on as the Host opens it.

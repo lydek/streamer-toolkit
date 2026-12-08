@@ -62,12 +62,15 @@ pub fn start_requests(
 fn request_error(e: RequestError) -> Response {
     let status = match e {
         RequestError::NotFound => StatusCode::NOT_FOUND,
-        RequestError::Invalid | RequestError::InvalidRules => StatusCode::BAD_REQUEST,
+        RequestError::Invalid | RequestError::InvalidRules | RequestError::InvalidKey => {
+            StatusCode::BAD_REQUEST
+        }
         RequestError::AlreadyQueued
         | RequestError::QueueFull
         | RequestError::NotAllowed
         | RequestError::NothingToPick
-        | RequestError::Conflict => StatusCode::CONFLICT,
+        | RequestError::Conflict
+        | RequestError::Finished => StatusCode::CONFLICT,
         RequestError::Storage(_) | RequestError::SaveFailed => StatusCode::INTERNAL_SERVER_ERROR,
     };
     let code = match e {
@@ -107,6 +110,9 @@ pub struct RequestView {
     /// RFC 3339: when it was sung; `None` until then.
     #[schema(required)]
     finished_at: Option<String>,
+    /// Semitones up (+) or down (−) to sing it in; 0: the song's own key.
+    #[schema(minimum = -6, maximum = 6)]
+    key_shift: i8,
 }
 
 impl From<Request> for RequestView {
@@ -122,6 +128,7 @@ impl From<Request> for RequestView {
             random: r.random,
             requested_at: db::time(r.requested_at),
             finished_at: r.finished_at.map(db::time),
+            key_shift: r.key_shift,
         }
     }
 }
@@ -200,6 +207,13 @@ pub struct ManualRequest {
     /// Who it is for (at most 25 characters); empty or absent: nobody.
     #[serde(default)]
     viewer: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct KeyShift {
+    /// The KEY to sing it in (not a step): semitones up (+) or down (−) from the song's own key, 0.
+    #[schema(minimum = -6, maximum = 6)]
+    key_shift: i8,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -303,6 +317,31 @@ async fn redraw_request(State(s): State<Arc<Requests>>, Path(id): Path<String>) 
 )]
 async fn remove_request(State(s): State<Arc<Requests>>, Path(id): Path<String>) -> Response {
     done(s.remove(&id).await)
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/admin/song-requests/{id}/key",
+    tag = "admin",
+    params(("id" = String, Path, description = "A queued or singing request")),
+    request_body = KeyShift,
+    responses(
+        (status = 204, description = "Kept on this request; the page is told"),
+        (status = 400, description = "`songs.invalid_key`: not a whole number from -6 to 6", body = ErrorBody),
+        (status = 404, description = "`songs.not_found`", body = ErrorBody),
+        (status = 409, description = "`songs.request_finished`: sung or removed", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+async fn set_key_shift(
+    State(s): State<Arc<Requests>>,
+    Path(id): Path<String>,
+    body: Result<Json<KeyShift>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "songs.invalid_key");
+    };
+    done(s.set_key_shift(&id, body.key_shift).await)
 }
 
 #[utoipa::path(
@@ -412,6 +451,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
         .route("/api/admin/song-requests/order", put(reorder_requests))
         .route("/api/admin/song-requests/{id}/start", post(start_request))
         .route("/api/admin/song-requests/{id}/redraw", post(redraw_request))
+        .route("/api/admin/song-requests/{id}/key", put(set_key_shift))
         .route("/api/admin/song-requests/{id}", delete(remove_request))
         .route(
             "/api/admin/song-requests/reviews/{id}/accept",
@@ -430,6 +470,7 @@ pub fn request_routes(service: Arc<Requests>) -> Router {
     finish_request,
     redraw_request,
     remove_request,
+    set_key_shift,
     reorder_requests,
     accept_review,
     skip_review,

@@ -25,9 +25,9 @@ use crate::domain::{
     normalize,
     random::{self, History},
     requests::{
-        BLOCKED_MAX, BLOCKED_NAME_MAX_CHARS, Found, Outcome, PER_VIEWER_MAX, QUEUE_MAX,
-        REPLY_MAX_CHARS, REVIEW_MAX, Redemption, ReplyVars, Request, RequestState, Review,
-        SAME_SONG_DAYS_MAX, Settlement, cooldown_left, fill, find, is_blocked, open,
+        BLOCKED_MAX, BLOCKED_NAME_MAX_CHARS, Found, KEY_SHIFT_MAX, Outcome, PER_VIEWER_MAX,
+        QUEUE_MAX, REPLY_MAX_CHARS, REVIEW_MAX, Redemption, ReplyVars, Request, RequestState,
+        Review, SAME_SONG_DAYS_MAX, Settlement, cooldown_left, fill, find, is_blocked, open,
     },
     song_key,
 };
@@ -133,12 +133,16 @@ impl Queue {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Upcoming {
     pub id: String,
+    /// `None` once the song was deleted from the list.
+    pub song_id: Option<String>,
     pub title: String,
     /// Empty: no artist.
     pub artist: String,
     /// `None` when the song has none, or was deleted from the list.
     pub youtube_url: Option<String>,
     pub singing: bool,
+    /// Semitones up (+) or down (−) to sing it in; 0: the song's own key.
+    pub key_shift: i8,
 }
 
 /// What Twitch made of a settlement; error values are stable `<area>.<reason>` codes.
@@ -185,6 +189,12 @@ pub(crate) enum RequestError {
     NotAllowed,
     #[error("songs.invalid")]
     Invalid,
+    /// A KEY shift that is not −6 to +6.
+    #[error("songs.invalid_key")]
+    InvalidKey,
+    /// The request was sung or removed, so it no longer changes.
+    #[error("songs.request_finished")]
+    Finished,
     /// 隨機點歌 has no other song to draw.
     #[error("songs.nothing_to_pick")]
     NothingToPick,
@@ -245,6 +255,13 @@ pub trait RequestRepository: Send + Sync + 'static {
         id: &str,
         song: &Song,
     ) -> impl Future<Output = Result<bool, RepositoryError>> + Send;
+    /// Sets request `id`'s KEY shift while it is queued or singing, checked and written in one transaction: whether it
+    /// was (`false`: sung or removed, nothing is written), or `None` when there is no such request.
+    fn set_key_shift(
+        &self,
+        id: &str,
+        key_shift: i8,
+    ) -> impl Future<Output = Result<Option<bool>, RepositoryError>> + Send;
     /// When each song was last requested and last picked at random.
     fn history(&self) -> impl Future<Output = Result<History, RepositoryError>> + Send;
     /// Whether redemption `id` already came here (a request, a review, or settled).
@@ -587,6 +604,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 finished_at: None,
                 random: false,
                 redemption: None,
+                key_shift: 0,
             }),
             queued + 1,
         ))
@@ -958,6 +976,8 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                     .and_then(|s| s.youtube_url.clone()),
                 singing: r.state == RequestState::Singing,
                 id: r.id,
+                song_id: r.song_id,
+                key_shift: r.key_shift,
                 title: r.title,
                 artist: r.artist,
             })
@@ -1056,6 +1076,22 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         }
         self.tell_changed().await;
         Ok(())
+    }
+
+    /// Sets queued or singing request `id`'s KEY shift (−6 to +6) and tells the page; refused, nothing changes.
+    pub(crate) async fn set_key_shift(&self, id: &str, key_shift: i8) -> Result<(), RequestError> {
+        if !(-KEY_SHIFT_MAX..=KEY_SHIFT_MAX).contains(&key_shift) {
+            return Err(RequestError::InvalidKey);
+        }
+        let _one = self.lock.lock().await;
+        match self.repo.set_key_shift(id, key_shift).await? {
+            None => Err(RequestError::NotFound),
+            Some(false) => Err(RequestError::Finished),
+            Some(true) => {
+                self.tell_changed().await;
+                Ok(())
+            }
+        }
     }
 
     /// Puts the queued requests in the order of `ids`, which must name each of them once.
