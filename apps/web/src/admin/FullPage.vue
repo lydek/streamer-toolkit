@@ -140,7 +140,14 @@ const setTopHeight = () => {
   el.classList.toggle('pinned', pinned)
   root.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
 }
-const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(setTopHeight)
+// Also on resize: a narrower window can leave the current page tab past the edge.
+const observer =
+  typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver(() => {
+        setTopHeight()
+        revealCurrentTab(pageTabsEl.value)
+      })
 // A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
 // when one page component serves several tabs (/music, /music-playlists, /music-library) and is not mounted again.
 const pageTabsEl = ref<HTMLElement>()
