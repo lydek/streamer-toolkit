@@ -129,7 +129,7 @@
         </FormRow>
         <template #foot>
           <template v-if="kind === 'poll'">
-            <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="!ready || busy" @click="save" />
+            <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="!ready || busy || !templates" @click="save" />
             <Button :label="t('polls.start')" :disabled="!ready || busy || poll?.status === 'active'" @click="start(draft())" />
           </template>
           <Button v-else :label="t('polls.start')" :disabled="!ready || busy || predictionOn" @click="startPrediction" />
@@ -138,7 +138,11 @@
 
       <section v-if="kind === 'poll'" class="tbl-wrap" aria-labelledby="polls-saved">
         <h3 id="polls-saved" class="tbl-head">{{ t('polls.saved') }}</h3>
-        <div v-if="!templates.length" class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('polls.noSaved') }}</b></div>
+        <p v-if="templatesFailed" role="alert">{{ templatesFailed }}</p>
+        <template v-if="!templates">
+          <p v-if="!templatesFailed" class="empty-cell">{{ t('app.loading') }}</p>
+        </template>
+        <div v-else-if="!templates.length" class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('polls.noSaved') }}</b></div>
         <ul v-else class="saved">
           <li v-for="(tpl, i) in templates" :key="i">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
@@ -178,6 +182,7 @@ import FullPage from './FullPage.vue'
 import { shortClockText } from '../clock'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
+import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -209,8 +214,8 @@ const liveLine = computed(() =>
 )
 const kind = ref<Kind>('poll')
 const maxChoices = computed(() => (kind.value === 'poll' ? MAX_CHOICES : MAX_OUTCOMES))
-const templates = ref<Template[]>([])
-const loadFailed = ref('')
+// Undefined until read: saving writes the whole list, so it waits for the saved one.
+const templates = ref<Template[]>()
 const busy = ref(false)
 const title = ref('')
 const choices = ref(['', ''])
@@ -253,13 +258,31 @@ const predictionState = computed(() => {
 })
 const ready = computed(() => !!title.value.trim() && choices.value.filter((c) => c.trim()).length >= MIN_CHOICES)
 
+const { failed: loadFailed, invalidate: contestWritten } = useReloadOnTwitchReady(
+  () => api(client.GET('/api/admin/polls')),
+  (c) => (contest.value = c),
+)
+const { failed: templatesFailed, invalidate: templatesWritten } = useReloadOnTwitchReady(
+  () => api(client.GET('/api/admin/polls/templates')),
+  (list) => (templates.value = list),
+)
+// What the page writes itself is newer than any read still on its way.
+function setContest(c: typeof contest.value) {
+  contestWritten()
+  contest.value = c
+}
+function setTemplates(list: typeof templates.value) {
+  templatesWritten()
+  templates.value = list
+}
+
 // The live result: the latest `twitch.contest`, in the snapshot after every (re)connect too.
 useLiveEvents(2000, (msg: Incoming) => {
   if (msg.type === 'snapshot') {
     const last = msg.payload['twitch.contest'].at(-1)
-    if (last) contest.value = last.payload
+    if (last) setContest(last.payload)
   } else if (msg.type === 'twitch.contest') {
-    contest.value = msg.payload
+    setContest(msg.payload)
   }
 })
 
@@ -288,21 +311,21 @@ async function run(action: () => Promise<void>) {
 
 const start = (tpl: Template) =>
   run(async () => {
-    contest.value = await api(client.POST('/api/admin/polls', { body: tpl }))
+    setContest(await api(client.POST('/api/admin/polls', { body: tpl })))
     toast.add(successToast(t('polls.started')))
   })
 
 const startPrediction = () =>
   run(async () => {
     const d = draft()
-    contest.value = await api(client.POST('/api/admin/predictions', { body: { title: d.title, outcomes: d.choices, seconds: d.seconds } }))
+    setContest(await api(client.POST('/api/admin/predictions', { body: { title: d.title, outcomes: d.choices, seconds: d.seconds } })))
     toast.add(successToast(t('polls.predictionStarted')))
   })
 
 const endPrediction = (body: PredictionEnd) =>
   run(async () => {
     const id = prediction.value!.id
-    contest.value = await api(client.POST('/api/admin/predictions/{id}/end', { params: { path: { id } }, body }))
+    setContest(await api(client.POST('/api/admin/predictions/{id}/end', { params: { path: { id } }, body })))
   })
 
 // Resolving pays out and canceling refunds, on Twitch and for good: each is confirmed first.
@@ -320,21 +343,15 @@ function onConfirmClose() {
 const endPoll = () =>
   run(async () => {
     const id = poll.value!.id
-    contest.value = await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } }))
+    setContest(await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } })))
   })
 
 const saveTemplates = (next: Template[]) =>
   run(async () => {
-    templates.value = await api(client.PUT('/api/admin/polls/templates', { body: next }))
+    setTemplates(await api(client.PUT('/api/admin/polls/templates', { body: next })))
   })
-const save = () => saveTemplates([...templates.value, draft()])
-const remove = (i: number) => saveTemplates(templates.value.filter((_, n) => n !== i))
-
-api(client.GET('/api/admin/polls')).then(
-  (c) => (contest.value = c),
-  (e: unknown) => (loadFailed.value = message(e)),
-)
-void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.value = list), () => {})
+const save = () => saveTemplates([...templates.value!, draft()])
+const remove = (i: number) => saveTemplates(templates.value!.filter((_, n) => n !== i))
 </script>
 
 <style scoped>

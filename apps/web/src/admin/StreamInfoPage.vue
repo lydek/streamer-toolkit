@@ -70,7 +70,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -79,6 +79,7 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
+import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 
 // Twitch's limits, checked again by the Host.
 const TITLE_MAX = 140
@@ -89,7 +90,6 @@ const LANGUAGES = ['zh', 'en', 'ja', 'ko']
 const { t, te } = useI18n()
 const toast = useToast()
 const loaded = ref(false)
-const loadFailed = ref('')
 const busy = ref(false)
 const title = ref('')
 // While typing, the box holds the text; only a category picked from the list is saved.
@@ -163,6 +163,7 @@ async function save() {
         },
       }),
     )
+    infoWritten()
     onTwitch.value = sent
     toast.add(successToast(t('streamInfo.updated')))
   } catch (e) {
@@ -172,19 +173,19 @@ async function save() {
   }
 }
 
-onMounted(async () => {
-  try {
-    const info = await api(client.GET('/api/admin/stream-info'))
+const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
+  () => api(client.GET('/api/admin/stream-info')),
+  (info) => {
+    // A reread never replaces what has been typed but not saved.
+    if (loaded.value && form.value !== onTwitch.value) return
     title.value = info.title
     category.value = info.category ?? null
     tags.value = info.tags
     language.value = info.language || 'zh'
     onTwitch.value = form.value
     loaded.value = true
-  } catch (e) {
-    loadFailed.value = message(e)
-  }
-})
+  },
+)
 </script>
 
 <style scoped>

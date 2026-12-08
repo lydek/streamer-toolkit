@@ -4,7 +4,7 @@ import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { setServicesDown } from './status'
+import { setTwitchOverview, setServicesDown } from './status'
 import StreamInfoPage from './StreamInfoPage.vue'
 import { testRouter } from './testRouter'
 
@@ -31,7 +31,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
   toastAdd.mockReset()
   setServicesDown({ twitch: false, obs: false })
+  setTwitchOverview(undefined)
 })
+
+const signIn = () =>
+  setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: [], status: { state: 'signed_in', user_id: '1', login: 'me' } })
 
 async function open() {
   const w = mount(StreamInfoPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
@@ -137,4 +141,22 @@ it('compares the title as it is sent, without the spaces around it', async () =>
   expect(w.text()).toContain(t('streamInfo.synced'))
   await w.get('#si-title').setValue('雜談')
   expect(w.text()).toContain(t('streamInfo.synced'))
+})
+
+it('reads again once Twitch is signed in, clearing the error but keeping what was typed', async () => {
+  const get = vi.spyOn(client, 'GET').mockImplementation((() => refused('twitch.sign_in_required')) as never)
+  const w = await open()
+  const titleBox = () => (w.get('#si-title').element as HTMLInputElement).value
+  get.mockImplementation((() => ok({ title: '週二點歌夜', category: null, tags: [], language: 'zh' })) as never)
+  signIn()
+  await flushPromises()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+  expect(titleBox()).toBe('週二點歌夜')
+
+  await w.get('#si-title').setValue('還沒存')
+  setTwitchOverview(undefined)
+  await flushPromises()
+  signIn()
+  await flushPromises()
+  expect(titleBox()).toBe('還沒存')
 })
