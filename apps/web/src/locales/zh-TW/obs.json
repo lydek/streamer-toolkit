@@ -304,6 +304,7 @@
     "notConnected": "連上 OBS 才看得到 Overlay 在哪些場景；網址照樣可以複製。",
     "overlay": "Overlay",
     "shows": "顯示什麼",
+    "board": "榜",
     "inScene": "在「{scene}」",
     "otherScenes": "其他場景",
     "size": "建議大小",
@@ -366,7 +367,6 @@
       "avatar": "麥克風形象",
       "requests": "觀眾點的 YouTube 影片",
       "leaderboard": "這個榜在這段期間的排名",
-      "leaderboardOther": "每個「榜＋期間」是一個來源，從排行榜頁複製",
       "shoutouts": "SO 時播的 Clip",
       "credits": "片尾名單"
     },

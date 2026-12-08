@@ -19,7 +19,7 @@
       <section v-for="k in KINDS" :key="k" class="board" :aria-labelledby="`lb-${k}`">
         <div class="board-head">
           <h2 :id="`lb-${k}`">{{ t(`overlay.leaderboard.${k}`) }}</h2>
-          <RouterLink to="/obs-sources" class="in-obs" :class="inObs(k).length ? 'tint-green' : 'tint-muted'">
+          <RouterLink to="/obs-sources#leaderboard-other" class="in-obs" :class="inObs(k).length ? 'tint-green' : 'tint-muted'">
             {{ inObs(k).length ? t('leaderboard.inObs', { periods: inObs(k).join('、') }) : t('obsStatus.missing') }}
           </RouterLink>
         </div>
@@ -48,12 +48,10 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
-import { obsPresence, useObsSources } from './obsSources'
+import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from './obsSources'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
-const PERIODS: Period[] = ['stream', 'month', 'all']
-const KINDS: Kind[] = ['bits', 'gifts', 'chat', 'checkins']
 
 const { t } = useI18n()
 const period = ref<Period>('stream')
@@ -71,7 +69,7 @@ const valueText = (k: Kind, value: number) => {
 const obsSources = useObsSources(true)
 const inObs = (k: Kind) =>
   PERIODS.filter((p) => {
-    const presence = obsPresence(`/overlay/leaderboard/?board=${k}&period=${p}`, obsSources.value)
+    const presence = obsPresence(leaderboardUrl(k, p), obsSources.value)
     return presence.kind === 'in' || presence.kind === 'duplicate'
   }).map((p) => t(`leaderboard.periods.${p}`))
 

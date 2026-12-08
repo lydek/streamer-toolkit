@@ -43,7 +43,7 @@ export interface OverlayRow {
   /** Unique per row: the overlay's ID, or the leaderboard's address for one board and period. */
   key: string
   entry: OverlayEntry
-  /** The address to copy; absent for a grey row and for 「排行榜：其他」. */
+  /** The address to copy; absent for a grey row and for 「排行榜：其他」 until `pickedBoard`. */
   url?: string
   /** Board and period of a leaderboard row. */
   board?: { board: string; period: string }
@@ -54,6 +54,10 @@ export interface OverlayRow {
 }
 
 const pathOf = (overlay: string) => overlay.split('?')[0]
+
+export const BOARDS: Schemas['BoardKind'][] = ['bits', 'gifts', 'chat', 'checkins']
+export const PERIODS: Schemas['Period'][] = ['stream', 'month', 'all']
+export const leaderboardUrl = (board: string, period: string) => `/overlay/leaderboard/?board=${board}&period=${period}`
 
 type T = (key: string, values?: Record<string, unknown>) => string
 
@@ -152,6 +156,13 @@ export function overlayRows(sources: Schemas['OverlaySource'][], off: Set<string
     })
     return [...boards, row('leaderboard-other', o, [])]
   })
+}
+
+/** 「排行榜：其他」 with a board and period picked: that board as OBS has it, else a source still to be made. */
+export function pickedBoard(rows: OverlayRow[], board: string, period: string): OverlayRow {
+  const other = rows.find((r) => r.key === 'leaderboard-other')!
+  const mine = rows.find((r) => r.board?.board === board && r.board.period === period)
+  return { ...(mine ?? { ...other, url: leaderboardUrl(board, period), board: { board, period } }), key: other.key }
 }
 
 /** What OBS has of one overlay, for the status link on its pages. */

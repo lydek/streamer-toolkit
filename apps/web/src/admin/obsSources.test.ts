@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, presenceTint, sourceSize, useObsSources } from './obsSources'
+import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, pickedBoard, presenceTint, sourceSize, useObsSources } from './obsSources'
 
 const source = (name: string, overlay: string, scenes: string[], indirect: { scene: string; via: 'group' | 'nested' }[] = []) => ({ name, overlay, scenes, indirect })
 
@@ -20,6 +20,18 @@ describe('overlayRows', () => {
     const goals = rows.find((r) => r.key === 'goals')!
     expect([goals.url, goals.entry.path]).toEqual([undefined, undefined])
     expect(rows.find((r) => r.key === 'songs')!.url).toContain('/overlay/songs/')
+  })
+
+  it('acts as the picked board in 「排行榜：其他」: the one OBS has, else a new one', () => {
+    const overlay = '/overlay/leaderboard/?period=stream&board=bits'
+    const rows = overlayRows([{ name: 'Bits', overlay, scenes: ['Game'], indirect: [] }])
+    expect(pickedBoard(rows, 'bits', 'stream')).toMatchObject({ key: 'leaderboard-other', url: overlay, scenes: ['Game'] })
+    expect(pickedBoard(rows, 'chat', 'all')).toMatchObject({
+      key: 'leaderboard-other',
+      url: '/overlay/leaderboard/?board=chat&period=all',
+      board: { board: 'chat', period: 'all' },
+      scenes: [],
+    })
   })
 
   it('gives a leaderboard one row per board and period in OBS, then 「其他」', () => {

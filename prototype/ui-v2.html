@@ -7713,7 +7713,10 @@ function renderObsSources() {
       ? `<details class="add-scene"><summary class="btn btn-text">另外 ${others.length} 個場景</summary><div class="add-scene-menu">${others.map((x) => `<button class="btn btn-text" type="button" data-goscene="${x}">${x}${x === OBS_LIVE ? ' <small>直播中</small>' : ''}</button>`).join('')}</div></details>`
       : '<span class="muted">—</span>'
     const dup = o.sources > 1 ? ' <span class="chip unfulfilled">2 個來源</span>' : ''
-    tr.innerHTML = `<td><b>${o.name}</b>${dup}</td><td class="note">${o.shows}</td>
+    // 「排行榜：其他」 picks which board and period its switch and copy button act on.
+    const pick = (key, label, list) => `<select data-i="${i}" data-pick="${key}" aria-label="${label}">${list.map((x) => `<option${o[key] === x ? ' selected' : ''}>${x}</option>`).join('')}</select>`
+    const shows = o.name === '排行榜：其他' ? `${pick('board', '榜', ['小奇點', '送禮訂閱', '聊天', '打卡'])} ${pick('period', '期間', ['本場', '本月', '全部'])}` : o.shows
+    tr.innerHTML = `<td><b>${o.name}</b>${dup}</td><td class="note">${shows}</td>
       <td><label class="switch"><input type="checkbox" role="switch" data-i="${i}" ${o.scenes.includes(scene) ? 'checked' : ''} aria-label="「${o.name}」放在「${scene}」"><span></span></label></td>
       <td>${otherCell}</td><td class="when">${o.size}</td>
       <td class="num"><button class="btn btn-text" type="button" data-toast="success:已複製「${o.name}」的 OBS 網址。"><i class="pi pi-copy"></i>複製網址</button></td>`
@@ -7755,6 +7758,7 @@ document.getElementById('obs-src-body').addEventListener('click', (e) => {
 })
 document.getElementById('obs-src-body').addEventListener('change', (e) => {
   const o = OBS_SRC[e.target.dataset.i], scene = document.getElementById('obs-scene').value
+  if (e.target.dataset.pick) { o[e.target.dataset.pick] = e.target.value; return }
   o.scenes = e.target.checked ? [...o.scenes, scene] : o.scenes.filter((x) => x !== scene)
   renderObsSources()
 })

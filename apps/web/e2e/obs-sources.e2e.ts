@@ -1,6 +1,6 @@
-// OBS 來源 page layout, with the admin API mocked (adding and removing sources are tested in obsSources.test.ts).
+// OBS 來源 page layout and the leaderboard row, with the admin API mocked (more of adding and removing in obsSources.test.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin } from './fixtures'
+import { mockAdmin, zh } from './fixtures'
 
 const modules = ['chat', 'alerts', 'checkin', 'counter', 'sound', 'bgm', 'screen-tools', 'warnings', 'polls'].map((id) => ({ id, enabled: true, closed: false }))
 
@@ -54,4 +54,32 @@ test('on a phone each row keeps its padding inside the card and the copy button 
   await open(page)
   const [card, cell] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('tbody tr:not(.group) th').first().boundingBox()])
   expect(cell!.x - card!.x).toBeGreaterThan(8)
+})
+
+test('「排行榜：其他」 adds a picked board to the scene, or copies its address, when OBS has no leaderboard source', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page)
+  const row = page.locator('#leaderboard-other')
+  const url = '/overlay/leaderboard/?board=gifts&period=month'
+  await row.getByRole('combobox', { name: zh.obsSources.board }).click()
+  await page.getByRole('option', { name: zh.overlay.leaderboard.gifts }).click()
+  await row.getByRole('combobox', { name: zh.leaderboard.period }).click()
+  await page.getByRole('option', { name: zh.leaderboard.periods.month }).click()
+
+  await row.getByRole('button', { name: zh.obsSources.copyFor.replace('{name}', zh.obsSources.names.leaderboardOther) }).click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url, page.url()).href)
+
+  const added = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/admin/obs/sources'))
+  await row.locator('.p-toggleswitch').click()
+  expect((await added).postDataJSON()).toMatchObject({ scene: 'Game', overlay: url, width: 400, height: 500 })
+})
+
+test("the leaderboard page's OBS chip lands on 「排行榜：其他」", async ({ page }) => {
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/obs/sources', (r) => r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [] } }))
+  await page.route('**/api/admin/leaderboard', (r) => r.fulfill({ json: { boards: [] } }))
+  await page.goto('/admin/leaderboard')
+  await page.getByRole('link', { name: zh.obsStatus.missing }).first().click()
+  await expect(page.locator('#leaderboard-other')).toBeFocused()
+  await expect(page.locator('#leaderboard-other')).toBeInViewport()
 })
