@@ -45,7 +45,7 @@
       "fallback": "第一次聊天：讀不到 Twitch 的標記，改用本工具第一次看到這位觀眾。"
     },
     "heading": "Twitch 連線",
-    "guide": "請先到 Twitch Developer Console 註冊一個 app：類別選「Public」，OAuth Redirect URL 填 {url}，再把產生的 Client ID 貼到這裡。",
+    "guide": "請先到 Twitch Developer Console 註冊一個 app：Category 選「Other」、Client Type 選「Public」，OAuth Redirect URL 填 {url}，再把產生的 Client ID 貼到這裡。",
     "clientId": "Client ID",
     "save": "儲存",
     "cancel": "取消",

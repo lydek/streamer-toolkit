@@ -247,6 +247,39 @@ test('the Twitch card names the account once, signs out from its head, and folds
   await expect(card.getByRole('button', { name: zh.twitch.login })).toBeFocused()
 })
 
+test('without a Client ID the Twitch card shows 登入 Twitch with the Client ID open; 登入 goes to the field until one is saved', async ({ page }) => {
+  const state = await mockAdmin(page, { overview: { client_id: '', scopes: [], status: { state: 'signed_out' } } })
+  const saved: string[] = []
+  await page.route('**/api/admin/twitch/client-id', (r) => {
+    const { client_id } = r.request().postDataJSON()
+    saved.push(client_id)
+    state.overview = { client_id, scopes: [], status: { state: 'signed_out' } }
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/admin/settings/connections')
+  const card = page.locator('section.conn-card', { has: page.locator('h2#twitch') })
+  const field = card.getByLabel(zh.twitch.clientId, { exact: true })
+  const login = card.getByRole('button', { name: zh.twitch.login })
+  await expect(login).toBeVisible()
+  await expect(field).toBeVisible()
+
+  // Folded by hand, 登入 opens it again and goes to the field.
+  await card.locator('details > summary').click()
+  await expect(field).toBeHidden()
+  await login.click()
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await field.fill('newcid')
+  await field.press('Enter')
+  await expect(card.locator('details > summary')).toBeFocused()
+  await expect(field).toBeHidden()
+  expect(saved).toEqual(['newcid'])
+  // With a Client ID, 登入 starts signing in: the permission list comes first.
+  await login.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
 test("troubleshooting says how a first-time chatter is told, only while signed in", async ({ page }) => {
   const conn = (signedIn: boolean) => ({ twitch_signed_in: signedIn, twitch_latency_ms: signedIn ? 80 : null, eventsub_connected: signedIn, eventsub_subscriptions: null, obs_connected: false })
   let signedIn = true

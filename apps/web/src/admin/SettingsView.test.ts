@@ -624,3 +624,27 @@ describe('SettingsView', () => {
     GETS['/api/admin/update'] = { current: '0.1.0', available: null, check: true, can_check: true }
   })
 })
+
+describe('Settings › Connections without a Client ID', () => {
+  it('sends and reads nothing when 登入 Twitch is pressed: it goes to the Client ID field', async () => {
+    twitchStatus({ client_id: '', status: { state: 'signed_out' }, eventsub_connected: false, irc_connected: false, scopes: [] })
+    const wrapper = await mountSettings('connections')
+    try {
+      await flushPromises()
+      const listBefore = picking.value
+      client.GET.mockClear()
+      client.POST.mockClear()
+      client.PUT.mockClear()
+      await wrapper.findAll('button').find((b) => b.text() === i18n.global.t('twitch.login'))!.trigger('click')
+      await flushPromises()
+      expect(document.activeElement?.id).toBe('client-id')
+      expect(client.GET).not.toHaveBeenCalled()
+      expect(client.POST).not.toHaveBeenCalled()
+      expect(client.PUT).not.toHaveBeenCalled()
+      expect(picking.value).toBe(listBefore)
+    } finally {
+      setTwitchOverview(undefined)
+      wrapper.unmount()
+    }
+  })
+})
