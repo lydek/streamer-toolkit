@@ -47,25 +47,20 @@ impl Obs {
     /// Runs until the task is dropped; host, port or password changes start a new task.
     pub async fn run(self) {
         self.set(ObsStatus::CONNECTING);
-        let mut failures = 0u32;
+        let mut backoff = crate::Backoff::default();
         loop {
             let ended = match self.connect().await {
                 Ok(client) => {
                     let client = Arc::new(client);
-                    // Connected (and open to commands) only once the state is read: a read that keeps failing
-                    // backs off like a failed connection instead of reconnecting every second.
-                    if self.follow(&client).await {
-                        failures = 0;
-                    }
+                    self.follow(&client, &mut backoff).await;
                     self.unshare(&client);
                     self.set_state(&StreamingState::default());
                     ObsStatus::reconnecting(Some("obs.disconnected"))
                 }
                 Err(status) => status,
             };
-            failures += 1;
             self.set(ended);
-            tokio::time::sleep(crate::backoff(failures)).await;
+            tokio::time::sleep(backoff.ended()).await;
         }
     }
 
@@ -152,18 +147,20 @@ impl Obs {
 
 impl Obs {
     /// Keeps the state current until obs-websocket closes the connection (OBS exits, the server stops or the
-    /// socket drops), or a read fails, which ends the connection so the next one starts fresh. Reports connected
-    /// and lets commands use `client` once the first read succeeds, and returns whether it did.
-    async fn follow(&self, client: &Arc<Client>) -> bool {
+    /// socket drops), or a read fails, which ends the connection so the next one starts fresh. Reports connected,
+    /// lets commands use `client` and marks `backoff` up only once the first read succeeds, so a read that keeps
+    /// failing backs off like a failed connection.
+    async fn follow(&self, client: &Arc<Client>, backoff: &mut crate::Backoff) {
         // Subscribed before reading, so no change between the read and the first event is lost.
         let Ok(mut events) = client.events() else {
-            return false;
+            return;
         };
         // Events that arrive during a read, applied after it.
         let mut pending = VecDeque::new();
         let Some(mut state) = self.read(client, &mut events, &mut pending).await else {
-            return false;
+            return;
         };
+        backoff.up();
         self.share(client);
         self.set(ObsStatus::CONNECTED);
         self.set_state(&state);
@@ -179,12 +176,12 @@ impl Obs {
                     };
                     match next {
                         Some(Some(event)) => event,
-                        Some(None) => return true,
+                        Some(None) => return,
                         None => {
                             reread_at = None;
                             match self.read(client, &mut events, &mut pending).await {
                                 Some(fresh) => state = fresh,
-                                None => return true,
+                                None => return,
                             }
                             self.set_state(&state);
                             continue;
@@ -197,7 +194,7 @@ impl Obs {
                 continue;
             }
             match apply(&mut state, &event) {
-                Change::Closed => return true,
+                Change::Closed => return,
                 Change::None => continue,
                 Change::Reread => {
                     reread_at.get_or_insert_with(|| tokio::time::Instant::now() + REREAD_DELAY);

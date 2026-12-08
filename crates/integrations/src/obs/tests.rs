@@ -861,6 +861,25 @@ async fn status_follows_obs_closing_and_coming_back() {
 }
 
 #[tokio::test]
+async fn a_connection_dropped_right_after_connecting_backs_off() {
+    let fake = FakeObs::default();
+    let mut rx = run(start(fake.clone()).await, None);
+    for _ in 0..2 {
+        reaches(&mut rx, ObsStatus::CONNECTED).await;
+        fake.exit.notify_one();
+        reaches(&mut rx, ObsStatus::reconnecting(Some("obs.disconnected"))).await;
+    }
+    let dropped = tokio::time::Instant::now();
+    reaches(&mut rx, ObsStatus::CONNECTED).await;
+    // The second retry waits 2 s, not 1 s again.
+    assert!(
+        dropped.elapsed() >= Duration::from_millis(1800),
+        "{:?}",
+        dropped.elapsed()
+    );
+}
+
+#[tokio::test]
 async fn a_state_read_that_keeps_failing_backs_off_and_never_shows_connected() {
     let fake = FakeObs {
         fail_read: true,
