@@ -143,6 +143,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     polls: { state: 'ready', text: t('polls.tile') },
     commands: { state: 'ready', text: t('bot.tile') },
     songs: { state: 'ready', text: t('songs.tile') },
+    raids: { state: 'ready', text: t('raids.tile') },
     credits: creditsLine(d.credits, t),
     shoutouts:
       status === 'open' && d.live.clip
