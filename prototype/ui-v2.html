@@ -5604,7 +5604,9 @@ document.addEventListener('click', (e) => {
     const li = t.closest('li')
     openDialog(t.dataset.dialog, t.dataset.dialog === 'skip' ? (v) => { if (v === 'skip') { li?.remove(); toast('info', '已略過這筆兌換。') } } : null)
   }
-  if (t.dataset.tw) setTwitch(t.dataset.tw)
+  // 登入 Twitch with no Client ID yet goes to the Client ID field instead of starting a sign-in.
+  if (t.dataset.tw === 'pending' && !document.getElementById('cid').value.trim()) { document.getElementById('tw-cid').open = true; document.getElementById('cid').focus() }
+  else if (t.dataset.tw) setTwitch(t.dataset.tw)
   if (t.dataset.sectionGo) document.querySelector(`[data-section="${t.dataset.sectionGo}"]`)?.click()
 })
 

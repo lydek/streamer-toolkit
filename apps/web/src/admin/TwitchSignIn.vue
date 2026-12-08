@@ -2,7 +2,8 @@
   <!-- Twitch Client ID and sign-in, in the connections drawer, in Settings → Twitch and in first-run setup (`place`). -->
   <p v-if="!overview">{{ t('app.loading') }}</p>
 
-  <form v-else-if="!overview.client_id || editingClientId" @submit.prevent="saveClientId">
+  <!-- Settings keeps 登入 Twitch in view and the Client ID in its fold below, open while there is none. -->
+  <form v-else-if="(!overview.client_id && place !== 'settings') || editingClientId" @submit.prevent="saveClientId">
     <i18n-t keypath="twitch.guide" tag="p" scope="global">
       <template #url><code>http://localhost</code></template>
     </i18n-t>
@@ -33,12 +34,15 @@
 
     <div v-else-if="overview.status.state !== 'signed_in'" class="stack">
       <p v-if="overview.status.state === 'failed'" role="alert">{{ errorMessage(overview.status.code) }}</p>
-      <Button ref="primary" :label="t('twitch.login')" icon="pi pi-sign-in" :disabled="busy" @click="login" />
+      <Button ref="primary" :label="t('twitch.login')" icon="pi pi-sign-in" :disabled="busy" @click="overview.client_id ? login() : toClientId()" />
     </div>
 
     <!-- Settings folds the Client ID away; setup changes it on its own step (上一步). -->
     <details v-if="place === 'settings'" ref="clientIdBox" class="client-id" @toggle="onClientIdToggle">
       <summary>{{ t('twitch.clientId') }}</summary>
+      <i18n-t keypath="twitch.guide" tag="p" scope="global" class="guide">
+        <template #url><code>http://localhost</code></template>
+      </i18n-t>
       <form @submit.prevent="saveClientId">
         <label for="client-id" class="sr-only">{{ t('twitch.clientId') }}</label>
         <InputText id="client-id" v-model="clientIdInput" autocomplete="off" required />
@@ -53,7 +57,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
@@ -101,6 +105,23 @@ const saveClientId = () =>
 // Opening the folded Client ID starts from the saved one.
 function onClientIdToggle() {
   if (clientIdBox.value?.open) clientIdInput.value = props.overview?.client_id ?? ''
+}
+// Open while there is no Client ID: set when the fold appears or the ID changes, never bound, so folding it by hand
+// stays folded through other re-renders.
+watch(
+  [clientIdBox, () => props.overview?.client_id],
+  ([box, id]) => {
+    if (box && !id) box.open = true
+  },
+  { flush: 'post' },
+)
+// 登入 Twitch without a Client ID cannot sign in: it goes to the field instead, outside `run` so nothing is read or sent.
+async function toClientId() {
+  const box = clientIdBox.value
+  if (!box) return
+  box.open = true
+  await nextTick()
+  box.querySelector('input')?.focus()
 }
 // The permission list comes first; the sign-in grants what is ticked there.
 const login = () => act(() => signIn())
@@ -164,6 +185,11 @@ function startEditClientId() {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.client-id .guide {
+  margin: 0.5rem 0 0;
+  color: var(--p-text-muted-color);
 }
 
 .client-id summary {

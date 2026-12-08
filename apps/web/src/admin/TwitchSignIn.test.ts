@@ -154,6 +154,81 @@ describe('TwitchSignIn code and place', () => {
     expect(document.activeElement?.tagName).toBe('SUMMARY')
   })
 
+  const noClientId: Schemas['Overview'] = { ...signedOut, client_id: '' }
+  // The fold opens after mounting; its toggle event (which fills the field from the saved ID) comes a task later.
+  const opened = async () => {
+    await flushPromises()
+    await new Promise((r) => setTimeout(r))
+  }
+  const inSettings = (overview: Schemas['Overview'], run: (action: () => Promise<unknown>) => Promise<void>) =>
+    mount(TwitchSignIn, { props: { overview, busy: false, run, place: 'settings' }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+
+  it('in Settings without a Client ID, shows 登入 Twitch with the Client ID open below, and 登入 goes to the field', async () => {
+    const run = vi.fn(async (action: () => Promise<unknown>) => void (await action()))
+    const listBefore = picking.value
+    const wrapper = inSettings(noClientId, run)
+    await opened()
+    const box = wrapper.get('details.client-id').element as HTMLDetailsElement
+    expect(box.open).toBe(true)
+    expect(box.textContent).toContain('http://localhost')
+    expect(wrapper.find('form:not(details form)').exists()).toBe(false)
+
+    // Folded by hand, it stays folded through other changes.
+    box.open = false
+    await wrapper.setProps({ busy: true })
+    await wrapper.setProps({ busy: false })
+    expect(box.open).toBe(false)
+
+    await wrapper.findAll('button').find((b) => b.text() === t('twitch.login'))!.trigger('click')
+    await flushPromises()
+    expect(box.open).toBe(true)
+    expect(document.activeElement?.id).toBe('client-id')
+    // Nothing is read or sent, and no permission list opens.
+    expect(run).not.toHaveBeenCalled()
+    expect(client.POST).not.toHaveBeenCalled()
+    expect(picking.value).toBe(listBefore)
+  })
+
+  it('in Settings without a Client ID, folds it after saving, and 登入 then signs in', async () => {
+    client.PUT.mockResolvedValue(ok())
+    const wrapper = inSettings(noClientId, async (action) => {
+      await action()
+      await wrapper.setProps({ overview: signedOut })
+    })
+    await opened()
+    await wrapper.get('#client-id').setValue('newcid')
+    await wrapper.get('details form').trigger('submit')
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/twitch/client-id', { body: { client_id: 'newcid' } })
+    expect((wrapper.get('details.client-id').element as HTMLDetailsElement).open).toBe(false)
+    expect(document.activeElement?.tagName).toBe('SUMMARY')
+    await wrapper.findAll('button').find((b) => b.text() === t('twitch.login'))!.trigger('click')
+    await flushPromises()
+    expect(picking.value).toBeDefined()
+    picking.value!.done(undefined)
+    await flushPromises()
+  })
+
+  it('in Settings, keeps the Client ID open with what was typed when saving it fails', async () => {
+    client.PUT.mockRejectedValue(new Error('refused'))
+    // The parent's runner reports a failure and goes on.
+    const wrapper = inSettings(noClientId, async (action) => void (await action().catch(() => {})))
+    await opened()
+    await wrapper.get('#client-id').setValue('badcid')
+    await wrapper.get('details form').trigger('submit')
+    await flushPromises()
+    expect((wrapper.get('details.client-id').element as HTMLDetailsElement).open).toBe(true)
+    expect((wrapper.get('#client-id').element as HTMLInputElement).value).toBe('badcid')
+  })
+
+  it('without a Client ID, the drawer and first-run setup still show the form itself', () => {
+    for (const place of ['drawer', 'setup'] as const) {
+      const wrapper = mount(TwitchSignIn, { props: { overview: noClientId, busy: false, run: async () => {}, place }, global: { plugins: [i18n, OpenVue] } })
+      expect(wrapper.find('details').exists(), place).toBe(false)
+      expect(wrapper.find('form #client-id').exists(), place).toBe(true)
+    }
+  })
+
   it('leaves out 變更 Client ID in first-run setup, which has a step for it', async () => {
     const label = (w: ReturnType<typeof mount>) => w.findAll('button').some((b) => b.text() === t('twitch.changeClientId'))
     expect(label(mountSignIn(signedOut, signedOut))).toBe(true)
