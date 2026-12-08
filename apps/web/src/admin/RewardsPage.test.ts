@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { i18n } from '../i18n'
 import { client } from './api'
 import RewardsPage from './RewardsPage.vue'
+import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -54,7 +55,11 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
+  setTwitchOverview(undefined)
 })
+
+const signIn = () =>
+  setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: [], status: { state: 'signed_in', user_id: '1', login: 'me' } })
 
 async function open() {
   const w = mount(RewardsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
@@ -242,4 +247,16 @@ it('shows the reward used for random requests', async () => {
   } finally {
     GETS['/api/admin/song-rules'] = { rules: { reward_id: 'r-own', random_reward_id: 'r-gone' } }
   }
+})
+
+it('reads the rewards again once Twitch is signed in, clearing the error', async () => {
+  const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    path === '/api/admin/rewards' ? refused('twitch.sign_in_required') : ok(GETS[path])) as never)
+  const w = await open()
+  expect(w.get('[role="alert"]').text()).toBe(t('errors.twitch.sign_in_required'))
+  get.mockImplementation(((path: string) => ok(GETS[path])) as never)
+  signIn()
+  await flushPromises()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+  expect(w.find('[data-reward="r-own"]').exists()).toBe(true)
 })

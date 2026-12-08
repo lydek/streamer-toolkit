@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { i18n } from '../i18n'
 import { client } from './api'
 import PollsPage from './PollsPage.vue'
+import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -49,7 +50,11 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
+  setTwitchOverview(undefined)
 })
+
+const signIn = () =>
+  setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: [], status: { state: 'signed_in', user_id: '1', login: 'me' } })
 
 async function open() {
   const w = mount(PollsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
@@ -134,6 +139,25 @@ it('keeps saved polls to start in one click, and says why Twitch refused one', a
   await w.get(`[aria-label="${t('polls.deleteSaved', { name: '吃什麼？' })}"]`).trigger('click')
   await flushPromises()
   expect(put).toHaveBeenLastCalledWith('/api/admin/polls/templates', { body: [{ title: '喝什麼？', choices: ['拉麵', '咖哩'], seconds: 60 }] })
+})
+
+it('keeps a just-saved poll when a reread sent before the save answers late', async () => {
+  const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/polls' ? { poll: null } : templates)) as never)
+  vi.spyOn(client, 'PUT').mockImplementation(((_: string, init: { body: unknown[] }) => ok(init.body)) as never)
+  const w = await open()
+  let late!: () => void
+  const before = templates
+  get.mockImplementation(((path: string) =>
+    path === '/api/admin/polls' ? ok({ poll: null }) : new Promise((resolve) => (late = () => resolve(ok(before))))) as never)
+  signIn()
+  await flushPromises()
+  await w.get('.saved li button.link').trigger('click')
+  await w.get('#polls-question').setValue('喝什麼？')
+  await button(w, t('polls.save')).trigger('click')
+  await flushPromises()
+  late()
+  await flushPromises()
+  expect(w.findAll('.saved li')).toHaveLength(2)
 })
 
 const prediction = (status: string, winner: string | null = null) => ({
@@ -236,4 +260,27 @@ it('says a poll runs without a countdown when Twitch gives no time, and trims a 
   await w.get('#polls-question').setValue('字'.repeat(60))
   await w.findAll('.p-togglebutton').find((b) => b.text() === t('polls.kinds.prediction'))!.trigger('click')
   expect((w.get('#polls-question').element as HTMLInputElement).value).toBe('字'.repeat(45))
+})
+
+it('shows why it could not read the poll or the saved ones, and reads both again once Twitch is signed in', async () => {
+  const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+    refused(path === '/api/admin/polls' ? 'twitch.sign_in_required' : 'twitch.scope_required')) as never)
+  const w = await open()
+  const alerts = () => w.findAll('[role="alert"]').map((a) => a.text())
+  expect(alerts()).toEqual([t('errors.twitch.sign_in_required'), t('errors.twitch.scope_required')])
+  expect(w.text()).not.toContain(t('polls.noSaved'))
+  // Saving writes the whole list: not before the saved one is read.
+  await w.get('#polls-question').setValue('下一首？')
+  const inputs = w.findAll('[role="group"] input')
+  await inputs[0]!.setValue('晴天')
+  await inputs[1]!.setValue('小幸運')
+  expect(button(w, t('polls.save')).attributes('disabled')).toBeDefined()
+
+  get.mockImplementation(((path: string) => ok(path === '/api/admin/polls' ? { poll: poll('active', [3, 1]) } : templates)) as never)
+  signIn()
+  await flushPromises()
+  expect(alerts()).toEqual([])
+  expect(w.text()).toContain('吃什麼？')
+  expect(w.get('[data-choice="c1"]').text()).toContain('75%')
+  expect(button(w, t('polls.save')).attributes('disabled')).toBeUndefined()
 })

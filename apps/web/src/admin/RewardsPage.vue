@@ -95,6 +95,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import RewardDialog from './RewardDialog.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
 
@@ -105,7 +106,6 @@ const MAX_REWARDS = 50
 const { t, n } = useI18n()
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
-const loadFailed = ref('')
 const busy = ref<string>()
 // What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF.
 const checkinReward = ref<string | null>(null)
@@ -155,7 +155,9 @@ function usedBy(id: string) {
 }
 
 async function load() {
-  rewards.value = await api(client.GET('/api/admin/rewards'))
+  const list = await api(client.GET('/api/admin/rewards'))
+  rewardsWritten()
+  rewards.value = list
 }
 
 function edit(r?: Reward) {
@@ -198,16 +200,18 @@ function reloadAll() {
 const route = useRoute()
 const router = useRouter()
 const addButton = ref<{ $el: HTMLElement }>()
-load()
-  .then(async () => {
+const { failed: loadFailed, invalidate: rewardsWritten } = useReloadOnTwitchReady(
+  () => api(client.GET('/api/admin/rewards')),
+  async (list) => {
+    rewards.value = list
     if (route.query.new !== '1') return
     await router.replace({ query: {} })
     if (full.value) return
     await nextTick()
     addButton.value?.$el.focus()
     edit()
-  })
-  .catch((e: unknown) => (loadFailed.value = message(e)))
+  },
+)
 loadUses()
 </script>
 
