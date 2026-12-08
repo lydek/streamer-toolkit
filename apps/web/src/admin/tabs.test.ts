@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { FEATURES, shareModules } from './features'
+import { FEATURES, closedFeature, featureOfPage, shareModules, useModules } from './features'
 import { UNBUILT_TILES } from './tiles'
-import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, closedPageTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
+import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
 import { DRAWN, router } from './router'
 
 // The alerts feature's pages: turning it off hides all of them.
@@ -135,16 +135,16 @@ describe('categories', () => {
   })
 })
 
-describe('closedPageTarget', () => {
+describe('closedFeature', () => {
   it('leaves an open page alone', () => {
-    expect(closedPageTarget('/checkin', new Set(['/sounds']))).toBeUndefined()
+    expect(closedFeature('/checkin', new Set(['/sounds']))).toBeUndefined()
   })
 
-  it("sends a turned-off page to its group's first open page, or home when the group has none", () => {
-    expect(closedPageTarget('/card-style', new Set(['/checkin', '/card-style']))).toBe('/alerts')
-    expect(closedPageTarget('/alerts', new Set(ALERT_PAGES))).toBe('/checkin')
+  it("names a turned-off page's feature, also when its whole group is off", () => {
+    expect(closedFeature('/card-style', new Set(['/checkin', '/card-style']))?.id).toBe('checkin')
+    expect(closedFeature('/alerts', new Set(ALERT_PAGES))?.id).toBe('alerts')
     const media = GROUPS.find((g) => g.id === 'media')!.pages.map((p) => p.path)
-    expect(closedPageTarget('/sounds', new Set(media))).toBe('/')
+    expect(closedFeature('/sounds', new Set(media))).toBe(featureOfPage('/sounds'))
   })
 })
 
@@ -155,11 +155,16 @@ describe('router', () => {
     return router.currentRoute.value.path
   }
 
-  it('sends a turned-off page elsewhere, whatever its letter case or trailing slash, and opens it once on again', async () => {
+  it('keeps a turned-off page at its address, whatever its letter case or trailing slash, and opens it once on again', async () => {
+    const closed = () => closedFeature(router.currentRoute.value.matched.at(-1)!.path, useModules().hidden.value)
     shareModules([{ id: 'checkin', enabled: false, closed: false }])
-    for (const path of ['/checkin', '/CHECKIN', '/card-style/']) expect(await at(path), path).toBe('/alerts')
+    for (const path of ['/checkin', '/CHECKIN', '/card-style/']) {
+      expect(await at(path), path).toBe(path)
+      expect(closed()?.id, path).toBe('checkin')
+    }
     shareModules([{ id: 'checkin', enabled: true, closed: false }])
     expect(await at('/card-style')).toBe('/card-style')
+    expect(closed()).toBeUndefined()
   })
 })
 

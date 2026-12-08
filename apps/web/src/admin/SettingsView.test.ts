@@ -254,13 +254,15 @@ describe('SettingsView', () => {
   it('keeps a toggle saved while that read was in flight', async () => {
     client.PUT.mockResolvedValue(ok())
     const wrapper = await mountSettings()
-    let answer!: () => void
-    client.GET.mockImplementationOnce(() => new Promise((r) => (answer = () => r(ok({ ask_before_close: true })))))
+    let answer: (() => void) | undefined
+    // Only the general read is held: the focus also reads other things again (the module switches).
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/general' && !answer ? new Promise((r) => (answer = () => r(ok({ ask_before_close: true })))) : ok(GETS[path]))
     window.dispatchEvent(new Event('focus')) // the read starts, returning the old value later
     await wrapper.get('#ask-before-close').trigger('change')
     await vi.waitFor(() => expect(client.PUT).toHaveBeenCalledTimes(1))
     await flushPromises()
-    answer()
+    answer!()
     await flushPromises()
     expect(wrapper.get<HTMLInputElement>('#ask-before-close').element.checked).toBe(false)
     wrapper.unmount()

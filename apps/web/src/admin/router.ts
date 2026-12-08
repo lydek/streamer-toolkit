@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useDrawer } from './drawer'
-import { modulesLoaded, useModules } from './features'
+import { modulesLoaded } from './features'
 import HomeView from './HomeView.vue'
 import { rememberOpener } from './page'
 import { needsSetup } from './setup'
-import { SOON_PAGES, closedPageTarget, showUnbuilt } from './tabs'
+import { SOON_PAGES, showUnbuilt } from './tabs'
 
 // Unbuilt pages drawn ahead of their backend (UI-G), opened in dev mode only; lazy, so release never loads them.
 export const DRAWN: Record<string, () => Promise<unknown>> = {
@@ -81,16 +81,13 @@ export const router = createRouter({
 })
 
 // Leaving the page (incl. "Open full page") submits the open drawer's or the full page's changed settings; a
-// failed one keeps them and cancels the navigation so its error stays visible. A page whose feature is off cannot
-// be opened from anywhere (tab, URL, back): it leads to an open page of its group instead.
+// failed one keeps them and cancels the navigation so its error stays visible. A page whose feature is off opens at
+// its own address and says so (App.vue), once the modules are known.
 router.beforeEach(async (to, from) => {
   const focused = document.activeElement
   if (!(await useDrawer().close())) return false
   // A data folder that never finished or skipped the first-run setup opens on it instead of home.
   if (to.path === '/' && (await needsSetup())) return '/setup'
   await modulesLoaded()
-  // The matched route's path: the router also takes other letter cases and a trailing slash.
-  const instead = closedPageTarget(to.matched.at(-1)?.path ?? to.path, useModules().hidden.value)
-  if (instead) return instead
   rememberOpener(to, from, focused)
 })

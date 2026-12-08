@@ -58,7 +58,7 @@
       <template v-for="s in g.sections" :key="s.id ?? ''">
         <h4 v-if="s.id" class="feat-cat">{{ t(`nav.categories.${s.id}`) }}</h4>
         <ul class="feat-list">
-          <li v-for="f in s.features" :key="f.id" class="feat" :class="{ off: !on(f) }">
+          <li v-for="f in s.features" :id="`feat-${f.id}`" :key="f.id" class="feat" :class="{ off: !on(f) }" tabindex="-1">
             <span class="feat-icon" :class="`tint-${tintOf(f)}`" aria-hidden="true"><i :class="f.icon"></i></span>
             <span class="feat-text">
               <span class="name">{{ name(f) }}</span>
@@ -119,6 +119,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import AppDialog from './AppDialog.vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
@@ -144,6 +145,27 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const query = ref('')
+// A turned-off page's 前往設定 lands here with #feat-<id> (FeatureOffPage.vue): the search is cleared so the row
+// shows, and its switch takes the focus, or the row itself while the switch cannot be used. Once per arrival, after
+// the modules load.
+const route = useRoute()
+let landed = ''
+watch(
+  () => [route?.hash ?? '', !!props.modules] as const,
+  async ([hash, loaded]) => {
+    if (hash !== landed) landed = ''
+    const f = hash.startsWith('#feat-') ? FEATURES.find((x) => `#feat-${x.id}` === hash) : undefined
+    if (!f || !loaded || landed) return
+    landed = hash
+    query.value = ''
+    await nextTick()
+    const row = document.getElementById(`feat-${f.id}`)
+    const input = row?.querySelector<HTMLInputElement>('.p-toggleswitch input')
+    row?.scrollIntoView({ block: 'center' })
+    ;(input && !input.disabled ? input : row)?.focus({ preventScroll: true })
+  },
+  { immediate: true },
+)
 const on = (f: Feature) => isOn(f, props.modules ?? [])
 const name = (f: Feature) => t(`features.${f.id}.name`)
 const hidden = computed(() => hiddenPages(props.modules ?? [], FEATURES, services.unused))
