@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 7f232b9aedcf3784e9317a600cc59e01ee0b0e83e433bf5fade91ddc6cb89651 -->
+<!-- source: docs/modules/songs.md source-sha256: 92fc59431d3a708a69ea7415da539a9fc713a31923b509d1170d8a8bcd5f4236 -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -91,6 +91,8 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - When the song being sung has its accompaniment ready, 練唱 (practise) opens it in the booth at the KEY kept on it.
 - The Host can also open any queued song (once its accompaniment is ready), likewise at the KEY kept on that request: the page sends the request and the song it shows, and a request no longer queued or singing (missing, sung or removed), or whose song changed (drawn again), is refused, with nothing opened or prepared. Opening a queued song leaves its place and state as they were.
 - Each queued or singing request keeps a KEY: a whole number from −6 to +6 (positive is up, negative down, 0 the original key; the booth's range). It is kept on the request, so the song's later requests all start at 0. Sung and removed requests no longer change; a value out of range is refused and the record stays as it was. After a change the 點歌 page reads it again.
+- While the booth is on, the 正在演唱 (now singing) card has KEY up and down beside the title (−, the KEY, +), one step at a time, with the side at its limit disabled; it can be changed while the booth is not connected too, and is not shown while the booth is off. While a change is saved, that song's KEY and 練唱 are disabled. The KEY shown is always the one the Host reads back, so a late answer for the last song changes nothing on the next one; a refused change keeps the old value and says why.
+- While the booth is connected, each row of 接下來 (up next) has a microphone (練唱：title), which opens that song in the booth once its accompaniment is ready. Practising from the card or a row sends the request and its song as they were when pressed.
 - The 練唱台 page shows whether it is connected and the accompaniment states of the song being sung and the queue, and can open the booth in its own window; the booth's screen is never embedded in the admin UI.
 - With the booth not running or not reachable, song requests work as usual, only without accompaniment states.
 - The song list page's YouTube 連結 (YouTube links) card shows how many songs have a link; 幫沒有的找 (find the missing ones) hands the songs without a link (artist and title), 5 at a time, to the booth to search YouTube, taking the first video:

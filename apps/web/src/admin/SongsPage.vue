@@ -19,10 +19,34 @@
             <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
           </p>
           <div v-if="board.singing" class="st-song" data-singing>
-            <p class="st-name">
-              <b>{{ board.singing.title }}</b>
-              <span v-if="board.singing.artist">{{ board.singing.artist }}</span>
-            </p>
+            <div class="st-body">
+              <p class="st-name">
+                <b>{{ board.singing.title }}</b>
+                <span v-if="board.singing.artist">{{ board.singing.artist }}</span>
+              </p>
+              <!-- Kept on the request even while 練唱台 is not connected; 練唱 opens it at this KEY. -->
+              <div v-if="boothOn" class="key" role="group" :aria-label="t('songs.keyGroup')" data-key>
+                <Button
+                  ref="keyDown"
+                  icon="pi pi-minus"
+                  text
+                  severity="secondary"
+                  :aria-label="t('songs.keyDown')"
+                  :disabled="savingKey === board.singing.id || board.singing.key_shift <= -KEY_MAX"
+                  @click="setKey(board.singing, -1)"
+                />
+                <b aria-live="polite">{{ keyText(board.singing.key_shift) }}</b>
+                <Button
+                  ref="keyUp"
+                  icon="pi pi-plus"
+                  text
+                  severity="secondary"
+                  :aria-label="t('songs.keyUp')"
+                  :disabled="savingKey === board.singing.id || board.singing.key_shift >= KEY_MAX"
+                  @click="setKey(board.singing, 1)"
+                />
+              </div>
+            </div>
             <p class="st-meta">
               <span v-for="m in singingMeta" :key="m">{{ m }}</span>
               <BoothChip
@@ -49,8 +73,8 @@
                 :label="t('singingBooth.practice')"
                 icon="pi pi-microphone"
                 severity="secondary"
-                :disabled="states.get(board.singing.id) !== 'ready'"
-                @click="practice"
+                :disabled="states.get(board.singing.id) !== 'ready' || savingKey === board.singing.id"
+                @click="practice(board.singing)"
               />
               <Button :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
               <!-- Removes it, the way 移除 does in the queue (a channel point request is refunded). -->
@@ -172,6 +196,14 @@
                     :aria-label="t('songs.startLabel', { title: r.title })"
                     @click="run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } })))"
                   />
+                  <Button
+                    v-if="boothConnected"
+                    icon="pi pi-microphone"
+                    text
+                    :aria-label="t('songs.practiceLabel', { title: r.title })"
+                    :disabled="states.get(r.id) !== 'ready'"
+                    @click="practice(r)"
+                  />
                   <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
                   <Button
                     icon="pi pi-times"
@@ -266,7 +298,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -287,6 +319,8 @@ const TITLE_MAX = 100
 /** 「先準備接下來 3 首」: the queued requests it looks at, and how many the summary counts. */
 const PREPARE_NEXT = 3
 const SUMMARY_NEXT = 5
+/** The Host's KEY range (`KEY_SHIFT_MAX` in crates/modules/songs), checked again there. */
+const KEY_MAX = 6
 /** 加歌: how many matches show. */
 const MATCHES_SHOWN = 5
 /** The Host's cap on the sung list (`SUNG_SHOWN` in crates/modules/songs): with that many all from today, today's counts are at least these. */
@@ -376,12 +410,39 @@ async function prepare(ids: string[]) {
   busy.value = false
 }
 
-async function practice() {
+// Sends the request and the song shown now: the Host refuses one that was sung, removed or drawn again meanwhile.
+async function practice(r: Request) {
   try {
-    await api(client.POST('/api/admin/singing-booth/open'))
+    await api(client.POST('/api/admin/singing-booth/open', { body: { request_id: r.id, song_id: r.song_id } }))
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
+}
+
+// The request whose KEY is being saved; its KEY buttons and 練唱 wait for the answer. The KEY shown is always the
+// Host's, read again after a change, so an answer that comes after the next song started changes nothing on it.
+const savingKey = ref<string | null>(null)
+const keyButtons = { down: useTemplateRef<{ $el: HTMLButtonElement }>('keyDown'), up: useTemplateRef<{ $el: HTMLButtonElement }>('keyUp') }
+const keyText = (n: number) => t('songs.key', { n: n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0' })
+async function setKey(r: Request, step: number) {
+  const id = r.id
+  savingKey.value = id
+  try {
+    await api(client.PUT('/api/admin/song-requests/{id}/key', { params: { path: { id } }, body: { key_shift: r.key_shift + step } }))
+    await load().catch(() => {})
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  } finally {
+    // A save for the next song may have started meanwhile; it keeps its own.
+    if (savingKey.value === id) savingKey.value = null
+  }
+  // The button pressed was disabled while saving, which drops keyboard focus (to the page, or left on the disabled
+  // button): back on it, or on the other one at a limit. Focus the user moved elsewhere stays there.
+  await nextTick()
+  const active = document.activeElement as HTMLButtonElement | null
+  if (active && active !== document.body && !active.disabled) return
+  const [same, other] = step > 0 ? [keyButtons.up, keyButtons.down] : [keyButtons.down, keyButtons.up]
+  ;(same.value && !same.value.$el.disabled ? same.value.$el : other.value?.$el)?.focus()
 }
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
@@ -604,8 +665,30 @@ p {
   gap: 0.5rem;
 }
 
+/* The title on the left, the KEY at its right; the KEY goes under a title too long to share the line. */
+.st-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+}
+
 .st-name {
   display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.key b {
+  min-width: 4.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .st-name b {
