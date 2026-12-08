@@ -616,6 +616,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .bt.missing { background: var(--s800); color: var(--s300); cursor: pointer; }
 .bt.missing:hover { background: var(--s700); }
 .bt.failed { background: var(--t-red); color: var(--red); }
+button.bt.failed { cursor: pointer; }
 .bt.off { background: transparent; color: var(--s400); }
 .pend-list { list-style: none; margin: 0; padding: 0; }
 .pend { display: grid; gap: 0.625rem; padding: 1rem 1.25rem; border-top: 1px solid var(--s800); }
@@ -781,6 +782,7 @@ dialog.dlg::backdrop { background: #000000b0; }
 .sc-tbl .grp-fold { width: 1.5rem; height: 1.5rem; margin-left: -0.25rem; }
 .sc-tbl .grp-fold .pi { font-size: 0.75rem; transition: transform .15s; }
 .sc-tbl .grp-fold[aria-expanded="false"] .pi { transform: rotate(-90deg); }
+.sc-tbl .sc-move { white-space: nowrap; }
 .sc-tbl tr.grp > td { background: color-mix(in srgb, var(--s800) 45%, transparent); }
 .sc-tbl tr.child .name-cell { margin-left: 1.75rem; padding-left: 0.5rem; border-left: 2px solid var(--s700); }
 .sc-tbl tr.child .idx { color: var(--s400); font-size: 0.8125rem; }
@@ -927,6 +929,10 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .player.mini b { font-size: 1.0625rem; }
 .cover { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: var(--radius); background: var(--t-yellow); color: var(--yellow); font-size: 1.75rem; }
 .pl-main { display: grid; gap: 0.375rem; }
+.pl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.pl-title { display: grid; margin-right: auto; min-width: 0; }
+.pl-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.pl-pick .select { width: auto; }
 .pl-vol { display: grid; gap: 0.5rem; }
 .prog { display: flex; align-items: center; gap: 0.625rem; font-size: 0.75rem; color: var(--s400); font-variant-numeric: tabular-nums; }
 .prog .bar { flex: 1; height: 0.375rem; border-radius: 999px; background: var(--s700); overflow: hidden; }
@@ -1633,6 +1639,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .lb li span { float: right; color: var(--s300); font-variant-numeric: tabular-nums; }
 .st-clock { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--primary); }
 .sub-timer { max-width: 52rem; margin-bottom: 0.5rem; }
+.sub-timer .card-foot { flex-wrap: wrap; align-items: center; }
+.sub-timer .card-foot .btn { white-space: nowrap; }
+.sub-timer .mt-add .input { width: 5rem; }
 .perf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr)); gap: 1rem; padding: 0 1.25rem 1.25rem; }
 .perf > div { display: grid; gap: 0.25rem; }
 .perf .pb { height: 0.375rem; border-radius: 999px; background: var(--s700); overflow: hidden; }
@@ -1807,7 +1816,14 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.sc-tbl tr.grp[data-id] > td.when:not(.geo) { padding-left: 2.75rem; } /* past the fold button too */
   .tbl.sc-tbl tr.grp .name-cell > small { flex-basis: 100%; margin-left: 0; padding-left: 2.75rem; }
   .tbl.sc-tbl tr.child[data-id] > td.when:not(.geo) { padding-left: 3.625rem; } /* past the group indent */
-  .tbl.sc-tbl tr[data-id] > td.geo { grid-area: 2 / 3 / 3 / 6; justify-content: flex-end; font-size: 0.75rem; white-space: nowrap; }
+  .tbl.sc-tbl tr[data-id] > td.geo { grid-area: 2 / 2 / 3 / 4; justify-self: end; max-width: 60%; justify-content: flex-end; font-size: 0.75rem; text-align: end; }
+/* the kind shares the line with the position: each keeps to its side */
+.tbl.sc-tbl tr[data-id] > td.when:not(.geo) { justify-self: start; max-width: 40%; }
+/* more stays on the first line; the move arrows go under it, next to the position */
+.tbl.sc-tbl tr[data-id] > td.sc-move { display: contents; }
+.tbl.sc-tbl tr[data-id] > td.sc-move > [data-menu] { grid-area: 1 / 5; }
+.tbl.sc-tbl tr[data-id] > td.sc-move > [data-step="-1"] { grid-area: 2 / 4; }
+.tbl.sc-tbl tr[data-id] > td.sc-move > [data-step="1"] { grid-area: 2 / 5; }
   .tbl.sc-tbl tr.grp[data-id] { background: color-mix(in srgb, var(--s800) 45%, transparent); }
   .tbl.sc-tbl tr.open[data-id] { background: var(--s800); }
   .tbl.sc-tbl tr.grp[data-id] > td, .tbl.sc-tbl tr.open[data-id] > td { background: none; } /* shade the whole row, not each cell */
@@ -2574,6 +2590,14 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
           </div>
         </section>
 
+        <!-- shown while 練唱台 is on -->
+        <section class="card" aria-labelledby="h-leihu" id="conn-leihu">
+          <div class="card-head"><span class="badge-icon tint-primary"><i class="pi pi-headphones"></i></span>
+            <div><h2 id="h-leihu">雷虎練唱台</h2><span class="sub"><span class="dot" style="background:var(--green)"></span>已連線</span></div></div>
+          <div class="rows"><div class="row"><label for="leihu-addr">位址</label><input id="leihu-addr" class="input" value="127.0.0.1:5173" autocomplete="off"></div></div>
+          <div style="height:.5rem"></div>
+        </section>
+
 
 
       </div>
@@ -2665,11 +2689,14 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <div class="card-head"><h2 id="fg-media"><i class="pi pi-images" aria-hidden="true"></i>畫面與聲音</h2><span class="muted fg-count"></span></div>
             <ul class="modlist">
             <li data-feat="scene" data-pages="scene modes" data-affects="bgm:背景音樂不會再依場景自動切換"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-images"></i></span><span class="mname">場景與模式<small class="muted" id="fd-scene">切換場景、顯示／隱藏物件、直播模式</small></span><span class="feat-tags"><span class="ftag">需要 OBS</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="scene">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="場景與模式" aria-describedby="fd-scene"><span></span></label></div></li>
+            <li data-feat="obssrc" data-pages="obssrc" data-ready><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-clone"></i></span><span class="mname">OBS 來源<small class="muted" id="fd-obssrc">集中看所有內建 Overlay 在 OBS 的狀態</small></span><span class="feat-tags"><span class="ftag">需要 OBS</span></span><button class="btn btn-text feat-open" type="button" data-go="obssrc">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             <li data-feat="bgm" data-pages="bgm"><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-headphones"></i></span><span class="mname">背景音樂<small class="muted" id="fd-bgm">依場景自動播放的歌單</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="bgm">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="背景音樂" aria-describedby="fd-bgm"><span></span></label></div></li>
+            <li data-feat="bgmyt" data-pages="bgmyt"><div class="mod"><span class="badge-icon tint-red"><i class="pi pi-youtube"></i></span><span class="mname">觀眾點播<small class="muted" id="fd-bgmyt">觀眾用指令點播 YouTube 影片或歌曲</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="bgmyt">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="觀眾點播" aria-describedby="fd-bgmyt"><span></span></label></div></li>
             <li data-feat="sound" data-pages="sound" data-ready><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-volume-up"></i></span><span class="mname">音效<small class="muted" id="fd-sound">音效庫與各功能的音效</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="sound">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="音效" aria-describedby="fd-sound"><span></span></label></div></li>
             <li data-feat="overlays" data-pages="overlays"><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-desktop"></i></span><span class="mname">畫面工具<small class="muted" id="fd-overlays">休息卡片、目標條、跑馬燈</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="overlays">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="畫面工具" aria-describedby="fd-overlays"><span></span></label></div></li>
+            <li data-feat="ovlook" data-pages="ovlook" data-ready><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-palette"></i></span><span class="mname">Overlay 外觀<small class="muted" id="fd-ovlook">所有內建 Overlay 共用的主題與文字大小</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="ovlook">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             <li data-feat="avatar" data-pages="avatar"><div class="mod"><span class="badge-icon tint-green"><i class="pi pi-face-smile"></i></span><span class="mname">虛擬形象<small class="muted" id="fd-avatar">表情、換裝與互動</small></span><span class="feat-tags"><span class="ftag">需要 外部程式</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="avatar">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="虛擬形象" aria-describedby="fd-avatar"><span></span></label></div></li>
-            <li data-feat="imgtool" data-pages="imgtool"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-image"></i></span><span class="mname">圖片尺寸<small class="muted" id="fd-imgtool">在本機轉成徽章與點數圖示的尺寸</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="imgtool">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="圖片尺寸" aria-describedby="fd-imgtool"><span></span></label></div></li>
+            <li data-feat="imgtool" data-pages="imgtool" data-ready><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-image"></i></span><span class="mname">圖片尺寸<small class="muted" id="fd-imgtool">在本機轉成徽章與點數圖示的尺寸</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="imgtool">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             </ul>
           </section>
           <section class="card feat-group" data-feat-group="view" aria-labelledby="fg-view">
@@ -2677,8 +2704,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <ul class="modlist">
             <li data-feat="viewers" data-pages="viewers" data-scope="moderation:read channel:read:vips"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-users"></i></span><span class="mname">觀眾清單<small class="muted" id="fd-viewers">觀眾的身分、紀錄與備註</small></span><span class="feat-tags"><span class="ftag scope" title="moderation:read channel:read:vips">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="viewers">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="觀眾清單" aria-describedby="fd-viewers"><span></span></label></div></li>
             <li data-feat="roles" data-pages="roles" data-deps="viewers"><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-tags"></i></span><span class="mname">自訂身分組<small class="muted" id="fd-roles">自己定義的觀眾分組</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="roles">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="自訂身分組" aria-describedby="fd-roles"><span></span></label></div></li>
-            <li data-feat="leaderboard" data-pages="leaderboard" data-deps="viewers"><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-trophy"></i></span><span class="mname">排行榜<small class="muted" id="fd-leaderboard">打卡、小奇點、兌換排行</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="leaderboard">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="排行榜" aria-describedby="fd-leaderboard"><span></span></label></div></li>
-            <li data-feat="credits" data-pages="credits"><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-list"></i></span><span class="mname">感謝名單<small class="muted" id="fd-credits">下播前的片尾名單</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="credits">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="感謝名單" aria-describedby="fd-credits"><span></span></label></div></li>
+            <li data-feat="leaderboard" data-pages="leaderboard" data-ready><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-trophy"></i></span><span class="mname">排行榜<small class="muted" id="fd-leaderboard">打卡、小奇點、兌換排行</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="leaderboard">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
+            <li data-feat="credits" data-pages="credits" data-ready><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-list"></i></span><span class="mname">感謝名單<small class="muted" id="fd-credits">下播前的片尾名單</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="credits">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             <li data-feat="so" data-pages="so" data-scope="moderator:manage:shoutouts"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-video"></i></span><span class="mname">SO<small class="muted" id="fd-so">SO 時播放對方的 Clip</small></span><span class="feat-tags"><span class="ftag scope" title="moderator:manage:shoutouts">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="so">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="SO" aria-describedby="fd-so"><span></span></label></div></li>
             <li data-feat="raid" data-pages="raid" data-scope="channel:manage:raids"><div class="mod"><span class="badge-icon tint-green"><i class="pi pi-send"></i></span><span class="mname">揪團<small class="muted" id="fd-raid">發起揪團，出發前播放名單</small></span><span class="feat-tags"><span class="ftag scope" title="channel:manage:raids">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="raid">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="揪團" aria-describedby="fd-raid"><span></span></label></div></li>
             </ul>
@@ -2766,7 +2793,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
         </section>
         <section class="card">
           <div class="rows">
-            <div class="row"><span id="bk-choice">匯出內容</span><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><span class="seg" role="radiogroup" aria-labelledby="bk-choice"><label><input type="radio" name="bk-what" value="" checked><span>全部 <small>1.4 GB</small></span></label><label><input type="radio" name="bk-what" value="-data"><span>資料 <small>86.4 MB</small></span></label><label><input type="radio" name="bk-what" value="-media"><span>媒體 <small>1.3 GB</small></span></label></span><button class="btn btn-secondary" type="button" id="bk-export" data-toast="success:已存成 streamer-toolkit-20261122-2130.stbackup"><i class="pi pi-download"></i>匯出備份</button></div><span class="hint">資料是設定與紀錄；媒體是樣板、音效、背景音樂、影片與 GIF、打卡圖片</span></div>
+            <div class="row"><span id="bk-choice">匯出內容</span><div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center"><span class="seg" role="radiogroup" aria-labelledby="bk-choice"><label><input type="radio" name="bk-what" value="" checked><span>全部 <small>1.4 GB</small></span></label><label><input type="radio" name="bk-what" value="-data"><span>資料 <small>86.4 MB</small></span></label><label><input type="radio" name="bk-what" value="-media"><span>媒體 <small>1.3 GB</small></span></label></span><button class="btn btn-secondary" type="button" id="bk-export" data-toast="success:已存成 streamer-toolkit-20261122-2130.stbackup"><i class="pi pi-download"></i>匯出備份</button></div><span class="hint">資料是設定與紀錄；媒體是樣板、音效、背景音樂、影片與 GIF、打卡圖片、感謝名單背景</span></div>
             <div class="row" style="align-items:start"><span style="padding-top:.375rem">從備份檔還原</span>
               <div class="stack-sm">
                 <div class="drop"><i class="pi pi-upload" aria-hidden="true"></i><p class="muted">把 .stbackup 拖到這裡</p><button class="btn btn-secondary" type="button" id="restore-pick">選擇檔案</button></div>
@@ -3168,6 +3195,7 @@ openvue 1 — MIT
       <div class="card-head"><h2 id="ck-rules-h">打卡規則</h2></div>
                 <div class="rows">
                   <div class="row"><label for="cmd">打卡指令</label><div class="prefix"><span>!</span><input id="cmd" class="input" value="打卡"></div></div>
+                  <div class="row"><label for="ck-who">誰能用</label><select id="ck-who" class="select"><option selected>所有人</option><option>訂閱者</option><option>VIP</option><option>管理員</option></select></div>
                   <div class="row"><label for="rw">頻道點數獎勵</label><select id="rw" class="select"><option>每日打卡（100 點）</option><option>不使用</option></select></div>
                   <div class="row"><label for="slots">集點卡格數</label><input id="slots" class="input" style="max-width:8rem" type="number" value="10"></div>
                   <div class="row"><label for="s1">打卡音效</label><select id="s1" class="select"><option>叮咚.mp3</option><option>靜音</option></select></div>
@@ -3615,40 +3643,61 @@ openvue 1 — MIT
         <li><span><b>新歌練習中</b> <span class="muted">· 沒有明確結果</span></span><span><button class="btn btn-text" type="button">挑影片</button><button class="btn btn-text" type="button">貼連結</button></span></li>
       </ul></section>
     <section aria-labelledby="sl-h">
-      <div class="sec-head"><h2 id="sl-h">歌單</h2><button class="btn btn-secondary" type="button" style="margin-left:auto"><i class="pi pi-refresh"></i>重新讀取</button></div>
+      <div class="sec-head"><h2 id="sl-h">歌單</h2><input class="input" type="search" placeholder="搜尋歌名、歌手" aria-label="搜尋歌名、歌手" style="max-width:16rem;margin-left:auto"><button class="btn btn-secondary" type="button" data-dialog="songcat"><i class="pi pi-tags"></i>分類</button><button class="btn btn-secondary" type="button" data-dialog="songimport"><i class="pi pi-upload"></i>匯入</button><button class="btn btn-primary" type="button" data-dialog="song" data-song-edit=""><i class="pi pi-plus"></i>新增歌曲</button></div>
       <div class="split sl">
         <div class="tbl-wrap">
-          <div class="chips" style="border-bottom:1px solid var(--s800)" role="group" aria-label="分頁">
-            <span class="muted" style="font-size:.8125rem;align-self:center">可以點的分頁：</span>
+          <div class="chips" style="border-bottom:1px solid var(--s800)" role="group" aria-label="可以點的分類">
+            <span class="muted" style="font-size:.8125rem;align-self:center">可以點的分類：</span>
             <button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>華語 62</button>
             <button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>日語 41</button>
             <button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>英文 15</button>
             <button type="button" class="chipf" data-multi aria-pressed="false">待練勿點 10</button>
           </div>
           <table class="tbl">
-            <thead><tr><th>歌名</th><th>歌手</th><th>分頁</th><th>上次唱</th><th class="num">被點次數</th></tr></thead>
+            <thead><tr><th>歌名</th><th>歌手</th><th>分類</th><th>上次唱</th><th class="num">被點次數</th><th aria-label="動作"></th></tr></thead>
             <tbody>
-              <tr><td><b>晴天</b></td><td>周杰倫</td><td>華語</td><td class="when">今天</td><td class="num">14</td></tr>
-              <tr><td><b>Lemon</b></td><td>米津玄師</td><td>日語</td><td class="when">3 天前 <span class="tag">冷卻中</span></td><td class="num">9</td></tr>
-              <tr><td><b>修煉愛情</b></td><td>林俊傑</td><td>華語</td><td class="when">41 天前</td><td class="num">3</td></tr>
-              <tr><td><b>新歌練習中</b></td><td>—</td><td>待練勿點</td><td class="when">從沒唱過</td><td class="num">0</td></tr>
+              <tr><td><b>晴天</b> <i class="pi pi-youtube muted" role="img" aria-label="YouTube 連結"></i></td><td>周杰倫</td><td>華語</td><td class="when">今天</td><td class="num">14</td><td class="num"><button class="icon-btn" type="button" data-dialog="song" data-song-edit="晴天" aria-label="編輯：晴天"><i class="pi pi-pencil"></i></button></td></tr>
+              <tr><td><b>Lemon</b> <i class="pi pi-youtube muted" role="img" aria-label="YouTube 連結"></i></td><td>米津玄師</td><td>日語</td><td class="when">3 天前 <span class="tag">冷卻中</span></td><td class="num">9</td><td class="num"><button class="icon-btn" type="button" data-dialog="song" data-song-edit="Lemon" aria-label="編輯：Lemon"><i class="pi pi-pencil"></i></button></td></tr>
+              <tr><td><b>修煉愛情</b></td><td>林俊傑</td><td>華語</td><td class="when">41 天前</td><td class="num">3</td><td class="num"><button class="icon-btn" type="button" data-dialog="song" data-song-edit="修煉愛情" aria-label="編輯：修煉愛情"><i class="pi pi-pencil"></i></button></td></tr>
+              <tr><td><b>新歌練習中</b></td><td>—</td><td>待練勿點</td><td class="when">從沒唱過</td><td class="num">0</td><td class="num"><button class="icon-btn" type="button" data-dialog="song" data-song-edit="新歌練習中" aria-label="編輯：新歌練習中"><i class="pi pi-pencil"></i></button></td></tr>
             </tbody>
           </table>
         </div>
         <section class="card" aria-labelledby="sr-rules-h" style="--unit-w:6em">
           <div class="card-head"><h2 id="sr-rules-h">點歌規則</h2></div>
           <div class="rows">
-            <div class="row" style="grid-template-columns:1fr auto"><span>隨機點歌冷卻</span><span class="num-unit"><input class="input" type="number" value="7" aria-label="冷卻天數"><span class="unit">天</span></span></div>
-            <div class="row" style="grid-template-columns:1fr auto"><span>很久沒被點的比較容易抽到</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="很久沒被點的比較容易抽到"><span></span></label></div>
             <div class="row" style="grid-template-columns:1fr auto"><span>比對打錯字、羅馬拼音、假名</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="模糊比對"><span></span></label></div>
             <div class="row" style="grid-template-columns:1fr auto"><span>每人同時最多</span><span class="num-unit"><input class="input" type="number" value="2" aria-label="每人同時最多幾首"><span class="unit">首</span></span></div>
             <div class="row" style="grid-template-columns:1fr auto"><span>同一首歌唱完後</span><span class="num-unit"><input class="input" type="number" value="3" aria-label="同一首冷卻天數"><span class="unit">天內不能再點</span></span></div>
             <div class="row" style="grid-template-columns:1fr auto"><span>不能點歌的觀眾</span><button class="btn btn-text" type="button">2 位 · 修改</button></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span id="sr-open">開放點歌的分類</span><div class="chips" role="group" aria-labelledby="sr-open" style="padding:0;border:0"><button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>華語</button><button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>日語</button><button type="button" class="chipf" data-multi aria-pressed="true"><i class="pi pi-check"></i>英文</button><button type="button" class="chipf" data-multi aria-pressed="false">待練勿點</button></div></div>
+            <div class="row" style="grid-template-columns:1fr auto"><label for="sr-reward">點歌的頻道點數獎勵</label><select id="sr-reward" class="select"><option>不使用</option><option selected>點歌</option><option>丟枕頭</option><option>貓咪跳舞</option></select></div>
+            <div class="row" style="grid-template-columns:1fr auto"><label for="sr-random-reward">隨機點歌的頻道點數獎勵</label><select id="sr-random-reward" class="select"><option selected>不使用</option><option>丟枕頭</option><option>貓咪跳舞</option></select></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span>隨機點歌冷卻</span><span class="num-unit"><input class="input" type="number" value="7" aria-label="冷卻天數"><span class="unit">天</span></span></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span>很久沒被點的比較容易抽到</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="很久沒被點的比較容易抽到"><span></span></label></div>
             <div class="row" style="grid-template-columns:1fr auto"><span>聊天提到歌名時，畫面顯示上次唱的時間</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="歌曲提示"><span></span></label></div>
           </div>
           <div class="song-note"><span class="muted" style="font-size:.75rem">歌曲提示預覽</span><div class="note-pop"><i class="pi pi-music"></i>「Lemon」3 天前唱過 · 換一首吧</div></div>
         </section>
       </div>
+    </section>
+    <section class="card" aria-labelledby="sr-reply-h">
+      <div class="card-head"><h2 id="sr-reply-h">機器人回覆</h2></div>
+      <div class="rows">
+      <div class="row"><label for="sr-reply-queued">排入</label><input id="sr-reply-queued" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 點了「{歌名}」，排在第 {順位} 首"></div>
+      <div class="row"><label for="sr-reply-random_queued">隨機抽到</label><input id="sr-reply-random_queued" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 抽到「{歌名}」，排在第 {順位} 首"></div>
+      <div class="row"><label for="sr-reply-random_none">沒有能抽的歌</label><input id="sr-reply-random_none" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 現在沒有能抽的歌"></div>
+      <div class="row"><label for="sr-reply-review">進待審核</label><input id="sr-reply-review" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾}「{輸入}」等實況主確認後再排入"></div>
+      <div class="row"><label for="sr-reply-not_found">找不到</label><input id="sr-reply-not_found" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 歌單裡找不到「{輸入}」"></div>
+      <div class="row"><label for="sr-reply-several">有幾首同名</label><input id="sr-reply-several" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 有好幾首「{輸入}」，請加上歌手"></div>
+      <div class="row"><label for="sr-reply-not_open">不開放點</label><input id="sr-reply-not_open" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾}「{歌名}」現在不開放點"></div>
+      <div class="row"><label for="sr-reply-already_queued">已經在待唱</label><input id="sr-reply-already_queued" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾}「{歌名}」已經在待唱了"></div>
+      <div class="row"><label for="sr-reply-full">待唱已滿</label><input id="sr-reply-full" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 待唱已經滿了，晚點再點"></div>
+      <div class="row"><label for="sr-reply-too_many">超過每人上限</label><input id="sr-reply-too_many" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 你點的歌還沒唱完，唱完再點"></div>
+      <div class="row"><label for="sr-reply-cooldown">最近唱過</label><input id="sr-reply-cooldown" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾}「{歌名}」最近唱過，{天數} 天後才能再點"></div>
+      <div class="row"><label for="sr-reply-blocked">不能點歌的觀眾</label><input id="sr-reply-blocked" class="input" style="max-width:none" maxlength="500" autocomplete="off" value="{觀眾} 現在不能點歌"></div>
+      </div>
+      <p class="muted" style="margin:.5rem 1.25rem 1.25rem;font-size:.8125rem">可以用 {觀眾} {歌名} {歌手} {順位} {輸入} {天數}；留空就不回覆。</p>
     </section>
   </div>
 </section>
@@ -3892,7 +3941,7 @@ openvue 1 — MIT
       <div class="player">
         <div class="cover" aria-hidden="true"><i class="pi pi-headphones"></i></div>
         <div class="pl-main">
-          <b>Pixel Quest</b><span class="muted">規則「遊戲 BGM」· 第 2 / 8 首 · 隨機播放</span>
+          <div class="pl-head"><span class="pl-title"><b>Pixel Quest</b><span class="muted">規則「遊戲 BGM」· 第 2 / 8 首</span></span><span class="pl-pick"><select class="select" aria-label="歌單"><option>聊天時段</option><option>開場音樂</option><option selected>遊戲 BGM</option><option>深夜</option></select><label class="check"><input type="checkbox" checked>隨機播放</label></span></div>
           <div class="prog"><span>1:12</span><div class="bar"><i style="width:38%"></i></div><span>3:08</span></div>
         </div>
         <div class="ctrl"><button class="icon-btn" type="button" aria-label="上一首"><i class="pi pi-step-backward"></i></button><button class="play big" type="button" aria-label="暫停"><i class="pi pi-pause"></i></button><button class="icon-btn" type="button" aria-label="下一首"><i class="pi pi-step-forward"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
@@ -4151,7 +4200,7 @@ openvue 1 — MIT
       <div class="rows"><div class="row" style="grid-template-columns:1fr auto"><span>每個訂閱</span><span class="num-unit"><span class="num-pre">＋</span><input class="input" type="number" value="5" aria-label="每個訂閱加幾分鐘"><span class="unit">分鐘</span></span></div>
         <div class="row" style="grid-template-columns:1fr auto"><span>每 100 小奇點</span><span class="num-unit"><span class="num-pre">＋</span><input class="input" type="number" value="1" aria-label="每 100 小奇點加幾分鐘"><span class="unit">分鐘</span></span></div>
         <div class="row" style="grid-template-columns:1fr auto"><span>最長</span><span class="num-unit"><input class="input" type="number" value="12" aria-label="最長幾小時"><span class="unit">小時</span></span></div></div>
-      <div class="card-foot"><button class="btn btn-secondary" type="button"><i class="pi pi-pause"></i>暫停</button><button class="btn btn-secondary" type="button"><i class="pi pi-plus"></i>手動加時</button><button class="chip canceled src-link" type="button" data-go="obssrc">馬拉松 Overlay · 還沒加入 OBS</button></div></section>
+      <div class="card-foot"><button class="btn btn-secondary" type="button"><i class="pi pi-pause"></i>暫停</button><form class="mt-add" onsubmit="return false" style="display:flex;align-items:center;gap:.5rem"><span class="num-unit"><input class="input" type="number" min="-1440" max="1440" value="10" aria-label="手動加時（分鐘）"><span class="unit">分鐘</span></span><button class="btn btn-secondary" type="submit"><i class="pi pi-plus"></i>手動加時</button></form><button class="chip canceled src-link" type="button" data-go="obssrc">馬拉松 Overlay · 還沒加入 OBS</button></div></section>
     <div class="sec-head"><h2>全域計數</h2><button class="chip canceled src-link" type="button" style="margin-left:auto" data-go="obssrc">計數器 Overlay · 還沒加入 OBS</button><button class="btn btn-primary" type="button"><i class="pi pi-plus"></i>新增計數器</button></div>
     <div class="ctr-grid">
       <div class="ctr-card"><div class="ctr-top"><b>死亡次數</b><span class="muted">!死亡 · 每場歸零</span></div><div class="ctr-num">12</div>
@@ -4411,13 +4460,20 @@ openvue 1 — MIT
       </section>
     </div>
     <section class="card" style="max-width:52rem" aria-labelledby="newpoll-h">
-      <div class="card-head"><h2 id="newpoll-h">開新的</h2><div class="seg push" role="radiogroup" aria-label="種類"><label><input type="radio" name="pkind" checked><span>投票</span></label><label><input type="radio" name="pkind"><span>預測</span></label></div></div>
+      <div class="card-head"><h2 id="newpoll-h">開新的</h2><div class="seg push" role="radiogroup" aria-label="種類"><label><input type="radio" name="pkind" value="poll" checked><span>投票</span></label><label><input type="radio" name="pkind" value="prediction"><span>預測</span></label></div></div>
       <div class="rows">
         <div class="row"><label for="np-q">題目</label><input id="np-q" class="input" style="max-width:none" placeholder="例如：下一首唱什麼？"></div>
         <div class="row" style="align-items:start"><span style="padding-top:.5rem">選項</span><div class="stack-sm"><input class="input" placeholder="選項 1" aria-label="選項 1"><input class="input" placeholder="選項 2" aria-label="選項 2"><button class="btn btn-text" type="button" style="justify-self:start"><i class="pi pi-plus"></i>加選項（最多 5 個）</button></div></div>
         <div class="row"><label for="np-t">時間</label><select id="np-t" class="select" style="max-width:10rem"><option>1 分鐘</option><option selected>2 分鐘</option><option>5 分鐘</option></select></div>
       </div>
-      <div class="card-foot" style="justify-content:space-between"><span class="muted" style="font-size:.8125rem">也可以存成常用題目，直播中一鍵開</span><button class="btn btn-primary" type="button" data-toast="success:已開始投票。">開始</button></div>
+      <div class="card-foot"><button class="btn btn-text" type="button" id="poll-save" data-toast="success:已存成常用題目。"><i class="pi pi-bookmark"></i>存成常用題目</button><button class="btn btn-primary" type="button" data-toast="success:已開始投票。">開始</button></div>
+    </section>
+    <section class="card" style="max-width:52rem" aria-labelledby="pollsaved-h">
+      <div class="card-head"><h2 id="pollsaved-h">常用題目</h2></div>
+      <ul class="items-mini" style="padding:0 1.25rem 1.25rem">
+        <li><span><button class="btn btn-text" type="button" title="填入上面的表單" style="padding:0">下一首唱什麼？</button> <span class="muted">· 晴天 / 小幸運 / 告白氣球 · 2 分鐘</span></span><span style="display:flex;align-items:center;gap:.5rem;flex:none"><button class="btn btn-secondary" type="button" data-toast="success:已開始投票。">開始</button><button class="icon-btn" type="button" aria-label="刪除常用題目：下一首唱什麼？"><i class="pi pi-trash"></i></button></span></li>
+        <li><span><button class="btn btn-text" type="button" title="填入上面的表單" style="padding:0">今晚玩哪款？</button> <span class="muted">· 恐怖遊戲 / 派對遊戲 · 1 分鐘</span></span><span style="display:flex;align-items:center;gap:.5rem;flex:none"><button class="btn btn-secondary" type="button" data-toast="success:已開始投票。">開始</button><button class="icon-btn" type="button" aria-label="刪除常用題目：今晚玩哪款？"><i class="pi pi-trash"></i></button></span></li>
+      </ul>
     </section>
   </div>
 </section>
@@ -4488,10 +4544,21 @@ openvue 1 — MIT
   </div>
 </section>
 <section id="view-leihu" hidden>
-  <header class="fp-head"><span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-microphone"></i></span><div><h1>練唱台</h1></div></header>
+  <header class="fp-head"><span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-microphone"></i></span><div><h1>練唱台</h1><span class="sub">已連線 · 127.0.0.1:5173</span></div>
+    <div class="actions"><button class="btn btn-secondary" type="button" data-toast="info:正在雷虎練唱台自己的視窗開啟。"><i class="pi pi-external-link"></i>在練唱台自己的視窗開啟</button></div></header>
   <div class="fp-body">
-    <div class="embed"><div class="embed-bar"><span class="dot" style="background:var(--green)"></span>127.0.0.1:5173 · 雷虎練唱台<button class="btn btn-text" type="button" style="margin-left:auto"><i class="pi pi-external-link"></i>在自己的視窗開啟</button></div>
-      <div class="embed-body"><i class="pi pi-microphone"></i><b>晴天 · KEY +2</b><span class="muted">伴奏與歌詞（嵌入的練唱台畫面）</span></div></div></div>
+    <!-- the 練唱台 screen opens in its own window, never embedded here -->
+    <section class="zone" aria-labelledby="lh-queue" style="max-width:52rem">
+      <div class="zone-head"><h2 id="lh-queue">待唱</h2><span class="count">5</span></div>
+      <ol class="queue">
+        <li><span class="q-n"><i class="pi pi-microphone" role="img" aria-label="正在演唱" title="正在演唱"></i></span><span class="q-t"><b>晴天</b><small>周杰倫</small></span><span class="bt ready">已就緒</span></li>
+        <li><span class="q-n">1</span><span class="q-t"><b>小幸運</b><small>田馥甄</small></span><button class="bt failed" type="button" aria-label="失敗 · 重試：小幸運" data-toast="info:重新準備「小幸運」的伴奏。">失敗 · 重試</button></li>
+        <li><span class="q-n">2</span><span class="q-t"><b>告白氣球</b><small>周杰倫</small></span><span class="bt processing"><i class="pi pi-spin pi-spinner"></i>準備中</span></li>
+        <li><span class="q-n">3</span><span class="q-t"><b>突然好想你</b><small>五月天</small></span><button class="bt missing" type="button" aria-label="準備伴奏：突然好想你" data-toast="info:已開始準備「突然好想你」的伴奏。">準備伴奏</button></li>
+        <li><span class="q-n">4</span><span class="q-t"><b>倒數</b><small>鄧紫棋</small></span><span class="bt off">練唱台沒有這首</span></li>
+      </ol>
+    </section>
+  </div>
 </section>
 <section id="view-leaderboard" hidden>
   <header class="fp-head"><span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-trophy"></i></span><div><h1>排行榜</h1></div></header>
@@ -4512,11 +4579,11 @@ openvue 1 — MIT
     <div class="split">
       <section class="card"><div class="card-head"><h2>揪團到</h2></div><div class="rows">
         <div class="row"><label for="rd-to">頻道</label><input id="rd-to" class="input" placeholder="帳號"></div>
-        <div class="row"><span>出發前</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>先播片尾名單</label><label class="check"><input type="checkbox" checked>聊天室說一聲</label></div></div>
+        <div class="row"><span>出發前</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>先播片尾名單</label><label class="check"><input type="checkbox" checked>聊天室說一聲</label><input class="input" style="max-width:none" maxlength="500" aria-label="聊天室訊息" aria-describedby="rd-msg-hint" value="我們要揪團去 {頻道} 囉，大家一起來！"><span class="muted" id="rd-msg-hint" style="font-size:.8125rem">{頻道} 會換成對方的名稱。</span></div></div>
       </div><div class="card-foot"><button class="btn btn-text" type="button" data-toast="info:已取消揪團。">取消揪團</button><button class="btn btn-primary" type="button" data-toast="info:揪團準備中，90 秒後出發。"><i class="pi pi-send"></i>開始揪團</button></div></section>
       <section class="card"><div class="card-head"><h2>隨機挑一台</h2><button class="btn btn-secondary push" type="button" data-toast="success:抽到 pianocat！"><i class="pi pi-sync"></i>抽一台</button></div>
         <ul class="items-mini" style="padding:0 1.25rem 1.25rem"><li><span><b>pianocat</b> <span class="muted">· 唱歌 · 32 人</span></span><button class="btn btn-text" type="button">選這台</button></li><li><span><b>nightowl_tw</b> <span class="muted">· 遊戲 · 18 人</span></span><button class="btn btn-text" type="button">選這台</button></li><li><span><b>momo_0802</b> <span class="muted">· 雜談 · 9 人</span></span><button class="btn btn-text" type="button">選這台</button></li></ul>
-        <p class="help" style="margin:0 1.25rem 1.25rem">從你追隨的頻道裡正在直播的挑；可以排除最近揪過的。</p></section>
+        <div class="rows"><div class="row" style="grid-template-columns:1fr auto"><label for="rd-exclude">排除這幾天內揪過的</label><span class="num-unit"><input id="rd-exclude" class="input" type="number" min="0" value="7"><span class="unit">天</span></span></div></div><div style="height:.5rem"></div></section>
     </div>
     <p class="muted" style="font-size:.8125rem;margin:0">需要 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。</p></div>
 </section>
@@ -4536,7 +4603,8 @@ openvue 1 — MIT
         <li>Twitch 帳號要先開啟雙重驗證，才能註冊 app。已經開了就跳過。
           <div><button class="btn btn-text" type="button" data-toast="info:正在開啟 Twitch 的安全性設定。"><i class="pi pi-external-link"></i>開啟安全性設定</button></div></li>
         <li>開啟 Developer Console，按「Register Your Application」。
-          <div><button class="btn btn-secondary" type="button" data-toast="info:正在開啟 Twitch Developer Console。"><i class="pi pi-external-link"></i>開啟 Developer Console</button></div></li>
+          <div><button class="btn btn-secondary" type="button" data-toast="info:正在開啟 Twitch Developer Console。"><i class="pi pi-external-link"></i>開啟 Developer Console</button></div>
+          <div class="copyline"><code>https://dev.twitch.tv/console/apps</code><button class="icon-btn" type="button" aria-label="複製 Console 網址" data-toast="success:已複製。"><i class="pi pi-copy"></i></button></div></li>
         <li>Name 要是 Twitch 上沒人用過的名字，例如加上你的頻道名稱：「頻道名稱-toolkit」。</li>
         <li>OAuth Redirect URLs 貼上這個網址，再按旁邊的「Add」：
           <div class="copyline"><code>http://localhost</code><button class="icon-btn" type="button" aria-label="複製 Redirect URL" data-toast="success:已複製。"><i class="pi pi-copy"></i></button></div></li>
@@ -4959,6 +5027,49 @@ openvue 1 — MIT
       <button class="btn btn-primary" type="button" data-close="save">儲存</button>
     </div>
   </form>
+</dialog>
+<dialog class="dlg" id="dlg-song" aria-labelledby="song-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="song-h">新增歌曲</h2>
+      <div class="form-grid">
+        <div class="field span2"><label for="song-name">歌名</label><input id="song-name" class="input" maxlength="100"></div>
+        <div class="field span2"><label for="song-artist">歌手</label><input id="song-artist" class="input" maxlength="100"></div>
+        <div class="field span2"><label for="song-cat">分類</label><select id="song-cat" class="select"><option>未分類</option><option selected>華語</option><option>日語</option><option>英文</option><option>待練勿點</option></select></div>
+        <div class="field span2"><label for="song-link">YouTube 連結</label><input id="song-link" class="input"></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto" id="song-del" hidden data-toast="info:已刪除這首歌。"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" type="button" data-close="save" data-toast="success:已儲存。">儲存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlg-songcat" aria-labelledby="songcat-h">
+  <div class="dlg-body">
+    <h2 id="songcat-h">分類</h2>
+    <ul class="items-mini">
+      <li><input class="input" value="華語" maxlength="30" aria-label="分類名稱：華語"><span style="display:flex;align-items:center;gap:.5rem;flex:none"><span class="muted">62 首</span><button class="icon-btn" type="button" aria-label="刪除分類：華語"><i class="pi pi-trash"></i></button></span></li>
+      <li><input class="input" value="日語" maxlength="30" aria-label="分類名稱：日語"><span style="display:flex;align-items:center;gap:.5rem;flex:none"><span class="muted">41 首</span><button class="icon-btn" type="button" aria-label="刪除分類：日語"><i class="pi pi-trash"></i></button></span></li>
+      <li><input class="input" value="英文" maxlength="30" aria-label="分類名稱：英文"><span style="display:flex;align-items:center;gap:.5rem;flex:none"><span class="muted">15 首</span><button class="icon-btn" type="button" aria-label="刪除分類：英文"><i class="pi pi-trash"></i></button></span></li>
+      <li><input class="input" value="待練勿點" maxlength="30" aria-label="分類名稱：待練勿點"><span style="display:flex;align-items:center;gap:.5rem;flex:none"><span class="muted">10 首</span><button class="icon-btn" type="button" aria-label="刪除分類：待練勿點"><i class="pi pi-trash"></i></button></span></li>
+    </ul>
+    <form class="cf-allow-add" onsubmit="return false" style="padding:0;margin-top:.75rem"><input class="input" placeholder="新分類" aria-label="新分類" maxlength="30"><button class="btn btn-text" type="submit"><i class="pi pi-plus"></i>新增</button></form>
+  </div>
+  <div class="dlg-foot"><button class="btn btn-primary" type="button" data-close>完成</button></div>
+</dialog>
+<dialog class="dlg" id="dlg-songimport" aria-labelledby="songimport-h">
+  <div class="dlg-body">
+    <h2 id="songimport-h">匯入 songs.xlsx</h2>
+    <p role="status" style="margin:0 0 .5rem">會新增 12 首、更新 3 首；113 首已經一樣。</p>
+    <p style="margin:0 0 .5rem">新分類：韓語</p>
+    <ul class="muted" style="margin:0;padding-left:1.25rem;font-size:.875rem"><li>第 41 列：沒有歌名</li><li>第 87 列：不是 YouTube 影片連結</li></ul>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-primary" type="button" data-close="import" data-toast="success:已新增 12 首、更新 3 首">匯入</button>
+  </div>
 </dialog>
 <dialog class="dlg dlg-wide" id="dlg-import" aria-labelledby="imp-h">
   <div class="dlg-body">
@@ -5921,7 +6032,7 @@ function itemRow(it, num, parent) {
     <td class="when geo">${geoCell(it)}</td>
     <td class="num"><label class="switch"><input type="checkbox" role="switch" data-f="shown"${it.shown ? ' checked' : ''}><span></span></label></td>
     <td class="num"><button class="icon-btn" type="button" data-f="locked" aria-pressed="${it.locked}"><i class="pi ${it.locked ? 'pi-lock' : 'pi-lock-open'}"></i></button></td>
-    <td class="num"><button class="icon-btn" type="button" data-menu aria-haspopup="menu"><i class="pi pi-ellipsis-v"></i></button></td>`
+    <td class="num sc-move"><button class="icon-btn" type="button" data-step="-1"><i class="pi pi-arrow-up"></i></button><button class="icon-btn" type="button" data-step="1"><i class="pi pi-arrow-down"></i></button><button class="icon-btn" type="button" data-menu aria-haspopup="menu"><i class="pi pi-ellipsis-v"></i></button></td>`
   tr.querySelector('.item-name span').textContent = it.name
   // Another source shows the same overlay: the OBS sources page sorts it out.
   if (it.dup) tr.querySelector('.item-name').insertAdjacentHTML('afterend', ' <button class="chip unfulfilled src-link" type="button" data-go="obssrc">重複</button>')
@@ -5929,7 +6040,10 @@ function itemRow(it, num, parent) {
   tr.querySelector('.grp-fold')?.setAttribute('aria-label', `${it.fold ? '展開' : '收起'}：${it.name}`)
   tr.querySelector('[data-f="shown"]').setAttribute('aria-label', `顯示：${it.name}`)
   tr.querySelector('[data-f="locked"]').setAttribute('aria-label', `鎖定：${it.name}`)
-  tr.querySelector('[data-menu]').setAttribute('aria-label', `排序：${it.name}`)
+  tr.querySelector('[data-menu]').setAttribute('aria-label', `更多排序：${it.name}`)
+  const pos = (parent ? parent.items : scList()).indexOf(it), up = tr.querySelector('[data-step="-1"]'), down = tr.querySelector('[data-step="1"]')
+  up.setAttribute('aria-label', `「${it.name}」往前`); up.disabled = pos === 0
+  down.setAttribute('aria-label', `「${it.name}」往後`); down.disabled = pos === (parent ? parent.items : scList()).length - 1
   return tr
 }
 const geoCell = (it) => { const g = scGeo(it); return g.w ? `${g.x}, ${g.y}<span>${g.w} × ${g.h}${it.rot ? ` · ${it.rot}°` : ''}${it.flipH || it.flipV ? ' · 翻轉' : ''}</span>` : it.items ? '沒有物件' : '只有聲音' }
@@ -6045,6 +6159,7 @@ tbItems.addEventListener('click', (e) => {
   // rebuilding the rows drops focus; give it back to the same control on the new row
   if (tr && e.target.closest('.item-name')) { const id = Number(tr.dataset.id); sc.open = sc.open === id ? null : id; renderItems(); document.querySelector(`#sc-items tr[data-id="${id}"] .item-name`).focus(); return }
   if (tr && e.target.closest('[data-f="locked"]')) { const it = scItem(Number(tr.dataset.id)); it.locked = !it.locked; renderItems(); document.querySelector(`#sc-items tr[data-id="${it.id}"] [data-f="locked"]`).focus(); return }
+  if (tr && e.target.closest('[data-step]')) { const id = Number(tr.dataset.id), { it, list } = scFind(id), d = Number(e.target.closest('[data-step]').dataset.step); scMove(id, list.indexOf(it) + d); document.querySelector(`#sc-items tr[data-id="${id}"] [data-step="${d}"]:not(:disabled)`)?.focus(); return }
   if (tr && e.target.closest('[data-menu]')) { scOpenMenu(e.target.closest('[data-menu]'), Number(tr.dataset.id)); return }
   if (!ed) return
   const it = scItem(sc.open)
@@ -6397,7 +6512,7 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
   }
   const row = (m, full) => {
     const r = document.createElement('div'); r.className = 'mix-row'; r.dataset.mix = m.id
-    r.classList.toggle('is-muted', m.mute); r.classList.toggle('mic-off', m.id === 'mic' && m.mute)
+    r.classList.toggle('is-muted', m.mute); r.classList.toggle('mic-off', m.id === mixMic && m.mute)
     r.innerHTML = `<span class="mix-name"><i class="pi ${m.icon}" aria-hidden="true"></i><span><b></b><small class="muted">${m.kind} · ${m.global ? '全域，每個場景都有' : m.sc === 'all' ? '每個場景都有' : `${m.sc.length} 個場景`}</small></span></span>
       <div class="mix-meter" aria-hidden="true"><i></i></div>
       <input class="mix-vol" type="range" min="0" max="1000" step="1" value="${dbToPos(m.db)}">
@@ -6415,6 +6530,7 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
   const tile = wgEls.mixer
   // '' = follow the live scene (and the preview one in studio mode, picked separately); otherwise a scene name
   let mixScene = ''
+  let mixMic = 'mic' // the input the mic warnings and the home tile follow; '' = 沒有指定
   const shownScene = () => mixScene || sc.live
   const heard = (m, name) => m.sc === 'all' || m.sc.includes(name)
   const sec = (title, rows, full) => {
@@ -6432,7 +6548,14 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
         head.innerHTML = `<label class="mix-pick"><span>場景</span><select class="select mix-scene">${opts.map(([v, l]) => `<option value="${v}"${v === mixScene ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${tag ? `<span class="stag ${tag === '預覽' ? 'preview' : 'live'}">${tag}</span>` : ''}<span class="muted mix-note">音量和靜音是整個來源共用的，每個場景都一樣；換場景只會改變聽得到哪些。</span>`
       } else head.innerHTML = `<span class="stag ${tag === '預覽' ? 'preview' : 'live'}">${tag || '場景'}</span><b></b>`
       if (!full) head.querySelector('b').textContent = name
-      const parts = [head, ...sec(`在「${name}」聽得到`, on, full)]
+      const parts = [head]
+      if (full) {
+        const micHead = document.createElement('div'); micHead.className = 'mix-head'
+        micHead.innerHTML = `<label class="mix-pick"><span>麥克風</span><select class="select mix-mic"><option value="">沒有指定</option>${MIX.map((m) => `<option value="${m.id}"${m.id === mixMic ? ' selected' : ''}></option>`).join('')}</select></label>`
+        micHead.querySelectorAll('option[value]:not([value=""])').forEach((o, n) => { o.textContent = MIX[n].name })
+        parts.push(micHead)
+      }
+      parts.push(...sec(`在「${name}」聽得到`, on, full))
       if (off.length) {
         if (full) {
           const d = document.createElement('details'); d.className = 'mix-off'
@@ -6444,16 +6567,16 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
       }
       box.replaceChildren(...parts)
     })
-    const mic = MIX[0]
-    tile.querySelector('.wg-s .num').firstChild.textContent = mic.mute ? '靜音中' : '開著'
-    tile.classList.toggle('mic-off', mic.mute)
-    const b = tile.querySelector('.wg-act button'); b.setAttribute('aria-pressed', mic.mute)
-    b.innerHTML = `<i class="pi ${mic.mute ? 'pi-microphone' : 'pi-volume-off'}" aria-hidden="true"></i>${mic.mute ? '打開麥克風' : '麥克風靜音'}`
+    const mic = MIX.find((m) => m.id === mixMic) // the input picked as 麥克風; none picked leaves the tile without a switch
+    tile.querySelector('.wg-s .num').firstChild.textContent = !mic ? '沒有指定' : mic.mute ? '靜音中' : '開著'
+    tile.classList.toggle('mic-off', !!mic?.mute)
+    const b = tile.querySelector('.wg-act button'); b.setAttribute('aria-pressed', !!mic?.mute); b.disabled = !mic
+    b.innerHTML = `<i class="pi ${mic?.mute ? 'pi-microphone' : 'pi-volume-off'}" aria-hidden="true"></i>${mic?.mute ? '打開麥克風' : '麥克風靜音'}`
   }
-  const toggle = (m) => { m.mute = !m.mute; renderMix(); if (m.id === 'mic') toast(m.mute ? 'warn' : 'info', m.mute ? '麥克風靜音了，觀眾聽不到你。' : '麥克風打開了。') }
+  const toggle = (m) => { m.mute = !m.mute; renderMix(); if (m.id === mixMic) toast(m.mute ? 'warn' : 'info', m.mute ? '麥克風靜音了，觀眾聽不到你。' : '麥克風打開了。') }
   wgEls.mixer.dataset.act = ''
   tile.querySelector('.wg-s').after(Object.assign(document.createElement('div'), { className: 'wg-act', innerHTML: '<button class="btn btn-secondary mix-tile-btn" type="button"></button>' }))
-  tile.querySelector('.wg-act button').addEventListener('click', () => toggle(MIX[0]))
+  tile.querySelector('.wg-act button').addEventListener('click', () => { const mic = MIX.find((m) => m.id === mixMic); if (mic) toggle(mic) })
   const of = (el) => MIX.find((m) => m.id === el.closest('.mix-row')?.dataset.mix)
   document.addEventListener('input', (e) => {
     if (!e.target.matches('.mix-vol')) return
@@ -6476,6 +6599,7 @@ for (const [id, [name, icon, tint, num, unit, line, open]] of Object.entries(WG)
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.mix-dbin')) { applyDb(e); e.target.select() } })
   document.addEventListener('change', (e) => {
     if (e.target.matches('.mix-mon')) of(e.target).mon = e.target.value
+    if (e.target.matches('.mix-mic')) { mixMic = e.target.value; renderMix(); document.querySelector('#view-mixer .mix-mic').focus() }
     if (e.target.matches('.mix-scene')) { mixScene = e.target.value; renderMix(); document.querySelector('#view-mixer .mix-scene').focus() }
   })
   // the live scene may have changed on the scene page; the mixer follows it when shown
@@ -6737,14 +6861,30 @@ splitPage('song', 'songlist', '歌單', 'pi-book', 'tint-primary', 'section[aria
 splitPage('checkin', 'cardstyle', '卡片樣式', 'pi-palette', 'tint-green', 'section[aria-labelledby="cs-h"]')
 document.querySelector('#view-cardstyle .fp-body').append(document.querySelector('#view-checkin section[aria-labelledby="cc-h"]'))
 splitPage('checkin', 'checkinrules', '打卡規則', 'pi-sliders-h', 'tint-green', 'section[aria-labelledby="ck-rules-h"]')
-document.querySelector('#view-songlist .sub').textContent = '128 首 · 來源：本機檔案 songs.xlsx'
+document.querySelector('#view-songlist .sub').textContent = '128 首'
+// one dialog adds and edits a song; 刪除 only while editing
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-song-edit]'); if (!b) return
+  const t = b.dataset.songEdit
+  const [artist, cat, link] = { 晴天: ['周杰倫', '華語', 'https://youtu.be/sunny'], Lemon: ['米津玄師', '日語', 'https://youtu.be/lemon'], 修煉愛情: ['林俊傑', '華語', ''], 新歌練習中: ['', '待練勿點', ''] }[t] ?? ['', '未分類', '']
+  document.getElementById('song-h').textContent = t ? '編輯歌曲' : '新增歌曲'
+  document.getElementById('song-name').value = t
+  document.getElementById('song-artist').value = artist
+  document.getElementById('song-cat').value = cat
+  document.getElementById('song-link').value = link
+  document.getElementById('song-del').hidden = !t
+}, true)
 document.querySelector('#view-songlist .fp-body').append(document.querySelector('#view-song section[aria-labelledby="yt-find-h"]'))
 splitPage('songlist', 'songrules', '點歌規則', 'pi-sliders-h', 'tint-primary', 'section[aria-labelledby="sr-rules-h"]')
 document.querySelector('#view-songrules .sub').textContent = '誰能點、多久能點一次、怎麼比對歌名'
+document.querySelector('#view-songrules .fp-body').append(document.querySelector('section[aria-labelledby="sr-reply-h"]'))
 document.querySelector('#view-cardstyle .sub').textContent = '觀眾打卡時在 OBS 顯示的集點卡'
 document.querySelector('#view-checkinrules .sub')?.remove()
 splitPage('counter', 'marathon', '訂閱馬拉松', 'pi-stopwatch', 'tint-primary', 'section[aria-labelledby="st2-h"]')
+// 常用題目 are polls only
+document.querySelectorAll('input[name="pkind"]').forEach((r) => r.addEventListener('change', () => { const poll = r.value === 'poll'; document.getElementById('poll-save').hidden = !poll; document.querySelector('section[aria-labelledby="pollsaved-h"]').hidden = !poll }))
 document.querySelector('#view-marathon .sub').textContent = '訂閱和小奇點會延長直播'
+document.querySelector('.mt-add').addEventListener('submit', (e) => { const n = Number(e.target.querySelector('input').value); if (n) toast('success', `已${n > 0 ? '加' : '減'} ${Math.abs(n)} 分鐘。`) })
 splitPage('scene', 'modes', '模式', 'pi-sliders-v', 'tint-blue', 'section[aria-labelledby="md-h"]')
 document.querySelector('#view-modes .sub').textContent = '一鍵設好場景、來源、音訊；頁首可以直接切換'
 splitPage('alerts', 'alertlog', '最近事件', 'pi-history', 'tint-yellow', 'section[aria-labelledby="ae-h"]')
@@ -6884,7 +7024,7 @@ let offPages = new Set()
     counter: [['counter', '計數器', '死亡次數等計數，聊天指令可加減', 'counter'], ['marathon', '訂閱馬拉松', '訂閱和小奇點延長直播', 'marathon']],
     scene: [['scene', '場景與模式', '切換場景、顯示／隱藏物件、直播模式', 'scene'], ['mixer', '音訊混音', '麥克風、桌面音訊的音量、靜音和監聽', 'mixer']],
   }
-  const PAGES_OF = { alerts: 'alerts alertev alertlog', checkin: 'checkin cardstyle checkinrules', rewards: 'rewards rwplay', bgm: 'bgm bgmpl bgmlib bgmyt' }
+  const PAGES_OF = { alerts: 'alerts alertev alertlog', checkin: 'checkin cardstyle checkinrules', rewards: 'rewards rwplay', bgm: 'bgm bgmpl bgmlib' }
   const EXTRA_CAT = { chatfilter: '聊天室' }
   document.querySelectorAll('li[data-feat]').forEach((li) => { if (PAGES_OF[li.dataset.feat]) li.dataset.pages = PAGES_OF[li.dataset.feat] })
   Object.entries(FEAT_SPLIT).forEach(([id, parts]) => {
@@ -7285,6 +7425,7 @@ document.addEventListener('click', (e) => {
     })
     const pages = off.flatMap((li) => li.dataset.pages.split(' '))
     offPages = new Set(pages); if (typeof markCurrent === 'function') markCurrent()
+    document.getElementById('conn-leihu').hidden = offPages.has('leihu')
     for (const gid in lastPage) if (offPages.has(lastPage[gid])) delete lastPage[gid] // a rebuilt tab bar would lead back to it
     document.querySelectorAll('[data-group-tab]').forEach((b) => {
       if (!offPages.has(b.dataset.go)) return
@@ -7317,7 +7458,7 @@ document.addEventListener('click', (e) => {
   // ---- connection: features that cannot work while Twitch or OBS is not connected ----
   const NEEDS = {
     twitch: ['streaminfo', 'song', 'chat', 'chatfilter', 'bot', 'alerts', 'polls', 'rewards', 'redemption', 'checkin', 'viewers', 'roles', 'leaderboard', 'credits', 'so', 'raid', 'marathon', 'ovgoal'],
-    obs: ['scene', 'mixer', 'bgm'],
+    obs: ['scene', 'mixer', 'obssrc', 'bgm'],
   }
   const CONN_NAME = { twitch: 'Twitch', obs: 'OBS' }
   const down = () => Object.keys(NEEDS).filter((k) => document.querySelector(`[data-conn-proto="${k}"]`)?.checked && document.querySelector(`[data-svc="${k}"]`)?.checked)
