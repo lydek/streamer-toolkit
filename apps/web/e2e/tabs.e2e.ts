@@ -227,7 +227,7 @@ test('a narrower bar keeps the lights that have a problem', async ({ page }) => 
   await expect(problem(page)).toBeHidden()
 })
 
-test('when every connection is fine, a narrower bar shows one "connected" light', async ({ page }) => {
+test('when every connection is fine, a narrower bar hides the connected lights, a wide one shows them', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 700 })
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   const obs = { id: 'o1', type: 'obs.status', version: 1, seq: 1, occurredAt: '2026-11-18T10:00:00.000Z', source: 'obs', payload: { state: 'connected', reason: null } }
@@ -235,17 +235,17 @@ test('when every connection is fine, a narrower bar shows one "connected" light'
     ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [obs], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [], 'twitch.status': [twitchStatus({ client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } })] } })),
   )
   await page.goto('/admin/')
-  const all = light(page, zh.nav.connections)
-  await expect(all).toBeVisible()
+  // Only lights that are not connected show below an 84rem bar (prototype), and nothing is a problem.
   await expect(light(page, 'Twitch')).toBeHidden()
   await expect(light(page, 'OBS')).toBeHidden()
-  await all.click()
-  await expect(page.locator('#drawer-connections')).toBeVisible()
+  await expect(problem(page)).toBeHidden()
 
-  // A wide bar shows each light.
-  await page.setViewportSize({ width: 1440, height: 700 })
+  // A wide bar (docked chat included) shows each light, and a light still opens the connections.
+  await page.setViewportSize({ width: 1920, height: 700 })
   await expect(light(page, 'Twitch')).toBeVisible()
-  await expect(all).toBeHidden()
+  await expect(light(page, 'OBS')).toBeVisible()
+  await light(page, 'Twitch').click()
+  await expect(page.locator('#drawer-connections')).toBeVisible()
 })
 
 test('sub-tabs stay one row, faded at the edge while more are off to the right', async ({ page }) => {
@@ -305,7 +305,7 @@ test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are 
   await page.setViewportSize({ width: 1280, height: 800 })
   const puts = await openWithTabBar(page, null, chatOff)
   await expect(more(page)).toBeHidden()
-  await tabs(page).getByRole('button', { name: zh.nav.edit }).click()
+  await tabs(page).getByRole('button', { name: zh.nav.editDirect, exact: true }).click()
   const editor = page.getByRole('dialog', { name: zh.nav.editor.title })
   await editor.getByRole('checkbox', { name: zh.nav.groups.viewers, exact: true }).uncheck()
   await editor.getByRole('button', { name: `${zh.arrange.earlier}：${zh.nav.groups.media}` }).click()
@@ -350,7 +350,7 @@ test('the tab bar can sit at the bottom, also after a restart, and restoring the
   await tab(page, 'chat').click()
   await expect(page).toHaveURL(/\/admin\/chat-log$/)
 
-  await tabs(page).getByRole('button', { name: zh.nav.edit }).click()
+  await tabs(page).getByRole('button', { name: zh.nav.editDirect, exact: true }).click()
   await page.getByRole('dialog', { name: zh.nav.editor.title }).getByRole('button', { name: zh.nav.editor.restore }).click()
   await expect.poll(() => puts).toEqual([null])
   await expect.poll(async () => Math.round((await tabs(page).boundingBox())!.y)).toBeLessThan(200)

@@ -32,11 +32,3 @@ export async function saveServices(next: ServiceUse) {
 export function setServices(next: ServiceUse) {
   Object.assign(state, next)
 }
-
-/** The one light standing for all connections: the light of a service in use, once every one in use is connected;
- * none while one is not, or when neither is used. */
-export function summaryLight<L extends { state: string }>(unused: Service[], twitch: L, obs: L) {
-  const used = ([['twitch', twitch], ['obs', obs]] as const).filter(([s]) => !unused.includes(s))
-  if (!used.length || used.some(([, l]) => l.state !== 'connected')) return undefined
-  return { service: used[0][0], light: used[0][1] }
-}

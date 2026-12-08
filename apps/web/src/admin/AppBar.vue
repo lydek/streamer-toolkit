@@ -22,8 +22,8 @@
           </template>
           <span v-if="obsOut" class="obs-out">{{ obsOut }}</span>
         </button>
-        <!-- Narrower bars show only lights with a problem (one "connected" light when there is none); phones show a
-             warning button instead, and only while a connection has a problem. -->
+        <!-- Narrower bars show only the lights that are not connected (prototype); phones show a warning button
+             instead, and only while a connection has a problem. -->
         <!-- A service the broadcaster does not use (設定 › 功能) has no light and is never a problem. -->
         <StatusLight
           v-if="!unused.includes('twitch')"
@@ -40,14 +40,6 @@
           :class="{ healthy: obs.state === 'connected' }"
           v-bind="lightAttrs"
           @click="openConnections('obs', $event.currentTarget)"
-        />
-        <StatusLight
-          v-if="summary"
-          class="all-healthy"
-          :name="t('nav.connections')"
-          :light="summary.light"
-          v-bind="lightAttrs"
-          @click="openConnections(summary.service, $event.currentTarget)"
         />
       </div>
       <div class="bar-tools">
@@ -137,9 +129,9 @@
       >
         <i class="pi pi-ellipsis-h" aria-hidden="true"></i>{{ t('nav.more') }}
       </button>
-      <!-- With nothing in "More", 「編輯分頁」 sits in the bar itself; otherwise it is the last item of "More". -->
+      <!-- With nothing in "More", 「編輯」 sits in the bar itself; otherwise 「編輯分頁」 is the last item of "More". -->
       <button ref="editEl" :hidden="!measuring && needMore" type="button" class="more" @click="editor?.open()">
-        <i class="pi pi-pencil" aria-hidden="true"></i>{{ t('nav.edit') }}
+        <i class="pi pi-pencil" aria-hidden="true"></i>{{ t('nav.editDirect') }}
       </button>
       <Menu id="tabs-more" ref="moreMenu" class="tabs-more" :model="moreItems" :pt="morePt" popup @show="moreOpen = true" @hide="onMoreHide" />
     </nav>
@@ -188,7 +180,6 @@ import { clockText } from '../clock'
 import { errorToast } from './toasts'
 import PendingCount from './PendingCount.vue'
 import StatusLight from './StatusLight.vue'
-import { summaryLight } from './services'
 import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
 import { useModules } from './features'
 import { useTabBar } from './tabbar'
@@ -224,7 +215,6 @@ const obsOut = computed(() =>
     .filter(Boolean)
     .join('·'),
 )
-const summary = computed(() => summaryLight(unused.value, twitch.value, obs.value))
 const problems = computed(() =>
   [
     { name: 'Twitch', section: 'twitch' as const, light: twitch.value },
@@ -460,11 +450,13 @@ onBeforeUnmount(() => {
   z-index: 5;
   padding: 0.75rem var(--gutter) 0;
   background: var(--p-surface-950);
-  border-bottom: 1px solid var(--p-surface-800);
 }
 
+/* No rule under the bar, only a hairline once the page scrolls under it (prototype). */
 .app-bar.scrolled {
-  box-shadow: 0 0.5rem 1rem -0.5rem rgb(0 0 0 / 0.5);
+  box-shadow:
+    0 1px 0 var(--p-surface-800),
+    0 0.5rem 1rem -0.5rem rgb(0 0 0 / 0.5);
 }
 
 .bar-top {
@@ -646,7 +638,6 @@ onBeforeUnmount(() => {
   border-left: 1px solid var(--p-surface-600);
 }
 
-.all-healthy,
 .problem {
   display: none;
 }
@@ -655,18 +646,17 @@ onBeforeUnmount(() => {
   color: var(--p-yellow-400);
 }
 
-@container top (max-width: 70rem) {
+/* Everything shown needs about 84rem of bar, so the connected lights go first (prototype). */
+@container top (max-width: 84rem) {
   .healthy {
     display: none;
   }
+}
 
+@container top (max-width: 70rem) {
   /* A narrower bar shows only the icon; the button keeps its name. */
   .simulate-open :deep(.p-button-label) {
     display: none;
-  }
-
-  .all-healthy {
-    display: inline-flex;
   }
 }
 
@@ -674,6 +664,8 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 0.25rem;
   margin-top: 0.5rem;
+  /* The rule is under the group tabs; the category row below has none (prototype). */
+  border-bottom: 1px solid var(--p-surface-800);
   /* Until a resize has been measured, tabs that no longer fit must not widen the page; the margin keeps focus rings. */
   overflow: clip;
   overflow-clip-margin: 0.25rem;
@@ -726,6 +718,7 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 0 var(--gutter);
   border-top: 1px solid var(--p-surface-800);
+  border-bottom: 0;
   background: var(--p-surface-950);
 }
 
@@ -770,20 +763,23 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.375rem;
   flex: none;
-  padding: 0.25rem 0.75rem;
-  /* surface-500: 4.1:1 on surface-950 (WCAG 1.4.11). */
-  border: 1px solid var(--p-surface-500);
+  padding: 0.3125rem 0.75rem;
+  /* A faint outline (prototype s700): the words name the tab, and the current one has its own fill and color. */
+  border: 1px solid var(--p-surface-700);
   border-radius: 999px;
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
   white-space: nowrap;
   text-decoration: none;
 }
 
 .sub-tabs a:hover {
+  background: var(--p-surface-800);
   color: var(--p-text-color);
 }
 
 .sub-tabs a[aria-current] {
+  background: var(--p-surface-800);
   border-color: var(--p-primary-color);
   color: var(--p-primary-color);
 }
@@ -844,6 +840,7 @@ onBeforeUnmount(() => {
     margin: 0;
     padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
     border-top: 1px solid var(--p-surface-800);
+    border-bottom: 0;
     background: var(--p-surface-900);
   }
 
