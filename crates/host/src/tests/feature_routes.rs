@@ -1,3 +1,4 @@
+use super::settings_routes::MemSecrets;
 use super::*;
 use toolkit_core::time::{self, SignedDuration, Timestamp};
 
@@ -793,6 +794,88 @@ async fn the_leaderboard_ranks_each_module_s_records_without_bots() {
         serde_json::json!([{ "name": "Kiwi", "value": 10 }]),
         "what came after the latest stream ended is not counted for it"
     );
+}
+
+#[tokio::test]
+async fn the_leaderboard_leaves_the_signed_in_broadcaster_out_of_every_board() {
+    let tmp = tempfile::tempdir().unwrap();
+    settings::update(tmp.path(), |s| s.twitch_client_id = "abc".into()).unwrap();
+    let pool = db::memory_migrated().await;
+    // A minute from now, so this launch's 本場 counts them too.
+    let at = time::micros(Timestamp::now() + SignedDuration::from_mins(1));
+    // The broadcaster (user 42) chatted, cheered and checked in under an older login than the one signed in now.
+    for (user, login) in [("42", "oldname"), ("7", "fish")] {
+        sqlx::query(
+            "INSERT INTO activity_events (id, twitch_message_id, kind, user_id, user_login, user_name, bits, count, \
+             occurred_at) VALUES ('b-' || ?1, 'b-' || ?1, 'cheer', ?3, ?1, ?1, 5, NULL, ?2), \
+             ('g-' || ?1, 'g-' || ?1, 'gift', ?3, ?1, ?1, NULL, 5, ?2)",
+        )
+        .bind(login)
+        .bind(&at)
+        .bind(user)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO chat_messages (id, twitch_message_id, user_id, payload, sent_at) VALUES (?1, ?1, ?4, ?2, ?3)")
+            .bind(login)
+            .bind(serde_json::json!({ "userLogin": login, "userName": login }).to_string())
+            .bind(&at)
+            .bind(user)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO checkin_viewers (id, twitch_user_id, user_login, user_name, created_at, updated_at) \
+             VALUES (?1, ?3, ?1, ?1, ?2, ?2)",
+        )
+        .bind(login)
+        .bind(&at)
+        .bind(user)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO checkin_records (id, viewer_id, business_day, occurred_at, trigger_kind, recorded_at) \
+             VALUES (?1, ?1, '2026-12-09', ?2, 'chat', ?2)",
+        )
+        .bind(login)
+        .bind(&at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let signed_in = r#"{"client_id":"abc","access_token":"a","refresh_token":"r","user_id":"42","login":"streamer","scopes":[]}"#;
+    for (token, expected) in [
+        (Some(signed_in), vec!["fish"]),
+        (None, vec!["fish", "oldname"]),
+    ] {
+        let secrets = Arc::new(MemSecrets::default());
+        *secrets.0.lock().unwrap() = token.map(Into::into);
+        let mut config = test_config();
+        config.data_dir = tmp.path().to_path_buf();
+        config.db = pool.clone();
+        config.twitch_secrets = secrets;
+        let req = get_req("/api/admin/leaderboard", "127.0.0.1:47810")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .body(Body::empty())
+            .unwrap();
+        let res = host_app(config).oneshot(req).await.unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(res.into_body(), 65536).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let boards = body["boards"].as_array().unwrap();
+        assert_eq!(boards.len(), 12);
+        for board in boards {
+            let mut names: Vec<&str> = board["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["name"].as_str().unwrap())
+                .collect();
+            names.sort_unstable();
+            assert_eq!(names, expected, "{} {}", board["board"], board["period"]);
+        }
+    }
 }
 
 #[tokio::test]

@@ -135,12 +135,13 @@ pub(crate) async fn list_viewers(
 
 /// The top `limit` viewers by check-ins, most first: name and count. With `from`, the check-ins from then until
 /// `until`; without, the lifetime total (imported baselines included), as the check-in page shows it. Logins in
-/// `exclude` (lowercase) are left out.
+/// `exclude` (lowercase) and the Twitch user `exclude_id`, whatever its login, are left out.
 pub async fn top_checkins(
     pool: &SqlitePool,
     from: Option<Timestamp>,
     until: Option<Timestamp>,
     exclude: &[&str],
+    exclude_id: Option<&str>,
     limit: u32,
 ) -> Result<Vec<(String, u64)>, sqlx::Error> {
     let rows: Vec<(String, String, i64)> = sqlx::query_as(
@@ -148,10 +149,11 @@ pub async fn top_checkins(
          CASE WHEN ?1 IS NULL THEN v.baseline_total ELSE 0 END + \
          (SELECT COUNT(*) FROM checkin_records r WHERE r.viewer_id = v.id \
           AND (?1 IS NULL OR r.occurred_at >= ?1) AND (?2 IS NULL OR r.occurred_at < ?2)) AS n \
-         FROM checkin_viewers v ORDER BY n DESC, v.user_login",
+         FROM checkin_viewers v WHERE ?3 IS NULL OR v.twitch_user_id <> ?3 ORDER BY n DESC, v.user_login",
     )
     .bind(from.map(time_text))
     .bind(until.map(time_text))
+    .bind(exclude_id)
     .fetch_all(pool)
     .await?;
     Ok(rows
@@ -584,6 +586,53 @@ pub(crate) mod tests {
         assert_eq!(
             names(checked_in_between(&pool, None, None, 2).await.unwrap()),
             ["Abe", "Bo"]
+        );
+    }
+
+    #[tokio::test]
+    async fn top_checkins_leave_out_listed_logins_and_one_user_id_whatever_its_login() {
+        let pool = pool().await;
+        // (viewer, Twitch user ID, login, check-ins)
+        for (id, user, login, n) in [
+            ("v1", "42", "renamed", 3),
+            ("v2", "7", "fish", 2),
+            ("v3", "8", "nightbot", 5),
+        ] {
+            sqlx::query(
+                "INSERT INTO checkin_viewers (id, twitch_user_id, user_login, user_name, created_at, updated_at) \
+                 VALUES (?, ?, ?, ?, '2026-11-19T10:00:00.000000Z', '2026-11-19T10:00:00.000000Z')",
+            )
+            .bind(id)
+            .bind(user)
+            .bind(login)
+            .bind(login.to_uppercase())
+            .execute(&pool)
+            .await
+            .unwrap();
+            for day in 0..n {
+                sqlx::query(
+                    "INSERT INTO checkin_records (id, viewer_id, business_day, occurred_at, trigger_kind, recorded_at) \
+                     VALUES (?, ?, ?, '2026-11-19T10:00:00.000000Z', 'chat', '2026-11-19T10:00:00.000000Z')",
+                )
+                .bind(format!("{id}-{day}"))
+                .bind(id)
+                .bind(format!("2026-11-{:02}", 10 + day))
+                .execute(&pool)
+                .await
+                .unwrap();
+            }
+        }
+        assert_eq!(
+            top_checkins(&pool, None, None, &["nightbot"], None, 10)
+                .await
+                .unwrap(),
+            [("RENAMED".to_owned(), 3), ("FISH".to_owned(), 2)]
+        );
+        assert_eq!(
+            top_checkins(&pool, None, None, &["nightbot"], Some("42"), 10)
+                .await
+                .unwrap(),
+            [("FISH".to_owned(), 2)]
         );
     }
 

@@ -14,7 +14,7 @@ async fn invalid_client_id_is_rejected() {
 
 /// One secret slot that remembers deletes, for tests that need a stored Twitch token.
 #[derive(Default)]
-struct MemSecrets(std::sync::Mutex<Option<String>>);
+pub(super) struct MemSecrets(pub(super) std::sync::Mutex<Option<String>>);
 impl SecretStore for MemSecrets {
     fn read(&self) -> Result<Option<String>, SecretStoreError> {
         Ok(self.0.lock().unwrap().clone())

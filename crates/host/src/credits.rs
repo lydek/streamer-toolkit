@@ -40,7 +40,7 @@ pub(crate) struct CreditsState {
     pub(crate) presenter: Arc<Presenter>,
     pub(crate) bus: Arc<EventBus>,
     pub(crate) data_dir: PathBuf,
-    /// The signed-in broadcaster's login, left out of the chatters: nobody thanks themselves.
+    /// The signed-in broadcaster's Twitch user ID, left out of the chatters: nobody thanks themselves.
     pub(crate) broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
@@ -209,7 +209,7 @@ fn add(list: &mut Vec<CreditName>, name: String, value: Option<u64>) {
 }
 
 /// Who to thank for the latest stream session; `None` before the first stream.
-/// `broadcaster`: the streamer's login, never among the chatters thanked.
+/// `broadcaster`: the streamer's Twitch user ID, never among the chatters thanked under any login it went by.
 pub(crate) async fn credits(
     pool: &SqlitePool,
     broadcaster: Option<&str>,
@@ -239,8 +239,7 @@ pub(crate) async fn credits(
     for name in songs::requesters_between(pool, from, until).await? {
         add(&mut requesters, name, None);
     }
-    let exclude: Vec<&str> = BOTS.iter().copied().chain(broadcaster).collect();
-    let chatters = chat::top_chatters(pool, Some(from), until, &exclude, TOP_CHATTERS)
+    let chatters = chat::top_chatters(pool, Some(from), until, &BOTS, broadcaster, TOP_CHATTERS)
         .await?
         .into_iter()
         .map(|(name, n)| CreditName {
