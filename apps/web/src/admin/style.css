@@ -166,7 +166,27 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   margin-top: 0.75rem;
   border-radius: 6px;
   background: var(--p-surface-900);
-  overflow: hidden;
+  /* A table wider than its card scrolls sideways instead of losing its last columns. */
+  overflow-x: auto;
+}
+
+/* The table's heading, its text when it has no rows and its foot stay put while a wide table scrolls under them. */
+.tbl-wrap > :is(.tbl-head, .tbl-top, .tbl-foot, .empty-cell) {
+  position: sticky;
+  left: 0;
+}
+
+/* A trailing column whose header is for screen readers only holds the row's actions: pinned at the right edge, on
+   one line, so they stay in view while a wide table scrolls. Not on a narrow page, where each row is a card. */
+@container view not (max-width: 45rem) {
+  .tbl-wrap > .table thead th:last-child:has(> .sr-only:only-child),
+  .tbl-wrap > .table:has(thead th:last-child > .sr-only:only-child) tbody td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--p-surface-900);
+    white-space: nowrap;
+  }
 }
 
 .tbl-wrap > .table {
