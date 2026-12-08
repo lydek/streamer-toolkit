@@ -158,15 +158,82 @@ it('reads the queue again when a request comes in from chat', async () => {
   expect(get).toHaveBeenCalledWith('/api/admin/song-requests')
 })
 
-it('requests a song by hand for someone', async () => {
+it('requests a song by hand for someone, found by typing', async () => {
   const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
   const w = await open()
-  ;(w.vm as unknown as { $: { setupState: { pick: string } } }).$.setupState.pick = 's9'
+  const search = w.get<HTMLInputElement>(`input[aria-label="${t('songs.search')}"]`)
+  await search.setValue('倒')
   await w.get(`input[aria-label="${t('songs.for')}"]`).setValue(' 莓莓 ')
-  await w.get('form.add').trigger('submit')
+  const plus = button(w, t('songs.addLabel', { title: '倒數' }))
+  ;(plus.element as HTMLButtonElement).focus()
+  await plus.trigger('click')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/song-requests', { body: { song_id: 's9', viewer: '莓莓' } })
+  // The + button went with the results; focus stays in the search box for the next song.
+  expect(document.activeElement).toBe(search.element)
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('songs.added', { title: '倒數' }) }))
+  expect(search.element.value).toBe('')
+  expect(w.get<HTMLInputElement>(`input[aria-label="${t('songs.for')}"]`).element.value).toBe('')
+})
+
+const song = (id: string, title: string, artist = '', last_sung_at: string | null = null) => ({
+  id,
+  title,
+  artist,
+  category_id: null,
+  youtube_url: null,
+  last_sung_at,
+  request_count: 0,
+})
+
+it('lists up to 5 matches by title or artist, any case, only once something is typed', async () => {
+  const list = [song('a', 'Lemon', '米津玄師'), ...Array.from({ length: 6 }, (_, i) => song(`b${i}`, `Love ${i}`, 'LiSA')), song('c', '晴天', '周杰倫', new Date().toISOString())]
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    ok(path === '/api/admin/song-list' ? { songs: list, categories: [] } : path === '/api/admin/modules' ? [] : board)) as never)
+  const w = await open()
+  const search = w.get(`input[aria-label="${t('songs.search')}"]`)
+  const results = () => w.findAll('.results li').map((li) => li.text())
+  expect(w.find('.results').exists()).toBe(false)
+  await search.setValue('lisa')
+  expect(results()).toHaveLength(5)
+  await search.setValue('LEMON')
+  expect(results()).toEqual([`Lemon米津玄師 · ${t('songList.never')}`])
+  await search.setValue('周杰倫')
+  expect(results()[0]).toContain(t('songList.today'))
+  await search.setValue('沒有這首')
+  expect(results()).toEqual([t('songs.noResults')])
+})
+
+it('keeps what was typed when the Host refuses the song', async () => {
+  vi.spyOn(client, 'POST').mockImplementation((() => fail('songs.already_queued')) as never)
+  const w = await open()
+  await w.get(`input[aria-label="${t('songs.search')}"]`).setValue('倒')
+  await w.get(`input[aria-label="${t('songs.for')}"]`).setValue('莓莓')
+  await button(w, t('songs.addLabel', { title: '倒數' })).trigger('click')
+  await flushPromises()
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.already_queued') }))
+  expect(w.get<HTMLInputElement>(`input[aria-label="${t('songs.search')}"]`).element.value).toBe('倒')
+  expect(w.get<HTMLInputElement>(`input[aria-label="${t('songs.for')}"]`).element.value).toBe('莓莓')
+})
+
+it('reads the song list again when the queue changes, keeping only the latest read', async () => {
+  const replies: ((songs: unknown[]) => void)[] = []
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path === '/api/admin/song-list'
+      ? new Promise((resolve) => replies.push((songs) => resolve({ data: { songs, categories: [] }, response: new Response() })))
+      : ok(path === '/api/admin/modules' ? [] : board)) as never)
+  const w = await open()
+  const event = { data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) }
+  FakeSocket.last.onmessage!(event)
+  await flushPromises()
+  expect(replies).toHaveLength(2)
+  // The newer read answers first; the start's slow reply comes after and is dropped.
+  replies[1]([song('s9', '倒數', '鄧紫棋', new Date().toISOString())])
+  await flushPromises()
+  replies[0]([song('s9', '倒數', '鄧紫棋', null)])
+  await flushPromises()
+  await w.get(`input[aria-label="${t('songs.search')}"]`).setValue('倒')
+  expect(w.get('.results li').text()).toContain(t('songList.today'))
 })
 
 const review = (id: string, words: string, song: object | null, score = 0) => ({
@@ -240,7 +307,7 @@ it('puts singing, what comes next and the folded sung list in the main column, a
   expect(sung.element.open).toBe(false)
   expect(sung.get('summary').text()).toContain(t('songs.sungSummary', { n: 1 }))
   expect(sung.get('summary').text()).toContain('稻香')
-  expect(side.find('form.add').exists() && side.find('[data-booth-card]').exists()).toBe(true)
+  expect(side.find('[aria-labelledby="song-add"]').exists() && side.find('[data-booth-card]').exists()).toBe(true)
   // Whether 練唱台 is connected sits on its card, not in the page header.
   expect(side.find('[data-booth-card] [data-booth-status]').exists()).toBe(true)
 })

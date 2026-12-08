@@ -4,24 +4,29 @@ import { mockAdmin, scrollsSideways, zh } from './fixtures'
 
 const modules = [{ id: 'songs', enabled: true, closed: false }]
 
-test('the add-song form stays one control high instead of stretching the song picker', async ({ page }) => {
+test('adding a song by keyboard: type, tab to its + button, press Enter', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
-  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.route('**/api/admin/song-requests', (r) =>
+    r.request().method() === 'POST' ? r.fulfill({ status: 204 }) : r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }),
+  )
+  const songs = [{ id: 's9', title: '倒數', artist: '鄧紫棋', category_id: null, youtube_url: null, last_sung_at: null, request_count: 0 }]
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
   await page.goto('/admin/songs')
-  const form = page.getByRole('form', { name: zh.songs.add })
-  const viewer = form.getByRole('textbox', { name: zh.songs.for })
-  const pick = form.locator('.pick')
-  await expect(pick).toBeVisible()
+  const add = page.getByRole('region', { name: zh.songs.add })
+  const search = add.getByRole('searchbox', { name: zh.songs.search })
+  await search.fill('鄧')
+  const plus = add.getByRole('button', { name: zh.songs.addLabel.replace('{title}', '倒數') })
+  await expect(plus).toBeVisible()
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/admin/song-requests') && r.method() === 'POST')
+  await search.press('Tab')
+  await expect(plus).toBeFocused()
+  await page.keyboard.press('Enter')
+  expect((await sent).postDataJSON()).toEqual({ song_id: 's9', viewer: null })
   for (const [width, height] of [
     [1440, 900],
-    [800, 900],
     [390, 844],
   ] as const) {
     await page.setViewportSize({ width, height })
-    const [p, v] = await Promise.all([pick.boundingBox(), viewer.boundingBox()])
-    // In a column the picker's 18rem flex basis became its height (about 288px).
-    expect(p!.height, `picker at ${width}px`).toBeLessThanOrEqual(v!.height + 8)
     expect(await scrollsSideways(page), `${width}px`).toBe(false)
   }
 })
@@ -32,7 +37,7 @@ test('two columns on a wide window, one from 800px down', async ({ page }) => {
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.goto('/admin/songs')
   const now = page.getByRole('region', { name: zh.songs.now })
-  const add = page.getByRole('form', { name: zh.songs.add })
+  const add = page.getByRole('region', { name: zh.songs.add })
   await expect(add).toBeVisible()
   for (const [width, side] of [
     [1440, true],
@@ -73,7 +78,7 @@ test('the columns follow the content width: chat docked wide at 1280px stacks th
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.setViewportSize({ width: 1280, height: 900 })
   const now = page.getByRole('region', { name: zh.songs.now })
-  const add = page.getByRole('form', { name: zh.songs.add })
+  const add = page.getByRole('region', { name: zh.songs.add })
   for (const [open, side] of [
     [true, false],
     [false, true],
@@ -100,23 +105,6 @@ test('at 390px long titles, a review and every row button fit without scrolling 
   await sung.locator('summary').click()
   await expect(sung.locator('li')).toBeVisible()
   expect(await scrollsSideways(page)).toBe(false)
-})
-
-test('in the right column the add form is two rows: the song picker, then the viewer and 加入', async ({ page }) => {
-  await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
-  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/admin/songs')
-  const form = page.getByRole('form', { name: zh.songs.add })
-  const [pick, viewer, add] = await Promise.all([
-    form.locator('.pick').boundingBox(),
-    form.getByRole('textbox', { name: zh.songs.for }).boundingBox(),
-    form.getByRole('button', { name: zh.songs.addButton }).boundingBox(),
-  ])
-  const mid = (b: { y: number; height: number } | null) => b!.y + b!.height / 2
-  expect(mid(viewer)).toBeGreaterThan(pick!.y + pick!.height)
-  expect(Math.abs(mid(viewer) - mid(add))).toBeLessThan(8)
 })
 
 test('the song list’s search box keeps the card’s padding instead of touching its edge', async ({ page }) => {

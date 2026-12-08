@@ -41,7 +41,7 @@
               :label="t('songs.finishNext')"
               icon="pi pi-check"
               :disabled="!board.singing"
-              @click="run(() => api(client.POST('/api/admin/song-requests/finish')))"
+              @click="finish"
             />
             <template v-if="board.singing">
               <Button
@@ -206,21 +206,24 @@
       </div>
 
       <aside class="sb-side">
-        <form class="add" :aria-label="t('songs.add')" @submit.prevent="add">
-          <Select
-            v-model="pick"
-            :options="songs"
-            :option-label="songLabel"
-            option-value="id"
-            filter
-            :filter-placeholder="t('songs.search')"
-            :placeholder="t('songs.search')"
-            :aria-label="t('songs.song')"
-            class="pick"
-          />
-          <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
-          <Button :label="t('songs.addButton')" icon="pi pi-plus" type="submit" :disabled="!pick || busy" />
-        </form>
+        <!-- 加歌: the matches show as you type, each added with its own button. -->
+        <section class="tbl-wrap add" aria-labelledby="song-add">
+          <h2 id="song-add" class="tbl-head">{{ t('songs.add') }}</h2>
+          <div class="add-body">
+            <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songs.search')" :aria-label="t('songs.search')" autocomplete="off" />
+            <ul v-if="query.trim()" class="results" :aria-label="t('songs.results')">
+              <li v-for="s in matches" :key="s.id">
+                <span class="t">
+                  <b>{{ s.title }}</b>
+                  <small class="muted">{{ [s.artist, lastSungText(s.last_sung_at)].filter(Boolean).join(' · ') }}</small>
+                </span>
+                <Button icon="pi pi-plus" text :aria-label="t('songs.addLabel', { title: s.title })" :disabled="busy" @click="add(s)" />
+              </li>
+              <li v-if="!matches.length" class="muted">{{ t('songs.noResults') }}</li>
+            </ul>
+            <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
+          </div>
+        </section>
         <!-- 練唱台: whether it is connected and how the next songs' accompaniments stand, while it is on. -->
         <section v-if="boothOn" class="tbl-wrap" aria-labelledby="song-booth" data-booth-card>
           <div class="tbl-top">
@@ -258,6 +261,7 @@ import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
 import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
+import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 
 type Request = Schemas['RequestView']
@@ -269,6 +273,8 @@ const TITLE_MAX = 100
 /** 「先準備接下來 3 首」: the queued requests it looks at, and how many the summary counts. */
 const PREPARE_NEXT = 3
 const SUMMARY_NEXT = 5
+/** 加歌: how many matches show. */
+const MATCHES_SHOWN = 5
 
 const { t } = useI18n()
 const toast = useToast()
@@ -286,7 +292,7 @@ const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], s
 const edits = reactive(new Map<string, { title: string; artist: string }>())
 const songs = shallowRef<Song[]>([])
 const loadFailed = ref('')
-const pick = ref<string>()
+const query = ref('')
 const viewer = ref('')
 const busy = ref(false)
 const dragged = ref<string | null>(null)
@@ -349,6 +355,10 @@ async function practice() {
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const songLabel = (s: Song) => (s.artist ? `${s.title} - ${s.artist}` : s.title)
+const matches = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  return q ? songs.value.filter((s) => `${s.title} ${s.artist}`.toLowerCase().includes(q)).slice(0, MATCHES_SHOWN) : []
+})
 const detail = (r: Request) =>
   [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random')].filter(Boolean).join(' · ')
 const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -394,8 +404,12 @@ async function skip(r: Review) {
   busy.value = false
 }
 
+// Only the latest read is kept, as with the queue: an older slow reply must not bring back an old 上次唱.
+let songReads = 0
 async function loadSongs() {
-  songs.value = (await api(client.GET('/api/admin/song-list'))).songs
+  const read = ++songReads
+  const next = (await api(client.GET('/api/admin/song-list'))).songs
+  if (read === songReads) songs.value = next
 }
 
 async function run(action: () => Promise<unknown>) {
@@ -407,19 +421,26 @@ async function run(action: () => Promise<unknown>) {
   await load().catch(() => {})
 }
 
+async function finish() {
+  await run(() => api(client.POST('/api/admin/song-requests/finish')))
+  await loadSongs().catch(() => {})
+}
+
 async function redraw(id: string) {
   await run(() => api(client.POST('/api/admin/song-requests/{id}/redraw', { params: { path: { id } } })))
   await refreshBooth()
 }
 
-async function add() {
-  const song = songs.value.find((s) => s.id === pick.value)
-  if (!song) return
+const searchBox = ref<{ $el: HTMLElement }>()
+
+async function add(song: Song) {
   busy.value = true
   try {
     await api(client.POST('/api/admin/song-requests', { body: { song_id: song.id, viewer: viewer.value.trim() || null } }))
     toast.add(successToast(t('songs.added', { title: song.title })))
-    pick.value = undefined
+    query.value = ''
+    // The + button pressed goes with the results; keep focus in the search box.
+    searchBox.value?.$el.focus()
     viewer.value = ''
   } catch (e) {
     toast.add(errorToast(message(e)))
@@ -468,6 +489,8 @@ function onDrop(e: DragEvent, target: string) {
 useLiveEvents(2000, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
     void load().catch(() => {})
+    // 上次唱 changes when a song is finished.
+    void loadSongs().catch(() => {})
     void refreshBooth()
   }
 })
@@ -782,27 +805,34 @@ p {
 }
 
 /* Side column */
-.add {
+.add-body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.results {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
   display: flex;
-  /* A row, not the global form column: in a column `.pick`'s basis became its height. */
-  flex-direction: row;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--p-surface-500);
+  padding: 0.25rem 0.25rem 0.25rem 0.5rem;
   border-radius: 6px;
-  background: var(--p-surface-900);
 }
 
-.add .pick {
-  flex-basis: 100%;
-  min-width: 0;
+.results li:hover {
+  background: var(--p-surface-800);
 }
 
-.add > .p-inputtext {
-  flex: 1 1 8rem;
-  min-width: 0;
+.results li.muted {
+  padding-block: 0.5rem;
 }
 
 .booth-body {
