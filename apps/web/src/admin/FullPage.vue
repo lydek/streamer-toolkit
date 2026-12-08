@@ -36,14 +36,17 @@
     <p v-for="s in down" :key="s" role="status" class="banner error page">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('services.banner', { service: SERVICE_NAMES[s] }) }}</span>
-      <RouterLink :to="{ path: '/settings/connections', hash: `#${s}` }">{{ t('services.connect') }}</RouterLink>
+      <RouterLink :to="{ path: '/settings/connections', hash: `#${s}` }" class="p-button p-button-sm p-button-secondary">{{
+        t('services.connect')
+      }}</RouterLink>
     </p>
-    <!-- Signed in, but without the Twitch scopes this page's feature needs: say which, with a way to grant them. -->
-    <p v-if="missing.length" role="status" class="banner warn page">
-      <i class="pi pi-lock" aria-hidden="true"></i>
-      <span>{{ t('features.scopes.missing', { scopes: missing.join('、') }) }}</span>
+    <!-- Signed in, but without the Twitch scopes this page's feature needs: a way to grant them (prototype
+         `.notice.need-scope`; the picker it opens lists the scopes). -->
+    <p v-if="missing.length" role="status" class="banner perm page">
+      <i class="pi pi-key" aria-hidden="true"></i>
+      <span>{{ t('features.scopes.needed', { name: t(`features.${featureOfPage(route.path)!.id}.name`) }) }}</span>
       <span v-if="grantFailed" role="alert">{{ grantFailed }}</span>
-      <Button :label="t('features.scopes.grant')" size="small" text @click="grant" />
+      <Button :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
     <!-- Sticky, so a failed setting further down the page still shows its error. -->
     <p v-if="error" role="alert" class="page-error">{{ error }}</p>

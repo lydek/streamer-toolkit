@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { i18n } from '../i18n'
 import FullPage from './FullPage.vue'
 import { client } from './api'
+import { featureOfPage } from './features'
 import { setServicesDown, setTwitchOverview } from './status'
 import { picking } from './scopes'
 import { navOpened } from './page'
@@ -226,12 +227,13 @@ describe('Twitch scopes a page needs', () => {
     return { wrapper: mount(FullPage, { props: { title: 'x' }, global: { plugins: [router, i18n, OpenVue] } }), router }
   }
 
-  it('says which scopes are missing while signed in, and signs in again for them', async () => {
+  it('names the feature that needs new scopes while signed in, and picks them to sign in again', async () => {
     setTwitchOverview(signedIn(['user:read:chat']))
     const post = vi.spyOn(client, 'POST').mockResolvedValue({ data: {}, response: new Response(null, { status: 200 }) } as never)
     const { wrapper, router } = await at('/stream-info')
-    const banner = wrapper.get('.banner')
-    expect(banner.text()).toContain(t('features.scopes.missing', { scopes: 'channel:manage:broadcast' }))
+    const banner = wrapper.get('.banner.perm')
+    expect(banner.text()).toContain(t('features.scopes.needed', { name: t(`features.${featureOfPage('/stream-info')!.id}.name`) }))
+    expect(banner.get('button').text()).toBe(t('features.scopes.choose'))
     await banner.get('button').trigger('click')
     await flushPromises()
     expect(picking.value?.pre).toEqual(['channel:manage:broadcast'])
