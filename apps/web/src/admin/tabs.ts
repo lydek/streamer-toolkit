@@ -15,7 +15,7 @@ export interface TabPage {
   label: string
   /** A built page's icon, beside its full page's title. */
   icon?: string
-  /** The icon's color on a page without a home tile (a page with one takes the tile's). */
+  /** The page header icon's color (prototype `section#view-* .badge-icon`), over its home tile's. */
   tint?: string
   /** Not built yet: the route shows the coming-soon page. */
   soon?: { id: string; icon: string; tile?: boolean }
@@ -58,18 +58,18 @@ export const GROUPS: TabGroup[] = [
     icon: 'pi pi-home',
     pages: [
       { path: '/', label: 'nav.groups.home' },
-      { path: '/stream-info', label: 'pages.streamInfo.name', icon: 'pi pi-pencil' },
-      { path: '/rehearsal', label: 'pages.rehearsal.name', icon: 'pi pi-play-circle' },
+      { path: '/stream-info', label: 'pages.streamInfo.name', icon: 'pi pi-video', tint: 'red' },
+      { path: '/rehearsal', label: 'pages.rehearsal.name', icon: 'pi pi-play-circle', tint: 'green' },
     ],
   },
   {
     id: 'song',
     icon: 'pi pi-microphone',
     pages: [
-      { path: '/songs', label: 'pages.songs.name', icon: 'pi pi-microphone' },
-      { path: '/song-list', label: 'pages.songList.name', icon: 'pi pi-book' },
-      { path: '/song-rules', label: 'pages.songRules.name', icon: 'pi pi-sliders-h' },
-      { path: '/singing-booth', label: 'pages.singingBooth.name', icon: 'pi pi-headphones' },
+      { path: '/songs', label: 'pages.songs.name', icon: 'pi pi-microphone', tint: 'primary' },
+      { path: '/song-list', label: 'pages.songList.name', icon: 'pi pi-book', tint: 'primary' },
+      { path: '/song-rules', label: 'pages.songRules.name', icon: 'pi pi-sliders-h', tint: 'primary' },
+      { path: '/singing-booth', label: 'pages.singingBooth.name', icon: 'pi pi-microphone', tint: 'primary' },
     ],
   },
   grouped('chat', 'pi pi-comments', [
@@ -77,19 +77,19 @@ export const GROUPS: TabGroup[] = [
       id: 'chatroom',
       icon: 'pi pi-comments',
       pages: [
-        { path: '/chat-log', label: 'pages.chatLog.name', icon: 'pi pi-list' },
-        { path: '/chat', label: 'pages.chatTemplates.name', icon: 'pi pi-palette' },
-        { path: '/chat-window', label: 'pages.chatWindow.name', icon: 'pi pi-window-maximize' },
-        soon('/chat-filter', 'chatFilter', 'pi pi-filter', true),
+        { path: '/chat-log', label: 'pages.chatLog.name', icon: 'pi pi-comments', tint: 'blue' },
+        { path: '/chat', label: 'pages.chatTemplates.name', icon: 'pi pi-palette', tint: 'blue' },
+        { path: '/chat-window', label: 'pages.chatWindow.name', icon: 'pi pi-window-maximize', tint: 'blue' },
+        { ...soon('/chat-filter', 'chatFilter', 'pi pi-shield', true), tint: 'red' },
       ],
     },
     {
       id: 'bot',
       icon: 'pi pi-reply',
       pages: [
-        { path: '/commands', label: 'pages.commands.name', icon: 'pi pi-reply' },
-        { path: '/timers', label: 'pages.timers.name', icon: 'pi pi-clock' },
-        { path: '/greetings', label: 'pages.greetings.name', icon: 'pi pi-heart' },
+        { path: '/commands', label: 'pages.commands.name', icon: 'pi pi-reply', tint: 'green' },
+        { path: '/timers', label: 'pages.timers.name', icon: 'pi pi-clock', tint: 'green' },
+        { path: '/greetings', label: 'pages.greetings.name', icon: 'pi pi-heart', tint: 'green' },
       ],
     },
   ]),
@@ -98,47 +98,47 @@ export const GROUPS: TabGroup[] = [
       id: 'alerts',
       icon: 'pi pi-bell',
       pages: [
-        { path: '/alerts', label: 'modules.names.alerts', icon: 'pi pi-bell', tabLabel: 'nav.pageTabs.alertTemplates' },
-        { path: '/alert-events', label: 'pages.alertEvents.name', icon: 'pi pi-list' },
-        { path: '/alert-log', label: 'pages.alertLog.name', icon: 'pi pi-history' },
+        { path: '/alerts', label: 'modules.names.alerts', icon: 'pi pi-bell', tint: 'yellow', tabLabel: 'nav.pageTabs.alertTemplates' },
+        { path: '/alert-events', label: 'pages.alertEvents.name', icon: 'pi pi-list', tint: 'yellow' },
+        { path: '/alert-log', label: 'pages.alertLog.name', icon: 'pi pi-history', tint: 'yellow' },
       ],
     },
     {
       id: 'checkin',
       icon: 'pi pi-check-square',
       pages: [
-        { path: '/checkin', label: 'modules.names.checkin', icon: 'pi pi-check-square', tabLabel: 'nav.pageTabs.checkin' },
-        { path: '/card-style', label: 'pages.cardStyle.name', icon: 'pi pi-palette' },
-        { path: '/checkin-rules', label: 'pages.checkinRules.name', icon: 'pi pi-sliders-h' },
+        { path: '/checkin', label: 'modules.names.checkin', icon: 'pi pi-check-square', tint: 'green', tabLabel: 'nav.pageTabs.checkin' },
+        { path: '/card-style', label: 'pages.cardStyle.name', icon: 'pi pi-palette', tint: 'green' },
+        { path: '/checkin-rules', label: 'pages.checkinRules.name', icon: 'pi pi-sliders-h', tint: 'green' },
       ],
     },
     {
       id: 'points',
       icon: 'pi pi-star',
       pages: [
-        { path: '/rewards', label: 'pages.rewards.name', icon: 'pi pi-star', tabLabel: 'nav.pageTabs.rewards' },
+        { path: '/rewards', label: 'pages.rewards.name', icon: 'pi pi-star', tint: 'yellow', tabLabel: 'nav.pageTabs.rewards' },
         { path: '/reward-playback', label: 'pages.rewardPlayback.name', icon: 'pi pi-play', tint: 'yellow' },
-        { path: '/redemptions', label: 'modules.names.redemption', icon: 'pi pi-gift' },
+        { path: '/redemptions', label: 'modules.names.redemption', icon: 'pi pi-gift', tint: 'red' },
       ],
     },
     {
       id: 'counters',
       icon: 'pi pi-hashtag',
       pages: [
-        { path: '/counters', label: 'modules.names.counter', icon: 'pi pi-hashtag' },
-        { path: '/marathon', label: 'pages.marathon.name', icon: 'pi pi-stopwatch' },
+        { path: '/counters', label: 'modules.names.counter', icon: 'pi pi-hashtag', tint: 'red' },
+        { path: '/marathon', label: 'pages.marathon.name', icon: 'pi pi-stopwatch', tint: 'primary' },
       ],
     },
-    { id: 'polls', icon: 'pi pi-chart-bar', pages: [{ path: '/polls', label: 'pages.polls.name', icon: 'pi pi-chart-bar' }] },
+    { id: 'polls', icon: 'pi pi-chart-bar', pages: [{ path: '/polls', label: 'pages.polls.name', icon: 'pi pi-chart-bar', tint: 'blue' }] },
   ]),
   grouped('media', 'pi pi-images', [
     {
       id: 'obs',
       icon: 'pi pi-clone',
       pages: [
-        { path: '/scenes', label: 'modules.names.scene', icon: 'pi pi-images' },
-        soon('/modes', 'modes', 'pi pi-sliders-h'),
-        { path: '/mixer', label: 'pages.mixer.name', icon: 'pi pi-sliders-v' },
+        { path: '/scenes', label: 'modules.names.scene', icon: 'pi pi-images', tint: 'blue' },
+        { ...soon('/modes', 'modes', 'pi pi-sliders-v'), tint: 'blue' },
+        { path: '/mixer', label: 'pages.mixer.name', icon: 'pi pi-sliders-v', tint: 'blue' },
         { path: '/obs-sources', label: 'pages.obsSources.name', icon: 'pi pi-clone', tint: 'blue' },
       ],
     },
@@ -146,21 +146,21 @@ export const GROUPS: TabGroup[] = [
       id: 'music',
       icon: 'pi pi-headphones',
       pages: [
-        { path: '/music', label: 'modules.names.bgm', icon: 'pi pi-headphones', tabLabel: 'nav.pageTabs.musicPlayer' },
-        { path: '/music-playlists', label: 'pages.musicPlaylists.name', icon: 'pi pi-list' },
-        { path: '/music-library', label: 'pages.musicLibrary.name', icon: 'pi pi-folder' },
-        soon('/music-requests', 'musicRequests', 'pi pi-youtube'),
+        { path: '/music', label: 'modules.names.bgm', icon: 'pi pi-headphones', tint: 'yellow', tabLabel: 'nav.pageTabs.musicPlayer' },
+        { path: '/music-playlists', label: 'pages.musicPlaylists.name', icon: 'pi pi-list', tint: 'yellow' },
+        { path: '/music-library', label: 'pages.musicLibrary.name', icon: 'pi pi-folder', tint: 'yellow' },
+        { ...soon('/music-requests', 'musicRequests', 'pi pi-youtube'), tint: 'yellow' },
       ],
     },
-    { id: 'sound', icon: 'pi pi-volume-up', pages: [{ path: '/sounds', label: 'modules.names.sound', icon: 'pi pi-volume-up' }] },
+    { id: 'sound', icon: 'pi pi-volume-up', pages: [{ path: '/sounds', label: 'modules.names.sound', icon: 'pi pi-volume-up', tint: 'primary' }] },
     {
       id: 'widgets',
       icon: 'pi pi-desktop',
       pages: [
-        { path: '/screen-tools', label: 'modules.names.screen-tools', icon: 'pi pi-moon', tabLabel: 'nav.pageTabs.breakCard' },
-        { path: '/warnings', label: 'pages.warnings.name', icon: 'pi pi-exclamation-triangle' },
-        soon('/goals', 'goals', 'pi pi-flag'),
-        soon('/captions', 'captions', 'pi pi-align-left'),
+        { path: '/screen-tools', label: 'modules.names.screen-tools', icon: 'pi pi-desktop', tint: 'yellow', tabLabel: 'nav.pageTabs.breakCard' },
+        { path: '/warnings', label: 'pages.warnings.name', icon: 'pi pi-exclamation-triangle', tint: 'yellow' },
+        { ...soon('/goals', 'goals', 'pi pi-flag'), tint: 'yellow' },
+        { ...soon('/captions', 'captions', 'pi pi-comment'), tint: 'yellow' },
         { path: '/overlay-look', label: 'pages.overlayLook.name', icon: 'pi pi-palette', tint: 'primary' },
       ],
     },
@@ -168,17 +168,17 @@ export const GROUPS: TabGroup[] = [
       id: 'pictures',
       icon: 'pi pi-images',
       pages: [
-        { path: '/media', label: 'pages.media.name', icon: 'pi pi-images' },
-        { path: '/image-sizes', label: 'pages.imageSizes.name', icon: 'pi pi-image' },
+        { path: '/media', label: 'pages.media.name', icon: 'pi pi-images', tint: 'yellow' },
+        { path: '/image-sizes', label: 'pages.imageSizes.name', icon: 'pi pi-image', tint: 'blue' },
       ],
     },
     {
       id: 'avatar',
       icon: 'pi pi-face-smile',
       pages: [
-        { ...soon('/avatar', 'avatar', 'pi pi-face-smile', true), tabLabel: 'nav.pageTabs.avatar3d' },
-        soon('/mic-avatar', 'micAvatar', 'pi pi-microphone'),
-        soon('/outfits', 'outfits', 'pi pi-user'),
+        { ...soon('/avatar', 'avatar', 'pi pi-face-smile', true), tint: 'green', tabLabel: 'nav.pageTabs.avatar3d' },
+        { ...soon('/mic-avatar', 'micAvatar', 'pi pi-microphone'), tint: 'green' },
+        { ...soon('/outfits', 'outfits', 'pi pi-user'), tint: 'yellow' },
       ],
     },
   ]),
@@ -186,7 +186,7 @@ export const GROUPS: TabGroup[] = [
     {
       id: 'viewers',
       icon: 'pi pi-users',
-      pages: [soon('/viewers', 'viewers', 'pi pi-users', true), soon('/roles', 'roles', 'pi pi-tags')],
+      pages: [{ ...soon('/viewers', 'viewers', 'pi pi-users', true), tint: 'blue' }, { ...soon('/roles', 'roles', 'pi pi-tags'), tint: 'blue' }],
     },
     { id: 'leaderboard', icon: 'pi pi-trophy', pages: [{ path: '/leaderboard', label: 'pages.leaderboard.name', icon: 'pi pi-trophy', tint: 'yellow' }] },
     {

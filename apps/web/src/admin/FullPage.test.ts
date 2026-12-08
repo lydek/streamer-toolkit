@@ -53,6 +53,10 @@ describe('FullPage header', () => {
     await router.push('/leaderboard')
     const board = mount(FullPage, { global: { plugins: [router, i18n, OpenVue] } })
     expect(board.get('.badge').classes()).toContain('tint-yellow')
+    // The page's own color wins over its home tile's (the counter tile is red, the marathon page primary).
+    await router.push('/marathon')
+    const marathon = mount(FullPage, { props: { tile: 'counter' }, global: { plugins: [router, i18n, OpenVue] } })
+    expect(marathon.get('.badge').classes()).toContain('tint-primary')
     await router.push('/settings')
     const other = mount(FullPage, { props: { title: '設定' }, global: { plugins: [router, i18n, OpenVue] } })
     expect(other.get('h1').text()).toBe('設定')
