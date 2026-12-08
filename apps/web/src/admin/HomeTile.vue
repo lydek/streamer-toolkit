@@ -156,6 +156,20 @@ watch(
   cursor: pointer;
 }
 
+/* A phone's two tiles a row (see TileFace.vue): less padding. `.tile.acts` keeps its smaller bottom padding. */
+@media (max-width: 600px) {
+  @container view (max-width: 40rem) {
+    .tile {
+      gap: 0.125rem 0.625rem;
+      padding: 0.75rem;
+    }
+
+    .tile-actions {
+      padding-inline: 0.75rem;
+    }
+  }
+}
+
 .alarm > .tile :deep(.num) {
   color: var(--p-red-400);
 }
@@ -201,5 +215,21 @@ button.tile :deep(.num.masked) {
   height: 0.5rem;
   border-radius: 50%;
   background: var(--p-primary-color);
+}
+
+/* In the corner above the name, which on a phone reaches the tile's edge. */
+@media (max-width: 600px) {
+  .dot {
+    top: 0.25rem;
+    right: 0.25rem;
+  }
+}
+
+/* A 320px phone: the last pixels that keep four characters a line, so an eight-character name takes two. */
+@container view (max-width: 20rem) {
+  .tile,
+  .tile-actions {
+    padding-inline: 0.625rem;
+  }
 }
 </style>

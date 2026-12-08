@@ -114,4 +114,20 @@ const unit = computed(() => (props.line.state === 'ready' ? props.line.unit : un
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A phone's two tiles a row: a smaller badge and number leave the name its line (prototype's phone tile). The media
+   query keeps a desktop window narrowed by the chat dock and a drawer as it was. */
+@media (max-width: 600px) {
+  @container view (max-width: 40rem) {
+    .badge {
+      width: 2.25rem;
+      height: 2.25rem;
+      font-size: 1rem;
+    }
+
+    .num {
+      font-size: 1.375rem;
+    }
+  }
+}
 </style>

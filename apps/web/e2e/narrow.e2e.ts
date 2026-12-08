@@ -60,6 +60,38 @@ test.describe('on a phone', () => {
     expect(Math.round(box.y + box.height)).toBe(844)
   })
 
+  test('home tile names up to five characters stay on one line; at 320px they take at most two, with no sideways scroll', async ({ page }) => {
+    // Every small tile, so every name is checked.
+    const modules = ['chat', 'alerts', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'stream-info', 'rewards', 'polls', 'bot', 'songs', 'clips', 'raids']
+    const homeTiles = ['stats', 'queue', 'chat', 'alerts', 'feed', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'rehearsal', 'image-sizes', 'stream-info', 'rewards', 'polls', 'commands', 'songs', 'credits', 'shoutouts', 'raids']
+    await mockAdmin(page, { modules: modules.map((id) => ({ id, enabled: true, closed: false })), homeTiles })
+    await page.goto('/admin/')
+    const names = page.locator('.tiles .tile:not(.reveal-layer) > .name')
+    await expect(names).toHaveCount(homeTiles.length)
+    const wrapped = (max: number) =>
+      names.evaluateAll(
+        (els, max) =>
+          els
+            .filter((el) => {
+              const range = document.createRange()
+              range.selectNodeContents(el)
+              return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > max
+            })
+            .map((el) => el.textContent),
+        max,
+      )
+    // Eight characters, wider than half a phone at the text's size: the one name that takes two lines.
+    expect(await wrapped(1)).toEqual([zh.features.rewards.name])
+    await page.setViewportSize({ width: 320, height: 800 })
+    expect(await wrapped(2)).toEqual([])
+    expect(await scrollsSideways(page)).toBe(false)
+    const tops = await page.locator('.tiles > li').evaluateAll((els) => els.slice(0, 2).map((el) => el.getBoundingClientRect().top))
+    expect(tops[0]).toBe(tops[1])
+    // Wider than a phone, two a row keeps the full-size badge.
+    await page.setViewportSize({ width: 700, height: 800 })
+    await expect(page.locator('.tiles .badge').first()).toHaveCSS('width', '44px')
+  })
+
   test('a pre-stream check keeps its fix link on one line', async ({ page }) => {
     await mockAdmin(page)
     await page.goto('/admin/')
