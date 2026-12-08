@@ -8,7 +8,7 @@
           <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" class="long" :maxlength="TITLE_MAX" :disabled="!loaded" />
+          <InputText id="si-title" v-model="title" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
           <template #hint>{{ [...title].length }} / {{ TITLE_MAX }}</template>
         </FormRow>
         <FormRow :label="t('streamInfo.category')" input-id="si-category">

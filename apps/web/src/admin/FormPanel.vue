@@ -62,4 +62,9 @@ const id = useId()
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--p-surface-800);
 }
+
+/* The card's actions sit at the right end, after any note (prototype). */
+.panel-foot > :deep(.p-button:first-of-type) {
+  margin-left: auto;
+}
 </style>
