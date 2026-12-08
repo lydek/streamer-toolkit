@@ -304,3 +304,29 @@ test('troubleshooting is three cards: connections, performance, then the log', a
   const looks = await cards.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' && el.getBoundingClientRect().width > 300))
   expect(looks).toEqual([true, true, true])
 })
+
+test('the performance figures fill their card, the memory on one line', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/performance', (r) => r.fulfill({ json: { cpu_percent: 12.3, memory_used_mb: 27216, memory_total_mb: 31848, app_cpu_percent: 5.5, app_memory_mb: 42, warning: false, obs: null } }))
+  await page.setViewportSize({ width: 1024, height: 800 })
+  await page.goto('/admin/settings/debug')
+  const metrics = page.locator('.metrics')
+  const memory = metrics.locator('dd').nth(1)
+  await expect(memory).toBeVisible()
+  const spare = () =>
+    metrics.evaluate((dl) => {
+      const card = dl.closest('.card')!
+      const { paddingLeft, paddingRight } = getComputedStyle(card)
+      return Math.round(card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - dl.getBoundingClientRect().width)
+    })
+  const lines = () => memory.evaluate((dd) => Math.round(dd.getBoundingClientRect().height / parseFloat(getComputedStyle(dd).lineHeight)))
+  for (const width of [1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await spare()).toBe(0)
+    expect(await lines()).toBe(1)
+  }
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await scrollsSideways(page)).toBe(false)
+  }
+})

@@ -82,7 +82,9 @@ h3 {
 /* Each figure with its name; on a phone, two a row. */
 .metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 40%), 1fr));
+  /* `.stack` would shrink the grid to its content. */
+  align-self: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 40%), 1fr));
   gap: 0.75rem 1rem;
   margin: 0;
 }
