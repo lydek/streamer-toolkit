@@ -8,23 +8,23 @@
     "
     overlay="songs"
   >
-    <template v-if="boothOn" #actions>
-      <BoothStatus :connected="boothConnected" />
-    </template>
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
 
-    <!-- Two columns as the prototype: singing and the queue on the left, adding a song and what was sung on the
-         right; one column in a narrow window. -->
+    <!-- As the prototype's own layout: the stage, what comes next and what was sung on the left; adding a song and
+         練唱台 on the right; one column in a narrow window. -->
     <div class="song-board">
-      <div class="col">
-        <section class="tbl-wrap now" aria-labelledby="song-now">
-          <h3 id="song-now" class="tbl-head">{{ t('songs.now') }}</h3>
-          <div v-if="board.singing" class="now-body" data-singing>
-            <p class="now-title">
-              <b>{{ board.singing.title }}</b> <span class="muted">{{ board.singing.artist }}</span>
+      <div class="sb-main">
+        <section class="stage" aria-labelledby="song-now">
+          <p class="st-top">
+            <span id="song-now" class="st-live"><span class="dot" aria-hidden="true"></span>{{ t('songs.now') }}</span>
+          </p>
+          <div v-if="board.singing" class="st-song" data-singing>
+            <p class="st-name">
+              <b>{{ board.singing.title }}</b>
+              <span v-if="board.singing.artist">{{ board.singing.artist }}</span>
             </p>
-            <p v-if="board.singing.viewer || states.get(board.singing.id)" class="now-meta muted">
-              <span v-if="board.singing.viewer">{{ t('songs.by', { viewer: board.singing.viewer }) }}</span>
+            <p class="st-meta">
+              <span v-for="m in singingMeta" :key="m">{{ m }}</span>
               <BoothChip
                 v-if="states.get(board.singing.id)"
                 :state="states.get(board.singing.id)!"
@@ -34,148 +34,199 @@
               />
             </p>
           </div>
-          <p v-else class="empty-cell">{{ t('songs.nothingNow') }}</p>
-          <div class="tbl-foot">
+          <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
+          <div class="st-act">
             <Button
-              v-if="board.singing"
-              :label="t('songs.remove')"
-              icon="pi pi-times"
-              text
-              severity="secondary"
-              @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: board.singing!.id } } })))"
+              class="st-done"
+              :label="t('songs.finishNext')"
+              icon="pi pi-check"
+              :disabled="!board.singing"
+              @click="run(() => api(client.POST('/api/admin/song-requests/finish')))"
             />
-            <span v-else></span>
-            <Button v-if="board.singing" :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
-            <Button
-              v-if="board.singing && boothConnected"
-              :label="t('singingBooth.practice')"
-              icon="pi pi-microphone"
-              severity="secondary"
-              :disabled="states.get(board.singing.id) !== 'ready'"
-              @click="practice"
-            />
-            <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="!board.singing" @click="run(() => api(client.POST('/api/admin/song-requests/finish')))" />
+            <template v-if="board.singing">
+              <Button
+                v-if="boothConnected"
+                :label="t('singingBooth.practice')"
+                icon="pi pi-microphone"
+                severity="secondary"
+                :disabled="states.get(board.singing.id) !== 'ready'"
+                @click="practice"
+              />
+              <Button :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
+              <!-- Removes it, the way 移除 does in the queue (a channel point request is refunded). -->
+              <Button
+                class="st-skip"
+                :label="t('songs.skipSong')"
+                icon="pi pi-times"
+                text
+                severity="secondary"
+                @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: board.singing!.id } } })))"
+              />
+            </template>
           </div>
         </section>
 
-        <!-- 待審核: requests from chat no song matched for sure; shown only while there are some. -->
-        <section v-if="board.reviews.length" class="tbl-wrap" aria-labelledby="song-review">
-          <h3 id="song-review" class="tbl-head">{{ t('songs.review') }} <span class="count">{{ board.reviews.length }}</span></h3>
-          <ul class="reviews">
+        <section class="sb-queue" aria-labelledby="song-queue">
+          <div class="sq-head">
+            <h2 id="song-queue">{{ t('songs.upNext') }}</h2>
+            <span class="muted">{{ t('songs.count', { n: board.queued.length }) }}</span>
+            <!-- Reviews come first; this shows only them while there are some. -->
+            <div v-if="board.reviews.length" class="filters" role="group" :aria-label="t('songs.show')">
+              <Button
+                :label="t('songs.showAll')"
+                size="small"
+                :severity="reviewsOnly ? 'secondary' : undefined"
+                :outlined="reviewsOnly"
+                :aria-pressed="!reviewsOnly"
+                @click="reviewsOnly = false"
+              />
+              <Button
+                :label="t('songs.showReviews', { n: board.reviews.length })"
+                size="small"
+                :severity="reviewsOnly ? undefined : 'secondary'"
+                :outlined="!reviewsOnly"
+                :aria-pressed="reviewsOnly"
+                @click="reviewsOnly = true"
+              />
+            </div>
+          </div>
+
+          <!-- 待審核: requests from chat no song matched for sure. -->
+          <ul v-if="board.reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
             <li v-for="r in board.reviews" :key="r.id" :data-review="r.id">
-              <p class="review-top">
-                <span class="muted">
-                  {{ r.viewer ? t('songs.typed', { viewer: r.viewer, words: r.words }) : t('songs.typedNoViewer', { words: r.words }) }}
-                  <template v-if="r.points"> · {{ t('songs.points') }}</template>
-                </span>
-                <span class="score" :class="{ none: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
-              </p>
-              <div class="review-edit">
-                <InputText v-model="edit(r).title" :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
-                <InputText v-model="edit(r).artist" :maxlength="TITLE_MAX" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
-              </div>
-              <div class="review-acts">
-                <Button :label="t('songs.accept')" icon="pi pi-check" :disabled="!edit(r).title.trim() || busy" @click="accept(r)" />
-                <Select
-                  :model-value="null"
-                  :options="songs"
-                  :option-label="songLabel"
-                  option-value="id"
-                  filter
-                  :filter-placeholder="t('songs.search')"
-                  :placeholder="t('songs.pickOther')"
-                  :aria-label="t('songs.pickOther')"
-                  class="other"
-                  @update:model-value="(id: string) => choose(r, id)"
-                />
-                <Button
-                  :label="t('songs.skip')"
-                  :aria-label="t('songs.skipLabel', { words: r.words })"
-                  icon="pi pi-times"
-                  text
-                  severity="secondary"
-                  class="skip"
-                  :disabled="busy"
-                  @click="skip(r)"
-                />
+              <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
+              <div class="q-rv">
+                <p class="review-top">
+                  <span class="muted">
+                    {{ r.viewer ? t('songs.typed', { viewer: r.viewer, words: r.words }) : t('songs.typedNoViewer', { words: r.words }) }}
+                    <template v-if="r.points"> · {{ t('songs.points') }}</template>
+                  </span>
+                  <span class="score" :class="{ none: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
+                </p>
+                <div class="review-edit">
+                  <InputText v-model="edit(r).title" :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
+                  <InputText v-model="edit(r).artist" :maxlength="TITLE_MAX" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
+                </div>
+                <div class="review-acts">
+                  <Button :label="t('songs.accept')" icon="pi pi-check" :disabled="!edit(r).title.trim() || busy" @click="accept(r)" />
+                  <Select
+                    :model-value="null"
+                    :options="songs"
+                    :option-label="songLabel"
+                    option-value="id"
+                    filter
+                    :filter-placeholder="t('songs.search')"
+                    :placeholder="t('songs.pickOther')"
+                    :aria-label="t('songs.pickOther')"
+                    class="other"
+                    @update:model-value="(id: string) => choose(r, id)"
+                  />
+                  <Button
+                    :label="t('songs.skip')"
+                    :aria-label="t('songs.skipLabel', { words: r.words })"
+                    icon="pi pi-times"
+                    text
+                    severity="secondary"
+                    class="skip"
+                    :disabled="busy"
+                    @click="skip(r)"
+                  />
+                </div>
               </div>
             </li>
           </ul>
+
+          <template v-if="!reviewsOnly">
+            <p v-if="!board.queued.length" class="empty muted">{{ t('songs.emptyQueue') }}</p>
+            <ol v-else class="timeline queue" :aria-label="t('songs.queue')">
+              <li
+                v-for="(r, i) in board.queued"
+                :key="r.id"
+                :data-request="r.id"
+                :class="{ over: over === r.id, next: i === 0 }"
+                draggable="true"
+                @dragstart="onDragstart($event, r.id)"
+                @dragover="onDragover($event, r.id)"
+                @dragleave="over = null"
+                @drop="onDrop($event, r.id)"
+                @dragend="dragged = over = null"
+              >
+                <i class="pi pi-bars grip" aria-hidden="true" />
+                <span class="n">{{ i + 1 }}</span>
+                <span class="t">
+                  <b>{{ r.title }}</b>
+                  <small class="muted">{{ detail(r) }}</small>
+                </span>
+                <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
+                <span class="acts">
+                  <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="`${t('arrange.earlier')}：${r.title}`" @click="move(i, -1)" />
+                  <Button
+                    icon="pi pi-arrow-down"
+                    text
+                    :disabled="i === board.queued.length - 1"
+                    :aria-label="`${t('arrange.later')}：${r.title}`"
+                    @click="move(i, 1)"
+                  />
+                  <Button
+                    v-if="!board.singing"
+                    icon="pi pi-play"
+                    text
+                    :aria-label="t('songs.startLabel', { title: r.title })"
+                    @click="run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } })))"
+                  />
+                  <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
+                  <Button
+                    icon="pi pi-times"
+                    text
+                    :aria-label="t('songs.removeLabel', { title: r.title })"
+                    @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: r.id } } })))"
+                  />
+                </span>
+              </li>
+            </ol>
+          </template>
         </section>
 
-        <section class="tbl-wrap" aria-labelledby="song-queue">
-          <div class="tbl-top">
-            <h3 id="song-queue" class="tbl-head">{{ t('songs.queue') }} <span class="count">{{ board.queued.length }}</span></h3>
-          </div>
-          <p v-if="!board.queued.length" class="empty-cell">{{ t('songs.emptyQueue') }}</p>
-          <ol v-else class="queue">
-            <li
-              v-for="(r, i) in board.queued"
-              :key="r.id"
-              :data-request="r.id"
-              :class="{ over: over === r.id }"
-              draggable="true"
-              @dragstart="onDragstart($event, r.id)"
-              @dragover="onDragover($event, r.id)"
-              @dragleave="over = null"
-              @drop="onDrop($event, r.id)"
-              @dragend="dragged = over = null"
-            >
-              <i class="pi pi-bars grip" aria-hidden="true" />
-              <span class="n">{{ i + 1 }}</span>
+        <details class="sb-played" data-sung>
+          <summary>
+            <i class="pi pi-history" aria-hidden="true"></i>{{ t('songs.sungSummary', { n: board.sung.length }) }}
+            <span v-if="board.sung.length" class="muted">{{ board.sung.slice(0, 3).map((r) => r.title).join('、') }}</span>
+          </summary>
+          <p v-if="!board.sung.length" class="empty muted">{{ t('songs.nothingSung') }}</p>
+          <ol v-else class="queue sung">
+            <li v-for="r in board.sung" :key="r.id">
+              <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
               <span class="t">
                 <b>{{ r.title }}</b>
                 <small class="muted">{{ detail(r) }}</small>
               </span>
-              <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
-              <span class="acts">
-                <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="`${t('arrange.earlier')}：${r.title}`" @click="move(i, -1)" />
-                <Button
-                  icon="pi pi-arrow-down"
-                  text
-                  :disabled="i === board.queued.length - 1"
-                  :aria-label="`${t('arrange.later')}：${r.title}`"
-                  @click="move(i, 1)"
-                />
-                <Button
-                  v-if="!board.singing"
-                  icon="pi pi-play"
-                  text
-                  :aria-label="t('songs.startLabel', { title: r.title })"
-                  @click="run(() => api(client.POST('/api/admin/song-requests/{id}/start', { params: { path: { id: r.id } } })))"
-                />
-                <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
-                <Button
-                  icon="pi pi-times"
-                  text
-                  :aria-label="t('songs.removeLabel', { title: r.title })"
-                  @click="run(() => api(client.DELETE('/api/admin/song-requests/{id}', { params: { path: { id: r.id } } })))"
-                />
-              </span>
             </li>
           </ol>
-        </section>
-
+        </details>
       </div>
-      <div class="col">
-      <form class="add" :aria-label="t('songs.add')" @submit.prevent="add">
-        <Select
-          v-model="pick"
-          :options="songs"
-          :option-label="songLabel"
-          option-value="id"
-          filter
-          :filter-placeholder="t('songs.search')"
-          :placeholder="t('songs.search')"
-          :aria-label="t('songs.song')"
-          class="pick"
-        />
-        <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
-        <Button :label="t('songs.addButton')" icon="pi pi-plus" type="submit" :disabled="!pick || busy" />
-      </form>
-        <!-- 練唱台: how the next songs' accompaniments stand, while it is on. -->
+
+      <aside class="sb-side">
+        <form class="add" :aria-label="t('songs.add')" @submit.prevent="add">
+          <Select
+            v-model="pick"
+            :options="songs"
+            :option-label="songLabel"
+            option-value="id"
+            filter
+            :filter-placeholder="t('songs.search')"
+            :placeholder="t('songs.search')"
+            :aria-label="t('songs.song')"
+            class="pick"
+          />
+          <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
+          <Button :label="t('songs.addButton')" icon="pi pi-plus" type="submit" :disabled="!pick || busy" />
+        </form>
+        <!-- 練唱台: whether it is connected and how the next songs' accompaniments stand, while it is on. -->
         <section v-if="boothOn" class="tbl-wrap" aria-labelledby="song-booth" data-booth-card>
-          <h3 id="song-booth" class="tbl-head">{{ t('pages.singingBooth.name') }}</h3>
+          <div class="tbl-top">
+            <h2 id="song-booth" class="tbl-head">{{ t('pages.singingBooth.name') }}</h2>
+            <BoothStatus :connected="boothConnected" />
+          </div>
           <p class="booth-body muted">{{ boothConnected ? boothSummary : t('singingBooth.offBody') }}</p>
           <div class="tbl-foot">
             <span></span>
@@ -188,20 +239,7 @@
             />
           </div>
         </section>
-        <section class="tbl-wrap" aria-labelledby="song-sung">
-          <h3 id="song-sung" class="tbl-head">{{ t('songs.sung') }} <span class="count">{{ board.sung.length }}</span></h3>
-          <p v-if="!board.sung.length" class="empty-cell">{{ t('songs.nothingSung') }}</p>
-          <ol v-else class="queue sung">
-            <li v-for="r in board.sung" :key="r.id">
-              <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
-              <span class="t">
-                <b>{{ r.title }}</b>
-                <small class="muted">{{ detail(r) }}</small>
-              </span>
-            </li>
-          </ol>
-        </section>
-      </div>
+      </aside>
     </div>
   </FullPage>
 </template>
@@ -211,7 +249,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -253,6 +291,22 @@ const viewer = ref('')
 const busy = ref(false)
 const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
+// 待審核 only; back to all once the last review is handled, so the list never looks empty for no reason.
+const reviewsOnly = ref(false)
+watch(
+  () => board.value.reviews.length,
+  (n) => {
+    if (!n) reviewsOnly.value = false
+  },
+)
+// Who asked and how, each shown on its own: a channel point request can also be a random one.
+const singingMeta = computed(() => {
+  const r = board.value.singing
+  if (!r) return []
+  return [r.viewer && t('songs.by', { viewer: r.viewer }), r.points && t('songs.points'), r.random && t('songs.random')].filter(
+    (m): m is string => !!m,
+  )
+})
 
 const { on: boothOn, connected: boothConnected, states, refresh: refreshBooth } = useSingingBooth()
 const nextToPrepare = computed(() =>
@@ -422,52 +476,12 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
 </script>
 
 <style scoped>
-.add {
-  display: flex;
-  /* A row, not the global form column: in a column `.pick`'s 18rem basis became its height. */
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 90rem;
-  margin-bottom: 1rem;
-}
-
-.pick {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
 .song-board {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  gap: 1.25rem;
   align-items: start;
   max-width: 90rem;
-}
-
-.col {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-/* In the narrower right column the form is a card of two rows: the song picker, then the viewer and 加入. */
-.col .add {
-  margin-bottom: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--p-surface-500);
-  border-radius: 6px;
-  background: var(--p-surface-900);
-}
-
-.col .add .pick {
-  flex-basis: 100%;
-}
-
-.col .add > .p-inputtext {
-  flex: 1 1 8rem;
-  min-width: 0;
 }
 
 @container view (max-width: 56rem) {
@@ -476,51 +490,174 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
   }
 }
 
-.song-board .tbl-wrap {
+.sb-main,
+.sb-side {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.sb-main {
+  gap: 1.25rem;
+}
+
+.sb-side .tbl-wrap {
   margin-top: 0;
 }
 
-.now-body {
-  padding: 0.75rem 1rem;
+p {
+  margin: 0;
 }
 
-.now-body p {
-  margin: 0 0 0.25rem;
+.muted {
+  color: var(--p-text-muted-color);
 }
 
-.now-meta {
+/* 正在演唱: the prototype's stage, a card with a primary edge. */
+.stage {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  box-shadow: inset 4px 0 0 var(--p-primary-color);
+}
+
+.st-top {
+  font-size: 0.8125rem;
+}
+
+.st-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--p-red-400);
+  font-weight: 700;
+}
+
+.st-live .dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.st-song {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.st-name {
+  display: grid;
+}
+
+.st-name b {
+  font-size: 2.25rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.st-name span {
+  color: var(--p-text-muted-color);
+  font-size: 1.125rem;
+}
+
+.st-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-
-.booth-body {
-  margin: 0;
-  padding: 0.75rem 1rem 0;
-}
-
-.now-title b {
-  font-size: 1.25rem;
-}
-
-.count {
-  margin-inline-start: 0.375rem;
+  gap: 0.375rem 0.75rem;
   color: var(--p-text-muted-color);
-  font-weight: normal;
+  font-size: 0.875rem;
 }
 
-.reviews {
+.st-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.st-done {
+  padding: 0.625rem 1.125rem;
+  font-size: 1rem;
+}
+
+.st-skip {
+  margin-inline-start: auto;
+}
+
+@container view (max-width: 37.5rem) {
+  .st-name b {
+    font-size: 1.75rem;
+  }
+}
+
+/* 接下來 */
+.sq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.sq-head h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.filters {
+  display: flex;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+
+.timeline {
+  display: grid;
+  gap: 0.375rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.timeline + .timeline {
+  margin-top: 0.375rem;
+}
+
+.timeline li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.timeline li.next {
+  box-shadow: inset 3px 0 0 var(--p-green-400);
+}
+
+.timeline li.over {
+  outline: 2px dashed var(--p-primary-color);
+  outline-offset: -2px;
+}
+
 .reviews li {
+  align-items: flex-start;
+  padding-block: 0.75rem;
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+}
+
+.q-mark {
+  margin-top: 0.125rem;
+  color: var(--p-yellow-400);
+}
+
+.q-rv {
   display: grid;
+  flex: 1;
   gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--p-content-border-color);
+  min-width: 0;
 }
 
 .review-top {
@@ -528,7 +665,6 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  margin: 0;
 }
 
 .score {
@@ -561,23 +697,10 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
   margin-inline-start: auto;
 }
 
-.queue {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.queue li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.375rem 1rem;
-  border-top: 1px solid var(--p-content-border-color);
-}
-
-.queue li.over {
-  outline: 2px dashed var(--p-primary-color);
-  outline-offset: -2px;
+.empty {
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
 }
 
 .grip {
@@ -586,22 +709,103 @@ loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
 }
 
 .n {
-  min-width: 2.5rem;
+  min-width: 1.5rem;
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .t {
   display: grid;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .acts {
   display: flex;
 }
 
-.muted {
-  color: var(--p-text-muted-color);
+/* Narrow: the title keeps a readable width; the state and buttons go to a second line. */
+@container view (max-width: 37.5rem) {
+  .queue li {
+    flex-wrap: wrap;
+  }
+
+  .queue .t {
+    flex-basis: 10rem;
+  }
+
+  .queue .acts {
+    margin-inline-start: auto;
+  }
+}
+
+/* 已唱, folded. */
+.sb-played {
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.sb-played > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+}
+
+.sb-played > summary .muted {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sung {
+  margin: 0;
+  padding: 0 0 0.5rem;
+  list-style: none;
+}
+
+.sung li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.sung .n {
+  min-width: 2.5rem;
+  text-align: start;
+}
+
+/* Side column */
+.add {
+  display: flex;
+  /* A row, not the global form column: in a column `.pick`'s basis became its height. */
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--p-surface-500);
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.add .pick {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.add > .p-inputtext {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.booth-body {
+  padding: 0.75rem 1rem 0;
 }
 </style>
