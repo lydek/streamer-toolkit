@@ -153,3 +153,24 @@ test('setup shows the app’s name, five step bars in one row, and each address 
     expect(await scrollsSideways(page), `${width}px`).toBe(false)
   }
 })
+
+test('上一步 is hidden on the first step but keeps its place, so 略過設定 and 下一步 stay put', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/first-run', (r) => r.fulfill({ json: { done: false } }))
+  await page.goto('/admin/setup')
+  const back = page.getByRole('button', { name: zh.setup.back, includeHidden: true })
+  const skip = page.getByRole('button', { name: zh.setup.skip })
+  const next = page.getByRole('button', { name: zh.setup.next })
+  const xs = async () => Promise.all([skip, next].map(async (b) => Math.round((await b.boundingBox())!.x)))
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/admin/setup')
+    await expect(heading(page, 'register')).toBeVisible()
+    await expect(back).toBeHidden()
+    const first = await xs()
+    await next.click()
+    await expect(heading(page, 'clientId')).toBeVisible()
+    await expect(back).toBeVisible()
+    expect(await xs(), `${width}px`).toEqual(first)
+  }
+})
