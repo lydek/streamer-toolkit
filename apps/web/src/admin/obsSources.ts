@@ -147,13 +147,20 @@ export function overlayRows(sources: Schemas['OverlaySource'][], off: Set<string
 /** What OBS has of one overlay, for the status link on its pages. */
 export type ObsPresence =
   | { kind: 'offline' }
+  /** OBS is connected but the last read is from before: nothing to show until the next read. */
+  | { kind: 'checking' }
   | { kind: 'missing' }
   | { kind: 'duplicate'; sources: number }
   | { kind: 'in'; scenes: number; live: boolean }
 
-/** Where `overlay` (a path, with the query a leaderboard needs) is in OBS, from `GET /api/admin/obs/sources`. */
-export function obsPresence(overlay: string, data: Schemas['ObsSources'] | undefined): ObsPresence {
-  if (!data?.connected) return { kind: 'offline' }
+/**
+ * Where `overlay` (a path, with the query a leaderboard needs) is in OBS, from `GET /api/admin/obs/sources`.
+ * `connected` is OBS from the live state (`obsConnected`), which wins over the read's own; undefined (unknown)
+ * leaves it to the read.
+ */
+export function obsPresence(overlay: string, data: Schemas['ObsSources'] | undefined, connected?: boolean): ObsPresence {
+  if (connected === false) return { kind: 'offline' }
+  if (!data?.connected) return connected ? { kind: 'checking' } : { kind: 'offline' }
   const exact = overlay.includes('?')
   const mine = data.sources.filter((s) => (exact ? s.overlay === overlay : pathOf(s.overlay) === overlay))
   if (mine.length > 1) return { kind: 'duplicate', sources: mine.length }

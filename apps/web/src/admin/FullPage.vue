@@ -77,6 +77,8 @@ const props = defineProps<{
   /** The page's one overlay (`/overlay/<overlay>/`), whose place in OBS the header shows; a page with several
    * puts each status by its own overlay instead. */
   overlay?: string
+  /** A part of its feature that works without OBS (background music's playlists and library): no OBS notice. */
+  withoutObs?: boolean
 }>()
 
 const { t } = useI18n()
@@ -95,7 +97,7 @@ const pageTabs = computed(() => category.value?.pages.filter((p) => !hidden.valu
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
   const f = featureOfPage(route.path)
-  return f ? servicesOf(f.id).filter((s) => servicesDown[s]) : []
+  return f ? servicesOf(f.id).filter((s) => servicesDown[s] && !(s === 'obs' && props.withoutObs)) : []
 })
 // Only while signed in: signed out, the Twitch notice above already covers it.
 const missing = computed(() => {

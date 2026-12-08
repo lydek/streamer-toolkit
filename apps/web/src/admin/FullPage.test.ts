@@ -178,6 +178,17 @@ describe('FullPage service notice', () => {
     setServicesDown({ twitch: false, obs: true })
     expect((await at('/counters')).find('.banner').exists()).toBe(false)
   })
+
+  it('leaves out the OBS notice on a part that works without OBS', async () => {
+    setServicesDown({ twitch: false, obs: true })
+    const router = testRouter()
+    await router.push('/music-playlists')
+    const wrapper = mount(FullPage, { props: { title: 'x', withoutObs: true }, global: { plugins: [router, i18n, PrimeVue] } })
+    await flushPromises()
+    expect(wrapper.find('.banner').exists()).toBe(false)
+    await wrapper.setProps({ withoutObs: false })
+    expect(wrapper.get('.banner').text()).toContain(t('services.banner', { service: 'OBS' }))
+  })
 })
 
 describe('Twitch scopes a page needs', () => {

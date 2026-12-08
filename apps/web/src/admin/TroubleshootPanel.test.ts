@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { setObsConnected } from './status'
 import { testRouter } from './testRouter'
 import TroubleshootPanel from './TroubleshootPanel.vue'
 
@@ -27,6 +28,7 @@ beforeEach(() => {
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  setObsConnected(undefined)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -44,4 +46,15 @@ it('shows the connection checks and the log, and opens only the logs folder', as
   expect(client.GET).toHaveBeenCalledWith('/api/admin/diagnostics/logs', { params: { query: { level: 'warn' } } })
   await wrapper.findAll('button').find((b) => b.text() === t('troubleshoot.openFolder'))!.trigger('click')
   expect(invoke).toHaveBeenCalledWith('open_logs_folder')
+})
+
+it('shows OBS as the live state has it, over the read from when the panel opened', async () => {
+  setObsConnected(true)
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  await flushPromises()
+  // The read says OBS is down; the live state says it is up.
+  expect(wrapper.find('a[href="/settings/connections#obs"]').exists()).toBe(false)
+  setObsConnected(false)
+  await flushPromises()
+  expect(wrapper.find('a[href="/settings/connections#obs"]').exists()).toBe(true)
 })

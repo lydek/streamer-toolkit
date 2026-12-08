@@ -295,7 +295,7 @@
     "withoutLive": "不含直播中",
     "duplicate": "OBS 裡有 {n} 個",
     "missing": "還沒加入 OBS",
-    "offline": "OBS 沒連上"
+    "offline": "OBS 沒有連上"
   },
   "obsSources": {
     "scene": "場景",

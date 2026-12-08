@@ -1,6 +1,6 @@
 <template>
   <!-- The background music pages, one part each: 播放 (player and scene rules), 音樂歌單, 音樂庫. -->
-  <FullPage tile="bgm" overlay="bgm" :status="live.bgm ? playerLine(live.bgm.payload) : undefined">
+  <FullPage tile="bgm" :overlay="part === 'player' ? 'bgm' : undefined" :without-obs="part !== 'player'" :status="live.bgm ? playerLine(live.bgm.payload) : undefined">
     <!-- The scene on air, which the scene rules follow; OBS names are text only. -->
     <template v-if="live.obsState?.scene" #actions>
       <span class="scene-pill"><span class="dot" aria-hidden="true"></span><span class="scene-name">{{ t('music.currentScene', { scene: live.obsState.scene }) }}</span></span>

@@ -1,8 +1,8 @@
-import { type InjectionKey, computed, inject, provide, watchEffect } from 'vue'
+import { type InjectionKey, computed, inject, onScopeDispose, provide, watchEffect } from 'vue'
 import { acceptAlert } from './alertFeed'
 import { acceptOutbox } from './checkinOutbox'
 import { useModules } from './features'
-import { followTwitch, isDown, obsLight, setServicesDown, twitchLight, twitchOverview } from './status'
+import { followTwitch, isDown, obsLight, setObsConnected, setServicesDown, twitchLight, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { usePendingCounts } from './pendingCounts'
 import { useServices } from './services'
@@ -28,7 +28,11 @@ function create() {
       twitch: !unused.value.includes('twitch') && isDown(twitch.value),
       obs: !unused.value.includes('obs') && isDown(obs.value),
     })
+    const o = obs.value
+    setObsConnected(unused.value.includes('obs') ? undefined : o.state === 'connected' ? true : isDown(o) ? false : undefined)
   })
+  // Without the app's live state, nobody knows.
+  onScopeDispose(() => setObsConnected(undefined))
   return { live, pending, twitch, obs, unused }
 }
 

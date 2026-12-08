@@ -29,6 +29,16 @@ const down = reactive({ twitch: false, obs: false })
 export const servicesDown = readonly(down)
 /** Only appEvents.ts derives this (tests set it directly). */
 export const setServicesDown = (next: { twitch: boolean; obs: boolean }) => Object.assign(down, next)
+/**
+ * Whether OBS is connected, from the live `obs.status`: undefined while unknown (still loading, the Host's own
+ * connection lost) or when OBS is not used. Every place that says whether OBS is connected follows this, so they
+ * never disagree; only appEvents.ts sets it (tests set it directly).
+ */
+const obsUp = shallowRef<boolean>()
+export const obsConnected = computed(() => obsUp.value)
+export const setObsConnected = (next: boolean | undefined) => {
+  obsUp.value = next
+}
 export const isDown = (l: Light) => (l.state === 'error' || l.state === 'reconnecting') && l.key !== 'home.status.failed'
 
 /** A status light in the status bar. `key` is the i18n key of its state text. */
