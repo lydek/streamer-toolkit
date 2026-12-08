@@ -4,6 +4,7 @@ import { acceptOutbox } from './checkinOutbox'
 import { useModules } from './features'
 import { followTwitch, isDown, obsLight, setObsConnected, setServicesDown, twitchLight, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
+import { followConnection, stopWait } from './raidAfterCredits'
 import { usePendingCounts } from './pendingCounts'
 import { useServices } from './services'
 
@@ -15,7 +16,11 @@ function create() {
     pending.onMessage(msg)
     acceptAlert(msg)
     acceptOutbox(msg)
+    // The emergency stop, from this window or the remote console.
+    if (msg.type === 'presentation.stopped') stopWait()
   })
+  // A stop is heard only while connected, and none is replayed: no raid waits through a gap.
+  watchEffect(() => followConnection(live.value.status === 'open'))
   // The Twitch status follows `twitch.status`; losing the Host's own connection shows as failed.
   followTwitch(live)
   const twitch = computed(() => twitchLight(twitchOverview.value, live.value.status === 'failed'))

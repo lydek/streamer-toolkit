@@ -6,6 +6,7 @@ import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import { setTwitchOverview } from './status'
 import { useObsSources } from './obsSources'
+import { followConnection, stopWait } from './raidAfterCredits'
 import RaidsPage from './RaidsPage.vue'
 import { clearPicking, picking } from './scopes'
 import { testRouter } from './testRouter'
@@ -247,6 +248,33 @@ it('plays 片尾名單 first and raids once it has rolled, or not at all when ca
     await vi.advanceTimersByTimeAsync(10_000)
     expect(post).not.toHaveBeenCalledWith('/api/admin/raids', expect.anything())
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('raids.waitCanceled') }))
+
+    // An emergency stop while the credits are still being asked for: no wait begins.
+    let play = () => {}
+    post.mockImplementationOnce(() => new Promise((resolve) => (play = () => resolve(ok(played)))))
+    post.mockClear()
+    toastAdd.mockClear()
+    await button(w, t('raids.start')).trigger('click')
+    await flushPromises()
+    stopWait()
+    play()
+    await flushPromises()
+    expect(w.find('.waiting').exists()).toBe(false)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('raids.waitCanceled') }))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(post).not.toHaveBeenCalledWith('/api/admin/raids', expect.anything())
+
+    // Without the socket that tells of a stop, no wait begins, and only the cancel is said.
+    followConnection(false)
+    toastAdd.mockClear()
+    try {
+      await button(w, t('raids.start')).trigger('click')
+      await flushPromises()
+      expect(w.find('.waiting').exists()).toBe(false)
+      expect(toastAdd.mock.calls.map(([m]) => m.summary)).toEqual([t('raids.waitCanceled')])
+    } finally {
+      followConnection(true)
+    }
   } finally {
     vi.useRealTimers()
   }
