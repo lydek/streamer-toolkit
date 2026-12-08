@@ -100,8 +100,9 @@ async function onDialogClose() {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  // Components that handle Esc themselves (an open Select) prevent the default; leave that Esc to them.
-  if (e.key === 'Escape' && !e.defaultPrevented && isOpen.value && !modal.value) close()
+  // Components that handle Esc themselves (an open Select) prevent the default; leave that Esc to them. An open
+  // dialog takes it too, but closes only after this keydown.
+  if (e.key === 'Escape' && !e.defaultPrevented && isOpen.value && !modal.value && !document.querySelector('dialog[open]')) close()
 }
 
 watch(

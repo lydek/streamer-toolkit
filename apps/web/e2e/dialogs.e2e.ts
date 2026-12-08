@@ -99,3 +99,14 @@ test('toasts stay above an open dialog, whether they come before or after it', a
   await expect(dialog).toBeVisible()
   await expect.poll(() => topmost(page)).toContain('p-toast')
 })
+
+test('Esc in a dialog opened from a drawer closes only the dialog, the next one the drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }) // wide: the drawer is not modal
+  await openAdmin(page, { overview: signedOut })
+  const list = await openPermissionList(page)
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
+  await expect(page.locator('#drawer-connections')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#drawer-connections')).toHaveCount(0)
+})
