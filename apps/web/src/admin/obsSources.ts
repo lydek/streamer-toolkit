@@ -169,6 +169,13 @@ export function obsPresence(overlay: string, data: Schemas['ObsSources'] | undef
   return { kind: 'in', scenes: scenes.length, live: !!data.live_scene && scenes.includes(data.live_scene) }
 }
 
+/** The status chip's colour (prototype `.chip`): green in a scene on air, yellow in OBS but off air or added twice, grey
+ * otherwise. */
+export function presenceTint(p: ObsPresence): 'green' | 'yellow' | 'muted' {
+  if (p.kind === 'in') return p.live ? 'green' : 'yellow'
+  return p.kind === 'duplicate' ? 'yellow' : 'muted'
+}
+
 // One shared copy for every status link: read when a page with one opens, at most once per couple of seconds.
 const shared = shallowRef<Schemas['ObsSources']>()
 const view = computed(() => shared.value)

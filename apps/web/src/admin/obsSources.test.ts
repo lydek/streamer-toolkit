@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, sourceSize, useObsSources } from './obsSources'
+import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, presenceTint, sourceSize, useObsSources } from './obsSources'
 
 const source = (name: string, overlay: string, scenes: string[]) => ({ name, overlay, scenes })
 
@@ -55,6 +55,16 @@ describe('overlayRows', () => {
     expect(new Set(ids).size).toBe(ids.length)
     expect(overlayRows([]).filter((r) => r.key === 'polls')).toHaveLength(1)
     expect(overlayRows([], new Set(['polls'])).map((r) => r.key)).not.toContain('polls')
+  })
+})
+
+describe('presenceTint', () => {
+  it('is green on air, yellow off air or added twice, grey not added or OBS down (prototype chips)', () => {
+    expect(presenceTint({ kind: 'in', scenes: 2, live: true })).toBe('green')
+    expect(presenceTint({ kind: 'in', scenes: 2, live: false })).toBe('yellow')
+    expect(presenceTint({ kind: 'duplicate', sources: 2 })).toBe('yellow')
+    expect(presenceTint({ kind: 'missing' })).toBe('muted')
+    expect(presenceTint({ kind: 'offline' })).toBe('muted')
   })
 })
 
