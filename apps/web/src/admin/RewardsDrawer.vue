@@ -4,19 +4,22 @@
       <DrawerNotice />
     </template>
     <template #now>
-      <!-- As the full page: the toolkit's own rewards can be paused; those made in the Twitch dashboard are read-only. -->
+      <!-- On is open for redemption. Only the toolkit's own rewards can be paused; the Twitch dashboard's are read-only. -->
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <p v-else-if="!rewards">{{ t('app.loading') }}</p>
       <p v-else-if="!rewards.length">{{ t('rewards.empty') }}</p>
       <ul v-else :key="resets" class="rewards">
         <li v-for="r in rewards" :key="r.id" :data-reward="r.id">
-          <span class="name">{{ r.title }}</span>
+          <span class="name">
+            {{ r.title }}
+            <span v-if="r.is_enabled && r.is_paused" class="tag-pill">{{ t('rewards.pausedTag') }}</span>
+          </span>
           <ToggleSwitch
             v-if="r.manageable"
-            :model-value="r.is_paused"
+            :model-value="r.is_enabled && !r.is_paused"
             :disabled="busy === r.id || !r.is_enabled"
-            :aria-label="t('rewards.pauseLabel', { name: r.title })"
-            @update:model-value="pause(r, $event)"
+            :aria-label="t('rewards.openLabel', { name: r.title })"
+            @update:model-value="(open: boolean) => pause(r, !open)"
           />
           <span v-if="r.manageable && !r.is_enabled" class="muted">{{ t('rewards.off') }}</span>
           <span v-else-if="!r.manageable" class="muted">{{ t('rewards.dashboardOnly') }}</span>

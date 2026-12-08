@@ -312,6 +312,8 @@
     "paused": "暫停",
     "enableLabel": "啟用：{name}",
     "pauseLabel": "暫停：{name}",
+    "openLabel": "開放兌換：{name}",
+    "pausedTag": "已暫停",
     "seconds": "{n} 秒",
     "minutes": "{n} 分鐘",
     "inputYes": "需要輸入文字：是",
