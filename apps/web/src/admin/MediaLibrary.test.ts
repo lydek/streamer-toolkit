@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -53,7 +53,7 @@ it('saves the lengths it can read and leaves the rest for next time', async () =
 })
 
 it('imports files, sets a GIF length and deletes after a second press', async () => {
-  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.text()).toContain('貓咪跳舞')
 
@@ -84,7 +84,7 @@ it('imports files, sets a GIF length and deletes after a second press', async ()
 
 it('moves focus to the confirm button of the row asked about, and back to its delete button on cancel', async () => {
   items = [structuredClone(gif), structuredClone(video)]
-  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const deleteBtn = () => wrapper.get(`[data-media="v1"] button[aria-label="${t('screenTools.media.delete', { title: '驚嚇' })}"]`)
   await deleteBtn().trigger('click')

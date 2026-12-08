@@ -39,10 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import SelectButton from 'primevue/selectbutton'
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import SelectButton from 'openvue/selectbutton'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ALERT_KINDS, type AlertKind } from '../overlay/alerts/alerts'

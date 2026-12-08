@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import Select from 'primevue/select'
+import Select from 'openvue/select'
 import { shareModules } from './features'
 import SongsPage from './SongsPage.vue'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 /** The page's live connection: the last socket opened, to push events into. */
 class FakeSocket {
@@ -76,7 +76,7 @@ afterEach(() => {
 })
 
 async function open() {
-  const w = mount(SongsPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const w = mount(SongsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return w
 }

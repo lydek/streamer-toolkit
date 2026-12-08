@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -10,7 +10,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const image = (px: number, tooLarge = false) => ({ px, bytes: 2048, data_url: 'data:image/png;base64,AA==', too_large: tooLarge })
 
@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 async function page() {
-  const wrapper = mount(ImageSizesPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(ImageSizesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -173,7 +173,7 @@ it('opens the kind asked for in the address, and the badge without one or with a
   ] as const) {
     const router = testRouter()
     await router.push(`/image-sizes${query}`)
-    const wrapper = mount(ImageSizesPage, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(ImageSizesPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     const on = wrapper.findAll('[aria-labelledby="is-kind"] [aria-pressed="true"]').map((b) => b.text())
     expect(on, query || 'none').toEqual([t(`imageSizes.kinds.${pressed}`)])

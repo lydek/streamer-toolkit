@@ -117,7 +117,7 @@ export const THEMES: Record<ThemeId, ThemeColors> = {
 
 const mix = (a: string, pct: number, b: string) => `color-mix(in srgb, ${a} ${pct}%, ${b})`
 
-/** The CSS custom properties a theme sets on <html>; PrimeVue's own tokens refer to these, so they follow. */
+/** The CSS custom properties a theme sets on <html>; OpenVue's own tokens refer to these, so they follow. */
 export function themeVars(c: ThemeColors): Record<string, string> {
   const vars: Record<string, string> = {
     '--p-surface-0': c.s0,

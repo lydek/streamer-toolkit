@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -9,7 +9,7 @@ import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'token') }))
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ it('says it shows the boards on a socket of its own and takes them from a reconn
       close() {}
     },
   )
-  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   sockets.forEach((s) => s.onopen?.())
   await flushPromises()
@@ -67,7 +67,7 @@ it('says it shows the boards on a socket of its own and takes them from a reconn
 })
 
 it('shows every board side by side for the chosen period, without copy buttons and with OBS status links', async () => {
-  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.findAll('section.board')).toHaveLength(4)
   await wrapper.findAll('[aria-labelledby="lb-period"] button').find((b) => b.text() === t('leaderboard.periods.all'))!.trigger('click')
@@ -87,7 +87,7 @@ it('says which periods of each board are in OBS', async () => {
           : { boards: [] },
       response: new Response(null, { status: 200 }),
     })) as never)
-  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.get('section[aria-labelledby="lb-bits"] .in-obs').text()).toBe(t('leaderboard.inObs', { periods: t('leaderboard.periods.stream') }))
   expect(wrapper.get('section[aria-labelledby="lb-chat"] .in-obs').text()).toBe(t('obsStatus.missing'))
@@ -96,7 +96,7 @@ it('says which periods of each board are in OBS', async () => {
 it('counts chat in messages and check-ins in times, leaves bits and gifts plain, and says what is left out', async () => {
   const boards = (['bits', 'gifts', 'chat', 'checkins'] as const).map((board) => ({ board, period: 'stream', entries: [{ name: board, value: 1200 }] }))
   vi.spyOn(client, 'GET').mockResolvedValue({ data: { boards }, response: new Response(null, { status: 200 }) } as never)
-  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  const wrapper = mount(LeaderboardPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
   await flushPromises()
   expect(wrapper.findAll('.entries output').map((o) => o.text())).toEqual([
     '1,200',

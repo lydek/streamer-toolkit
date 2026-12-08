@@ -77,11 +77,11 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputMask from 'primevue/inputmask'
-import InputNumber from 'primevue/inputnumber'
-import InputText from 'primevue/inputtext'
-import SelectButton from 'primevue/selectbutton'
+import Button from 'openvue/button'
+import InputMask from 'openvue/inputmask'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import SelectButton from 'openvue/selectbutton'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type BreakCard, breakLeftMs, countdownText } from '../overlay/break/breakCard'

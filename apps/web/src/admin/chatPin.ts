@@ -1,4 +1,4 @@
-import { useToast } from 'primevue/usetoast'
+import { useToast } from 'openvue/usetoast'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'

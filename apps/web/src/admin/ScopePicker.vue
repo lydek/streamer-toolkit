@@ -27,8 +27,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'

@@ -42,7 +42,7 @@ async function retry() {
 }
 </script>
 
-<!-- This page runs without the Host or PrimeVue, so it carries the prototype's default colours itself. -->
+<!-- This page runs without the Host or OpenVue, so it carries the prototype's default colours itself. -->
 <style>
 :root {
   color-scheme: dark;

@@ -14,7 +14,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23d8b7ff'/%3E%3Cpath d='M12 9v14l11-7z' fill='%23070815'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="../apps/web/node_modules/primeicons/primeicons.css">
+<link rel="stylesheet" href="../apps/web/node_modules/@openvue/openicons/primeicons.css">
 <script>
 // Runs before the page is drawn: a saved light theme would otherwise flash the default dark one first.
 // Storage can be blocked (strict privacy, sandboxed frames) or hold a value an older prototype saved; both fall back to defaults.
@@ -216,7 +216,7 @@ details.more { border-top: 1px solid var(--s800); }
 details.more > summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem; color: var(--s400); cursor: pointer;
   font-size: 0.875rem; list-style: none; }
 details.more > summary::-webkit-details-marker { display: none; }
-details.more > summary::before { content: '\e901'; font-family: primeicons; font-size: 0.75rem; transition: transform .15s; }
+details.more > summary::before { content: '\e901'; font-family: openicons; font-size: 0.75rem; transition: transform .15s; }
 details.more[open] > summary::before { transform: rotate(90deg); }
 details.more > summary:hover { color: var(--s0); }
 .drop { display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 1px dashed var(--s500); border-radius: var(--radius); }
@@ -2794,7 +2794,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
           <details class="more"><summary>第三方授權</summary><pre class="licenses" tabindex="0" aria-label="第三方授權" style="margin:0 1.25rem 1rem;max-height:12rem;overflow:auto;font-size:.75rem">axum 0.8 — MIT
 tokio 1 — MIT
 vue 3 — MIT
-primevue 4 — MIT
+openvue 1 — MIT
 …</pre></details>
         </section>
       </div>

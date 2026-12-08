@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
@@ -10,7 +10,7 @@ import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
@@ -40,7 +40,7 @@ describe.each<[string, Component, Record<string, unknown>]>([
     })
     const router = testRouter([{ path: '/', component: page }])
     await router.push('/')
-    const wrapper = mount(page, { props, global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(page, { props, global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     wrapper.unmount()
     answer()

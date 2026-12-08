@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
+import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
 import DrawerNotice from './DrawerNotice.vue'

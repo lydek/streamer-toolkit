@@ -19,14 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build site
-        # Pages has no node_modules: pack the same primeicons version as apps/web/package.json.
+        # Pages has no node_modules: pack the same @openvue/openicons version as apps/web/package.json.
+        # Its primeicons.css shim imports openicons-compat.css, which imports openicons.css and the fonts.
         run: |
-          mkdir -p _site/primeicons
-          npm pack primeicons@7.0.0 --silent
-          tar -xzf primeicons-7.0.0.tgz
-          cp -r package/primeicons.css package/fonts _site/primeicons/
-          sed 's#\.\./apps/web/node_modules/primeicons/primeicons\.css#primeicons/primeicons.css#' prototype/ui-v2.html > _site/index.html
-          grep -q 'href="primeicons/primeicons.css"' _site/index.html
+          mkdir -p _site/openicons
+          npm pack @openvue/openicons@1.4.0 --silent
+          tar -xzf openvue-openicons-1.4.0.tgz
+          cp -r package/primeicons.css package/openicons-compat.css package/openicons.css package/fonts _site/openicons/
+          sed 's#\.\./apps/web/node_modules/@openvue/openicons/primeicons\.css#openicons/primeicons.css#' prototype/ui-v2.html > _site/index.html
+          grep -q 'href="openicons/primeicons.css"' _site/index.html
           # The link preview image named by og:image in the page's head.
           cp prototype/og.png _site/
       - uses: actions/upload-pages-artifact@v5

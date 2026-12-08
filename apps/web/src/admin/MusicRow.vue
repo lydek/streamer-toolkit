@@ -63,9 +63,9 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import MultiSelect from 'primevue/multiselect'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import MultiSelect from 'openvue/multiselect'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { i18n } from '../i18n'
@@ -16,7 +16,7 @@ const t = i18n.global.t
 const list = () =>
   mount(FeatureList, {
     props: { modules: [{ id: 'chat', enabled: true, closed: false }], busy: false, loadText: '' },
-    global: { plugins: [testRouter(), i18n, PrimeVue] },
+    global: { plugins: [testRouter(), i18n, OpenVue] },
   })
 
 const name = (id: string) => t(`features.${id}.name`)
@@ -78,7 +78,7 @@ describe('FeatureList', () => {
     await router.push('/settings/features')
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: bot.module!, enabled: false, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [router, i18n, PrimeVue] },
+      global: { plugins: [router, i18n, OpenVue] },
       attachTo: document.body,
     })
     try {
@@ -117,7 +117,7 @@ describe('FeatureList', () => {
   it('gives the switch its focus back once the change it started has saved', async () => {
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'sound', enabled: true, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     await wrapper.get('#module-sound').trigger('change')
@@ -147,7 +147,7 @@ describe('FeatureList group switches', () => {
   const mounted = (on: string[]) =>
     mount(FeatureList, {
       props: { modules: interact.map((id) => ({ id, enabled: on.includes(id), closed: false })), busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
   const bulk = (wrapper: ReturnType<typeof mounted>, group: string, which: 'on' | 'off') =>
@@ -175,7 +175,7 @@ describe('FeatureList group switches', () => {
     setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes: ['user:read:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
     const wrapper = mount(FeatureList, {
       props: { modules: [{ id: 'stream-info', enabled: false, closed: false }], busy: false, loadText: '' },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     await wrapper.get('#module-stream-info').trigger('change')

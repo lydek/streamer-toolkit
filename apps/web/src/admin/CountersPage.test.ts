@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Menu from 'primevue/menu'
+import OpenVue from 'openvue/config'
+import Menu from 'openvue/menu'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -12,7 +12,7 @@ import ObsStatusLink from './ObsStatusLink.vue'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
@@ -23,13 +23,13 @@ let socket: { onmessage?: (e: { data: string }) => void }
 let get: ReturnType<typeof vi.fn>, post: ReturnType<typeof vi.fn>, put: ReturnType<typeof vi.fn>
 
 async function page() {
-  const wrapper = mount(CountersPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(CountersPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
 
 async function marathonPage() {
-  const wrapper = mount(MarathonPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(MarathonPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }

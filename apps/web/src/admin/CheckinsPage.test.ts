@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { testRouter } from './testRouter'
 import { i18n } from '../i18n'
@@ -9,7 +9,7 @@ import CheckinsPage from './CheckinsPage.vue'
 const t = i18n.global.t
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
@@ -35,13 +35,13 @@ describe('CheckinsPage', () => {
   it('says how many chat check-ins could not be stored, which the list cannot show', async () => {
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    let wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    let wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     wrapper.unmount()
 
     client.GET.mockResolvedValue(ok({ items: [viewer], total: 1, failed_writes: 2 }))
-    wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('checkin.page.writeFailed', { n: 2 }))
   })
@@ -54,7 +54,7 @@ describe('CheckinsPage', () => {
     client.GET.mockResolvedValue(ok({ items: others, total: 2 }))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.findAll('.viewers .name').map((n) => n.text())).toEqual(['Akai', '阿凱 akai_tw'])
   })
@@ -69,7 +69,7 @@ describe('CheckinsPage', () => {
     )
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     const input = wrapper.get('#cf-date').element as HTMLInputElement
     expect(input.max).toBe('2026-11-29')
@@ -81,7 +81,7 @@ describe('CheckinsPage', () => {
     client.GET.mockResolvedValue(ok({ items: [{ ...viewer, last_check_in: '2026-11-17' }], total: 1 }))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     const today = wrapper.findAll('button').find((b) => b.text() === t('checkin.page.registerToday'))!
     expect(today.attributes('disabled')).toBeUndefined()
@@ -94,7 +94,7 @@ describe('CheckinsPage', () => {
     vi.setSystemTime(new Date(2026, 10, 17, 23, 59, 30))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect((wrapper.get('#cf-date').element as HTMLInputElement).value).toBe('2026-11-17')
 
@@ -114,7 +114,7 @@ describe('CheckinsPage', () => {
     client.POST.mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) })
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     await wrapper.get(`button[aria-label='${t('checkin.push.showFor', { name: 'Ann' })}']`).trigger('click')
     await flushPromises()
@@ -141,7 +141,7 @@ describe('CheckinsPage', () => {
     client.POST.mockResolvedValue(ok({ available: 1 }))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     // The 可用印章 column.
     expect(wrapper.findAll('tbody td')[1].text()).toBe('3')
@@ -183,7 +183,7 @@ describe('CheckinsPage', () => {
     client.GET.mockImplementation((path: string) => Promise.resolve(ok(path.includes('deductions') ? [] : { items: rows, total: 4 })))
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     const cards = wrapper.findAll('.card-progress')
     expect(cards.map((c) => c.text())).toEqual(['1/1', '20/20', '7/21', '50/100'])
@@ -208,7 +208,7 @@ describe('CheckinsPage header', () => {
     )
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     expect(wrapper.get('.page-header .status').text()).toContain(t('checkin.page.todayCount', { n: 4 }))
     vi.setSystemTime(new Date(2026, 10, 18, 0, 0, 30))
@@ -234,7 +234,7 @@ describe('CheckinsPage header', () => {
     )
     const router = testRouter([{ path: '/checkins', component: CheckinsPage }])
     await router.push('/checkins')
-    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, PrimeVue] } })
+    const wrapper = mount(CheckinsPage, { global: { plugins: [router, i18n, OpenVue] } })
     await flushPromises()
     const counts = () => `${t('checkin.page.total', { n: 12 })} · ${t('checkin.page.todayCount', { n: count })}`
     expect(wrapper.get('.page-header .status').text()).toBe(counts())

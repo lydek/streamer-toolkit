@@ -44,8 +44,8 @@
 </template>
 
 <script setup lang="ts">
-import Select from 'primevue/select'
-import { useToast } from 'primevue/usetoast'
+import Select from 'openvue/select'
+import { useToast } from 'openvue/usetoast'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

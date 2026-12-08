@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
+import Button from 'openvue/button'
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'

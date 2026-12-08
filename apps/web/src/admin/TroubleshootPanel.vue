@@ -80,8 +80,8 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import Button from 'primevue/button'
-import Select from 'primevue/select'
+import Button from 'openvue/button'
+import Select from 'openvue/select'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

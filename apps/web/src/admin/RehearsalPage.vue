@@ -63,8 +63,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import SelectButton from 'primevue/selectbutton'
+import Button from 'openvue/button'
+import SelectButton from 'openvue/selectbutton'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

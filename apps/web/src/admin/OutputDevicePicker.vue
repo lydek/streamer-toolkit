@@ -16,8 +16,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Select from 'primevue/select'
+import Button from 'openvue/button'
+import Select from 'openvue/select'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormRow from './FormRow.vue'

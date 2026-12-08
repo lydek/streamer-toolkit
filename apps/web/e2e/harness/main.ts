@@ -1,9 +1,9 @@
 // Drawer test page for drawer.e2e.ts: drawer behavior no real feature uses yet (settings, a dropdown,
 // "Open full page"). Also unbuilt pages, which are grey in Vite mode `e2e` (#/chat-filter for chat-filter.e2e.ts).
 // Served by the Vite dev server only; never part of the build (vite.config.ts lists the inputs).
-import 'primeicons/primeicons.css'
+import '@openvue/openicons/primeicons.css'
 import '../../src/admin/style.css'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { createApp, h } from 'vue'
 import { RouterView, createRouter, createWebHashHistory } from 'vue-router'
 import { useDrawer } from '../../src/admin/drawer'
@@ -27,5 +27,5 @@ router.beforeEach(() => useDrawer().close())
 createApp({ render: () => h(RouterView) })
   .use(i18n)
   .use(router)
-  .use(PrimeVue, { theme: { preset: theme, options: { darkModeSelector: '.app-dark' } } })
+  .use(OpenVue, { theme: { preset: theme, options: { darkModeSelector: '.app-dark' } } })
   .mount('#app')

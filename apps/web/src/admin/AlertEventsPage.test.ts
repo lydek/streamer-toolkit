@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
@@ -9,7 +9,7 @@ import AlertEventsPage from './AlertEventsPage.vue'
 import { client } from './api'
 import { testRouter } from './testRouter'
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 const t = i18n.global.t
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) }) as never
@@ -20,7 +20,7 @@ function page(slots: Record<string, string>, seconds: number | null) {
     path === '/api/admin/alerts/seconds'
       ? ok(Object.fromEntries(ALERT_KINDS.map((k) => [k, { seconds, default_seconds: 9 }])))
       : ok({ sounds: [], slots, built_in_volumes: {} })) as never)
-  return mount(AlertEventsPage, { global: { plugins: [testRouter(), i18n, PrimeVue] } })
+  return mount(AlertEventsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
 }
 
 describe('AlertEventsPage', () => {

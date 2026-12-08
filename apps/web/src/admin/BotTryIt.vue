@@ -19,8 +19,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { tryMessage, tryError } from './botVars'

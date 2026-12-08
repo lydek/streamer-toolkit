@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import SelectButton from 'primevue/selectbutton'
+import SelectButton from 'openvue/selectbutton'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'

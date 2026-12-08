@@ -46,9 +46,9 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

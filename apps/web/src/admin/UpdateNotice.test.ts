@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { invoke } from '@tauri-apps/api/core'
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import UpdateNotice from './UpdateNotice.vue'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
@@ -16,7 +16,7 @@ const ok = (data?: unknown) => ({ data, response: new Response(null, { status: d
 const t = i18n.global.t
 
 async function mountNotice() {
-  const wrapper = mount(UpdateNotice, { global: { plugins: [i18n, PrimeVue] } })
+  const wrapper = mount(UpdateNotice, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
   return wrapper
 }

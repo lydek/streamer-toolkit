@@ -12,11 +12,11 @@
     "api:types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
-    "@primeuix/themes": "2.0.3",
+    "@openvue/openicons": "1.4.0",
+    "@openvue/themes": "1.2.0",
     "@tauri-apps/api": "^2.13.0",
     "openapi-fetch": "^0.17.0",
-    "primeicons": "7.0.0",
-    "primevue": "4.5.5",
+    "openvue": "1.2.0",
     "vue": "^3.5.47",
     "vue-i18n": "^11.4.25",
     "vue-router": "^5.6.1"

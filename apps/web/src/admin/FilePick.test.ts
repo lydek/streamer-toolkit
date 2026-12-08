@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import FilePick from './FilePick.vue'
 
 const t = i18n.global.t
 const mountPick = (props: Record<string, unknown>) =>
-  mount(FilePick, { props, global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  mount(FilePick, { props, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
 
 describe('FilePick', () => {
   it('opens the hidden input from its button, passes on what was picked and clears the choice', async () => {

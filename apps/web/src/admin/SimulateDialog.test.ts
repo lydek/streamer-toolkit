@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import SimulateDialog from './SimulateDialog.vue'
@@ -69,7 +69,7 @@ const COUNTS = { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, m
 async function opened(bgm: unknown = player('stopped'), overlays: unknown = COUNTS) {
   const wrapper = mount(SimulateDialog, {
     props: { bgm: bgm ?? undefined, overlays: overlays ?? undefined } as never,
-    global: { plugins: [i18n, PrimeVue] },
+    global: { plugins: [i18n, OpenVue] },
     attachTo: document.body,
   })
   await (wrapper.vm as unknown as { open: () => Promise<void> }).open()

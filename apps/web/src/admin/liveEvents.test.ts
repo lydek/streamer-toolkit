@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
@@ -12,7 +12,7 @@ import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const ok = (data: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
 const responses: Record<string, unknown> = {
@@ -73,7 +73,7 @@ describe('live events', () => {
     await router.push('/scenes')
     mount(
       defineComponent(() => () => [h(AppWithBar), h(ScenesPage)]),
-      { global: { plugins: [router, i18n, PrimeVue], mixins: [{ updated: () => updates++ }] }, attachTo: document.body },
+      { global: { plugins: [router, i18n, OpenVue], mixins: [{ updated: () => updates++ }] }, attachTo: document.body },
     )
     await flushPromises()
     // One socket for the whole window.
@@ -96,7 +96,7 @@ describe('live events', () => {
   it('keep the paired devices in settings up to date', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/console')
-    mount(defineComponent(() => () => [h(AppWithBar), h(SettingsView)]), { global: { plugins: [router, i18n, PrimeVue] }, attachTo: document.body })
+    mount(defineComponent(() => () => [h(AppWithBar), h(SettingsView)]), { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     snapshot({ 'console.devices': [{ payload: { devices: [device('a')] } }] })
     await flushPromises()
@@ -110,7 +110,7 @@ describe('live events', () => {
   it('show the paired devices at once on a settings page opened later', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/console')
-    const plugins = [router, i18n, PrimeVue]
+    const plugins = [router, i18n, OpenVue]
     mount(AppWithBar, { global: { plugins }, attachTo: document.body })
     await flushPromises()
     snapshot({ 'console.devices': [{ payload: { devices: [device('a')] } }] })

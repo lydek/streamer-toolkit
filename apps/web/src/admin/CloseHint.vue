@@ -12,8 +12,8 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'

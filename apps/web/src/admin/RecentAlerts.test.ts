@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
 import RecentAlerts from './RecentAlerts.vue'
 
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 // The admin socket: the test pushes events by hand.
@@ -46,7 +46,7 @@ function heldReads() {
   return answers
 }
 
-const page = () => mount(RecentAlerts, { global: { plugins: [i18n, PrimeVue] } })
+const page = () => mount(RecentAlerts, { global: { plugins: [i18n, OpenVue] } })
 const rows = (wrapper: ReturnType<typeof page>) => wrapper.findAll('tbody tr').map((tr) => tr.text())
 
 afterEach(() => vi.clearAllMocks())

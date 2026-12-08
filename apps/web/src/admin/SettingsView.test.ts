@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import ToastService from 'primevue/toastservice'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
 import { i18n } from '../i18n'
@@ -37,7 +37,7 @@ const GETS: Record<string, unknown> = {
 async function mountSettings(section = '') {
   const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
   await router.push(`/settings/${section}`)
-  const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+  const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
   await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
   return wrapper
 }
@@ -75,7 +75,7 @@ describe('SettingsView', () => {
   it('expands OBS fields on Edit focusing host, keeps open on invalid port, and returns focus to Edit on Done', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
     expect(wrapper.get('#obs-form').isVisible()).toBe(false)
     await wrapper.get('#obs-edit').trigger('click')
@@ -92,7 +92,7 @@ describe('SettingsView', () => {
   it('updates the OBS card status from the live stream, not only from the first read', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
     expect(wrapper.get('#obs-status').text()).toContain(i18n.global.t('home.status.obs.error'))
     const empty = Object.fromEntries(
@@ -217,7 +217,7 @@ describe('SettingsView', () => {
     )
     const router = testRouter([{ path: '/settings', component: SettingsView }])
     await router.push('/settings')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#module-chat').exists()).toBe(true))
     expect(wrapper.find('#ask-before-close').exists()).toBe(true)
     expect(wrapper.find('#obs-host').exists()).toBe(false)
@@ -232,7 +232,7 @@ describe('SettingsView', () => {
     )
     const router = testRouter([{ path: '/settings', component: SettingsView }])
     await router.push('/settings')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#check-updates').exists()).toBe(true))
     expect(wrapper.find('#ask-before-close').exists()).toBe(false)
     wrapper.unmount()
@@ -286,7 +286,7 @@ describe('SettingsView', () => {
     client.POST.mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/features')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
     const signedIn = (scopes: string[]) => ({ client_id: 'cid', scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } })
     twitchStatus(signedIn([]))
@@ -328,7 +328,7 @@ describe('SettingsView', () => {
     GETS['/api/admin/modules'] = [{ id: 'stream-info', enabled: false, closed: false }]
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
-    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, PrimeVue, ToastService] }, attachTo: document.body })
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
     try {
       const done = signIn()

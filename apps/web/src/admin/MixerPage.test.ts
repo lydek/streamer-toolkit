@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
@@ -11,7 +11,7 @@ import { FOLLOW_LIVE, setMixPick } from './mixer'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 const ok = () => Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) })
@@ -47,7 +47,7 @@ function snapshot(obs: object) {
 let put: ReturnType<typeof vi.fn>
 
 async function page() {
-  const wrapper = mount(MixerPage, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(MixerPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }

@@ -24,8 +24,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import { useToast } from 'openvue/usetoast'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FilePick from './FilePick.vue'

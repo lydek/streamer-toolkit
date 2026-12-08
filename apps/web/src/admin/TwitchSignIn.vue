@@ -51,10 +51,10 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { useToast } from 'primevue/usetoast'
+import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'

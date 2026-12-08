@@ -67,10 +67,10 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
-import SelectButton from 'primevue/selectbutton'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import SelectButton from 'openvue/selectbutton'
+import { useToast } from 'openvue/usetoast'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'

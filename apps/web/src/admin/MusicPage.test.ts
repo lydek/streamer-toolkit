@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import MultiSelect from 'primevue/multiselect'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import MultiSelect from 'openvue/multiselect'
+import Select from 'openvue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -11,7 +11,7 @@ import MusicPage from './MusicPage.vue'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
@@ -25,7 +25,7 @@ let socket: { onmessage?: (e: { data: string }) => void }
 
 /** One of the background music pages: 播放 (the default), 音樂歌單 or 音樂庫. */
 async function page(part?: 'player' | 'playlists' | 'library') {
-  const wrapper = mount(MusicPage, { props: { part }, global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(MusicPage, { props: { part }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }

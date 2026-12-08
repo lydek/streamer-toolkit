@@ -103,12 +103,12 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Checkbox from 'primevue/checkbox'
-import InputText from 'primevue/inputtext'
-import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
-import Select from 'primevue/select'
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import InputText from 'openvue/inputtext'
+import Menu from 'openvue/menu'
+import type { MenuItem } from 'openvue/menuitem'
+import Select from 'openvue/select'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'

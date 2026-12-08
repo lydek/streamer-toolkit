@@ -208,12 +208,12 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
-import Select from 'primevue/select'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import Menu from 'openvue/menu'
+import type { MenuItem } from 'openvue/menuitem'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRowRefs } from './rowRefs'

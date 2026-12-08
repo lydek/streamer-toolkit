@@ -1,5 +1,5 @@
-import { definePreset } from '@primeuix/themes'
-import Aura from '@primeuix/themes/aura'
+import { definePreset } from '@openvue/themes'
+import Aura from '@openvue/themes/aura'
 import { computed, ref } from 'vue'
 import { type Schemas, api, client } from './api'
 import { THEME_IDS, applyTheme } from './themes'
@@ -105,6 +105,32 @@ export const theme = definePreset(Aura, {
       },
     },
   },
+  // The Aura preset of @primeuix/themes 2.0.3 carried this rule and OpenVue's does not: options and menu items change
+  // colour at once on hover and keyboard focus, as before the swap.
+  css: `
+    li.p-autocomplete-option,
+    div.p-cascadeselect-option-content,
+    li.p-listbox-option,
+    li.p-multiselect-option,
+    li.p-select-option,
+    div.p-tree-node-content,
+    li.p-datatable-filter-constraint,
+    .p-datatable .p-datatable-tbody > tr,
+    .p-treetable .p-treetable-tbody > tr,
+    div.p-menu-item-content,
+    div.p-tieredmenu-item-content,
+    div.p-contextmenu-item-content,
+    div.p-menubar-item-content,
+    div.p-megamenu-item-content,
+    div.p-panelmenu-header-content,
+    div.p-panelmenu-item-content,
+    th.p-datatable-header-cell,
+    th.p-treetable-header-cell,
+    thead.p-datatable-thead > tr > th,
+    .p-treetable thead.p-treetable-thead > tr > th {
+      transition: none;
+    }
+  `,
 })
 
 // ---- The chosen theme (設定 › 一般) ----

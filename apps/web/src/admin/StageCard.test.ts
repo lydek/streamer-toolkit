@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { i18n } from '../i18n'
@@ -48,7 +48,7 @@ async function card(endedAt: string | null) {
     lastSeq: 1,
     stream: endedAt ? { state: 'offline' as const, startedAt: null, viewers: null } : { state: 'live' as const, startedAt: '2026-11-21T10:00:00.000Z', viewers: 42 },
   }
-  const wrapper = mount(Blocks, { props: { live }, global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(Blocks, { props: { live }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -88,7 +88,7 @@ describe('StageCard export', () => {
         return () => h(StageCard, { part: 'session', stage, masked: () => true, onReveal: reveal })
       },
     })
-    const wrapper = mount(Masked, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+    const wrapper = mount(Masked, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
     await flushPromises()
     expect(wrapper.get('.line').text()).toContain(t('stage.peak', { n: '––' }))
     expect(wrapper.get('.line').text()).not.toContain('42')
@@ -119,7 +119,7 @@ describe('StageCard checks', () => {
     const wrapper = mount(Blocks, {
       // The open overlays come with the live state.
       props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     await flushPromises()
@@ -141,7 +141,7 @@ describe('StageCard checks', () => {
       })) as never)
     const wrapper = mount(Blocks, {
       props: { live: { status: 'open', lastSeq: 1, overlays: { chat: 1, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 } }, modules: [{ id: 'chat', enabled: true, closed: false }] },
-      global: { plugins: [testRouter(), i18n, PrimeVue] },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
       attachTo: document.body,
     })
     await flushPromises()

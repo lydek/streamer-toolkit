@@ -15,13 +15,13 @@
   </div>
   <CloseHint />
   <!-- Fits the window below 600px instead of the default 25rem width. -->
-  <!-- PrimeVue autofocuses a toast's close button, which takes the focus a deleted row or replaced form left behind. -->
+  <!-- OpenVue autofocuses a toast's close button, which takes the focus a deleted row or replaced form left behind. -->
   <Toast position="bottom-right" :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }" :close-button-props="{ autofocus: false }" />
   <ScopePicker />
 </template>
 
 <script setup lang="ts">
-import Toast from 'primevue/toast'
+import Toast from 'openvue/toast'
 import AppBar from './AppBar.vue'
 import ChatDock from './ChatDock.vue'
 import { applyTextSize, useTextSize } from './textsize'

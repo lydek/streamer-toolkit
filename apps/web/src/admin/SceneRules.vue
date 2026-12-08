@@ -149,13 +149,13 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import MultiSelect from 'primevue/multiselect'
-import Select from 'primevue/select'
-import SelectButton from 'primevue/selectbutton'
-import Tag from 'primevue/tag'
-import ToggleSwitch from 'primevue/toggleswitch'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import MultiSelect from 'openvue/multiselect'
+import Select from 'openvue/select'
+import SelectButton from 'openvue/selectbutton'
+import Tag from 'openvue/tag'
+import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'

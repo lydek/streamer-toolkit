@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import ToastService from 'primevue/toastservice'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -77,7 +77,7 @@ async function mountPage() {
   const router = testRouter([{ path: '/reward-playback', component: RewardPlaybackPage }])
   await router.push('/reward-playback')
   const wrapper = mount(RewardPlaybackPage, {
-    global: { plugins: [i18n, PrimeVue, ToastService, router] },
+    global: { plugins: [i18n, OpenVue, ToastService, router] },
     attachTo: document.body,
   })
   await flushPromises()

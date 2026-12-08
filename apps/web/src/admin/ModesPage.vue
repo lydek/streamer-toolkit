@@ -22,8 +22,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import Tag from 'primevue/tag'
+import Button from 'openvue/button'
+import Tag from 'openvue/tag'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'

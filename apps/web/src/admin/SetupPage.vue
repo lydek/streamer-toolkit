@@ -132,10 +132,10 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
-import Button from 'primevue/button'
-import InputText from 'primevue/inputtext'
-import ToggleSwitch from 'primevue/toggleswitch'
-import { useToast } from 'primevue/usetoast'
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

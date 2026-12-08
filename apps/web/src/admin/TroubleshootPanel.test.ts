@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
+import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 it('shows the connection checks and the log, and opens only the logs folder', async () => {
-  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.text()).toContain(t('troubleshoot.latency', { ms: 87 }))
   expect(wrapper.text()).toContain(t('troubleshoot.subscriptions', { n: 9 }))
@@ -50,7 +50,7 @@ it('shows the connection checks and the log, and opens only the logs folder', as
 
 it('shows OBS as the live state has it, over the read from when the panel opened', async () => {
   setObsConnected(true)
-  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(TroubleshootPanel, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   // The read says OBS is down; the live state says it is up.
   expect(wrapper.find('a[href="/settings/connections#obs"]').exists()).toBe(false)

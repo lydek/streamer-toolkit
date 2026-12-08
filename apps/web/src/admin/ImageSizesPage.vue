@@ -132,9 +132,9 @@
 </template>
 
 <script setup lang="ts">
-import Button from 'primevue/button'
-import InputNumber from 'primevue/inputnumber'
-import SelectButton from 'primevue/selectbutton'
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'

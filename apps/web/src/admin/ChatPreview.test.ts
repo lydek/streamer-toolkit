@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
-import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
+import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
@@ -20,14 +20,14 @@ vi.mock('./api', async (original) => ({
   client: { GET: calls.get, PUT: calls.put },
   api: (p: Promise<unknown>) => p,
 }))
-vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: calls.toast }) }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: calls.toast }) }))
 vi.mock('./liveState', async (original) => ({
   ...(await original<typeof import('./liveState')>()),
   useLiveEvents: (_ms: number, onMessage: (msg: Incoming) => void) => (calls.listener = onMessage),
 }))
 
 beforeEach(() => {
-  // PrimeVue's Select reads matchMedia, which jsdom lacks.
+  // OpenVue's Select reads matchMedia, which jsdom lacks.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   calls.get.mockReset()
   calls.get.mockResolvedValue({ selected: 'default', error: null })
@@ -37,7 +37,7 @@ beforeEach(() => {
 })
 
 async function setup() {
-  const wrapper = mount(ChatPreview, { global: { plugins: [i18n, PrimeVue] }, attachTo: document.body })
+  const wrapper = mount(ChatPreview, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
