@@ -122,7 +122,14 @@
       </section>
 
       <div class="nav">
-        <Button :label="t('setup.back')" text :disabled="step === 0 || busy" @click="go(step - 1)" />
+        <!-- Hidden on the first step but keeping its place, so 略過設定 and 下一步 do not move. -->
+        <Button
+          :label="t('setup.back')"
+          text
+          :disabled="step === 0 || busy"
+          :style="step === 0 ? { visibility: 'hidden' } : undefined"
+          @click="go(step - 1)"
+        />
         <Button :label="t('setup.skip')" text :disabled="busy" @click="finish" />
         <Button :label="step === STEPS.length - 1 ? t('setup.finish') : t('setup.next')" :disabled="busy" @click="next" />
       </div>

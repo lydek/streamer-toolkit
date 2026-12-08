@@ -70,6 +70,12 @@ describe('首次設定', () => {
     const { w, router } = await open()
     expect(w.get('h2').text()).toBe(t('setup.heading.register'))
     expect(button(w, t('setup.back')).attributes('disabled')).toBeDefined()
+    // Not shown on the first step, but it keeps its place.
+    expect(button(w, t('setup.back')).isVisible()).toBe(false)
+    await button(w, t('setup.next')).trigger('click')
+    expect(button(w, t('setup.back')).isVisible()).toBe(true)
+    await button(w, t('setup.back')).trigger('click')
+    expect(w.get('h2').text()).toBe(t('setup.heading.register'))
     for (let i = 0; i < 3; i++) await button(w, t('setup.next')).trigger('click')
     expect(w.get('h2').text()).toBe(t('setup.heading.obs'))
     await w.get('#setup-obs-port').setValue('4460')
