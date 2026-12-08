@@ -1,7 +1,8 @@
 //! Rehearsal scripts (演練): a JSON list of simulator steps played on a timeline, at normal speed, twice as fast or
 //! all at once. Every step goes through the simulator, so it is `source=simulation` whatever the file says, and no
 //! module records it (chat reaches the chat display only, alerts the alerts overlay only, cards nothing). One script
-//! runs at a time; a new one or 停止 ends the one running. Admin routes; the caller adds the token check.
+//! runs at a time; a new one or 停止 ends the one running, and `rehearsal.state` on `/ws/admin` says which one that
+//! is. Admin routes; the caller adds the token check.
 
 use std::{
     sync::{Arc, Mutex},
@@ -16,7 +17,12 @@ use axum::{
     routing::post,
 };
 use serde::{Deserialize, Serialize};
-use toolkit_core::{bus::EventBus, presentation::Presenter};
+use toolkit_core::{
+    bus::{Event, EventBus},
+    events::Source,
+    presentation::Presenter,
+    time::{self, Timestamp},
+};
 use utoipa::ToSchema;
 
 use crate::{
@@ -32,6 +38,9 @@ pub(crate) const MAX_SCRIPT_BYTES: usize = 256 * 1024;
 const MAX_STEPS: usize = 1000;
 /// The latest a step may start: half an hour.
 const MAX_AT_MS: u64 = 30 * 60 * 1000;
+/// The longest script name kept, in characters; a longer one is cut.
+const MAX_NAME_CHARS: usize = 100;
+const STATE_EVENT: &str = "rehearsal.state";
 
 /// One step; `at` is when it plays, in ms from the start. Fields a step does not use (`source` included) are ignored.
 #[derive(Deserialize)]
@@ -93,6 +102,45 @@ pub(crate) struct RunScript {
     pub(crate) speed: Speed,
     /// The script file's text: `{"steps": [{"type": "chat" | "alert" | "checkin" | "stop", "at": <ms>, …}]}`.
     pub(crate) script: String,
+    /// What the stop bar calls this run (a built-in script's or the imported file's name), cut to 100 characters.
+    #[serde(default)]
+    pub(crate) name: String,
+}
+
+/// The script running now.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub(crate) struct RunningScript {
+    pub(crate) name: String,
+    /// When the last step plays.
+    pub(crate) ends_at: String,
+}
+
+/// The `rehearsal.state` payload; `running` is null once the script has ended or was stopped.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub(crate) struct RehearsalPayload {
+    pub(crate) running: Option<RunningScript>,
+}
+
+/// A `rehearsal.state` event exactly as `/ws/admin` sends it when a script starts, ends or is stopped. Admin only:
+/// overlay sockets never get it.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RehearsalEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: RehearsalType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: RehearsalPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum RehearsalType {
+    #[serde(rename = "rehearsal.state")]
+    RehearsalState,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -125,11 +173,30 @@ pub(crate) struct RehearsalState {
     pub(crate) admin: Arc<AdminState>,
     pub(crate) presenter: Arc<Presenter>,
     pub(crate) bus: Arc<EventBus>,
-    /// The script running, to stop it.
-    pub(crate) running: Arc<Mutex<Option<tokio::task::AbortHandle>>>,
+    pub(crate) running: Arc<Mutex<Running>>,
+}
+
+/// The script running, to stop it. `run` counts the runs, so an older task that ends late leaves the newer one alone.
+#[derive(Default)]
+pub(crate) struct Running {
+    run: u64,
+    task: Option<tokio::task::AbortHandle>,
+}
+
+/// Tells every admin page which script runs; call with `running` locked, so the events keep the order of the changes.
+fn announce(bus: &EventBus, running: Option<RunningScript>) {
+    bus.publish(Event {
+        id: uuid::Uuid::now_v7().to_string(),
+        event_type: STATE_EVENT,
+        version: 1,
+        occurred_at: time::millis(Timestamp::now()),
+        source: Source::System,
+        payload: serde_json::to_value(RehearsalPayload { running }).expect("state serializes"),
+    });
 }
 
 pub(crate) fn routes(state: RehearsalState) -> Router {
+    state.bus.retain(STATE_EVENT, 1);
     Router::new()
         .route(
             "/api/admin/simulate/script",
@@ -227,6 +294,15 @@ pub(crate) async fn run_script(
         duration_ms,
     };
     let speed = body.speed;
+    let name = body.name.trim().chars().take(MAX_NAME_CHARS).collect();
+    let ends_at = time::millis(Timestamp::now() + Duration::from_millis(duration_ms));
+    // Held until the new run is announced, so its task cannot announce its end first.
+    let mut running = s.running.lock().unwrap();
+    if let Some(previous) = running.task.take() {
+        previous.abort();
+    }
+    running.run += 1;
+    let id = running.run;
     let run = s.clone();
     let task = tokio::spawn(async move {
         let start = tokio::time::Instant::now();
@@ -234,10 +310,14 @@ pub(crate) async fn run_script(
             tokio::time::sleep_until(start + Duration::from_millis(scaled(step.at(), speed))).await;
             play(&run, step);
         }
+        let mut running = run.running.lock().unwrap();
+        // Not after a newer run or a stop: both already said what runs now.
+        if running.run == id && running.task.take().is_some() {
+            announce(&run.bus, None);
+        }
     });
-    if let Some(previous) = s.running.lock().unwrap().replace(task.abort_handle()) {
-        previous.abort();
-    }
+    running.task = Some(task.abort_handle());
+    announce(&s.bus, Some(RunningScript { name, ends_at }));
     Json(started).into_response()
 }
 
@@ -269,13 +349,13 @@ fn play(s: &RehearsalState, step: Step) {
     responses((status = 204), (status = 404, description = "`rehearsal.not_running`", body = ErrorBody))
 )]
 pub(crate) async fn stop_script(State(s): State<RehearsalState>) -> Response {
-    match s.running.lock().unwrap().take() {
-        Some(task) if !task.is_finished() => {
-            task.abort();
-            StatusCode::NO_CONTENT.into_response()
-        }
-        _ => error(StatusCode::NOT_FOUND, "rehearsal.not_running"),
-    }
+    let mut running = s.running.lock().unwrap();
+    let Some(task) = running.task.take() else {
+        return error(StatusCode::NOT_FOUND, "rehearsal.not_running");
+    };
+    task.abort();
+    announce(&s.bus, None);
+    StatusCode::NO_CONTENT.into_response()
 }
 
 #[cfg(test)]

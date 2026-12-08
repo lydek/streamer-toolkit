@@ -7,7 +7,7 @@
 
     <div v-if="running" class="rh-running tint-red" role="status">
       <span class="dot" aria-hidden="true"></span>
-      <span>{{ runningName ? `${t('rehearsal.running')}：${runningName}` : t('rehearsal.running') }}</span>
+      <span>{{ running.name ? `${t('rehearsal.running')}：${running.name}` : t('rehearsal.running') }}</span>
       <Button class="push" :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" @click="stop" />
     </div>
 
@@ -37,7 +37,7 @@
             <Button
               :label="t('rehearsal.start')"
               icon="pi pi-play"
-              @click="start(() => runBuiltIn(id, speed), t(`rehearsal.scripts.${id}`))"
+              @click="start(() => runBuiltIn(id, speed, t(`rehearsal.scripts.${id}`)))"
             />
           </div>
         </li>
@@ -65,12 +65,13 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import SelectButton from 'openvue/selectbutton'
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import FilePick from './FilePick.vue'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './liveState'
 import { BUILT_IN, type Speed, runBuiltIn, runScript, stopScript } from './rehearsal'
 
 const SPEEDS: Speed[] = ['normal', 'double', 'burst']
@@ -83,11 +84,10 @@ const ICONS: Record<(typeof BUILT_IN)[number], string> = {
 
 const { t } = useI18n()
 const speed = ref<Speed>('normal')
-const running = ref(false)
-const runningName = ref('')
+// The Host's own word, so the stop bar survives leaving the page, F5 and a second window.
+const live = useLiveEvents()
+const running = computed(() => live.value.rehearsal)
 const failed = ref('')
-let done: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(done))
 
 function message(e: unknown) {
   if (!(e instanceof ApiError)) return String(e)
@@ -97,17 +97,10 @@ function message(e: unknown) {
   return errorMessage(e.code)
 }
 
-async function start(run: () => ReturnType<typeof runScript>, label: string) {
+async function start(run: () => ReturnType<typeof runScript>) {
   failed.value = ''
   try {
-    const { duration_ms } = await run()
-    running.value = true
-    runningName.value = label
-    clearTimeout(done)
-    done = setTimeout(() => {
-      running.value = false
-      runningName.value = ''
-    }, duration_ms + 500)
+    await run()
   } catch (e) {
     failed.value = message(e)
   }
@@ -117,14 +110,11 @@ async function importFile(files: File[]) {
   const file = files[0]
   if (file) {
     const script = await file.text()
-    await start(() => runScript(script, speed.value), file.name)
+    await start(() => runScript(script, speed.value, file.name))
   }
 }
 
 async function stop() {
-  clearTimeout(done)
-  running.value = false
-  runningName.value = ''
   try {
     await stopScript()
   } catch {

@@ -38,6 +38,8 @@ export interface LiveState {
   clip?: Schemas['ClipStatePayload']
   /** The paired remote console devices. */
   consoleDevices?: Schemas['Device'][]
+  /** The rehearsal script running; null or absent when none is. */
+  rehearsal?: Schemas['RunningScript'] | null
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -61,6 +63,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       overlays: msg.payload['overlay.connections']?.at(-1)?.payload,
       template: msg.payload['template.status']?.at(-1)?.payload,
       consoleDevices: msg.payload['console.devices']?.at(-1)?.payload.devices,
+      rehearsal: msg.payload['rehearsal.state']?.at(-1)?.payload.running,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -84,6 +87,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'overlay.connections') next.overlays = msg.payload
   if (msg.type === 'template.status') next.template = msg.payload
   if (msg.type === 'console.devices') next.consoleDevices = msg.payload.devices
+  if (msg.type === 'rehearsal.state') next.rehearsal = msg.payload.running
   return next
 }
 

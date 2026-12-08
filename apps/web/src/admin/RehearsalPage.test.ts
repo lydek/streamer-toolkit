@@ -13,9 +13,29 @@ vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: vi.fn() }) }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 let post: ReturnType<typeof vi.fn>
+const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+let seq: number
+
+const receive = (type: string, payload: unknown) => sockets.at(-1)!.onmessage!({ data: JSON.stringify({ type, seq: ++seq, payload }) })
+/** The Host's word on which script runs, as the first message of a connection. */
+const connected = (running: { name: string; ends_at: string } | null) => {
+  const empty = ['obs.status', 'obs.state', 'clip.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.message']
+  receive('snapshot', { ...Object.fromEntries(empty.map((type) => [type, []])), 'rehearsal.state': [{ payload: { running } }] })
+}
+const script = (name: string) => ({ name, ends_at: '2026-12-09T10:00:00.000Z' })
+const mountPage = () => mount(RehearsalPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+const stopButton = (wrapper: ReturnType<typeof mountPage>) => wrapper.findAll('button').find((b) => b.text() === t('rehearsal.stop'))
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  seq = 0
+  vi.stubGlobal('WebSocket', class {
+    onmessage?: (e: { data: string }) => void
+    constructor() {
+      sockets.push(this)
+    }
+    close() {}
+  })
   post = vi.fn((path: string, init?: { body: { script: string } }) => {
     if (path === '/api/admin/simulate/script' && init?.body.script.includes('broken')) {
       return Promise.resolve({ error: { code: 'rehearsal.invalid', line: 3, step: null }, response: new Response(null, { status: 400 }) })
@@ -33,7 +53,8 @@ afterEach(() => {
 })
 
 it('plays a built-in script at the chosen speed, stops it, and names the line of a broken file', async () => {
-  const wrapper = mount(RehearsalPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  const wrapper = mountPage()
+  connected(null)
   await wrapper.findAll('[aria-labelledby="rh-speed"] button').find((b) => b.text() === t('rehearsal.speeds.double'))!.trigger('click')
   await wrapper.findAll('li').find((l) => l.text().includes(t('rehearsal.scripts.checkins')))!.get('button').trigger('click')
   await flushPromises()
@@ -42,9 +63,11 @@ it('plays a built-in script at the chosen speed, stops it, and names the line of
   const stamps = JSON.parse(body.script).steps.map((s: { stamps: number }) => s.stamps)
   // A card of 5 slots: no step asks for more, and the last one fills it.
   expect(stamps).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 5, 5])
-  expect(wrapper.text()).toContain(t('rehearsal.running'))
+  expect(body).toMatchObject({ name: t('rehearsal.scripts.checkins') })
+  receive('rehearsal.state', { running: script(t('rehearsal.scripts.checkins')) })
+  await flushPromises()
 
-  await wrapper.findAll('button').find((b) => b.text() === t('rehearsal.stop'))!.trigger('click')
+  await stopButton(wrapper)!.trigger('click')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/simulate/script/stop')
 
@@ -52,5 +75,19 @@ it('plays a built-in script at the chosen speed, stops it, and names the line of
   Object.defineProperty(input.element, 'files', { value: [new File(['{ broken'], 'mine.json')] })
   await input.trigger('change')
   await flushPromises()
+  expect(post.mock.calls.at(-1)![1].body.name).toBe('mine.json')
   expect(wrapper.get('[role="alert"]').text()).toBe(t('rehearsal.badLine', { line: 3 }))
+})
+
+it('shows the stop bar for a script already running on the Host, until the Host says it ended', async () => {
+  const wrapper = mountPage()
+  connected(script('<b>mine</b>.json'))
+  await flushPromises()
+  // A file's name is text, never markup.
+  expect(wrapper.get('[role="status"]').text()).toContain(`${t('rehearsal.running')}：<b>mine</b>.json`)
+  expect(stopButton(wrapper)).toBeDefined()
+
+  receive('rehearsal.state', { running: null })
+  await flushPromises()
+  expect(stopButton(wrapper)).toBeUndefined()
 })

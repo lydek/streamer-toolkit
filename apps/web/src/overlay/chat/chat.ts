@@ -9,6 +9,7 @@ export type Incoming =
   | components['schemas']['OverlayConnectionsEvent']
   | components['schemas']['TemplateStatusEvent']
   | components['schemas']['ConsoleDevicesEvent']
+  | components['schemas']['RehearsalEvent']
   | components['schemas']['CheckinOutboxEvent']
   | components['schemas']['ObsMetersEvent']
   | components['schemas']['AlertEvent']
