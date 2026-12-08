@@ -23,7 +23,7 @@
       <p v-else class="empty-cell">{{ t('viewers.groups.empty') }}</p>
       <div class="tbl-foot">
         <span class="note">{{ t('viewers.groups.note') }}</span>
-        <Button :label="t('viewers.groups.add')" icon="pi pi-plus" disabled />
+        <Button :label="t('viewers.groups.add')" icon="pi pi-plus" text disabled />
       </div>
     </div>
   </FullPage>

@@ -71,6 +71,7 @@
           input-id="media-file"
           :label="t('screenTools.media.file')"
           icon="pi pi-upload"
+          text
           multiple
           :accept="MEDIA_ACCEPT"
           :disabled="busy"
