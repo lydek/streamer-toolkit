@@ -24,10 +24,16 @@ async function open(
   page: Page,
   stream: Schemas['StreamStatusPayload'],
   streamSummary: Schemas['StreamSummary'] | null,
-  more: Parameters<typeof mockAdmin>[1] & { obs?: Schemas['ObsStatusPayload']; overlays?: Partial<Schemas['OverlayCounts']> } = {},
+  more: Parameters<typeof mockAdmin>[1] & {
+    obs?: Schemas['ObsStatusPayload']
+    overlays?: Partial<Schemas['OverlayCounts']>
+    /** What `GET /api/admin/obs/sources` answers: an overlay row's OBS link waits for it while OBS is connected. */
+    sources?: Schemas['ObsSources']
+  } = {},
 ) {
-  const { obs, overlays, ...admin } = more
+  const { obs, overlays, sources, ...admin } = more
   const state = await mockAdmin(page, { streamSummary, ...admin })
+  if (sources) await page.route('**/api/admin/obs/sources', (r) => r.fulfill({ json: sources }))
   let push: (s: Schemas['StreamStatusPayload']) => void = () => {}
   const sockets: WebSocketRoute[] = []
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => {
@@ -81,9 +87,12 @@ async function open(
 // The stage switch sits above the home grid; each stage's content is a block in the grid.
 const stage = (page: Page) => page.getByRole('main')
 const pressed = (page: Page, name: string) => stage(page).getByRole('button', { name, exact: true })
-// One row of 開播前檢查: the innermost list item with the text (the home grid is a list too).
+// One row of 開播前檢查 by its own label: the innermost list item (the home grid is a list too) whose label says it.
+// An overlay row's OBS link can carry the same words as the OBS row (OBS 沒有連上), so the link's text does not count.
 const check = (page: Page, text: string) =>
-  stage(page).getByRole('listitem').filter({ hasText: text, hasNot: page.getByRole('listitem') })
+  stage(page)
+    .getByRole('listitem')
+    .filter({ has: page.locator('span', { hasText: text }), hasNot: page.getByRole('listitem') })
 
 test("while live it shows how long, the peak and this stream's numbers", async ({ page }) => {
   // 本場直播 is not on the default 直播中 home; a home that has it shows it as a small tile with the time.
@@ -113,7 +122,7 @@ test('a stream that ended this run shows its summary, and the next start switche
 test('after a restart it shows before, and the last stream stays one click away', async ({ page }) => {
   await open(page, { state: 'offline' }, summary('2026-11-18T14:39:00.000Z', false))
   await expect(pressed(page, zh.stage.before)).toHaveAttribute('aria-pressed', 'true')
-  await expect(stage(page).getByText(zh.stage.checks.obs.bad)).toBeVisible()
+  await expect(check(page, zh.stage.checks.obs.bad)).toBeVisible()
   await pressed(page, zh.stage.after).click()
   await expect(stage(page).getByText('42', { exact: true })).toBeVisible()
 })
@@ -130,6 +139,7 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
     overlays,
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
+    sources: { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [] },
   })
   await expect(stage(page).getByText('3 / 4 好了')).toBeVisible()
   // A missing overlay links to the OBS sources page, which adds it.
@@ -145,7 +155,7 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
 test('signed out and OBS away, the checks say so and fixing leads to the connection settings', async ({ page }) => {
   await open(page, { state: 'unknown' }, null)
   await expect(stage(page).getByText(zh.stage.checks.twitch.bad)).toBeVisible()
-  await expect(stage(page).getByText(zh.stage.checks.obs.bad)).toBeVisible()
+  await expect(check(page, zh.stage.checks.obs.bad)).toBeVisible()
   await check(page, zh.stage.checks.obs.bad).getByRole('link').click()
   await expect(page).toHaveURL(/\/settings\/connections#obs$/)
 })
