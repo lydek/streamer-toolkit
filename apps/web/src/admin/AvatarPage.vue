@@ -41,7 +41,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty-cell">{{ t('avatar.noItems') }}</p>
+        <div v-else class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noItems') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('avatar.itemsNote') }}</span>
           <Button :label="t('avatar.addItem')" icon="pi pi-plus" text disabled />

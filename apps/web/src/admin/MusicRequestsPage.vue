@@ -46,7 +46,7 @@
             </tr>
           </tbody>
         </table>
-        <p v-else class="empty-cell">{{ t('musicRequests.empty') }}</p>
+        <div v-else class="empty"><i class="pi pi-youtube" aria-hidden="true"></i><b>{{ t('musicRequests.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
           <Button :label="t('musicRequests.settings')" text disabled />

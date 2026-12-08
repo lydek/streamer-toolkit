@@ -60,7 +60,9 @@
 
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="!library">{{ t('app.loading') }}</p>
-      <p v-else-if="library.tracks.length === 0">{{ t('music.empty') }}</p>
+      <div v-else-if="library.tracks.length === 0" class="tbl-wrap">
+        <div class="empty"><i class="pi pi-headphones" aria-hidden="true"></i><b>{{ t('music.empty') }}</b></div>
+      </div>
       <ul v-else class="sound-list">
         <MusicRow
           v-for="track in library.tracks"
@@ -95,7 +97,7 @@
             @error="report"
           />
         </table>
-        <p v-else-if="library" class="empty-cell">{{ t('music.noPlaylists') }}</p>
+        <div v-else-if="library" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('music.noPlaylists') }}</b></div>
         <div class="tbl-foot">
           <span class="muted">{{ t('music.playlistFootHint') }}</span>
           <Button
@@ -354,12 +356,6 @@ void refresh()
 .playlists-wrap {
   max-width: 56rem;
   margin-top: 0;
-}
-
-.empty-cell {
-  margin: 0;
-  padding: 1rem 0.75rem;
-  color: var(--p-text-muted-color);
 }
 
 .add-panel {

@@ -36,7 +36,7 @@ describe('模式', () => {
   it('shows no modes, with creating one disabled', async () => {
     const w = await page(ModesPage, '/modes')
     expect(w.get('h1').text()).toBe(t('pages.modes.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('modes.empty'))
+    expect(w.get('.empty').text()).toBe(t('modes.empty'))
     expect(button(w, t('modes.fromObs')).attributes('disabled')).toBeDefined()
   })
 })
@@ -45,7 +45,7 @@ describe('觀眾清單', () => {
   it('shows the search with no viewers yet, with syncing and searching disabled', async () => {
     const w = await page(ViewersPage, '/viewers')
     expect(w.get('h1').text()).toBe(t('pages.viewers.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('viewers.empty'))
+    expect(w.get('.empty').text()).toBe(t('viewers.empty'))
     for (const label of [t('viewers.sync'), t('viewers.history'), t('viewers.searchButton')])
       expect(button(w, label).attributes('disabled')).toBeDefined()
   })
@@ -53,7 +53,7 @@ describe('觀眾清單', () => {
   it('shows no custom roles, with adding one disabled', async () => {
     const w = await page(RolesPage, '/roles')
     expect(w.get('h1').text()).toBe(t('pages.roles.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('viewers.groups.empty'))
+    expect(w.get('.empty').text()).toBe(t('viewers.groups.empty'))
     expect(button(w, t('viewers.groups.add')).attributes('disabled')).toBeDefined()
   })
 })
@@ -78,18 +78,15 @@ describe('虛擬形象', () => {
   it('3D: shows both apps not connected, the faces and setups disabled, and no interactions', async () => {
     const w = await page(AvatarPage, '/avatar')
     expect(w.get('h1').text()).toBe(t('pages.avatar.name'))
-    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([
-      t('avatar.notConnected'),
-      t('avatar.notConnected'),
-      t('avatar.noItems'),
-    ])
+    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected'), t('avatar.notConnected')])
+    expect(w.get('.empty').text()).toBe(t('avatar.noItems'))
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
   })
 
   it('跳跳: shows the mic settings with the filter switch disabled and no image sets', async () => {
     const w = await page(MicAvatarPage, '/mic-avatar')
     expect(w.get('h1').text()).toBe(t('pages.micAvatar.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('avatar.noSets'))
+    expect(w.get('.empty').text()).toBe(t('avatar.noSets'))
     expect(w.get('[role="switch"]').attributes('disabled')).toBeDefined()
   })
 
@@ -113,7 +110,7 @@ describe('字幕與目標', () => {
   it('shows no goals', async () => {
     const w = await page(GoalsPage, '/goals')
     expect(w.get('h1').text()).toBe(t('pages.goals.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('goals.empty'))
+    expect(w.get('.empty').text()).toBe(t('goals.empty'))
   })
 })
 
@@ -121,7 +118,7 @@ describe('YouTube 點播', () => {
   it('shows no requests, with opening requests and the settings disabled', async () => {
     const w = await page(MusicRequestsPage, '/music-requests')
     expect(w.get('h1').text()).toBe(t('pages.musicRequests.name'))
-    expect(w.get('.empty-cell').text()).toBe(t('musicRequests.empty'))
+    expect(w.get('.empty').text()).toBe(t('musicRequests.empty'))
     expect(w.get('#mr-open').attributes('disabled')).toBeDefined()
     expect(button(w, t('musicRequests.settings')).attributes('disabled')).toBeDefined()
   })
@@ -130,7 +127,7 @@ describe('YouTube 點播', () => {
 describe('設定 › 設定檔與快速鍵', () => {
   it('shows no other profiles and no hotkeys, with adding them and global hotkeys disabled', async () => {
     const profiles = await page(SettingsProfiles, '/settings/profiles')
-    expect(profiles.get('.empty-cell').text()).toBe(t('profiles.empty'))
+    expect(profiles.get('.empty').text()).toBe(t('profiles.empty'))
     expect(button(profiles, t('profiles.add')).attributes('disabled')).toBeDefined()
     const hotkeys = await page(SettingsHotkeys, '/settings/hotkeys')
     expect(hotkeys.get('[role="switch"]').attributes('disabled')).toBeDefined()

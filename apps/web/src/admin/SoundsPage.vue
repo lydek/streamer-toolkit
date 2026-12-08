@@ -22,7 +22,9 @@
 
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!library">{{ t('app.loading') }}</p>
-    <p v-else-if="library.sounds.length === 0">{{ t('sound.empty') }}</p>
+    <div v-else-if="library.sounds.length === 0" class="tbl-wrap">
+      <div class="empty"><i class="pi pi-volume-up" aria-hidden="true"></i><b>{{ t('sound.empty') }}</b></div>
+    </div>
     <ul v-else class="sounds">
       <SoundRow
         v-for="s in library.sounds"

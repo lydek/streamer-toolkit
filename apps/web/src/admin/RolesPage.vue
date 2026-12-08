@@ -20,7 +20,7 @@
           </tr>
         </tbody>
       </table>
-      <p v-else class="empty-cell">{{ t('viewers.groups.empty') }}</p>
+      <div v-else class="empty"><i class="pi pi-tags" aria-hidden="true"></i><b>{{ t('viewers.groups.empty') }}</b></div>
       <div class="tbl-foot">
         <span class="note">{{ t('viewers.groups.note') }}</span>
         <Button :label="t('viewers.groups.add')" icon="pi pi-plus" text disabled />
