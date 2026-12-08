@@ -1,8 +1,7 @@
 <template>
   <!-- 感謝名單: who to thank for this stream (or the last one), by kind. -->
-  <FullPage :status="status">
+  <FullPage overlay="credits" :status="status">
     <template #actions>
-      <ObsStatusLink overlay="/overlay/credits/" />
       <Button :label="t('credits.playThanks')" icon="pi pi-play" severity="secondary" :disabled="!credits" @click="play('rolling')" />
       <Button :label="t('credits.playEnd')" icon="pi pi-play" :disabled="!credits" @click="play('end')" />
     </template>
@@ -45,7 +44,6 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
-import ObsStatusLink from './ObsStatusLink.vue'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]

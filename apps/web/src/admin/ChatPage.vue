@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="chat" overlay="chat">
+  <FullPage tile="chat" overlay="chat" intro="">
     <ChatPreview />
   </FullPage>
 </template>

@@ -15,9 +15,9 @@
         </div>
       </div>
       <!-- The page's main buttons, then where its overlay is in OBS, at the right end. -->
-      <div v-if="$slots.actions || overlay" class="page-end">
+      <div v-if="$slots.actions || (overlay && intro == null)" class="page-end">
         <div v-if="$slots.actions" class="actions"><slot name="actions" /></div>
-        <ObsStatusLink v-if="overlay" :overlay="`/overlay/${overlay}/`" />
+        <ObsStatusLink v-if="overlay && intro == null" :overlay="`/overlay/${overlay}/`" />
       </div>
     </header>
     <!-- Third level: the other pages of this page's category, when it has more than one. -->
@@ -47,6 +47,11 @@
     </p>
     <!-- Sticky, so a failed setting further down the page still shows its error. -->
     <p v-if="error" role="alert" class="page-error">{{ error }}</p>
+    <!-- The prototype's sec-head: what the page is for on the left, where its overlay is in OBS on the right. -->
+    <div v-if="intro != null" class="sec-head">
+      <p v-if="intro">{{ intro }}</p>
+      <ObsStatusLink v-if="overlay" class="intro-chip" :overlay="`/overlay/${overlay}/`" />
+    </div>
     <slot />
   </main>
 </template>
@@ -77,6 +82,9 @@ const props = defineProps<{
   /** The page's one overlay (`/overlay/<overlay>/`), whose place in OBS the header shows; a page with several
    * puts each status by its own overlay instead. */
   overlay?: string
+  /** A line atop the content on what the page is for; the overlay's OBS chip moves beside it from the header ('' for
+   * the chip alone). */
+  intro?: string
   /** A part of its feature that works without OBS (background music's playlists and library): no OBS notice. */
   withoutObs?: boolean
 }>()
@@ -256,6 +264,27 @@ onMounted(() => {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   line-height: 1.25;
+}
+
+/* The chip goes to the line's far end, under the line on a narrow page. */
+.sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.sec-head > p {
+  flex: 1 1 16rem;
+  max-width: none;
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.intro-chip {
+  margin-left: auto;
 }
 
 /* As wide as the page, like the cards under them (main's paragraphs otherwise stop at 48rem). */

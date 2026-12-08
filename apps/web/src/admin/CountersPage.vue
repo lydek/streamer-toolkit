@@ -1,6 +1,6 @@
 <template>
   <!-- 計數器; 訂閱馬拉松 is its own page (MarathonPage.vue). -->
-  <FullPage tile="counter" overlay="counter">
+  <FullPage tile="counter" :status="t('counter.summary')">
     <template #actions>
       <Button
         ref="addCounterBtn"
@@ -14,6 +14,8 @@
     <section class="section" aria-labelledby="counters-heading">
       <div class="sec-head">
         <h2 id="counters-heading">{{ t('counter.heading') }}</h2>
+        <!-- Where the counter overlay is in OBS, at the section's end (prototype). -->
+        <ObsStatusLink class="obs" overlay="/overlay/counter/" />
       </div>
       <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
         <div class="field">
@@ -111,6 +113,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { stepCounter, resetCounter } from './counters'
 import CounterRow from './CounterRow.vue'
 import FullPage from './FullPage.vue'
+import ObsStatusLink from './ObsStatusLink.vue'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import { keepFocus } from './page'
@@ -257,6 +260,10 @@ void loadViewerCounters()
 
 .sec-head h2 {
   margin: 0;
+}
+
+.sec-head .obs {
+  margin-left: auto;
 }
 
 .muted {

@@ -41,6 +41,19 @@ describe('FullPage header', () => {
     expect(link.text()).toBe(t('obsStatus.offline'))
   })
 
+  it('moves the OBS chip beside the intro line when the page has one', async () => {
+    const wrapper = page({ intro: '出問題時提醒你', overlay: 'warnings' })
+    await flushPromises()
+    expect(wrapper.find('.page-end').exists()).toBe(false)
+    expect(wrapper.get('.sec-head p').text()).toBe('出問題時提醒你')
+    expect(wrapper.get('.sec-head a').attributes('href')).toBe('/obs-sources')
+    // An empty intro keeps the row for the chip alone.
+    const chipOnly = page({ intro: '', overlay: 'break' })
+    await flushPromises()
+    expect(chipOnly.find('.sec-head p').exists()).toBe(false)
+    expect(chipOnly.find('.sec-head a').exists()).toBe(true)
+  })
+
   it("titles a page tab with the tab's own name and icon, and other pages with the title given", async () => {
     const router = testRouter()
     await router.push('/alert-events')

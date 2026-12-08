@@ -1,6 +1,6 @@
 <template>
   <!-- 字幕: live captions of what the streamer says, on screen. Drawn ahead of its backend (dev mode only). -->
-  <FullPage :status="t('captions.summary')">
+  <FullPage :intro="t('captions.summary')">
     <FormPanel fit>
       <FormRow :label="t('captions.on')" label-id="cap-on" end>
         <ToggleSwitch disabled aria-labelledby="cap-on" />

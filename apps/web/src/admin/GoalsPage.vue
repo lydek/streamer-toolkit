@@ -1,6 +1,6 @@
 <template>
   <!-- 目標: Twitch goals or the streamer's own, on screen. Drawn ahead of its backend (dev mode only). -->
-  <FullPage :status="t('goals.summary')">
+  <FullPage :intro="t('goals.summary')">
     <div class="tbl-wrap goals">
       <ul v-if="preview" class="list">
         <li v-for="g in preview.goals" :key="g.name">

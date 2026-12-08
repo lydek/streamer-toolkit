@@ -155,6 +155,7 @@
     }
   },
   "counter": {
+    "summary": "直播中加減，Overlay 和聊天指令都能顯示",
     "heading": "全域計數",
     "name": "名稱",
     "command": "聊天指令",
@@ -176,6 +177,7 @@
     "deleted": "已刪除「{name}」。",
     "loadFailed": "無法載入計數器。",
     "marathon": {
+      "summary": "訂閱和小奇點會延長直播",
       "heading": "訂閱馬拉松計時器",
       "sub": "每個訂閱",
       "bits": "每 100 小奇點",
@@ -213,6 +215,7 @@
     }
   },
   "cardStyle": {
+    "summary": "觀眾打卡時在 OBS 顯示的集點卡",
     "preset": "樣式",
     "presets": {
       "simple": "內建：簡約",
@@ -434,6 +437,7 @@
     "tile": "開投票、預測，看即時結果"
   },
   "shoutouts": {
+    "summary": "SO 時在畫面播對方的 Clip",
     "soChannel": "SO 頻道",
     "soHint": "Twitch 帳號",
     "suggestRaiders": "本場揪團",

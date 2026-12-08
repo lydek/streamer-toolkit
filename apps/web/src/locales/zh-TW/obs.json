@@ -22,6 +22,7 @@
       "cover": "蓋上休息卡片"
     },
     "warnings": {
+      "intro": "出問題時在直播畫面上提醒你（觀眾也看得到，用小字）",
       "heading": "警語覆蓋層",
       "status": "{n} 種提醒開著",
       "chatOverlay": "聊天室 Overlay 沒連上",
@@ -92,6 +93,7 @@
     }
   },
   "mixer": {
+    "summary": "OBS 的聲音來源，調了直接套到 OBS",
     "inputs": "聲音來源",
     "scene": "場景",
     "mic": "麥克風",

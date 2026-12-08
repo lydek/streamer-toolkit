@@ -1,6 +1,6 @@
 <template>
   <!-- 警語: the warnings overlay's checks and settings. -->
-  <FullPage tile="screen-tools" overlay="warnings" :status="warningsOn ? t('screenTools.warnings.status', { n: warningsOn }) : undefined">
+  <FullPage tile="screen-tools" overlay="warnings" :intro="t('screenTools.warnings.intro')" :status="warningsOn ? t('screenTools.warnings.status', { n: warningsOn }) : undefined">
     <WarningSettings :warnings="live.warnings" :inputs="live.obsState?.inputs ?? []" />
   </FullPage>
 </template>

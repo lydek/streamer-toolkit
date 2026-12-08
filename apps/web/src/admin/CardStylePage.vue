@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="checkin" overlay="checkin">
+  <FullPage tile="checkin" overlay="checkin" :status="t('cardStyle.summary')">
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!form">{{ t('app.loading') }}</p>
     <form v-else class="split" @submit.prevent="save">

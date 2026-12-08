@@ -92,6 +92,7 @@
     "download": "全部下載"
   },
   "music": {
+    "summary": "依 OBS 場景自動播放或停止",
     "addToScene": "加進場景",
     "currentScene": "目前場景：{scene}",
     "library": "音樂庫",
