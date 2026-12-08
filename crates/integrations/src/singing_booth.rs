@@ -404,15 +404,16 @@ impl Booth {
             .collect())
     }
 
-    /// Opens song `id` in the booth's own window, in its original key.
-    pub async fn open(&self, id: &str) -> Result<(), BoothError> {
+    /// Opens song `id` in the booth's own window, `key` semitones up (+) or down (−) from its original key; the booth
+    /// takes −6 to +6.
+    pub async fn open(&self, id: &str, key: i8) -> Result<(), BoothError> {
         if !is_song_id(id) {
             return Err(BoothError::Unreachable);
         }
         self.call::<serde_json::Value>(
             Method::POST,
             "/api/remote/open",
-            Some(serde_json::json!({ "id": id, "key": 0 })),
+            Some(serde_json::json!({ "id": id, "key": key })),
         )
         .await
         .map(|_| ())
@@ -712,8 +713,11 @@ pub(crate) mod tests {
                 .await,
             Err(BoothError::Refused("這首歌已經在歌曲庫裡：Lemon".into()))
         );
-        booth.open("abc123def4").await.unwrap();
-        assert_eq!(booth.open("../status").await, Err(BoothError::Unreachable));
+        booth.open("abc123def4", -3).await.unwrap();
+        assert_eq!(
+            booth.open("../status", 0).await,
+            Err(BoothError::Unreachable)
+        );
         assert_eq!(
             booth.reprocess("../status").await,
             Err(BoothError::Unreachable)
@@ -723,7 +727,7 @@ pub(crate) mod tests {
         assert!(seen.iter().all(|(_, _, origin)| !origin));
         assert_eq!(
             seen[2].1,
-            serde_json::json!({ "id": "abc123def4", "key": 0 })
+            serde_json::json!({ "id": "abc123def4", "key": -3 })
         );
     }
 
