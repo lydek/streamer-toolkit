@@ -106,7 +106,7 @@ import { rollSeconds } from '../overlay/credits/roll'
 import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
 import { obsPresence, useObsSources } from './obsSources'
-import { cancelWait, waitThen, waiting } from './raidAfterCredits'
+import { cancelWait, markStops, waitThen, waiting } from './raidAfterCredits'
 import { requestScopes } from './scopes'
 
 const RAID_SCOPE = 'channel:manage:raids'
@@ -229,11 +229,17 @@ async function start() {
     // The Host posts the saved message, so the one on screen is saved first; a failed save starts no raid.
     if (announcing && !(await save())) return
     if (withCredits.value && creditsInObs.value) {
-      // 片尾名單 rolls first; the raid starts once it has rolled, unless canceled meanwhile.
+      // 片尾名單 rolls first; the raid starts once it has rolled, unless canceled or stopped meanwhile.
+      const canceled = () => toast.add(successToast(t('raids.waitCanceled')))
+      const stoppedSince = markStops()
       const played = await api(client.POST('/api/admin/credits/play', { body: { mode: 'end' } }))
+      if (stoppedSince()) {
+        canceled()
+        return
+      }
       const seconds = rollSeconds(played)
-      waitThen(target, seconds * 1000, () => raid(target, announcing))
-      toast.add(successToast(t('raids.afterCredits', { s: Math.round(seconds) })))
+      if (waitThen(target, seconds * 1000, () => raid(target, announcing), canceled))
+        toast.add(successToast(t('raids.afterCredits', { s: Math.round(seconds) })))
       return
     }
     await raid(target, announcing)
