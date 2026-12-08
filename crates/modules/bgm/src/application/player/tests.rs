@@ -248,7 +248,7 @@ async fn play_needs_a_known_playlist_and_the_feature_on() {
     let rig = Rig::new(&[Some(1000)], true);
     assert!(matches!(
         rig.player.command(Command::Play { playlist: None }),
-        Err(BgmError::Invalid)
+        Err(BgmError::NoPlaylist)
     ));
     assert!(matches!(
         rig.player.command(Command::Play {

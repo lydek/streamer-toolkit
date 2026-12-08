@@ -45,7 +45,9 @@ fn error(status: StatusCode, code: &str) -> Response {
 
 fn bgm_error(e: BgmError) -> Response {
     let status = match &e {
-        BgmError::UnsupportedType | BgmError::Invalid => StatusCode::BAD_REQUEST,
+        BgmError::UnsupportedType | BgmError::Invalid | BgmError::NoPlaylist => {
+            StatusCode::BAD_REQUEST
+        }
         BgmError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         BgmError::NotFound => StatusCode::NOT_FOUND,
         BgmError::NothingToPlay | BgmError::Off | BgmError::Playing => StatusCode::CONFLICT,
@@ -294,12 +296,13 @@ pub fn console_routes(player: Arc<BgmPlayer>) -> Router {
 
 /// What the console may do with the player: no playlist choice, seeking or stopping.
 #[derive(Debug, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
+// Empty struct variants: serde ignores extra fields on unit variants, even with `deny_unknown_fields`.
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 enum ConsoleControl {
     /// Resumes, or starts the last chosen playlist.
-    Play,
-    Pause,
-    Next,
+    Play {},
+    Pause {},
+    Next {},
 }
 
 async fn console_player(
@@ -310,9 +313,9 @@ async fn console_player(
         return error(StatusCode::BAD_REQUEST, "music.invalid");
     };
     let command = match control {
-        ConsoleControl::Play => Command::Play { playlist: None },
-        ConsoleControl::Pause => Command::Pause,
-        ConsoleControl::Next => Command::Next,
+        ConsoleControl::Play {} => Command::Play { playlist: None },
+        ConsoleControl::Pause {} => Command::Pause,
+        ConsoleControl::Next {} => Command::Next,
     };
     match player.command(command) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -610,7 +613,7 @@ pub(crate) async fn set_scene_rules(
     request_body = PlayerControl,
     responses(
         (status = 204),
-        (status = 400, description = "`music.invalid`: no playlist chosen yet", body = ErrorBody),
+        (status = 400, description = "`music.invalid`: not a known action; `music.no_playlist`: no playlist chosen yet", body = ErrorBody),
         (status = 404, description = "`music.not_found`: no such playlist", body = ErrorBody),
         (status = 409, description = "`music.nothing_to_play`: none of its tracks can play (files gone, lengths not measured); `music.off`: the feature is turned off", body = ErrorBody),
     )

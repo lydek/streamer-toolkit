@@ -5050,7 +5050,7 @@
         "responses": {
           "204": {},
           "400": {
-            "description": "`music.invalid`: no playlist chosen yet",
+            "description": "`music.invalid`: not a known action; `music.no_playlist`: no playlist chosen yet",
             "content": {
               "application/json": {
                 "schema": {

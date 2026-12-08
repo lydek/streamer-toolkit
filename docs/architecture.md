@@ -208,7 +208,7 @@ apps/
   - 長度：管理視窗匯入後用 `<audio>` 讀取，以 `PUT /api/admin/music/{id}/duration` 存起來（1 毫秒到 24 小時）；開啟背景音樂頁時也會補量還沒有長度的歌。`GET /api/admin/music` 的每首歌帶 `missing`：檔案不在 `music/`（在程式外被刪掉）時為 `true`，頁面標「檔案不見了」。
   - 歌單：`POST /api/admin/music/playlists`、`PUT`／`DELETE /api/admin/music/playlists/{id}`（改名、刪除；刪除歌單不刪歌）。一首歌可以在多個歌單；`PUT /api/admin/music/{id}/playlists`（`{ "playlists": [<歌單 ID>] }`）設定它在哪些歌單，新加入的排在該歌單最後，有不認得的 ID 時回 404 `music.not_found` 且不變動。
   - 播放器：Host 擁有時鐘，Overlay 不回報。播放狀態只放記憶體，重新啟動後是停止。
-    - 控制：`POST /api/admin/music/player`，`action` 為 `play`（帶 `playlist`，沒帶就用上次選的；暫停中的同一個歌單接著播，其他情況從頭開始）、`pause`、`next`、`previous`（播超過 3 秒時回到這首開頭，否則上一首）、`stop`（保留選的歌單）或 `seek`（`position_ms`，超過長度就換下一首）。沒有選過歌單回 400 `music.invalid`，不認得的歌單回 404 `music.not_found`。
+    - 控制：`POST /api/admin/music/player`，`action` 為 `play`（帶 `playlist`，沒帶就用上次選的；暫停中的同一個歌單接著播，其他情況從頭開始）、`pause`、`next`、`previous`（播超過 3 秒時回到這首開頭，否則上一首）、`stop`（保留選的歌單）或 `seek`（`position_ms`，超過長度就換下一首）。沒有選過歌單回 400 `music.no_playlist`，不認得的歌單回 404 `music.not_found`。
     - 選項：`PUT /api/admin/music/player/options`（`volume` 0–100%、`shuffle`），記在 `settings.json` 的 `bgm.volume`（預設 50%）與 `bgm.shuffle`。
     - 順序：每一輪開始時決定順序（隨機時打亂）；播完最後一首就再開一輪，隨機時重新打亂，歌單的修改也從這時生效。切換隨機時，正在播的這首不變，其餘的歌重新排序。檔案不見、還沒量到長度或已從音樂庫刪除的歌都跳過；整個歌單都不能播時，`play` 回 409 `music.nothing_to_play`，播放中則停止。
     - 時鐘：位置依量到的長度前進，播滿就換下一首。只在播放中、而且背景音樂 Overlay（`/overlay/bgm/`，`?kind=bgm`）有連線時前進；沒有連線時位置停住並標 `onAir: false`，管理 UI 顯示「Overlay 沒有連線」，不假裝在播。OBS 重新載入來源時，斷線期間時鐘停住，連回後從原位置接著播。

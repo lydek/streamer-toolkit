@@ -23,6 +23,9 @@ pub enum BgmError {
     NotFound,
     #[error("music.invalid")]
     Invalid,
+    /// Play without a playlist before one was ever chosen.
+    #[error("music.no_playlist")]
+    NoPlaylist,
     /// No playlist chosen, or none of its tracks can play (missing files, lengths not measured yet).
     #[error("music.nothing_to_play")]
     NothingToPlay,

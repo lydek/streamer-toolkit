@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils'
+// @ts-expect-error -- no @types/node in the web app; Vitest runs on Node.
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import ConsoleApp from './ConsoleApp.vue'
+import { errorText, t } from './console'
+
+class Socket {
+  static all: Socket[] = []
+  onmessage?: (e: { data: string }) => void
+  onclose: (() => void) | null = null
+  close() {}
+  constructor() {
+    Socket.all.push(this)
+  }
+  send(type: string, seq: number, payload: unknown) {
+    this.onmessage!({ data: JSON.stringify({ type, seq, occurredAt: new Date().toISOString(), payload }) })
+  }
+}
+
+let session = 200
+let sessionAsked = 0
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  Socket.all = []
+  session = 200
+  sessionAsked = 0
+  vi.stubGlobal('WebSocket', Socket)
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path !== '/api/console/session') return new Response('{"sounds":[]}')
+    sessionAsked++
+    return new Response('{}', { status: session })
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+async function paired() {
+  const wrapper = mount(ConsoleApp)
+  await flushPromises()
+  return wrapper
+}
+
+it('offers music and marathon buttons only when they can do something', async () => {
+  const wrapper = await paired()
+  const off = (label: string) => wrapper.findAll('button').find((b) => b.text() === t(label))!.element.disabled
+  const buttons = () => ['music.play', 'music.next', 'marathon.pause', 'marathon.add'].map(off)
+  const ws = Socket.all[0]
+  expect(buttons()).toEqual([true, true, true, true])
+
+  ws.send('bgm.player', 1, { state: 'stopped', playlist: null, track: null })
+  ws.send('counter.marathon', 2, { running: false, paused: false, remainingMs: 0 })
+  await flushPromises()
+  expect(buttons()).toEqual([true, true, true, true])
+
+  ws.send('bgm.player', 3, { state: 'stopped', playlist: 'p1', track: null })
+  ws.send('counter.marathon', 4, { running: true, paused: false, remainingMs: 60_000 })
+  await flushPromises()
+  expect(buttons()).toEqual([false, false, false, false])
+
+  ws.send('counter.marathon', 5, { running: false, paused: true, remainingMs: 60_000 })
+  await flushPromises()
+  expect([off('marathon.resume'), off('marathon.add')]).toEqual([false, false])
+  wrapper.unmount()
+})
+
+it('says a device was revoked as soon as the Host closes its socket', async () => {
+  const wrapper = await paired()
+  Socket.all[0].send('obs.status', 1, { state: 'connected' })
+  session = 401
+  Socket.all[0].onclose!()
+  await flushPromises()
+  expect(wrapper.text()).toContain(t('pair.revoked'))
+  wrapper.unmount()
+})
+
+it('checks at once only for the first of two closes in a row', async () => {
+  const wrapper = await paired()
+  const asked = sessionAsked
+  Socket.all[0].send('obs.status', 1, { state: 'connected' })
+  Socket.all[0].onclose!()
+  await flushPromises()
+  expect(sessionAsked).toBe(asked + 1)
+  const next = Socket.all.at(-1)!
+  next.send('obs.status', 1, { state: 'connected' })
+  next.onclose!()
+  await flushPromises()
+  expect(sessionAsked).toBe(asked + 1)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(sessionAsked).toBe(asked + 2)
+  wrapper.unmount()
+})
+
+it('waits before asking again when a socket closes without having answered', async () => {
+  const wrapper = await paired()
+  Socket.all[0].onclose!()
+  await flushPromises()
+  expect(sessionAsked).toBe(1)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(sessionAsked).toBe(2)
+  wrapper.unmount()
+})
+
+it('names a missing playlist and keeps the send button on one line', () => {
+  expect(errorText('music.no_playlist')).toBe('還沒選歌單。')
+  // jsdom does no layout: the rule itself is what can be checked.
+  // Read from disk: Vitest gives CSS imports as empty strings.
+  const css = readFileSync('src/console/console.css', 'utf8')
+  expect(css).toMatch(/\.say button \{\s*flex: none;\s*white-space: nowrap;/)
+})

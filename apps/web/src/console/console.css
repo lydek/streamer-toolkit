@@ -236,6 +236,17 @@ label {
   gap: 0.5rem;
 }
 
+/* The field gives way, never the button: an input's own minimum width would push 送出 out of a narrow dock. */
+.say input {
+  flex: 1;
+  min-width: 0;
+}
+
+.say button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .switch {
   position: relative;
   display: inline-block;

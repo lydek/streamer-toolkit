@@ -309,7 +309,7 @@ impl BgmPlayer {
         }
         let chosen = playlist
             .or_else(|| inner.playlist.clone())
-            .ok_or(BgmError::Invalid)?;
+            .ok_or(BgmError::NoPlaylist)?;
         let same = inner.playlist.as_deref() == Some(chosen.as_str()) && inner.track.is_some();
         if same {
             inner.state = PlayState::Playing;
