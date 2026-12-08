@@ -865,6 +865,14 @@ onBeforeUnmount(() => {
   }
 }
 
+/* A large text size on a phone (rem grows with it): half the row leaves a name a character or two, so one a row.
+   17rem stays under the 17.5rem a 320px phone has at 100%. */
+@container view (max-width: 17rem) {
+  .tiles > li {
+    grid-column: 1 / -1;
+  }
+}
+
 .block-head {
   display: flex;
   align-items: center;

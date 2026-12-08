@@ -46,6 +46,18 @@ const barRows = (page: Page) =>
     return rows.map((row) => row.sort((a, b) => a.box.left - b.box.left).map(({ button, stop }) => ({ button, stop })))
   })
 
+/** Opens home with every small tile, so every name is checked; returns the names. */
+async function openEveryTile(page: Page, textSize = 100) {
+  const modules = ['chat', 'alerts', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'stream-info', 'rewards', 'polls', 'bot', 'songs', 'clips', 'raids']
+  const homeTiles = ['stats', 'queue', 'chat', 'alerts', 'feed', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'rehearsal', 'image-sizes', 'stream-info', 'rewards', 'polls', 'commands', 'songs', 'credits', 'shoutouts', 'raids']
+  await mockAdmin(page, { modules: modules.map((id) => ({ id, enabled: true, closed: false })), homeTiles })
+  await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
+  await page.goto('/admin/')
+  const names = page.locator('.tiles .tile:not(.reveal-layer) > .name')
+  await expect(names).toHaveCount(homeTiles.length)
+  return names
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -61,13 +73,7 @@ test.describe('on a phone', () => {
   })
 
   test('home tile names up to five characters stay on one line; at 320px they take at most two, with no sideways scroll', async ({ page }) => {
-    // Every small tile, so every name is checked.
-    const modules = ['chat', 'alerts', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'stream-info', 'rewards', 'polls', 'bot', 'songs', 'clips', 'raids']
-    const homeTiles = ['stats', 'queue', 'chat', 'alerts', 'feed', 'redemption', 'checkin', 'sound', 'scene', 'mixer', 'bgm', 'counter', 'screen-tools', 'rehearsal', 'image-sizes', 'stream-info', 'rewards', 'polls', 'commands', 'songs', 'credits', 'shoutouts', 'raids']
-    await mockAdmin(page, { modules: modules.map((id) => ({ id, enabled: true, closed: false })), homeTiles })
-    await page.goto('/admin/')
-    const names = page.locator('.tiles .tile:not(.reveal-layer) > .name')
-    await expect(names).toHaveCount(homeTiles.length)
+    const names = await openEveryTile(page)
     const wrapped = (max: number) =>
       names.evaluateAll(
         (els, max) =>
@@ -90,6 +96,29 @@ test.describe('on a phone', () => {
     // Wider than a phone, two a row keeps the full-size badge.
     await page.setViewportSize({ width: 700, height: 800 })
     await expect(page.locator('.tiles .badge').first()).toHaveCSS('width', '44px')
+  })
+
+  test('at 150% text size home tile names keep two characters or more a line, with no sideways scroll', async ({ page }) => {
+    const names = await openEveryTile(page, 150)
+    await expect(page.locator('html')).toHaveCSS('font-size', '24px')
+    /** Each name's characters per line. */
+    const lines = await names.evaluateAll((els) =>
+      els.map((el) => {
+        const text = el.firstChild!
+        const rows = new Map<number, number>()
+        for (let i = 0; i < text.textContent!.length; i++) {
+          const range = document.createRange()
+          range.setStart(text, i)
+          range.setEnd(text, i + 1)
+          const top = Math.round(range.getBoundingClientRect().top)
+          rows.set(top, (rows.get(top) ?? 0) + 1)
+        }
+        return { name: el.textContent!, rows: [...rows.values()] }
+      }),
+    )
+    expect(lines.filter((l) => l.rows.some((n) => n < 2))).toEqual([])
+    expect(lines.find((l) => l.name === zh.features.rewards.name)!.rows.length).toBeLessThanOrEqual(3)
+    expect(await scrollsSideways(page)).toBe(false)
   })
 
   test('a pre-stream check keeps its fix link on one line', async ({ page }) => {
