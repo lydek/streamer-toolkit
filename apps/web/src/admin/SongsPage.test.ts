@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import Select from 'openvue/select'
@@ -41,6 +41,7 @@ const request = (id: string, title: string, more: object = {}) => ({
   ...more,
 })
 let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[] }
+let rules: unknown = { rules: { random_days: 7 }, replies: {} }
 let booth: { address: string; connected: boolean; requests: { id: string; state: string }[] }
 
 beforeEach(() => {
@@ -55,6 +56,7 @@ beforeEach(() => {
     sung: [request('r0', '稻香', { finished_at: '2026-11-28T13:18:00.000000Z' })],
     reviews: [],
   }
+  rules = { rules: { random_days: 7 }, replies: {} }
   booth = { address: '127.0.0.1:8765', connected: false, requests: [] }
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     ok(
@@ -64,7 +66,9 @@ beforeEach(() => {
           ? []
           : path === '/api/admin/singing-booth'
             ? booth
-            : board,
+            : path === '/api/admin/song-rules'
+              ? rules
+              : board,
     )) as never)
 })
 enableAutoUnmount(afterEach)
@@ -470,4 +474,60 @@ it('opens the song being sung in 練唱台 only once its accompaniment is ready'
   booth = { address: '127.0.0.1:8765', connected: true, requests: [{ id: 'r1', state: 'preparing' }] }
   const w = await open()
   expect(button(w, t('singingBooth.practice')).attributes('disabled')).toBeDefined()
+})
+
+describe('今天', () => {
+  // 22:00 local on 2026-11-28; only Date and the minute timer are faked, so promises still settle.
+  const NOW = new Date(2026, 10, 28, 22, 0)
+  const at = (...d: [number, number, number, number, number]) => new Date(...d).toISOString()
+  beforeEach(() => vi.useFakeTimers({ now: NOW, toFake: ['Date', 'setInterval', 'clearInterval'] }))
+  afterEach(() => vi.useRealTimers())
+  const tiles = (w: Awaited<ReturnType<typeof open>>) => w.findAll('[data-today] dd').map((d) => d.text())
+
+  it('counts songs finished on the local date only, leaving the streamer’s own out of 觀眾點的', async () => {
+    board.sung = [
+      request('a', 'A', { finished_at: at(2026, 10, 28, 21, 0) }),
+      request('b', 'B', { finished_at: at(2026, 10, 28, 13, 0), by_hand: true }),
+      // Just after local midnight: the UTC date can still be yesterday's.
+      request('c', 'C', { finished_at: at(2026, 10, 28, 0, 30) }),
+      request('d', 'D', { finished_at: at(2026, 10, 27, 23, 50) }),
+    ]
+    const w = await open()
+    expect(tiles(w)).toEqual(['3', '2', t('songs.days', { n: 7 })])
+  })
+
+  it('counts again after midnight without an event', async () => {
+    board.sung = [request('a', 'A', { finished_at: at(2026, 10, 28, 21, 0) })]
+    const w = await open()
+    expect(tiles(w)[0]).toBe('1')
+    vi.advanceTimersByTime(2 * 3_600_000 + 60_000)
+    await flushPromises()
+    expect(tiles(w).slice(0, 2)).toEqual(['0', '0'])
+  })
+
+  it('says “at least” when all 50 sung songs the Host sends are from today', async () => {
+    board.sung = Array.from({ length: 50 }, (_, i) => request(`s${i}`, `S${i}`, { finished_at: at(2026, 10, 28, 12, 0), by_hand: i % 2 === 0 }))
+    const w = await open()
+    expect(tiles(w).slice(0, 2)).toEqual(['50+', '25+'])
+  })
+
+  it('shows 不限 for no random cooldown, and — when the rules cannot be read', async () => {
+    rules = { rules: { random_days: 0 }, replies: {} }
+    let w = await open()
+    expect(tiles(w)[2]).toBe(t('songs.noCooldown'))
+    w.unmount()
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      path === '/api/admin/song-rules' ? fail('internal') : ok(path === '/api/admin/modules' ? [] : path === '/api/admin/song-list' ? { songs: [], categories: [] } : board)) as never)
+    w = await open()
+    expect(tiles(w)[2]).toBe('—')
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    expect(w.get('[data-singing]').text()).toContain('晴天')
+  })
+
+  it('stops its minute timer when the page goes away', async () => {
+    const clear = vi.spyOn(window, 'clearInterval')
+    const w = await open()
+    w.unmount()
+    expect(clear).toHaveBeenCalled()
+  })
 })
