@@ -150,16 +150,17 @@ test("check-in's row in features links to its rules page, which holds its settin
   await expect(page.getByRole('combobox', { name: zh.sound.checkinNormal })).toBeVisible()
 })
 
-test('the settings sections never scroll sideways at 1280px, 820px and 390px', async ({ page }) => {
-  await openAdmin(page)
-  for (const width of [1280, 820, 390]) {
+// One test per width: each opens every section afresh, and 27 page loads in one test did not fit its time limit.
+for (const width of [1280, 820, 390]) {
+  test(`the settings sections never scroll sideways at ${width}px`, async ({ page }) => {
+    await mockAdmin(page)
     await page.setViewportSize({ width, height: 800 })
     for (const s of Object.keys(zh.settings.menu)) {
       await page.goto(`/admin/settings/${s}`)
       expect(await scrollsSideways(page), `${s} at ${width}px`).toBe(false)
     }
-  }
-})
+  })
+}
 
 test('the settings menu lists the feature groups only under 功能, and never in the narrow row', async ({ page }) => {
   await openAdmin(page)
