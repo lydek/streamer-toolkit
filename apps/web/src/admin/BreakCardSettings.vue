@@ -197,6 +197,7 @@ async function hide() {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  margin-left: auto;
   gap: 0.5rem;
   width: 100%;
 }

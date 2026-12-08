@@ -167,6 +167,33 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   word-break: keep-all;
 }
 
+/* A segmented choice in a frame, the chosen option raised inside it (prototype `.seg`). */
+.p-selectbutton {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border: 1px solid var(--p-surface-500);
+  border-radius: 6px;
+  background: var(--p-surface-950);
+}
+
+.p-selectbutton .p-togglebutton,
+.p-selectbutton .p-togglebutton:not(:disabled):hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.p-selectbutton .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
+  background: var(--p-surface-900);
+  color: var(--p-text-color);
+  box-shadow: 0 0 0 1px var(--p-surface-500);
+}
+
+/* Sliders in the theme colour (prototype `.vol input`); every admin slider is a native range input. */
+input[type='range'] {
+  accent-color: var(--p-primary-color);
+}
+
 /* The admin tables (class "table"). */
 .tbl-wrap {
   /* The containing block of the rows' absolutely placed screen-reader-only text and switch inputs: without it
@@ -456,18 +483,24 @@ form.filters .sep {
   background: var(--p-surface-800);
 }
 
-/* Fields stacked in a form (or a .stack) share one width per kind, so same-purpose fields line up: text and choices
-   20rem, numbers 8rem. Wide fields (`.wide`) and multi-line text keep their own. */
-main :is(form, .stack) > :is(.p-select, input.p-inputtext):not(.wide) {
+/* Fields stacked in a form (or a .stack) or set in a settings card's row (FormRow) share one width per kind, so
+   same-purpose fields line up: text and choices 20rem, numbers 8rem (prototype `.row .select/.input`). Multi-line text
+   keeps its own; a wide field (`.wide`, such as a stream title) takes the row. A number with a unit keeps its 5rem
+   box (`.unit-field`). */
+main :is(form, .stack, .form-row .field) > :is(.p-select, input.p-inputtext):not(.wide) {
   width: min(20rem, 100%);
 }
 
-main :is(form, .stack) > .p-inputnumber:not(.wide) {
+main :is(form, .stack, .form-row .field) > .p-inputnumber:not(.wide) {
   width: min(8rem, 100%);
 }
 
-main :is(form, .stack) > .p-inputnumber:not(.wide) .p-inputnumber-input {
+main :is(form, .stack, .form-row .field) > .p-inputnumber:not(.wide) .p-inputnumber-input {
   width: 1%;
+}
+
+main .form-row .field > .wide {
+  width: 100%;
 }
 
 /* Short windows (760px or less): one step tighter, so the controls keep the room. */

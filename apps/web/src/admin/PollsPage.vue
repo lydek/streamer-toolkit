@@ -93,7 +93,7 @@
           <InputText
             id="polls-question"
             v-model="title"
-            class="long"
+            class="wide"
             :maxlength="kind === 'poll' ? TITLE_MAX : PREDICTION_TITLE_MAX"
             :placeholder="t(kind === 'poll' ? 'polls.questionHint' : 'polls.predictionHint')"
           />
@@ -397,7 +397,6 @@ void api(client.GET('/api/admin/polls/templates')).then((list) => (templates.val
   font-size: 0.8125rem;
 }
 
-.long,
 .option > .p-inputtext {
   width: 20rem;
   max-width: 100%;
