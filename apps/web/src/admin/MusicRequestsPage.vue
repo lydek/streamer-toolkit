@@ -28,17 +28,17 @@
           </thead>
           <tbody>
             <tr v-for="(r, i) in preview.musicRequests" :key="r.title">
-              <td class="num">
+              <td data-label="#" class="num">
                 <i v-if="r.playing" class="pi pi-play" :aria-label="t('musicRequests.playing')"></i>
                 <template v-else>{{ i + 1 }}</template>
               </td>
-              <td>
+              <td :data-label="t('musicRequests.video')">
                 {{ r.title }}
                 <Tag v-if="r.playing" :value="t('musicRequests.playing')" severity="success" />
                 <Tag v-if="r.tooLong" :value="t('musicRequests.tooLong', { n: preview.maxMinutes })" severity="warn" />
               </td>
-              <td>@{{ r.viewer }}</td>
-              <td class="num">{{ r.length }}</td>
+              <td :data-label="t('musicRequests.viewer')">@{{ r.viewer }}</td>
+              <td :data-label="t('musicRequests.length')" class="num">{{ r.length }}</td>
               <td class="acts">
                 <Button v-if="r.playing" :label="t('musicRequests.skip')" text size="small" disabled />
                 <Button v-if="r.tooLong" :label="t('musicRequests.addAnyway')" text size="small" disabled />
