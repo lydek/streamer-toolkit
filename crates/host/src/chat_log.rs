@@ -101,7 +101,8 @@ async fn list_periods(pool: &SqlitePool) -> Result<Vec<ChatPeriod>, sqlx::Error>
         let missing = gaps
             .iter()
             .any(|g| from.is_none_or(|from| g.to >= from) && to.is_none_or(|to| g.from < to));
-        Ok::<_, sqlx::Error>((messages > 0 || missing).then(|| ChatPeriod {
+        // Listed while anything was stored: a partner channel's messages are in the log but not in the count.
+        Ok::<_, sqlx::Error>((first.is_some() || missing).then(|| ChatPeriod {
             kind: PeriodKind::Offline,
             from: from.map(time_text),
             to: to.map(time_text),
