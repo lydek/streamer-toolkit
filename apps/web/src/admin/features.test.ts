@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { FEATURES, type Feature, hiddenPages, isOn, turnOffPlan, turnOnPlan } from './features'
+import { describe, expect, it, vi } from 'vitest'
+import { FEATURES, type Feature, hiddenPages, isOn, reloadModules, shareModules, turnOffPlan, turnOnPlan, useModules } from './features'
+import { client } from './api'
 import { GROUPS } from './tabs'
 
 const mod = (id: string, enabled: boolean) => ({ id, enabled, closed: false })
@@ -98,5 +99,43 @@ describe('unused services', () => {
     expect(hidden.has('/scenes')).toBe(true)
     expect(hidden.has('/obs-sources')).toBe(true)
     expect(hiddenPages([{ id: 'scene', enabled: true, closed: false }]).has('/scenes')).toBe(false)
+  })
+})
+
+describe('shared module states', () => {
+  it('keep the newest list when reads answer out of order or a list is handed over', async () => {
+    const answers: ((data: unknown) => void)[] = []
+    const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
+    const FAIL = Symbol('fail')
+    // Other reads (the services in use) answer at once; module reads wait for the test.
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      path === '/api/admin/modules'
+        ? new Promise((resolve) => answers.push((data) => resolve(data === FAIL ? { error: { code: 'x' }, response: new Response(null, { status: 500 }) } : ok(data))))
+        : Promise.resolve(ok(undefined))) as never)
+    const list = (enabled: boolean) => [{ id: 'chat', enabled, closed: false }]
+    const settle = () => new Promise((r) => setTimeout(r))
+    try {
+      const { modules } = useModules() // the first read
+      const second = reloadModules()
+      answers[1](list(true))
+      await second
+      answers[0](list(false))
+      await settle()
+      expect(modules.value, 'an older read answering late').toEqual(list(true))
+      const third = reloadModules()
+      shareModules(list(false))
+      answers[2](list(true))
+      await third
+      expect(modules.value, 'a read sent before a list was handed over').toEqual(list(false))
+      const older = reloadModules()
+      const newer = reloadModules().catch(() => {})
+      answers[4](FAIL)
+      await newer
+      answers[3](list(true))
+      await older
+      expect(modules.value, 'an older read when a newer one failed').toEqual(list(true))
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

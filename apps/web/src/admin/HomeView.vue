@@ -287,6 +287,7 @@ import { contentKeys } from './viewHelpers'
 import { errorToast, successToast } from './toasts'
 import { type Stage } from './preStream'
 import { twitchOverview } from './status'
+import { reloadModules, useModules } from './features'
 import { useLiveEvents } from './liveState'
 import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
 import HomeTile from './HomeTile.vue'
@@ -313,6 +314,9 @@ const skipLinks = !!document.getElementById('skip-links')
 // Kept on the latest `twitch.status` by the app bar.
 const overview = twitchOverview
 const modules = ref<Schemas['ModuleState'][]>()
+// The app's one list: features turned on elsewhere (the sign-in's permission list, another window) show at once.
+const shared = useModules().modules
+watch(shared, (list) => list && (modules.value = list))
 const loadFailed = ref(false)
 const busy = ref(false)
 // The chat template's problem, pushed as `template.status`; the last one known stays while the socket reconnects.
@@ -528,14 +532,20 @@ function statsLine(): Line {
 
 const moduleName = (id: string) => tileName(id, t, te)
 
+// Whether the saved tile order has been read; the modules can arrive first, from another page's read.
+let tilesRead = false
+
 async function refresh() {
-  if (!modules.value) {
+  if (!tilesRead) {
     const [before, live, after] = await Promise.all(
       STAGES.map((stage) => api(client.GET('/api/admin/home-tiles', { params: { query: { stage } } }))),
     )
     savedTiles.value = { before, live, after }
+    tilesRead = true
   }
-  modules.value = await api(client.GET('/api/admin/modules'))
+  // Read into the shared list, so an older answer never replaces a newer one, here or on the tabs.
+  await reloadModules()
+  modules.value = shared.value ?? modules.value
 }
 
 // Toasts sit under a modal drawer's top layer, so results show inside the drawer while it is modal.
@@ -623,7 +633,7 @@ onMounted(async () => {
   // Statuses are pushed. Until the first full load succeeds, retry it, so one startup failure does not leave the
   // tiles empty. Started before any await: leaving the page before the first load ends must still stop it.
   timer = window.setInterval(() => {
-    if (modules.value) window.clearInterval(timer)
+    if (tilesRead && modules.value) window.clearInterval(timer)
     else refresh().catch(() => {})
   }, 2000)
   await run(async () => {})

@@ -129,13 +129,24 @@ export function hiddenPages(modules: Schemas['ModuleState'][], all = FEATURES, u
 const modules = shallowRef<Schemas['ModuleState'][]>()
 let loading: Promise<void> | undefined
 
+// Reads can answer out of order: an answer applies unless a newer one (or a list handed over) already did. A newer
+// read that fails never drops an older one that worked.
+let reads = 0
+let applied = 0
+
 /** Settings passes the module states it just loaded, so the tabs follow a switch at once. */
 export function shareModules(list: Schemas['ModuleState'][]) {
+  applied = ++reads
   modules.value = list
 }
 
-async function reloadModules() {
-  modules.value = await api(client.GET('/api/admin/modules'))
+export async function reloadModules() {
+  const mine = ++reads
+  const list = await api(client.GET('/api/admin/modules'))
+  if (mine > applied) {
+    applied = mine
+    modules.value = list
+  }
 }
 
 // A switch flipped in another window: read them again when this one comes back to the front.

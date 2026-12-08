@@ -33,9 +33,12 @@ import { closedFeature, useModules } from './features'
 import { useAppEvents } from './appEvents'
 import { useRoute } from 'vue-router'
 import { measureUnmeasured } from './sounds'
+import { useGrant } from './scopes'
 
 // Live events are handled here, so they run on every page, the bare setup page too.
 useAppEvents()
+// Features ticked in the permission list turn on after the sign-in, whichever page started it.
+useGrant()
 
 const route = useRoute()
 const bare = computed(() => route.path === '/setup')

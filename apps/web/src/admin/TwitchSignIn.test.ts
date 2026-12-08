@@ -14,7 +14,7 @@ vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { PUT: vi.fn(), POST: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
-const ok = () => ({ data: undefined, response: new Response(null, { status: 204 }) })
+const ok = (data?: unknown) => ({ data, response: new Response(null, { status: data === undefined ? 204 : 200 }) })
 const t = i18n.global.t
 const signedIn: Schemas['Overview'] = {
   client_id: 'cid',
@@ -66,7 +66,7 @@ describe('TwitchSignIn focus', () => {
   })
 
   it('after starting a sign-in, is on opening the activation page', async () => {
-    client.POST.mockResolvedValue(ok())
+    client.POST.mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
     const wrapper = mountSignIn(signedOut, pending)
     await press(wrapper, t('twitch.login'))
     // The permission list comes first; nothing is sent until it is confirmed.
