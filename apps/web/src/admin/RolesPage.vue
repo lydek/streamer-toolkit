@@ -13,10 +13,10 @@
         </thead>
         <tbody>
           <tr v-for="g in preview.groups" :key="g.name">
-            <td><b>{{ g.name }}</b></td>
-            <td><span class="swatch" :style="{ background: g.color }" aria-hidden="true"></span>{{ g.color }}</td>
-            <td class="num">{{ g.count }}</td>
-            <td><ToggleSwitch :model-value="g.inChat" disabled :aria-label="`${t('viewers.groups.inChat')}：${g.name}`" /></td>
+            <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
+            <td :data-label="t('viewers.groups.color')"><span class="swatch" :style="{ background: g.color }" aria-hidden="true"></span>{{ g.color }}</td>
+            <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
+            <td :data-label="t('viewers.groups.inChat')"><ToggleSwitch :model-value="g.inChat" disabled :aria-label="`${t('viewers.groups.inChat')}：${g.name}`" /></td>
           </tr>
         </tbody>
       </table>

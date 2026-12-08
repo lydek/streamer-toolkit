@@ -32,13 +32,13 @@
         </thead>
         <tbody>
           <tr v-for="v in preview.viewers" :key="v.login">
-            <td>
+            <td :data-label="t('viewers.viewer')">
               <b>{{ v.name }}</b> <span v-if="v.login !== v.name" class="muted">{{ v.login }}</span>
             </td>
-            <td><Tag v-for="r in v.roles" :key="r" :value="r" severity="secondary" class="role" /></td>
-            <td class="num">{{ v.checkins }}</td>
-            <td class="num">{{ v.guessed }}</td>
-            <td class="muted">{{ v.lastSeen }}</td>
+            <td :data-label="t('viewers.role')"><Tag v-for="r in v.roles" :key="r" :value="r" severity="secondary" class="role" /></td>
+            <td :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
+            <td :data-label="t('viewers.guessed')" class="num">{{ v.guessed }}</td>
+            <td :data-label="t('viewers.lastSeen')" class="muted">{{ v.lastSeen }}</td>
             <td class="end"><Button :label="t('viewers.details')" text size="small" disabled /></td>
           </tr>
         </tbody>

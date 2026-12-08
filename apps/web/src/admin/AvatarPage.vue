@@ -33,10 +33,10 @@
           </thead>
           <tbody>
             <tr v-for="i in preview.avatarItems" :key="i.name">
-              <td>{{ i.name }}</td>
-              <td><code>{{ i.action }}</code></td>
-              <td>{{ i.item }}</td>
-              <td class="num">{{ i.count }}</td>
+              <td :data-label="t('avatar.itemName')">{{ i.name }}</td>
+              <td :data-label="t('avatar.itemAction')"><code>{{ i.action }}</code></td>
+              <td :data-label="t('avatar.itemObject')">{{ i.item }}</td>
+              <td :data-label="t('avatar.itemCount')" class="num">{{ i.count }}</td>
               <td class="end"><Button :label="t('avatar.test')" text size="small" disabled /></td>
             </tr>
           </tbody>

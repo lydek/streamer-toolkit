@@ -101,11 +101,11 @@
           </thead>
           <tbody>
             <tr v-for="r in preview.recent" :key="r.at + r.viewer">
-              <td class="muted">{{ r.at }}</td>
-              <td>{{ r.viewer }}</td>
-              <td>{{ r.message }}</td>
-              <td>{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
-              <td>
+              <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
+              <td :data-label="t('chatFilter.viewer')">{{ r.viewer }}</td>
+              <td :data-label="t('chatFilter.message')">{{ r.message }}</td>
+              <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
+              <td :data-label="t('chatFilter.actionColumn')">
                 {{
                   r.action === 'timeout'
                     ? t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: r.duration, unit: t(`chatFilter.units.${r.unit}`) })
