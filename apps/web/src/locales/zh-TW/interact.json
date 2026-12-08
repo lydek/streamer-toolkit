@@ -269,7 +269,7 @@
         "fields": "欄位用 {attr} 指定：",
         "assets": "其他只能放內容和副檔名相符的檔案：CSS（UTF-8）、圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）",
         "refused": "不行",
-        "refusedList": "{js} 檔；{html} 裡的 {script}、{on} 屬性、{url}；上面沒列的檔案類型（例如 SVG）",
+        "refusedList": "{js} 檔；{html} 裡的 {script}、{on} 屬性、{url}；上面沒列的檔案類型（例如 SVG）；重複的檔名（只差大小寫也算）",
         "size": "大小",
         "sizeLimits": "zip 最多 10 MB、200 個項目（含資料夾），解開後最多 20 MB",
         "how": "做法",

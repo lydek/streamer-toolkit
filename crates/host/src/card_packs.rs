@@ -4,6 +4,7 @@
 //! with the file and place named. Admin routes; the caller adds the token check.
 
 use std::{
+    collections::HashSet,
     io::{Cursor, Read, Write},
     path::{Path, PathBuf},
 };
@@ -58,7 +59,7 @@ pub(crate) struct CardPack {
 /// Why a zip was refused; `detail` names the file (and the line and column in `index.html`).
 #[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
 pub(crate) struct PackRefused {
-    /// `card_pack.invalid`, `card_pack.too_large` or `card_pack.script`.
+    /// `card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`.
     pub(crate) code: String,
     pub(crate) detail: String,
 }
@@ -151,10 +152,15 @@ fn html_ok(text: &str) -> Result<(), PackRefused> {
 
 /// A path inside the zip as plain `/`-separated segments: no `..`, no absolute path, no `\` or `:`.
 fn plain_path(name: &str) -> bool {
+    // Windows drops a trailing dot or space, so `img./a.png` would land on `img/a.png` past the duplicate check.
     !name.starts_with('/')
-        && name
-            .split('/')
-            .all(|s| !s.is_empty() && s != "." && s != ".." && !s.contains(['\\', ':', '\0']))
+        && name.split('/').all(|s| {
+            !s.is_empty()
+                && s != "."
+                && s != ".."
+                && !s.ends_with(['.', ' '])
+                && !s.contains(['\\', ':', '\0'])
+        })
 }
 
 /// A pack's files: path inside the pack and content.
@@ -170,6 +176,11 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
             format!("more than {MAX_ENTRIES} files"),
         ));
     }
+    // The zip reader keeps only one of two entries with the very same name.
+    if archive.has_duplicate_names() {
+        return Err(refused("card_pack.duplicate", "the same name twice"));
+    }
+    let mut names = HashSet::new();
     let mut files = Vec::new();
     let mut total = 0u64;
     for i in 0..archive.len() {
@@ -191,6 +202,10 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
                 format!("{name}: a path outside the pack"),
             ));
         }
+        // Windows file names ignore case: a later entry would overwrite an earlier, checked one.
+        if !names.insert(name.to_uppercase()) {
+            return Err(refused("card_pack.duplicate", name));
+        }
         // Read at most what is left of the budget, plus one byte to notice going over.
         let left = MAX_UNPACKED_BYTES - total;
         let mut bytes = Vec::new();
@@ -202,7 +217,8 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
         if total > MAX_UNPACKED_BYTES {
             return Err(refused("card_pack.too_large", "unpacks to more than 20 MB"));
         }
-        match name.as_str() {
+        // Any case, so `Index.html` before `index.html` is reported as the duplicate it is.
+        match name.to_ascii_lowercase().as_str() {
             "pack.json" | "index.html" => {}
             _ => asset_ok(&name, &bytes)?,
         }
@@ -365,7 +381,7 @@ pub(crate) async fn sample_pack(Query(query): Query<SampleQuery>) -> Response {
     request_body(content = String, content_type = "application/zip", description = "The pack's zip file"),
     responses(
         (status = 200, body = CardPack),
-        (status = 400, description = "`card_pack.invalid` or `card_pack.script`, with the file (and place) in `detail`", body = PackRefused),
+        (status = 400, description = "`card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail`", body = PackRefused),
         (status = 413, description = "`card_pack.too_large`", body = PackRefused),
         (status = 500, description = "`card_pack.save_failed`", body = ErrorBody),
     )

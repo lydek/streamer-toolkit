@@ -194,6 +194,9 @@ pub enum BackupError {
     /// Damaged, tampered with, or not a backup at all.
     #[error("backup.invalid")]
     Invalid,
+    /// Two files with the same name, ignoring case.
+    #[error("backup.duplicate_name")]
+    DuplicateName,
     /// Made by a newer version of the app.
     #[error("backup.newer_version")]
     NewerVersion,
@@ -230,6 +233,7 @@ impl BackupError {
             Self::NoSpace(_) => unreachable!("answered above"),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "backup.too_large"),
             Self::Invalid => (StatusCode::BAD_REQUEST, "backup.invalid"),
+            Self::DuplicateName => (StatusCode::BAD_REQUEST, "backup.duplicate_name"),
             Self::NewerVersion => (StatusCode::BAD_REQUEST, "backup.newer_version"),
             Self::NothingStaged => (StatusCode::CONFLICT, "backup.nothing_staged"),
             Self::Export(_) => (StatusCode::INTERNAL_SERVER_ERROR, "backup.export_failed"),

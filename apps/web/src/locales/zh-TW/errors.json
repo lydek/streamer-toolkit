@@ -90,6 +90,7 @@
     "card_pack": {
       "invalid": "動畫包格式不正確：{detail}",
       "script": "動畫包不能有程式碼：{detail}",
+      "duplicate": "動畫包裡有重複的檔名（只差大小寫也算）：{detail}",
       "too_large": "動畫包太大：{detail}",
       "not_found": "找不到這個動畫包。",
       "save_failed": "無法安裝或刪除動畫包。"
@@ -318,6 +319,7 @@
       "upload_offset": "上傳中斷，請重新選擇備份檔。",
       "export_failed": "無法匯出備份，請檢視記錄檔。",
       "invalid": "這不是備份檔，或檔案已損壞。目前的資料沒有變動。",
+      "duplicate_name": "備份檔裡有重複的檔名（只差大小寫也算）。目前的資料沒有變動。",
       "newer_version": "這份備份是較新版本的程式做的，請先更新程式。目前的資料沒有變動。",
       "nothing_staged": "請先選擇備份檔。",
       "restore_failed": "無法還原備份，請檢視記錄檔。目前的資料沒有變動。"
