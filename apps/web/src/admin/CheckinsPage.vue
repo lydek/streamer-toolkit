@@ -2,9 +2,9 @@
   <FullPage tile="checkin" overlay="checkin" :status="counts || undefined">
     <!-- Narrow: 隱藏畫面卡片 stays, the other two go in the ⋮ menu, so the header keeps to one line. -->
     <template #actions>
-      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" outlined @click="historyEl?.open()" />
-      <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" outlined @click="hideCard" />
-      <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" outlined @click="openImport" />
+      <Button class="wide-only" :label="t('checkin.deduct.log')" icon="pi pi-history" severity="secondary" @click="historyEl?.open()" />
+      <Button :label="t('checkin.push.hide')" icon="pi pi-eye-slash" severity="secondary" @click="hideCard" />
+      <Button class="wide-only" :label="t('checkin.import.heading')" icon="pi pi-upload" severity="secondary" @click="openImport" />
       <Button
         ref="moreButton"
         class="narrow-only"
@@ -81,7 +81,7 @@
         <Button
           :label="date === today ? t('checkin.page.registerToday') : t('checkin.page.registerDay', { date })"
           size="small"
-          outlined
+          severity="secondary"
           :disabled="busy || !date"
           @click="register(v)"
         />

@@ -12,7 +12,7 @@
         <!-- Each sound plays in OBS at once, as from the sound page; a failure shows above. -->
         <ul v-else class="sound-list">
           <li v-for="s in sounds.items" :key="s.id">
-            <Button :label="s.label" icon="pi pi-play" size="small" outlined @click="testSound(s.id).catch(failed)" />
+            <Button :label="s.label" icon="pi pi-play" size="small" severity="secondary" @click="testSound(s.id).catch(failed)" />
           </li>
         </ul>
       </template>

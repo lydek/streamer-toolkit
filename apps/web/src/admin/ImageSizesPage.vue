@@ -57,7 +57,7 @@
               :icon="ratio ? 'pi pi-lock' : 'pi pi-lock-open'"
               :aria-pressed="!!ratio"
               size="small"
-              outlined
+              severity="secondary"
               @click="ratio = ratio ? undefined : crop.w / crop.h"
             />
             <Button :label="t('imageSizes.cropReset')" size="small" text @click="resetCrop" />

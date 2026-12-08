@@ -10,7 +10,7 @@
     <label for="client-id">{{ t('twitch.clientId') }}</label>
     <InputText id="client-id" ref="primary" v-model="clientIdInput" autocomplete="off" required />
     <Button type="submit" :label="t('twitch.save')" :disabled="busy" />
-    <Button v-if="overview.client_id" :label="t('twitch.cancel')" outlined @click="cancelEdit" />
+    <Button v-if="overview.client_id" :label="t('twitch.cancel')" severity="secondary" @click="cancelEdit" />
   </form>
 
   <template v-else>
@@ -18,7 +18,7 @@
     <div v-if="overview.status.state === 'signed_in' && place !== 'settings'" class="stack">
       <p>{{ t('twitch.signedIn') }}<strong>{{ overview.status.login }}</strong></p>
       <p class="muted">{{ t(overview.irc_connected ? 'twitch.firstChat.irc' : 'twitch.firstChat.fallback') }}</p>
-      <Button ref="primary" :label="t('twitch.logout')" icon="pi pi-sign-out" outlined :disabled="busy" @click="logout" />
+      <Button ref="primary" :label="t('twitch.logout')" icon="pi pi-sign-out" severity="secondary" :disabled="busy" @click="logout" />
     </div>
 
     <div v-else-if="overview.status.state === 'pending'" class="stack">

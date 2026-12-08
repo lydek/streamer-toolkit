@@ -143,7 +143,7 @@
           <li v-for="(tpl, i) in templates" :key="i">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
-            <Button :label="t('polls.start')" size="small" outlined :disabled="busy || poll?.status === 'active'" @click="start(tpl)" />
+            <Button :label="t('polls.start')" size="small" severity="secondary" :disabled="busy || poll?.status === 'active'" @click="start(tpl)" />
             <Button icon="pi pi-trash" size="small" text :aria-label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @click="remove(i)" />
           </li>
         </ul>

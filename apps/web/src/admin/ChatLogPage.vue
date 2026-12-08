@@ -20,7 +20,6 @@
           :label="t('chatLog.openTwitch')"
           icon="pi pi-external-link"
           severity="secondary"
-          outlined
           size="small"
           :disabled="!broadcaster"
           @click="openTwitch"
@@ -34,7 +33,6 @@
           :icon="FILTER_ICONS[f]"
           size="small"
           :severity="filter === f ? undefined : 'secondary'"
-          :outlined="filter !== f"
           :aria-pressed="filter === f"
           @click="filter = f"
         />

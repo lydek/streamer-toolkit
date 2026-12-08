@@ -70,7 +70,6 @@
         :label="t(status?.paused ? 'counter.marathon.resume' : 'counter.marathon.pause')"
         :icon="status?.paused ? 'pi pi-play' : 'pi pi-pause'"
         severity="secondary"
-        outlined
         :disabled="!status"
         @click="pause(!status?.paused)"
       />
@@ -84,7 +83,7 @@
           :use-grouping="false"
         />
         <span class="unit-text">{{ t('counter.marathon.minutesUnit') }}</span>
-        <Button type="submit" :label="t('counter.marathon.add')" icon="pi pi-plus" severity="secondary" outlined :disabled="!status || !addMinutes" />
+        <Button type="submit" :label="t('counter.marathon.add')" icon="pi pi-plus" severity="secondary" :disabled="!status || !addMinutes" />
       </form>
     </template>
   </FormPanel>

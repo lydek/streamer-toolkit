@@ -9,7 +9,7 @@
       :size="iconOnly ? undefined : 'small'"
       :text="iconOnly"
       :rounded="iconOnly"
-      :outlined="!iconOnly"
+      :severity="!iconOnly ? 'secondary' : undefined"
       :aria-expanded="open"
       :aria-controls="id"
       @click="open = !open"

@@ -3,7 +3,7 @@
   <AppDialog ref="dialog" class="simulate sheet" aria-labelledby="simulate-title" @close="onClose">
     <div class="head">
       <h2 id="simulate-title">{{ t('simulate.dialog.title') }}</h2>
-      <Button ref="closeButton" :label="t('app.close')" severity="secondary" outlined size="small" @click="dialog?.close()" />
+      <Button ref="closeButton" :label="t('app.close')" severity="secondary" size="small" @click="dialog?.close()" />
     </div>
     <ul class="plain rows">
       <li v-for="row in rows" :key="row.id" :data-row="row.id">
@@ -24,7 +24,7 @@
             <Button
               :label="t('simulate.dialog.play')"
               size="small"
-              outlined
+              severity="secondary"
               :disabled="!row.on || !sounds.some((s) => s.id === soundId) || busy"
               @click="send(row.id, t('simulate.dialog.play'), () => testSound(soundId!))"
             />
@@ -35,7 +35,7 @@
             :key="b.label"
             :label="b.label"
             size="small"
-            outlined
+            severity="secondary"
             :disabled="!row.on || !!row.blocked || b.disabled || busy"
             @click="send(row.id, b.label, b.run)"
           />

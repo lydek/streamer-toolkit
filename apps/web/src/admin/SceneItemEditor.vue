@@ -58,7 +58,7 @@
           :icon="unlocked.has(item.id) ? 'pi pi-lock-open' : 'pi pi-lock'"
           :aria-pressed="!unlocked.has(item.id)"
           size="small"
-          outlined
+          severity="secondary"
           :disabled="busy || item.locked"
           @click="toggleRatio(item)"
         />
@@ -130,7 +130,7 @@
             class="coord"
             :disabled="busy || item.locked"
           />
-          <Button :label="t('scene.apply')" size="small" outlined :disabled="busy || item.locked" @click="alignOnce(item)" />
+          <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
         </span>
         <span></span>
         <span class="hint">{{ t('scene.relativeHint') }}</span>
@@ -206,7 +206,7 @@
           :key="f"
           :label="t(`scene.${f}`)"
           size="small"
-          outlined
+          severity="secondary"
           :aria-pressed="transforms.get(item.id)![f]"
           :disabled="busy || item.locked"
           @click="transform(item, { [f]: !transforms.get(item.id)![f] })"
@@ -310,7 +310,7 @@
             @update:model-value="(v: boolean) => setField(item, 'shutdown', v)"
           />
           <label :for="`shutdown-${item.id}`">{{ t('scene.src.shutdown') }}</label>
-          <Button :label="t('scene.src.refresh')" icon="pi pi-refresh" size="small" outlined @click="refreshSource(item)" />
+          <Button :label="t('scene.src.refresh')" icon="pi pi-refresh" size="small" severity="secondary" @click="refreshSource(item)" />
         </span>
       </template>
       <!-- Text: what it says, its font and size, its color. -->

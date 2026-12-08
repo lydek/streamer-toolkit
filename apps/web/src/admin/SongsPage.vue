@@ -76,7 +76,6 @@
                 :label="t('songs.showAll')"
                 size="small"
                 :severity="reviewsOnly ? 'secondary' : undefined"
-                :outlined="reviewsOnly"
                 :aria-pressed="!reviewsOnly"
                 @click="reviewsOnly = false"
               />
@@ -84,7 +83,6 @@
                 :label="t('songs.showReviews', { n: board.reviews.length })"
                 size="small"
                 :severity="reviewsOnly ? undefined : 'secondary'"
-                :outlined="!reviewsOnly"
                 :aria-pressed="reviewsOnly"
                 @click="reviewsOnly = true"
               />

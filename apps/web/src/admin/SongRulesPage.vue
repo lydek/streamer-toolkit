@@ -61,7 +61,6 @@
               :icon="c.requestable ? 'pi pi-check' : undefined"
               size="small"
               :severity="c.requestable ? undefined : 'secondary'"
-              :outlined="!c.requestable"
               :aria-pressed="c.requestable"
               :data-category="c.id"
               @click="toggleCategory(c)"

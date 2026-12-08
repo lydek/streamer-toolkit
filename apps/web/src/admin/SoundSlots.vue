@@ -46,7 +46,7 @@
           v-if="playable"
           :label="t(testing === s.slot ? 'sound.stopInObs' : 'sound.playInObs')"
           :icon="testing === s.slot ? 'pi pi-stop' : 'pi pi-play'"
-          outlined
+          severity="secondary"
           :aria-describedby="`sound-slot-${s.slot}`"
           :disabled="testing !== s.slot && !isFile(fields[i].value.value)"
           @click="testing === s.slot ? stop() : play(s.slot, fields[i].value.value)"
@@ -88,7 +88,7 @@
           v-if="playable"
           :label="t(testing === s.slot ? 'sound.stopInObs' : 'sound.playInObs')"
           :icon="testing === s.slot ? 'pi pi-stop' : 'pi pi-play'"
-          outlined
+          severity="secondary"
           :aria-describedby="`sound-slot-${s.slot}`"
           :disabled="testing !== s.slot && !isFile(fields[i].value.value)"
           @click="testing === s.slot ? stop() : play(s.slot, fields[i].value.value)"

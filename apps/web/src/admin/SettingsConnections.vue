@@ -15,7 +15,7 @@
         class="push"
         :label="t('twitch.logout')"
         icon="pi pi-sign-out"
-        outlined
+        severity="secondary"
         :disabled="busy"
         @click="logout"
       />
@@ -128,7 +128,7 @@
         </FormRow>
       </div>
       <div class="card-foot">
-        <Button v-if="passwordSet" :label="t('settings.obs.removePassword')" outlined :disabled="busy" @click="removePassword" />
+        <Button v-if="passwordSet" :label="t('settings.obs.removePassword')" severity="secondary" :disabled="busy" @click="removePassword" />
         <Button id="obs-done" class="push" :label="t('settings.obs.done')" @click="closeObsEdit" />
       </div>
     </div>

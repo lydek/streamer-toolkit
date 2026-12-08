@@ -26,7 +26,7 @@
             :label="t('dock.rewards.play')"
             :aria-label="t('dock.rewards.playLabel', { title: r.title })"
             size="small"
-            outlined
+            severity="secondary"
             :disabled="busy"
             @click="play(r)"
           />

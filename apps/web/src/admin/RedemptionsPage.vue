@@ -6,7 +6,6 @@
       :label="filtered ? t('redemption.filtersActive') : t('redemption.filtersToggle')"
       icon="pi pi-filter"
       severity="secondary"
-      outlined
       :aria-expanded="filtersOpen"
       aria-controls="redemption-filters"
       @click="filtersOpen = !filtersOpen"

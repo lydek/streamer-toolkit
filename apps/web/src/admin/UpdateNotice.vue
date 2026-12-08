@@ -8,7 +8,7 @@
     </div>
     <div class="actions">
       <Button :label="t('update.download')" icon="pi pi-external-link" :disabled="busy" @click="download" />
-      <Button :label="t('update.dismiss')" severity="secondary" outlined :disabled="busy" @click="dismiss" />
+      <Button :label="t('update.dismiss')" severity="secondary" :disabled="busy" @click="dismiss" />
     </div>
   </section>
 </template>
