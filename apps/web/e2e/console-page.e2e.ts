@@ -11,6 +11,8 @@ interface Console {
   calls: { method: string; path: string; body: unknown }[]
   sockets: WebSocketRoute[]
   setPaired: (paired: boolean) => void
+  /** Holds session answers until the returned function runs. */
+  holdSession: () => () => void
 }
 
 const snapshot = (overrides: Record<string, unknown[]> = {}) => ({
@@ -25,6 +27,8 @@ const snapshot = (overrides: Record<string, unknown[]> = {}) => ({
     'obs.state': [{ type: 'obs.state', seq: 5, payload: { scene: '遊戲', scenes: [{ name: '遊戲', items: [] }, { name: '聊天', items: [] }], inputs: [], streaming: true, recording: false, studioMode: false, preview: null, transitions: [], transition: null } }],
     'counter.values': [{ type: 'counter.values', seq: 6, payload: { counters: [{ id: 'k', name: '死亡次數', value: 12 }] } }],
     'screen.break': [{ type: 'screen.break', seq: 7, payload: { shown: false, text: '休息', endText: '', endsAt: null, mode: 'minutes', minutes: 10, untilTime: '20:00' } }],
+    'bgm.player': [{ type: 'bgm.player', seq: 9, payload: { state: 'stopped', playlist: 'p1', track: null } }],
+    'counter.marathon': [{ type: 'counter.marathon', seq: 10, occurredAt: new Date().toISOString(), payload: { running: true, paused: false, remainingMs: 3_600_000 } }],
     'chat.message': [{ id: 'c1', type: 'chat.message', seq: 8, occurredAt: '2026-11-30T10:00:00.000Z', payload: { userId: 'u', userName: '小魚', text: '<b>晚安</b>', broadcasterId: 'b' } }],
     ...overrides,
   },
@@ -33,10 +37,21 @@ const snapshot = (overrides: Record<string, unknown[]> = {}) => ({
 /** Opens the page with the console mocked; `paired` decides the first session answer. */
 async function open(page: Page, paired: boolean, overrides: Record<string, unknown[]> = {}): Promise<Console> {
   let isPaired = paired
-  const c: Console = { calls: [], sockets: [], setPaired: (p) => (isPaired = p) }
-  await page.route('**/api/console/session', (route) =>
-    isPaired ? route.fulfill({ json: { id: 'd1', name: 'OBS 停駐視窗' } }) : route.fulfill({ status: 401 }),
-  )
+  let held = Promise.resolve()
+  const c: Console = {
+    calls: [],
+    sockets: [],
+    setPaired: (p) => (isPaired = p),
+    holdSession: () => {
+      let release!: () => void
+      held = new Promise((r) => (release = r))
+      return release
+    },
+  }
+  await page.route('**/api/console/session', async (route) => {
+    await held
+    return isPaired ? route.fulfill({ json: { id: 'd1', name: 'OBS 停駐視窗' } }) : route.fulfill({ status: 401 })
+  })
   await page.route('**/pair', (route) => {
     const body = route.request().postDataJSON()
     c.calls.push({ method: 'POST', path: '/pair', body })
@@ -147,8 +162,11 @@ test('with OBS and Twitch down, scenes and chat are closed and say why', async (
 test('a dropped connection says it is reconnecting; a revoked device is told so on the pairing form', async ({ page }) => {
   const c = await open(page, true)
   await expect(page.getByRole('heading', { name: r.queue.title })).toBeVisible()
+  // The session check after a close answers at once; held, the notice stays long enough to be seen.
+  const release = c.holdSession()
   await c.sockets[0].close()
   await expect(page.getByRole('status').filter({ hasText: r.reconnecting })).toBeVisible()
+  release()
   // Back: the next socket's snapshot clears it.
   await expect(page.getByRole('status').filter({ hasText: r.reconnecting })).toBeHidden({ timeout: 5000 })
 

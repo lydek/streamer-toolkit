@@ -12081,7 +12081,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `music.invalid`: no playlist chosen yet */
+            /** @description `music.invalid`: not a known action; `music.no_playlist`: no playlist chosen yet */
             400: {
                 headers: {
                     [name: string]: unknown;

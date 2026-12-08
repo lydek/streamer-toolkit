@@ -938,6 +938,20 @@ async fn the_console_offers_the_listed_actions_and_nothing_else() {
             "{path}: {answer}"
         );
     }
+    // Play before any playlist was chosen says so.
+    let (status, answer) = action(
+        port,
+        &cookie,
+        "POST",
+        "/api/console/music/player",
+        r#"{"action":"play"}"#,
+    )
+    .await;
+    assert_eq!(
+        (status, answer.contains("music.no_playlist")),
+        (400, true),
+        "{answer}"
+    );
     // The music player takes play, pause and next only.
     for refused in [
         r#"{"action":"stop"}"#,

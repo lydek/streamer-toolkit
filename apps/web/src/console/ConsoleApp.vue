@@ -90,8 +90,8 @@
         <h2 id="music-title">{{ t('music.title') }}</h2>
         <p class="muted">{{ live.bgm?.track?.title ?? t('music.idle') }}</p>
         <div class="buttons">
-          <button type="button" :disabled="busy" @click="act('POST', '/api/console/music/player', { action: playing ? 'pause' : 'play' })">{{ t(playing ? 'music.pause' : 'music.play') }}</button>
-          <button type="button" :disabled="busy" @click="act('POST', '/api/console/music/player', { action: 'next' })">{{ t('music.next') }}</button>
+          <button type="button" :disabled="busy || !live.bgm?.playlist" @click="act('POST', '/api/console/music/player', { action: playing ? 'pause' : 'play' })">{{ t(playing ? 'music.pause' : 'music.play') }}</button>
+          <button type="button" :disabled="busy || !live.bgm?.playlist" @click="act('POST', '/api/console/music/player', { action: 'next' })">{{ t('music.next') }}</button>
         </div>
       </section>
 
@@ -109,10 +109,10 @@
 
       <section class="card" aria-labelledby="marathon-title">
         <h2 id="marathon-title">{{ t('marathon.title') }}</h2>
-        <p class="muted">{{ live.marathon?.payload.running || live.marathon?.payload.paused ? t('marathon.left', { time: marathonLeft }) : t('marathon.off') }}</p>
+        <p class="muted">{{ marathonOn ? t('marathon.left', { time: marathonLeft }) : t('marathon.off') }}</p>
         <div class="buttons">
-          <button type="button" :disabled="busy" @click="act('POST', '/api/console/counters/marathon/pause', { paused: !live.marathon?.payload.paused })">{{ t(live.marathon?.payload.paused ? 'marathon.resume' : 'marathon.pause') }}</button>
-          <button type="button" :disabled="busy" @click="act('POST', '/api/console/counters/marathon/add', { minutes: 5 })">{{ t('marathon.add') }}</button>
+          <button type="button" :disabled="busy || !marathonOn" @click="act('POST', '/api/console/counters/marathon/pause', { paused: !live.marathon?.payload.paused })">{{ t(live.marathon?.payload.paused ? 'marathon.resume' : 'marathon.pause') }}</button>
+          <button type="button" :disabled="busy || !marathonOn" @click="act('POST', '/api/console/counters/marathon/add', { minutes: 5 })">{{ t('marathon.add') }}</button>
         </div>
       </section>
 
@@ -170,6 +170,8 @@ const sounds = ref<Sound[]>([])
 const now = ref(Date.now())
 let socket: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
+// When a closed socket last made the console check at once.
+let quickAt = -Infinity
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 const clock = setInterval(() => (now.value = Date.now()), 1000)
 
@@ -179,6 +181,7 @@ const liveFor = computed(() => {
   return started ? duration(now.value - Date.parse(started)) : ''
 })
 const playing = computed(() => live.value.bgm?.state === 'playing')
+const marathonOn = computed(() => !!(live.value.marathon?.payload.running || live.value.marathon?.payload.paused))
 const marathonLeft = computed(() => {
   const m = live.value.marathon
   return m ? duration(remainingMs(m.payload, m.occurredAt, now.value)) : ''
@@ -232,7 +235,9 @@ function connect() {
   stopSocket()
   const ws = new WebSocket(`ws://${location.host}/ws/console`)
   socket = ws
+  let heard = false
   ws.onmessage = (e) => {
+    heard = true
     reconnecting.value = false
     live.value = applyLive(live.value, JSON.parse(e.data))
   }
@@ -240,7 +245,12 @@ function connect() {
   ws.onclose = () => {
     socket = undefined
     reconnecting.value = true
-    retry = setTimeout(check, RETRY_MS)
+    // At once, so a revoked device says so. One that never answered, or a second close within RETRY_MS, waits, or it
+    // would reconnect in a tight loop.
+    if (heard && Date.now() - quickAt >= RETRY_MS) {
+      quickAt = Date.now()
+      void check()
+    } else retry = setTimeout(check, RETRY_MS)
   }
 }
 
