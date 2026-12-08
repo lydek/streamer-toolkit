@@ -55,3 +55,18 @@ test('at 150% no page scrolls sideways at 1280px', async ({ page }) => {
     expect(await scrollsSideways(page), path).toBe(false)
   }
 })
+
+test('at 150% the docked chat keeps its header buttons in the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  await mockTextSize(page, 150)
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill({ json: { open: true, width: 340, side: 'right' } }))
+  const buttons = page.locator('#chat-dock .head button')
+  for (const path of ['/', '/commands', '/scenes']) {
+    await page.goto(`/admin${path}`)
+    await expect.poll(() => rootSize(page)).toBe('150%')
+    await expect(buttons).toHaveCount(5)
+    expect(await scrollsSideways(page), path).toBe(false)
+    for (const button of await buttons.all()) await expect(button, path).toBeInViewport({ ratio: 1 })
+  }
+})
