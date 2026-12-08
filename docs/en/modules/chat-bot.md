@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: 4aec38f2672da0a33d71a6b91b805a07749ca24437e61445425af1b0f31b3a43 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: f0ec1a00a113bd65951048a843b6e279e8221518ddb0af2aaac107ebd289cebd -->
 [繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
@@ -73,7 +73,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Each Twitch event is thanked at most once: the same event received again sends nothing (by its event ID).
 - Subs and resubs leave out gifts: Twitch sends a separate sub event for every gifted sub (`is_gift=true`), and these are not thanked, as with alerts, or one gift of 20 would fill the queue. The gift itself (`channel.subscription.gift`) has no row in the prototype and is not thanked in this phase.
 - The streamer's own messages trigger neither first chat nor return visits.
-- First chat uses the existing judgement (Twitch's first-chat mark, or the toolkit seeing the viewer for the first time when the mark cannot be read); the mark may arrive after its message, and counts when it arrives. A first chat is not a return visit.
+- First chat uses the existing judgement (Twitch's first-chat mark, or the toolkit seeing the viewer for the first time when the mark cannot be read); the mark may arrive before or after its message; the greeting waits for both, once per message. A first chat is not a return visit.
 - Return visits:
   - Triggered when a returning viewer chats for the first time this stream and their last-seen time before this message is longer ago than the set days (1–365, 7 by default). The viewer directory reports the last-seen time before updating it, rather than writing first and reading back.
   - At most once per viewer per stream; kept in memory and started again with each new stream. Nothing triggers when there is no stream.
