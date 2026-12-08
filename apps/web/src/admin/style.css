@@ -696,6 +696,8 @@ a {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   background: var(--p-surface-800);
+  /* Not the link colour: some themes' accent is under 4.5:1 on surface-800. */
+  color: var(--p-text-color);
   transform: translateY(-200%);
 }
 

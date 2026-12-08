@@ -57,7 +57,8 @@ export default defineConfig(({ mode }) => ({
       'e2e/harness/index.html',
     ],
   },
-  test: { setupFiles: ['src/testSetup.ts'] },
+  // Vitest hands a test an empty string for CSS, also with ?raw: themes.test.ts reads the admin stylesheet.
+  test: { setupFiles: ['src/testSetup.ts'], css: { include: /admin\/style\.css/ } },
   // `--mode port` builds only the small port-change page into Tauri's frontendDist.
   build:
     mode === 'port'

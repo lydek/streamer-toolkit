@@ -212,12 +212,13 @@ time {
   font-size: 0.75em;
 }
 
+/* The 300 shades: on the tag's surface-800 the 400s fall under 4.5:1 in light themes. */
 .bits {
-  color: var(--p-yellow-400);
+  color: var(--p-yellow-300);
 }
 
 .first {
-  color: var(--p-green-400);
+  color: var(--p-green-300);
 }
 
 .deleted {

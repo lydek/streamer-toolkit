@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { THEME_IDS, THEMES, applyTheme, themeVars } from './themes'
+import chatLine from './ChatLine.vue?raw'
+import style from './style.css?raw'
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 const lum = (c: number[]) =>
@@ -15,6 +17,14 @@ const ratioOf = (a: number[], b: number[]) => {
 const ratio = (a: string, b: string) => ratioOf(rgb(a), rgb(b))
 /** `color-mix(in srgb, a pct%, b)`, as the banners and tints draw their background. */
 const mixed = (a: string, pct: number, b: string) => rgb(a).map((v, i) => Math.round((v * pct + rgb(b)[i] * (100 - pct)) / 100))
+/** A value from themeVars: a hex colour or a color-mix of two. */
+const cssColor = (value: string) => {
+  const mix = value.match(/^color-mix\(in srgb, (#\w{6}) (\d+)%, (#\w{6})\)$/)
+  return mix ? mixed(mix[1], Number(mix[2]), mix[3]) : rgb(value)
+}
+/** The token a rule really writes its text in, so going back to a weaker one fails. */
+const textToken = (source: string, selector: string) =>
+  source.match(new RegExp(`^\\${selector} \\{[^}]*?\\scolor: var\\(--p-([a-z0-9-]+)\\)`, 'm'))?.[1]
 
 describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
   const c = THEMES[id]
@@ -58,6 +68,18 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
     for (const hue of [c.green, c.yellow, c.red, c.blue]) {
       expect(ratioOf(mixed(hue, 80, c.s0), mixed(hue, 16, c.s900))).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  it.each([
+    ['the first-chat and returning tags', chatLine, '.first'],
+    ['the bits tag', chatLine, '.bits'],
+    ['the skip link', style, '.skip-link'],
+  ])('%s on surface 800: at least 4.5:1', (_, source, selector) => {
+    // lavender really shows Aura's own 300 shades, which are lighter than these mixes, so this is the stricter check.
+    const vars: Record<string, string> = { ...themeVars(c), '--p-text-color': c.s0, '--p-primary-color': c.primary }
+    const token = textToken(source, selector)
+    expect(token).toBeDefined()
+    expect(ratioOf(cssColor(vars[`--p-${token}`]), rgb(c.s800))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('banner text on its tint: at least 4.5:1', () => {
