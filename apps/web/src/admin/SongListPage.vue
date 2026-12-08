@@ -49,7 +49,7 @@
               </th>
               <td :data-label="t('songList.artist')">{{ s.artist || '—' }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
-              <td :data-label="t('songList.lastSung')">{{ lastSung(s.last_sung_at) }}</td>
+              <td :data-label="t('songList.lastSung')">{{ lastSungText(s.last_sung_at) }}</td>
               <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
               <td class="num">
                 <Button icon="pi pi-pencil" text :aria-label="t('songList.editLabel', { title: s.title })" @click="edit(s)" />
@@ -167,6 +167,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { lastSungText } from './lastSung'
 import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 
@@ -294,12 +295,6 @@ const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
   return q ? songs.value.filter((s) => `${s.title} ${s.artist} ${categoryName(s.category_id)}`.toLowerCase().includes(q)) : songs.value
 })
-
-function lastSung(at: string | null) {
-  if (!at) return t('songList.never')
-  const days = Math.floor((Date.now() - Date.parse(at)) / 86_400_000)
-  return days <= 0 ? t('songList.today') : t('songList.daysAgo', { n: days })
-}
 
 function skipText(s: Schemas['ImportSkipped']) {
   const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
