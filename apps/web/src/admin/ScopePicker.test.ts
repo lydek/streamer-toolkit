@@ -96,6 +96,7 @@ describe('ScopePicker', () => {
         { id: 'stream-info', enabled: true },
         { id: 'rewards', enabled: true },
       ],
+      code: 'ABCD',
       seen: false,
     })
     w.unmount()

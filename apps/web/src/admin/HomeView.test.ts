@@ -6,6 +6,7 @@ import { i18n } from '../i18n'
 import { client } from './api'
 import { setAfterNumbers } from './afterNumbers'
 import { setDocked } from './dock'
+import { shareModules } from './features'
 import { onDrawerSubmit, useDrawer } from './drawer'
 import { type Stage } from './preStream'
 import { UNBUILT_TILES } from './tiles'
@@ -173,6 +174,43 @@ describe('HomeView chat tile', () => {
     setDocked(false)
     await flushPromises()
     expect(document.querySelector('[data-drawer-tile="chat"]')).not.toBeNull()
+  })
+
+  it('shows at once when the feature is turned on elsewhere, as by the sign-in permission list', async () => {
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok(path === '/api/admin/modules' ? [{ id: 'chat', enabled: false, closed: false }] : responses[path])) as never)
+    await home()
+    try {
+      expect(document.querySelector('[data-drawer-tile="chat"]')).toBeNull()
+      shareModules([{ id: 'chat', enabled: true, closed: false }])
+      await flushPromises()
+      expect(document.querySelector('[data-drawer-tile="chat"]')).not.toBeNull()
+    } finally {
+      shareModules(responses['/api/admin/modules'] as never)
+    }
+  })
+
+  it('reads the saved tile order again after it failed, though the modules came from elsewhere first', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const both = ['chat', 'alerts'].map((id) => ({ id, enabled: true, closed: false }))
+    let tilesFail = true
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      path === '/api/admin/home-tiles' && tilesFail
+        ? Promise.resolve({ error: { code: 'x' }, response: new Response(null, { status: 500 }) })
+        : ok(path === '/api/admin/home-tiles' ? ['alerts'] : path === '/api/admin/modules' ? both : responses[path])) as never)
+    try {
+      await home()
+      shareModules(both)
+      await flushPromises()
+      tilesFail = false
+      await vi.advanceTimersByTimeAsync(2000)
+      await flushPromises()
+      expect(document.querySelector('[data-drawer-tile="alerts"]')).not.toBeNull()
+      expect(document.querySelector('[data-drawer-tile="chat"]'), 'the saved order leaves chat out').toBeNull()
+    } finally {
+      vi.useRealTimers()
+      shareModules(responses['/api/admin/modules'] as never)
+    }
   })
 
   it('follows new alerts and clears when the last chat message is removed', async () => {

@@ -4,12 +4,13 @@ import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
+import { defineComponent } from 'vue'
 import { i18n } from '../i18n'
 import FeatureList from './FeatureList.vue'
 import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 import { setServices } from './services'
-import { clearGrant, pendingGrant, picking, signIn } from './scopes'
+import { clearGrant, pendingGrant, picking, signIn, useGrant } from './scopes'
 import { setServicesDown, setTwitchOverview } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
@@ -21,6 +22,8 @@ const twitchStatus = (overview: unknown) => {
   GETS['/api/admin/twitch'] = overview
   setTwitchOverview(overview as never)
 }
+// What the app root runs next to the page (App.vue).
+const mountRoot = () => mount(defineComponent({ setup: () => useGrant(), template: '<div />' }), { global: { plugins: [ToastService] } })
 const ok = (data?: unknown) => ({ data, response: new Response(null, { status: data === undefined ? 204 : 200 }) })
 const GETS: Record<string, unknown> = {
   '/api/admin/general': { ask_before_close: true },
@@ -288,6 +291,7 @@ describe('SettingsView', () => {
     await router.push('/settings/features')
     const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
     await vi.waitFor(() => expect(wrapper.find('#obs-host').exists()).toBe(true))
+    const root = mountRoot()
     const signedIn = (scopes: string[]) => ({ client_id: 'cid', scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } })
     twitchStatus(signedIn([]))
     try {
@@ -316,6 +320,7 @@ describe('SettingsView', () => {
     } finally {
       twitchStatus({ client_id: '', status: { state: 'signed_out' } })
       setTwitchOverview(undefined)
+      root.unmount()
       wrapper.unmount()
     }
   })
@@ -326,6 +331,7 @@ describe('SettingsView', () => {
     // Stream info's scope was granted before, but the feature is off.
     twitchStatus({ client_id: 'cid', scopes: ['channel:manage:broadcast'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
     GETS['/api/admin/modules'] = [{ id: 'stream-info', enabled: false, closed: false }]
+    const root = mountRoot()
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
     const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
@@ -348,7 +354,71 @@ describe('SettingsView', () => {
       setTwitchOverview(undefined)
       GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
       clearGrant()
+      root.unmount()
       wrapper.unmount()
+    }
+  })
+
+  it('waits through an earlier sign-in still showing its code, and its end, for the new code', async () => {
+    const code = (user_code: string) => ({ client_id: 'cid', scopes: [], status: { state: 'pending', user_code, verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 } })
+    client.PUT.mockResolvedValue(ok())
+    client.POST.mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
+    twitchStatus(code('OLD1'))
+    const root = mountRoot()
+    try {
+      const done = signIn()
+      picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: ['stream-info'] })
+      await done
+      expect(pendingGrant.value?.seen).toBe(false)
+      // The earlier sign-in runs out before the new code shows: not this one's outcome.
+      twitchStatus({ client_id: 'cid', status: { state: 'signed_out' } })
+      await flushPromises()
+      expect(pendingGrant.value).toBeDefined()
+      twitchStatus(code('ABCD'))
+      await flushPromises()
+      expect(pendingGrant.value?.seen).toBe(true)
+      twitchStatus({ client_id: 'cid', scopes: ['channel:manage:broadcast'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
+      await flushPromises()
+      expect(client.PUT).toHaveBeenCalledWith('/api/admin/modules/{id}', {
+        params: { path: { id: 'stream-info' } },
+        body: { enabled: true, close: false },
+      })
+    } finally {
+      setTwitchOverview(undefined)
+      clearGrant()
+      root.unmount()
+    }
+  })
+
+  // First-run setup and the home drawer: no settings page is mounted when the sign-in finishes.
+  it.each([
+    ['after', false],
+    ['before', true],
+  ])('turns the ticked features on with no settings page, the code arriving %s the login answers', async (_, early) => {
+    const pending = { client_id: 'cid', scopes: [], status: { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 } }
+    client.PUT.mockResolvedValue(ok())
+    client.POST.mockImplementation(async () => {
+      if (early) twitchStatus(pending)
+      return ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 })
+    })
+    const root = mountRoot()
+    try {
+      const done = signIn()
+      picking.value!.done({ scopes: ['channel:manage:broadcast'], enable: ['stream-info'] })
+      await done
+      if (!early) twitchStatus(pending)
+      await flushPromises()
+      twitchStatus({ client_id: 'cid', scopes: ['channel:manage:broadcast'], status: { state: 'signed_in', user_id: '1', login: 'me' } })
+      await flushPromises()
+      expect(client.PUT).toHaveBeenCalledWith('/api/admin/modules/{id}', {
+        params: { path: { id: 'stream-info' } },
+        body: { enabled: true, close: false },
+      })
+      expect(pendingGrant.value).toBeUndefined()
+    } finally {
+      setTwitchOverview(undefined)
+      clearGrant()
+      root.unmount()
     }
   })
 

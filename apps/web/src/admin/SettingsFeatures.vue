@@ -32,8 +32,7 @@ import CheckinOutbox from './CheckinOutbox.vue'
 import FeatureList from './FeatureList.vue'
 import { FEATURES, type Service, unusedBy } from './features'
 import { errorToast } from './toasts'
-import { twitchOverview } from './status'
-import { clearGrant, markGrantSeen, pendingGrant, requestScopes } from './scopes'
+import { requestScopes } from './scopes'
 import { saveServices, useServices } from './services'
 
 // Settings › features. `run` is the page's action runner (it sets `busy`, then refreshes the Twitch overview and the
@@ -49,12 +48,18 @@ const props = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()
-const overview = twitchOverview
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
 const disableDialog = ref<InstanceType<typeof CheckinDisableDialog>>()
 const checkinOutbox = ref<InstanceType<typeof CheckinOutbox>>()
 const checkinState = computed(() => props.modules?.find((m) => m.id === 'checkin'))
+// Check-ins turned on elsewhere (a sign-in's grant, scopes.ts useGrant) read the outbox again too.
+watch(
+  () => checkinState.value?.enabled,
+  (on, was) => {
+    if (on && was === false) checkinOutbox.value?.load().catch(report)
+  },
+)
 
 const putModule = (id: string, enabled: boolean, close = false) =>
   props.run(async () => {
@@ -141,28 +146,10 @@ const restoreService = (service: Service) =>
 // A whole group at once (FeatureList, already confirmed): check-in going off asks pause or close first, and nothing
 // is sent if that is cancelled. Applied one by one; a failure shows its reason and the real state is read again.
 const pendingBulk = ref<{ id: string; enabled: boolean }[]>()
-// A feature that needs Twitch scopes (FeatureList) opens the permission list with them ticked. Features ticked while
-// off, from here or any other page's list (scopes.ts pendingGrant), turn on once a sign-in grants their scopes; a
-// sign-in that is declined or never finished leaves them off.
+// A feature that needs Twitch scopes (FeatureList) opens the permission list with them ticked; features ticked while
+// off turn on once a sign-in grants their scopes (scopes.ts useGrant).
 const grantThenEnable = (scopes: string[], changes: { id: string; enabled: boolean }[]) =>
   props.run(() => requestScopes(scopes, router, changes))
-// Read on each fresh overview only, never on the grant changing, so it always compares the latest read.
-watch(
-  overview,
-  (o) => {
-    const p = pendingGrant.value
-    if (!p || !o) return
-    // Until the new sign-in shows its code, a signed-in overview is still the one from before it.
-    if (o.status.state === 'pending') {
-      if (!p.seen) markGrantSeen()
-      return
-    }
-    if (!p.seen) return
-    clearGrant()
-    if (o.status.state === 'signed_in' && p.scopes.every((s) => o.scopes?.includes(s))) void applyBulk(p.changes, false)
-  },
-  { immediate: true },
-)
 
 function bulkModules(changes: { id: string; enabled: boolean }[]) {
   const offCheckin = changes.some((c) => c.id === 'checkin' && !c.enabled) && checkinState.value?.enabled

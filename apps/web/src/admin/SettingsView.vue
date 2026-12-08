@@ -80,7 +80,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { revealCurrentTab } from './tabs'
-import { FEATURES, isOn, shareModules } from './features'
+import { FEATURES, isOn, reloadModules, useModules } from './features'
 import SettingsAbout from './SettingsAbout.vue'
 import SettingsBackup from './SettingsBackup.vue'
 import SettingsConnections from './SettingsConnections.vue'
@@ -129,6 +129,9 @@ watch([section, () => route.hash], ([s, hash]) =>
 )
 
 const modules = ref<Schemas['ModuleState'][]>()
+// Switches also flip outside this page (a sign-in turning on what was ticked, another window): follow the shared list.
+const shared = useModules().modules
+watch(shared, (list) => list && (modules.value = list))
 const loadFailed = ref(false)
 const busy = ref(false)
 // One live stream for the page: the OBS status (connections) and the paired devices (console).
@@ -175,9 +178,10 @@ async function refreshTwitch() {
   setTwitchOverview(await api(client.GET('/api/admin/twitch')))
 }
 
+// Read into the shared list, so an older answer never replaces a newer one, here or on the tabs.
 async function refreshModules() {
-  modules.value = await api(client.GET('/api/admin/modules'))
-  shareModules(modules.value)
+  await reloadModules()
+  modules.value = shared.value ?? modules.value
 }
 
 async function refresh() {
