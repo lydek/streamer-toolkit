@@ -49,7 +49,7 @@
         <p v-else class="empty-cell">{{ t('musicRequests.empty') }}</p>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
-          <Button :label="t('musicRequests.settings')" severity="secondary" disabled />
+          <Button :label="t('musicRequests.settings')" text disabled />
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@
         <p v-else class="empty-cell">{{ t('avatar.noItems') }}</p>
         <div class="tbl-foot">
           <span class="note">{{ t('avatar.itemsNote') }}</span>
-          <Button :label="t('avatar.addItem')" icon="pi pi-plus" disabled />
+          <Button :label="t('avatar.addItem')" icon="pi pi-plus" text disabled />
         </div>
       </section>
     </div>

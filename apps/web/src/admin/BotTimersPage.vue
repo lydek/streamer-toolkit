@@ -41,7 +41,7 @@
         </table>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
-          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
+          <Button :label="t('bot.timers.add')" icon="pi pi-plus" text :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
         </div>
       </section>
     </div>

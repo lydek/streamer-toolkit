@@ -55,7 +55,7 @@
         </table>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
-          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
+          <Button :label="t('bot.commands.add')" icon="pi pi-plus" text :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
         </div>
       </section>
     </div>

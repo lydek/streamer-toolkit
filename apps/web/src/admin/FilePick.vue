@@ -26,7 +26,16 @@
     />
   </div>
   <span v-else class="pick">
-    <Button ref="button" :label="label" :icon="icon" severity="secondary" :disabled="disabled" :aria-describedby="describedBy" @click="open" />
+    <Button
+      ref="button"
+      :label="label"
+      :icon="icon"
+      :severity="text ? undefined : 'secondary'"
+      :text="text"
+      :disabled="disabled"
+      :aria-describedby="describedBy"
+      @click="open"
+    />
     <span v-if="hint" :id="hintId" class="hint">{{ hint }}</span>
   </span>
   <input :id="inputId" ref="input" type="file" hidden :accept="accept" :multiple="multiple" :disabled="disabled" @change="changed" />
@@ -49,6 +58,8 @@ const props = withDefaults(
     accept?: string
     multiple?: boolean
     disabled?: boolean
+    /** A text button, as an add button at the end of a table's foot (prototype `.btn-text`). */
+    text?: boolean
     /** The hidden input's ID. */
     inputId?: string
     /** An element naming what the file is for (e.g. its form row's label), read with the button. */
