@@ -540,13 +540,5 @@ void loadHistory()
   text-align: end;
 }
 
-.unit-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
 
-.unit-field :deep(.p-inputnumber-input) {
-  width: 5rem;
-}
 </style>

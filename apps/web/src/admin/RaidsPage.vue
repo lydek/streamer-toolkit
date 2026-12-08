@@ -69,16 +69,17 @@
           <p v-else-if="emptyText" class="empty-cell">{{ emptyText }}</p>
           <div v-if="settings" class="exclude">
             <label for="raid-exclude">{{ t('raids.exclude') }}</label>
-            <InputNumber
-              v-model="settings.exclude_days"
-              input-id="raid-exclude"
-              :min="0"
-              :max="EXCLUDE_MAX"
-              :use-grouping="false"
-              input-class="days"
-              :suffix="t('raids.days')"
-              @blur="saveExclude"
-            />
+            <span class="unit-field">
+              <InputNumber
+                v-model="settings.exclude_days"
+                input-id="raid-exclude"
+                :min="0"
+                :max="EXCLUDE_MAX"
+                :use-grouping="false"
+                @blur="saveExclude"
+              />
+              <span>{{ t('raids.days') }}</span>
+            </span>
           </div>
         </section>
       </div>
@@ -300,10 +301,6 @@ void loadLive()
   gap: 0.5rem;
   padding: 0.75rem;
   border-top: 1px solid var(--p-content-border-color);
-}
-
-.exclude :deep(.days) {
-  width: 5.5rem;
 }
 
 .raids {

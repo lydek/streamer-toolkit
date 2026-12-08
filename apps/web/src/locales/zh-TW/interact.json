@@ -518,7 +518,7 @@
     "viewers": "{n} 人",
     "picked": "抽到 {name}！",
     "exclude": "排除這幾天內揪過的",
-    "days": " 天",
+    "days": "天",
     "followsNeeded": "需要 user:read:follows 權限才能列出追隨中正在直播的頻道。",
     "noneLive": "追隨的頻道現在沒有人在直播。",
     "allExcluded": "正在直播的 {n} 台最近都揪過了。",

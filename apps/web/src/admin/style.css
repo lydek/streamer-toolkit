@@ -170,6 +170,23 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   overflow-x: auto;
 }
 
+/* A number with its unit: one box width and a unit slot, so the boxes on a card end at the same x whatever the
+   unit (prototype .num-unit). A card with a longer unit sets --unit-w on itself. */
+.unit-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.unit-field .p-inputnumber-input {
+  width: 5rem;
+}
+
+.unit-field > :last-child:not(.p-inputnumber) {
+  min-width: var(--unit-w, 2.5em);
+  white-space: nowrap;
+}
+
 /* The table's heading, its text when it has no rows and its foot stay put while a wide table scrolls under them. */
 .tbl-wrap > :is(.tbl-head, .tbl-top, .tbl-foot, .empty-cell) {
   position: sticky;
