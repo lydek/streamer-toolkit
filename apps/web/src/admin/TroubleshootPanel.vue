@@ -39,9 +39,9 @@
         </dd>
         <dt>OBS</dt>
         <dd>
-          <span class="dot" :class="conn.obs_connected ? 'ok' : 'bad'" aria-hidden="true"></span>
-          {{ t(conn.obs_connected ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
-          <RouterLink v-if="!conn.obs_connected" to="/settings/connections#obs" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
+          <span class="dot" :class="obsUp ? 'ok' : 'bad'" aria-hidden="true"></span>
+          {{ t(obsUp ? 'troubleshoot.connected' : 'troubleshoot.disconnected') }}
+          <RouterLink v-if="!obsUp" to="/settings/connections#obs" class="fix">{{ t('troubleshoot.fix') }}</RouterLink>
         </dd>
       </dl>
     </section>
@@ -82,18 +82,21 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
 import PerformancePanel from './PerformancePanel.vue'
 import { saveFile } from './save'
+import { obsConnected } from './status'
 
 type Level = 'error' | 'warn' | 'info'
 const LEVELS: Level[] = ['error', 'warn', 'info']
 
 const { t, locale } = useI18n()
 const conn = shallowRef<Schemas['Connections']>()
+// OBS follows the live state like every other OBS status; the read only covers the time it is unknown.
+const obsUp = computed(() => obsConnected.value ?? conn.value?.obs_connected)
 const twitch = shallowRef<Schemas['Overview']>()
 const checking = ref(false)
 const level = ref<Level>('warn')

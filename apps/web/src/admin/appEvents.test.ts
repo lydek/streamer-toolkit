@@ -4,12 +4,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { client } from './api'
 import { useAppEvents } from './appEvents'
-import { servicesDown, setServicesDown } from './status'
+import { obsConnected, servicesDown, setObsConnected, setServicesDown } from './status'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 afterEach(() => {
   setServicesDown({ twitch: false, obs: false })
+  setObsConnected(undefined)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -32,7 +33,14 @@ it('handles live events without an app bar: feeds servicesDown and stops its soc
   sockets[0].onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { ...empty, 'obs.status': [obs] } }) })
   await flushPromises()
   expect(servicesDown.obs).toBe(true)
+  expect(obsConnected.value).toBe(false)
+  const up = { ...obs, id: 'o2', seq: 2, payload: { state: 'connected', reason: null } }
+  sockets[0].onmessage!({ data: JSON.stringify(up) })
+  await flushPromises()
+  expect(servicesDown.obs).toBe(false)
+  expect(obsConnected.value).toBe(true)
 
   wrapper.unmount()
   expect(sockets[0].close).toHaveBeenCalled()
+  expect(obsConnected.value).toBeUndefined()
 })

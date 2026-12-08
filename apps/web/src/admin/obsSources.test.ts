@@ -79,6 +79,19 @@ describe('obsPresence', () => {
     expect(obsPresence('/overlay/leaderboard/?board=bits&period=stream', lb).kind).toBe('in')
     expect(obsPresence('/overlay/leaderboard/?board=chat&period=stream', lb).kind).toBe('missing')
   })
+
+  it('takes whether OBS is connected from the live state when it is known, over an older read', () => {
+    const inScene = data([source('A', '/overlay/chat/', ['Game'])])
+    // The read saw OBS, but it has gone since.
+    expect(obsPresence('/overlay/chat/', inScene, false)).toEqual({ kind: 'offline' })
+    // OBS is back, but the read is from before: nothing to show until the next one.
+    expect(obsPresence('/overlay/chat/', { ...inScene, connected: false }, true)).toEqual({ kind: 'checking' })
+    expect(obsPresence('/overlay/chat/', undefined, true)).toEqual({ kind: 'checking' })
+    expect(obsPresence('/overlay/chat/', inScene, true)).toEqual({ kind: 'in', scenes: 1, live: true })
+    // Unknown (loading, the Host's own connection lost): the read decides.
+    expect(obsPresence('/overlay/chat/', inScene, undefined)).toEqual({ kind: 'in', scenes: 1, live: true })
+    expect(obsPresence('/overlay/chat/', { ...inScene, connected: false }, undefined)).toEqual({ kind: 'offline' })
+  })
 })
 
 describe('obsProblems', () => {

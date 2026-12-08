@@ -23,7 +23,7 @@
       "fix": "修正",
       "twitch": { "ok": "Twitch 已登入", "bad": "Twitch 還沒登入" },
       "eventsub": { "ok": "EventSub 已連線", "bad": "EventSub 還沒連上，收不到聊天、特效與兌換" },
-      "obs": { "ok": "OBS 已連線", "bad": "OBS 還沒連上" },
+      "obs": { "ok": "OBS 已連線", "bad": "OBS 沒有連上" },
       "overlay": {
         "chat": { "ok": "聊天室已放進 OBS", "bad": "聊天室還沒放進 OBS" },
         "alerts": { "ok": "特效已放進 OBS", "bad": "特效還沒放進 OBS" },
@@ -133,7 +133,7 @@
         "relogin": "需要重新登入"
       },
       "obs": {
-        "reconnecting": "重新連線中",
+        "reconnecting": "沒有連上",
         "error": "連線失敗"
       }
     }
@@ -261,7 +261,7 @@
       "noPlaylist": "還沒選過歌單",
       "nothingToPlay": "歌單裡沒有能播的歌",
       "sent": "已送出測試：{row} · {button}",
-      "connected": "OBS 已連上",
+      "connected": "OBS 已連線",
       "notInObs": "還沒放進 OBS",
       "unknown": "無法確認",
       "featureOff": "功能已關閉"

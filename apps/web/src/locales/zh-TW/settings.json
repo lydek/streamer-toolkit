@@ -270,7 +270,7 @@
     "failed": "連不上",
     "latency": "{ms} 毫秒",
     "connected": "已連線",
-    "disconnected": "沒有連線",
+    "disconnected": "沒有連上",
     "subscriptions": "{n} 個訂閱",
     "log": "最近的記錄",
     "level": "等級",
