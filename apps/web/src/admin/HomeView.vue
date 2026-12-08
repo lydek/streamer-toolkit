@@ -548,7 +548,7 @@ async function refresh() {
   modules.value = shared.value ?? modules.value
 }
 
-// Toasts sit under a modal drawer's top layer, so results show inside the drawer while it is modal.
+// A modal drawer makes the toasts inert (not clickable, not read out), so results show inside it while it is modal.
 function notify(text: string, error: boolean) {
   if (document.querySelector('.drawer-dialog[open]')) notice.value = { text, error }
   else toast.add(error ? errorToast(text) : successToast(text))

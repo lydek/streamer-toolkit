@@ -14,19 +14,17 @@
     <ChatDock v-if="!bare" />
   </div>
   <CloseHint />
-  <!-- Fits the window below 600px instead of the default 25rem width. -->
-  <!-- OpenVue autofocuses a toast's close button, which takes the focus a deleted row or replaced form left behind. -->
-  <Toast position="bottom-right" :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }" :close-button-props="{ autofocus: false }" />
+  <ToastLayer />
   <ScopePicker />
 </template>
 
 <script setup lang="ts">
-import Toast from 'openvue/toast'
 import AppBar from './AppBar.vue'
 import ChatDock from './ChatDock.vue'
 import { applyTextSize, useTextSize } from './textsize'
 import CloseHint from './CloseHint.vue'
 import ScopePicker from './ScopePicker.vue'
+import ToastLayer from './ToastLayer.vue'
 import { computed, watchEffect } from 'vue'
 import FeatureOffPage from './FeatureOffPage.vue'
 import { closedFeature, useModules } from './features'

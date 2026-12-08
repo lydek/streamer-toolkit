@@ -123,6 +123,18 @@ main :is(form, p) {
   max-width: 48rem;
 }
 
+/* The toast container is a popover (ToastLayer.vue): drop the browser's popover box, keep OpenVue's placement. */
+.p-toast[popover] {
+  top: auto;
+  left: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+}
+
 /* Notifications sit at the bottom right, clear of a chat panel docked there (ChatDock.vue gives its width) and of
    group tabs put at the bottom. !important: OpenVue writes the toast's position as an inline style. */
 .p-toast.p-toast-bottom-right {

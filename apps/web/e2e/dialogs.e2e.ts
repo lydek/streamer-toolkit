@@ -35,3 +35,67 @@ test('a feature ticked while signing in from the home drawer turns on after the 
   await pushAdmin(page, twitchStatus({ client_id: 'cid', scopes: ['user:write:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } }, 101))
   await expect.poll(() => puts).toEqual([['/api/admin/modules/bot', { enabled: true, close: false }]])
 })
+
+/** The element the browser draws above all the others: the last one of its top layer. */
+async function topmost(page: Page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.getDocument')
+  const { nodeIds } = await cdp.send('DOM.getTopLayerElements')
+  const classes = []
+  for (const nodeId of nodeIds) {
+    const { node } = await cdp.send('DOM.describeNode', { nodeId })
+    if (node.nodeName.startsWith('::')) continue // a ::backdrop
+    const at = node.attributes?.indexOf('class') ?? -1
+    classes.push(at < 0 ? '' : node.attributes![at + 1])
+  }
+  await cdp.detach()
+  return classes.at(-1)
+}
+
+const reward = {
+  id: 'own', title: 'Hydrate', prompt: '', cost: 100, background_color: '#9146FF', is_enabled: true, is_paused: false,
+  is_user_input_required: false, skip_queue: false, cooldown_seconds: null, max_per_stream: null,
+  max_per_user_per_stream: null, manageable: true,
+}
+
+test('toasts stay above an open dialog, whether they come before or after it', async ({ page }) => {
+  await openAdmin(page, { modules: [{ id: 'rewards', enabled: true, closed: false }] })
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [reward] }))
+  let fail = () => {}
+  await page.route('**/api/admin/rewards/*', async (r) => {
+    await new Promise<void>((done) => (fail = done))
+    await r.fulfill({ status: 500, json: { code: 'e2e.failed' } })
+  })
+  await page.goto('/admin/rewards')
+  const toast = page.locator('.p-toast-message')
+  const add = page.getByRole('button', { name: zh.rewards.add })
+  const dialog = page.locator('dialog.reward-dialog')
+  const flip = async () => {
+    const sent = page.waitForRequest('**/api/admin/rewards/*')
+    await page.getByRole('switch').first().click()
+    await sent
+  }
+
+  // The answer arrives after the dialog opened.
+  await flip()
+  await add.click()
+  await expect(dialog).toBeVisible()
+  fail()
+  await expect(toast).toBeVisible()
+  await expect.poll(() => topmost(page)).toContain('p-toast')
+  // Bottom right, where OpenVue put it before it was a popover (polled: the toast slides in).
+  const gap = async () => {
+    const box = (await toast.boundingBox())!
+    const view = page.viewportSize()!
+    return Math.max(view.width - box.x - box.width, view.height - box.y - box.height)
+  }
+  await expect.poll(gap).toBeLessThan(60)
+
+  // It outlives the dialog, and a dialog opened over it goes under it too.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(toast).toBeVisible()
+  await add.click()
+  await expect(dialog).toBeVisible()
+  await expect.poll(() => topmost(page)).toContain('p-toast')
+})
