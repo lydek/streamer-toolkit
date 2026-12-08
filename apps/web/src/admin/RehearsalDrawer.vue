@@ -7,7 +7,7 @@
       <ul class="rehearsal-list">
         <li v-for="id in BUILT_IN" :key="id">
           <span>{{ t(`rehearsal.scripts.${id}`) }}</span>
-          <Button :label="t('rehearsal.start')" icon="pi pi-play" size="small" severity="secondary" @click="runBuiltIn(id, 'normal').catch(failed)" />
+          <Button :label="t('rehearsal.start')" icon="pi pi-play" size="small" severity="secondary" @click="runBuiltIn(id, 'normal', t(`rehearsal.scripts.${id}`)).catch(failed)" />
         </li>
       </ul>
       <Button :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" text @click="stopScript().catch(() => {})" />

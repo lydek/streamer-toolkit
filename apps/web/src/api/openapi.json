@@ -19983,6 +19983,68 @@
           }
         }
       },
+      "RehearsalEvent": {
+        "type": "object",
+        "description": "A `rehearsal.state` event exactly as `/ws/admin` sends it when a script starts, ends or is stopped. Admin only:\noverlay sockets never get it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/RehearsalPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/RehearsalType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "RehearsalPayload": {
+        "type": "object",
+        "description": "The `rehearsal.state` payload; `running` is null once the script has ended or was stopped.",
+        "properties": {
+          "running": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RunningScript"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RehearsalType": {
+        "type": "string",
+        "enum": [
+          "rehearsal.state"
+        ]
+      },
       "ReportLine": {
         "type": "object",
         "description": "A log line in the report: no message text, so no names, IDs or secrets.",
@@ -20394,12 +20456,33 @@
           "script"
         ],
         "properties": {
+          "name": {
+            "type": "string",
+            "description": "What the stop bar calls this run (a built-in script's or the imported file's name), cut to 100 characters."
+          },
           "script": {
             "type": "string",
             "description": "The script file's text: `{\"steps\": [{\"type\": \"chat\" | \"alert\" | \"checkin\" | \"stop\", \"at\": <ms>, …}]}`."
           },
           "speed": {
             "$ref": "#/components/schemas/Speed"
+          }
+        }
+      },
+      "RunningScript": {
+        "type": "object",
+        "description": "The script running now.",
+        "required": [
+          "name",
+          "ends_at"
+        ],
+        "properties": {
+          "ends_at": {
+            "type": "string",
+            "description": "When the last step plays."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -21247,6 +21330,13 @@
               "$ref": "#/components/schemas/PresentationQueueEvent"
             },
             "description": "At most one: the latest presentation queue status."
+          },
+          "rehearsal.state": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RehearsalEvent"
+            },
+            "description": "At most one: the rehearsal script running. Admin only, so absent from overlay snapshots."
           },
           "screen.appearance": {
             "type": "array",

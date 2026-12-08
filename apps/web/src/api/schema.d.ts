@@ -6545,6 +6545,27 @@ export interface components {
             /** @description The booth's own reason, in Chinese; show it as text only. */
             reason: string;
         };
+        /**
+         * @description A `rehearsal.state` event exactly as `/ws/admin` sends it when a script starts, ends or is stopped. Admin only:
+         *     overlay sockets never get it.
+         */
+        RehearsalEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["RehearsalPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["RehearsalType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description The `rehearsal.state` payload; `running` is null once the script has ended or was stopped. */
+        RehearsalPayload: {
+            running?: components["schemas"]["RunningScript"] | null;
+        };
+        /** @enum {string} */
+        RehearsalType: "rehearsal.state";
         /** @description A log line in the report: no message text, so no names, IDs or secrets. */
         ReportLine: {
             at: string;
@@ -6681,9 +6702,17 @@ export interface components {
          */
         RewardUse: "checkin" | "sound" | "media" | "songs" | "random_song";
         RunScript: {
+            /** @description What the stop bar calls this run (a built-in script's or the imported file's name), cut to 100 characters. */
+            name?: string;
             /** @description The script file's text: `{"steps": [{"type": "chat" | "alert" | "checkin" | "stop", "at": <ms>, …}]}`. */
             script: string;
             speed: components["schemas"]["Speed"];
+        };
+        /** @description The script running now. */
+        RunningScript: {
+            /** @description When the last step plays. */
+            ends_at: string;
+            name: string;
         };
         Scene: {
             /**
@@ -6979,6 +7008,8 @@ export interface components {
             "overlay.connections"?: components["schemas"]["OverlayConnectionsEvent"][];
             /** @description At most one: the latest presentation queue status. */
             "presentation.queue": components["schemas"]["PresentationQueueEvent"][];
+            /** @description At most one: the rehearsal script running. Admin only, so absent from overlay snapshots. */
+            "rehearsal.state"?: components["schemas"]["RehearsalEvent"][];
             /** @description At most one: the built-in overlays' theme and text size. */
             "screen.appearance": components["schemas"]["AppearanceEvent"][];
             /** @description At most one: the break card. */

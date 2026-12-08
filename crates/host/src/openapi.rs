@@ -179,6 +179,8 @@ use crate::{
         crate::console::Device,
         crate::console::DevicesPayload,
         crate::console::ConsoleDevicesEvent,
+        crate::rehearsal::RehearsalPayload,
+        crate::rehearsal::RehearsalEvent,
         obs::ObsStatusEvent,
         obs::ObsStateEvent,
         queue::PresentationQueueEvent,

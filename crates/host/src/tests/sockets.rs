@@ -473,3 +473,59 @@ async fn a_chat_burst_answers_at_once_and_sends_each_message_from_another_viewer
         );
     }
 }
+
+#[tokio::test]
+async fn the_admin_socket_says_which_rehearsal_runs() {
+    /// The `running` of the next `rehearsal.state`, skipping what else the Host sends.
+    async fn running(socket: &mut Socket) -> serde_json::Value {
+        loop {
+            let Some(WsMessage::Text(frame)) = next(socket).await else {
+                panic!("a rehearsal.state event");
+            };
+            let event: serde_json::Value = serde_json::from_str(&frame).unwrap();
+            if event["type"] == "rehearsal.state" {
+                return event["payload"]["running"].clone();
+            }
+        }
+    }
+    async fn run(port: u16, name: &str, at: u64) {
+        let script = serde_json::json!({ "steps": [{ "type": "stop", "at": at }] }).to_string();
+        let body = serde_json::json!({ "speed": "normal", "script": script, "name": name });
+        http(
+            port,
+            "POST",
+            "/api/admin/simulate/script",
+            &body.to_string(),
+        )
+        .await;
+    }
+    let port = serve().await;
+    let mut socket = connect(port, "/ws/admin").await;
+    socket.send(WsMessage::text(TOKEN)).await.unwrap();
+    snapshot(&mut socket).await;
+
+    run(port, &"長".repeat(101), 60_000).await;
+    let first = running(&mut socket).await;
+    assert_eq!(first["name"], "長".repeat(100));
+    assert!(first["ends_at"].is_string());
+
+    // A window opened now (or after F5) is told by its snapshot; the name loses its outer spaces.
+    run(port, "  second  ", 60_000).await;
+    assert_eq!(running(&mut socket).await["name"], "second");
+    let mut late = connect(port, "/ws/admin").await;
+    late.send(WsMessage::text(TOKEN)).await.unwrap();
+    let state = snapshot(&mut late).await["payload"]["rehearsal.state"].clone();
+    assert_eq!(state[0]["payload"]["running"]["name"], "second");
+
+    // Replacing a run never says nothing runs; stopping does.
+    http(port, "POST", "/api/admin/simulate/script/stop", "").await;
+    assert!(running(&mut socket).await.is_null());
+    assert!(running(&mut late).await.is_null());
+
+    // So does reaching the last step, after which there is nothing to stop.
+    run(port, "short", 50).await;
+    assert_eq!(running(&mut socket).await["name"], "short");
+    assert!(running(&mut socket).await.is_null());
+    let res = http(port, "POST", "/api/admin/simulate/script/stop", "").await;
+    assert!(res.contains("rehearsal.not_running"), "{res}");
+}

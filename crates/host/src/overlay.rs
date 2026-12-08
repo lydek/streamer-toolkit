@@ -159,6 +159,7 @@ const ADMIN_ONLY: &[&str] = &[
     "template.status",
     "console.devices",
     "clips.shoutouts",
+    "rehearsal.state",
 ];
 
 impl From<Stage> for OverlayKind {
@@ -702,6 +703,9 @@ struct SnapshotPayload {
     /// At most one: the paired console devices. Admin only, so absent from overlay snapshots.
     #[serde(rename = "console.devices", default)]
     console_devices: Vec<crate::console::ConsoleDevicesEvent>,
+    /// At most one: the rehearsal script running. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "rehearsal.state", default)]
+    rehearsal_state: Vec<crate::rehearsal::RehearsalEvent>,
 }
 
 #[cfg(test)]
@@ -736,6 +740,7 @@ mod tests {
                 "template.status",
                 "checkin.outbox",
                 "console.devices",
+                "rehearsal.state",
                 "checkin.changed",
                 "redemption.changed",
                 "presentation.queue",
@@ -782,6 +787,7 @@ mod tests {
             "checkin.outbox",
             "console.devices",
             "clips.shoutouts",
+            "rehearsal.state",
             "chat.message",
             "chat.removed",
             "chat.first",
@@ -975,6 +981,15 @@ mod tests {
             payload: serde_json::json!({ "devices": [{
                 "id": "d1", "name": "OBS", "createdAt": "2026-11-29T09:00:00.000Z", "lastUsedAt": "2026-11-29T10:00:00.000Z"
             }] }),
+        });
+        bus.retain("rehearsal.state", 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "rh".into(),
+            event_type: "rehearsal.state",
+            version: 1,
+            occurred_at: "2026-12-09T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "running": { "name": "mine.json", "ends_at": "2026-12-09T10:00:09.000Z" } }),
         });
         bus.retain("template.status", 1);
         bus.publish(toolkit_core::bus::Event {

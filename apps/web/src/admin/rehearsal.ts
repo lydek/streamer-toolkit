@@ -62,18 +62,18 @@ const scripts = (slots: number): Record<BuiltIn, { steps: Step[] }> => ({
 })
 
 /** Plays a built-in script fitted to the current card; without the check-in settings, a card of 10. */
-export async function runBuiltIn(id: BuiltIn, speed: Speed) {
+export async function runBuiltIn(id: BuiltIn, speed: Speed, name: string) {
   const slots = await api(client.GET('/api/admin/checkin/settings')).then(
     (s) => s.card_slots,
     () => 10,
   )
-  return runScript(JSON.stringify(builtIn(id, slots)), speed)
+  return runScript(JSON.stringify(builtIn(id, slots)), speed, name)
 }
 
 /** Plays a script's text; the Host makes every step a simulation and refuses a broken file naming where. */
-export function runScript(script: string, speed: Speed) {
+export function runScript(script: string, speed: Speed, name: string) {
   if (new Blob([script]).size > SCRIPT_MAX_BYTES) return Promise.reject(new ApiError('rehearsal.too_large'))
-  return api(client.POST('/api/admin/simulate/script', { body: { script, speed } }))
+  return api(client.POST('/api/admin/simulate/script', { body: { script, speed, name } }))
 }
 
 export const stopScript = () => api(client.POST('/api/admin/simulate/script/stop'))
