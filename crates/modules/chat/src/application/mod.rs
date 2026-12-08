@@ -326,16 +326,21 @@ impl ChatService {
             }
             return;
         }
+        // A partner channel's Shared Chat message is never a first chat here: it counts as already marked.
+        let shared = message.shared_from.is_some();
         let early = firsts
             .early
             .iter()
             .position(|id| *id == message.id)
-            .and_then(|i| firsts.early.remove(i));
+            .and_then(|i| firsts.early.remove(i))
+            .filter(|_| !shared);
         let first = early.is_some();
         if firsts.shown.len() == RECENT_IDS {
             firsts.shown.pop_front();
         }
-        firsts.shown.push_back((message.id.clone(), first));
+        firsts
+            .shown
+            .push_back((message.id.clone(), first || shared));
         if source == Source::Twitch
             && let Some((tx, ask)) = &self.storage
         {
@@ -370,7 +375,7 @@ impl ChatService {
         let mut firsts = self.firsts.lock().unwrap();
         let shown = firsts.shown.iter().position(|(m, _)| *m == id);
         if self.stopping.load(Ordering::Relaxed) {
-            if shown.is_some() {
+            if shown.is_some_and(|i| !firsts.shown[i].1) {
                 self.record_missed_write(Lost::FirstMark);
             }
             return;
@@ -743,6 +748,41 @@ mod tests {
                 "message late false",
                 "first late"
             ]
+        );
+    }
+
+    #[test]
+    fn a_partner_channels_shared_message_is_shown_but_never_a_first_chat() {
+        let (_tmp, modules) = modules();
+        let published = Arc::new(Mutex::new(Vec::new()));
+        let (on_message, on_first) = (published.clone(), published.clone());
+        let chat = ChatService::with_publisher(
+            modules,
+            move |m, _, first| {
+                on_message
+                    .lock()
+                    .unwrap()
+                    .push(format!("message {} {first}", m.id))
+            },
+            |_| {},
+            move |id| on_first.lock().unwrap().push(format!("first {id}")),
+        );
+        let shared = |id: &str| ChatMessage {
+            shared_from: Some(toolkit_core::events::SharedChannel {
+                user_id: "99".into(),
+                login: "partner".into(),
+                name: "Partner".into(),
+            }),
+            ..message(id)
+        };
+        chat.first_chat("early".into());
+        chat.receive(shared("early"), Source::Twitch);
+        chat.receive(shared("late"), Source::Twitch);
+        chat.first_chat("late".into());
+
+        assert_eq!(
+            *published.lock().unwrap(),
+            ["message early false", "message late false"]
         );
     }
 

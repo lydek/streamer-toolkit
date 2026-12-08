@@ -414,6 +414,38 @@ async fn chatters_go_by_their_latest_login_and_name_in_the_time_asked() {
     );
 }
 
+#[tokio::test]
+async fn a_partner_channels_shared_messages_are_stored_but_never_ranked_or_counted() {
+    let pool = pool().await;
+    let at = time_text(Timestamp::now());
+    let shared = |id: &str, user: &str| ChatMessage {
+        shared_from: Some(toolkit_core::events::SharedChannel {
+            user_id: "99".into(),
+            login: "partner".into(),
+            name: "Partner".into(),
+        }),
+        ..message(id, user, "hi", &at)
+    };
+    SqliteChat::new(pool.clone())
+        .store(&[
+            (message("own", "7", "hi", &at), Some("s1".into()), false),
+            (shared("theirs", "8"), Some("s1".into()), false),
+            (shared("both", "7"), Some("s1".into()), false),
+        ])
+        .await
+        .unwrap();
+
+    assert_eq!(recent_messages(&pool, 10).await.unwrap().len(), 3);
+    assert_eq!(
+        top_chatters(&pool, None, None, &[], None, 10)
+            .await
+            .unwrap(),
+        [("U7".to_owned(), 1)]
+    );
+    assert_eq!(session_chat_counts(&pool, "s1").await.unwrap().0, 1);
+    assert_eq!(count_between(&pool, None, None).await.unwrap().0, 1);
+}
+
 /// The ranking before it counted per viewer first: every message in the time, latest per viewer by window.
 async fn top_chatters_by_window(
     pool: &SqlitePool,

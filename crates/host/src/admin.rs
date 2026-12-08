@@ -221,6 +221,44 @@ impl AdminState {
         self.status_changed.subscribe()
     }
 
+    /// Hands a chat message from Twitch to everything that acts on chat, then to the chat itself. A partner channel's
+    /// Shared Chat message is only shown and logged here: nothing else gets it.
+    pub(crate) fn chat_delivery(&self) -> Arc<dyn Fn(ChatMessage) + Send + Sync> {
+        let chat = self.chat.clone();
+        let checkin = self.checkin.clone();
+        let counters = self.counters.clone();
+        let chat_viewers = self.viewers.clone();
+        let chat_bot = self.bot.clone();
+        let song_requests = self.songs.clone();
+        let so_commands = self.shoutouts.clone();
+        // While Twitch's first-chat mark cannot be read, a viewer the toolkit never saw before counts instead.
+        let irc_up = self.irc_connected.clone();
+        Arc::new(move |m| {
+            if m.shared_from.is_none() {
+                let seen = chat_viewers.receive_chat_seen(&m, Source::Twitch);
+                let irc = irc_up.lock().unwrap().1;
+                let (firsts, returns, message) = (chat.clone(), chat_bot.clone(), m.clone());
+                tokio::spawn(async move {
+                    let seen = seen.await;
+                    if seen.new && !irc {
+                        firsts.first_chat(message.id.clone());
+                    }
+                    // The last sighting before this message, so 回訪 never counts the message itself.
+                    returns.receive_return(&message, seen.last_seen_before);
+                });
+                checkin.receive_chat(&m, Source::Twitch);
+                chat_bot.receive_chat(&m, Source::Twitch);
+                // The chat bot's replies never request a song or give a shoutout.
+                if !chat_bot.is_own(&m) {
+                    song_requests.receive_chat(&m, Source::Twitch);
+                    so_commands.receive_chat(&m, Source::Twitch);
+                }
+                counters.receive_chat(&m, Source::Twitch);
+            }
+            chat.receive(m, Source::Twitch)
+        })
+    }
+
     /// Connects chat (and its check-in and counter commands), alerts, redemptions (and their reward sounds) and the stream's
     /// start and end for `auth`, and checks whether the stream is live (every minute while live, less often offline; both wait until signed in);
     /// stops the tasks of the previous auth.
@@ -241,32 +279,22 @@ impl AdminState {
             self.stream.receive(StreamChange::SignedOut);
             return;
         }
-        let chat = self.chat.clone();
         let removals = self.chat.clone();
         let alerts = self.alerts.clone();
         let activity = self.activity.clone();
         let redemption = self.redemption.clone();
-        let checkin = self.checkin.clone();
-        let counters = self.counters.clone();
         let marathon = self.counters.clone();
         let sounds = self.sounds.clone();
         let media = self.screen_tools.clone();
         let chat_window = self.chat_window.clone();
         let settle_dir = self.data_dir.clone();
-        // One handle per delivery: chat, alerts and redemptions each record their viewer.
-        let (chat_viewers, alert_viewers, redemption_viewers) = (
-            self.viewers.clone(),
-            self.viewers.clone(),
-            self.viewers.clone(),
-        );
+        // One handle per delivery: alerts and redemptions each record their viewer.
+        let (alert_viewers, redemption_viewers) = (self.viewers.clone(), self.viewers.clone());
         let (stream, checked) = (self.stream.clone(), self.stream.clone());
         let contests = self.contests.clone();
-        let chat_bot = self.bot.clone();
-        let song_requests = self.songs.clone();
         let song_redemptions = self.songs.clone();
         let thanks = self.bot.clone();
         let raid_shoutouts = self.shoutouts.clone();
-        let so_commands = self.shoutouts.clone();
         // A replaced task may still report before it is aborted; only the newest one counts.
         let reporter = |state: &Arc<Mutex<(u64, bool)>>| -> Arc<dyn Fn(bool) + Send + Sync> {
             let state = state.clone();
@@ -299,9 +327,7 @@ impl AdminState {
             }) as Arc<dyn Fn(bool) + Send + Sync>
         };
         let irc_connected = reporter(&self.irc_connected);
-        // While Twitch's first-chat mark cannot be read, a viewer the toolkit never saw before counts instead.
-        let irc_up = self.irc_connected.clone();
-        let (first_chats, fallback_chat) = (self.chat.clone(), self.chat.clone());
+        let first_chats = self.chat.clone();
         let check = StreamCheck {
             helix: Helix::new(&self.endpoints.helix, auth.clone(), self.http.clone()),
             deliver: Arc::new(move |c| checked.receive(c)),
@@ -315,29 +341,7 @@ impl AdminState {
             url: self.endpoints.eventsub.clone(),
             helix: Helix::new(&self.endpoints.helix, auth.clone(), self.http.clone()),
             tls: self.tls.clone(),
-            deliver: Arc::new(move |m| {
-                let seen = chat_viewers.receive_chat_seen(&m, Source::Twitch);
-                let irc = irc_up.lock().unwrap().1;
-                let (firsts, returns, message) =
-                    (fallback_chat.clone(), chat_bot.clone(), m.clone());
-                tokio::spawn(async move {
-                    let seen = seen.await;
-                    if seen.new && !irc {
-                        firsts.first_chat(message.id.clone());
-                    }
-                    // The last sighting before this message, so 回訪 never counts the message itself.
-                    returns.receive_return(&message, seen.last_seen_before);
-                });
-                checkin.receive_chat(&m, Source::Twitch);
-                chat_bot.receive_chat(&m, Source::Twitch);
-                // The chat bot's replies never request a song or give a shoutout.
-                if !chat_bot.is_own(&m) {
-                    song_requests.receive_chat(&m, Source::Twitch);
-                    so_commands.receive_chat(&m, Source::Twitch);
-                }
-                counters.receive_chat(&m, Source::Twitch);
-                chat.receive(m, Source::Twitch)
-            }),
+            deliver: self.chat_delivery(),
             deliver_alert: Arc::new(move |a| {
                 alert_viewers.receive_alert(&a, Source::Twitch);
                 thanks.receive_alert(&a, Source::Twitch);

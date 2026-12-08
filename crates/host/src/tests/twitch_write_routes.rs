@@ -1460,3 +1460,126 @@ async fn the_emergency_stop_and_switching_the_module_off_stop_the_clip_player() 
         .await;
     }
 }
+
+#[tokio::test]
+async fn a_partner_channels_shared_chat_is_logged_and_reaches_nothing_else() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
+    settings::update(&dir, |s| {
+        s.twitch_client_id = "cid".into();
+        s.bot.greetings.first_chat.enabled = true;
+        s.bot.greetings.first_chat.message = "歡迎 {觀眾}".into();
+    })
+    .unwrap();
+    toolkit_core::modules::Modules::load(dir.clone())
+        .set_enabled(toolkit_core::modules::BOT, true)
+        .unwrap();
+    let mut config = test_config();
+    config.db = db::open(&dir).await.unwrap();
+    config.data_dir = dir;
+    keep_alive(&mut config, tmp);
+    config.twitch_secrets = Arc::new(SignedIn(&["user:write:chat"]));
+    config.twitch.helix = fake_helix(fake.clone()).await;
+    let pool = config.db.clone();
+    let composed = compose::compose(config).unwrap();
+    let (admin, chat) = (composed.admin.clone(), composed.chat.clone());
+    let app = router::router(composed);
+    for (uri, body) in [
+        (
+            "/api/admin/bot/commands",
+            serde_json::json!({ "name": "hi", "allowed": "everyone", "reply": "嗨 {觀眾}",
+                "cooldown_seconds": 0, "viewer_cooldown_seconds": 0, "enabled": true }),
+        ),
+        (
+            "/api/admin/counters",
+            serde_json::json!({ "name": "死亡", "command": "死", "allowed": "everyone", "per_stream": false }),
+        ),
+    ] {
+        let res = app
+            .clone()
+            .oneshot(req(Method::POST, uri, Some(body)))
+            .await
+            .unwrap();
+        assert!(res.status().is_success(), "{uri}: {}", res.status());
+    }
+
+    let deliver = admin.chat_delivery();
+    // The partner's messages go first: once the broadcaster's own viewer is served, theirs would have been too.
+    for (user, name, shared) in [("8", "友台", true), ("7", "小魚", false)] {
+        // Twitch's first-chat mark, here ahead of its message.
+        chat.first_chat(format!("{user}-0"));
+        for (i, text) in ["!hi", "!打卡", "!點歌 晴天", "!死"].iter().enumerate() {
+            deliver(toolkit_core::events::ChatMessage {
+                id: format!("{user}-{i}"),
+                broadcaster_id: "42".into(),
+                user_id: user.into(),
+                user_login: format!("u{user}"),
+                user_name: name.into(),
+                color: None,
+                text: (*text).into(),
+                fragments: Vec::new(),
+                badges: Vec::new(),
+                highlighted: false,
+                bits: 0,
+                reply: None,
+                twitch_badges: Vec::new(),
+                shared_from: shared.then(|| toolkit_core::events::SharedChannel {
+                    user_id: "99".into(),
+                    login: "partner".into(),
+                    name: "Partner".into(),
+                }),
+                sent_at: toolkit_core::time::Timestamp::now().to_string(),
+            });
+        }
+    }
+
+    let sql = |q: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>(q)
+                .fetch_all(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    let said = || -> Vec<String> {
+        let sent = fake.sent.lock().unwrap();
+        sent.iter()
+            .map(|b| b["message"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let checked_in = "SELECT v.twitch_user_id FROM checkin_records r \
+                      JOIN checkin_viewers v ON v.id = r.viewer_id";
+    let requested = "SELECT viewer_id FROM songs_reviews";
+    let counted = "SELECT CAST(value AS TEXT) FROM counter_counters";
+    let seen = "SELECT twitch_user_id FROM viewers";
+    let logged = "SELECT DISTINCT user_id FROM chat_messages ORDER BY user_id";
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while sql(checked_in).await.is_empty()
+            || sql(requested).await.is_empty()
+            || sql(counted).await != ["1"]
+            || sql(logged).await.len() < 2
+            || !said().iter().any(|m| m == "嗨 小魚")
+            || !said().iter().any(|m| m == "歡迎 小魚")
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the channel's own viewer was not served: {:?}", said()));
+
+    assert_eq!(sql(checked_in).await, ["7"], "check-in");
+    assert_eq!(sql(requested).await, ["7"], "song requests");
+    assert_eq!(sql(counted).await, ["1"], "counters");
+    assert_eq!(sql(seen).await, ["7"], "viewers list");
+    assert!(
+        !said().iter().any(|m| m.contains("友台")),
+        "bot commands and greetings: {:?}",
+        said()
+    );
+    assert_eq!(sql(logged).await, ["7", "8"], "chat log");
+}
