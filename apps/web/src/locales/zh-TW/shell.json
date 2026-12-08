@@ -17,6 +17,7 @@
     "more": "更多",
     "pending": "，{n} 項待處理",
     "edit": "編輯分頁",
+    "editDirect": "編輯",
     "streaming": "串流",
     "live": "直播中",
     "offline": "已下播",
@@ -32,7 +33,6 @@
       "restore": "還原預設",
       "cancel": "取消"
     },
-    "connections": "連線",
     "problem": "連線有問題：{names}",
     "groups": {
       "home": "首頁",
