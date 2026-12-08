@@ -38,6 +38,7 @@ const request = (id: string, title: string, more: object = {}) => ({
   random: false,
   requested_at: '2026-11-28T12:00:00.000000Z',
   finished_at: null,
+  key_shift: 0,
   ...more,
 })
 let board: { singing: unknown; queued: unknown[]; sung: unknown[]; reviews: unknown[] }
@@ -455,7 +456,8 @@ it('shows each accompaniment from 練唱台 and prepares the next songs that nee
 
   await button(w, t('singingBooth.practice')).trigger('click')
   await flushPromises()
-  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/open')
+  // The request and the song shown at that moment, so the Host never opens another one.
+  expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/open', { body: { request_id: 'r1', song_id: 's-r1' } })
 })
 
 it('carries on without states while 練唱台 is not connected', async () => {
@@ -529,5 +531,159 @@ describe('今天', () => {
     const w = await open()
     w.unmount()
     expect(clear).toHaveBeenCalled()
+  })
+})
+
+describe('KEY and practising from a row', () => {
+  const changed = () =>
+    FakeSocket.last.onmessage!({ data: JSON.stringify({ type: 'songs.changed', id: 'e', version: 1, seq: 2, occurredAt: '', source: 'system', payload: {} }) })
+  const keyButtons = (w: Awaited<ReturnType<typeof open>>) => [button(w, t('songs.keyDown')), button(w, t('songs.keyUp'))]
+  const ready = () => {
+    booth = { address: '127.0.0.1:8765', connected: true, requests: [{ id: 'r1', state: 'ready' }, { id: 'r2', state: 'ready' }, { id: 'r3', state: 'missing' }] }
+  }
+  /** A reply that waits until `answer` is called. */
+  function later() {
+    let answer!: (v: unknown) => void
+    const reply = new Promise((r) => (answer = r))
+    return { reply, answer }
+  }
+
+  it('is not there while 練唱台 is off, and while it is on it shows and changes the KEY even when not connected', async () => {
+    let w = await open()
+    expect(w.find('[data-key]').exists()).toBe(false)
+    w.unmount()
+
+    boothOn()
+    const put = vi.spyOn(client, 'PUT').mockImplementation((() => {
+      board = { ...board, singing: request('r1', '晴天', { key_shift: -1 }) }
+      return ok()
+    }) as never)
+    w = await open()
+    const key = w.get('[data-key]')
+    expect(key.attributes('role')).toBe('group')
+    expect(key.text()).toBe(t('songs.key', { n: '0' }))
+    await button(w, t('songs.keyDown')).trigger('click')
+    await flushPromises()
+    expect(put).toHaveBeenCalledWith('/api/admin/song-requests/{id}/key', { params: { path: { id: 'r1' } }, body: { key_shift: -1 } })
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '−1' }))
+  })
+
+  it('stops each way at the Host’s limits', async () => {
+    boothOn()
+    ;(board.singing as { key_shift: number }).key_shift = 6
+    const w = await open()
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '+6' }))
+    expect(keyButtons(w).map((b) => b.attributes('disabled') !== undefined)).toEqual([false, true])
+    board = { ...board, singing: request('r1', '晴天', { key_shift: -6 }) }
+    changed()
+    await flushPromises()
+    expect(keyButtons(w).map((b) => b.attributes('disabled') !== undefined)).toEqual([true, false])
+  })
+
+  it('waits on a slow save with the KEY and 練唱 off, then shows the new KEY', async () => {
+    boothOn()
+    ready()
+    const { reply, answer } = later()
+    vi.spyOn(client, 'PUT').mockImplementation((() => reply) as never)
+    const w = await open()
+    const practise = () => button(w, t('singingBooth.practice'))
+    expect(practise().attributes('disabled')).toBeUndefined()
+    await button(w, t('songs.keyUp')).trigger('click')
+    await flushPromises()
+    expect([...keyButtons(w), practise()].every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '0' }))
+    board = { ...board, singing: request('r1', '晴天', { key_shift: 1 }) }
+    answer({ data: undefined, response: new Response(null, { status: 204 }) })
+    await flushPromises()
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '+1' }))
+    expect([...keyButtons(w), practise()].every((b) => b.attributes('disabled') === undefined)).toBe(true)
+  })
+
+  it('keeps the KEY and says why when the Host refuses it', async () => {
+    boothOn()
+    vi.spyOn(client, 'PUT').mockImplementation((() => fail('songs.request_finished')) as never)
+    const w = await open()
+    await button(w, t('songs.keyUp')).trigger('click')
+    await flushPromises()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.request_finished') }))
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '0' }))
+    expect(keyButtons(w).every((b) => b.attributes('disabled') === undefined)).toBe(true)
+  })
+
+  it('lets the next song alone when the last song’s save answers after it started', async () => {
+    boothOn()
+    const [first, second] = [later(), later()]
+    vi.spyOn(client, 'PUT')
+      .mockImplementationOnce((() => first.reply) as never)
+      .mockImplementationOnce((() => second.reply) as never)
+    const w = await open()
+    await button(w, t('songs.keyUp')).trigger('click')
+    await flushPromises()
+    // 唱完了 elsewhere: 小幸運 is being sung now, at a KEY of its own, and can be changed at once.
+    board = { ...board, singing: request('r2', '小幸運', { key_shift: -2 }), queued: [] }
+    changed()
+    await flushPromises()
+    expect(w.get('[data-singing] .st-name b').text()).toBe('小幸運')
+    expect(keyButtons(w).every((b) => b.attributes('disabled') === undefined)).toBe(true)
+    await button(w, t('songs.keyDown')).trigger('click')
+    await flushPromises()
+    const done = { data: undefined, response: new Response(null, { status: 204 }) }
+    // 晴天's late answer neither frees 小幸運's buttons nor changes its KEY.
+    first.answer(done)
+    await flushPromises()
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '−2' }))
+    expect(keyButtons(w).every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+    board = { ...board, singing: request('r2', '小幸運', { key_shift: -3 }) }
+    second.answer(done)
+    await flushPromises()
+    expect(w.get('[data-key]').text()).toBe(t('songs.key', { n: '−3' }))
+    expect(keyButtons(w).every((b) => b.attributes('disabled') === undefined)).toBe(true)
+  })
+
+  it('keeps keyboard focus on the KEY button pressed, or on the other one at a limit', async () => {
+    boothOn()
+    ;(board.singing as { key_shift: number }).key_shift = 4
+    let next = 4
+    vi.spyOn(client, 'PUT').mockImplementation(((_: string, o: { body: { key_shift: number } }) => {
+      next = o.body.key_shift
+      board = { ...board, singing: request('r1', '晴天', { key_shift: next }) }
+      return ok()
+    }) as never)
+    const w = await open()
+    const up = () => button(w, t('songs.keyUp')).element as HTMLButtonElement
+    up().focus()
+    await button(w, t('songs.keyUp')).trigger('click')
+    await flushPromises()
+    expect(next).toBe(5)
+    expect(document.activeElement).toBe(up())
+    await button(w, t('songs.keyUp')).trigger('click')
+    await flushPromises()
+    // +6: 升 KEY stops, so focus goes to 降 KEY instead of the page.
+    expect(up().disabled).toBe(true)
+    expect(document.activeElement).toBe(button(w, t('songs.keyDown')).element)
+  })
+
+  it('practises a queued song from its row once its accompaniment is ready, sending that request and its song', async () => {
+    boothOn()
+    ready()
+    const post = vi.spyOn(client, 'POST').mockImplementation((() => ok()) as never)
+    const w = await open()
+    const mic = (title: string) => button(w, t('songs.practiceLabel', { title }))
+    expect(mic('告白氣球').attributes('disabled')).toBeDefined()
+    await mic('小幸運').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/singing-booth/open', { body: { request_id: 'r2', song_id: 's-r2' } })
+
+    // Drawn again or finished meanwhile: the Host says no, and the page says why.
+    post.mockImplementation((() => fail('singing_booth.request_gone')) as never)
+    await mic('小幸運').trigger('click')
+    await flushPromises()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.singing_booth.request_gone') }))
+  })
+
+  it('has no row 練唱 while 練唱台 is not connected', async () => {
+    boothOn()
+    const w = await open()
+    expect(w.findAll('button').some((b) => b.attributes('aria-label') === t('songs.practiceLabel', { title: '小幸運' }))).toBe(false)
   })
 })

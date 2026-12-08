@@ -118,3 +118,37 @@ test('the song list’s search box keeps the card’s padding instead of touchin
   const [box, card] = await Promise.all([search.boundingBox(), search.locator('xpath=ancestor::*[contains(@class,"tbl-wrap")][1]').boundingBox()])
   expect(box!.x - card!.x).toBeGreaterThanOrEqual(11)
 })
+
+test('KEY and a row’s 練唱 work from the keyboard, and fit at 390px', async ({ page }) => {
+  await mockAdmin(page, { modules: [...modules, { id: 'singing-booth', enabled: true, closed: false }] })
+  let key = 0
+  const board = () => ({ ...fullBoard, singing: { ...fullBoard.singing, key_shift: key }, reviews: [] })
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: board() }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.route('**/api/admin/singing-booth', (r) =>
+    r.fulfill({ json: { address: '127.0.0.1:8765', connected: true, requests: [{ id: 'r1', state: 'ready' }, { id: 'r2', state: 'ready' }, { id: 'r3', state: 'missing' }] } }),
+  )
+  await page.route('**/api/admin/song-requests/r1/key', (r) => {
+    key = r.request().postDataJSON().key_shift
+    return r.fulfill({ status: 204 })
+  })
+  await page.route('**/api/admin/singing-booth/open', (r) => r.fulfill({ status: 204 }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/songs')
+  const keyGroup = page.getByRole('group', { name: zh.songs.keyGroup })
+  await expect(keyGroup).toContainText(zh.songs.key.replace('{n}', '0'))
+
+  const up = keyGroup.getByRole('button', { name: zh.songs.keyUp })
+  await up.focus()
+  await page.keyboard.press('Enter')
+  await expect(keyGroup).toContainText(zh.songs.key.replace('{n}', '+1'))
+
+  const mic = page.getByRole('button', { name: zh.songs.practiceLabel.replace('{title}', long) })
+  const sent = page.waitForRequest((r) => r.url().endsWith('/api/admin/singing-booth/open'))
+  await mic.focus()
+  await page.keyboard.press('Space')
+  expect((await sent).postDataJSON()).toEqual({ request_id: 'r2', song_id: 's-r2' })
+  // 告白氣球 has no accompaniment yet.
+  await expect(page.getByRole('button', { name: zh.songs.practiceLabel.replace('{title}', '告白氣球') })).toBeDisabled()
+  expect(await scrollsSideways(page)).toBe(false)
+})
