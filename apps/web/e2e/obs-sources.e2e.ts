@@ -4,8 +4,9 @@ import { mockAdmin } from './fixtures'
 
 const modules = ['chat', 'alerts', 'checkin', 'counter', 'sound', 'bgm', 'screen-tools', 'warnings', 'polls'].map((id) => ({ id, enabled: true, closed: false }))
 
-async function open(page: Page) {
+async function open(page: Page, tabs?: 'bottom') {
   await mockAdmin(page, { modules })
+  if (tabs) await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position: tabs } }))
   await page.route('**/api/admin/obs/sources', (r) =>
     r.fulfill({ json: { connected: true, local: true, live_scene: 'Game', scenes: ['Opening', 'Game'], sources: [] } }),
   )
@@ -33,6 +34,14 @@ for (const [width, height] of [
     expect(oneLine).toBe(true)
   })
 }
+
+test('with the tab bar at the bottom the table still ends above it and only the table scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, 'bottom')
+  const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
+  expect(table!.y + table!.height).toBeLessThanOrEqual(bar!.y)
+  expect(await pageScrolls(page)).toBe(false)
+})
 
 test('a short window scrolls the whole page instead', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 500 })

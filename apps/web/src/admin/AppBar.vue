@@ -419,10 +419,14 @@ let tabsObserver: ResizeObserver | undefined
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
-  barObserver = new ResizeObserver(() =>
-    document.documentElement.style.setProperty('--appbar-h', `${bar.value?.offsetHeight ?? 0}px`),
-  )
+  // The bar at the bottom (App.vue) too: --bottom-tabs-h, 0 while the tabs are at the top.
+  const bottomTabs = document.getElementById('bottom-tabs')
+  barObserver = new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--appbar-h', `${bar.value?.offsetHeight ?? 0}px`)
+    document.documentElement.style.setProperty('--bottom-tabs-h', `${bottomTabs?.offsetHeight ?? 0}px`)
+  })
   if (bar.value) barObserver.observe(bar.value)
+  if (bottomTabs) barObserver.observe(bottomTabs)
   tabsObserver = new ResizeObserver(() => {
     moreMenu.value?.hide()
     void fit()
@@ -438,6 +442,7 @@ onBeforeUnmount(() => {
   barObserver?.disconnect()
   tabsObserver?.disconnect()
   document.documentElement.style.removeProperty('--appbar-h')
+  document.documentElement.style.removeProperty('--bottom-tabs-h')
 })
 </script>
 

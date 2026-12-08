@@ -431,14 +431,15 @@ async function change(item: ItemRow, what: ItemChange) {
 </script>
 
 <style scoped>
-/* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. */
+/* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. When the title is not
+   pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
 @media (min-height: 560px) {
   @container view (min-width: 64.0625rem) {
     .scene-panes {
       display: grid;
       grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
       gap: 1rem;
-      height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - 3rem);
+      height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--bottom-tabs-h, 0px) - 3rem);
       min-height: 24rem;
     }
 

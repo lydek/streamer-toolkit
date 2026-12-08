@@ -146,7 +146,7 @@ onUnmounted(() => {
   width: 380px;
   position: sticky;
   top: var(--appbar-h, 0px);
-  max-height: calc(100vh - var(--appbar-h, 0px));
+  max-height: calc(100vh - var(--appbar-h, 0px) - var(--bottom-tabs-h, 0px));
   display: flex;
   border-left: 1px solid var(--p-surface-700);
   background: var(--p-surface-900);
