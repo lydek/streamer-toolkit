@@ -37,13 +37,39 @@
         <tr class="group">
           <th :colspan="scene ? 6 : 4" scope="colgroup">{{ t(`nav.groups.${g.id}`) }}</th>
         </tr>
-        <tr v-for="r in g.rows" :key="r.key" :class="{ off: !r.entry.path }">
+        <tr
+          v-for="r in g.rows"
+          :id="r.key === 'leaderboard-other' ? r.key : undefined"
+          :key="r.key"
+          :class="{ off: !r.entry.path }"
+          :tabindex="r.key === 'leaderboard-other' ? -1 : undefined"
+        >
           <th scope="row">
             {{ rowName(r) }}
             <span v-if="r.sources.length > 1" class="chip">{{ t('obsSources.sources', { n: r.sources.length }) }}</span>
             <span v-if="!r.entry.path" class="sr-only">{{ t('home.unbuilt') }}</span>
           </th>
-          <td :data-label="t('obsSources.shows')" class="muted">{{ t(r.key === 'leaderboard-other' ? 'obsSources.desc.leaderboardOther' : `obsSources.desc.${r.entry.id}`) }}</td>
+          <td v-if="r.key === 'leaderboard-other'" :data-label="t('obsSources.shows')">
+            <div class="pick">
+              <Select
+                v-model="pick.board"
+                :options="BOARDS"
+                :option-label="(b: string) => t(`overlay.leaderboard.${b}`)"
+                :aria-label="t('obsSources.board')"
+                :disabled="!!saving"
+                size="small"
+              />
+              <Select
+                v-model="pick.period"
+                :options="PERIODS"
+                :option-label="(p: string) => t(`leaderboard.periods.${p}`)"
+                :aria-label="t('leaderboard.period')"
+                :disabled="!!saving"
+                size="small"
+              />
+            </div>
+          </td>
+          <td v-else :data-label="t('obsSources.shows')" class="muted">{{ t(`obsSources.desc.${r.entry.id}`) }}</td>
           <td :data-label="t('obsSources.inScene', { scene })" v-if="scene">
             <template v-if="r.url">
               <ToggleSwitch
@@ -92,7 +118,7 @@ import Button from 'openvue/button'
 import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -101,7 +127,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene } from './obsSources'
+import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene } from './obsSources'
 import { GROUPS } from './tabs'
 
 const { t } = useI18n()
@@ -129,13 +155,18 @@ async function load() {
 
 const off = computed(() => new Set((modules.value ?? []).filter((m) => !m.enabled).map((m) => m.id)))
 const rows = computed(() => overlayRows(data.value?.sources ?? [], off.value))
+// 「排行榜：其他」 acts on the board and period picked in it.
+const pick = reactive({ board: BOARDS[0], period: PERIODS[0] })
+const shown = computed(() =>
+  rows.value.map((r) => (r.key === 'leaderboard-other' ? pickedBoard(rows.value, pick.board, pick.period) : r)),
+)
 const groups = computed(() =>
-  GROUPS.map((g) => ({ id: g.id, rows: rows.value.filter((r) => r.entry.group === g.id) })).filter((g) => g.rows.length),
+  GROUPS.map((g) => ({ id: g.id, rows: shown.value.filter((r) => r.entry.group === g.id) })).filter((g) => g.rows.length),
 )
 const duplicates = computed(() => rows.value.filter((r) => r.sources.length > 1))
 const others = (r: OverlayRow) => r.scenes.filter((s) => s !== scene.value)
 
-const rowName = (r: OverlayRow) => overlayName(r, t)
+const rowName = (r: OverlayRow) => (r.key === 'leaderboard-other' ? t('obsSources.names.leaderboardOther') : overlayName(r, t))
 
 /** Looks at another scene on this page; OBS's live scene does not change. */
 function showScene(name: string) {
@@ -191,6 +222,12 @@ watch(
 
 .table {
   max-width: 72rem;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .via {

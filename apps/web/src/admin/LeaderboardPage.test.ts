@@ -75,7 +75,7 @@ it('shows every board side by side for the chosen period, without copy buttons a
   expect(checkins.text()).toContain('小魚')
   expect(checkins.text()).toContain(t('leaderboard.allCheckins'))
   expect(checkins.findAll('button')).toHaveLength(0)
-  expect(checkins.get('a.in-obs').attributes('href')).toBe('/obs-sources')
+  expect(checkins.get('a.in-obs').attributes('href')).toBe('/obs-sources#leaderboard-other')
 })
 
 it('says which periods of each board are in OBS', async () => {
