@@ -119,6 +119,26 @@ describe('ChatNow', () => {
     wrapper.unmount()
   })
 
+  it('stays at the newest line when an image loads and the list grows, unless the reader scrolled up', async () => {
+    const wrapper = setup(receive(EMPTY_LOG, [chat(1), chat(2)]))
+    const log = wrapper.get('[role="log"]')
+    const el = log.element as HTMLElement
+    await flushPromises()
+    const img = document.createElement('img')
+    el.append(img)
+    layout(el, 500)
+    img.dispatchEvent(new Event('load'))
+    expect(el.scrollTop).toBe(500)
+
+    el.scrollTop = 300
+    await log.trigger('scroll')
+    expect(wrapper.props('log').paused).toBe(true)
+    layout(el, 700)
+    img.dispatchEvent(new Event('load'))
+    expect(el.scrollTop).toBe(300)
+    wrapper.unmount()
+  })
+
   it('announces a lost connection', async () => {
     const wrapper = setup(EMPTY_LOG)
     expect(wrapper.get('[role="status"]').text()).toBe('')

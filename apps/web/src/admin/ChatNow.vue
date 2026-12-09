@@ -28,6 +28,7 @@
       :aria-label="t('chat.log')"
       :style="{ fontSize: `${chatDisplay.textSize}%` }"
       @scroll="onScroll"
+      @load.capture="follow"
     >
       <p v-if="!rows.length">{{ t('home.chatEmpty') }}</p>
       <!-- Viewer input only ever goes in as text ({{ }}), never as markup. Alerts sit among the lines by time. -->
@@ -135,6 +136,13 @@ function onScroll() {
     emit('update:log', pause(props.log))
   }
 }
+
+// The list grows after it is drawn (avatars, badges and emotes loading, a display setting changing): a list that
+// follows stays at its end; a paused one stays where the reader is.
+function follow() {
+  if (!props.log.paused) toBottom()
+}
+watch(chatDisplay, () => void nextTick(follow), { deep: true })
 
 async function jump() {
   emit('update:log', resume(props.log))
