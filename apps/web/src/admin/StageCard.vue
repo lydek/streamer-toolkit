@@ -18,12 +18,19 @@
     </div>
     <ul :id="`${headingId}-list`" class="plain checks" v-show="openChecks">
       <!-- An overlay not in OBS yet only warns: the stream works without it. -->
-      <li v-for="c in checks" :key="c.id" :class="c.ok ? 'ok' : c.id.startsWith('overlay.') ? 'warn' : 'bad'">
+      <li v-for="c in listed" :key="c.id" :class="c.ok ? 'ok' : c.id.startsWith('overlay.') ? 'warn' : 'bad'">
         <i :class="c.ok ? 'pi pi-check-circle' : c.id.startsWith('overlay.') ? 'pi pi-exclamation-circle' : 'pi pi-times-circle'" aria-hidden="true"></i>
         <span>{{ t(`stage.checks.${c.id}.${c.ok ? 'ok' : 'bad'}`) }}</span>
         <!-- An overlay is fixed on the OBS sources page, which adds it to a scene. -->
-        <ObsStatusLink v-if="!c.ok && c.id.startsWith('overlay.')" :overlay="`/overlay/${c.id.slice('overlay.'.length)}/`" class="fix" />
+        <ObsStatusLink v-if="!c.ok && c.id.startsWith('overlay.')" :overlay="pathOf(c)" class="fix" />
         <RouterLink v-else-if="!c.ok" :to="c.fix" class="fix">{{ t('stage.checks.fix') }}</RouterLink>
+      </li>
+      <!-- With OBS connected on this PC, the overlays not in it yet make one line that adds them all to the scene on
+           air, at their suggested size; where they go in it is left to OBS. -->
+      <li v-if="missing.length" class="warn">
+        <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+        <span>{{ t('stage.checks.missing', { n: missing.length, names: missingNames }) }}</span>
+        <Button :label="t('stage.checks.addAll')" text size="small" class="fix" @click="addAll" />
       </li>
     </ul>
   </section>
@@ -74,10 +81,16 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { ref, useId } from 'vue'
+import { useToast } from 'openvue/usetoast'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, api, client } from './api'
+import { OVERLAYS, addOverlay, missingFrom, useObsSources } from './obsSources'
+import type { Check } from './preStream'
 import type { StageState } from './stage'
 import ObsStatusLink from './ObsStatusLink.vue'
+import { errorToast, infoToast, successToast, warnToast } from './toasts'
 
 /** `masked`: which session numbers show as 「––」 until revealed (`reveal` with the number's ID). */
 const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; masked?: (id: string) => boolean }>()
@@ -92,6 +105,57 @@ const { shown, failed, notLive, checks, session, when, line, stats, exporting, e
   props.stage
 // 開播前檢查 starts unfolded.
 const openChecks = ref(true)
+
+const toast = useToast()
+const pathOf = (c: Check) => `/overlay/${c.id.slice('overlay.'.length)}/`
+const obsUp = computed(() => checks.value.some((c) => c.id === 'obs' && c.ok))
+// Where the overlays are in OBS (for 開播前檢查 only), read again once OBS connects.
+const obs = props.part === 'checklist' ? useObsSources() : undefined
+watch(obsUp, (up) => {
+  if (up && obs) useObsSources(true)
+})
+// OBS connected on this PC with a scene on air: the overlays not in OBS yet, merged into one line. Otherwise each keeps
+// its own line and link to the OBS sources page.
+const missing = computed(() => {
+  const d = obs?.value
+  if (!obsUp.value || !d?.connected || !d.local || !d.live_scene) return []
+  return checks.value.filter((c) => !c.ok && c.id.startsWith('overlay.'))
+})
+const listed = computed(() => checks.value.filter((c) => !missing.value.includes(c)))
+const missingNames = computed(() =>
+  missing.value.map((c) => t(`obsSources.names.${OVERLAYS.find((o) => o.path === pathOf(c))?.id}`)).join('、'),
+)
+
+/** Adds the missing overlays to the scene on air, one by one, leaving out any already in it (a group or a nested scene
+ *  counts), as OBS has it right now. One toast says how it went. */
+let adding = false
+async function addAll() {
+  if (adding) return
+  adding = true
+  try {
+    const data = await api(client.GET('/api/admin/obs/sources'))
+    const scene = data.live_scene
+    if (!data.connected || !data.local || !scene) return toast.add(errorToast(t('stage.checks.addFailed')))
+    const rows = missingFrom(scene, missing.value.map(pathOf), data)
+    if (!rows.length) return toast.add(infoToast(t('stage.checks.alreadyIn', { scene })))
+    let added = 0
+    let failed = 0
+    for (const r of rows) {
+      await addOverlay(scene, r, t).then(
+        () => added++,
+        () => failed++,
+      )
+    }
+    if (!failed) toast.add(successToast(t('stage.checks.added', { n: added, scene })))
+    else if (added) toast.add(warnToast(t('stage.checks.addedSome', { added, failed, scene })))
+    else toast.add(errorToast(t('stage.checks.addFailed')))
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+  } finally {
+    adding = false
+    useObsSources(true)
+  }
+}
 </script>
 
 <style scoped>

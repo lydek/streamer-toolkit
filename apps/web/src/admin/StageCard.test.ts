@@ -12,6 +12,8 @@ import { testRouter } from './testRouter'
 
 const { exportRecord } = vi.hoisted(() => ({ exportRecord: vi.fn() }))
 vi.mock('./streamRecord', () => ({ exportRecord }))
+const toastAdd = vi.hoisted(() => vi.fn())
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 
 const t = i18n.global.t
 
@@ -53,7 +55,14 @@ async function card(endedAt: string | null) {
   return wrapper
 }
 
-beforeEach(() => exportRecord.mockReset())
+// Each test reads OBS afresh: the shared read (obsSources.ts) is reused for a couple of seconds.
+let clock = Date.now()
+beforeEach(() => {
+  exportRecord.mockReset()
+  toastAdd.mockReset()
+  clock += 10_000
+  vi.spyOn(Date, 'now').mockImplementation(() => clock)
+})
 enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
 
@@ -131,6 +140,69 @@ describe('StageCard checks', () => {
     const link = row.get('a')
     expect(link.attributes('href')).toBe('/obs-sources')
     expect(link.text()).toBe(t('obsStatus.missing'))
+  })
+
+  describe('with OBS connected', () => {
+    const NONE_OPEN = { chat: 0, alerts: 0, checkin: 0, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 }
+    const modules = ['alerts', 'checkin', 'sound'].map((id) => ({ id, enabled: true, closed: false }))
+    // 打卡 is in the scene on air inside a group, its browser source not open (hidden in OBS, say).
+    const obsSources = (local: boolean) => ({
+      connected: true,
+      local,
+      live_scene: '唱歌',
+      scenes: ['唱歌'],
+      sources: [{ name: 'Card', overlay: '/overlay/checkin/', scenes: ['唱歌'], indirect: [{ scene: '唱歌', via: 'group' }] }],
+    })
+    async function checklist(local: boolean, post: ReturnType<typeof vi.fn> = vi.fn(() => Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) }))) {
+      vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+        Promise.resolve({ data: path === '/api/admin/obs/sources' ? obsSources(local) : null, response: new Response(null, { status: 200 }) })) as never)
+      vi.spyOn(client, 'POST').mockImplementation(post as never)
+      const live = { status: 'open', lastSeq: 1, obs: { state: 'connected' }, overlays: NONE_OPEN }
+      const wrapper = mount(Blocks, { props: { live, modules }, global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+      await flushPromises()
+      return { wrapper, post }
+    }
+    const names = ['alerts', 'checkin', 'sound'].map((id) => t(`obsSources.names.${id}`)).join('、')
+    const addAll = (w: ReturnType<typeof mount>) => w.findAll('.checks button').find((b) => b.text() === t('stage.checks.addAll'))
+
+    it('on this PC merges the overlays not in OBS into one line that adds only those not in the scene on air', async () => {
+      const { wrapper, post } = await checklist(true)
+      const warn = wrapper.findAll('.checks li.warn')
+      expect(warn).toHaveLength(1)
+      expect(warn[0].text()).toContain(t('stage.checks.missing', { n: 3, names }))
+      await addAll(wrapper)!.trigger('click')
+      await flushPromises()
+      const sent = post.mock.calls.map((c) => (c as unknown as [string, { body: { scene: string; overlay: string; width: number; height: number } }])[1].body)
+      expect(sent).toEqual([
+        expect.objectContaining({ scene: '唱歌', overlay: '/overlay/alerts/', width: 1920, height: 1080 }),
+        expect.objectContaining({ scene: '唱歌', overlay: '/overlay/sound/', width: 100, height: 100 }),
+      ])
+      expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('stage.checks.added', { n: 2, scene: '唱歌' }) }))
+    })
+
+    it('says how many were added and how many failed', async () => {
+      let n = 0
+      const post = vi.fn(() =>
+        ++n === 1
+          ? Promise.resolve({ data: undefined, response: new Response(null, { status: 204 }) })
+          : Promise.resolve({ error: { code: 'obs.request_failed' }, response: new Response(null, { status: 502 }) }),
+      )
+      const { wrapper } = await checklist(true, post)
+      await addAll(wrapper)!.trigger('click')
+      await flushPromises()
+      expect(toastAdd).toHaveBeenCalledTimes(1)
+      expect(toastAdd).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: 'warn', summary: t('stage.checks.addedSome', { added: 1, failed: 1, scene: '唱歌' }) }),
+      )
+    })
+
+    it('on another PC keeps a line and a link to the OBS sources page per overlay, with no button', async () => {
+      const { wrapper } = await checklist(false)
+      expect(addAll(wrapper)).toBeUndefined()
+      const warn = wrapper.findAll('.checks li.warn')
+      expect(warn).toHaveLength(3)
+      expect(warn.every((li) => li.get('a').attributes('href') === '/obs-sources')).toBe(true)
+    })
   })
 
   it('starts with every check, folds to none even with checks not ready, keeps the count, and unfolds again', async () => {
