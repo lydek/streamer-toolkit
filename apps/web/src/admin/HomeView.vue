@@ -432,6 +432,18 @@ watch(
   },
   { immediate: true },
 )
+// Song requests waiting for review, read again whenever the live socket says the requests changed.
+const songReviews = ref(0)
+let reviewsRead = 0
+watch(
+  () => [modules.value?.some((m) => m.id === 'songs' && m.enabled), songsChanged.value] as const,
+  async ([songs]) => {
+    const mine = ++reviewsRead
+    const n = songs ? await api(client.GET('/api/admin/song-requests')).then((b) => b.reviews.length, () => songReviews.value) : 0
+    if (mine === reviewsRead) songReviews.value = n
+  },
+  { immediate: true },
+)
 // Check-in redemptions that kept failing, read without opening the drawer (the poll is shared with it).
 const checkinOn = computed(() => !!modules.value?.some((m) => m.id === 'checkin' && m.enabled))
 const { outbox } = useCheckinOutbox(() => checkinOn.value)
@@ -440,6 +452,7 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
   const dead = checkinOn.value ? (outbox.value?.dead_letters.length ?? 0) : 0
   return [
     ...(dead ? [{ id: 'checkin:dead', icon: 'pi pi-exclamation-triangle', text: t('home.pendingCheckin', { n: dead }), drawer: 'checkin' }] : []),
+    ...(songReviews.value ? [{ id: 'songs:review', icon: 'pi pi-inbox', text: t('home.pendingSongs', { n: songReviews.value }), to: '/songs' }] : []),
     ...obsProblems(obsSources.value, sceneRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
   ]
 })
