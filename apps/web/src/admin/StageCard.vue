@@ -142,12 +142,18 @@ const openChecks = ref(true)
   margin: 0;
 }
 
+/* The fix link or OBS tag drops to its own line before it squeezes the item's name. */
 .checks li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
   min-height: 2.75rem;
   padding: 0.375rem 0;
+}
+
+.checks li > span {
+  flex: 1 1 10rem;
 }
 
 .checks li + li {
