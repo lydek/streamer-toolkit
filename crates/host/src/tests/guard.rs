@@ -188,8 +188,19 @@ async fn admin_gets_csp_and_spa_fallback() {
                  http://localhost:47810/overlay/checkin/"
             )
         );
+        assert_eq!(res.headers()[header::REFERRER_POLICY], "no-referrer", "{uri}");
     }
     assert!(!ADMIN_CSP.contains("frame-src"));
+    for directive in [
+        "default-src 'none'",
+        "media-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ] {
+        assert!(ADMIN_CSP.contains(directive), "{directive}");
+    }
 }
 
 #[tokio::test]
