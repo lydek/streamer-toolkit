@@ -71,8 +71,9 @@ use rust_embed::Embed;
 use tokio::net::TcpListener;
 
 // frame-src is added per port by `admin_csp`.
-const ADMIN_CSP: &str = "script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; \
-style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:";
+const ADMIN_CSP: &str = "default-src 'none'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; \
+style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; \
+media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const OVERLAY_CSP: &str = "script-src 'self'; object-src 'none'";
 /// The clip overlay may frame Twitch's official clip embed and nothing else.
 const CLIP_OVERLAY_CSP: &str =
@@ -302,6 +303,7 @@ fn static_file(uri: &Uri, admin_csp: &HeaderValue) -> Response {
     );
     if file_path.starts_with("admin/") {
         headers.insert(header::CONTENT_SECURITY_POLICY, admin_csp.clone());
+        headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
     } else if file_path.starts_with("overlay/clip/") {
         headers.insert(
             header::CONTENT_SECURITY_POLICY,

@@ -5,8 +5,9 @@ import type { Plugin, ProxyOptions } from 'vite'
 
 // All four must match crates/host/src/lib.rs (dev-server.test.ts checks them).
 export const ADMIN_CSP =
-  "script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; " +
-  "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:"
+  "default-src 'none'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; " +
+  "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; " +
+  "media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 export const OVERLAY_CSP = "script-src 'self'; object-src 'none'"
 export const CLIP_OVERLAY_CSP = "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv"
 export const PREVIEW_PATHS = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/']
@@ -83,6 +84,7 @@ export function devServer(): Plugin {
         if (!isHostPath(req.url)) {
           // Set here, not in server.headers: Vite applies server.headers last, which would replace the overlay CSP.
           res.setHeader('Content-Security-Policy', devCsp(req.url, req.headers.host))
+          if (!req.url?.startsWith('/overlay/')) res.setHeader('Referrer-Policy', 'no-referrer')
           // Sandboxed preview iframes have the null origin and load /@vite/client, /src/... as CORS module scripts.
           res.setHeader('Vary', 'Origin')
           if (req.headers.origin === 'null') res.setHeader('Access-Control-Allow-Origin', 'null')
