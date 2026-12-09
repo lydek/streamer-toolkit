@@ -152,3 +152,36 @@ test('KEY and a row’s 練唱 work from the keyboard, and fit at 390px', async 
   await expect(page.getByRole('button', { name: zh.songs.practiceLabel.replace('{title}', '告白氣球') })).toBeDisabled()
   expect(await scrollsSideways(page)).toBe(false)
 })
+
+test('switch rows: a long label stays on one line with the switch at the right end, and the hint runs under both', async ({ page }) => {
+  for (const [width, textSize] of [[1440, 100], [1440, 150], [390, 100]] as const) {
+    await mockAdmin(page, { modules, overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+    await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
+    await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { blocked: [], favor_old: true, fuzzy: true, hints: true, per_viewer: 2, random_days: 7, same_song_days: 3, reward_id: null, random_reward_id: null }, replies: {} } }))
+    await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+    await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/admin/song-rules')
+    for (const id of ['sr-fuzzy', 'sr-hint']) {
+      const label = page.locator(`#${id}`)
+      const row = label.locator('xpath=..')
+      const toggle = row.getByRole('switch')
+      await expect(toggle).toBeVisible()
+      const [l, r, s, lineHeight] = await Promise.all([
+        label.boundingBox(),
+        row.boundingBox(),
+        toggle.boundingBox(),
+        label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight)),
+      ])
+      const at = `${id} at ${width}px, ${textSize}%`
+      // On a phone a long label may wrap; the switch still sits beside it.
+      if (width > 390) expect(l!.height, `${at}: one line`).toBeLessThan(lineHeight * 1.5)
+      expect(r!.x + r!.width - (s!.x + s!.width), `${at}: switch at the right end`).toBeLessThan(2)
+      expect(s!.y, `${at}: switch beside the label`).toBeLessThan(l!.y + l!.height)
+    }
+    const row = page.locator('#sr-hint').locator('xpath=..')
+    const [r, h] = await Promise.all([row.boundingBox(), row.locator('.hint').boundingBox()])
+    expect(h!.x - r!.x, `hint at ${width}px, ${textSize}%: starts under the label`).toBeLessThan(2)
+    expect(h!.width, `hint at ${width}px, ${textSize}%: spans the row`).toBeGreaterThan(r!.width - 2)
+  }
+})

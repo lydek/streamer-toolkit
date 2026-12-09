@@ -34,6 +34,16 @@ defineProps<{
   border-top: 1px solid var(--p-surface-800);
 }
 
+/* A switch (or a short field at the right end): the label takes the rest of the row, so a long one stays on one
+   line, and the hint runs under both (as the prototype's switch rows). */
+.form-row.end {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.form-row.end .hint {
+  grid-column: 1 / -1;
+}
+
 .form-row.top {
   align-items: start;
 }
@@ -68,11 +78,6 @@ defineProps<{
 
   .form-row.top .label {
     padding-top: 0;
-  }
-
-  /* A switch is short: it stays beside its label. */
-  .form-row.end {
-    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 
