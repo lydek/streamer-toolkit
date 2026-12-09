@@ -383,6 +383,11 @@ const tintOf = (f: Feature) =>
   padding: 0.5rem 0 0.5rem 2rem;
 }
 
+/* Nothing to show under the switch (check-in holds nothing): no empty gap under the row. */
+.feat-settings:has(> :only-child:empty) {
+  display: none;
+}
+
 .feat-cat {
   margin: 0.75rem 0 0;
   color: var(--p-text-muted-color);

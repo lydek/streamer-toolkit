@@ -61,6 +61,14 @@ test('features not built yet say so and cannot be switched; home is always on', 
   await expect(sw(page, 'home')).toHaveCount(0)
 })
 
+test('check-in holding nothing leaves no empty space under its row', async ({ page }) => {
+  await openAdmin(page, { modules: structuredClone(ALL_ON) })
+  await page.route('**/api/admin/checkin/outbox', (r) => r.fulfill({ json: { pending: 0, oldest_pending_at: null, dead_letters: [] } }))
+  await page.goto('/admin/settings/features')
+  await expect(sw(page, 'checkin')).toBeChecked()
+  await expect(page.locator('li.feat .feat-settings')).toBeHidden()
+})
+
 test('search finds features by name or description', async ({ page }) => {
   await openFeatures(page)
   const search = page.getByRole('searchbox', { name: zh.features.search })
