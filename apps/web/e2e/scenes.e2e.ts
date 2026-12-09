@@ -207,6 +207,42 @@ test('stacked, the scenes go in a grid and the items table fills its card; on a 
   await expect.poll(measure).toEqual({ columns: 1, tableFills: true, nameWhole: true, noSideScroll: true })
 })
 
+// Stacked when narrow (800 × 900) and when wide but too short for two panes (1440 × 500, more across, so more scenes).
+for (const [count, fades, width, height] of [[9, true, 800, 900], [3, false, 800, 900], [30, true, 1440, 500]] as const) {
+  test(`stacked at ${width} × ${height}, ${count} scenes: the list ${fades ? 'is exactly three rows high, its last row fading until scrolled to the end' : 'stays within three rows and does not fade'}`, async ({ page }) => {
+    await mockAdmin(page)
+    const names = Array.from({ length: count }, (_, i) => `Scene ${i + 1}`)
+    const state = { scene: names[0], scenes: names.map((name) => ({ name, items: [] })), inputs: [], streaming: false, recording: false }
+    const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+    await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+      ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } })),
+    )
+    await page.setViewportSize({ width, height })
+    await page.goto('/admin/scenes')
+    const list = page.locator('.scene-list')
+    await expect(list.getByRole('button')).toHaveCount(count)
+    const box = () =>
+      list.evaluate((el) => {
+        const row = el.querySelector('li')!.getBoundingClientRect().height
+        return { height: el.clientHeight, three: 3 * row + 2 * parseFloat(getComputedStyle(el).rowGap), rows: new Set([...el.children].map((li) => Math.round(li.getBoundingClientRect().top))).size }
+      })
+    const b = await box()
+    if (fades) {
+      // More rows than fit: the box is three rows and two gaps, no half row showing.
+      expect(b.rows).toBeGreaterThan(3)
+      expect(Math.abs(b.height - b.three)).toBeLessThanOrEqual(1)
+      await expect(list).toHaveClass(/\bmore\b/)
+      await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+      await expect(list).not.toHaveClass(/\bmore\b/)
+      await list.evaluate((el) => el.scrollTo({ top: 0 }))
+      await expect(list).toHaveClass(/\bmore\b/)
+    } else {
+      expect(b.height).toBeLessThanOrEqual(b.three + 1)
+      await expect(list).not.toHaveClass(/\bmore\b/)
+    }
+  })
+}
+
 test('with the tab bar at the bottom both panes end above it; at the top they reach lower', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await mockAdmin(page)
