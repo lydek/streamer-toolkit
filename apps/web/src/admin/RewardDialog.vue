@@ -88,6 +88,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import { rewardDeleted } from './pendingCounts'
 import { successToast } from './toasts'
 
 type Reward = Schemas['ChannelReward']
@@ -202,7 +203,10 @@ function save() {
 function remove() {
   const reward = editing.value!
   return run(
-    () => api(client.DELETE('/api/admin/rewards/{id}', { params: { path: { id: reward.id } } })),
+    async () => {
+      await api(client.DELETE('/api/admin/rewards/{id}', { params: { path: { id: reward.id } } }))
+      rewardDeleted()
+    },
     t('rewards.dialog.deleted', { name: reward.title }),
   )
 }

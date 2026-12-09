@@ -626,9 +626,24 @@ mod tests {
     }
 
     async fn get(pool: &SqlitePool, query: &str) -> (u16, serde_json::Value) {
+        get_managed(pool, query, None).await
+    }
+
+    /// [`get`] with the port answering `managed` for the toolkit's rewards.
+    async fn get_managed(
+        pool: &SqlitePool,
+        query: &str,
+        managed: Option<&[&str]>,
+    ) -> (u16, serde_json::Value) {
         let service =
             RedemptionService::start(db::tests::repo(pool), db::tests::modules(), |_, _| {});
-        let res = http::routes(pool.clone(), Arc::new(service))
+        let ids: Option<std::collections::HashSet<String>> =
+            managed.map(|m| m.iter().map(|s| (*s).to_owned()).collect());
+        let port: crate::application::ManagedRewards = Arc::new(move || {
+            let ids = ids.clone();
+            Box::pin(async move { ids })
+        });
+        let res = http::routes(pool.clone(), Arc::new(service), port)
             .oneshot(
                 Request::get(format!("/api/admin/redemptions{query}"))
                     .body(Body::empty())
@@ -758,6 +773,39 @@ mod tests {
             (names(&page), page["total"].as_u64()),
             (vec!["Bob".to_owned()], Some(3))
         );
+    }
+
+    #[tokio::test]
+    async fn managed_keeps_to_the_toolkits_rewards_once_they_are_known() {
+        let pool = pool().await;
+        let repo = repo(&pool);
+        for (id, reward, status) in [
+            ("r-1", "own", RedemptionStatus::Unfulfilled),
+            ("r-2", "own", RedemptionStatus::Unfulfilled),
+            ("r-3", "dashboard", RedemptionStatus::Unfulfilled),
+            ("r-4", "own", RedemptionStatus::Fulfilled),
+        ] {
+            let mut e = event(id, RedemptionChange::Added, status);
+            e.reward_id = reward.into();
+            crate::application::record(&repo, e, Timestamp::now())
+                .await
+                .unwrap();
+        }
+        let waiting = "?status=unfulfilled&limit=1";
+        let managed = "?status=unfulfilled&managed=true&limit=1";
+        for (query, port, total) in [
+            (managed, Some(&["own"][..]), 2),
+            // Unknown (signed out, no scope, Twitch failing): every reward, as without the filter.
+            (managed, None, 3),
+            // Known to be none: nothing waits for the toolkit.
+            (managed, Some(&[][..]), 0),
+            (waiting, Some(&["own"][..]), 3),
+            ("?managed=false", Some(&["own"][..]), 4),
+        ] {
+            let (status, page) = get_managed(&pool, query, port).await;
+            assert_eq!(status, 200, "{query} {port:?}");
+            assert_eq!(page["total"], total, "{query} {port:?}");
+        }
     }
 
     #[tokio::test]

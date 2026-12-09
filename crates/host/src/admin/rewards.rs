@@ -192,6 +192,49 @@ pub(super) async fn fetch_rewards(
         .collect())
 }
 
+impl AdminState {
+    /// The rewards the toolkit made, for the redemption module's [`redemption::ManagedRewards`] port: `None` while
+    /// unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Read from Helix once per
+    /// broadcaster and kept until a reward is added, taken over or deleted here.
+    /// shortcut: a reward another copy of the toolkit (same Client ID) adds is not seen until a restart or a change
+    /// here; read again on a timer if that ever matters.
+    pub(crate) async fn managed_rewards(&self) -> Option<HashSet<String>> {
+        let twitch = self.twitch.read().await.clone();
+        let id = manager(&twitch).ok()?;
+        let generation = {
+            let kept = self.managed_rewards.lock().unwrap();
+            if let Some((who, ids)) = &kept.1
+                && *who == id
+            {
+                return Some(ids.clone());
+            }
+            kept.0
+        };
+        let helix = Helix::new(&self.endpoints.helix, twitch, self.http.clone());
+        let path = format!("{}&only_manageable_rewards=true", rewards_path(&id));
+        let ids: HashSet<String> = match helix.get_json(&path).await.and_then(reward_list) {
+            Ok(list) => list.into_iter().map(|r| r.id).collect(),
+            Err(e) => {
+                tracing::warn!(error = %e, "the toolkit's rewards could not be read");
+                return None;
+            }
+        };
+        let mut kept = self.managed_rewards.lock().unwrap();
+        if kept.0 == generation {
+            kept.1 = Some((id, ids.clone()));
+        }
+        Some(ids)
+    }
+
+    /// A reward was added, taken over or deleted, or the Client ID changed (Twitch ties the rewards to it): the next
+    /// [`Self::managed_rewards`] reads Twitch again.
+    pub(super) fn forget_managed_rewards(&self) {
+        let mut kept = self.managed_rewards.lock().unwrap();
+        kept.0 += 1;
+        kept.1 = None;
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/api/admin/rewards",
@@ -458,7 +501,10 @@ pub(super) async fn create_reward(
         .map(|r| (r.id.as_str(), r.title.as_str()))
         .collect();
     match create_on_twitch(&helix, &id, &existing, patch).await {
-        Ok(created) => Json(CreatedReward { id: created.id }).into_response(),
+        Ok(created) => {
+            s.forget_managed_rewards();
+            Json(CreatedReward { id: created.id }).into_response()
+        }
         Err(e) => e.response(),
     }
 }
@@ -495,7 +541,10 @@ pub(super) async fn delete_reward(
         ))
         .await
     {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(()) => {
+            s.forget_managed_rewards();
+            StatusCode::NO_CONTENT.into_response()
+        }
         Err(e) => rewards_error(e),
     }
 }
@@ -657,6 +706,7 @@ pub(super) async fn take_over_reward(
         Ok(created) => created,
         Err(e) => return e.response(),
     };
+    s.forget_managed_rewards();
     let (mut moved, mut not_moved) = (Vec::new(), Vec::new());
     let mut note = |what: RewardUse, result: Result<bool, String>| match result {
         Ok(true) => moved.push(what),

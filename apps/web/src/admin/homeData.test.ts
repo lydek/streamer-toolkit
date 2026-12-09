@@ -5,6 +5,7 @@ import { defineComponent, h, ref } from 'vue'
 import { client } from './api'
 import type { useDrawer } from './drawer'
 import { useHomeData } from './homeData'
+import { rewardDeleted } from './pendingCounts'
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
@@ -42,6 +43,21 @@ it('keeps the newer feed when an older read answers late', async () => {
   answers[0]!([{ id: 'older' }])
   await flushPromises()
   expect(home.feed.value).toEqual({ state: 'ready', items: [{ id: 'newer' }] })
+})
+
+it("reads the waiting redemptions again when which rewards are the toolkit's changes", async () => {
+  let total = 5
+  const get = vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve(ok({ items: [], total, failed_writes: 0 }))) as never)
+  const home = homeData()
+  await home.loadUnfulfilled()
+  expect(home.unfulfilled.value).toMatchObject({ state: 'ready', total: 5 })
+  // A reward deleted here: its redemptions are not the toolkit's any more.
+  total = 1
+  get.mockClear()
+  rewardDeleted()
+  await flushPromises()
+  expect(get).toHaveBeenCalledWith('/api/admin/redemptions', { params: { query: expect.objectContaining({ status: 'unfulfilled', managed: true }) } })
+  expect(home.unfulfilled.value).toMatchObject({ state: 'ready', total: 1 })
 })
 
 it('keeps the newer sound library when an older read answers late', async () => {

@@ -208,16 +208,26 @@ async fn fake_helix(fake: Fake) -> String {
                  Json(body): Json<serde_json::Value>| async move {
                     use axum::response::IntoResponse;
                     let status = body["status"].clone();
+                    // Echo the redemption and reward asked for, as Twitch does.
+                    let param = |key: &str| {
+                        q.as_deref()
+                            .unwrap_or_default()
+                            .split('&')
+                            .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='))
+                            .unwrap_or_default()
+                            .to_owned()
+                    };
+                    let (id, reward) = (param("id"), param("reward_id"));
                     f.redemptions
                         .lock()
                         .unwrap()
                         .push((q.unwrap_or_default(), body));
                     match *f.redemption_status.lock().unwrap() {
                         0 => Json(serde_json::json!({ "data": [{
-                            "broadcaster_id": "42", "id": "rd-1", "user_id": "7", "user_login": "fish",
+                            "broadcaster_id": "42", "id": id, "user_id": "7", "user_login": "fish",
                             "user_name": "小魚", "user_input": "", "status": status,
                             "redeemed_at": "2026-11-26T12:00:00Z",
-                            "reward": { "id": "r-own", "title": "每日打卡", "prompt": "", "cost": 100 }
+                            "reward": { "id": reward, "title": "每日打卡", "prompt": "", "cost": 100 }
                         }] }))
                         .into_response(),
                         code => StatusCode::from_u16(code).unwrap().into_response(),
@@ -849,6 +859,159 @@ async fn a_redemption_of_an_own_reward_is_fulfilled_or_refunded_and_the_record_f
     // Not a status Twitch takes from here.
     let res = app.oneshot(set("unfulfilled")).await.unwrap();
     assert_eq!(res.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn managed_redemptions_keep_to_the_toolkits_rewards_read_once_until_a_reward_changes() {
+    let fake = Fake::default();
+    let app = signed_in_app("managed-redemptions", &fake).await;
+    // One redemption of the toolkit's reward and one of the dashboard's, recorded from Twitch's answers.
+    for (redemption, reward) in [("rd-1", "r-own"), ("rd-2", "r-dash")] {
+        let res = app
+            .clone()
+            .oneshot(req(
+                Method::PUT,
+                &format!("/api/admin/redemptions/{redemption}/status"),
+                Some(serde_json::json!({ "reward_id": reward, "status": "canceled" })),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    }
+    let total = |query: &'static str| {
+        let app = app.clone();
+        async move {
+            let res = app.oneshot(req(Method::GET, query, None)).await.unwrap();
+            json(res).await["total"].clone()
+        }
+    };
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while total("/api/admin/redemptions").await != 2 {
+        assert!(tokio::time::Instant::now() < deadline, "not recorded");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+
+    *fake.reward_reads.lock().unwrap() = 0;
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
+    assert_eq!(
+        *fake.reward_reads.lock().unwrap(),
+        1,
+        "kept after the first read"
+    );
+
+    // A reward added here may be the next one redeemed: Twitch is read again.
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::POST,
+            "/api/admin/rewards",
+            Some(serde_json::json!({ "title": "喝水", "cost": 100 })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    *fake.reward_reads.lock().unwrap() = 0;
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
+    assert_eq!(*fake.reward_reads.lock().unwrap(), 1);
+
+    // Twitch failing: unknown, so every reward counts, and nothing is kept.
+    let res = app
+        .clone()
+        .oneshot(req(Method::DELETE, "/api/admin/rewards/r-new", None))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    *fake.list_status.lock().unwrap() = 503;
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 2);
+    *fake.list_status.lock().unwrap() = 0;
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
+}
+
+/// A stored sign-in of user 42 for whichever client ID the test sets, as after signing in again under a new one.
+struct SignedInFor(Arc<Mutex<&'static str>>);
+impl SecretStore for SignedInFor {
+    fn read(&self) -> Result<Option<String>, SecretStoreError> {
+        Ok(Some(
+            serde_json::json!({
+                "client_id": *self.0.lock().unwrap(), "access_token": "a", "refresh_token": "r",
+                "user_id": "42", "login": "me", "scopes": ["channel:manage:redemptions"]
+            })
+            .to_string(),
+        ))
+    }
+    fn write(&self, _: &str) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+    fn delete(&self) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn managed_redemptions_are_read_again_after_the_client_id_changes() {
+    let fake = Fake::default();
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
+    settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
+    let mut config = test_config();
+    config.db = db::open(&dir).await.unwrap();
+    config.data_dir = dir;
+    keep_alive(&mut config, tmp);
+    let client_id = Arc::new(Mutex::new("cid"));
+    config.twitch_secrets = Arc::new(SignedInFor(client_id.clone()));
+    config.twitch.helix = fake_helix(fake.clone()).await;
+    // Twitch knows the new client ID.
+    let oauth =
+        axum::Router::new().route("/device", axum::routing::post(|| async { StatusCode::OK }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    config.twitch.oauth = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, oauth).await.unwrap() });
+    let app = host_app(config);
+    let managed = || req(Method::GET, "/api/admin/redemptions?managed=true", None);
+
+    assert_eq!(
+        app.clone().oneshot(managed()).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(*fake.reward_reads.lock().unwrap(), 1);
+    // The same account, signed in under another app registration: its rewards are another list.
+    *client_id.lock().unwrap() = "cid2";
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::PUT,
+            "/api/admin/twitch/client-id",
+            Some(serde_json::json!({ "client_id": "cid2" })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.oneshot(managed()).await.unwrap().status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        *fake.reward_reads.lock().unwrap(),
+        2,
+        "not the old app's list"
+    );
+}
+
+#[tokio::test]
+async fn managed_redemptions_count_every_reward_without_the_manage_scope() {
+    let fake = Fake::default();
+    let app = signed_in_with("managed-no-scope", &fake, &["channel:read:redemptions"]).await;
+    let res = app
+        .oneshot(req(
+            Method::GET,
+            "/api/admin/redemptions?managed=true",
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(*fake.reward_reads.lock().unwrap(), 0, "Twitch is not asked");
 }
 
 #[tokio::test]

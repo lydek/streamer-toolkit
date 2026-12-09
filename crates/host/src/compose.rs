@@ -546,7 +546,13 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlay::admin_routes(overlays.clone()),
         source_settings::routes(obs.clone()),
         obs::routes(obs.clone()),
-        redemption::routes(config.db.clone(), redemption.clone()),
+        redemption::routes(config.db.clone(), redemption.clone(), {
+            let admin = admin.clone();
+            Arc::new(move || {
+                let admin = admin.clone();
+                Box::pin(async move { admin.managed_rewards().await })
+            })
+        }),
         checkin::routes(config.db.clone(), checkin.clone()),
         sound::routes(sounds.clone()),
         clips::routes(clips),

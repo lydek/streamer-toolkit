@@ -16,7 +16,7 @@ use std::sync::Arc;
 use toolkit_core::presentation::{PlayResult, PlayedKind};
 
 use crate::{
-    application::{ListFilter, RedemptionService},
+    application::{ListFilter, ManagedRewards, RedemptionService},
     domain::{Redemption, Status},
     infrastructure::db,
 };
@@ -137,6 +137,9 @@ pub struct RedemptionQuery {
     /// Part of the reward name; ASCII letters ignore case.
     reward: Option<String>,
     status: Option<RedemptionStatusName>,
+    /// `true`: only redemptions of rewards the toolkit made, which it can fulfill or refund; every reward while that
+    /// is unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.
+    managed: Option<bool>,
     /// Records to skip; default 0.
     offset: Option<u32>,
     /// Page size, 1 to 100; default 50.
@@ -157,12 +160,21 @@ fn error(status: StatusCode, code: &str) -> Response {
 pub(crate) struct Http {
     pool: SqlitePool,
     service: Arc<RedemptionService>,
+    managed: ManagedRewards,
 }
 
-pub fn routes(pool: SqlitePool, service: Arc<RedemptionService>) -> Router {
+pub fn routes(
+    pool: SqlitePool,
+    service: Arc<RedemptionService>,
+    managed: ManagedRewards,
+) -> Router {
     Router::new()
         .route("/api/admin/redemptions", get(list_redemptions))
-        .with_state(Http { pool, service })
+        .with_state(Http {
+            pool,
+            service,
+            managed,
+        })
 }
 
 fn filter(q: RedemptionQuery) -> Result<ListFilter, ()> {
@@ -182,6 +194,7 @@ fn filter(q: RedemptionQuery) -> Result<ListFilter, ()> {
         viewer: text(q.viewer),
         reward: text(q.reward),
         status: q.status.map(Status::from),
+        rewards: None,
         offset: q.offset.unwrap_or(0),
         limit,
     })
@@ -199,12 +212,22 @@ fn filter(q: RedemptionQuery) -> Result<ListFilter, ()> {
     )
 )]
 pub(crate) async fn list_redemptions(
-    State(Http { pool, service }): State<Http>,
+    State(Http {
+        pool,
+        service,
+        managed,
+    }): State<Http>,
     query: Result<Query<RedemptionQuery>, axum::extract::rejection::QueryRejection>,
 ) -> Response {
-    let Some(filter) = query.ok().and_then(|Query(q)| filter(q).ok()) else {
+    let Some((mut filter, only_managed)) = query.ok().and_then(|Query(q)| {
+        let only_managed = q.managed == Some(true);
+        filter(q).ok().map(|f| (f, only_managed))
+    }) else {
         return error(StatusCode::BAD_REQUEST, "redemption.invalid_filter");
     };
+    if only_managed {
+        filter.rewards = managed().await;
+    }
     let listed = match db::list(&pool, &filter).await {
         Ok((items, total)) => {
             let ids: Vec<String> = items.iter().map(|r| r.twitch_id.0.clone()).collect();

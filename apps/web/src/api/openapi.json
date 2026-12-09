@@ -7444,6 +7444,15 @@
             }
           },
           {
+            "name": "managed",
+            "in": "query",
+            "description": "`true`: only redemptions of rewards the toolkit made, which it can fulfil or refund; every reward while that\nis unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "description": "Records to skip; default 0.",
