@@ -20,11 +20,11 @@ test('signing in opens the permission list first, and sends exactly what is tick
   await page.getByRole('button', { name: zh.twitch.login }).click()
   const list = page.getByRole('dialog', { name: zh.features.scopes.pickTitle })
   await expect(list).toBeVisible()
-  // Polls is on, so it is ticked; the bot is off; features not built yet cannot be ticked.
+  // Polls is on, so it is ticked; the bot is off; features not built yet are not listed.
   await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.polls.name) })).toBeChecked()
   const bot = list.getByRole('checkbox', { name: new RegExp(zh.features.bot.name) })
   await expect(bot).not.toBeChecked()
-  await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.viewers.name) })).toBeDisabled()
+  await expect(list.getByRole('checkbox', { name: new RegExp(zh.features.viewers.name) })).toHaveCount(0)
   expect(sent).toEqual([])
 
   await bot.check()

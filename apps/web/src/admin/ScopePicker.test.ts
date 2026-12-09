@@ -56,12 +56,12 @@ describe('ScopePicker', () => {
     await press(w, t('twitch.cancel'))
     await done
 
-    // Granted: ticked; the filter, not built yet, does not hold on to the permission.
+    // Granted: ticked; the filter, not built yet, is not listed, so it does not hold on to the permission.
     setTwitchOverview({ ...twitchOverview.value!, scopes: ['user:read:chat', PIN] })
     done = signIn()
     await flushPromises()
     expect(box(w, 'chatPin').checked).toBe(true)
-    expect(box(w, 'chatFilter').checked).toBe(false)
+    expect(w.find('[data-feature="chatFilter"]').exists()).toBe(false)
     await w.get('[data-feature="chatPin"] input').trigger('click')
     await press(w, t('features.scopes.grant'))
     await done
@@ -69,7 +69,9 @@ describe('ScopePicker', () => {
     w.unmount()
   })
 
-  it('ticks what is granted, what was asked for and what is on, and keeps features not built yet out of reach', async () => {
+  it('ticks what is granted, what was asked for and what is on, brings the asked row into view, and leaves features not built yet out', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
     const w = open()
     const done = signIn(['channel:manage:broadcast'], [])
     await flushPromises()
@@ -78,7 +80,8 @@ describe('ScopePicker', () => {
     expect(box(w, 'polls').checked).toBe(true)
     expect(box(w, 'streamInfo').checked).toBe(true)
     expect(box(w, 'rewards').checked).toBe(false)
-    expect(box(w, 'chatFilter').disabled).toBe(true)
+    expect(w.find('[data-feature="chatFilter"]').exists()).toBe(false)
+    expect(scroll.mock.contexts).toEqual([w.get('[data-feature="streamInfo"]').element])
     expect(client.POST).not.toHaveBeenCalled()
 
     // Untick polls, tick rewards: the sign-in asks for exactly what is ticked, and the features ticked while off
