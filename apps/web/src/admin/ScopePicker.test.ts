@@ -117,6 +117,17 @@ describe('ScopePicker', () => {
     w.unmount()
   })
 
+  it('asking for the shoutout permission ticks the 推薦頻道 row and sends it', async () => {
+    const w = open()
+    const done = signIn(['moderator:manage:shoutouts'], [])
+    await flushPromises()
+    expect(box(w, 'shoutouts').checked).toBe(true)
+    await press(w, t('features.scopes.grant'))
+    expect(await done).toBe(true)
+    expect(client.POST.mock.calls.at(-1)![1].body.scopes).toContain('moderator:manage:shoutouts')
+    w.unmount()
+  })
+
   it('a cancelled list sends nothing and turns nothing on', async () => {
     const w = open()
     const done = signIn([], [{ id: 'stream-info', enabled: true }])
