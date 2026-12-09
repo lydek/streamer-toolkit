@@ -5,6 +5,7 @@ import ToastService from 'openvue/toastservice'
 import { createApp } from 'vue'
 import { i18n } from '../i18n'
 import App from './App.vue'
+import { openVueLocale } from './openVueLocale'
 import { router } from './router'
 import { startTheme, theme } from './theme'
 
@@ -13,10 +14,10 @@ createApp(App)
   .use(i18n)
   .use(router)
   // OpenVue stays in its dark scheme (admin/index.html carries the class); a light theme turns the surfaces around.
-  // `locale` is merged into OpenVue's defaults; only the strings our components read aloud are translated.
+  // `locale` is merged into OpenVue's defaults; only the strings our components show or read aloud are translated.
   .use(OpenVue, {
     theme: { preset: theme, options: { darkModeSelector: '.app-dark' } },
-    locale: { aria: { close: i18n.global.t('app.close') } },
+    locale: openVueLocale(),
   })
   .use(ToastService)
   .mount('#app')
