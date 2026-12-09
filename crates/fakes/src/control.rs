@@ -1,5 +1,5 @@
 //! The control API under `/_control/…` on the fake Twitch's port, and the
-//! `fake-services send|obs|eventsub|scenario|stats|fault` commands that call it. Only `127.0.0.1` ever serves it.
+//! `fake-services send|obs|eventsub|scenario|stats|fault|device` commands that call it. Only `127.0.0.1` ever serves it.
 
 use std::{
     io::{Read, Write},
@@ -20,7 +20,7 @@ use crate::{
     events::{self, Params},
     metrics::Fault,
     obs::{FakeObs, Stats},
-    twitch::FakeTwitch,
+    twitch::{DeviceMode, FakeTwitch},
 };
 
 #[derive(Clone)]
@@ -38,6 +38,7 @@ pub fn router(obs: FakeObs, twitch: FakeTwitch) -> Router {
         .route("/_control/scenario", post(scenario))
         .route("/_control/stats", post(stats))
         .route("/_control/fault", post(fault))
+        .route("/_control/device", post(device))
         .route("/_control/poll", post(poll))
         .route("/_control/prediction", post(prediction))
         .with_state(Fakes { obs, twitch })
@@ -94,6 +95,24 @@ pub fn fault_body(obs: &FakeObs, twitch: &FakeTwitch, body: &Value) -> Result<Va
     )
 }
 
+/// `{"mode": "approve"|"deny"|"expire", "after_ms"?}` sets how the next device code is answered.
+async fn device(State(fakes): State<Fakes>, Json(body): Json<Value>) -> Response {
+    reply(device_body(&fakes.twitch, &body))
+}
+
+fn device_body(twitch: &FakeTwitch, body: &Value) -> Result<Value, String> {
+    let mode = match body["mode"].as_str() {
+        Some("approve") => DeviceMode::Approve(Duration::from_millis(
+            number(&body["after_ms"]).unwrap_or(0.0).max(0.0) as u64,
+        )),
+        Some("deny") => DeviceMode::Deny,
+        Some("expire") => DeviceMode::Expire,
+        _ => return Err("a device mode is approve, deny or expire".into()),
+    };
+    twitch.set_next_device(mode);
+    Ok(json!({ "next_device": body["mode"], "after_ms": body["after_ms"] }))
+}
+
 fn reply(result: Result<Value, String>) -> Response {
     match result {
         Ok(result) => Json(result).into_response(),
@@ -113,6 +132,7 @@ pub fn run_command(obs: &FakeObs, twitch: &FakeTwitch, words: &[String]) -> Resu
             twitch.drop_eventsub();
             Ok(json!({}))
         }
+        "/_control/device" => device_body(twitch, &body),
         "/_control/poll" => poll_body(twitch, &body),
         "/_control/prediction" => prediction_body(twitch, &body),
         _ => Err(format!("{path} is not run in the panel")),
@@ -513,6 +533,23 @@ pub fn command(args: &[String]) -> Result<(&'static str, Value), String> {
             }
             Ok(("/_control/fault", body))
         }
+        "device" => {
+            let mode = rest.first().map(String::as_str);
+            body["mode"] = match mode {
+                Some("approve" | "deny" | "expire") => json!(mode),
+                _ => return Err("device needs approve [--after <time>], deny or expire".into()),
+            };
+            match &rest[1..] {
+                [] => {}
+                [flag, time] if flag == "--after" && mode == Some("approve") => {
+                    body["after_ms"] = json!(
+                        duration_ms(time).ok_or("--after needs a time like 500ms, 3s or 2m")?
+                    );
+                }
+                [other, ..] => return Err(format!("unexpected argument {other}")),
+            }
+            Ok(("/_control/device", body))
+        }
         "scenario" => {
             let name = rest.first().ok_or("scenario needs a name")?;
             if !SCENARIOS.iter().any(|(n, _)| n == name) {
@@ -623,6 +660,23 @@ mod tests {
             cmd(&["fault", "--clear"]).unwrap().1,
             json!({"clear": true})
         );
+        assert_eq!(
+            cmd(&["device", "approve", "--after", "5s"]).unwrap(),
+            (
+                "/_control/device",
+                json!({"mode": "approve", "after_ms": 5000})
+            )
+        );
+        assert_eq!(cmd(&["device", "deny"]).unwrap().1, json!({"mode": "deny"}));
+        for bad in [
+            &["device"][..],
+            &["device", "nope"],
+            &["device", "deny", "--after", "5s"],
+            &["device", "approve", "--after", "soon"],
+            &["device", "approve", "--after"],
+        ] {
+            assert!(cmd(bad).is_err(), "{bad:?}");
+        }
         let (_, body) = cmd(&["obs", "meters", "--inputs", "30", "--interval", "50"]).unwrap();
         assert_eq!(
             body,

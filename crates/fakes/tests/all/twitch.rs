@@ -16,7 +16,7 @@ use integrations::{
 };
 use tokio::{net::TcpListener, sync::mpsc};
 
-async fn start(fake: FakeTwitch) -> String {
+pub(crate) async fn start(fake: FakeTwitch) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("127.0.0.1:{}", listener.local_addr().unwrap().port());
     tokio::spawn(fake.serve(listener));
@@ -34,7 +34,7 @@ fn signed_in(base: &str) -> TwitchAuth {
     )
 }
 
-async fn until(what: &str, mut done: impl FnMut() -> bool) {
+pub(crate) async fn until(what: &str, mut done: impl FnMut() -> bool) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while !done() {
             tokio::time::sleep(Duration::from_millis(50)).await;
