@@ -252,6 +252,37 @@ describe('HomeView chat tile', () => {
   })
 })
 
+describe('HomeView 待處理', () => {
+  it('lists the song requests waiting for review, linking to the songs page, and drops the line once none wait', async () => {
+    const modules = [{ id: 'songs', enabled: true, closed: false }]
+    let reviews = [{ id: 'q1' }, { id: 'q2' }]
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      ok(path === '/api/admin/modules' ? modules : path === '/api/admin/song-requests' ? { singing: null, queued: [], sung: [], reviews } : responses[path])) as never)
+    shareModules(modules)
+    let socket!: { onmessage?: (e: { data: string }) => void }
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        socket = this
+      }
+      close() {}
+    })
+    try {
+      await home()
+      await pickStage('live')
+      const link = () => document.querySelector<HTMLAnchorElement>('#tiles a.pending-item[href$="/songs"]')
+      expect(link()?.textContent).toContain(t('home.pendingSongs', { n: 2 }))
+      reviews = []
+      socket.onmessage?.({ data: JSON.stringify({ type: 'songs.changed', version: 1, seq: 2, payload: {} }) })
+      await flushPromises()
+      expect(link()).toBeNull()
+    } finally {
+      shareModules([{ id: 'chat', enabled: true, closed: false }])
+    }
+  })
+})
+
 describe('HomeView stage blocks', () => {
   it('come from the home of each stage, and 待處理 only with items', async () => {
     await home()
