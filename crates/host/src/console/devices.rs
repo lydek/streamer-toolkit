@@ -309,7 +309,10 @@ impl Devices {
         let hash = hash(value);
         let mut inner = self.lock();
         self.expire(&mut inner);
-        let stored = inner.devices.iter_mut().find(|s| s.hash == hash)?;
+        let stored = inner
+            .devices
+            .iter_mut()
+            .find(|s| same(s.hash.as_bytes(), hash.as_bytes()))?;
         stored.device.last_used_at = time::millis(Timestamp::now());
         let id = stored.device.id.clone();
         if inner.written.elapsed() >= LAST_USED_WRITE {
