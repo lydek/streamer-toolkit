@@ -46,6 +46,10 @@ describe('turnOnPlan', () => {
     expect(plan.requires.map((f) => f.id)).toEqual(['a'])
     expect(turnOnPlan(A, () => false, new Set(['x:read']), ALL).scopes).toEqual(['x:write'])
   })
+  it('turning on 推薦頻道 asks for the shoutout permission', () => {
+    const shoutouts = FEATURES.find((f) => f.id === 'shoutouts')!
+    expect(turnOnPlan(shoutouts, () => true, new Set()).scopes).toEqual(['moderator:manage:shoutouts'])
+  })
   it('needs nothing once requirements are on and scopes granted', () => {
     expect(turnOnPlan(B, (f) => f.id === 'a', new Set(), ALL)).toEqual({ requires: [], scopes: [] })
     expect(turnOnPlan(A, () => false, new Set(['x:read', 'x:write']), ALL).scopes).toEqual([])
