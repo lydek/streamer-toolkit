@@ -3,7 +3,7 @@
        and off; the rest say 「即將推出」. -->
   <div class="feat-head">
     <InputText v-model="query" type="search" :placeholder="t('features.search')" :aria-label="t('features.search')" />
-    <span v-if="modules" role="status">{{ t('features.count', count(switchable)) }}</span>
+    <span v-if="modules" role="status">{{ t('features.count', count(listed)) }}</span>
   </div>
   <p v-if="!modules">{{ loadText }}</p>
   <template v-else>
@@ -170,12 +170,9 @@ const openPage = (f: Feature) => {
   const shown = f.pages.filter((p) => !hidden.value.has(p))
   return shown.find((p) => !SOON.has(p)) ?? shown[0] ?? f.pages[0]
 }
-const switchable = FEATURES.filter((f) => !f.fixed && !f.openWith)
-// Always-on home is not counted: only features that can be switched.
-const count = (fs: Feature[]) => {
-  const s = fs.filter((f) => !f.fixed)
-  return { on: s.filter(on).length, all: s.length }
-}
+// Every row the list shows (not what opens with another feature); always-on ones count as on.
+const listed = FEATURES.filter((f) => !f.openWith)
+const count = (fs: Feature[]) => ({ on: fs.filter(on).length, all: fs.length })
 
 const shownGroups = computed(() => {
   const q = query.value.trim().toLowerCase()
