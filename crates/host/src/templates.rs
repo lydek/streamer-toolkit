@@ -26,7 +26,7 @@ use toolkit_core::{
 use utoipa::ToSchema;
 
 use crate::{
-    OVERLAY_CSP,
+    TEMPLATE_CSP,
     admin::{ErrorBody, error},
 };
 use toolkit_core::time::{self, Timestamp};
@@ -505,7 +505,7 @@ pub(crate) async fn serve_built_in_alerts(
 }
 
 /// Every answer under `/templates`, including the ones axum or the guard produce before [`serve`] runs
-/// (bad percent-encoding, wrong method, unknown path, rejected Host), carries the Overlay CSP, `nosniff`
+/// (bad percent-encoding, wrong method, unknown path, rejected Host), carries the template CSP, `nosniff`
 /// and `Access-Control-Allow-Origin: *` (the sandboxed preview iframe has a `null` origin).
 pub(crate) async fn headers(req: Request, next: Next) -> Response {
     let path = req.uri().path();
@@ -517,7 +517,7 @@ pub(crate) async fn headers(req: Request, next: Next) -> Response {
     let headers = res.headers_mut();
     headers.insert(
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(OVERLAY_CSP),
+        HeaderValue::from_static(TEMPLATE_CSP),
     );
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,

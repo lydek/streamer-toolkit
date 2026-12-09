@@ -109,7 +109,7 @@ OBS 聊天室只顯示聊天訊息：追隨、訂閱、揪團、點數兌換只�
 - `template.html`：HTML 片段，用各 kind 的綁定標記與 `data-part`
 - `layout.json`：拖拉位置與進階樣式的結構化資料，Host 依它產生 `layout.css`（見第 5 節）
 - `style.css`、`layout.css`（Host 產生，不手改）、`custom.css`（附加 CSS，最多 64 KB）
-- 圖片、字型（`.woff2`／`.woff`／`.ttf`／`.otf`）、音效（沿用動畫包白名單）；每種 Overlay 都能上傳圖片與字型
+- 圖片、字型（`.woff2`／`.woff`／`.ttf`／`.otf`）、音效（沿用動畫包白名單）；每種 Overlay 都能上傳圖片與字型。樣板與動畫包不能從外部載入圖片、字型、樣式或網頁（Overlay 與樣板 CSP 只放行本機與 `data:`，外部圖片只有 Twitch 圖片 CDN），要用的字型就包進樣板
 - 素材庫：套用時依內容雜湊保存的素材，給快照與歷史版本用（見第 10 節）
 
 內建樣板也用同樣格式，原始檔在 `apps/web/src/overlay/<kind>/templates/<id>/`，內嵌進執行檔、唯讀。第一次在內建樣板上改細節或拖拉時，先自動複製成「我的樣板」再改，畫面上提示一次；副本名稱是「<內建名稱> 的副本」。
@@ -213,7 +213,7 @@ OBS 聊天室只顯示聊天訊息：追隨、訂閱、揪團、點數兌換只�
 - 路由：
   - `GET /templates/<kind>/{id}/{*path}` 給 OBS，提供套用後的快照。
   - `GET /templates/draft/<kind>/{id}/{*path}` 給預覽，提供工作資料夾；`draft` 放在 kind 前面，樣板裡有 `draft/` 子目錄也不會撞，兩條路由下相對路徑都正確。
-  - 兩者都沿用 Overlay CSP、`nosniff`、`no-store`、`Access-Control-Allow-Origin: *`。
+  - 兩者都沿用樣板 CSP、`nosniff`、`no-store`、`Access-Control-Allow-Origin: *`。
 - 管理 API：列出、複製、新增（從內建或空白）、重新命名、存變數與附加 CSS、存圖層、存 `layout.json`（只收結構化的位置、進階樣式與身分樣式，Host 驗證後自己產生 `layout.css`）、上傳素材、刪除素材、刪除樣板、設預設、套用、還原版本、匯入、匯出。
 - 「開啟樣板資料夾」：新增一個 Tauri IPC 指令，只收樣板 UUID，Host 解析成 `templates/<kind>/<UUID>/` 再用檔案總管開；不收任意路徑。只給管理視窗的 capability。
 - 熱更新：現在的每秒掃描只看 `templates/chat/`，擴充到所有我的樣板的工作資料夾；變動時重新檢查並發布草稿更新給預覽（只給管理視窗），OBS 不受影響。
@@ -261,7 +261,7 @@ OBS 網址加 `?template=<id>`（只收內建 ID 或 UUID），沒帶就用該�
 
 參考底圖只在管理視窗：PNG、JPG、GIF、WebP，最多 20 MB，讀成 `data:` 網址（`/admin` CSP 的 `img-src` 已允許 `data:`，不必加 `blob:`），鋪在預覽 iframe 後面，iframe 維持透明。圖片不送進 iframe、不上傳 Host、不存進樣板資料夾，也不進 OBS 與備份；關掉編輯器就沒了。
 
-`/admin` CSP 的 `frame-src` 現在只列 `/overlay/chat/`、`/overlay/alerts/`、`/overlay/checkin/`（Host `crates/host/src/lib.rs` 的 `admin_csp`、Vite `apps/web/dev-server.ts`，測試在 `dev-server.test.ts`）。每種 Overlay 開預覽時，兩邊與測試同步加上它的路徑。
+`/admin` CSP 的 `frame-src` 現在只列 `/overlay/chat/`、`/overlay/alerts/`、`/overlay/checkin/`（Host `crates/host/src/lib.rs` 的 `PageCsp`、Vite `apps/web/dev-server.ts`，測試在 `dev-server.test.ts`）。每種 Overlay 開預覽時，兩邊與測試同步加上它的路徑。
 
 ### 點選與拖拉的訊息
 

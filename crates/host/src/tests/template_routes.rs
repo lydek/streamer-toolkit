@@ -31,7 +31,18 @@ async fn alert_template_is_served_like_the_chat_ones() {
     let app = app();
     let (status, headers, html) = get_body(&app, "/templates/alerts/template.html").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], OVERLAY_CSP);
+    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], TEMPLATE_CSP);
+    // No script, nothing from elsewhere, never framed.
+    for directive in [
+        "default-src 'none'",
+        "script-src 'none'",
+        "img-src 'self' data:;",
+        "font-src 'self' data:;",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+    ] {
+        assert!(TEMPLATE_CSP.contains(directive), "{directive}");
+    }
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     // The markers apps/web/src/overlay/alerts/template.ts binds to.
     assert!(html.contains("data-alert-stage") && html.contains("<template data-alert>"));
@@ -122,7 +133,7 @@ async fn first_run_serves_the_built_in_default_with_overlay_headers() {
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("data-chat-list"));
     assert_eq!(headers[header::CONTENT_TYPE], "text/html; charset=utf-8");
-    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], OVERLAY_CSP);
+    assert_eq!(headers[header::CONTENT_SECURITY_POLICY], TEMPLATE_CSP);
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     assert_eq!(template_error(&app).await, serde_json::Value::Null);
@@ -145,7 +156,7 @@ async fn first_run_serves_the_built_in_default_with_overlay_headers() {
         assert!(!status.is_success(), "{uri}");
         assert_eq!(
             headers[header::CONTENT_SECURITY_POLICY],
-            OVERLAY_CSP,
+            TEMPLATE_CSP,
             "{uri}"
         );
         assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
@@ -163,7 +174,7 @@ async fn first_run_serves_the_built_in_default_with_overlay_headers() {
     assert_eq!(foreign_host.status(), StatusCode::FORBIDDEN);
     assert_eq!(
         foreign_host.headers()[header::CONTENT_SECURITY_POLICY],
-        OVERLAY_CSP
+        TEMPLATE_CSP
     );
 }
 
@@ -220,7 +231,7 @@ async fn every_built_in_template_is_served_for_previews() {
         .await;
         assert_eq!(status, StatusCode::OK, "{id}");
         assert!(body.contains("data-chat-list"), "{id}");
-        assert_eq!(headers[header::CONTENT_SECURITY_POLICY], OVERLAY_CSP);
+        assert_eq!(headers[header::CONTENT_SECURITY_POLICY], TEMPLATE_CSP);
         assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
         let (status, _, _) =
             get_body(&app, &format!("/templates/built-in/chat/{id}/style.css")).await;

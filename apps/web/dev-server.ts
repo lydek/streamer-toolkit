@@ -3,24 +3,35 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin, ProxyOptions } from 'vite'
 
-// All four must match crates/host/src/lib.rs (dev-server.test.ts checks them).
+// These must match crates/host/src/lib.rs (dev-server.test.ts checks them).
 export const ADMIN_CSP =
   "default-src 'none'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; " +
   "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; " +
   "media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-export const OVERLAY_CSP = "script-src 'self'; object-src 'none'"
-export const CLIP_OVERLAY_CSP = "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv"
+export const OVERLAY_CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; media-src 'self'; object-src 'none'; " +
+  "base-uri 'none'"
 export const PREVIEW_PATHS = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/']
+
+// Nothing from a Host header gets into a policy except a plain host name and port.
+const plainHost = (host: string) => /^[\w.-]+(:\d+)?$/.test(host)
 
 /** The admin CSP for a page served as `host`: only the template preview pages may be framed, as the Host does. */
 export const adminCsp = (host = '') =>
-  `${ADMIN_CSP}; frame-src ${
-    /^[\w.-]+(:\d+)?$/.test(host) ? PREVIEW_PATHS.map((p) => `http://${host}${p}`).join(' ') : "'none'"
-  }`
+  `${ADMIN_CSP}; frame-src ${plainHost(host) ? PREVIEW_PATHS.map((p) => `http://${host}${p}`).join(' ') : "'none'"}`
+
+/** The overlay CSP for the page at `url` served as `host`, as the Host builds it (with only this host's WebSocket). */
+export const overlayCsp = (url = '', host = '') => {
+  const connect = `connect-src 'self'${plainHost(host) ? ` ws://${host}` : ''}`
+  if (url.startsWith('/overlay/clip/')) return `${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv`
+  if (url.startsWith('/overlay/chat-window/'))
+    return `${OVERLAY_CSP}; ${connect} ipc: http://ipc.localhost; frame-src 'none'; frame-ancestors 'none'`
+  return `${OVERLAY_CSP}; ${connect}; frame-src 'none'`
+}
 
 /** The CSP the Host sends for the page at `url`, so violations show up while developing. */
-export const devCsp = (url = '', host = '') =>
-  url.startsWith('/overlay/clip/') ? CLIP_OVERLAY_CSP : url.startsWith('/overlay/') ? OVERLAY_CSP : adminCsp(host)
+export const devCsp = (url = '', host = '') => (url.startsWith('/overlay/') ? overlayCsp(url, host) : adminCsp(host))
 
 /** A dev build's port in a new folder; must match `DEV_DEFAULT_PORT` in apps/desktop/src/main.rs. */
 export const DEV_DEFAULT_PORT = 47811

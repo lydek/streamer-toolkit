@@ -70,26 +70,70 @@ use axum::{
 use rust_embed::Embed;
 use tokio::net::TcpListener;
 
-// frame-src is added per port by `admin_csp`.
+// frame-src is added per port by `PageCsp`.
 const ADMIN_CSP: &str = "default-src 'none'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; \
 style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; \
 media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-const OVERLAY_CSP: &str = "script-src 'self'; object-src 'none'";
-/// The clip overlay may frame Twitch's official clip embed and nothing else.
-const CLIP_OVERLAY_CSP: &str =
-    "script-src 'self'; object-src 'none'; frame-src https://clips.twitch.tv";
+/// Every overlay page, before `PageCsp` adds `connect-src` (with this port's WebSocket) and `frame-src`. Images from
+/// elsewhere only from Twitch's image CDN (emotes, badges, avatars); templates bring their own fonts.
+const OVERLAY_CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; media-src 'self'; object-src 'none'; \
+base-uri 'none'";
+/// Template and card pack files (`/templates/`): no script at all, nothing from elsewhere, never framed.
+const TEMPLATE_CSP: &str = "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; \
+img-src 'self' data:; font-src 'self' data:; media-src 'self'; base-uri 'none'; frame-ancestors 'none'";
 /// The only pages the admin window may frame: the chat and alert overlays as template previews and the stamp card
 /// overlay as the card style preview, which the admin UI puts in `sandbox="allow-scripts"` iframes. The release IPC
 /// capability covers the whole Host origin, so no other same-origin page may be framed.
 const PREVIEW_PATHS: [&str; 3] = ["/overlay/chat/", "/overlay/alerts/", "/overlay/checkin/"];
 
-fn admin_csp(hosts: &[String]) -> HeaderValue {
-    let frames: Vec<String> = hosts
-        .iter()
-        .flat_map(|h| PREVIEW_PATHS.map(|p| format!("http://{h}{p}")))
-        .collect();
-    HeaderValue::from_str(&format!("{ADMIN_CSP}; frame-src {}", frames.join(" ")))
-        .expect("hosts are ASCII")
+/// The CSP of each kind of built page, for this Host's addresses.
+#[derive(Clone)]
+pub(crate) struct PageCsp {
+    admin: HeaderValue,
+    overlay: HeaderValue,
+    clip: HeaderValue,
+    chat_window: HeaderValue,
+}
+
+impl PageCsp {
+    fn new(hosts: &[String]) -> Self {
+        let value = |s: String| HeaderValue::from_str(&s).expect("hosts are ASCII");
+        let frames: Vec<String> = hosts
+            .iter()
+            .flat_map(|h| PREVIEW_PATHS.map(|p| format!("http://{h}{p}")))
+            .collect();
+        // Listed, not left to `'self'`: older browsers do not count `ws:` as `'self'`.
+        let ws: Vec<String> = hosts.iter().map(|h| format!("ws://{h}")).collect();
+        let connect = format!("connect-src 'self' {}", ws.join(" "));
+        Self {
+            admin: value(format!("{ADMIN_CSP}; frame-src {}", frames.join(" "))),
+            overlay: value(format!("{OVERLAY_CSP}; {connect}; frame-src 'none'")),
+            // The clip overlay may frame Twitch's official clip embed and nothing else.
+            clip: value(format!(
+                "{OVERLAY_CSP}; {connect}; frame-src https://clips.twitch.tv"
+            )),
+            // 桌面置頂聊天室 drags and closes its own window over Tauri IPC, and is never framed.
+            chat_window: value(format!(
+                "{OVERLAY_CSP}; {connect} ipc: http://ipc.localhost; frame-src 'none'; frame-ancestors 'none'"
+            )),
+        }
+    }
+
+    /// The CSP for a built file, by its path; none for shared assets.
+    fn for_file(&self, path: &str) -> Option<&HeaderValue> {
+        if path.starts_with("admin/") {
+            Some(&self.admin)
+        } else if path.starts_with("overlay/clip/") {
+            Some(&self.clip)
+        } else if path.starts_with("overlay/chat-window/") {
+            Some(&self.chat_window)
+        } else if path.starts_with("overlay/") {
+            Some(&self.overlay)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Embed)]
@@ -270,7 +314,7 @@ async fn guard(State(g): State<Guard>, req: Request, next: Next) -> Response {
     next.run(req).await
 }
 
-fn static_file(uri: &Uri, admin_csp: &HeaderValue) -> Response {
+fn static_file(uri: &Uri, csp: &PageCsp) -> Response {
     let path = uri.path().trim_start_matches('/').trim_end_matches('/');
     // The remote console page is the console listener's alone (console.rs).
     if path == "console" || path.starts_with("console/") {
@@ -301,18 +345,13 @@ fn static_file(uri: &Uri, admin_csp: &HeaderValue) -> Response {
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
+    if let Some(policy) = csp.for_file(&file_path) {
+        headers.insert(header::CONTENT_SECURITY_POLICY, policy.clone());
+    }
     if file_path.starts_with("admin/") {
-        headers.insert(header::CONTENT_SECURITY_POLICY, admin_csp.clone());
-        headers.insert(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
-    } else if file_path.starts_with("overlay/clip/") {
         headers.insert(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(CLIP_OVERLAY_CSP),
-        );
-    } else if file_path.starts_with("overlay/") {
-        headers.insert(
-            header::CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(OVERLAY_CSP),
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
         );
     } else if file_path.starts_with("assets/") {
         // Shared public chunks; the sandboxed (null-origin) preview iframe loads them via CORS.
