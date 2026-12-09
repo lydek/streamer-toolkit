@@ -1,5 +1,5 @@
 <template>
-  <FullPage tile="redemption" :status="waiting ? t('redemption.waiting', { n: waiting }) : undefined">
+  <FullPage tile="redemption" :status="status">
     <!-- A narrow page folds the filters behind this button (rules below). -->
     <Button
       class="filters-toggle"
@@ -108,8 +108,14 @@ import { type Filters, type RedemptionStatus, STATUSES, changesRecords, noFilter
 
 const { t } = useI18n()
 const { pending } = useAppEventsState()
-// Every waiting record, whatever the filters (the tabs' count).
+// Every waiting record of the toolkit's rewards, whatever the filters (the tabs' count).
 const waiting = computed(() => pending.countOf(['/redemptions']))
+// Every record, whatever the filters: the list's total while unfiltered, else read on its own.
+const all = ref<number>()
+const status = computed(() => {
+  if (all.value === undefined) return waiting.value ? t('redemption.waiting', { n: waiting.value }) : undefined
+  return waiting.value ? t('redemption.summary', { n: all.value, m: waiting.value }) : t('redemption.total', { n: all.value })
+})
 
 const form = reactive<Filters>(noFilters())
 /** The filters of the list shown; the form applies on submit. */
@@ -136,12 +142,15 @@ const filtered = computed(() => JSON.stringify(applied.value) !== JSON.stringify
 async function load() {
   const mine = ++request
   try {
-    const result = await api(
-      client.GET('/api/admin/redemptions', { params: { query: redemptionQuery(applied.value, pageIndex.value) } }),
-    )
+    const unfiltered = !filtered.value
+    const [result, count] = await Promise.all([
+      api(client.GET('/api/admin/redemptions', { params: { query: redemptionQuery(applied.value, pageIndex.value) } })),
+      unfiltered ? undefined : api(client.GET('/api/admin/redemptions', { params: { query: { limit: 1 } } })),
+    ])
     // A slower earlier answer never replaces a newer one.
     if (mine !== request) return
     page.value = result
+    all.value = unfiltered ? result.total : count!.total
     failed.value = ''
   } catch (e) {
     if (mine !== request) return

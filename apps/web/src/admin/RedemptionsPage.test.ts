@@ -17,7 +17,8 @@ vi.mock('./features', async (original) => ({
 }))
 
 // The app shell's waiting counts, which the header shows.
-vi.mock('./appEvents', () => ({ useAppEventsState: () => ({ pending: { countOf: () => 3 } }) }))
+const waiting = vi.hoisted(() => ({ n: 3 }))
+vi.mock('./appEvents', () => ({ useAppEventsState: () => ({ pending: { countOf: () => waiting.n } }) }))
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
 
@@ -28,11 +29,37 @@ async function mountPage() {
 }
 
 beforeEach(() => {
+  waiting.n = 3
   vi.stubGlobal('WebSocket', class { close() {} })
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 })
 
 describe('RedemptionsPage', () => {
+  it('says in the header how many records there are and how many wait, whatever the filters', async () => {
+    // 128 records, 4 waiting of the toolkit's rewards (the tabs' count); 2 match the filter.
+    client.GET.mockImplementation((_path: string, init: { params: { query: Record<string, unknown> } }) =>
+      Promise.resolve(ok({ items: [], total: init.params.query.viewer ? 2 : 128, failed_writes: 0 })),
+    )
+    waiting.n = 4
+    const wrapper = await mountPage()
+    await flushPromises()
+    const header = () => wrapper.get('.page-header .status').text()
+    expect(header()).toBe(i18n.global.t('redemption.summary', { n: 128, m: 4 }))
+    expect(header()).toBe('共 128 筆 · 4 筆未完成')
+    await wrapper.get('#rf-viewer').setValue('小魚')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="status"]').text()).toBe(i18n.global.t('redemption.total', { n: 2 }))
+    expect(header()).toBe('共 128 筆 · 4 筆未完成')
+    wrapper.unmount()
+    // Nothing waiting: the total alone.
+    waiting.n = 0
+    const none = await mountPage()
+    await flushPromises()
+    expect(none.get('.page-header .status').text()).toBe(i18n.global.t('redemption.total', { n: 128 }))
+    none.unmount()
+  })
+
   it('lists the records as an eight-column table with each played result toned, and the waiting count in the header', async () => {
     const record = {
       id: 'r1', twitch_id: 'rd-1', reward_id: 'w', user_login: 'a', user_name: '小魚', reward_title: '點歌', reward_cost: 500, user_input: '', status: 'unfulfilled',
@@ -42,7 +69,7 @@ describe('RedemptionsPage', () => {
     client.GET.mockResolvedValue(ok({ items: [record], total: 120, failed_writes: 0 }))
     const wrapper = await mountPage()
     await vi.waitFor(() => expect(wrapper.find('table').exists()).toBe(true))
-    expect(wrapper.get('.page-header .status').text()).toBe(i18n.global.t('redemption.waiting', { n: 3 }))
+    expect(wrapper.get('.page-header .status').text()).toBe(i18n.global.t('redemption.summary', { n: 120, m: 3 }))
     expect(wrapper.findAll('thead th')).toHaveLength(8)
     const cells = wrapper.findAll('tbody td')
     expect(cells).toHaveLength(8)
