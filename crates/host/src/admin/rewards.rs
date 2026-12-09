@@ -2,13 +2,14 @@
 //! an app change only the rewards created with its own Client ID; `channel:manage:redemptions` to write).
 
 use super::*;
-use std::collections::HashSet;
+use std::{collections::HashSet, time::Duration};
+use tokio::time::Instant;
 
 /// Asked for before any write, so a Twitch 403 afterwards means the reward is not the toolkit's.
 const MANAGE_SCOPE: &str = "channel:manage:redemptions";
 
 /// A custom reward. `title` and `prompt` are raw Twitch text.
-#[derive(Serialize, ToSchema)]
+#[derive(Clone, Serialize, ToSchema)]
 pub(crate) struct ChannelReward {
     id: String,
     title: String,
@@ -192,46 +193,79 @@ pub(super) async fn fetch_rewards(
         .collect())
 }
 
+/// How long `GET /api/admin/rewards` reuses its last answer: rewards edited in the Twitch dashboard show up after this.
+const LIST_FRESH: Duration = Duration::from_secs(30);
+/// How long after Twitch failed to give the toolkit's rewards it is not asked again.
+const MANAGED_RETRY: Duration = Duration::from_secs(30);
+
+/// What was last read of the channel's rewards, each for the broadcaster it was read for.
+#[derive(Default)]
+pub(crate) struct RewardsCache {
+    /// Bumped by [`AdminState::forget_rewards`], so a read that started before a change is not kept.
+    generation: u64,
+    /// The ids of the rewards the toolkit made.
+    managed: Option<(String, HashSet<String>)>,
+    /// When reading them last failed.
+    managed_failed: Option<(String, Instant)>,
+    /// `GET /api/admin/rewards`'s answer and when it was read.
+    list: Option<(String, Instant, Vec<ChannelReward>)>,
+}
+
 impl AdminState {
     /// The rewards the toolkit made, for the redemption module's [`redemption::ManagedRewards`] port: `None` while
     /// unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Read from Helix once per
-    /// broadcaster and kept until a reward is added, taken over or deleted here.
+    /// broadcaster and kept until a reward changes here; after a failure Twitch is not asked again for 30 seconds.
     /// shortcut: a reward another copy of the toolkit (same Client ID) adds is not seen until a restart or a change
     /// here; read again on a timer if that ever matters.
     pub(crate) async fn managed_rewards(&self) -> Option<HashSet<String>> {
         let twitch = self.twitch.read().await.clone();
         let id = manager(&twitch).ok()?;
         let generation = {
-            let kept = self.managed_rewards.lock().unwrap();
-            if let Some((who, ids)) = &kept.1
+            let kept = self.rewards.lock().unwrap();
+            if let Some((who, ids)) = &kept.managed
                 && *who == id
             {
                 return Some(ids.clone());
             }
-            kept.0
+            if let Some((who, at)) = &kept.managed_failed
+                && *who == id
+                && at.elapsed() < MANAGED_RETRY
+            {
+                return None;
+            }
+            kept.generation
         };
         let helix = Helix::new(&self.endpoints.helix, twitch, self.http.clone());
         let path = format!("{}&only_manageable_rewards=true", rewards_path(&id));
-        let ids: HashSet<String> = match helix.get_json(&path).await.and_then(reward_list) {
-            Ok(list) => list.into_iter().map(|r| r.id).collect(),
+        let read = helix.get_json(&path).await.and_then(reward_list);
+        let mut kept = self.rewards.lock().unwrap();
+        let current = kept.generation == generation;
+        match read {
+            Ok(list) => {
+                let ids: HashSet<String> = list.into_iter().map(|r| r.id).collect();
+                if current {
+                    kept.managed = Some((id, ids.clone()));
+                }
+                Some(ids)
+            }
             Err(e) => {
                 tracing::warn!(error = %e, "the toolkit's rewards could not be read");
-                return None;
+                if current {
+                    kept.managed_failed = Some((id, Instant::now()));
+                }
+                None
             }
-        };
-        let mut kept = self.managed_rewards.lock().unwrap();
-        if kept.0 == generation {
-            kept.1 = Some((id, ids.clone()));
         }
-        Some(ids)
     }
 
-    /// A reward was added, taken over or deleted, or the Client ID changed (Twitch ties the rewards to it): the next
-    /// [`Self::managed_rewards`] reads Twitch again.
-    pub(super) fn forget_managed_rewards(&self) {
-        let mut kept = self.managed_rewards.lock().unwrap();
-        kept.0 += 1;
-        kept.1 = None;
+    /// A reward was added, edited, taken over or deleted here, or the Client ID changed (Twitch ties the rewards to
+    /// it): the next [`Self::managed_rewards`] and `GET /api/admin/rewards` read Twitch again.
+    pub(super) fn forget_rewards(&self) {
+        let mut kept = self.rewards.lock().unwrap();
+        *kept = RewardsCache {
+            generation: kept.generation + 1,
+            ..RewardsCache::default()
+        };
     }
 }
 
@@ -254,9 +288,25 @@ pub(super) async fn list_rewards(State(s): State<Arc<AdminState>>) -> Response {
     else {
         return auth_error(AuthError::SignInRequired);
     };
+    let generation = {
+        let kept = s.rewards.lock().unwrap();
+        if let Some((who, at, list)) = &kept.list
+            && *who == id
+            && at.elapsed() < LIST_FRESH
+        {
+            return Json(list.clone()).into_response();
+        }
+        kept.generation
+    };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
     match fetch_rewards(&helix, &id).await {
-        Ok(list) => Json(list).into_response(),
+        Ok(list) => {
+            let mut kept = s.rewards.lock().unwrap();
+            if kept.generation == generation {
+                kept.list = Some((id, Instant::now(), list.clone()));
+            }
+            Json(list).into_response()
+        }
         Err(e) => list_error(e),
     }
 }
@@ -502,7 +552,7 @@ pub(super) async fn create_reward(
         .collect();
     match create_on_twitch(&helix, &id, &existing, patch).await {
         Ok(created) => {
-            s.forget_managed_rewards();
+            s.forget_rewards();
             Json(CreatedReward { id: created.id }).into_response()
         }
         Err(e) => e.response(),
@@ -542,7 +592,7 @@ pub(super) async fn delete_reward(
         .await
     {
         Ok(()) => {
-            s.forget_managed_rewards();
+            s.forget_rewards();
             StatusCode::NO_CONTENT.into_response()
         }
         Err(e) => rewards_error(e),
@@ -604,7 +654,10 @@ pub(super) async fn update_reward(
         )
         .await
     {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(()) => {
+            s.forget_rewards();
+            StatusCode::NO_CONTENT.into_response()
+        }
         Err(e) => rewards_error(e),
     }
 }
@@ -706,7 +759,7 @@ pub(super) async fn take_over_reward(
         Ok(created) => created,
         Err(e) => return e.response(),
     };
-    s.forget_managed_rewards();
+    s.forget_rewards();
     let (mut moved, mut not_moved) = (Vec::new(), Vec::new());
     let mut note = |what: RewardUse, result: Result<bool, String>| match result {
         Ok(true) => moved.push(what),
