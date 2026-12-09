@@ -127,7 +127,9 @@
       "feed": "件",
       "redemption": "筆最近兌換",
       "queue": "個排隊中",
-      "credits": "位要感謝"
+      "credits": "位要感謝",
+      "chat": "則訊息",
+      "alerts": "次"
     },
     "status": {
       "connected": "已連線",

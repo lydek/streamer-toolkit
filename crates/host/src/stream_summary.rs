@@ -46,6 +46,9 @@ pub(crate) struct StreamSummary {
     subs: u32,
     bits: u32,
     raids: u32,
+    /// Events that play an alert (follows, subs and resubs, gifts, cheers, raids; a gifted sub rides on its gift),
+    /// whether or not a rule skipped it.
+    alerts: u32,
     redemptions: u32,
     /// Chat messages from Twitch stored for the session.
     chat_messages: u32,
@@ -235,6 +238,7 @@ async fn summary(
         subs: counts.subs,
         bits: counts.bits,
         raids: counts.raids,
+        alerts: counts.alerts,
         redemptions: u32::try_from(redemptions).unwrap_or(u32::MAX),
         chat_messages,
         first_chats,
@@ -488,6 +492,9 @@ mod tests {
             ),
             (1, 4, 150, 1, 1)
         );
+        // The follow, the sub, the gift (once for the two subs it handed out), the resub, the cheer and the raid; the
+        // other stream's follow is not this one's.
+        assert_eq!(stats.alerts, 6);
 
         let kinds: Vec<_> = record.rows.iter().map(|r| r.kind).collect();
         assert_eq!(

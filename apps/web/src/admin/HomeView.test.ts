@@ -460,7 +460,7 @@ describe('HomeView stats tile after the stream', () => {
       '/api/admin/home-tiles': ['stats'],
       '/api/admin/stream/summary': {
         startedAt: '2026-11-21T10:00:00.000Z', endedAt: '2026-11-21T12:00:00.000Z', endedSinceLaunch: true, peakViewers: 42,
-        follows: 3, subs: 47, bits: 150, raids: 1, redemptions: 58, chatMessages: 10, firstChats: 2,
+        follows: 3, subs: 47, bits: 150, raids: 1, redemptions: 58, chatMessages: 10, firstChats: 2, alerts: 6,
       },
     }
     vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
@@ -475,6 +475,62 @@ describe('HomeView stats tile after the stream', () => {
     const block = document.getElementById('block-stats')!
     expect(block.textContent).not.toMatch(/58|47|42/)
     expect(block.querySelectorAll('button.masked').length).toBeGreaterThan(0)
+  })
+
+  it("masks the session's alert and chat counts with the other numbers, and shows them otherwise", async () => {
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        sockets.push(this)
+      }
+      close() {}
+    })
+    const data: Record<string, unknown> = {
+      ...responses,
+      '/api/admin/home-tiles': ['alerts', 'chat'],
+      '/api/admin/checkin/today': { count: 0, recent: [] },
+      '/api/admin/modules': ['alerts', 'chat'].map((id) => ({ id, enabled: true, closed: false })),
+      '/api/admin/stream/summary': {
+        startedAt: '2026-11-21T10:00:00.000Z', endedAt: '2026-11-21T12:00:00.000Z', endedSinceLaunch: true, peakViewers: 42,
+        follows: 3, subs: 2, bits: 0, raids: 1, redemptions: 0, chatMessages: 128, firstChats: 2, alerts: 6,
+      },
+    }
+    vi.mocked(client.GET).mockImplementation(((path: string) => ok(data[path])) as never)
+    setAfterNumbers({ mode: 'mask', revealed: [] })
+    await home()
+    // A tile's line waits a few seconds between changes.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const topics = ['chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state']
+    const snapshot = { id: 's', type: 'snapshot', version: 1, occurredAt: '', source: 'twitch', seq: 1, payload: Object.fromEntries(topics.map((k) => [k, []])) }
+    sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify(snapshot) }))
+    await flushPromises()
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    // Each stage switch changes the lines, which wait again.
+    const pick = async (stage: 'before' | 'after') => {
+      await pickStage(stage)
+      await flushPromises()
+      vi.advanceTimersByTime(3000)
+      await flushPromises()
+    }
+    await pick('after')
+    const tile = (id: string) => document.querySelector(`[data-drawer-tile="${id}"]`)!.closest('.tile-wrap')!.textContent!
+    expect(tile('alerts')).toContain('––')
+    expect(tile('alerts')).not.toContain(t('home.units.alerts'))
+    expect(tile('chat')).toContain('––')
+    expect(tile('chat')).not.toContain('128')
+    setAfterNumbers({ mode: 'show' })
+    await flushPromises()
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(tile('alerts')).toContain(`6${t('home.units.alerts')}`)
+    expect(tile('chat')).toContain(`128${t('home.units.chat')}`)
+    // 開播前 (after a restart, the last stream ended): no counts of the stream before.
+    await pick('before')
+    expect(tile('alerts')).not.toContain(t('home.units.alerts'))
+    expect(tile('chat')).not.toContain(t('home.units.chat'))
+    vi.useRealTimers()
   })
 })
 

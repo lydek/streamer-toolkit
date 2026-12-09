@@ -37,6 +37,7 @@ const summary = (endedAt: string | null) => ({
   redemptions: 1,
   chatMessages: 10,
   firstChats: 2,
+  alerts: 5,
 })
 
 async function card(endedAt: string | null) {

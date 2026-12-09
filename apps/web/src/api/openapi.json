@@ -7446,7 +7446,7 @@
           {
             "name": "managed",
             "in": "query",
-            "description": "`true`: only redemptions of rewards the toolkit made, which it can fulfil or refund; every reward while that\nis unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.",
+            "description": "`true`: only redemptions of rewards the toolkit made, which it can fulfill or refund; every reward while that\nis unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -22405,11 +22405,18 @@
           "subs",
           "bits",
           "raids",
+          "alerts",
           "redemptions",
           "chatMessages",
           "firstChats"
         ],
         "properties": {
+          "alerts": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Events that play an alert (follows, subs and resubs, gifts, cheers, raids; a gifted sub rides on its gift),\nwhether or not a rule skipped it.",
+            "minimum": 0
+          },
           "bits": {
             "type": "integer",
             "format": "int32",

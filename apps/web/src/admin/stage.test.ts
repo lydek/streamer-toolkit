@@ -21,6 +21,7 @@ const summary = (endedAt: string | null, peakViewers: number) => ({
   redemptions: 0,
   chatMessages: 0,
   firstChats: 0,
+  alerts: 0,
 })
 
 it('keeps the newer summary when an older read answers late, even with an error', async () => {
