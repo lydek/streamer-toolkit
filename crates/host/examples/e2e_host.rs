@@ -3,6 +3,8 @@
 //! points at an address nothing listens on, so no real account or credential is ever touched.
 //! With `E2E_FAKE_SERVICES=127.0.0.1:<port>` (the fake Twitch of `crates/fakes`) and `E2E_FAKE_OBS_PORT=<port>`,
 //! it connects to the fake services instead, signed in with the fake token.
+//! Add `E2E_SIGNED_OUT=1` to skip that fake token: the Host still reaches the fake Twitch but starts signed out,
+//! so first-run setup and the device-code sign-in can be walked end to end.
 
 use std::{sync::Arc, time::Duration};
 
@@ -34,9 +36,10 @@ async fn main() {
         }
     })
     .expect("write settings.json");
+    let signed_out = std::env::var("E2E_SIGNED_OUT").is_ok_and(|v| v == "1");
     let twitch_secrets = match fake_twitch {
-        Some(_) => InMemory::with(fake_stored_token()),
-        None => InMemory::default(),
+        Some(_) if !signed_out => InMemory::with(fake_stored_token()),
+        _ => InMemory::default(),
     };
     let db = host::db::open(&data_dir).await.expect("open the database");
     let host = host::bind(HostConfig {

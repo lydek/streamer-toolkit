@@ -33,7 +33,7 @@
   - 讓 API 失敗或變慢：`fault "<呼叫>" [--status <代碼>] [--delay <時間>] [--for <時間>] [--close]`，`fault --clear` 全部清除。呼叫的寫法和 `stats` 一樣（`GET /helix/users`、OBS 的請求名稱、`ws-connect eventsub|irc|obs`），時間像 `500ms`、`3s`、`2m`，預設持續 1 分鐘；`--close` 對連線會立刻斷開並拒絕新的連線。期間 `stats` 列出每次失敗後的重試次數與間隔，重試間隔沒有每次至少拉長 1.5 倍（到 55 秒為止）或超過 20 次時警告。
   - 壓力測試：先用假服務模式啟動 `e2e_host`（`E2E_ADMIN_TOKEN=<隨機> E2E_FAKE_SERVICES=127.0.0.1:4467 E2E_FAKE_OBS_PORT=4466 cargo run -p host --example e2e_host -- <port> <暫存資料夾>`）和 `fake-services`，再執行 `node scripts/bench.mjs <情境> --host 127.0.0.1:<port> --fake 127.0.0.1:4467 [--duration <秒>]`（`E2E_ADMIN_TOKEN` 同一個）。情境：`idle`（不送事件 10 分鐘，看 app 平常每分鐘呼叫幾次 API）、`chat`（每秒 50 則聊天）、`gifts`（一次 100 份禮物訂閱）、`redemptions`（200 次兌換）、`obs`（多 30 個來源每 50 毫秒送音量條、切 20 次場景、新增並移除 20 次來源）、`all`（聊天、兌換、OBS 負載同時）。報告寫到 `target\bench\`（Markdown 加 JSON）：聊天從送出到 Overlay 收到的延遲（中位數、p95、最大值）與遺失、特效佇列播完所花時間、兌換紀錄是否都寫入、app CPU 與記憶體、這段期間的 `stats`。不放進 CI，也不設門檻；改程式前後各跑一次比較。OBS 的音量條負載與突發變動也能用 `fake-services obs meters [--inputs <數量>] [--interval <毫秒>]`、`obs burst scenes|items [--count <次數>]` 手動觸發；`obs sources <數量>`（0～1000，面板「假 OBS」分頁的「壓力場景來源數」也是這個）建立或調整一個有那麼多來源的「Stress」場景，0 會移除它。
   - 只用假 OBS：`cargo run -p fakes`，在設定把 OBS 指向 `127.0.0.1:4466`；`--password <密碼>` 會要求驗證。
-  - 開發版是靠 `TOOLKIT_FAKE_SERVICES=127.0.0.1:<port>` 改連假 Twitch（見 [architecture.md](architecture.md)「資料夾」）；`e2e_host` 用 `E2E_FAKE_SERVICES=127.0.0.1:<port>` 與 `E2E_FAKE_OBS_PORT=<port>`。
+  - 開發版是靠 `TOOLKIT_FAKE_SERVICES=127.0.0.1:<port>` 改連假 Twitch（見 [architecture.md](architecture.md)「資料夾」）；`e2e_host` 用 `E2E_FAKE_SERVICES=127.0.0.1:<port>` 與 `E2E_FAKE_OBS_PORT=<port>`，加 `E2E_SIGNED_OUT=1` 則從未登入開始，可以從頭走一次第一次執行的設定與登入。
 
 ## Git
 - Repo 是 public：任何人都看得到程式碼與 commit 紀錄。

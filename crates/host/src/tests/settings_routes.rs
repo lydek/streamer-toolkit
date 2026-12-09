@@ -377,7 +377,7 @@ async fn fake_oauth(granted: &'static [&'static str]) -> (String, Arc<std::sync:
     (url, asked)
 }
 
-fn login_req(body: &'static str) -> Request {
+pub(super) fn login_req(body: &'static str) -> Request {
     get_req("/api/admin/twitch/login", "127.0.0.1:47810")
         .method(Method::POST)
         .header(header::ORIGIN, "http://127.0.0.1:47810")
