@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
   z-index: 8;
   width: min(100%, 24rem);
   height: auto;
-  box-shadow: -1rem 0 2rem rgb(0 0 0 / 0.6);
+  box-shadow: -1rem 0 2rem rgb(0 0 0 / calc(0.6 * var(--tk-shadow-scale, 1)));
 }
 
 .resize {

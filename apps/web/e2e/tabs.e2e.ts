@@ -377,6 +377,32 @@ test('scrollbars keep their width for the overlay scrollbars and use the theme c
   expect((await look('.sub-tabs'))[0]).toBe('none')
 })
 
+for (const [theme, alpha] of [['lavender', 0.5], ['mocha', 0.5], ['daylight', 0.125], ['contrast-light', 0.125]] as const) {
+  test(`once the page scrolls, the app bar's shadow is ${alpha === 0.5 ? 'as dark as before' : 'a quarter as dark'} (${theme})`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
+    await page.goto('/admin/rewards')
+    const bar = page.getByRole('banner')
+    await expect(bar).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme ?? 'lavender')).toBe(theme)
+    // Scrolled again on each try: the page may still be settling when the first scroll lands.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          document.body.style.minHeight = '300vh'
+          window.scrollTo(0, 200)
+          window.dispatchEvent(new Event('scroll'))
+          return document.querySelector('.app-bar')!.classList.contains('scrolled')
+        }),
+      )
+      .toBe(true)
+    // The second layer is the drop shadow (the first is the hairline).
+    const shadow = await bar.evaluate((el) => getComputedStyle(el).boxShadow)
+    const drop = shadow.split(/,(?![^(]*\))/)[1]
+    expect(Number(drop.match(/rgba\(0, 0, 0, ([\d.]+)\)/)?.[1]), shadow).toBeCloseTo(alpha, 3)
+  })
+}
+
 test('the page icon is as tall as the title block, the page tabs have room, and the selected tab is bold without moving the row', async ({ page }) => {
   await openAdmin(page)
   await page.setViewportSize({ width: 1280, height: 900 })

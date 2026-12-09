@@ -247,7 +247,7 @@ details.more > summary:hover { color: var(--s0); }
   .act-more { position: relative; display: inline-flex; }
   .act-toggle { display: inline-flex; }
   .act-menu { position: absolute; right: 0; top: calc(100% + 0.25rem); z-index: 5; display: none; flex-direction: column; align-items: stretch; gap: 0.125rem; min-width: 12rem; padding: 0.375rem;
-    border-radius: var(--radius); background: var(--s900); border: 1px solid var(--s700); box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); }
+    border-radius: var(--radius); background: var(--s900); border: 1px solid var(--s700); box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.4 * var(--tk-shadow-scale, 1))); }
   .act-more.open .act-menu { display: flex; }
   .act-menu .btn { justify-content: flex-start; white-space: nowrap; background: none; border: 0; }
   .act-menu .btn:hover { background: var(--s800); }
@@ -808,7 +808,7 @@ button.bt.failed { cursor: pointer; }
 .ed-line small { color: var(--s400); font-size: 0.8125rem; }
 .ed-line .seg span { padding: 0.25rem 0.625rem; font-size: 0.875rem; }
 .ed-hint { color: var(--s400); font-size: 0.8125rem; grid-column: 2; margin-top: -0.375rem; }
-.pop-menu { position: fixed; z-index: 30; display: grid; min-width: 12rem; padding: 0.25rem; border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5); }
+.pop-menu { position: fixed; z-index: 30; display: grid; min-width: 12rem; padding: 0.25rem; border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1))); }
 .pop-menu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .sc-items .sec-head .add-scene { align-self: center; }
 .sc-items .sec-head .add-scene > summary { padding-block: 0.25rem; }
@@ -875,7 +875,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .scene-page { --sc-bottom: calc(var
 .dock-send, .chat-send { position: relative; }
 .cp-btn[aria-expanded="true"] { background: var(--s800); }
 .cp-pop { position: absolute; left: 0.5rem; right: 0.5rem; bottom: calc(100% + 0.375rem); z-index: 9; display: grid; gap: 0.5rem; padding: 0.75rem;
-  border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5); }
+  border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1))); }
 .cp-pop[hidden] { display: none; }
 .cp-head { display: flex; align-items: center; gap: 0.5rem; }
 .cp-head b { flex: none; font-size: 0.875rem; }
@@ -1362,7 +1362,7 @@ details.adv > summary { padding-left: 0; }
    the negative margin cancels its width and the gap, so it stays sticky. Below 901px it is the bottom sheet. */
 @media (min-width: 901px) {
   @container view (max-width: 58rem) {
-    #view-ws .layout > .drawer { margin-left: calc(-24rem - 1.5rem); z-index: 3; box-shadow: -1rem 0 2rem #000a; }
+    #view-ws .layout > .drawer { margin-left: calc(-24rem - 1.5rem); z-index: 3; box-shadow: -1rem 0 2rem rgb(0 0 0 / calc(0.667 * var(--tk-shadow-scale, 1))); }
   }
 }
 @container wsmain (max-width: 56rem) { .wg[data-size="s"] { grid-column: span 4; } .wg[data-size="m"] { grid-column: span 6; } .wg[data-size="l"] { grid-column: 1 / -1; } }
@@ -1396,7 +1396,7 @@ body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
 /* small laptop, tablet and phone: chat is a sheet from the right, opened from the top bar */
 @media (max-width: 1100px) {
   .chat-mobile { display: grid; }
-  body.chat-sheet .dock { display: flex !important; position: fixed; top: 0; right: 0; bottom: 0; height: auto; width: min(100%, 24rem); z-index: 8; box-shadow: -1rem 0 2rem #000a; }
+  body.chat-sheet .dock { display: flex !important; position: fixed; top: 0; right: 0; bottom: 0; height: auto; width: min(100%, 24rem); z-index: 8; box-shadow: -1rem 0 2rem rgb(0 0 0 / calc(0.667 * var(--tk-shadow-scale, 1))); }
   body.chat-sheet .dock-resize { display: none; }
 }
 @media (max-width: 900px) { .shell { padding-left: 1.25rem; padding-right: 1.25rem; } }
@@ -1570,7 +1570,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 .cs-menu { position: relative; }
 .cs-menu > summary { list-style: none; cursor: pointer; }
 .cs-menu > summary::-webkit-details-marker { display: none; }
-.cs-pop { position: absolute; right: 0; top: calc(100% + 0.375rem); z-index: 9; display: grid; gap: 0.625rem; width: 17rem; padding: 0.875rem 1rem; border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.75rem 2rem #000a; }
+.cs-pop { position: absolute; right: 0; top: calc(100% + 0.375rem); z-index: 9; display: grid; gap: 0.625rem; width: 17rem; padding: 0.875rem 1rem; border: 1px solid var(--s700); border-radius: var(--radius); background: var(--s900); box-shadow: 0 0.75rem 2rem rgb(0 0 0 / calc(0.667 * var(--tk-shadow-scale, 1))); }
 .cs-pop .section-label { margin: 0; }
 .cs-menu.in-dock .cs-pop { right: -4.5rem; }
 .cs-menu.in-dock > summary { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius); color: var(--s300); }
@@ -1595,11 +1595,11 @@ body.cs-comfy .cm .cav { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
 :root[data-theme="mocha"] { color-scheme: dark; --s0: #f3ebe2; --s300: #c8bbaf; --s400: #9c8b7c; --s500: #887769; --s600: #736356; --s700: #4b4037; --s800: #352d26; --s900: #29221c; --s950: #14100d; --primary: #e3a778; --primary-600: #b99672; --on-primary: #24170b; --green: #86d496; --yellow: #f2ce5c; --red: #f28b7d; --blue: #8fb8e8; --t-primary: #3f3225; --t-green: #253a28; --t-yellow: #3f351f; --t-red: #432924; --t-blue: #27343f; }
 :root[data-theme="graphite"] { color-scheme: dark; --s0: #f0f0f0; --s300: #cccccc; --s400: #a3a3a3; --s500: #808080; --s600: #6b6b6b; --s700: #444444; --s800: #323232; --s900: #262626; --s950: #181818; --primary: #4daafc; --primary-600: #448ed0; --on-primary: #001a33; --green: #73c991; --yellow: #e2c08d; --red: #f48771; --blue: #56d4e8; --t-primary: #2b3844; --t-green: #313d35; --t-yellow: #403c34; --t-red: #433430; --t-blue: #273a40; }
 :root[data-theme="sakura-night"] { color-scheme: dark; --s0: #f8eef3; --s300: #dac4cf; --s400: #b59aa8; --s500: #8f7482; --s600: #6e5563; --s700: #45303b; --s800: #3b2732; --s900: #2e1d27; --s950: #170d13; --primary: #f49ac1; --primary-600: #ca7fa0; --on-primary: #33091d; --green: #8fd6a0; --yellow: #f0cf6b; --red: #ff8b6b; --blue: #8ab8f0; --t-primary: #4a2f3c; --t-green: #25372d; --t-yellow: #493630; --t-red: #4b2d30; --t-blue: #3b3343; --pink: #d7a6ff; }
-:root[data-theme="daylight"] { color-scheme: light; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #7a7e92; --s600: #b6bacb; --s700: #cbcedd; --s800: #dee0eb; --s900: #ffffff; --s950: #e8eaf3; --primary: #7a59ad; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #0f7d3a; --yellow: #9e5f00; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #f6f1fd; --t-green: #e9f7ee; --t-yellow: #fbf3e0; --t-red: #fdf0f0; --t-blue: #eff3fd; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="milktea"] { color-scheme: light; --s0: #3b2a1a; --s300: #5a4532; --s400: #745e4b; --s500: #8f7a65; --s600: #c7b6a3; --s700: #d9caba; --s800: #e8ddd0; --s900: #fffaf3; --s950: #efe6d9; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #906000; --red: #b23f2e; --blue: #2b6aa8; --t-primary: #f8efe2; --t-green: #ebf2e4; --t-yellow: #f9efda; --t-red: #fbede7; --t-blue: #edf0f3; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="sakura"] { color-scheme: light; --s0: #3a1f2b; --s300: #5c3a49; --s400: #795666; --s500: #957181; --s600: #d2b6c2; --s700: #e3ccd6; --s800: #ebd6df; --s900: #fffafc; --s950: #f2e2ea; --primary: #b02e76; --primary-600: #b01c60; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #916100; --red: #bb3426; --blue: #3164c8; --t-primary: #fceaf2; --t-green: #e5f2e9; --t-yellow: #f9eed4; --t-red: #fcebe9; --t-blue: #eaeffb; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="slate"] { color-scheme: light; --s0: #1c2430; --s300: #384150; --s400: #545e70; --s500: #6e788a; --s600: #8892a4; --s700: #b0b8c5; --s800: #d7dce6; --s900: #fafbfd; --s950: #e3e6ec; --primary: #355a8a; --primary-600: #304f78; --on-primary: #ffffff; --green: #226844; --yellow: #855900; --red: #b02e32; --blue: #0369a1; --t-primary: #e9eff8; --t-green: #e3f2ea; --t-yellow: #f6eeda; --t-red: #f8eced; --t-blue: #e2f1f8; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
-:root[data-theme="contrast-light"] { color-scheme: light; --s0: #000000; --s300: #1a1a1a; --s400: #333333; --s500: #595959; --s600: #757575; --s700: #8c8c8c; --s800: #e0e0e0; --s900: #ffffff; --s950: #eaeaea; --primary: #3d0a91; --primary-600: #310874; --on-primary: #ffffff; --green: #00632a; --yellow: #7a4100; --red: #b00020; --blue: #00579e; --t-primary: #f5f2f9; --t-green: #eef5f0; --t-yellow: #f6f2ee; --t-red: #faf1f2; --t-blue: #eef4f8; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #00635a; --pink: #9c004f; --nick-mix: 35%; }
+:root[data-theme="daylight"] { color-scheme: light; --tk-shadow-scale: 0.25; --s0: #1a1c2b; --s300: #3d4152; --s400: #5d6275; --s500: #7a7e92; --s600: #b6bacb; --s700: #cbcedd; --s800: #dee0eb; --s900: #ffffff; --s950: #e8eaf3; --primary: #7a59ad; --primary-600: #6a4a9e; --on-primary: #ffffff; --green: #0f7d3a; --yellow: #9e5f00; --red: #b91c1c; --blue: #1d4ed8; --t-primary: #f6f1fd; --t-green: #e9f7ee; --t-yellow: #fbf3e0; --t-red: #fdf0f0; --t-blue: #eff3fd; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="milktea"] { color-scheme: light; --tk-shadow-scale: 0.25; --s0: #3b2a1a; --s300: #5a4532; --s400: #745e4b; --s500: #8f7a65; --s600: #c7b6a3; --s700: #d9caba; --s800: #e8ddd0; --s900: #fffaf3; --s950: #efe6d9; --primary: #8a5a2b; --primary-600: #74491f; --on-primary: #fffaf3; --green: #2f7a3a; --yellow: #906000; --red: #b23f2e; --blue: #2b6aa8; --t-primary: #f8efe2; --t-green: #ebf2e4; --t-yellow: #f9efda; --t-red: #fbede7; --t-blue: #edf0f3; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="sakura"] { color-scheme: light; --tk-shadow-scale: 0.25; --s0: #3a1f2b; --s300: #5c3a49; --s400: #795666; --s500: #957181; --s600: #d2b6c2; --s700: #e3ccd6; --s800: #ebd6df; --s900: #fffafc; --s950: #f2e2ea; --primary: #b02e76; --primary-600: #b01c60; --on-primary: #ffffff; --green: #2f7a4a; --yellow: #916100; --red: #bb3426; --blue: #3164c8; --t-primary: #fceaf2; --t-green: #e5f2e9; --t-yellow: #f9eed4; --t-red: #fcebe9; --t-blue: #eaeffb; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="slate"] { color-scheme: light; --tk-shadow-scale: 0.25; --s0: #1c2430; --s300: #384150; --s400: #545e70; --s500: #6e788a; --s600: #8892a4; --s700: #b0b8c5; --s800: #d7dce6; --s900: #fafbfd; --s950: #e3e6ec; --primary: #355a8a; --primary-600: #304f78; --on-primary: #ffffff; --green: #226844; --yellow: #855900; --red: #b02e32; --blue: #0369a1; --t-primary: #e9eff8; --t-green: #e3f2ea; --t-yellow: #f6eeda; --t-red: #f8eced; --t-blue: #e2f1f8; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #0f766e; --pink: #be185d; --nick-mix: 35%; }
+:root[data-theme="contrast-light"] { color-scheme: light; --tk-shadow-scale: 0.25; --s0: #000000; --s300: #1a1a1a; --s400: #333333; --s500: #595959; --s600: #757575; --s700: #8c8c8c; --s800: #e0e0e0; --s900: #ffffff; --s950: #eaeaea; --primary: #3d0a91; --primary-600: #310874; --on-primary: #ffffff; --green: #00632a; --yellow: #7a4100; --red: #b00020; --blue: #00579e; --t-primary: #f5f2f9; --t-green: #eef5f0; --t-yellow: #f6f2ee; --t-red: #faf1f2; --t-blue: #eef4f8; --on-red: #ffffff; --on-green: #ffffff; --on-yellow: #ffffff; --teal: #00635a; --pink: #9c004f; --nick-mix: 35%; }
 :root[data-theme="contrast"], :root[data-theme="daylight"], :root[data-theme="milktea"], :root[data-theme="sakura"], :root[data-theme="slate"],
   :root[data-theme="contrast-light"] { --edge: var(--s700); } /* high contrast, and light themes whose page is darker than s800 */
 :root[data-theme] .tile:hover, :root[data-theme] .tbl tbody tr:hover, :root[data-theme] .queue li:hover { background: var(--s800); }
@@ -1609,7 +1609,7 @@ body.cs-comfy .cm .cav { width: 1.5rem; height: 1.5rem; font-size: 0.6875rem; }
 .fs-prev { color: var(--s300); line-height: 1.4; }
 /* fixed top area: top bar + group tabs + sub-tabs stay visible while the page scrolls */
 .appbar { position: sticky; top: 0; z-index: 5; margin: -1.25rem -2rem 1.25rem; padding: 1.25rem 2rem 0; background: var(--s950); transition: box-shadow .15s; }
-.appbar.scrolled { box-shadow: 0 1px 0 var(--s800), 0 0.5rem 1rem -0.5rem #0008; }
+.appbar.scrolled { box-shadow: 0 1px 0 var(--s800), 0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.533 * var(--tk-shadow-scale, 1))); }
 .appbar .topbar { margin-bottom: 1rem; }
 .appbar .tabbar { margin-bottom: 0 !important; }
 .appbar .subtabs { margin: 0.625rem 0 0; }
