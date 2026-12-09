@@ -69,14 +69,13 @@
         </FormRow>
         <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`">
           <Select
-            v-model="form.rules[key]"
+            :model-value="form.rules[key] ?? NONE"
             :options="rewardOptions(key)"
             option-label="label"
             option-value="value"
             :aria-labelledby="`sr-${key}`"
-            :placeholder="t('songRules.noReward')"
             :pt="{ label: { 'aria-describedby': notOurs(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
-            @update:model-value="save"
+            @update:model-value="(v: string) => pickReward(key, v)"
           />
           <template v-if="notOurs(form.rules[key])" #hint>
             <span :id="`sr-${key}-hint`">{{ t('songRules.notOurs') }}</span>
@@ -174,13 +173,20 @@ const rewards = shallowRef<Schemas['ChannelReward'][]>([])
 const name = ref('')
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
+// No reward: not null, which OpenVue's Select shows as nothing picked; the Host takes null for it.
+const NONE = 'none'
+function pickReward(key: (typeof REWARDS)[number], v: string) {
+  form.value!.rules[key] = v === NONE ? null : v
+  save()
+}
+
 // The other song reward is left out (one reward does one thing); the saved one stays listed (by its ID) when Twitch
 // cannot list the channel's rewards or it was deleted.
 function rewardOptions(key: (typeof REWARDS)[number]) {
   const other = form.value?.rules[key === 'reward_id' ? 'random_reward_id' : 'reward_id']
   const saved = form.value?.rules[key]
   const options = [
-    { value: null as string | null, label: t('songRules.noReward') },
+    { value: NONE, label: t('songRules.noReward') },
     ...rewards.value.filter((r) => r.id !== other).map((r) => ({ value: r.id, label: r.title })),
   ]
   if (saved && !rewards.value.some((r) => r.id === saved)) options.push({ value: saved, label: saved })
