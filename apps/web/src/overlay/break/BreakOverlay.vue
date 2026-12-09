@@ -11,13 +11,14 @@ import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { Incoming } from '../chat/chat'
 import { type BreakCard, breakLeftMs, countdownText } from './breakCard'
+import { tickWhile } from '../tick'
 
 // `/overlay/break/`: the break / starting-soon card, counting down to the end the Host stored.
 const RETRY_MS = 2000
 const card = shallowRef<BreakCard>()
 const now = ref(Date.now())
-const ticker = setInterval(() => (now.value = Date.now()), 250)
 const left = computed(() => (card.value ? breakLeftMs(card.value, now.value) : 0))
+tickWhile(now, () => !!card.value?.shown && left.value > 0)
 // A tick up to 250 ms old would count a card that just arrived past its length (10:01 before 10:00).
 watch(card, () => (now.value = Date.now()))
 let lastSeq = 0
@@ -50,7 +51,6 @@ function connect() {
 connect()
 onBeforeUnmount(() => {
   stopped = true
-  clearInterval(ticker)
   clearTimeout(retry)
   ws?.close()
 })

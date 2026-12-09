@@ -72,6 +72,7 @@ it('is empty with nothing on, shows a running poll as text with its time left, a
   send({ type: 'snapshot', version: 1, seq: 1, payload: { 'twitch.contest': [], 'songs.queue': [] } })
   await flushPromises()
   expect(w.html()).not.toContain('section')
+  expect(vi.getTimerCount(), 'no tick with nothing on').toBe(0)
 
   send(contest(2, { poll: poll('active', [3, 1]), prediction: null }))
   await flushPromises()
@@ -89,6 +90,7 @@ it('is empty with nothing on, shows a running poll as text with its time left, a
   expect(w.find('[data-poll]').exists()).toBe(true)
   await tick(2_000)
   expect(w.find('[data-poll]').exists()).toBe(false)
+  expect(vi.getTimerCount(), 'no tick once the result is gone').toBe(0)
 })
 
 it('shows a running prediction until it is settled, then the winner for a while', async () => {
@@ -98,6 +100,7 @@ it('shows a running prediction until it is settled, then the winner for a while'
   await flushPromises()
   expect(w.get('.foot').text()).toBe(t('overlay.polls.locked'))
   expect(w.findAll('.value').map((v) => v.text())).toEqual(['12,400', '8,900'])
+  expect(vi.getTimerCount(), 'a locked prediction waits for its result without a tick').toBe(0)
   // An older event is not applied over the snapshot.
   send(contest(4, { poll: null, prediction: prediction('active') }))
   await flushPromises()

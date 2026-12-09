@@ -39,6 +39,19 @@ const marathon = {
 }
 const test = (seq: number) => ({ id: `t${seq}`, type: 'marathon.test', version: 1, seq, occurredAt: '', source: 'simulation', payload: { remainingMs: 1_800_000 } })
 
+it('ticks only while the countdown runs', async () => {
+  const wrapper = mount(MarathonOverlay)
+  await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'counter.marathon': [marathon] } })
+  expect(vi.getTimerCount(), 'paused').toBe(0)
+  await send({ ...marathon, seq: 2, occurredAt: new Date().toISOString(), payload: { ...marathon.payload, running: true } })
+  expect(vi.getTimerCount()).toBe(1)
+  const before = wrapper.get('[data-marathon]').text()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(wrapper.get('[data-marathon]').text()).not.toBe(before)
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(vi.getTimerCount(), 'no tick once it reaches zero').toBe(0)
+})
+
 it('shows a fixed test time for 3 s in place of the countdown, restarting on another test', async () => {
   const wrapper = mount(MarathonOverlay, { attachTo: document.body })
   expect(socket.url).toContain('/ws/overlay?kind=marathon')

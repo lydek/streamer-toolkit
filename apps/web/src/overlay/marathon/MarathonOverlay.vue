@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { clockText } from '../../clock'
 import type { Incoming } from '../chat/chat'
 import { type Marathon, remainingMs } from './marathon'
+import { tickWhile } from '../tick'
 
 // `/overlay/marathon/`: the sub marathon countdown, as the Host's clock says.
 const RETRY_MS = 2000
@@ -19,11 +20,10 @@ const testMs = ref<number>()
 let hideTest: ReturnType<typeof setTimeout> | undefined
 const latest = shallowRef<{ payload: Marathon; occurredAt: string }>()
 const now = ref(Date.now())
-const ticker = setInterval(() => (now.value = Date.now()), 250)
 const running = computed(() => latest.value?.payload.running ?? false)
-const text = computed(() =>
-  latest.value ? clockText(remainingMs(latest.value.payload, latest.value.occurredAt, now.value)) : '',
-)
+const left = computed(() => (latest.value ? remainingMs(latest.value.payload, latest.value.occurredAt, now.value) : 0))
+const text = computed(() => (latest.value ? clockText(left.value) : ''))
+tickWhile(now, () => running.value && left.value > 0)
 let lastSeq = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -58,7 +58,6 @@ function connect() {
 connect()
 onBeforeUnmount(() => {
   stopped = true
-  clearInterval(ticker)
   clearTimeout(retry)
   clearTimeout(hideTest)
   ws?.close()

@@ -10,18 +10,20 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Incoming } from '../chat/chat'
 import { type WarningId, type Warnings, activeWarnings } from './warnings'
+import { tickWhile } from '../tick'
 
 // `/overlay/warnings/`: small on-stream warnings (viewers see them too) when something is wrong.
 const RETRY_MS = 2000
 const { t } = useI18n()
 const latest = shallowRef<Warnings>()
 const now = ref(Date.now())
-const ticker = setInterval(() => (now.value = Date.now()), 250)
 const shown = computed<WarningId[]>((before) => {
   const next = latest.value ? activeWarnings(latest.value, now.value) : []
   // The same warnings as a tick ago: kept, so the list does not re-render four times a second.
   return before?.length === next.length && before.every((id, i) => id === next[i]) ? before : next
 })
+// Only the mic warning waits for a time (muted `micSeconds`); the others follow the Host's flags.
+tickWhile(now, () => !!latest.value?.mic && !!latest.value.micMutedSince && !shown.value.includes('mic'))
 let lastSeq = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -52,7 +54,6 @@ function connect() {
 connect()
 onBeforeUnmount(() => {
   stopped = true
-  clearInterval(ticker)
   clearTimeout(retry)
   ws?.close()
 })
