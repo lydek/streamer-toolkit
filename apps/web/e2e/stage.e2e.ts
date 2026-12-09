@@ -139,10 +139,11 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
     overlays,
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
-    sources: { connected: true, local: true, live_scene: 'Game', scenes: ['Game'], sources: [] },
+    // OBS on another PC: overlays cannot be added from here.
+    sources: { connected: true, local: false, live_scene: 'Game', scenes: ['Game'], sources: [] },
   })
   await expect(stage(page).getByText('3 / 4 好了')).toBeVisible()
-  // A missing overlay links to the OBS sources page, which adds it.
+  // A missing overlay links to the OBS sources page, which shows where it is.
   const chat = check(page, zh.stage.checks.overlay.chat.bad)
   await expect(chat.getByRole('link')).toHaveAttribute('href', /\/obs-sources$/)
 
@@ -152,6 +153,38 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
   await expect(stage(page).locator('a.fix')).toHaveCount(0)
 })
 
+test('with OBS on this PC the missing overlays make one line that adds them to the scene on air', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const modules = ['chat', 'alerts', 'checkin'].map((id) => ({ id, enabled: true, closed: false }))
+  await open(page, { state: 'offline' }, null, {
+    modules,
+    overlays: { chat: 0, alerts: 0, checkin: 0, other: 0 },
+    overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
+    obs: { state: 'connected', reason: null },
+    // 打卡 is already in the scene on air, inside a group.
+    sources: {
+      connected: true, local: true, live_scene: 'Game', scenes: ['Game'],
+      sources: [{ name: 'Card', overlay: '/overlay/checkin/', scenes: ['Game'], indirect: [{ scene: 'Game', via: 'group' }] }],
+    },
+  })
+  const added: string[] = []
+  await page.route('**/api/admin/obs/sources', (r) => {
+    if (r.request().method() !== 'POST') return r.fallback()
+    added.push(r.request().postDataJSON().overlay)
+    return r.fulfill({ status: 204 })
+  })
+  const names = ['chat', 'alerts', 'checkin'].map((id) => zh.obsSources.names[id]).join('、')
+  const line = check(page, zh.stage.checks.missing.replace('{n}', '3').replace('{names}', names))
+  await expect(line).toBeVisible()
+  await expect(stage(page).locator('.checks li.warn')).toHaveCount(1)
+  // The line keeps its words at least a line wide on a phone, the button dropping below when it has to.
+  const [name, button] = await Promise.all([line.locator(':scope > span').boundingBox(), line.getByRole('button').boundingBox()])
+  expect(name!.width >= 160 || button!.y >= name!.y + name!.height - 1).toBe(true)
+  await line.getByRole('button', { name: zh.stage.checks.addAll }).click()
+  await expect(page.getByText(zh.stage.checks.added.replace('{n}', '2').replace('{scene}', 'Game'))).toBeVisible()
+  expect(added).toEqual(['/overlay/chat/', '/overlay/alerts/'])
+})
+
 test('on a phone each check keeps its name at least a line wide, its OBS tag dropping below when it has to', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const off = ['Starting', 'BRB', 'Ending']
@@ -159,8 +192,9 @@ test('on a phone each check keeps its name at least a line wide, its OBS tag dro
     overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 0 },
     overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
     obs: { state: 'connected', reason: null },
+    // OBS on another PC, so each overlay keeps its own line and OBS tag.
     sources: {
-      connected: true, local: true, live_scene: 'Game', scenes: ['Game', ...off],
+      connected: true, local: false, live_scene: 'Game', scenes: ['Game', ...off],
       sources: ['chat', 'alerts', 'checkin', 'sound'].map((o) => ({ name: o, overlay: `/overlay/${o}/`, scenes: off, indirect: [] })),
     },
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
-import { OVERLAYS, addOverlay, obsPresence, obsProblems, overlayRows, pickedBoard, presenceTint, sourceSize, useObsSources } from './obsSources'
+import { OVERLAYS, addOverlay, missingFrom, obsPresence, obsProblems, overlayRows, pickedBoard, presenceTint, sourceSize, useObsSources } from './obsSources'
 
 const source = (name: string, overlay: string, scenes: string[], indirect: { scene: string; via: 'group' | 'nested' }[] = []) => ({ name, overlay, scenes, indirect })
 
@@ -156,6 +156,25 @@ describe('addOverlay', () => {
     })
     expect(sourceSize('audio')).toEqual([100, 100])
     post.mockRestore()
+  })
+})
+
+describe('missingFrom', () => {
+  it('leaves out an overlay the scene holds itself or through a group or a nested scene, and keeps one only elsewhere', () => {
+    const data = {
+      connected: true,
+      local: true,
+      live_scene: 'Live',
+      scenes: ['Live', 'Game', 'Box'],
+      sources: [
+        source('Chat', '/overlay/chat/', ['Live']),
+        source('Alerts', '/overlay/alerts/', ['Live'], [{ scene: 'Live', via: 'group' }]),
+        source('Card', '/overlay/checkin/', ['Live', 'Box'], [{ scene: 'Live', via: 'nested' }]),
+        source('Sound', '/overlay/sound/', ['Game']),
+      ],
+    }
+    const paths = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/', '/overlay/sound/', '/overlay/bgm/']
+    expect(missingFrom('Live', paths, data).map((r) => r.key)).toEqual(['sound', 'bgm'])
   })
 })
 
