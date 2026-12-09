@@ -60,11 +60,14 @@ it('shows each warning that is down, the mic once it has been muted long enough,
   await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.warnings': [event(1, { chatOverlayDown: true })] } })
   expect(shown(wrapper)).toEqual(['chatOverlay'])
   expect(wrapper.text()).toContain(t('overlay.warnings.chatOverlay'))
+  expect(vi.getTimerCount(), 'nothing waits for a time').toBe(0)
 
   await send(event(2, { twitchDown: true, micMutedSince: '2026-11-22T12:00:00.000Z' }))
   expect(shown(wrapper)).toEqual(['twitch'])
+  expect(vi.getTimerCount(), 'the mic waits for its delay').toBe(1)
   await vi.advanceTimersByTimeAsync(2000)
   expect(shown(wrapper)).toEqual(['mic', 'twitch'])
+  expect(vi.getTimerCount()).toBe(0)
 
   await send(event(3, {}))
   expect(wrapper.find('[data-warnings]').exists()).toBe(false)

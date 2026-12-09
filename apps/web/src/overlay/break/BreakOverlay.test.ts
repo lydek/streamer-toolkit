@@ -54,9 +54,11 @@ it('counts down to the stored end, then shows the end text until hidden', async 
   await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.break': [event(1, {})] } })
   expect(wrapper.get('[data-break]').text()).toContain('休息一下')
   expect(wrapper.get('[data-break-countdown]').text()).toBe('00:05')
+  expect(vi.getTimerCount(), 'the countdown ticks').toBe(1)
 
   await vi.advanceTimersByTimeAsync(5000)
   expect(wrapper.find('[data-break-countdown]').exists()).toBe(false)
+  expect(vi.getTimerCount(), 'no tick once it ends').toBe(0)
   expect(wrapper.get('[data-break-end]').text()).toBe('馬上回來')
 
   await send(event(2, { shown: false, endsAt: null }))
@@ -76,6 +78,7 @@ it('shows nothing while hidden and skips replays', async () => {
   const wrapper = mount(BreakOverlay)
   await send({ type: 'snapshot', version: 1, seq: 5, payload: { 'screen.break': [event(5, { shown: false })] } })
   expect(wrapper.find('[data-break]').exists()).toBe(false)
+  expect(vi.getTimerCount(), 'no tick while hidden').toBe(0)
   await send(event(4, {}))
   expect(wrapper.find('[data-break]').exists()).toBe(false)
 })

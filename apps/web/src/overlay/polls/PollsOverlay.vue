@@ -32,6 +32,7 @@ import { shortClockText } from '../../clock'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
+import { tickWhile } from '../tick'
 
 type Contest = components['schemas']['ContestPayload']
 type Poll = components['schemas']['PollView']
@@ -45,7 +46,6 @@ const { t } = useI18n()
 // The latest `twitch.contest`.
 const latest = shallowRef<Contest>()
 const now = ref(Date.now())
-const ticker = setInterval(() => (now.value = Date.now()), 250)
 let lastSeq = 0
 let ws: WebSocket | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -68,6 +68,9 @@ const shown = computed<{ kind: 'poll'; poll: Poll } | { kind: 'prediction'; pred
   if (prediction && fresh(predictionEnd)) return { kind: 'prediction', prediction }
   return undefined
 })
+// A running poll or open prediction counts down; an ended one leaves after RESULT_MS. A locked prediction waits for
+// its result, which comes as an event.
+tickWhile(now, () => shown.value !== undefined && !(shown.value.kind === 'prediction' && shown.value.prediction.status === 'locked'))
 const ended = computed(() => shown.value?.kind === 'poll' && shown.value.poll.status !== 'active')
 const pollTotal = computed(() => (shown.value?.kind === 'poll' ? shown.value.poll.choices.reduce((sum, c) => sum + c.votes, 0) : 0))
 const topVotes = computed(() => (shown.value?.kind === 'poll' ? Math.max(0, ...shown.value.poll.choices.map((c) => c.votes)) : 0))
@@ -112,7 +115,6 @@ function connect() {
 connect()
 onBeforeUnmount(() => {
   stopped = true
-  clearInterval(ticker)
   clearTimeout(retry)
   ws?.close()
 })
