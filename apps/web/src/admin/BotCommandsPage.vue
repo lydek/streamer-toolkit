@@ -265,6 +265,7 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 }
 
 .reply {
+  min-width: 8rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

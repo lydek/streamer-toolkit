@@ -157,6 +157,8 @@ time {
 }
 
 .what {
+  /* Wraps, but keeps a readable width: a table that no longer fits scrolls sideways in .tbl-wrap. */
+  min-width: 8rem;
   overflow-wrap: anywhere;
 }
 

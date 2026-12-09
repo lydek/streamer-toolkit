@@ -220,6 +220,7 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 }
 
 .message {
+  min-width: 8rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }

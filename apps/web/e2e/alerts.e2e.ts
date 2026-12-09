@@ -1,7 +1,7 @@
 // Alerts: the simulator in the admin UI (API mocked), and the events and overlay of a real Host.
 import { randomUUID } from 'node:crypto'
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, openAdmin, pushAdmin, scrollsSideways, zh } from './fixtures'
+import { mockAdmin, openAdmin, pushAdmin, scrollsSideways, toLiveHome, zh } from './fixtures'
 import { HOST_PORT } from './ports'
 
 const HOST = `http://127.0.0.1:${HOST_PORT}`
@@ -316,6 +316,23 @@ test('最近事件 says what became of each alert and 重播 queues it again', a
   await rows.nth(1).getByRole('button', { name: zh.alerts.recent.replay }).click()
   await expect(page.getByText(zh.alerts.recent.replayed)).toBeVisible()
   expect(replays).toEqual(['/api/admin/alerts/recent/a2/replay'])
+})
+
+test('最近事件 in the drawer beside the docked chat keeps its event column readable', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page, { modules, overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/alerts/recent', (r) =>
+    r.fulfill({ json: [{ id: 'a1', occurredAt: '2026-11-19T13:40:00.000Z', source: 'twitch', outcome: null, payload: payload('follow', '一位名字很長很長的新朋友觀眾') }] }),
+  )
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill(r.request().method() === 'GET' ? { json: null } : { status: 204 }))
+  await page.goto('/admin/')
+  await toLiveHome(page)
+  await expect(page.getByRole('complementary', { name: zh.dock.title })).toBeVisible()
+  await page.locator('[data-drawer-tile="alerts"]').click()
+  const drawer = page.locator('#drawer-alerts')
+  const what = drawer.locator('td.what')
+  await expect(what).toHaveCount(1)
+  expect((await what.boundingBox())!.width).toBeGreaterThanOrEqual(128)
 })
 
 test('最近事件 follows new alerts and their results as the Host pushes them, without asking again', async ({ page }) => {
