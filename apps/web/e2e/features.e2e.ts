@@ -4,15 +4,20 @@ import { openAdmin, zh } from './fixtures'
 
 const ALL_ON = ['chat', 'alerts', 'checkin', 'redemption', 'sound'].map((id) => ({ id, enabled: true, closed: false }))
 
-/** Opens settings with the module switches answering like the Host: a PUT changes what GET returns. */
-async function openFeatures(page: Page) {
-  const s = await openAdmin(page, { modules: structuredClone(ALL_ON) })
+/** Opens the admin with the module switches answering like the Host: a PUT changes what GET returns. */
+async function openSwitching(page: Page, modules = structuredClone(ALL_ON)) {
+  const s = await openAdmin(page, { modules })
   await page.route('**/api/admin/modules/*', (r) => {
     const id = new URL(r.request().url()).pathname.split('/').pop()!
     const { enabled } = r.request().postDataJSON()
     s.modules = s.modules.map((m) => (m.id === id ? { ...m, enabled } : m))
     return r.fulfill({ status: 204 })
   })
+}
+
+/** Opens settings › features, the switches answering like the Host. */
+async function openFeatures(page: Page) {
+  await openSwitching(page)
   await page.getByRole('button', { name: zh.settings.title, exact: true }).click()
   await page.getByRole('navigation', { name: zh.settings.sections }).getByRole('link', { name: zh.settings.menu.features }).click()
   await expect(page.getByRole('heading', { level: 3, name: zh.nav.groups.media })).toBeVisible()
@@ -45,6 +50,18 @@ test('turning a built feature off hides its tabs, also after a reload, and on br
   await expect(sw(page, 'sound')).toBeChecked()
   await tabs(page).getByRole('link', { name: zh.nav.groups.media }).click()
   await expect(subTab(page, zh.nav.categories.sound)).toBeVisible()
+})
+
+test("a turned-off feature's page turns it on in place and focuses the page's title", async ({ page }) => {
+  await openSwitching(page, ALL_ON.map((m) => (m.id === 'alerts' ? { ...m, enabled: false } : m)))
+  await page.goto('/admin/alerts')
+  const off = zh.features.offPage.replace('{name}', zh.features.alerts.name)
+  await expect(page.getByRole('heading', { level: 1, name: off })).toBeFocused()
+  await page.getByRole('button', { name: zh.features.turnOn, exact: true }).click()
+  const title = page.getByRole('heading', { level: 1 })
+  await expect(title).not.toHaveText(off)
+  await expect(title).toBeFocused()
+  await expect(page).toHaveURL(/\/admin\/alerts$/)
 })
 
 test("a feature's page link opens its first built page", async ({ page }) => {

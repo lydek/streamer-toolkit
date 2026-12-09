@@ -9,7 +9,7 @@ import { client } from './api'
 import { featureOfPage } from './features'
 import { setServicesDown, setTwitchOverview } from './status'
 import { picking } from './scopes'
-import { navOpened } from './page'
+import { navOpened, turnedOn } from './page'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -166,6 +166,20 @@ describe('FullPage page tabs', () => {
     expect(document.activeElement).toBe(category)
     viaCategory.unmount()
     category.remove()
+  })
+
+  it('focuses the title of a page just turned on from its turned-off notice, once', async () => {
+    const router = testRouter()
+    await router.push('/card-style')
+    turnedOn.path = '/card-style'
+    const actions = { actions: '<button type="button">隱藏</button>' }
+    const turned = mount(FullPage, { slots: actions, global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    expect(document.activeElement?.tagName).toBe('H1')
+    expect(turnedOn.path).toBe('')
+    turned.unmount()
+    const again = mount(FullPage, { slots: actions, global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
+    expect(document.activeElement?.textContent).toBe('隱藏')
+    again.unmount()
   })
 })
 

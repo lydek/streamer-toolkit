@@ -26,6 +26,9 @@ const OPENER_ATTRS = ['data-drawer-tile', 'data-page-opener', 'data-drawer-arran
  */
 export const navOpened = { path: '' }
 
+/** The page its turned-off notice's 開啟 just turned on (FeatureOffPage.vue): it focuses its title. */
+export const turnedOn = { path: '' }
+
 // The opener to focus once home has rendered again; undefined when home was not left for a page.
 let returnTo: string | null | undefined
 
