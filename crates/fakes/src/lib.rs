@@ -7,5 +7,6 @@ pub mod metrics;
 pub mod obs;
 #[cfg(feature = "ui")]
 pub mod panel;
+pub mod sounds;
 pub mod twitch;
 pub mod viewers;

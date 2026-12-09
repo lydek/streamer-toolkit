@@ -31,6 +31,7 @@ const USAGE: &str = "usage:
   fake-services [--port <twitch port>] prediction bet --outcome <n> [--points <n>] [--users <n>] | prediction lock
   fake-services [--port <twitch port>] device approve [--after <time>] | device deny | device expire
                 (how the NEXT device code is answered: pending until the time, access_denied or expired_token)
+  fake-services sounds <folder>     (writes a few short synthesized .wav files; needs no running fakes)
   fake-services [--port <twitch port>] scenario <name>
   fake-services [--port <twitch port>] stats [--reset] [--json]
   fake-services [--port <twitch port>] fault <call key> [--status <code>] [--delay <time>] [--for <time>] [--close]
@@ -160,6 +161,20 @@ fn open_panel(
 
 fn main() {
     let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.first().map(String::as_str) == Some("sounds") {
+        let [_, folder] = raw.as_slice() else {
+            eprintln!("sounds needs one folder\n{USAGE}");
+            std::process::exit(2)
+        };
+        match fakes::sounds::write_all(std::path::Path::new(folder)) {
+            Ok(names) => println!("wrote {} into {folder}", names.join(", ")),
+            Err(e) => {
+                eprintln!("could not write the sounds: {e}");
+                std::process::exit(1)
+            }
+        }
+        return;
+    }
     let is_command = raw
         .iter()
         .find(|a| !a.starts_with("--") && a.parse::<u16>().is_err())
