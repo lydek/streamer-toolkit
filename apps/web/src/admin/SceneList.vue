@@ -1,7 +1,8 @@
 <template>
   <!-- OBS's scenes as buttons; the one picked is pressed: the one on air, or in studio mode the one in the preview.
        Shared by the scene page (`list`: one row per scene, as the prototype) and its drawer (a row of buttons). -->
-  <ul v-if="list" class="scene-list">
+  <!-- `more`: rows are hidden below its scroll box (the scene page caps its height), so the page fades the last one. -->
+  <ul v-if="list" ref="listEl" class="scene-list" :class="{ more }" @scroll.passive="measure">
     <li v-for="s in state.scenes" :key="s.name">
       <button
         type="button"
@@ -34,7 +35,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type StreamingState, previewScene, switchScene } from './scenes'
 
@@ -43,6 +44,29 @@ const emit = defineEmits<{ error: [e: unknown] }>()
 const { t } = useI18n()
 const busy = ref(false)
 const picked = computed(() => (props.state.studioMode ? props.state.preview : props.state.scene))
+
+const listEl = ref<HTMLElement>()
+const more = ref(false)
+// 2px: rows land on sub-pixels at 125–150% scaling.
+const measure = () => {
+  const el = listEl.value
+  more.value = !!el && el.scrollTop + el.clientHeight < el.scrollHeight - 2
+}
+// Its own size, the window's (widening back into the capped box may not resize the list) and the scenes it holds.
+const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+onMounted(() => {
+  if (listEl.value) observer?.observe(listEl.value)
+  addEventListener('resize', measure)
+  measure()
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  removeEventListener('resize', measure)
+})
+watch(
+  () => props.state.scenes.length,
+  () => void nextTick(measure),
+)
 
 async function choose(scene: string) {
   if (scene === picked.value) return
@@ -72,9 +96,15 @@ async function choose(scene: string) {
   gap: 0.5rem;
 }
 
+/* A row is the thumbnail, the padding and the 2px border: the scene page counts rows from these. */
 .scene-list {
+  --sc-gap: 0.375rem;
+  --sc-pad: 0.375rem;
+  --sc-thumb-h: 1.6875rem;
+  --sc-row: calc(var(--sc-thumb-h) + 2 * var(--sc-pad) + 4px);
+
   display: grid;
-  gap: 0.375rem;
+  gap: var(--sc-gap);
 }
 
 .scene-list button {
@@ -82,7 +112,7 @@ async function choose(scene: string) {
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.375rem 0.5rem;
+  padding: var(--sc-pad) 0.5rem;
   border: 2px solid transparent;
   border-radius: 6px;
   background: var(--p-surface-950);
@@ -111,7 +141,7 @@ async function choose(scene: string) {
 .thumb {
   flex: none;
   width: 3rem;
-  height: 1.6875rem;
+  height: var(--sc-thumb-h);
   border-radius: 4px;
   background: var(--p-surface-700);
 }

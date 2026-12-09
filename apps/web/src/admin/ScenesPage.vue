@@ -464,12 +464,30 @@ async function change(item: ItemRow, what: ItemChange) {
   }
 }
 
-/* One column: the scenes go in a grid, as many across as fit, and keep to about three rows, so the items are near. */
+/* One column (narrow, or too short for the two panes above): the scenes go in a grid, as many across as fit, and keep
+   to exactly three rows (SceneList.vue's row size), so the items are near. While more rows are below, the last one
+   fades out. The same rules twice: a container query and a media query cannot share one block. */
 @container view (max-width: 64rem) {
   .pane:first-child :deep(.scene-list) {
     grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-    max-height: 11.5rem;
+    max-height: calc(3 * var(--sc-row) + 2 * var(--sc-gap));
     overflow-y: auto;
+  }
+
+  .pane:first-child :deep(.scene-list.more) {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+}
+
+@media (max-height: 559.98px) {
+  .pane:first-child :deep(.scene-list) {
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+    max-height: calc(3 * var(--sc-row) + 2 * var(--sc-gap));
+    overflow-y: auto;
+  }
+
+  .pane:first-child :deep(.scene-list.more) {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
   }
 }
 
