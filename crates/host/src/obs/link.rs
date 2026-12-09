@@ -159,6 +159,16 @@ impl ObsLink {
         }
     }
 
+    /// The browser sources, reusing a list read in the last 2 seconds (see `ObsControl::recent_browser_sources`).
+    pub(super) async fn recent_browser_sources(
+        &self,
+    ) -> Result<Vec<BrowserSource>, StreamingError> {
+        if self.state.borrow().scene.is_none() {
+            return Err(StreamingError::NotConnected);
+        }
+        self.control.recent_browser_sources().await
+    }
+
     /// Like `check` for a scene, or a group (its items' positions are read like a scene's).
     pub(super) fn check_items(&self, scene: &str) -> Result<(), StreamingError> {
         let state = self.state.borrow();

@@ -193,6 +193,16 @@ impl Obs {
                 self.set_meters(inputs);
                 continue;
             }
+            // A source added, removed, renamed or re-pointed in OBS itself: the next list read goes to OBS.
+            if matches!(
+                event,
+                Event::InputCreated { .. }
+                    | Event::InputRemoved { .. }
+                    | Event::InputNameChanged { .. }
+                    | Event::InputSettingsChanged { .. }
+            ) {
+                self.control.sources_changed();
+            }
             match apply(&mut state, &event) {
                 Change::Closed => return,
                 Change::None => continue,

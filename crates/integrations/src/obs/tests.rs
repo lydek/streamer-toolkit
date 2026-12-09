@@ -33,6 +33,8 @@ struct FakeObs {
     pending: Arc<Mutex<Vec<(&'static str, Value)>>>,
     push: Arc<Notify>,
     scene_lists: Arc<Mutex<u32>>,
+    /// Browser source lists answered (`GetInputList` of kind `browser_source`).
+    source_lists: Arc<Mutex<u32>>,
     /// Sends a flood of volume meters right after answering the first scene list, in the middle of the read.
     flood: bool,
     /// Answers the scene list with an error, so reading the state always fails.
@@ -59,9 +61,12 @@ impl FakeObs {
 
     fn answer(&self, request_type: &str, data: &Value) -> Value {
         match request_type {
-            "GetInputList" if data["inputKind"] == "browser_source" => json!({"inputs": [{
+            "GetInputList" if data["inputKind"] == "browser_source" => {
+                *self.source_lists.lock().unwrap() += 1;
+                json!({"inputs": [{
                 "inputName": "Chat", "inputUuid": CHAT, "inputKind": "browser_source",
-                "unversionedInputKind": "browser_source"}]}),
+                "unversionedInputKind": "browser_source"}]})
+            }
             "GetInputVolume" => json!({"inputVolumeMul": 0.5, "inputVolumeDb": -6.0}),
             "GetInputAudioMonitorType" => {
                 json!({"monitorType": "OBS_MONITORING_TYPE_MONITOR_ONLY"})
@@ -834,6 +839,90 @@ async fn commands_go_through_the_current_connection() {
         control.switch_scene("Live").await,
         Err(StreamingError::NotConnected)
     );
+}
+
+#[tokio::test]
+async fn recent_browser_sources_reuse_one_read_until_something_may_have_changed() {
+    let fake = FakeObs::default();
+    let (mut status, _, control) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    let lists = || *fake.source_lists.lock().unwrap();
+
+    // Callers arriving together share one read, and the next ones within 2 s reuse it.
+    let (a, b) = tokio::join!(
+        control.recent_browser_sources(),
+        control.recent_browser_sources()
+    );
+    assert!(a.unwrap() == b.unwrap());
+    control.recent_browser_sources().await.unwrap();
+    assert_eq!(lists(), 1);
+
+    // A command about to change the list reads afresh.
+    control.browser_sources().await.unwrap();
+    assert_eq!(lists(), 2);
+
+    // Adding, re-pointing or removing a source makes the next read go to OBS.
+    for change in 0..3 {
+        match change {
+            0 => control
+                .create_browser_source(
+                    "Live",
+                    "Chat 2",
+                    "http://127.0.0.1:47810/overlay/chat/",
+                    (400, 600),
+                )
+                .await
+                .unwrap(),
+            1 => control
+                .set_input_settings("Chat", serde_json::Map::new())
+                .await
+                .unwrap(),
+            _ => control.remove_item("Live", 1).await.unwrap(),
+        }
+        control.recent_browser_sources().await.unwrap();
+        control.recent_browser_sources().await.unwrap();
+        assert_eq!(lists(), 3 + change);
+    }
+
+    // A source renamed in OBS itself: the next read goes to OBS once the event is in.
+    fake.event(
+        "InputNameChanged",
+        json!({"inputUuid": CHAT, "oldInputName": "Chat", "inputName": "Chat 3"}),
+    );
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        control.recent_browser_sources().await.unwrap();
+        if lists() == 6 {
+            break;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "not read again after the event"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+
+    // After 2 s the list is read again.
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(2)).await;
+    tokio::time::resume();
+    control.recent_browser_sources().await.unwrap();
+    assert_eq!(lists(), 7);
+
+    // A new connection does not reuse the old one's list.
+    fake.exit.notify_one();
+    reaches(
+        &mut status,
+        ObsStatus::reconnecting(Some("obs.disconnected")),
+    )
+    .await;
+    assert!(matches!(
+        control.recent_browser_sources().await,
+        Err(StreamingError::NotConnected)
+    ));
+    reaches(&mut status, ObsStatus::CONNECTED).await;
+    control.recent_browser_sources().await.unwrap();
+    assert_eq!(lists(), 8);
 }
 
 async fn reaches(rx: &mut watch::Receiver<ObsStatus>, expected: ObsStatus) {

@@ -71,6 +71,11 @@ impl ObsStatus {
 }
 
 /// The connected client, shared so commands go through the connection the state follows (empty while not
-/// connected), and the inputs' latest audio levels (OBS sends them about 20 times a second; readers take the latest).
+/// connected), the inputs' latest audio levels (OBS sends them about 20 times a second; readers take the latest), and
+/// the browser source list last read (see [`ObsControl::recent_browser_sources`]).
 #[derive(Default)]
-pub struct ObsControl(Mutex<Option<Arc<Client>>>, Mutex<Vec<InputMeter>>);
+pub struct ObsControl(
+    Mutex<Option<Arc<Client>>>,
+    Mutex<Vec<InputMeter>>,
+    commands::SourceCache,
+);

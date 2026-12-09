@@ -1,7 +1,14 @@
 //! The commands features send through the shared connection, and the conversions between OBS and the port.
 
-use std::sync::Arc;
+use std::{
+    sync::{
+        Arc, Weak,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
 
+use futures_util::future::try_join_all;
 use obws::common::{Alignment, BoundsType, MonitorType};
 use obws::{
     Client,
@@ -26,11 +33,31 @@ use toolkit_core::streaming::{
 
 use super::ObsControl;
 
+/// How long a browser source list serves [`ObsControl::recent_browser_sources`].
+const SOURCES_FRESH: Duration = Duration::from_secs(2);
+
+/// The browser source list last read, with the connection and the write count it was read under. Holding the lock
+/// across a read makes callers arriving together share it.
+#[derive(Default)]
+pub(super) struct SourceCache {
+    last: tokio::sync::Mutex<Option<Sources>>,
+    /// Bumped after every command that can change the list; a list read before a bump is not reused.
+    writes: AtomicU64,
+}
+
+struct Sources {
+    client: Weak<Client>,
+    writes: u64,
+    at: tokio::time::Instant,
+    list: Vec<BrowserSource>,
+}
+
 impl ObsControl {
     /// Forgets the client, e.g. when new settings replace the connection.
     pub fn clear(&self) {
         *self.0.lock().unwrap() = None;
         self.1.lock().unwrap().clear();
+        self.sources_changed();
     }
 
     /// The inputs' latest audio levels; empty while not connected.
@@ -107,16 +134,42 @@ impl ObsControl {
             .map_err(command_error)
     }
 
-    /// Every browser source (`GetInputList` by kind) and its `url` setting (`GetInputSettings`).
+    /// Every browser source (`GetInputList` by kind) and its `url` setting (`GetInputSettings`), read from OBS now.
+    /// For a command about to change the list.
     pub async fn browser_sources(&self) -> Result<Vec<BrowserSource>, StreamingError> {
         let client = self.client()?;
+        let mut last = self.2.last.lock().await;
+        self.read_sources(&client, &mut last).await
+    }
+
+    /// Like [`Self::browser_sources`], but the list read through this connection in the last 2 seconds is reused,
+    /// unless a command or an OBS input event since may have changed it.
+    pub async fn recent_browser_sources(&self) -> Result<Vec<BrowserSource>, StreamingError> {
+        let client = self.client()?;
+        let mut last = self.2.last.lock().await;
+        if let Some(s) = last.as_ref().filter(|s| {
+            Weak::ptr_eq(&s.client, &Arc::downgrade(&client))
+                && s.writes == self.2.writes.load(Ordering::SeqCst)
+                && s.at.elapsed() < SOURCES_FRESH
+        }) {
+            return Ok(s.list.clone());
+        }
+        self.read_sources(&client, &mut last).await
+    }
+
+    async fn read_sources(
+        &self,
+        client: &Arc<Client>,
+        last: &mut Option<Sources>,
+    ) -> Result<Vec<BrowserSource>, StreamingError> {
+        let writes = self.2.writes.load(Ordering::SeqCst);
+        let at = tokio::time::Instant::now();
         let inputs = client
             .inputs()
             .list(Some(BROWSER_SOURCE))
             .await
             .map_err(command_error)?;
-        let mut sources = Vec::with_capacity(inputs.len());
-        for input in inputs {
+        let list = try_join_all(inputs.into_iter().map(|input| async move {
             let settings = client
                 .inputs()
                 .settings::<serde_json::Value>(InputId::Name(&input.id.name))
@@ -126,12 +179,24 @@ impl ObsControl {
                 .as_str()
                 .unwrap_or_default()
                 .to_owned();
-            sources.push(BrowserSource {
+            Ok::<_, StreamingError>(BrowserSource {
                 name: input.id.name,
                 url,
-            });
-        }
-        Ok(sources)
+            })
+        }))
+        .await?;
+        *last = Some(Sources {
+            client: Arc::downgrade(client),
+            writes,
+            at,
+            list: list.clone(),
+        });
+        Ok(list)
+    }
+
+    /// After a command or an OBS event that can add, remove, rename or re-point a browser source.
+    pub(super) fn sources_changed(&self) {
+        self.2.writes.fetch_add(1, Ordering::SeqCst);
     }
 }
 
@@ -145,7 +210,7 @@ impl ObsControl {
         (width, height): (u32, u32),
     ) -> Result<(), StreamingError> {
         let client = self.client()?;
-        client
+        let created = client
             .inputs()
             .create(Create {
                 scene: SceneId::Name(scene),
@@ -154,9 +219,9 @@ impl ObsControl {
                 settings: Some(serde_json::json!({"url": url, "width": width, "height": height})),
                 enabled: Some(true),
             })
-            .await
-            .map(drop)
-            .map_err(command_error)
+            .await;
+        self.sources_changed();
+        created.map(drop).map_err(command_error)
     }
 
     /// `CreateSceneItem`: the existing source `source` as a new item of `scene`.
@@ -418,15 +483,16 @@ impl ObsControl {
         settings: serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), StreamingError> {
         let client = self.client()?;
-        client
+        let set = client
             .inputs()
             .set_settings(SetSettings {
                 input: InputId::Name(input),
                 settings: &settings,
                 overlay: Some(true),
             })
-            .await
-            .map_err(command_error)
+            .await;
+        self.sources_changed();
+        set.map_err(command_error)
     }
 
     /// `PressInputPropertiesButton`.
@@ -534,14 +600,15 @@ impl ObsControl {
         client.transitions().trigger().await.map_err(command_error)
     }
 
-    /// `RemoveSceneItem`.
+    /// `RemoveSceneItem` (OBS drops the source with its last item).
     pub async fn remove_item(&self, scene: &str, item: i64) -> Result<(), StreamingError> {
         let client = self.client()?;
-        client
+        let removed = client
             .scene_items()
             .remove(SceneId::Name(scene), item)
-            .await
-            .map_err(command_error)
+            .await;
+        self.sources_changed();
+        removed.map_err(command_error)
     }
 }
 
