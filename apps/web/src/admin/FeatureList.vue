@@ -101,17 +101,7 @@
     </section>
   </template>
 
-  <AppDialog ref="confirmEl" class="sheet confirm" aria-labelledby="feat-confirm-title" @close="onConfirmClose">
-    <h2 id="feat-confirm-title">{{ confirm?.title }}</h2>
-    <p>{{ confirm?.text }}</p>
-    <ul>
-      <li v-for="line in confirm?.lines" :key="line">{{ line }}</li>
-    </ul>
-    <div class="buttons sheet-actions">
-      <Button :label="confirm?.ok" autofocus @click="confirmEl?.close('ok')" />
-      <Button :label="t('features.cancel')" text @click="confirmEl?.close()" />
-    </div>
-  </AppDialog>
+  <FeatureConfirm ref="confirmEl" @cancel="onCancel" />
 </template>
 
 <script setup lang="ts">
@@ -120,15 +110,15 @@ import InputText from 'openvue/inputtext'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import AppDialog from './AppDialog.vue'
+import FeatureConfirm, { type Confirm } from './FeatureConfirm.vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
 import { FEATURES, type Feature, type Service, hiddenPages, isOn, servicesOf, turnOffPlan, turnOnPlan, unusedBy } from './features'
 import { TILES } from './tiles'
 import { servicesDown } from './status'
-import { missingScopes } from './scopes'
 import { useServices } from './services'
+import { scopesFor, turnOnSteps } from './turnOn'
 import { GROUPS, SOON_PAGES, showUnbuilt } from './tabs'
 
 const props = defineProps<{ modules?: Schemas['ModuleState'][]; busy: boolean; loadText: string; withSettings?: string[] }>()
@@ -204,18 +194,11 @@ const shownGroups = computed(() => {
 })
 
 // One confirmation dialog for what a switch takes along (features.ts plans).
-const confirmEl = ref<InstanceType<typeof AppDialog>>()
-const confirm = ref<{ title: string; text: string; lines: string[]; ok: string; then: () => void }>()
-function ask(c: NonNullable<typeof confirm.value>) {
-  confirm.value = c
-  confirmEl.value?.open()
-}
-function onConfirmClose() {
-  if (confirmEl.value?.returnValue === 'ok') confirm.value?.then()
-  else {
-    lastSwitched.value = undefined
-    drawn.value++
-  }
+const confirmEl = ref<InstanceType<typeof FeatureConfirm>>()
+const ask = (c: Confirm & { then: () => void }) => confirmEl.value?.ask(c)
+function onCancel() {
+  lastSwitched.value = undefined
+  drawn.value++
 }
 // A switch keeps the side it was flipped to until its value changes: after a cancel or a save (which may have
 // failed and kept the value), the switches are drawn again from what is saved.
@@ -261,14 +244,12 @@ function switchService(s: Service, use: boolean) {
 const bulkable = (fs: Feature[]) => fs.filter((f) => f.module && !f.fixed && !blockedBy(f).length)
 const unique = (fs: Feature[]) => [...new Map(fs.map((f) => [f.id, f])).values()]
 const changes = (fs: Feature[], enabled: boolean) => fs.map((f) => ({ id: f.module!, enabled }))
-// Twitch scopes a feature, or what it needs turned on with it, still waits for.
-const scopesFor = (f: Feature) => [...new Set([...turnOnPlan(f, on, new Set()).requires, f].flatMap(missingScopes))]
 
 /** Everything off in the group, and what it needs elsewhere, after one confirmation listing it all. */
 function bulkOn(g: { id: string; all: Feature[] }) {
   // Features still needing Twitch scopes are left off and listed: each asks for its sign-in on its own switch.
   const off = bulkable(g.all).filter((f) => !on(f))
-  const grant = off.filter((f) => scopesFor(f).length)
+  const grant = off.filter((f) => scopesFor(f, on).length)
   const targets = off.filter((f) => !grant.includes(f))
   const outside = unique(targets.flatMap((f) => turnOnPlan(f, on, new Set()).requires)).filter((d) => !targets.includes(d))
   const group = t(`nav.groups.${g.id}`)
@@ -299,28 +280,9 @@ function toggle(f: Feature) {
   if (!f.module) return
   lastSwitched.value = f.module
   if (!on(f)) {
-    const { requires } = turnOnPlan(f, on, new Set())
-    // Scopes it still needs: the permission list opens with them ticked, and it turns on only once a sign-in grants
-    // them (docs/decisions.md Twitch scope). What it requires is confirmed first.
-    const scopes = scopesFor(f)
-    const grant = () => emit('scopes', scopes, changes([...requires, f].filter((x) => x.module), true))
-    if (scopes.length && !requires.length) return grant()
-    if (scopes.length)
-      return ask({
-        title: t('features.scopes.title', { name: name(f) }),
-        text: t('features.scopes.text'),
-        lines: [...requires.map(name), ...scopes],
-        ok: t('features.scopes.ok'),
-        then: grant,
-      })
-    if (!requires.length) return flip([f])
-    return ask({
-      title: t('features.confirm.onTitle', { name: name(f) }),
-      text: t('features.confirm.onText'),
-      lines: requires.map(name),
-      ok: t('features.confirm.onOk'),
-      then: () => flip([...requires, f]),
-    })
+    const { features, scopes, confirm } = turnOnSteps(f, on, t)
+    const go = scopes.length ? () => emit('scopes', scopes, changes(features, true)) : () => flip(features)
+    return confirm ? ask({ ...confirm, then: go }) : go()
   }
   const { dependents, affected } = turnOffPlan(f, on)
   if (!dependents.length && !affected.length) return flip([f])
@@ -578,35 +540,5 @@ const tintOf = (f: Feature) =>
 
 .open {
   white-space: nowrap;
-}
-
-.confirm {
-  max-width: min(28rem, calc(100vw - 2rem));
-  border: 1px solid var(--p-content-border-color);
-  border-radius: var(--p-content-border-radius);
-  background: var(--p-content-background);
-  color: var(--p-text-color);
-}
-
-.confirm[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.confirm::backdrop {
-  background: rgb(0 0 0 / 0.6);
-}
-
-.confirm h2,
-.confirm p,
-.confirm ul {
-  margin: 0;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 </style>

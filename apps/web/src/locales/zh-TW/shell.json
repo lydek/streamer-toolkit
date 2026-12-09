@@ -100,6 +100,7 @@
     "cancel": "取消",
     "offPage": "{name}已關閉",
     "toSettings": "前往設定",
+    "turnOn": "開啟",
     "needs": {
       "obs": "需要 OBS",
       "program": "需要外部程式",

@@ -72,7 +72,7 @@ import { TILES } from './tiles'
 import { servicesDown, twitchOverview } from './status'
 import { missingScopes, requestScopes } from './scopes'
 import ObsStatusLink from './ObsStatusLink.vue'
-import { navOpened } from './page'
+import { navOpened, turnedOn } from './page'
 import { canPinTop } from './pinTop'
 import { categoryOf, isGrey, revealCurrentTab, tabPage } from './tabs'
 
@@ -164,9 +164,14 @@ onBeforeUnmount(() => {
   document.documentElement.style.removeProperty('--page-top-h')
 })
 
-// A hash names a section to land on (it needs tabindex="-1"); a page opened from a category or page tab keeps the
-// keyboard there (navOpened); otherwise the first button in the header takes focus, else the title.
+// A page just turned on from its turned-off notice focuses its title (turnedOn). A hash names a section to land on (it
+// needs tabindex="-1"); a page opened from a category or page tab keeps the keyboard there (navOpened); otherwise the
+// first button in the header takes focus, else the title.
 onMounted(() => {
+  if (turnedOn.path === route.path) {
+    turnedOn.path = ''
+    return titleEl.value?.focus()
+  }
   const target = route.hash ? document.getElementById(decodeURIComponent(route.hash.slice(1))) : null
   const fromNav = navOpened.path === route.path
   navOpened.path = ''
