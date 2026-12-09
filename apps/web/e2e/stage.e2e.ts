@@ -152,6 +152,33 @@ test('before the stream it checks Twitch, EventSub, OBS and each overlay, with a
   await expect(stage(page).locator('a.fix')).toHaveCount(0)
 })
 
+test('on a phone each check keeps its name at least a line wide, its OBS tag dropping below when it has to', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const off = ['Starting', 'BRB', 'Ending']
+  await open(page, { state: 'offline' }, null, {
+    overlays: { chat: 0, alerts: 0, checkin: 0, sound: 0, other: 0 },
+    overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } },
+    obs: { state: 'connected', reason: null },
+    sources: {
+      connected: true, local: true, live_scene: 'Game', scenes: ['Game', ...off],
+      sources: ['chat', 'alerts', 'checkin', 'sound'].map((o) => ({ name: o, overlay: `/overlay/${o}/`, scenes: off, indirect: [] })),
+    },
+  })
+  const row = check(page, zh.stage.checks.overlay.chat.bad)
+  await expect(row.locator('.obs-status')).toBeVisible()
+  const squeezed = await stage(page)
+    .locator('.checks li')
+    .evaluateAll((items) =>
+      items.flatMap((li) => {
+        const name = li.querySelector(':scope > span')!.getBoundingClientRect()
+        const tag = li.querySelector(':scope > .fix')?.getBoundingClientRect()
+        const below = !!tag && tag.top >= name.bottom - 1
+        return name.width >= 160 || below ? [] : [li.textContent]
+      }),
+    )
+  expect(squeezed).toEqual([])
+})
+
 test('signed out and OBS away, the checks say so and fixing leads to the connection settings', async ({ page }) => {
   await open(page, { state: 'unknown' }, null)
   await expect(stage(page).getByText(zh.stage.checks.twitch.bad)).toBeVisible()
