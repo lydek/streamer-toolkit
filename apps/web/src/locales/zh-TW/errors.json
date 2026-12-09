@@ -90,6 +90,7 @@
     "card_pack": {
       "invalid": "動畫包格式不正確：{detail}",
       "script": "動畫包不能有程式碼：{detail}",
+      "markup": "動畫包不能有 iframe、base 或 meta 標籤：{detail}",
       "duplicate": "動畫包裡有重複的檔名（只差大小寫也算）：{detail}",
       "too_large": "動畫包太大：{detail}",
       "not_found": "找不到這個動畫包。",

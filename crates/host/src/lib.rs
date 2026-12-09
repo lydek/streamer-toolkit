@@ -16,6 +16,7 @@ mod credits;
 pub mod db;
 mod diagnostics;
 mod event_feed;
+mod file_name;
 mod home_tiles;
 mod image_sizes;
 mod leaderboard;

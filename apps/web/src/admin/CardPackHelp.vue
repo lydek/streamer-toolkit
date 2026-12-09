@@ -36,6 +36,9 @@
           <template #script><code>&lt;script&gt;</code></template>
           <template #on><code>on*=</code></template>
           <template #url><code>javascript:</code></template>
+          <template #tags><code>&lt;iframe&gt;</code> <code>&lt;base&gt;</code> <code>&lt;meta&gt;</code></template>
+          <template #reserved><code>CON</code> <code>NUL</code></template>
+          <template #chars><code>&lt;&gt;"|?*</code></template>
         </i18n-t>
       </dd>
       <dt>{{ t('cardStyle.packs.format.size') }}</dt>
