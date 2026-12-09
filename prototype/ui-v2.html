@@ -825,8 +825,12 @@ button.bt.failed { cursor: pointer; }
 }
 body.tabs-bottom .scene-page { --sc-bottom: calc(var(--tabbar-h, 3.25rem) + 1.5rem); }
 body.tabs-bottom:has(#subtabs:not([hidden])) .scene-page { --sc-bottom: calc(var(--tabbar-h, 3.25rem) + 4.5rem); }
-/* One column: the scene list keeps to about three rows so the items are near. */
-@container view (max-width: 64rem) { .sc-scenes > .scene-list { max-height: 11.5rem; overflow-y: auto; } }
+/* One column: the scene list keeps to exactly three rows so the items are near; a row is the 16:9 thumbnail, the
+   padding and the 2px border. While more rows are below, the last row fades out. */
+@container view (max-width: 64rem) {
+  .sc-scenes > .scene-list { max-height: calc(3 * (var(--sc-thumb) * 9 / 16 + 2 * var(--sc-pad) + 4px) + 2 * var(--sc-gap)); overflow-y: auto; }
+  .sc-scenes > .scene-list.more { mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent); }
+}
 .pop-menu button:hover, .pop-menu button:focus-visible { background: var(--s800); outline: none; }
 .pop-menu button:disabled { color: var(--s600); cursor: not-allowed; background: none; }
 .scene-thumb { width: 4.5rem; aspect-ratio: 16 / 9; border-radius: 4px; background: var(--c); flex: none; }
@@ -1329,6 +1333,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) #view-obssrc > .fp-body { --fit-bot
 .check-list li { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0; border-top: 1px solid var(--s800); }
 .check-list li:first-child { border-top: 0; }
 .check-list li span { margin-right: auto; }
+.check-list .btn { flex: none; white-space: nowrap; }
 .check-list .ok .pi { color: var(--green); } .check-list .bad .pi { color: var(--red); } .check-list .warn .pi { color: var(--yellow); }
 /* folded: the whole list goes, only the header and its count stay */
 .check-list.collapsed { display: none; }
@@ -1937,9 +1942,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .tile .num { font-size: 1.625rem; }
 .tile .num.num-text { font-size: 1.125rem; font-weight: 600; align-items: center; }
 .wsgrid { gap: 0.75rem; }
-.scene-list { gap: 0.375rem; }
-.scene-list button { gap: 0.75rem; padding: 0.4375rem 0.5rem; font-size: 0.9375rem; }
-.scene-thumb { width: 3.5rem; }
+.scene-list { --sc-gap: 0.375rem; --sc-pad: 0.4375rem; --sc-thumb: 3.5rem; gap: var(--sc-gap); }
+.scene-list button { gap: 0.75rem; padding: var(--sc-pad) 0.5rem; font-size: 0.9375rem; }
+.scene-thumb { width: var(--sc-thumb, 3.5rem); }
 @media (min-width: 601px) and (min-height: 560px) {
   section[id^="view-"] > .fp-head, section[id^="view-"] > .page-head, #view-ws > .ws-head { padding: 0.375rem 0 0.625rem; }
 }
@@ -1954,8 +1959,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .row { padding: 0.5rem 0; }
   .tbl th, .tbl td { padding: 0.375rem 0.75rem; }
   .tbl.two-line td { padding-block: 0.375rem; }
-  .scene-list button { padding: 0.375rem 0.5rem; }
-  .scene-thumb { width: 3rem; }
+  .scene-list { --sc-pad: 0.375rem; --sc-thumb: 3rem; }
 }
 /* home on a short window (1280x720 at 150%, 1366x768): notice on one line, slimmer phase row and attention items, so the tiles start higher */
 @media (max-height: 800px) {
@@ -2099,7 +2103,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   <div class="sn-group"><p>觀眾</p>
     <button type="button" data-go="viewers" data-nav="viewers"><i class="pi pi-users"></i>觀眾</button>
     <button type="button" data-go="credits" data-nav="credits"><i class="pi pi-list"></i>感謝名單</button>
-    <button type="button" data-go="so" data-nav="so"><i class="pi pi-video"></i>SO</button>
+    <button type="button" data-go="so" data-nav="so"><i class="pi pi-video"></i>推薦頻道</button>
   </div>
   <div class="sn-group"><p>畫面與媒體</p>
     <button type="button" data-go="obssrc" data-nav="obssrc"><i class="pi pi-clone"></i>OBS 來源</button>
@@ -2147,7 +2151,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   <div class="tb-menu" id="tb-menu" hidden>
     <button type="button" data-go="alerts">特效</button><button type="button" data-go="bgm">背景音樂</button><button type="button" data-go="rewards">頻道點數</button>
     <button type="button" data-go="redemption">兌換紀錄</button><button type="button" data-go="bot">聊天機器人</button><button type="button" data-go="counter">計數器</button>
-    <button type="button" data-go="credits">感謝名單</button><button type="button" data-go="so">SO</button><button type="button" data-go="sound">音效</button>
+    <button type="button" data-go="credits">感謝名單</button><button type="button" data-go="so">推薦頻道</button><button type="button" data-go="sound">音效</button>
     <button type="button" data-go="avatar">虛擬形象</button><button type="button" data-go="obssrc">OBS 來源</button><button type="button" data-go="overlays">畫面工具</button><button type="button" data-go="imgtool">圖片尺寸</button>
   </div>
 </nav>
@@ -2265,8 +2269,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
           </button></li>
           <li><button class="tile" type="button" data-open="so" aria-expanded="false">
             <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
-            <span class="name">SO</span>
-            <span class="num">2<small>次 SO</small></span>
+            <span class="name">推薦頻道</span>
+            <span class="num">2<small>次推薦</small></span>
             <span class="line">預估播放中</span>
           </button></li>
           <li><button class="tile" type="button" data-open="avatar" aria-expanded="false">
@@ -2706,7 +2710,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <li data-feat="roles" data-pages="roles" data-deps="viewers"><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-tags"></i></span><span class="mname">自訂身分組<small class="muted" id="fd-roles">自己定義的觀眾分組</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="roles">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="自訂身分組" aria-describedby="fd-roles"><span></span></label></div></li>
             <li data-feat="leaderboard" data-pages="leaderboard" data-ready><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-trophy"></i></span><span class="mname">排行榜<small class="muted" id="fd-leaderboard">打卡、小奇點、兌換排行</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="leaderboard">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             <li data-feat="credits" data-pages="credits" data-ready><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-list"></i></span><span class="mname">感謝名單<small class="muted" id="fd-credits">下播前的片尾名單</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="credits">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
-            <li data-feat="so" data-pages="so" data-scope="moderator:manage:shoutouts"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-video"></i></span><span class="mname">SO<small class="muted" id="fd-so">SO 時播放對方的 Clip</small></span><span class="feat-tags"><span class="ftag scope" title="moderator:manage:shoutouts">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="so">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="SO" aria-describedby="fd-so"><span></span></label></div></li>
+            <li data-feat="so" data-pages="so" data-scope="moderator:manage:shoutouts"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-video"></i></span><span class="mname">推薦頻道<small class="muted" id="fd-so">推薦頻道（Shoutout）時播放對方的 Clip</small></span><span class="feat-tags"><span class="ftag scope" title="moderator:manage:shoutouts">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="so">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="推薦頻道" aria-describedby="fd-so"><span></span></label></div></li>
             <li data-feat="raid" data-pages="raid" data-scope="channel:manage:raids"><div class="mod"><span class="badge-icon tint-green"><i class="pi pi-send"></i></span><span class="mname">揪團<small class="muted" id="fd-raid">發起揪團，出發前播放名單</small></span><span class="feat-tags"><span class="ftag scope" title="channel:manage:raids">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="raid">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="揪團" aria-describedby="fd-raid"><span></span></label></div></li>
             </ul>
           </section>
@@ -3095,6 +3099,8 @@ openvue 1 — MIT
           <tr><td class="when">11/18 20:58</td><td><span class="who"><span class="avatar" style="background:#4b4a2f">橘</span>橘子</span></td><td>點歌</td><td class="num">500 點</td><td class="note">小幸運 - 田馥甄</td><td><span class="muted">—</span></td><td><span class="chip unfulfilled"><i class="pi pi-clock"></i>未完成</span></td><td class="num"><span class="obs-acts"><button class="btn btn-text" type="button" data-toast="success:已標成完成。"><i class="pi pi-check"></i>完成</button><button class="btn btn-text" type="button" data-toast="success:已退還 500 點。"><i class="pi pi-replay"></i>退還</button></span></td></tr>
           <tr><td class="when">11/18 20:41</td><td><span class="who"><span class="avatar" style="background:#2f4b5a">雨</span>小雨</span></td><td>每日打卡</td><td class="num">100 點</td><td class="note"></td><td><span class="parts"><span class="ok"><i class="pi pi-check"></i>集點卡</span></span></td><td><span class="chip fulfilled"><i class="pi pi-check"></i>已完成</span></td><td class="num"></td></tr>
           <tr><td class="when">11/18 20:35</td><td><span class="who"><span class="avatar" style="background:#4a3a5a">路</span>路人甲</span></td><td>丟枕頭</td><td class="num">300 點</td><td class="note"></td><td><span class="parts"><span class="bad"><i class="pi pi-times"></i>影片：檔案不見了</span></span></td><td><span class="chip fulfilled"><i class="pi pi-check"></i>已完成</span></td><td class="num"></td></tr>
+          <!-- A reward made in the Twitch dashboard: listed, but only Twitch can finish it, so it is not in 未完成, the
+               nav badge or the home 待處理 count. -->
           <tr><td class="when">11/18 20:20</td><td><span class="who"><span class="avatar" style="background:#3f5a4a">凱</span>阿凱</span></td><td>Hydrate!</td><td class="num">1,000 點</td><td class="note"></td><td><span class="muted">—</span></td><td><span class="chip unfulfilled"><i class="pi pi-clock"></i>未完成</span></td><td class="num"><span class="muted" style="font-size:.8125rem">到 Twitch 後台處理</span></td></tr>
         </tbody>
       </table>
@@ -3517,7 +3523,7 @@ openvue 1 — MIT
 <template id="dt-credits" data-obs="1">
   <div class="drawer-sec stack-sm">
     <p class="section-label">本場要感謝</p>
-    <div class="kv" style="grid-template-columns:repeat(auto-fit, minmax(min(7rem, 100%), 1fr))"><div><span class="muted">揪團</span><b>1</b></div><div><span class="muted">訂閱</span><b>5</b></div><div><span class="muted">新追隨</span><b>3</b></div><div><span class="muted">小奇點</span><b>2</b></div><div><span class="muted">兌換</span><b>9</b></div><div><span class="muted">SO</span><b>2</b></div></div>
+    <div class="kv" style="grid-template-columns:repeat(auto-fit, minmax(min(7rem, 100%), 1fr))"><div><span class="muted">揪團</span><b>1</b></div><div><span class="muted">訂閱</span><b>5</b></div><div><span class="muted">新追隨</span><b>3</b></div><div><span class="muted">小奇點</span><b>2</b></div><div><span class="muted">兌換</span><b>9</b></div><div><span class="muted">推薦頻道</span><b>2</b></div></div>
   </div>
   <div class="drawer-sec" style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-toast="info:開始播放片尾名單。"><i class="pi pi-play"></i>播片尾名單</button><button class="btn btn-secondary" type="button" data-toast="info:開始播放感謝名單。">感謝名單</button></div>
 </template>
@@ -3526,7 +3532,7 @@ openvue 1 — MIT
     <p class="section-label">正在播放</p>
     <div class="now-mini"><b>預估播放中</b></div>
   </div>
-  <form class="drawer-sec sim" onsubmit="return false"><h3><i class="pi pi-megaphone" aria-hidden="true"></i>SO</h3><div style="display:flex;gap:.5rem"><input class="input" placeholder="頻道帳號" aria-label="要 SO 的頻道帳號"><button class="btn btn-primary" type="submit" data-toast="success:已送出 SO 並播放 Clip。">送出</button></div></form>
+  <form class="drawer-sec sim" onsubmit="return false"><h3><i class="pi pi-megaphone" aria-hidden="true"></i>推薦頻道</h3><div style="display:flex;gap:.5rem"><input class="input" style="flex:1;min-width:0" placeholder="頻道帳號" aria-label="要推薦的頻道帳號"><button class="btn btn-primary" style="flex:none;white-space:nowrap" type="submit" data-toast="success:已推薦並播放 Clip。">推薦</button></div></form>
 </template>
 <template id="dt-overlays" data-obs="1">
   <div class="drawer-sec stack-sm">
@@ -4225,7 +4231,7 @@ openvue 1 — MIT
     <button class="btn btn-secondary" type="button" data-go="home"><i class="pi pi-arrow-left"></i>回首頁</button>
     <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-list"></i></span>
     <div><h1>感謝名單</h1><span class="sub">本場 27 位要感謝</span></div>
-    <div class="actions"><button class="chip canceled src-link" type="button" data-go="obssrc">還沒加入 OBS</button><button class="btn btn-secondary" type="button" data-toast="info:開始播放感謝名單（本場 SO 的頻道）。">播感謝名單</button><button class="btn btn-primary" type="button" data-toast="info:開始播放片尾名單。"><i class="pi pi-play"></i>播片尾名單</button></div>
+    <div class="actions"><button class="chip canceled src-link" type="button" data-go="obssrc">還沒加入 OBS</button><button class="btn btn-secondary" type="button" data-toast="info:開始播放感謝名單（本場推薦的頻道）。">播感謝名單</button><button class="btn btn-primary" type="button" data-toast="info:開始播放片尾名單。"><i class="pi pi-play"></i>播片尾名單</button></div>
   </header>
   <div class="fp-body">
     <div class="credit-grid">
@@ -4246,11 +4252,11 @@ openvue 1 — MIT
   <header class="fp-head">
     <button class="btn btn-secondary" type="button" data-go="home"><i class="pi pi-arrow-left"></i>回首頁</button>
     <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-video"></i></span>
-    <div><h1>SO</h1><span class="sub">SO 時在畫面播對方的 Clip</span></div>
+    <div><h1>推薦頻道</h1><span class="sub">推薦頻道（Shoutout）時在畫面播對方的 Clip</span></div>
     <div class="actions"><button class="chip canceled src-link" type="button" data-go="obssrc">還沒加入 OBS</button></div>
   </header>
   <div class="fp-body">
-    <form class="sim" onsubmit="return false" style="display:flex;gap:.5rem;max-width:40rem"><input class="input" style="flex:1" placeholder="Twitch 帳號" aria-label="SO 頻道"><button class="btn btn-primary" type="submit">送出 SO</button></form>
+    <form class="sim" onsubmit="return false" style="display:flex;gap:.5rem;max-width:40rem"><input class="input" style="flex:1" placeholder="Twitch 帳號" aria-label="要推薦的頻道"><button class="btn btn-primary" type="submit">推薦</button></form>
     <form class="sim" onsubmit="return false" style="display:flex;gap:.5rem;max-width:40rem"><input class="input" style="flex:1" placeholder="貼上 Twitch Clip 網址或 ID" aria-label="Clip 網址"><button class="btn btn-secondary" type="submit">加入</button></form>
     <section class="card player-card"><div class="player" style="grid-template-columns:auto minmax(0,1fr) auto">
       <div class="cover" style="background:var(--t-blue);color:var(--blue)"><i class="pi pi-video"></i></div>
@@ -4267,10 +4273,10 @@ openvue 1 — MIT
         </tbody></table></div>
       </section>
       <section aria-labelledby="sohist-h">
-        <div class="sec-head"><h2 id="sohist-h">本場 SO</h2></div>
+        <div class="sec-head"><h2 id="sohist-h">本場推薦</h2></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>時間</th><th>頻道</th><th>Clip</th><th></th></tr></thead><tbody>
           <tr><td class="when">21:37</td><td><b>nightowl_tw</b> <span class="tag">揪團自動</span></td><td>神操作 · 0:30</td><td class="num"><button class="btn btn-text" type="button">再播一次</button></td></tr>
-          <tr><td class="when">20:15</td><td><b>pianocat</b></td><td>沒有 Clip，只送 SO</td><td class="num"><button class="btn btn-text" type="button">再播一次</button></td></tr>
+          <tr><td class="when">20:15</td><td><b>pianocat</b></td><td>沒有 Clip，只送出推薦</td><td class="num"><button class="btn btn-text" type="button">再播一次</button></td></tr>
         </tbody></table></div>
       </section>
       </div>
@@ -4279,7 +4285,7 @@ openvue 1 — MIT
         <div class="rows">
           <div class="row" style="grid-template-columns:1fr auto"><span>切換緩衝</span><span class="num-unit"><input class="input" type="number" value="2" min="0" max="30" aria-label="切換緩衝秒數"><span class="unit">秒</span></span></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>略過有分級標籤的頻道</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="略過有分級標籤的頻道"><span></span></label></div>
-          <div class="row" style="grid-template-columns:1fr auto"><span>有人揪團時自動 SO</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="有人揪團時自動 SO"><span></span></label></div>
+          <div class="row" style="grid-template-columns:1fr auto"><span>有人揪團時自動推薦</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="有人揪團時自動推薦"><span></span></label></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>Clip 最長</span><span class="num-unit"><input class="input" type="number" value="60" aria-label="Clip 最長秒數"><span class="unit">秒</span></span></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>從最近幾天的 Clip 挑</span><span class="num-unit"><input class="input" type="number" value="90" aria-label="天數"><span class="unit">天</span></span></div>
         </div>
@@ -4539,7 +4545,7 @@ openvue 1 — MIT
       <div class="mode-card"><div class="mode-top"><i class="pi pi-stop-circle"></i><b>測試緊急停止</b></div><p class="muted" style="margin:0;font-size:.875rem">連續 3 個特效與 1 張集點卡，第 3 秒自動按下緊急停止</p><div class="mode-act"><button class="btn btn-primary" type="button" data-rh-start="測試緊急停止"><i class="pi pi-play"></i>開始</button></div></div>
     </div>
     <section class="card" style="max-width:52rem;margin-top:1.25rem" aria-labelledby="rh-own-h">
-      <div class="card-head"><h2 id="rh-own-h">自己的劇本</h2><button class="btn btn-secondary push" type="button"><i class="pi pi-upload"></i>匯入劇本（JSON，最多 256 KB）</button></div>
+      <div class="card-head"><h2 id="rh-own-h">自己的劇本</h2><button class="btn btn-secondary push" type="button" data-rh-lock><i class="pi pi-upload"></i>匯入劇本（JSON，最多 256 KB）</button></div>
     </section>
   </div>
 </section>
@@ -4842,6 +4848,12 @@ openvue 1 — MIT
       <div class="failed" role="alert"><i class="pi pi-exclamation-circle" aria-hidden="true"></i><p>無法載入兌換紀錄。</p><button class="btn btn-secondary" type="button"><i class="pi pi-refresh"></i>重試</button></div></section>
     <section><h2>聊天室：斷線</h2>
       <div class="banner warn" role="status"><i class="pi pi-spin pi-spinner"></i><span>已斷線，正在重新連線……</span></div></section>
+    <section><h2>聊天室：沒有發言權限</h2>
+      <form class="chat-send" onsubmit="return false"><input class="input" placeholder="需要發言權限" aria-label="在聊天室發言" disabled><button class="btn btn-primary" type="button" data-scope-feat="bot">授權發言</button></form></section>
+    <section><h2>開播前檢查：OBS 已連線，Overlay 還沒放進去</h2>
+      <!-- Only with OBS connected on this PC: the overlays go into the live scene at their suggested size, and one
+           already in the scene (also inside a group or a nested scene) is not added again. -->
+      <ul class="check-list"><li class="warn"><i class="pi pi-exclamation-circle"></i><span>3 個 Overlay 還沒放進 OBS：特效、打卡、音效</span><button class="btn btn-text" type="button" data-toast="success:已把 3 個 Overlay 加到「唱歌」，到 OBS 調整位置。">全部加入目前場景</button></li></ul></section>
     <section><h2>通知（toast）</h2>
       <div class="toast success"><i class="pi pi-check-circle"></i><div><b>完成</b><span>已匯出備份。</span></div></div>
       <div class="toast info"><i class="pi pi-info-circle"></i><div><b>提示</b><span>已送出模擬訊息。</span></div></div>
@@ -5385,7 +5397,7 @@ const meta = {
   queue: ['呈現佇列', 'pi-list', 'tint-primary'],
   chat: ['聊天室', 'pi-comments', 'tint-blue'], alerts: ['特效', 'pi-bell', 'tint-yellow'], obssrc: ['OBS 來源', 'pi-clone', 'tint-blue'],
   redemption: ['兌換紀錄', 'pi-gift', 'tint-red'], checkin: ['打卡', 'pi-check-square', 'tint-green'],
-  sound: ['音效', 'pi-volume-up', 'tint-primary'], song: ['點歌', 'pi-microphone', 'tint-primary'], scene: ['場景與模式', 'pi-images', 'tint-blue'], rewards: ['頻道點數', 'pi-star', 'tint-yellow'], bgm: ['背景音樂', 'pi-headphones', 'tint-yellow'], imgtool: ['圖片尺寸', 'pi-image', 'tint-blue'], counter: ['計數器', 'pi-hashtag', 'tint-red'], viewers: ['觀眾清單', 'pi-users', 'tint-blue'], bot: ['聊天機器人', 'pi-reply', 'tint-green'], credits: ['感謝名單', 'pi-list', 'tint-primary'], so: ['SO', 'pi-video', 'tint-blue'], overlays: ['休息卡片', 'pi-moon', 'tint-yellow'], avatar: ['虛擬形象', 'pi-face-smile', 'tint-green'], connections: ['連線', 'pi-link', 'tint-primary'],
+  sound: ['音效', 'pi-volume-up', 'tint-primary'], song: ['點歌', 'pi-microphone', 'tint-primary'], scene: ['場景與模式', 'pi-images', 'tint-blue'], rewards: ['頻道點數', 'pi-star', 'tint-yellow'], bgm: ['背景音樂', 'pi-headphones', 'tint-yellow'], imgtool: ['圖片尺寸', 'pi-image', 'tint-blue'], counter: ['計數器', 'pi-hashtag', 'tint-red'], viewers: ['觀眾清單', 'pi-users', 'tint-blue'], bot: ['聊天機器人', 'pi-reply', 'tint-green'], credits: ['感謝名單', 'pi-list', 'tint-primary'], so: ['推薦頻道', 'pi-video', 'tint-blue'], overlays: ['休息卡片', 'pi-moon', 'tint-yellow'], avatar: ['虛擬形象', 'pi-face-smile', 'tint-green'], connections: ['連線', 'pi-link', 'tint-primary'],
 }
 let current = null
 const close = () => { drawer.hidden = true; current = null; document.querySelectorAll('.tile').forEach((t) => t.setAttribute('aria-expanded', 'false')) }
@@ -5979,8 +5991,13 @@ function renderScenes() {
     if (prev) b.insertAdjacentHTML('beforeend', '<span class="stag preview">預覽</span>')
     li.append(b); return li
   }))
-  renderItems()
+  renderItems(); scFade()
 }
+// the last row fades while more scenes are below the scroll box
+function scFade() { const ul = document.getElementById('sc-list'); ul.classList.toggle('more', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 2) } // 2px: sub-pixel rows at 125–150% scaling
+document.getElementById('sc-list').addEventListener('scroll', scFade)
+new ResizeObserver(scFade).observe(document.getElementById('sc-list'))
+addEventListener('resize', () => requestAnimationFrame(scFade)) // widening back into the scroll box may not resize the list itself
 document.getElementById('sc-list').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-scene]')
   if (!b) return
@@ -6426,7 +6443,7 @@ const WG = {
   viewers: ['觀眾清單', 'pi-users', 'tint-blue', '312', '位', '今天新來 8 位', 'viewers'],
   bot: ['聊天機器人', 'pi-reply', 'tint-green', '9', '個指令', '定時訊息 4 分鐘後', 'bot'],
   credits: ['感謝名單', 'pi-list', 'tint-primary', '27', '位要感謝', '可搭配揪團', 'credits'],
-  so: ['SO', 'pi-video', 'tint-blue', '2', '次 SO', '正在播 Clip', 'so'],
+  so: ['推薦頻道', 'pi-video', 'tint-blue', '2', '次推薦', '正在播 Clip', 'so'],
   imgtool: ['圖片尺寸', 'pi-image', 'tint-blue', '轉換', '', '徽章、點數圖示', 'imgtool'],
   mixer: ['音訊混音', 'pi-sliders-v', 'tint-blue', '開著', '麥克風', '7 個聲音來源', 'mixer'],
 }
@@ -6758,7 +6775,7 @@ show('home')
 const PAGES = [['home', '首頁', 'pi-home'], ['chat', '聊天室', 'pi-comments'], ['alerts', '特效', 'pi-bell'], ['song', '點歌', 'pi-microphone'],
   ['checkin', '打卡', 'pi-check-square'], ['scene', '場景', 'pi-images'], ['bgm', '背景音樂', 'pi-headphones'], ['rewards', '頻道點數', 'pi-star'],
   ['redemption', '兌換紀錄', 'pi-gift'], ['bot', '聊天機器人', 'pi-reply'], ['counter', '計數器', 'pi-hashtag'], ['viewers', '觀眾', 'pi-users'],
-  ['credits', '感謝名單', 'pi-list'], ['so', 'SO', 'pi-video'], ['sound', '音效', 'pi-volume-up'], ['avatar', '虛擬形象', 'pi-face-smile'],
+  ['credits', '感謝名單', 'pi-list'], ['so', '推薦頻道', 'pi-video'], ['sound', '音效', 'pi-volume-up'], ['avatar', '虛擬形象', 'pi-face-smile'],
   ['overlays', '畫面工具', 'pi-desktop'], ['imgtool', '圖片尺寸', 'pi-image']]
 const BADGES = { song: '2', redemption: '3' }
 const PHONE_TABS = 4
@@ -7008,7 +7025,7 @@ function markCurrent() {
 }
 const CATS = {
   'g-chat': [['聊天室', 'pi-comments', ['chat', 'chattpl', 'chatwin', 'chatfilter']], ['聊天機器人', 'pi-reply', ['bot', 'bottimer', 'botauto']]],
-  'g-view': [['觀眾', 'pi-users', ['viewers', 'roles']], ['排行榜', 'pi-trophy', ['leaderboard']], ['揪團與 SO', 'pi-send', ['so', 'raid', 'credits']]],
+  'g-view': [['觀眾', 'pi-users', ['viewers', 'roles']], ['排行榜', 'pi-trophy', ['leaderboard']], ['揪團與推薦頻道', 'pi-send', ['so', 'raid', 'credits']]],
   'g-act': [['特效', 'pi-bell', ['alerts', 'alertev', 'alertlog']], ['打卡', 'pi-check-square', ['checkin', 'cardstyle', 'checkinrules']], ['頻道點數', 'pi-star', ['rewards', 'rwplay', 'redemption']], ['計數器', 'pi-hashtag', ['counter', 'marathon']], ['投票與預測', 'pi-chart-bar', ['polls']]],
   'g-media': [['OBS', 'pi-clone', ['scene', 'modes', 'mixer', 'obssrc']], ['背景音樂', 'pi-headphones', ['bgm', 'bgmpl', 'bgmlib', 'bgmyt']], ['音效', 'pi-volume-up', ['sound']],
     ['畫面小工具', 'pi-desktop', ['overlays', 'ovwarn', 'ovgoal', 'ovcap', 'ovlook']], ['影片與圖片', 'pi-images', ['ovmedia', 'imgtool']], ['虛擬形象', 'pi-face-smile', ['avatar', 'avjump', 'avoutfit']]],
@@ -7060,11 +7077,17 @@ let offPages = new Set()
   })
 })()
 const groupsShow = show
-// A turned-off feature's page keeps its address (bookmark, copied link, back) and shows one card leading to the feature in settings.
+// A turned-off feature's page keeps its address (bookmark, copied link, back) and shows one card: 開啟 turns it on
+// right here (the same as its switch, so a missing Twitch permission opens the permission list first), and 前往設定
+// leads to the feature in settings. A feature whose service is not in use (or not ready yet) can only be opened there,
+// so the card then shows 前往設定 alone, where the reason is.
 const offCard = document.createElement('div'); offCard.className = 'card off-card'
-offCard.innerHTML = '<div class="empty"><i class="pi pi-power-off" aria-hidden="true"></i><b></b><button class="btn btn-secondary" type="button">前往設定</button></div>'
+offCard.innerHTML = '<div class="empty"><i class="pi pi-power-off" aria-hidden="true"></i><b></b><button class="btn btn-primary" type="button" data-off="on">開啟</button><button class="btn btn-text" type="button" data-off="settings">前往設定</button></div>'
 const featOf = (page) => [...document.querySelectorAll('[data-panel="modules"] li[data-feat]')].find((li) => li.dataset.pages?.split(' ').includes(page))
-offCard.querySelector('button').addEventListener('click', () => {
+const offSwitch = () => featOf(offCard.dataset.page)?.querySelector('input[role="switch"]')
+// `opening` keeps track across the permission or dependency dialog, so focus lands right when it closes (apply())
+offCard.querySelector('[data-off="on"]').addEventListener('click', () => { offCard.dataset.opening = ''; offSwitch()?.click() })
+offCard.querySelector('[data-off="settings"]').addEventListener('click', () => {
   const li = featOf(offCard.dataset.page)
   show('settings'); document.querySelector('[data-section="modules"]').click()
   const q = document.getElementById('feat-q'); if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')) }
@@ -7077,6 +7100,9 @@ show = (name, fromHistory) => {
   offCard.parentElement?.classList.remove('feat-off')
   if (off) {
     offCard.dataset.page = name
+    const s = offSwitch(), locked = !s || s.disabled
+    offCard.querySelector('[data-off="on"]').hidden = locked
+    offCard.querySelector('[data-off="settings"]').className = `btn ${locked ? 'btn-secondary' : 'btn-text'}`
     offCard.querySelector('b').textContent = `${featOf(name)?.querySelector('.mname').firstChild.textContent.trim() ?? page(name)?.[1] ?? name}已關閉`
     views[name].classList.add('feat-off'); views[name].prepend(offCard)
   } else offCard.remove()
@@ -7427,6 +7453,17 @@ document.addEventListener('click', (e) => {
     })
     const pages = off.flatMap((li) => li.dataset.pages.split(' '))
     offPages = new Set(pages); if (typeof markCurrent === 'function') markCurrent()
+    // Turned on from its own off page (開啟), once no permission or dependency dialog is open: the page shows its
+    // content again and focus moves to its title. Cancelled: focus goes back to 開啟.
+    if (offCard.isConnected && !document.querySelector('dialog[open]')) {
+      const page = offCard.dataset.page, opening = 'opening' in offCard.dataset
+      delete offCard.dataset.opening
+      if (!offPages.has(page)) {
+        const focused = opening || offCard.contains(document.activeElement)
+        show(page, true)
+        const h = focused && views[page].querySelector('h1'); if (h) { h.tabIndex = -1; h.focus() }
+      } else if (opening) offCard.querySelector('[data-off="on"]').focus()
+    }
     document.getElementById('conn-leihu').hidden = offPages.has('leihu')
     for (const gid in lastPage) if (offPages.has(lastPage[gid])) delete lastPage[gid] // a rebuilt tab bar would lead back to it
     document.querySelectorAll('[data-group-tab]').forEach((b) => {
@@ -7440,11 +7477,11 @@ document.addEventListener('click', (e) => {
       ...pages.map((id) => `#subtabs [data-go="${id}"], :is(li, .wg):has(> .tile[data-open="${id}"]), .tile[data-open="${id}"], .tb-menu [data-go="${id}"]:not([data-group-tab])`),
       ...groupsOff.map((g) => `[data-group-tab="${g}"]`),
     ].join(',\n') + (pages.length || groupsOff.length ? ' { display: none !important; }' : '')
-    const all = rows.filter((li) => sw(li))
-    document.getElementById('feat-count').textContent = `已開啟 ${all.filter(isOn).length} / ${all.length}`
+    // The counts match the rows on screen: an always-on feature (no switch) counts as on.
+    document.getElementById('feat-count').textContent = `已開啟 ${rows.filter(isOn).length} / ${rows.length}`
     document.querySelectorAll('.feat-group').forEach((g) => {
-      const r = [...g.querySelectorAll('li[data-feat]')].filter((li) => sw(li))
-      g.querySelector('.fg-count').textContent = r.length ? `${r.filter(isOn).length} / ${r.length} 開啟` : ''
+      const listed = [...g.querySelectorAll('li[data-feat]')], r = listed.filter((li) => sw(li))
+      g.querySelector('.fg-count').textContent = `${listed.filter(isOn).length} / ${listed.length} 開啟`
       const can = r.filter((li) => !sw(li).disabled), bulk = g.querySelector('.fg-bulk')
       if (bulk) {
         bulk.hidden = can.length < 2
@@ -7629,6 +7666,8 @@ document.addEventListener('click', (e) => {
   }
   window.scopePick = { fillPick, commitPick }
   document.getElementById('perm-btn').addEventListener('click', () => pickScopes([]))
+  // 授權發言 and the like: the list with that feature's permission ticked
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-scope-feat]'); if (b) pickScopes([byId[b.dataset.scopeFeat]]) })
 
   function renderPerm() {
     const state = (li) => (granted.has(li.dataset.feat) ? ['fulfilled', 'pi-check', '已授權'] : isOn(li) ? ['unfulfilled', 'pi-key', '需要重新登入'] : ['canceled', 'pi-minus', '功能沒開'])
@@ -7700,7 +7739,7 @@ document.addEventListener('click', (e) => {
 <script>
 // ---- OBS sources: one scene at a time; the same source can sit in any number of scenes ----
 const OBS_LIVE = '遊戲畫面'
-const OBS_SRC = [{"name": "聊天室", "shows": "聊天訊息", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "畫畫"], "size": "400 × 600", "sources": 1}, {"name": "特效", "shows": "追隨、訂閱、小奇點、揪團；兌換時播的影片或 GIF", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線"], "size": "1920 × 1080", "sources": 1}, {"name": "打卡", "shows": "集點卡", "scenes": ["遊戲畫面", "聊天"], "size": "800 × 400", "sources": 2}, {"name": "兌換音效", "shows": "兌換時播的音效", "scenes": [], "size": "只有聲音", "sources": 0}, {"name": "背景音樂", "shows": "正在播放的歌", "scenes": ["聊天", "休息中"], "size": "600 × 120", "sources": 1}, {"name": "計數器", "shows": "所有計數器（第一個大字，其他排一行）", "scenes": [], "size": "600 × 200", "sources": 0}, {"name": "訂閱馬拉松", "shows": "剩下的時間", "scenes": [], "size": "600 × 160", "sources": 0}, {"name": "休息卡片", "shows": "休息中／準備中", "scenes": ["開場", "休息中", "技術問題"], "size": "1920 × 1080", "sources": 1}, {"name": "警語", "shows": "聊天室沒連上、麥克風靜音、Twitch 中斷", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線", "比賽畫面"], "size": "1920 × 1080", "sources": 1}, {"name": "排行榜：小奇點・本場", "shows": "本場的小奇點排行", "scenes": ["遊戲畫面", "聊天"], "size": "400 × 500", "sources": 1}, {"name": "排行榜：其他", "shows": "每個「榜＋期間」是一個來源，從排行榜頁選", "scenes": [], "size": "400 × 500", "sources": 0}, {"name": "點歌", "shows": "正在演唱、待唱歌單", "scenes": [], "size": "500 × 300", "sources": 0}, {"name": "目標條", "shows": "訂閱與小奇點目標", "scenes": [], "size": "800 × 100", "sources": 0}, {"name": "即時字幕", "shows": "你說的話", "scenes": [], "size": "1600 × 200", "sources": 0}, {"name": "跳跳", "shows": "麥克風形象", "scenes": [], "size": "400 × 400", "sources": 0}, {"name": "投票與預測", "shows": "進行中的投票與結果", "scenes": [], "size": "600 × 300", "sources": 0}, {"name": "SO", "shows": "SO 時播的 Clip", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "觀眾點播", "shows": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "感謝名單", "shows": "片尾名單、揪團前的感謝名單", "scenes": [], "size": "1920 × 1080", "sources": 0}]
+const OBS_SRC = [{"name": "聊天室", "shows": "聊天訊息", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "畫畫"], "size": "400 × 600", "sources": 1}, {"name": "特效", "shows": "追隨、訂閱、小奇點、揪團；兌換時播的影片或 GIF", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線"], "size": "1920 × 1080", "sources": 1}, {"name": "打卡", "shows": "集點卡", "scenes": ["遊戲畫面", "聊天"], "size": "800 × 400", "sources": 2}, {"name": "兌換音效", "shows": "兌換時播的音效", "scenes": [], "size": "只有聲音", "sources": 0}, {"name": "背景音樂", "shows": "正在播放的歌", "scenes": ["聊天", "休息中"], "size": "600 × 120", "sources": 1}, {"name": "計數器", "shows": "所有計數器（第一個大字，其他排一行）", "scenes": [], "size": "600 × 200", "sources": 0}, {"name": "訂閱馬拉松", "shows": "剩下的時間", "scenes": [], "size": "600 × 160", "sources": 0}, {"name": "休息卡片", "shows": "休息中／準備中", "scenes": ["開場", "休息中", "技術問題"], "size": "1920 × 1080", "sources": 1}, {"name": "警語", "shows": "聊天室沒連上、麥克風靜音、Twitch 中斷", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線", "比賽畫面"], "size": "1920 × 1080", "sources": 1}, {"name": "排行榜：小奇點・本場", "shows": "本場的小奇點排行", "scenes": ["遊戲畫面", "聊天"], "size": "400 × 500", "sources": 1}, {"name": "排行榜：其他", "shows": "每個「榜＋期間」是一個來源，從排行榜頁選", "scenes": [], "size": "400 × 500", "sources": 0}, {"name": "點歌", "shows": "正在演唱、待唱歌單", "scenes": [], "size": "500 × 300", "sources": 0}, {"name": "目標條", "shows": "訂閱與小奇點目標", "scenes": [], "size": "800 × 100", "sources": 0}, {"name": "即時字幕", "shows": "你說的話", "scenes": [], "size": "1600 × 200", "sources": 0}, {"name": "跳跳", "shows": "麥克風形象", "scenes": [], "size": "400 × 400", "sources": 0}, {"name": "投票與預測", "shows": "進行中的投票與結果", "scenes": [], "size": "600 × 300", "sources": 0}, {"name": "推薦頻道", "shows": "推薦頻道時播的 Clip", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "觀眾點播", "shows": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "感謝名單", "shows": "片尾名單、揪團前的感謝名單", "scenes": [], "size": "1920 × 1080", "sources": 0}]
 function renderObsSources() {
   const focusedI = document.activeElement?.closest?.('#obs-src-body') ? document.activeElement.dataset.i : null
   const scene = document.getElementById('obs-scene').value
@@ -7735,7 +7774,7 @@ const OBS_GROUPS = [
   ['聊天', ['聊天室']],
   ['互動', ['特效', '打卡', '兌換音效', '計數器', '訂閱馬拉松', '投票與預測']],
   ['畫面與聲音', ['背景音樂', '觀眾點播', '休息卡片', '警語', '目標條', '即時字幕', '跳跳']],
-  ['觀眾', ['排行榜：小奇點・本場', '排行榜：其他', 'SO', '感謝名單']],
+  ['觀眾', ['排行榜：小奇點・本場', '排行榜：其他', '推薦頻道', '感謝名單']],
 ]
 {
   const win = document.getElementById('nw-win'), pick = document.getElementById('nw-tpl')
@@ -7952,7 +7991,7 @@ renderObsSources()
   // other features' commands: read-only rows, names are unique across features
   const OWNED = [
     ['!打卡', '打卡', 'checkin', '所有人'], ['!點歌', '點歌', 'song', '所有人'], ['!play', '觀眾點播', 'bgmyt', '訂閱者'],
-    ['!so', 'SO', null, '管理員'], ['!replay', 'SO', null, '管理員'], ['!stop', 'SO', null, '管理員'],
+    ['!so', '推薦頻道', null, '管理員'], ['!replay', '推薦頻道', null, '管理員'], ['!stop', '推薦頻道', null, '管理員'],
     ['!死亡', '計數器', 'counter', '所有人'], ['!死亡 +1', '計數器', 'counter', '管理員'],
     ['!抓包', '計數器', 'counter', '所有人'], ['!抓包 +1', '計數器', 'counter', '管理員'],
   ]
@@ -8014,13 +8053,13 @@ renderObsSources()
 })()
 </script>
 <script>
-// ---- rehearsal: one script at a time; 停止演練 ends it ----
+// ---- rehearsal: one script at a time (開始 and 匯入劇本 wait); 停止演練 ends it ----
 document.querySelectorAll('[data-rh-start]').forEach((b) => b.addEventListener('click', () => {
   document.getElementById('rh-name').textContent = b.dataset.rhStart; document.getElementById('rh-running').hidden = false
-  document.querySelectorAll('[data-rh-start]').forEach((x) => { x.disabled = true })
+  document.querySelectorAll('[data-rh-start], [data-rh-lock]').forEach((x) => { x.disabled = true })
 }))
 document.getElementById('rh-stop').addEventListener('click', () => {
-  document.getElementById('rh-running').hidden = true; document.querySelectorAll('[data-rh-start]').forEach((x) => { x.disabled = false })
+  document.getElementById('rh-running').hidden = true; document.querySelectorAll('[data-rh-start], [data-rh-lock]').forEach((x) => { x.disabled = false })
   toast('info', '已停止演練。')
 })
 </script>
@@ -9016,7 +9055,7 @@ if (START_PAGE && views[START_PAGE]) show(START_PAGE)
 <script>
 // ---- i18n preview: the dictionary gives real English; other Chinese becomes pseudo-English of a similar length ----
 ;(() => {
-  const DICT = {"試試看": "Try it", "範例觀眾": "Sample viewer", "參數": "Args", "其他功能的指令": "Other features' commands", "名稱固定": "Fixed name", "新增指令": "Add command", "新增定時訊息": "Add timer", "編輯定時訊息": "Edit timer", "至少間隔聊天": "Min. chat messages between", "首頁": "Home", "點歌": "Song requests", "聊天": "Chat", "互動": "Interaction", "畫面與聲音": "Scenes & audio", "觀眾": "Viewers", "編輯": "Edit", "更多": "More", "聊天室": "Chat", "聊天機器人": "Chat bot", "特效": "Alerts", "打卡": "Check-ins", "頻道點數": "Channel points", "計數器": "Counters", "背景音樂": "Background music", "音效": "Sounds", "畫面小工具": "Screen widgets", "影片與圖片": "Videos & images", "虛擬形象": "Avatar", "揪團與 SO": "Raids & shoutouts", "排行榜": "Leaderboard", "直播資訊": "Stream info", "演練": "Rehearsal", "歌單": "Song list", "點歌規則": "Request rules", "練唱台": "Practice booth", "聊天紀錄": "Chat log", "Overlay 樣板": "Overlay templates", "桌面置頂視窗": "Always-on-top chat", "聊天指令": "Commands", "定時訊息": "Timed messages", "自動感謝與歡迎": "Auto thanks & welcome", "樣板": "Templates", "每種事件": "Per event", "最近事件": "Recent events", "打卡名單": "Check-in list", "卡片樣式": "Card style", "打卡規則": "Check-in rules", "獎勵": "Rewards", "兌換時播放": "Play on redeem", "兌換紀錄": "Redemptions", "訂閱馬拉松": "Subathon", "場景": "Scenes", "模式": "Modes", "OBS 來源": "OBS sources", "播放": "Player", "音樂歌單": "Playlists", "音樂庫": "Music library", "觀眾點播": "Viewer requests", "休息卡片": "Break card", "警語": "Warnings", "目標條": "Goal bar", "字幕": "Captions", "影片與 GIF": "Videos & GIFs", "圖片尺寸": "Image sizes", "3D 形象": "3D avatar", "跳跳": "PNGtuber", "換裝": "Outfits", "觀眾清單": "Viewer list", "自訂身分組": "Custom roles", "SO": "Shoutouts", "揪團": "Raids", "感謝名單": "Credits", "設定": "Settings", "一般": "General", "連線": "Connections", "功能": "Features", "設定檔": "Profiles", "快速鍵": "Hotkeys", "問題排解": "Troubleshooting", "資料與備份": "Data & backup", "關於": "About", "開播前": "Before stream", "直播中": "Live", "下播後": "After stream", "編輯首頁": "Edit home", "待處理": "To do", "回首頁": "Back home", "儲存": "Save", "取消": "Cancel", "關閉": "Close", "刪除": "Delete", "新增": "Add", "匯入": "Import", "匯出備份": "Export backup", "試播": "Test", "開始": "Start", "停止演練": "Stop rehearsal", "隱藏": "Hide", "顯示並開始倒數": "Show and start countdown", "複製網址": "Copy URL", "加進場景": "Add to scene", "搜尋": "Search", "篩選": "Filter", "清除篩選": "Clear filters", "上一頁": "Previous", "下一頁": "Next", "完成": "Fulfill", "退還": "Refund", "重新檢查": "Check again", "匯出診斷報告": "Export diagnostic report", "下載新版": "Download update", "這版先不要": "Skip this version", "轉場到直播": "Transition to live", "工作室模式": "Studio mode", "加入 Overlay": "Add overlay", "全部下載": "Download all", "全部": "All", "本場": "This stream", "本月": "This month", "還沒加入 OBS": "Not in OBS yet", "OBS 已連線": "OBS connected", "OBS 沒有連上": "OBS not connected", "文字": "Text", "倒數": "Countdown", "幾分鐘": "Minutes", "到幾點": "Until", "分鐘": "Minutes", "倒數結束後顯示": "Shown when time is up", "主題": "Theme", "文字大小": "Text size", "外觀": "Appearance", "音訊": "Audio", "時間": "Time", "狀態": "Status", "點數": "Points", "留言": "Message", "檔案": "File", "長度": "Length", "位置": "Position", "音量": "Volume", "用在": "Used in", "顯示什麼": "Shows", "建議大小": "Suggested size", "其他場景": "Other scenes", "速度": "Speed", "正常": "Normal", "2 倍": "2x", "一次全送": "All at once", "內建劇本": "Built-in scripts", "多人打卡": "Check-in rush", "揪團湧入": "Raid wave", "開場高峰": "Opening rush", "測試緊急停止": "Emergency stop test", "扣印章": "Deduct stamps", "確定扣除": "Deduct", "異動紀錄": "Change log", "匯入舊打卡資料": "Import old check-ins", "隱藏畫面卡片": "Hide on-screen card", "確認匯入": "Import", "匯出內容": "Export", "資料": "Data", "媒體": "Media", "目前大小": "Current size", "從備份檔還原": "Restore from backup", "還原並重新啟動": "Restore and restart", "版本": "Version", "授權": "License", "檢查新版": "Check for updates", "麥克風來源": "Microphone", "效能": "Performance", "連線檢查": "Connection checks", "最近的記錄": "Recent logs", "開啟記錄檔資料夾": "Open log folder", "紀錄保存": "Record retention", "預覽": "Preview", "動畫包": "Animation packs", "背景": "Background", "印章": "Stamp", "顏色": "Color", "標題": "Title"}
+  const DICT = {"試試看": "Try it", "範例觀眾": "Sample viewer", "參數": "Args", "其他功能的指令": "Other features' commands", "名稱固定": "Fixed name", "新增指令": "Add command", "新增定時訊息": "Add timer", "編輯定時訊息": "Edit timer", "至少間隔聊天": "Min. chat messages between", "首頁": "Home", "點歌": "Song requests", "聊天": "Chat", "互動": "Interaction", "畫面與聲音": "Scenes & audio", "觀眾": "Viewers", "編輯": "Edit", "更多": "More", "聊天室": "Chat", "聊天機器人": "Chat bot", "特效": "Alerts", "打卡": "Check-ins", "頻道點數": "Channel points", "計數器": "Counters", "背景音樂": "Background music", "音效": "Sounds", "畫面小工具": "Screen widgets", "影片與圖片": "Videos & images", "虛擬形象": "Avatar", "揪團與推薦頻道": "Raids & shoutouts", "排行榜": "Leaderboard", "直播資訊": "Stream info", "演練": "Rehearsal", "歌單": "Song list", "點歌規則": "Request rules", "練唱台": "Practice booth", "聊天紀錄": "Chat log", "Overlay 樣板": "Overlay templates", "桌面置頂視窗": "Always-on-top chat", "聊天指令": "Commands", "定時訊息": "Timed messages", "自動感謝與歡迎": "Auto thanks & welcome", "樣板": "Templates", "每種事件": "Per event", "最近事件": "Recent events", "打卡名單": "Check-in list", "卡片樣式": "Card style", "打卡規則": "Check-in rules", "獎勵": "Rewards", "兌換時播放": "Play on redeem", "兌換紀錄": "Redemptions", "訂閱馬拉松": "Subathon", "場景": "Scenes", "模式": "Modes", "OBS 來源": "OBS sources", "播放": "Player", "音樂歌單": "Playlists", "音樂庫": "Music library", "觀眾點播": "Viewer requests", "休息卡片": "Break card", "警語": "Warnings", "目標條": "Goal bar", "字幕": "Captions", "影片與 GIF": "Videos & GIFs", "圖片尺寸": "Image sizes", "3D 形象": "3D avatar", "跳跳": "PNGtuber", "換裝": "Outfits", "觀眾清單": "Viewer list", "自訂身分組": "Custom roles", "推薦頻道": "Shoutouts", "揪團": "Raids", "感謝名單": "Credits", "設定": "Settings", "一般": "General", "連線": "Connections", "功能": "Features", "設定檔": "Profiles", "快速鍵": "Hotkeys", "問題排解": "Troubleshooting", "資料與備份": "Data & backup", "關於": "About", "開播前": "Before stream", "直播中": "Live", "下播後": "After stream", "編輯首頁": "Edit home", "待處理": "To do", "回首頁": "Back home", "儲存": "Save", "取消": "Cancel", "關閉": "Close", "刪除": "Delete", "新增": "Add", "匯入": "Import", "匯出備份": "Export backup", "試播": "Test", "開始": "Start", "停止演練": "Stop rehearsal", "隱藏": "Hide", "顯示並開始倒數": "Show and start countdown", "複製網址": "Copy URL", "加進場景": "Add to scene", "搜尋": "Search", "篩選": "Filter", "清除篩選": "Clear filters", "上一頁": "Previous", "下一頁": "Next", "完成": "Fulfill", "退還": "Refund", "重新檢查": "Check again", "匯出診斷報告": "Export diagnostic report", "下載新版": "Download update", "這版先不要": "Skip this version", "轉場到直播": "Transition to live", "工作室模式": "Studio mode", "加入 Overlay": "Add overlay", "全部下載": "Download all", "全部": "All", "本場": "This stream", "本月": "This month", "還沒加入 OBS": "Not in OBS yet", "OBS 已連線": "OBS connected", "OBS 沒有連上": "OBS not connected", "文字": "Text", "倒數": "Countdown", "幾分鐘": "Minutes", "到幾點": "Until", "分鐘": "Minutes", "倒數結束後顯示": "Shown when time is up", "主題": "Theme", "文字大小": "Text size", "外觀": "Appearance", "音訊": "Audio", "時間": "Time", "狀態": "Status", "點數": "Points", "留言": "Message", "檔案": "File", "長度": "Length", "位置": "Position", "音量": "Volume", "用在": "Used in", "顯示什麼": "Shows", "建議大小": "Suggested size", "其他場景": "Other scenes", "速度": "Speed", "正常": "Normal", "2 倍": "2x", "一次全送": "All at once", "內建劇本": "Built-in scripts", "多人打卡": "Check-in rush", "揪團湧入": "Raid wave", "開場高峰": "Opening rush", "測試緊急停止": "Emergency stop test", "扣印章": "Deduct stamps", "確定扣除": "Deduct", "異動紀錄": "Change log", "匯入舊打卡資料": "Import old check-ins", "隱藏畫面卡片": "Hide on-screen card", "確認匯入": "Import", "匯出內容": "Export", "資料": "Data", "媒體": "Media", "目前大小": "Current size", "從備份檔還原": "Restore from backup", "還原並重新啟動": "Restore and restart", "版本": "Version", "授權": "License", "檢查新版": "Check for updates", "麥克風來源": "Microphone", "效能": "Performance", "連線檢查": "Connection checks", "最近的記錄": "Recent logs", "開啟記錄檔資料夾": "Open log folder", "紀錄保存": "Record retention", "預覽": "Preview", "動畫包": "Animation packs", "背景": "Background", "印章": "Stamp", "顏色": "Color", "標題": "Title"}
   const CJK = /[㐀-鿿！-～　-〿]/
   const SKIP = '.lang-switch, .dock-list, .mini-log, .txt, .who, .cl, .lb, .clog b, .feed b, .tpl .msg, .cav, .avatar, [translate="no"], script, style, code, pre'
   const SYL = ['ka', 'ren', 'to', 'mi', 'sel', 'va', 'nor', 'ti', 'lun', 'pe', 'dor', 'si', 'mar', 'ex', 'lo', 'fen']
