@@ -6095,7 +6095,7 @@ export interface components {
         };
         /** @description Why a zip was refused; `detail` names the file (and the line and column in `index.html`). */
         PackRefused: {
-            /** @description `card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`. */
+            /** @description `card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`. */
             code: string;
             detail: string;
         };

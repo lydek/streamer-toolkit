@@ -18625,7 +18625,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "`card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`."
+            "description": "`card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`."
           },
           "detail": {
             "type": "string"

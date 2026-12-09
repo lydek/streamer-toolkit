@@ -70,6 +70,39 @@ fn scripts_are_refused_naming_the_file_or_the_place() {
             "{html}"
         );
     }
+
+    // Frames, a base URL or a meta tag (refresh, CSP) are refused too, whichever comes first is named.
+    for (html, code, at) in [
+        (
+            "<div>\n<IFRAME src=\"https://example.com\"></iframe>",
+            "card_pack.markup",
+            "index.html:2:1",
+        ),
+        (
+            "<base href=\"https://example.com/\">",
+            "card_pack.markup",
+            "index.html:1:1",
+        ),
+        (
+            "<p>x</p><Meta http-equiv=\"refresh\" content=\"0\">",
+            "card_pack.markup",
+            "index.html:1:9",
+        ),
+        (
+            "<meta charset=utf-8><script></script>",
+            "card_pack.markup",
+            "index.html:1:1",
+        ),
+        (
+            "<script></script><meta charset=utf-8>",
+            "card_pack.script",
+            "index.html:1:1",
+        ),
+    ] {
+        let mut files = good();
+        files[1] = ("index.html", html.as_bytes());
+        assert_eq!(refused_with(&files), refused(code, at), "{html}");
+    }
 }
 
 #[test]
@@ -133,6 +166,17 @@ fn paths_never_leave_the_pack() {
         "img./star.png",
         "img /star.png",
         "star.png.",
+        // Windows device names, also with an extension or in a folder, and characters Windows refuses.
+        "con.css",
+        "img/NUL.css",
+        "Com1/a.css",
+        "lpt9.tar.css",
+        "a<b.css",
+        "a|b.css",
+        "a?.css",
+        "a\"b.css",
+        "COM\u{b9}.css",
+        "LPT\u{b2}/a.css",
     ] {
         let mut files = good();
         files.push((name, b"x"));

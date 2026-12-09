@@ -15,29 +15,17 @@ use super::{
     MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_EXPANDED_BYTES, MAX_MANIFEST_BYTES, MAX_PATH_BYTES,
     Manifest, RestorePreview, SETTINGS, STAGING_DIR, export::hex, remove, stage_failed,
 };
-use crate::db::{self};
+use crate::{
+    db::{self},
+    file_name::safe_segment,
+};
 
 /// `settings.json`, `toolkit.db`, or a file under `templates/`, `sounds/`, `music/`, `media/` or `checkin/`, as plain
 /// relative segments that are safe to create on Windows.
 pub(super) fn allowed_path(path: &str) -> bool {
-    const RESERVED: [&str; 22] = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    ];
     let segments: Vec<&str> = path.split('/').collect();
-    let plain = |s: &&str| {
-        let stem = s.split('.').next().unwrap_or_default();
-        !s.is_empty()
-            && s.len() <= 255
-            && *s != "."
-            && *s != ".."
-            && !s.ends_with(['.', ' '])
-            && !s.contains(['\\', ':', '*', '?', '"', '<', '>', '|'])
-            && !s.chars().any(char::is_control)
-            && !RESERVED.iter().any(|r| stem.eq_ignore_ascii_case(r))
-    };
     path.len() <= MAX_PATH_BYTES
-        && segments.iter().all(plain)
+        && segments.iter().all(|s| safe_segment(s))
         && match segments.as_slice() {
             [single] => *single == SETTINGS || *single == db::DB_FILE,
             [folder, _, ..] => FOLDERS.contains(folder),

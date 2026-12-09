@@ -1,6 +1,6 @@
 //! Stamp card animation packs: a zip with `pack.json`, `index.html` and non-script assets (CSS, images, fonts,
 //! sounds), unpacked into the template directory's `checkin/<id>/` and served read-only under `/templates/checkin/`
-//! with the template rules (Overlay CSP, `nosniff`). Packs carry no JavaScript; anything that could run is refused
+//! with the template rules (template CSP, `nosniff`). Packs carry no JavaScript; anything that could run is refused
 //! with the file and place named. Admin routes; the caller adds the token check.
 
 use std::{
@@ -23,6 +23,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     admin::{ErrorBody, error},
+    file_name::safe_segment,
     templates::{file_response, read_inside},
 };
 
@@ -59,7 +60,7 @@ pub(crate) struct CardPack {
 /// Why a zip was refused; `detail` names the file (and the line and column in `index.html`).
 #[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
 pub(crate) struct PackRefused {
-    /// `card_pack.invalid`, `card_pack.too_large`, `card_pack.script` or `card_pack.duplicate`.
+    /// `card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`.
     pub(crate) code: String,
     pub(crate) detail: String,
 }
@@ -116,11 +117,16 @@ fn place(text: &str, at: usize) -> (usize, usize) {
     (line, column)
 }
 
-/// Refuses `<script`, `on*=` attributes and `javascript:` anywhere in `index.html`, naming where.
+/// Refuses `<script`, `on*=` attributes and `javascript:` (`card_pack.script`), and `<iframe`, `<base` and `<meta`
+/// (`card_pack.markup`) anywhere in `index.html`, naming where the first one is.
 /// shortcut: a text scan, not an HTML parser; it errs on the side of refusing, and the Overlay CSP blocks inline
-/// script anyway.
+/// script and outside frames anyway.
 fn html_ok(text: &str) -> Result<(), PackRefused> {
     let lower = text.to_ascii_lowercase();
+    let markup = ["<iframe", "<base", "<meta"]
+        .into_iter()
+        .filter_map(|tag| lower.find(tag))
+        .min();
     let mut found = [lower.find("<script"), lower.find("javascript:")]
         .into_iter()
         .flatten()
@@ -138,29 +144,21 @@ fn html_ok(text: &str) -> Result<(), PackRefused> {
             }
         }
     }
-    match found {
-        Some(at) => {
-            let (line, column) = place(text, at);
-            Err(refused(
-                "card_pack.script",
-                format!("index.html:{line}:{column}"),
-            ))
-        }
-        None => Ok(()),
-    }
+    let (code, at) = match (found, markup) {
+        (Some(s), Some(m)) if m < s => ("card_pack.markup", m),
+        (Some(s), _) => ("card_pack.script", s),
+        (None, Some(m)) => ("card_pack.markup", m),
+        (None, None) => return Ok(()),
+    };
+    let (line, column) = place(text, at);
+    Err(refused(code, format!("index.html:{line}:{column}")))
 }
 
-/// A path inside the zip as plain `/`-separated segments: no `..`, no absolute path, no `\` or `:`.
+/// A path inside the zip as plain `/`-separated segments Windows creates as written: no `..`, no absolute path, no
+/// device names (`CON`, `NUL`…) or characters Windows refuses. A trailing dot or space is refused too: Windows drops
+/// it, so `img./a.png` would land on `img/a.png` past the duplicate check.
 fn plain_path(name: &str) -> bool {
-    // Windows drops a trailing dot or space, so `img./a.png` would land on `img/a.png` past the duplicate check.
-    !name.starts_with('/')
-        && name.split('/').all(|s| {
-            !s.is_empty()
-                && s != "."
-                && s != ".."
-                && !s.ends_with(['.', ' '])
-                && !s.contains(['\\', ':', '\0'])
-        })
+    !name.starts_with('/') && name.split('/').all(safe_segment)
 }
 
 /// A pack's files: path inside the pack and content.
