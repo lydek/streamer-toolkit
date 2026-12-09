@@ -14,15 +14,18 @@ export function contentKeys<T>(items: T[], content: (item: T) => string): string
   })
 }
 
-/** Follows `source` at most once per `ms`, always ending with its latest value (trailing update). */
-export function useThrottled<T>(source: () => T, ms: number | (() => number) = 3000) {
+/** Follows `source` at most once per `ms`, always ending with its latest value (trailing update). A value `same` as
+ *  the one shown changes nothing, so a source rebuilt with equal content does not start a new wait. */
+export function useThrottled<T>(source: () => T, ms: number | (() => number) = 3000, same: (a: T, b: T) => boolean = Object.is) {
   const shown = shallowRef(source())
   let last = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   const flush = () => {
     timer = undefined
+    const next = source()
+    if (same(shown.value, next)) return
     last = Date.now()
-    shown.value = source()
+    shown.value = next
   }
   const gap = () => (typeof ms === 'function' ? ms() : ms)
   watch(source, () => {

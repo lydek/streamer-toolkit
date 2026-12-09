@@ -168,6 +168,40 @@ describe('HomeView mixer tile', () => {
   })
 })
 
+describe('HomeView scene tile', () => {
+  it('shows each scene switch at once, even right after the previous one', async () => {
+    let socket!: { onmessage?: (e: { data: string }) => void }
+    vi.stubGlobal('WebSocket', class {
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        // eslint-disable-next-line @typescript-eslint/no-this-alias
+        socket = this
+      }
+      close() {}
+    })
+    let seq = 0
+    const scenes = [{ name: 'Game', items: [] }, { name: 'BRB', items: [] }, { name: 'Ending', items: [] }]
+    const onAir = (scene: string) =>
+      socket.onmessage!({ data: JSON.stringify({ seq: ++seq, type: 'obs.state', payload: { scene, scenes, inputs: [], streaming: false, recording: false } }) })
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      ok(path === '/api/admin/modules' ? [{ id: 'scene', enabled: true, closed: false }] : path === '/api/admin/checkin/today' ? { count: 0, recent: [] } : responses[path])) as never)
+    await home()
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    socket.onmessage!({ data: JSON.stringify({ seq: ++seq, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
+    const num = () => document.querySelector('[data-drawer-tile="scene"]')!.closest('.tile-wrap')!.querySelector('.num')?.textContent
+    onAir('Game')
+    await flushPromises()
+    expect(num()).toBe('Game')
+    // Within the 3 s other tiles wait between updates.
+    onAir('BRB')
+    await flushPromises()
+    expect(num()).toBe('BRB')
+    onAir('Ending')
+    await flushPromises()
+    expect(num()).toBe('Ending')
+  })
+})
+
 describe('HomeView chat tile', () => {
   it('steps aside while the chat panel is docked beside the page', async () => {
     setDocked(true)

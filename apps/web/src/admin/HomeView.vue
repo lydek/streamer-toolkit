@@ -148,7 +148,7 @@
               :unbuilt="!!tile.unbuilt"
               :expanded="drawer.current.value === tile.id"
               :masked="maskedNumber(tile.id)"
-              :immediate="tile.id === 'mixer'"
+              :immediate="IMMEDIATE_TILES.has(tile.id)"
               @click="!tile.unbuilt && toggle(tile.id, $event.currentTarget)"
               @reveal="revealNumber(tile.id)"
             >
@@ -457,6 +457,9 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
   ]
 })
 
+// Shown at once, not throttled: the mixer (the mic's mute), and lines that change rarely or by the streamer's own
+// click (scene, break card, track, a counter's +1/−1). Busy counts (alerts, chat) stay throttled.
+const IMMEDIATE_TILES = new Set(['mixer', 'scene', 'screen-tools', 'bgm', 'counter'])
 const lines = computed(() =>
   tileLines(
     {

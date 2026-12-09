@@ -57,4 +57,25 @@ describe('useThrottled', () => {
     expect(shown.value).toBe(3)
     scope.stop()
   })
+
+  it('a value equal to the one shown starts no new wait, so the next real change is not held back', async () => {
+    vi.useFakeTimers()
+    const source = ref({ text: 'a' })
+    const scope = effectScope()
+    const shown = scope.run(() => useThrottled(() => source.value, 3000, (x, y) => x.text === y.text))!
+    source.value = { text: 'b' } // t0: shown at once
+    await nextTick()
+    expect(shown.value.text).toBe('b')
+    vi.advanceTimersByTime(1000)
+    source.value = { text: 'b' } // rebuilt, same content: waits for t0+3000
+    await nextTick()
+    vi.advanceTimersByTime(2000)
+    source.value = { text: 'b' } // t0+3000: same again
+    await nextTick()
+    vi.advanceTimersByTime(500)
+    source.value = { text: 'c' } // t0+3500: the window from t0 is over, so at once
+    await nextTick()
+    expect(shown.value.text).toBe('c')
+    scope.stop()
+  })
 })
