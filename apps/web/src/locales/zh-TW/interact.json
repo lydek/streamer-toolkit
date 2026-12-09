@@ -5,6 +5,7 @@
     "lineWithInput": "{name}・{reward}「{input}」",
     "handleOnTwitch": "到 Twitch 後台處理",
     "waiting": "{n} 筆未完成",
+    "summary": "共 {n} 筆 · {m} 筆未完成",
     "cols": {
       "time": "時間",
       "viewer": "觀眾",

@@ -26,8 +26,8 @@ async function mockRecords(page: Page, answer: () => Schemas['RedemptionPage']) 
   const queries: URLSearchParams[] = []
   await page.route('**/api/admin/redemptions*', (r) => {
     const query = new URL(r.request().url()).searchParams
-    // The tabs' waiting count (one unfulfilled record for its total) is not one of the page's reads.
-    if (!(query.get('status') === 'unfulfilled' && query.get('limit') === '1')) queries.push(query)
+    // The counts (one record for a total: the tabs' waiting one, the header's of every record) are not the list's reads.
+    if (query.get('limit') !== '1') queries.push(query)
     return r.fulfill({ json: answer() })
   })
   return queries
@@ -126,7 +126,8 @@ test('the full page sends the filters, pages through and reloads on changes', as
   const queries = await mockRecords(page, () => ({ items: [record(1)], total }))
   const live = await liveSocket(page)
   await page.goto('/admin/redemptions')
-  await expect(page.getByText(zh.redemption.total.replace('{n}', '120'))).toBeVisible()
+  // The list's own count (the header has every record's, with the waiting ones).
+  await expect(page.getByText(zh.redemption.total.replace('{n}', '120'), { exact: true })).toBeVisible()
   await expect(page.getByText('第 1 / 3 頁')).toBeVisible()
 
   await page.getByLabel(zh.redemption.from).fill('2026-11-01')
@@ -154,7 +155,7 @@ test('the full page sends the filters, pages through and reloads on changes', as
   const before = queries.length
   total = 121
   await live.changed(1)
-  await expect(page.getByText(zh.redemption.total.replace('{n}', '121'))).toBeVisible()
+  await expect(page.getByText(zh.redemption.total.replace('{n}', '121'), { exact: true })).toBeVisible()
   expect(queries.length).toBeGreaterThan(before)
   expect(queries.at(-1)!.get('offset')).toBe('50')
 
