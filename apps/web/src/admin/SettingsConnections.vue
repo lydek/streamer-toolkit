@@ -382,6 +382,12 @@ defineExpose({
   .perm-table :is(th, td):first-child {
     padding-inline: 0;
   }
+
+  /* The feature names take a line of their own and wrap only there, so they never run under the scopes. */
+  .perm-table td:first-child {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
 }
 
 .perm-help {

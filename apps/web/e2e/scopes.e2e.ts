@@ -50,6 +50,37 @@ test('cancelling the permission list signs nothing in', async ({ page }) => {
   expect(sent).toBe(0)
 })
 
+test('on a phone the Twitch permissions table keeps every cell inside its own box', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockAdmin(page, {
+    overview: { client_id: 'cid', scopes: ['user:read:chat', 'user:write:chat', 'channel:read:redemptions'], status: { state: 'signed_in', user_id: '1', login: 'me' } },
+    modules: [
+      { id: 'chat', enabled: true, closed: false },
+      { id: 'bot', enabled: true, closed: false },
+      { id: 'checkin', enabled: true, closed: false },
+      { id: 'rewards', enabled: true, closed: false },
+    ],
+  })
+  await page.goto('/admin/settings/connections')
+  const rows = page.locator('.perm-table tbody tr')
+  await expect(rows.first()).toBeVisible()
+  const problems = await rows.evaluateAll((trs) =>
+    trs.flatMap((tr, i) => {
+      const cells = [...tr.querySelectorAll<HTMLElement>('td')]
+      const boxes = cells.map((c) => c.getBoundingClientRect())
+      const out = cells.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => `row ${i}: ${c.dataset.label} overflows`)
+      for (let a = 0; a < boxes.length; a++)
+        for (let b = a + 1; b < boxes.length; b++) {
+          const [p, q] = [boxes[a]!, boxes[b]!]
+          if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) out.push(`row ${i}: cells ${a} and ${b} overlap`)
+        }
+      return out
+    }),
+  )
+  expect(problems).toEqual([])
+  expect(await scrollsSideways(page)).toBe(false)
+})
+
 test('the Twitch permissions card says what each feature has, and opens the list', async ({ page }) => {
   await mockAdmin(page, {
     overview: { client_id: 'cid', scopes: ['user:read:chat', 'user:write:chat'], status: { state: 'signed_in', user_id: '1', login: 'me' } },
