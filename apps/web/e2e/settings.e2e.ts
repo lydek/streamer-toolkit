@@ -7,7 +7,7 @@ const homeTab = (page: Page) =>
   page.getByRole('navigation', { name: zh.nav.label }).getByRole('link', { name: zh.nav.groups.home })
 const title = (page: Page) => page.getByRole('heading', { level: 1, name: zh.settings.title })
 const host = (page: Page) => page.getByLabel(zh.settings.obs.host, { exact: true })
-const editObs = (page: Page) => page.getByRole('button', { name: zh.settings.obs.edit, exact: true })
+const editObs = (page: Page) => page.getByRole('main').getByRole('button', { name: zh.settings.obs.edit, exact: true })
 const section = (page: Page, name: string) => page.getByRole('navigation', { name: zh.settings.sections }).getByRole('link', { name })
 /** vue-router's previous entry: null when home is the first entry, so Back (Alt+←) on home goes nowhere. */
 const previousEntry = (page: Page) => page.evaluate(() => (history.state as { back: string | null }).back)

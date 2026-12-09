@@ -909,6 +909,19 @@ onBeforeUnmount(() => {
 /* Smallest phones: the warning and simulate join the icon buttons, so no button wraps alone. After the phone rules, so
    it wins. */
 @container top (max-width: 21rem) {
+  /* At 320px five buttons and the logo need 286px of a 280px line; tighter spacing keeps the stop on it. */
+  .bar-top {
+    column-gap: 0.375rem;
+  }
+
+  .estop {
+    margin-left: 0.375rem;
+  }
+
+  .estop::before {
+    left: -0.375rem;
+  }
+
   .bar-tools > .problem,
   .bar-tools > .simulate-open {
     order: 1;
