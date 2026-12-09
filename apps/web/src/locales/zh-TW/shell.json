@@ -65,7 +65,7 @@
       "avatar": "虛擬形象",
       "viewers": "觀眾",
       "leaderboard": "排行榜",
-      "raids": "揪團與 SO"
+      "raids": "揪團與推薦頻道"
     },
     "pageTabs": {
       "musicPlayer": "播放",
@@ -244,8 +244,8 @@
       "desc": "veadotube mini 換裝"
     },
     "shoutouts": {
-      "name": "SO",
-      "desc": "SO 時播放對方的 Clip"
+      "name": "推薦頻道",
+      "desc": "推薦頻道（Shoutout）時播放對方的 Clip"
     },
     "imageSizes": {
       "name": "圖片尺寸",
@@ -363,8 +363,8 @@
       "desc": "觀眾用頻道點數兌換後選衣服，幾分鐘後換回預設。"
     },
     "shoutouts": {
-      "name": "SO",
-      "desc": "SO 時播放對方的 Clip。"
+      "name": "推薦頻道",
+      "desc": "推薦頻道（Shoutout）時播放對方的 Clip。"
     },
     "imageSizes": {
       "name": "圖片尺寸",
@@ -502,7 +502,7 @@
       "feed": "事件流",
       "songs": "點歌",
       "singing-booth": "練唱台",
-      "clips": "SO 剪輯"
+      "clips": "推薦頻道"
     }
   },
   "update": {

@@ -247,6 +247,29 @@ test('on a phone the current sub-tab and page tab scroll into their rows, and th
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
 })
 
+test('at 320px the sub-tab 揪團與推薦頻道 stays one line inside its row, with no sideways scroll', async ({ page }) => {
+  await mockAdmin(page, { modules: ['chat', 'clips', 'raids'].map((id) => ({ id, enabled: true, closed: false })) })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/admin/shoutouts')
+  const row = page.locator('.sub-tabs')
+  const tab = row.getByRole('link', { name: zh.nav.categories.raids })
+  await expect(tab).toHaveAttribute('aria-current', /.+/)
+  await expect
+    .poll(() =>
+      tab.evaluate((a) => {
+        const r = a.parentElement!.closest('.sub-tabs')!.getBoundingClientRect()
+        const c = a.getBoundingClientRect()
+        // Each line of the label's text is its own rect: one row of tops means no wrap.
+        const text = document.createRange()
+        text.selectNodeContents(a)
+        const tops = new Set([...text.getClientRects()].filter((t) => t.width > 0).map((t) => Math.round(t.top + t.height / 2)))
+        return { inside: c.left >= r.left - 1 && c.right <= r.right + 1, oneLine: tops.size === 1 }
+      }),
+    )
+    .toEqual({ inside: true, oneLine: true })
+  expect(await scrollsSideways(page)).toBe(false)
+})
+
 test('on a phone the page tab row follows a tab switch inside one page (music player, playlists, library)', async ({ page }) => {
   await mockAdmin(page, { modules: ['chat', 'bgm'].map((id) => ({ id, enabled: true, closed: false })) })
   await page.setViewportSize({ width: 320, height: 700 })

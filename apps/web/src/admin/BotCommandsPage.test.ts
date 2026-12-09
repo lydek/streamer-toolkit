@@ -170,7 +170,7 @@ it('lists other features’ commands read-only, and will not save a name one of 
   expect(w.get('#cmd-name-clash a').attributes('href')).toContain('/checkin-rules')
   expect(save()).toBeDefined()
   await w.get('#cmd-name').setValue('SO')
-  expect(said()).toBe(t('bot.commands.takenFixed', { name: '!SO', feature: 'SO' }))
+  expect(said()).toBe(t('bot.commands.takenFixed', { name: '!SO', feature: '推薦頻道' }))
   expect(save()).toBeDefined()
   await w.get('#cmd-name').setValue('Discord')
   expect(said()).toBe(t('bot.commands.takenHere', { name: '!Discord' }))

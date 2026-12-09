@@ -1,10 +1,10 @@
-<!-- source: docs/scope.md source-sha256: 30a6f9c91b1514df3919355e09e8518b49674a9a0562d28f1d08a14fda81c031 -->
+<!-- source: docs/scope.md source-sha256: 7544e4c3e9e3fa8995e854d1251bad326cd47b0704793153df9ac7eadd16fe62 -->
 [繁體中文](../scope.md) | **English**
 
 # Scope
 
 ## Positioning
-A local-first Twitch streaming toolkit that builds only what real streams need. The goal is to replace the third-party chat, alert and shoutout (SO) services currently in use.
+A local-first Twitch streaming toolkit that builds only what real streams need. The goal is to replace the third-party chat, alert and shoutout services currently in use.
 
 ## Responsibility boundaries
 - Twitch owns channel-point balances, deductions and the refunds themselves. This tool receives redemption events, stores records and triggers local actions, and can mark redemptions of the rewards it made fulfilled or refund them (Twitch lets only the app that made a reward handle its redemptions). Redemptions of rewards made in the Twitch dashboard can only be handled on Twitch, or after a takeover.
@@ -39,7 +39,7 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 | 2 | Features that only need the shared foundations: scenes and background music, home statistics, the event feed, chat history and display, counters, screen tools, the card editor, rehearsal and more |
 | 3 | Requesting permissions per feature, and features that write to Twitch: chat bot, channel point reward management, stream info, polls and predictions and more |
 | 4 | Song requests (optionally linked to Leihu Singsing) |
-| 5 | Shoutouts (SO), credits, raids |
+| 5 | Shoutouts, credits, raids |
 | 6 | Modes |
 | 7 | Advanced viewer features, personal badges, chat moderation, chat filtering |
 | 8 | Avatars (VTuber Plus, VSeeFace), live captions |

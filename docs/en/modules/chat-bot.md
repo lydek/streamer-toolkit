@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: f0ec1a00a113bd65951048a843b6e279e8221518ddb0af2aaac107ebd289cebd -->
+<!-- source: docs/modules/chat-bot.md source-sha256: c51fe750347e29c0b8d3ae1723109497268ad3403840c68a1c405496d97f0b39 -->
 [繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
@@ -54,7 +54,7 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 ## Commands
 - A command: name, reply, who may use it, cooldown and per-viewer cooldown (each 0–3600 seconds, 0 for none) and enabled. At most 100, each reply up to 500 characters.
 - Names share the one command table of every feature (`chat_commands` in `settings.json`): the same naming rules, a name belongs to only one feature (`commands.taken` otherwise), and the same matching tells whether a viewer typed a command.
-- Below the bot's commands, the other features' commands are listed read-only (check-in, song requests, SO, counters; only what the command table holds): name, feature, who may use it, with a link where it can be changed (check-in, counters; the song request command has no setting screen yet); SO is marked as having fixed names. A new or renamed command that clashes says who has the name under the field (with a link where it can be changed) and cannot be saved.
+- Below the bot's commands, the other features' commands are listed read-only (check-in, song requests, shoutouts, counters; only what the command table holds): name, feature, who may use it, with a link where it can be changed (check-in, counters; the song request command has no setting screen yet); shoutouts are marked as having fixed names. A new or renamed command that clashes says who has the name under the field (with a link where it can be changed) and cannot be saved.
 - Who may use it follows the four shared levels (everyone, subscriber, VIP, moderator), each also letting in the levels above it; the streamer may always use it.
 - Cooldowns: per command, two kinds. The cooldown is shared by everyone and counts from the last reply; the per-viewer cooldown counts for each Twitch user ID from the last reply to that viewer. A reply needs both to have passed; a command stopped by either gets no reply and no notice, and restarts neither. Both apply to the streamer too. Kept in memory only, cleared on restart.
 - A disabled command does not reply, but keeps its name, so no other feature can take it.

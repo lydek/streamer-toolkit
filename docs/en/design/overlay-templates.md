@@ -1,4 +1,4 @@
-<!-- source: docs/design/overlay-templates.md source-sha256: 808d9857dee75197b883f466ba71f74497f13dd497b41d2c7b09a843449d8096 -->
+<!-- source: docs/design/overlay-templates.md source-sha256: 0deb990e0578582520ca268904c387a9243225a2f91f8faa66d952de3ef840c2 -->
 [繁體中文](../../design/overlay-templates.md) | **English**
 
 # Overlay templates: click to adjust, drag to lay out, and share
@@ -14,7 +14,7 @@ Editing happens only in the local admin window; there is no cloud website ([scop
 Out of scope:
 
 - The sound and background music overlays: `overlay/bgm/main.ts` only plays audio and shows nothing; a "now playing" card would be a separate feature.
-- The SO clip player: it embeds the Twitch player.
+- The shoutout clip player: it embeds the Twitch player.
 - The desktop chat window: a separate Vue component with its own settings that only imitates the built-in chat looks with its own CSS and does not load chat templates; this phase leaves it alone.
 - A code editor inside the admin window.
 
