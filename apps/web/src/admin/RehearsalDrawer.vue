@@ -7,7 +7,7 @@
       <ul class="rehearsal-list">
         <li v-for="id in BUILT_IN" :key="id">
           <span>{{ t(`rehearsal.scripts.${id}`) }}</span>
-          <Button :label="t('rehearsal.start')" icon="pi pi-play" size="small" severity="secondary" @click="runBuiltIn(id, 'normal', t(`rehearsal.scripts.${id}`)).catch(failed)" />
+          <Button :label="t('rehearsal.start')" icon="pi pi-play" size="small" severity="secondary" :disabled="!!live.rehearsal" @click="runBuiltIn(id, 'normal', t(`rehearsal.scripts.${id}`)).catch(failed)" />
         </li>
       </ul>
       <Button :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" text @click="stopScript().catch(() => {})" />
@@ -21,11 +21,14 @@ import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
 import DrawerNotice from './DrawerNotice.vue'
 import { useHomeDrawer } from './homeDrawer'
+import { useLiveEvents } from './liveState'
 import { BUILT_IN, runBuiltIn, stopScript } from './rehearsal'
 
 defineProps<{ title: string }>()
 const { t } = useI18n()
 const { failed } = useHomeDrawer()
+// A running script: nothing else starts until it ends or is stopped.
+const live = useLiveEvents()
 </script>
 
 <style scoped>

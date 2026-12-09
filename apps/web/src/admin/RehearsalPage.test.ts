@@ -4,6 +4,9 @@ import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
+import { HOME_DRAWER } from './homeDrawer'
+import { BUILT_IN } from './rehearsal'
+import RehearsalDrawer from './RehearsalDrawer.vue'
 import RehearsalPage from './RehearsalPage.vue'
 import { testRouter } from './testRouter'
 
@@ -70,6 +73,9 @@ it('plays a built-in script at the chosen speed, stops it, and names the line of
   await stopButton(wrapper)!.trigger('click')
   await flushPromises()
   expect(post).toHaveBeenCalledWith('/api/admin/simulate/script/stop')
+  // The Host says it stopped: a file can be played again.
+  receive('rehearsal.state', { running: null })
+  await flushPromises()
 
   const input = wrapper.get<HTMLInputElement>('#rh-file')
   Object.defineProperty(input.element, 'files', { value: [new File(['{ broken'], 'mine.json')] })
@@ -90,4 +96,50 @@ it('shows the stop bar for a script already running on the Host, until the Host 
   receive('rehearsal.state', { running: null })
   await flushPromises()
   expect(stopButton(wrapper)).toBeUndefined()
+})
+
+it('does not send a file whose read ends after another script started', async () => {
+  const wrapper = mountPage()
+  connected(null)
+  await flushPromises()
+  let read!: (text: string) => void
+  const file = new File(['{}'], 'mine.json')
+  file.text = () => new Promise((done) => (read = done))
+  const input = wrapper.get<HTMLInputElement>('#rh-file')
+  Object.defineProperty(input.element, 'files', { value: [file] })
+  await input.trigger('change')
+  // Another window starts one while the file is still being read.
+  receive('rehearsal.state', { running: script(t('rehearsal.scripts.raid')) })
+  await flushPromises()
+  read('{"steps": []}')
+  await flushPromises()
+  expect(post).not.toHaveBeenCalledWith('/api/admin/simulate/script', expect.anything())
+})
+
+it('disables every 開始 and 匯入劇本, on the page and in the home drawer, while a script runs', async () => {
+  const page = mountPage()
+  const drawer = mount(RehearsalDrawer, {
+    props: { title: '' },
+    global: { plugins: [testRouter(), i18n, OpenVue], provide: { [HOME_DRAWER as symbol]: { failed: vi.fn() } }, stubs: { AppDrawer: { template: '<div><slot name="now" /></div>' } } },
+  })
+  const starts = () => [page, drawer].flatMap((w) => w.findAll('button').filter((b) => b.text() === t('rehearsal.start')))
+  const file = () => page.get<HTMLInputElement>('#rh-file').element
+  const pickButton = () => page.get('.own-card button')
+  connected(null)
+  await flushPromises()
+  expect(starts()).toHaveLength(2 * BUILT_IN.length)
+  expect(starts().map((b) => b.attributes('disabled'))).toEqual(starts().map(() => undefined))
+  expect([file().disabled, pickButton().attributes('disabled')]).toEqual([false, undefined])
+
+  receive('rehearsal.state', { running: script(t('rehearsal.scripts.raid')) })
+  await flushPromises()
+  expect(starts().every((b) => b.attributes('disabled') !== undefined)).toBe(true)
+  expect([file().disabled, pickButton().attributes('disabled')]).toEqual([true, ''])
+
+  // Played to the end (or stopped): all of them work again.
+  receive('rehearsal.state', { running: null })
+  await flushPromises()
+  expect(starts().every((b) => b.attributes('disabled') === undefined)).toBe(true)
+  expect(file().disabled).toBe(false)
+  drawer.unmount()
 })

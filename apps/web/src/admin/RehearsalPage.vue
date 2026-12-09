@@ -37,6 +37,7 @@
             <Button
               :label="t('rehearsal.start')"
               icon="pi pi-play"
+              :disabled="!!running"
               @click="start(() => runBuiltIn(id, speed, t(`rehearsal.scripts.${id}`)))"
             />
           </div>
@@ -53,6 +54,7 @@
           :hint="t('rehearsal.fileHint')"
           icon="pi pi-upload"
           accept=".json,application/json"
+          :disabled="!!running"
           @pick="importFile"
         />
       </div>
@@ -84,7 +86,8 @@ const ICONS: Record<(typeof BUILT_IN)[number], string> = {
 
 const { t } = useI18n()
 const speed = ref<Speed>('normal')
-// The Host's own word, so the stop bar survives leaving the page, F5 and a second window.
+// The Host's own word, so the stop bar survives leaving the page, F5 and a second window. While a script runs, nothing
+// else starts: 開始 and 匯入劇本 wait until it ends or is stopped.
 const live = useLiveEvents()
 const running = computed(() => live.value.rehearsal)
 const failed = ref('')
@@ -110,6 +113,9 @@ async function importFile(files: File[]) {
   const file = files[0]
   if (file) {
     const script = await file.text()
+    // A script started meanwhile (another window, the drawer) keeps playing: the disabled button cannot stop a read
+    // already under way.
+    if (running.value) return
     await start(() => runScript(script, speed.value, file.name))
   }
 }
