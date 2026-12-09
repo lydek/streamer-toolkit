@@ -5,7 +5,8 @@ import type { Incoming } from '../overlay/chat/chat'
 
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
-import { usePendingCounts } from './pendingCounts'
+import { rewardDeleted, usePendingCounts } from './pendingCounts'
+import { setTwitchOverview } from './status'
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
 const board = (n: number) => ({ singing: null, queued: Array.from({ length: n }, (_, i) => ({ id: `r${i}` })), sung: [] })
@@ -43,14 +44,48 @@ describe('usePendingCounts', () => {
     expect(pending.countOf(['/songs'])).toBe(2)
   })
 
-  it('counts the whole queue and every unfulfilled redemption, not just a first page', async () => {
+  it('counts the whole queue and every unfulfilled redemption of the toolkit’s rewards, not just a first page', async () => {
     const { pending } = counts()
     pending.onMessage(msg('snapshot'))
     await flushPromises()
     expect(pending.countOf(['/songs'])).toBe(2)
     expect(pending.countOf(['/redemptions', '/rewards'])).toBe(7)
     expect(pending.countOf(['/songs', '/redemptions'])).toBe(9)
-    expect(client.GET).toHaveBeenCalledWith('/api/admin/redemptions', { params: { query: { status: 'unfulfilled', limit: 1 } } })
+    expect(client.GET).toHaveBeenCalledWith('/api/admin/redemptions', { params: { query: { status: 'unfulfilled', managed: true, limit: 1 } } })
+  })
+
+  it("reads the redemptions' count again when the account, its scopes or the toolkit's rewards change", async () => {
+    const { pending } = counts()
+    pending.onMessage(msg('snapshot'))
+    await flushPromises()
+    expect(pending.countOf(['/redemptions'])).toBe(7)
+    const signedIn = (scopes: string[], user_id = '1') =>
+      setTwitchOverview({ client_id: 'cid', eventsub_connected: true, irc_connected: false, scopes, status: { state: 'signed_in', user_id, login: 'me' } } as never)
+
+    // Granted the manage scope: only the toolkit's own rewards count now.
+    unfulfilled = 1
+    signedIn(['channel:manage:redemptions'])
+    await flushPromises()
+    expect(pending.countOf(['/redemptions'])).toBe(1)
+    // The same account and scopes pushed again (in another order) read nothing.
+    client.GET.mockClear()
+    signedIn(['channel:manage:redemptions'])
+    await flushPromises()
+    expect(client.GET).not.toHaveBeenCalled()
+
+    // A reward deleted here.
+    unfulfilled = 0
+    rewardDeleted()
+    await flushPromises()
+    expect(pending.countOf(['/redemptions'])).toBe(0)
+    // Another account.
+    unfulfilled = 4
+    signedIn(['channel:manage:redemptions'], '2')
+    await flushPromises()
+    expect(pending.countOf(['/redemptions'])).toBe(4)
+    // Only the redemptions are read again, never the song queue.
+    expect(client.GET.mock.calls.every(([path]) => path === '/api/admin/redemptions')).toBe(true)
+    setTwitchOverview(undefined)
   })
 
   it('reloads only what a live change touches', async () => {

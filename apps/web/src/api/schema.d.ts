@@ -14104,6 +14104,11 @@ export interface operations {
                 /** @description Part of the reward name; ASCII letters ignore case. */
                 reward?: string;
                 status?: components["schemas"]["RedemptionStatusName"];
+                /**
+                 * @description `true`: only redemptions of rewards the toolkit made, which it can fulfil or refund; every reward while that
+                 *     is unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.
+                 */
+                managed?: boolean;
                 /** @description Records to skip; default 0. */
                 offset?: number;
                 /** @description Page size, 1 to 100; default 50. */

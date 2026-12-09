@@ -78,9 +78,11 @@ describe('HomeView 還沒處理的兌換', () => {
     })
     const waiting = { id: 'r1', twitch_id: 'rd-1', reward_id: 'w', user_login: 'a', user_name: '小魚', reward_title: '點歌', reward_cost: 500, user_input: '', status: 'unfulfilled', redeemed_at: '2026-11-16T10:00:00.000Z', updated_at: '2026-11-16T10:00:00.000Z', played: [], settle_error: null }
     let items = [waiting]
-    vi.mocked(client.GET).mockImplementation(((path: string, init?: { params?: { query?: { status?: string } } }) => {
+    vi.mocked(client.GET).mockImplementation(((path: string, init?: { params?: { query?: { status?: string; managed?: boolean } } }) => {
       if (path === '/api/admin/redemptions') {
-        return ok(init?.params?.query?.status === 'unfulfilled' ? { items, total: items.length ? 7 : 0 } : { items: [], total: 0 })
+        // Only the toolkit's rewards count here.
+        const query = init?.params?.query
+        return ok(query?.status === 'unfulfilled' && query.managed ? { items, total: items.length ? 7 : 0 } : { items: [], total: 0 })
       }
       const own: Record<string, unknown> = { '/api/admin/modules': [{ id: 'redemption', enabled: true, closed: false }], '/api/admin/rewards': [], '/api/admin/checkin/today': { count: 0, recent: [] } }
       return ok(own[path] ?? responses[path])

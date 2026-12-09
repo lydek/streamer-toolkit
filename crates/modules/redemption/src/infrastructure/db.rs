@@ -388,6 +388,20 @@ fn push_filter(q: &mut QueryBuilder<Sqlite>, f: &ListFilter) {
     if let Some(status) = f.status {
         q.push(" AND status = ").push_bind(status_text(status));
     }
+    match &f.rewards {
+        None => {}
+        Some(ids) if ids.is_empty() => {
+            q.push(" AND 0 = 1");
+        }
+        Some(ids) => {
+            q.push(" AND reward_id IN (");
+            let mut list = q.separated(", ");
+            for id in ids {
+                list.push_bind(id.clone());
+            }
+            q.push(")");
+        }
+    }
 }
 
 /// Matches `text` anywhere; `%`, `_` and `!` (the escape character) in it are literal. SQLite's LIKE ignores ASCII case only.

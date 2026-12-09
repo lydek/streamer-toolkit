@@ -2,6 +2,7 @@ import { onBeforeUnmount, shallowRef, watch } from 'vue'
 import { type Schemas, api, client } from './api'
 import type { useDrawer } from './drawer'
 import type { FeedItem } from './feed'
+import { managedKey } from './pendingCounts'
 import { RECENT, type RedemptionRecord, noFilters, redemptionQuery } from './redemptions'
 
 /**
@@ -24,7 +25,8 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
       if (mine === recentRequest) recent.value = { state: 'failed' }
     }
   }
-  // The waiting redemptions, newest first, with how many there are, for 還沒處理的兌換; reloaded with `recent`.
+  // The waiting redemptions of the toolkit's rewards (all while those are unknown), newest first, with how many there
+  // are, for 還沒處理的兌換; reloaded with `recent`.
   const unfulfilled = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; items: RedemptionRecord[]; total: number }>({
     state: 'loading',
   })
@@ -32,13 +34,15 @@ export function useHomeData(drawer: ReturnType<typeof useDrawer>, onError: (e: u
   async function loadUnfulfilled() {
     const mine = ++unfulfilledRequest
     try {
-      const query = redemptionQuery({ ...noFilters(), status: 'unfulfilled' }, 0, RECENT)
+      const query = { ...redemptionQuery({ ...noFilters(), status: 'unfulfilled' }, 0, RECENT), managed: true }
       const { items, total } = await api(client.GET('/api/admin/redemptions', { params: { query } }))
       if (mine === unfulfilledRequest) unfulfilled.value = { state: 'ready', items, total }
     } catch {
       if (mine === unfulfilledRequest) unfulfilled.value = { state: 'failed' }
     }
   }
+  // Which rewards are the toolkit's changed (account, scopes, a reward deleted): the waiting ones are others now.
+  watch(managedKey, () => void loadUnfulfilled())
   // Today's check-ins, for the check-in tile and drawer; reloaded on every check-in and reconnect.
   const checkinToday = shallowRef<{ state: 'loading' | 'failed' } | { state: 'ready'; today: Schemas['CheckinToday'] }>({
     state: 'loading',

@@ -6,11 +6,15 @@ const modules = ['songs', 'redemption', 'counter'].map((id) => ({ id, enabled: t
 /** A tab's accessible name: its own name, then the screen-reader phrase for `n` waiting items. */
 const named = (name: string, n: number) => new RegExp(`^${name}\\s*${zh.nav.pending.replace('{n}', String(n))}$`)
 
-test('opened on another page, the tabs count the whole queue and every unfulfilled redemption', async ({ page }) => {
+test('opened on another page, the tabs count the whole queue and every unfulfilled redemption of the toolkit’s rewards', async ({ page }) => {
   await mockAdmin(page, { modules })
   const queued = [1, 2].map((n) => ({ id: `q${n}`, title: `Song ${n}`, artist: '', viewer: null }))
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued, sung: [] } }))
-  await page.route('**/api/admin/redemptions*', (r) => r.fulfill({ json: { total: 12, failed_writes: 0, items: [] } }))
+  await page.route('**/api/admin/redemptions*', (r) => {
+    const query = new URL(r.request().url()).searchParams
+    const total = query.get('status') === 'unfulfilled' && query.get('managed') === 'true' ? 12 : 99
+    return r.fulfill({ json: { total, failed_writes: 0, items: [] } })
+  })
   await page.goto('/admin/counters')
   const tabs = page.getByRole('navigation', { name: zh.nav.label })
   await expect(tabs.getByRole('link', { name: named(zh.nav.groups.song, 2) })).toBeVisible()

@@ -2,6 +2,7 @@
 //! Events are handled one at a time, in arrival order.
 
 use std::{
+    collections::HashSet,
     future::Future,
     pin::Pin,
     sync::{
@@ -67,6 +68,12 @@ pub enum SettleOutcome {
 /// The port that settles a redemption on Twitch; the Host implements it with Helix.
 pub type Settle =
     Arc<dyn Fn(SettleRequest) -> Pin<Box<dyn Future<Output = SettleOutcome> + Send>> + Send + Sync>;
+
+/// The port that names the rewards the toolkit made, whose redemptions it can fulfill or refund (Twitch refuses the
+/// others): `None` while that is unknown (signed out, the scope missing, Twitch failing). The Host implements it
+/// with Helix.
+pub type ManagedRewards =
+    Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<HashSet<String>>> + Send>> + Send + Sync>;
 
 pub struct RedemptionService {
     tx: QueueSender<(ChannelPointsRedemption, u8)>,
@@ -221,6 +228,8 @@ pub(crate) struct ListFilter {
     pub(crate) viewer: Option<String>,
     pub(crate) reward: Option<String>,
     pub(crate) status: Option<Status>,
+    /// Only redemptions of these rewards (none when empty); `None`: every reward.
+    pub(crate) rewards: Option<HashSet<String>>,
     pub(crate) offset: u32,
     pub(crate) limit: u32,
 }
