@@ -459,7 +459,12 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
 
 const lines = computed(() =>
   tileLines(
-    { live: live.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value, stats: statsLine(), mixer: mixerLine() },
+    {
+      live: live.value, recent: recent.value, checkinToday: checkinToday.value, sounds: sounds.value, playlists: playlists.value, feed: feed.value, credits: credits.value,
+      // 開播前 has no stream to count yet: the last one's alerts and messages are not this one's.
+      session: shownStage.value === 'before' ? undefined : stage.session.value,
+      stats: statsLine(), mixer: mixerLine(),
+    },
     t,
   ),
 )

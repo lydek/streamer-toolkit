@@ -70,6 +70,9 @@ pub struct SessionCounts {
     pub subs: u32,
     pub bits: u32,
     pub raids: u32,
+    /// The events that play an alert: follows, subs and resubs, gifts (not each sub a gift hands out, which rides on
+    /// the gift's alert), cheers and raids. Each counts whether or not a rule skipped its alert.
+    pub alerts: u32,
 }
 
 /// One stored follow, sub, resub, gift, cheer or raid, as the chat log and the event feed merge it in.
@@ -253,11 +256,13 @@ pub async fn session_counts(
     pool: &SqlitePool,
     session_id: &str,
 ) -> Result<SessionCounts, sqlx::Error> {
-    let (follows, subs, bits, raids): (u32, u32, u32, u32) = sqlx::query_as(
+    let (follows, subs, bits, raids, alerts): (u32, u32, u32, u32, u32) = sqlx::query_as(
         "SELECT COALESCE(SUM(kind = 'follow'), 0), \
          COALESCE(SUM(kind IN ('subscribe', 'resubscribe')), 0), \
          COALESCE(SUM(CASE WHEN kind = 'cheer' THEN bits END), 0), \
-         COALESCE(SUM(kind = 'raid'), 0) \
+         COALESCE(SUM(kind = 'raid'), 0), \
+         COALESCE(SUM(kind IN ('follow', 'resubscribe', 'gift', 'cheer', 'raid') \
+                      OR (kind = 'subscribe' AND NOT gifted)), 0) \
          FROM activity_events WHERE session_id = ?",
     )
     .bind(session_id)
@@ -268,6 +273,7 @@ pub async fn session_counts(
         subs,
         bits,
         raids,
+        alerts,
     })
 }
 
@@ -377,9 +383,12 @@ pub(crate) mod tests {
                 subs: 3,
                 bits: 150,
                 raids: 0,
+                // 2 follows, the sub, the resub, the gift and the cheer; the gifted sub rides on the gift.
+                alerts: 6,
             }
         );
         assert_eq!(session_counts(&pool, "s2").await.unwrap().raids, 1);
+        assert_eq!(session_counts(&pool, "s2").await.unwrap().alerts, 1);
     }
 
     #[tokio::test]

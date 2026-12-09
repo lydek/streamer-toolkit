@@ -89,6 +89,8 @@ export interface TileData {
   playlists: Schemas['MusicPlaylist'][]
   feed: Loaded<{ items: FeedItem[] }>
   credits: Loaded<{ credits: Schemas['Credits'] | null }>
+  /** The session the stage shows (live, or the last one 下播後); none before the stream. */
+  session?: Schemas['StreamSummary']
   stats: Line
   mixer: Line
 }
@@ -96,6 +98,8 @@ export interface TileData {
 /** Every home tile's one-line summary, by tile ID. */
 export function tileLines(d: TileData, t: T): Record<string, Line> {
   const { status, lastChat, lastAlert } = d.live
+  // This session's count over the latest item, read with the session (every 30 s while live).
+  const counted = (n: number | undefined, unit: string) => (n === undefined ? {} : { num: count(n), unit: t(unit) })
   // The stage blocks show their content on home itself; in edit mode they show only their name.
   const block: Line = { state: 'ready', text: '' }
   return {
@@ -107,11 +111,15 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     queue: queueLine(d.live.queue, t),
     chat:
       status === 'open'
-        ? { state: 'ready', text: lastChat ? `${lastChat.payload.userName}：${lastChat.payload.text}` : t('home.chatEmpty') }
+        ? {
+            state: 'ready',
+            ...counted(d.session?.chatMessages, 'home.units.chat'),
+            text: lastChat ? `${lastChat.payload.userName}：${lastChat.payload.text}` : t('home.chatEmpty'),
+          }
         : { state: status },
     alerts:
       status === 'open'
-        ? { state: 'ready', text: lastAlert ? alertTitle(lastAlert.payload) : t('alerts.empty') }
+        ? { state: 'ready', ...counted(d.session?.alerts, 'home.units.alerts'), text: lastAlert ? alertTitle(lastAlert.payload) : t('alerts.empty') }
         : { state: status },
     redemption: recentLine(d.recent, t),
     checkin: checkinLine(d.checkinToday, t),

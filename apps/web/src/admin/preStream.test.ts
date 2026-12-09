@@ -16,6 +16,7 @@ describe('stream stage', () => {
     redemptions: 42,
     chatMessages: 1204,
     firstChats: 8,
+    alerts: 6,
   })
 
   it('is live while Twitch says so, after a stream that ended this run, and before otherwise', () => {

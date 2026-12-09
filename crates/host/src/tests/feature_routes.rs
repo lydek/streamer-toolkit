@@ -570,6 +570,7 @@ async fn the_stream_summary_adds_up_the_latest_session_and_needs_the_token() {
     assert_eq!(summary["peakViewers"], 58);
     assert_eq!(summary["follows"], 1);
     assert_eq!(summary["subs"], 0);
+    assert_eq!(summary["alerts"], 1);
     assert_eq!(summary["redemptions"], 1);
     assert_eq!(summary["chatMessages"], 1);
     assert_eq!(summary["firstChats"], 1);

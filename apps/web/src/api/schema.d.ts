@@ -7434,6 +7434,12 @@ export interface components {
         /** @enum {string} */
         StreamStatusType: "stream.status";
         StreamSummary: {
+            /**
+             * Format: int32
+             * @description Events that play an alert (follows, subs and resubs, gifts, cheers, raids; a gifted sub rides on its gift),
+             *     whether or not a rule skipped it.
+             */
+            alerts: number;
             /** Format: int32 */
             bits: number;
             /**
@@ -14105,7 +14111,7 @@ export interface operations {
                 reward?: string;
                 status?: components["schemas"]["RedemptionStatusName"];
                 /**
-                 * @description `true`: only redemptions of rewards the toolkit made, which it can fulfil or refund; every reward while that
+                 * @description `true`: only redemptions of rewards the toolkit made, which it can fulfill or refund; every reward while that
                  *     is unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.
                  */
                 managed?: boolean;
