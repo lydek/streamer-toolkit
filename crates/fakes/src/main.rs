@@ -29,6 +29,8 @@ const USAGE: &str = "usage:
   fake-services [--port <twitch port>] eventsub drop
   fake-services [--port <twitch port>] poll vote --choice <n> [--count <n>] | poll end
   fake-services [--port <twitch port>] prediction bet --outcome <n> [--points <n>] [--users <n>] | prediction lock
+  fake-services [--port <twitch port>] device approve [--after <time>] | device deny | device expire
+                (how the NEXT device code is answered: pending until the time, access_denied or expired_token)
   fake-services [--port <twitch port>] scenario <name>
   fake-services [--port <twitch port>] stats [--reset] [--json]
   fake-services [--port <twitch port>] fault <call key> [--status <code>] [--delay <time>] [--for <time>] [--close]
@@ -169,6 +171,7 @@ fn main() {
                 "scenario",
                 "stats",
                 "fault",
+                "device",
                 "poll",
                 "prediction",
             ]

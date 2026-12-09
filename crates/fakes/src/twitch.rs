@@ -1,4 +1,4 @@
-//! A fake Twitch: the Device Code Flow (approved at once), the Helix endpoints the app calls, an EventSub
+//! A fake Twitch: the Device Code Flow (approved at once unless `DeviceMode` says otherwise), the Helix endpoints the app calls, an EventSub
 //! WebSocket session and anonymous IRC chat, under `/oauth2`, `/helix`, `/eventsub` and `/irc` of one port.
 //! The viewers of `viewers.rs` have Twitch default avatars on Twitch's CDN (some none), so the app's Twitch image
 //! check passes as it is; any other user has none.
@@ -133,6 +133,20 @@ struct World {
     next_id: u64,
     /// Access tokens this fake issued; any other is an unknown token.
     tokens: HashSet<String>,
+    /// How the next device code behaves (`device` command); each code keeps its mode and when it was asked for.
+    next_device: DeviceMode,
+    devices: std::collections::HashMap<String, (DeviceMode, Instant)>,
+}
+
+/// How a device code is answered at the token endpoint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DeviceMode {
+    /// `authorization_pending` until this long after the code was asked for, then approved.
+    Approve(Duration),
+    /// `access_denied`.
+    Deny,
+    /// `expired_token`.
+    Expire,
 }
 
 struct Inner {
@@ -187,6 +201,8 @@ impl FakeTwitch {
                 raid: None,
                 next_id: 0,
                 tokens: HashSet::from([PRELOADED_TOKEN.to_owned()]),
+                next_device: DeviceMode::Approve(Duration::ZERO),
+                devices: Default::default(),
             }),
             eventsub: broadcast::channel(1024).0,
             close: broadcast::channel(1).0,
@@ -195,6 +211,11 @@ impl FakeTwitch {
             keepalive,
             recorder,
         }))
+    }
+
+    /// Sets how the next device code is answered; the ones after it are approved at once again.
+    pub fn set_next_device(&self, mode: DeviceMode) {
+        self.0.world.lock().unwrap().next_device = mode;
     }
 
     pub fn recorder(&self) -> &Recorder {
@@ -461,14 +482,41 @@ async fn device(
         .find(|(k, _)| k == "scopes")
         .map(|(_, v)| v.split_whitespace().map(str::to_owned).collect())
         .unwrap_or_default();
-    fake.0.world.lock().unwrap().scopes = scopes;
-    Json(json!({"device_code": fake.id("device"), "user_code": "FAKE-CODE",
+    let device_code = fake.id("device");
+    {
+        let mut w = fake.0.world.lock().unwrap();
+        w.scopes = scopes;
+        // The mode set by `device` is for this one code; the next ones are approved at once again.
+        let mode = std::mem::replace(&mut w.next_device, DeviceMode::Approve(Duration::ZERO));
+        w.devices
+            .insert(device_code.clone(), (mode, Instant::now()));
+    }
+    Json(json!({"device_code": device_code, "user_code": "FAKE-CODE",
                 "verification_uri": "https://www.twitch.tv/activate", "expires_in": 1800, "interval": 1}))
     .into_response()
 }
 
-/// Every device code is approved at once; refresh tokens always work.
-async fn token(State(fake): State<FakeTwitch>) -> Response {
+/// A device code is approved as `DeviceMode` says (at once by default); refresh tokens always work.
+async fn token(
+    State(fake): State<FakeTwitch>,
+    Form(form): Form<Vec<(String, String)>>,
+) -> Response {
+    let field = |key: &str| form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+    if field("grant_type").is_some_and(|g| g.ends_with("device_code")) {
+        let code = field("device_code").unwrap_or_default();
+        let known = fake.0.world.lock().unwrap().devices.get(code).copied();
+        let error = match known {
+            Some((DeviceMode::Deny, _)) => Some("access_denied"),
+            Some((DeviceMode::Expire, _)) => Some("expired_token"),
+            Some((DeviceMode::Approve(after), asked)) if asked.elapsed() < after => {
+                Some("authorization_pending")
+            }
+            _ => None,
+        };
+        if let Some(error) = error {
+            return rejected(StatusCode::BAD_REQUEST, error);
+        }
+    }
     let scopes = fake.0.world.lock().unwrap().scopes.clone();
     let access = fake.id("access");
     fake.0.world.lock().unwrap().tokens.insert(access.clone());
