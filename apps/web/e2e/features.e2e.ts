@@ -69,6 +69,39 @@ test('check-in holding nothing leaves no empty space under its row', async ({ pa
   await expect(page.locator('li.feat .feat-settings')).toBeHidden()
 })
 
+for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 500 }]) {
+  test(`a link to a feature row at ${size.width}×${size.height} shows the row and its group heading below the header`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await openAdmin(page, { modules: structuredClone(ALL_ON) })
+    await page.goto('/admin/settings/features#feat-rewards')
+    const row = page.locator('#feat-rewards')
+    // Landed: the row or its switch has the focus.
+    await expect.poll(() => row.evaluate((li) => li.contains(document.activeElement))).toBe(true)
+    const boxes = await row.evaluate((li) => {
+      const top = Math.max(...[...document.querySelectorAll<HTMLElement>('header, .page-top')].map((e) => e.getBoundingClientRect().bottom))
+      const head = li.closest('.feat-group')!.querySelector('.group-head')!.getBoundingClientRect()
+      const r = li.getBoundingClientRect()
+      return { top, head: head.top, rowTop: r.top, rowBottom: r.bottom, view: window.innerHeight }
+    })
+    expect(boxes.head).toBeGreaterThanOrEqual(boxes.top - 1)
+    expect(boxes.rowTop).toBeGreaterThanOrEqual(boxes.top - 1)
+    expect(boxes.rowBottom).toBeLessThanOrEqual(boxes.view + 1)
+  })
+}
+
+test('on a phone a link to a row far down its group keeps the row above the bottom tab bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openAdmin(page, { modules: structuredClone(ALL_ON) })
+  await page.goto('/admin/settings/features#feat-sound')
+  const row = page.locator('#feat-sound')
+  await expect.poll(() => row.evaluate((li) => li.contains(document.activeElement))).toBe(true)
+  const { rowBottom, tabsTop } = await row.evaluate((li) => ({
+    rowBottom: li.getBoundingClientRect().bottom,
+    tabsTop: document.querySelector('nav.tabs')?.getBoundingClientRect().top ?? window.innerHeight,
+  }))
+  expect(rowBottom).toBeLessThanOrEqual(tabsTop + 1)
+})
+
 test('search finds features by name or description', async ({ page }) => {
   await openFeatures(page)
   const search = page.getByRole('searchbox', { name: zh.features.search })

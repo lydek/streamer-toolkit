@@ -5,6 +5,8 @@
   --tk-on-yellow: #2a2205;
   /* Focused or linked elements scroll clear of the sticky app bar and a page's pinned title (FullPage.vue). */
   scroll-padding-top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  /* And clear of the tabs held at the bottom (App.vue #bottom-tabs). */
+  scroll-padding-bottom: var(--bottom-tabs-h, 0px);
   font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
   /* Room at the window's left and right edges: the page, the app bar and the tab rows line up on it (prototype
      `.shell`). */
@@ -160,6 +162,11 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 @media (max-width: 599.98px) {
   body {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  /* A focused or linked element scrolls clear of the bar too. */
+  :root {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
   }
 
   .p-toast.p-toast-bottom-right,

@@ -161,7 +161,12 @@ watch(
     await nextTick()
     const row = document.getElementById(`feat-${f.id}`)
     const input = row?.querySelector<HTMLInputElement>('.p-toggleswitch input')
-    row?.scrollIntoView({ block: 'center' })
+    // The group's heading goes to the top, below the fixed header (its scroll-margin), so the row shows under its
+    // group; a row too far down the group for both to fit comes into view by itself, above tabs held at the bottom
+    // (the page's scroll-padding, style.css).
+    row?.closest('.feat-group')?.querySelector('.group-head')?.scrollIntoView({ block: 'start' })
+    const below = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
+    if (row && row.getBoundingClientRect().bottom > window.innerHeight - below) row.scrollIntoView({ block: 'end' })
     ;(input && !input.disabled ? input : row)?.focus({ preventScroll: true })
   },
   { immediate: true },
