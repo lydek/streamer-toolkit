@@ -19,10 +19,11 @@
   }
 }
 
-/* Thin scrollbars in the theme's colours, a little stronger on hover (as the prototype). A rule that hides a row's
-   scrollbar (`scrollbar-width: none`) is more specific than `*`, so it still wins. */
+/* Scrollbars in the theme's colours, a little stronger on hover. The desktop windows turn on WebView2's overlay
+   scrollbars (`BROWSER_ARGS` in apps/desktop), which take no width and stay overlay with `scrollbar-color`; no
+   `scrollbar-width: thin`, as any width but `none` may bring back the classic ones. A rule that hides a row's scrollbar (`scrollbar-width: none`)
+   is more specific than `*`, so it still wins. */
 * {
-  scrollbar-width: thin;
   scrollbar-color: var(--p-surface-700) transparent;
 }
 
