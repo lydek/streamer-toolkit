@@ -2522,8 +2522,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
         </section>
         <section class="card">
           <div class="rows">
-            <div class="row"><span>關閉視窗前先詢問</span><div class="row-switch"><span></span><label class="switch"><input type="checkbox" role="switch" checked aria-label="關閉視窗前先詢問"><span></span></label></div></div>
-            <div class="row"><span>檢查新版</span><div class="row-switch"><span></span><label class="switch"><input type="checkbox" role="switch" checked aria-label="檢查新版"><span></span></label></div></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span>關閉視窗前先詢問</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="關閉視窗前先詢問"><span></span></label></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span>檢查新版</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="檢查新版"><span></span></label></div>
           </div>
         </section>
         <section class="card" aria-labelledby="h-audio">
@@ -2906,7 +2906,7 @@ openvue 1 — MIT
           <div class="row"><label for="nw-tpl">樣式</label><select id="nw-tpl" class="select" style="max-width:16rem"><option value="obs" selected>和 OBS 聊天室一樣</option><option value="default">預設</option><option value="compact">精簡單行</option><option value="bubble">泡泡</option></select></div>
           <div class="row"><label for="nw-op">不透明度</label><div class="vol"><input id="nw-op" type="range" value="70"><output>70%</output></div></div>
           <div class="row"><label for="nw-sc">縮放</label><div class="vol"><input id="nw-sc" type="range" value="100"><output>100%</output></div></div>
-          <div class="row"><span>滑鼠穿透</span><div class="row-switch"><span class="muted" style="font-size:.8125rem">點擊會穿過視窗，按快速鍵暫時解鎖</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="滑鼠穿透"><span></span></label></div></div>
+          <div class="row" style="grid-template-columns:1fr auto"><span>滑鼠穿透</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="滑鼠穿透" aria-describedby="cw-through-hint"><span></span></label><span class="hint" id="cw-through-hint" style="grid-column:1 / -1">點擊會穿過視窗，按快速鍵暫時解鎖</span></div>
           <div class="row"><span>解鎖快速鍵</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> <button class="btn btn-text" type="button">重新設定</button></span></div>
           <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" id="nw-bdg" checked>徽章</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
         </div>
@@ -3813,7 +3813,7 @@ openvue 1 — MIT
             <div class="row"><label for="jp-mic">麥克風</label><select id="jp-mic" class="select"><option>麥克風（USB Audio）</option></select></div>
             <div class="row"><span>即時音量</span><div class="meter"><i id="jp-meter" style="transform:scaleX(.42)"></i><b class="thr" style="left:30%" title="講話門檻"></b></div></div>
             <div class="row"><label for="jp-thr">講話門檻</label><div class="vol"><input id="jp-thr" type="range" value="30"><output>30%</output></div></div>
-            <div class="row"><span>擋低頻雜音（高通濾波）</span><div class="row-switch"><span></span><label class="switch"><input type="checkbox" role="switch" checked aria-label="高通濾波"><span></span></label></div></div>
+            <div class="row" style="grid-template-columns:1fr auto"><span>擋低頻雜音（高通濾波）</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="高通濾波"><span></span></label></div>
             <div class="row"><label for="jp-sm">平滑（不讓敲鍵盤觸發）</label><div class="vol"><input id="jp-sm" type="range" value="60"><output>60%</output></div></div>
             <div class="row"><label for="jp-afk">多久沒聲音算 AFK</label><span><input id="jp-afk" class="input" type="number" value="3" style="max-width:5rem"> 分鐘（0 = 不切換）</span></div>
             <div class="row"><label for="jp-anim">切換動畫</label><select id="jp-anim" class="select"><option>跳一下</option><option>淡入淡出</option><option>縮放</option><option>滑入</option><option>直接切換</option></select></div>
