@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use axum::{Router, http::HeaderValue, routing::get};
+use axum::{Router, routing::get};
 use toolkit_core::time::Timestamp;
 
 use crate::{
-    ChatService, Guard, HostConfig, HostError, admin, admin_csp, after_numbers, backup, bot_ports,
+    ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_log, chat_window, console, contests, credits,
     diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
@@ -18,7 +18,7 @@ use crate::{
 /// What the router is built from.
 pub(crate) struct Composed {
     pub(crate) guard: Guard,
-    pub(crate) csp: HeaderValue,
+    pub(crate) csp: PageCsp,
     pub(crate) admin: Arc<admin::AdminState>,
     /// Each module's admin routes; the router puts the token check on each.
     pub(crate) protected: Vec<Router>,
@@ -111,7 +111,7 @@ async fn merge_chat_text_size(
 /// Starts every module and Host service and collects their routes. Needs a Tokio runtime.
 pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let guard_state = Guard::new(&config);
-    let csp = admin_csp(&guard_state.hosts);
+    let csp = PageCsp::new(&guard_state.hosts);
     let tls = integrations::tls::client_config().map_err(std::io::Error::other)?;
     let bus = Arc::new(toolkit_core::bus::EventBus::default());
     let modules = Arc::new(toolkit_core::modules::Modules::load(

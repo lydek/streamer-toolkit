@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, resolveConfig, type ViteDevServer } from 'vite'
 import {
   ADMIN_CSP,
-  CLIP_OVERLAY_CSP,
   DEV_DEFAULT_PORT,
   OVERLAY_CSP,
   PREVIEW_PATHS,
@@ -52,7 +51,6 @@ const hostSource = () => readFileSync(resolve(import.meta.dirname, '../../crates
 it.each([
   ['ADMIN_CSP', ADMIN_CSP],
   ['OVERLAY_CSP', OVERLAY_CSP],
-  ['CLIP_OVERLAY_CSP', CLIP_OVERLAY_CSP],
 ])('%s matches the Host', (name, csp) => {
   const literal = new RegExp(`const ${name}: &str =\\s*"((?:[^"\\\\]|\\\\[\\s\\S])*)";`).exec(hostSource())?.[1]
   // A trailing backslash continues a Rust string literal and drops the newline and leading spaces.
@@ -68,11 +66,16 @@ it('picks the CSP the Host sends for each page', () => {
   const admin = `${ADMIN_CSP}; frame-src http://localhost:5173/overlay/chat/ http://localhost:5173/overlay/alerts/ http://localhost:5173/overlay/checkin/`
   expect(devCsp('/admin/', 'localhost:5173')).toBe(admin)
   expect(devCsp('/port/', 'localhost:5173')).toBe(admin)
-  expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(OVERLAY_CSP)
-  expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(OVERLAY_CSP)
-  expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(CLIP_OVERLAY_CSP)
+  const connect = "connect-src 'self' ws://localhost:5173"
+  expect(devCsp('/overlay/chat/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'`)
+  expect(devCsp('/overlay/credits/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src 'none'`)
+  expect(devCsp('/overlay/clip/', 'localhost:5173')).toBe(`${OVERLAY_CSP}; ${connect}; frame-src https://clips.twitch.tv`)
+  expect(devCsp('/overlay/chat-window/', 'localhost:5173')).toBe(
+    `${OVERLAY_CSP}; ${connect} ipc: http://ipc.localhost; frame-src 'none'; frame-ancestors 'none'`,
+  )
   // Nothing from a Host header gets into the policy except a plain host name and port.
   expect(devCsp('/admin/', "x; script-src 'unsafe-inline'")).toBe(`${ADMIN_CSP}; frame-src 'none'`)
+  expect(devCsp('/overlay/chat/', "x; script-src 'unsafe-inline'")).toBe(`${OVERLAY_CSP}; connect-src 'self'; frame-src 'none'`)
   expect(devCsp('/admin/')).toBe(`${ADMIN_CSP}; frame-src 'none'`)
 })
 
