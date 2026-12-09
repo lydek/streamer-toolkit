@@ -161,6 +161,8 @@ describe('handling a waiting redemption', () => {
     const w = list([record()])
     await flushPromises()
     expect(w.get('.record').findAll('button').map((b) => b.text())).toEqual([t('redemption.grant')])
+    // The button says what it grants.
+    expect(t('redemption.grant')).toBe('授權處理')
   })
 
   it('reads the rewards once signed in, and forgets them on signing out', async () => {

@@ -110,8 +110,10 @@ test('filters and search narrow the messages; without the chat scope, sending of
   }
   await panel(page).getByRole('button', { name: zh.dock.filter.all }).click()
   await expect(panel(page).getByText('hello everyone')).toBeVisible()
-  // Signed in without user:write:chat: no box to type in, a button to grant the scope instead.
-  await expect(panel(page).getByRole('textbox', { name: zh.dock.send })).toHaveCount(0)
+  // Signed in without user:write:chat: the box is disabled and says why, beside a button to grant the scope.
+  const box = panel(page).getByRole('textbox', { name: zh.dock.send })
+  await expect(box).toBeDisabled()
+  await expect(box).toHaveAttribute('placeholder', zh.dock.needsScope)
   await expect(panel(page).getByRole('button', { name: zh.dock.grant })).toBeVisible()
 })
 

@@ -58,7 +58,8 @@
     "send": "發言",
     "sendPlaceholder": "在聊天室發言…",
     "signInFirst": "登入 Twitch 後就能發言",
-    "grant": "授權後即可發言",
+    "needsScope": "需要發言權限",
+    "grant": "授權發言",
     "rewards": {
       "open": "頻道點數獎勵",
       "title": "頻道點數獎勵",
