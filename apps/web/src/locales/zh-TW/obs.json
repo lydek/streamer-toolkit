@@ -347,7 +347,7 @@
       "avatar": "跳跳",
       "requests": "觀眾點播",
       "leaderboardOther": "排行榜：其他",
-      "shoutouts": "SO",
+      "shoutouts": "推薦頻道",
       "credits": "感謝名單"
     },
     "desc": {
@@ -367,7 +367,7 @@
       "avatar": "麥克風形象",
       "requests": "觀眾點的 YouTube 影片",
       "leaderboard": "這個榜在這段期間的排名",
-      "shoutouts": "SO 時播的 Clip",
+      "shoutouts": "推薦頻道時播的 Clip",
       "credits": "片尾名單"
     },
     "twice": {

@@ -11,6 +11,15 @@ it('gives each top-level zh-TW key to exactly one file', () => {
   expect(owners.has('errors')).toBe(true)
 })
 
+// The feature is 推薦頻道 on screen; only the chat command keeps its name (`!so`).
+it('never calls shoutouts SO in the zh-TW text', () => {
+  const files = import.meta.glob<string>('./locales/zh-TW/*.json', { eager: true, query: '?raw', import: 'default' })
+  const so = Object.entries(files).flatMap(([file, text]) =>
+    text.split('\n').filter((line) => /(?<![A-Za-z_!])SO(?![A-Za-z_])/.test(line)).map((line) => `${file} ${line.trim()}`),
+  )
+  expect(so).toEqual([])
+})
+
 // JSON.parse keeps the last of two same-named keys in one object, so the first message would vanish without a sound.
 it('has no key twice in the same object of a zh-TW file', () => {
   const files = import.meta.glob<string>('./locales/zh-TW/*.json', { eager: true, query: '?raw', import: 'default' })

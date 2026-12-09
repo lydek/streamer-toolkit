@@ -140,7 +140,7 @@
     "owners": {
       "checkin": "打卡",
       "songs": "點歌",
-      "clips": "SO",
+      "clips": "推薦頻道",
       "counter": "計數器"
     },
     "left": "不會被替換：{list}",

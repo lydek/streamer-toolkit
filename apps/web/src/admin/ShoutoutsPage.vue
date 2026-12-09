@@ -5,7 +5,7 @@
       <!-- Focus is caught on the way down, before the box lists the suggestions, so they are read again first. -->
       <form class="add" data-shoutout @submit.prevent="sendShoutout" @focus.capture="readAgain">
         <!-- Suggestions: this stream's raiders not shouted out yet, then channels shouted out before. Picking one fills
-             in its login only; 送出 SO still sends. Names are Twitch text: text interpolation only. -->
+             in its login only; 推薦 still sends. Names are Twitch text: text interpolation only. -->
         <AutoComplete
           v-model="channel"
           :suggestions="shown"
@@ -279,7 +279,7 @@ async function add() {
   })
   busy.value = false
 }
-// 送出 SO: the Twitch shoutout and the channel's clip; Twitch refusing the shoutout still plays the clip.
+// 推薦: the Twitch shoutout and the channel's clip; Twitch refusing the shoutout still plays the clip.
 const router = useRouter()
 const channel = ref('')
 const sending = ref(false)
