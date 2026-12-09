@@ -27,6 +27,26 @@ test('the rewards count under the heading lines up with it, not with the card ed
   }
 })
 
+for (const theme of ['lavender', 'daylight']) {
+  test(`新增獎勵 opens a dialog with a thin border over a dimmed page (${theme})`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+    await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
+    await page.goto('/admin/rewards')
+    await page.getByRole('button', { name: zh.rewards.add }).click()
+    const dialog = page.locator('dialog.sheet[open]')
+    await expect(dialog).toBeVisible()
+    const look = await dialog.evaluate((d) => {
+      const s = getComputedStyle(d)
+      return { border: s.borderTopWidth, color: s.borderTopColor, text: s.color, backdrop: getComputedStyle(d, '::backdrop').backgroundColor }
+    })
+    expect(look.border).toBe('1px')
+    // Not the browser's frame in the text colour, and the page behind is dimmed.
+    expect(look.color).not.toBe(look.text)
+    expect(look.backdrop).toBe('rgba(0, 0, 0, 0.6)')
+  })
+}
+
 test('on a phone each reward is a card: its lines start at the card’s edge, and 接管 ends the card on the right', async ({ page }) => {
   await mockAdmin(page)
   const reward = (id: string, title: string, cost: number) => ({
