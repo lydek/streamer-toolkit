@@ -4,7 +4,14 @@
     "loading": "載入中……",
     "notFound": "找不到這個頁面。",
     "home": "回首頁",
-    "close": "關閉"
+    "close": "關閉",
+    "picker": {
+      "empty": "沒有可選的項目",
+      "noResults": "沒有符合的結果",
+      "results": "有 {0} 個結果",
+      "selected": "已選 {0} 項",
+      "noneSelected": "尚未選擇"
+    }
   },
   "closeHint": {
     "message": "程式會在系統匣繼續執行，Overlay 不受影響；要結束請在系統匣選「結束」。",
