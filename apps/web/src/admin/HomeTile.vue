@@ -61,13 +61,17 @@ const props = defineProps<{
   unbuilt?: boolean
   /** Its number shows as 「––」 (下播後, masked). */
   masked?: boolean
-  /** Its line shows every change at once (the mic's mute, masked numbers), not at most every few seconds. */
+  /** Its line shows every change at once (the mic's mute, masked numbers, a scene or track that changes rarely, a counter's
+   *  +1/−1), not at most every few seconds. */
   immediate?: boolean
 }>()
 const emit = defineEmits<{ reveal: [] }>()
 const { t } = useI18n()
 
-const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000))
+// Every tile's line is rebuilt on any live change; an equal one must not hold back the next real change.
+const sameLine = (a: Line, b: Line) =>
+  a.state === b.state && (a.state !== 'ready' || b.state !== 'ready' || (a.text === b.text && a.num === b.num && a.unit === b.unit))
+const shown = useThrottled(() => props.line, () => (props.immediate ? 0 : 3000), sameLine)
 
 // The reveal button goes away with the mask: its focus moves to the tile.
 const tileEl = ref<HTMLButtonElement>()

@@ -57,6 +57,25 @@ test('the scene drawer shows or hides the scene on air’s items, as the scene p
   await expect.poll(() => puts).toEqual([{ scene: 'Game', item: 4, enabled: true }])
 })
 
+test('a scene picked in the drawer shows on the scene tile within a second, even right after the last change', async ({ page }) => {
+  const state = (scene: string) => ({ scene, scenes: ['Game', 'BRB', 'Ending'].map((name) => ({ name, items: [] })), inputs: [], streaming: false, recording: false })
+  let seq = 1
+  const { send } = await openHome(page, ['scene'], { 'obs.state': state('Game') })
+  const onAir = (scene: string) => send({ type: 'obs.state', version: 1, seq: ++seq, payload: state(scene) })
+  const value = page.locator('[data-drawer-tile="scene"]').locator('xpath=ancestor::*[contains(@class,"tile-wrap")][1]').locator('.num')
+  await expect(value).toHaveText('Game')
+  // OBS changes scene on its own: the tile has just updated, which starts the wait busy tiles keep between updates.
+  onAir('BRB')
+  await expect(value).toHaveText('BRB')
+  await page.route('**/api/admin/obs/scene', async (r) => {
+    await r.fulfill({ status: 204 })
+    onAir(r.request().postDataJSON().scene)
+  })
+  await page.locator('[data-drawer-tile="scene"]').click()
+  await page.locator('#drawer-scene').getByRole('button', { name: 'Ending', exact: true }).click()
+  await expect(value).toHaveText('Ending', { timeout: 1000 })
+})
+
 const reward = (id: string, title: string, manageable: boolean, more: object = {}) => ({
   id, title, prompt: '', cost: 100, background_color: '#9146FF', is_enabled: true, is_paused: false, is_user_input_required: false,
   skip_queue: false, cooldown_seconds: null, max_per_stream: null, max_per_user_per_stream: null, manageable, ...more,
