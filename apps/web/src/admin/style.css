@@ -731,6 +731,19 @@ a {
   }
 }
 
+/* A dialog with class "sheet" looks like the prototype's dialog.dlg: a thin border, the card surface and a dimmed
+   page behind it, not the browser's thick frame. A component's own scoped rules still win. */
+dialog.sheet {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius);
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+}
+
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
 /*
  * Below 600px a dialog with class "sheet" is a full-width sheet from the bottom: its content scrolls, its buttons
  * stay at the bottom edge, at least 44px tall and sharing the width. Higher specificity than a component's own
