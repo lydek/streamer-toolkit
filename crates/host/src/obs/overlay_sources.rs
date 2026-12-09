@@ -138,7 +138,8 @@ fn reaches<'a>(
     )
 )]
 pub(crate) async fn overlay_sources(State(link): State<Arc<ObsLink>>) -> Response {
-    let browser = match link.browser_sources().await {
+    // Reads may reuse the last 2 seconds' list; adding and removing below read afresh.
+    let browser = match link.recent_browser_sources().await {
         Ok(sources) => sources,
         Err(StreamingError::NotConnected) => {
             return Json(ObsSources {
