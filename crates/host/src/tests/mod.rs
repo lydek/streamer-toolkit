@@ -11,6 +11,7 @@ mod guard;
 mod obs_source_routes;
 mod performance_routes;
 mod settings_routes;
+mod signed_out_start;
 mod singing_booth_routes;
 mod sockets;
 mod template_routes;
