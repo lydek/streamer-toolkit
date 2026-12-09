@@ -78,6 +78,7 @@ fn open(app: &AppHandle, port: u16) -> tauri::Result<()> {
         .visible(false)
         .disable_drag_drop_handler()
         .data_directory(crate::webview_data_dir(app))
+        .additional_browser_args(crate::BROWSER_ARGS)
         .on_navigation(move |url| navigation_allowed(url, &origin))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()?;

@@ -361,17 +361,18 @@ test('the tab bar can sit at the bottom, also after a restart, and restoring the
   await expect.poll(async () => Math.round((await tabs(page).boundingBox())!.y)).toBeLessThan(200)
 })
 
-test('scrollbars are thin and in the theme colours, while the tab rows still hide theirs', async ({ page }) => {
+test('scrollbars keep their width for the overlay scrollbars and use the theme colours, while the tab rows still hide theirs', async ({ page }) => {
   await openAdmin(page)
   await page.goto('/admin/rewards')
   await expect(page.locator('.page-tabs')).toBeVisible()
   const look = (sel: string) => page.locator(sel).first().evaluate((el) => [getComputedStyle(el).scrollbarWidth, getComputedStyle(el).scrollbarColor])
   const [width, color] = await look('html')
-  expect(width).toBe('thin')
+  // No `thin`: a set width may bring back the classic scrollbars instead of WebView2's overlay ones (#930).
+  expect(width).toBe('auto')
   // The theme's surface colour on a transparent track, never the system default (`auto`).
   expect(color).not.toBe('auto')
   expect(color).toContain('rgba(0, 0, 0, 0)')
-  expect((await look('main'))[0]).toBe('thin')
+  expect((await look('main'))[0]).toBe('auto')
   expect((await look('.page-tabs'))[0]).toBe('none')
   expect((await look('.sub-tabs'))[0]).toBe('none')
 })
