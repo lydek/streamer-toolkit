@@ -87,14 +87,14 @@ describe('OBS 來源', () => {
     await flushPromises()
     const chat = () => w.findAll('tbody tr').find((r) => r.text().includes(t('obsSources.names.chat')))!
     expect(w.text()).toContain(t('obsSources.switchHint'))
-    expect(w.get('#obs-scene').text()).toBe(`Game${t('obsSources.live')}`)
+    expect(w.get('#obs-scene').text()).toBe('Game（直播中）')
 
     await chat().findAll('.others button').find((b) => b.text() === 'Chatting')!.trigger('click')
     await flushPromises()
 
     expect(w.text()).toContain(t('obsSources.inScene', { scene: 'Chatting' }))
     expect((chat().get('input[role="switch"]').element as HTMLInputElement).checked).toBe(true)
-    expect(chat().findAll('.others button').map((b) => b.text())).toEqual([`Game${t('obsSources.live')}`])
+    expect(chat().findAll('.others button').map((b) => b.text())).toEqual([t('obsSources.liveScene', { scene: 'Game' })])
     expect(document.activeElement?.id).toBe('obs-scene')
     expect(put).not.toHaveBeenCalled()
   })

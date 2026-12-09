@@ -88,7 +88,7 @@
               <ul>
                 <li v-for="s in others(r)" :key="s">
                   <Button text size="small" @click="showScene(s)">
-                    {{ s }}<span v-if="s === data?.live_scene" class="muted">{{ t('obsSources.live') }}</span>
+                    {{ s === data?.live_scene ? t('obsSources.liveScene', { scene: s }) : s }}
                   </Button>
                 </li>
               </ul>
@@ -140,7 +140,7 @@ const failed = ref('')
 const scene = ref<string | null>(null)
 
 const sceneOptions = computed(() =>
-  (data.value?.scenes ?? []).map((value) => ({ value, label: value === data.value?.live_scene ? `${value}${t('obsSources.live')}` : value })),
+  (data.value?.scenes ?? []).map((value) => ({ value, label: value === data.value?.live_scene ? t('obsSources.liveScene', { scene: value }) : value })),
 )
 
 async function load() {
