@@ -510,29 +510,56 @@ async fn chat_is_sent_as_the_streamer_and_a_dropped_message_says_so() {
 async fn rewards_are_listed_with_the_ones_the_toolkit_made_marked() {
     let fake = Fake::default();
     let app = signed_in_app("rewards-list", &fake).await;
-    let res = app
-        .clone()
-        .oneshot(req(Method::GET, "/api/admin/rewards", None))
-        .await
-        .unwrap();
-    assert_eq!(res.status(), StatusCode::OK);
-    let list = json(res).await;
-    assert_eq!(list[0]["id"], "r-own");
-    assert_eq!(list[0]["manageable"], true);
-    assert_eq!(list[0]["cooldown_seconds"], 300);
-    assert_eq!(list[0]["max_per_stream"], serde_json::Value::Null);
-    assert_eq!(list[0]["max_per_user_per_stream"], 3);
-    assert_eq!(list[1]["id"], "r-dash");
-    assert_eq!(list[1]["manageable"], false);
+    let list = || req(Method::GET, "/api/admin/rewards", None);
+    let reads = || *fake.reward_reads.lock().unwrap();
 
-    // A channel without channel points: Twitch refuses the list, which is not about whose reward it is.
+    // A channel without channel points: Twitch refuses the list, which is not about whose reward it is. A refusal
+    // is not kept.
     *fake.list_status.lock().unwrap() = 403;
-    let res = app
-        .oneshot(req(Method::GET, "/api/admin/rewards", None))
-        .await
-        .unwrap();
+    let res = app.clone().oneshot(list()).await.unwrap();
     assert_eq!(res.status(), StatusCode::BAD_GATEWAY);
     assert_eq!(json(res).await["code"], "twitch.request_refused");
+    *fake.list_status.lock().unwrap() = 0;
+
+    let res = app.clone().oneshot(list()).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let rewards = json(res).await;
+    assert_eq!(rewards[0]["id"], "r-own");
+    assert_eq!(rewards[0]["manageable"], true);
+    assert_eq!(rewards[0]["cooldown_seconds"], 300);
+    assert_eq!(rewards[0]["max_per_stream"], serde_json::Value::Null);
+    assert_eq!(rewards[0]["max_per_user_per_stream"], 3);
+    assert_eq!(rewards[1]["id"], "r-dash");
+    assert_eq!(rewards[1]["manageable"], false);
+
+    // Read again within 30 s: the same answer, Twitch not asked.
+    let before = reads();
+    let res = app.clone().oneshot(list()).await.unwrap();
+    assert_eq!(json(res).await, rewards);
+    assert_eq!(reads(), before);
+
+    // A reward edited here: read again at once.
+    let res = app
+        .clone()
+        .oneshot(req(
+            Method::PATCH,
+            "/api/admin/rewards/r-own",
+            Some(serde_json::json!({ "cost": 50 })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let before = reads();
+    app.clone().oneshot(list()).await.unwrap();
+    assert!(reads() > before, "read after an edit");
+
+    // A change in the Twitch dashboard shows up after 30 s.
+    let before = reads();
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(30)).await;
+    tokio::time::resume();
+    app.oneshot(list()).await.unwrap();
+    assert!(reads() > before, "read after 30 s");
 }
 
 #[tokio::test]
@@ -915,7 +942,7 @@ async fn managed_redemptions_keep_to_the_toolkits_rewards_read_once_until_a_rewa
     assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
     assert_eq!(*fake.reward_reads.lock().unwrap(), 1);
 
-    // Twitch failing: unknown, so every reward counts, and nothing is kept.
+    // Twitch failing: unknown, so every reward counts, and Twitch is not asked again for 30 s.
     let res = app
         .clone()
         .oneshot(req(Method::DELETE, "/api/admin/rewards/r-new", None))
@@ -925,6 +952,16 @@ async fn managed_redemptions_keep_to_the_toolkits_rewards_read_once_until_a_rewa
     *fake.list_status.lock().unwrap() = 503;
     assert_eq!(total("/api/admin/redemptions?managed=true").await, 2);
     *fake.list_status.lock().unwrap() = 0;
+    *fake.reward_reads.lock().unwrap() = 0;
+    assert_eq!(total("/api/admin/redemptions?managed=true").await, 2);
+    assert_eq!(
+        *fake.reward_reads.lock().unwrap(),
+        0,
+        "not asked while backing off"
+    );
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(30)).await;
+    tokio::time::resume();
     assert_eq!(total("/api/admin/redemptions?managed=true").await, 1);
 }
 

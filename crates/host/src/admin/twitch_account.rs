@@ -159,7 +159,7 @@ pub(super) async fn set_client_id(
         s.secrets.clone(),
     );
     // The rewards the toolkit manages belong to the app registration, so the same account's list is read again.
-    s.forget_managed_rewards();
+    s.forget_rewards();
     s.start_eventsub(twitch.clone());
     s.status_changed.send_replace(());
     StatusCode::NO_CONTENT.into_response()

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/redemption.md source-sha256: 39792ad83f26eb0c3e944c1ef4d49ae5af0198b855840411d55aa5444146897f -->
+<!-- source: docs/modules/redemption.md source-sha256: d4773f8e782e9281625fc33086a85c83e408ebe2ad8408e3b8275bb9cb42f9cb -->
 [繁體中文](../../modules/redemption.md) | **English**
 
 # Redemption records
@@ -45,6 +45,6 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 - When a status update arrives before the redemption itself, no data is lost and the status does not go back.
 - Simulated events create no records; nor does anything while the module is disabled.
 - Browsing: filter by redemption time range, viewer (part of the login or display name), part of the reward name and status, newest first, in pages; an empty state when there are no records; the viewer's text is escaped when shown.
-- Waiting counts (the red number in the navigation, the 「未完成」 count on the redemption records page, 「還沒處理的兌換」 on the home page) count only rewards the toolkit made, that is, redemptions the toolkit can fulfill or refund; the Host reads the reward list from Twitch and keeps it, reading it again after a reward is added, taken over or deleted, or the Client ID changes. When signed out, without permission to manage redemptions, or when reading from Twitch fails, every unfulfilled redemption counts as before; a list read successfully but empty counts 0. The redemption records list and its filter results are not affected.
+- Waiting counts (the red number in the navigation, the 「未完成」 count on the redemption records page, 「還沒處理的兌換」 on the home page) count only rewards the toolkit made, that is, redemptions the toolkit can fulfill or refund; the Host reads the reward list from Twitch and keeps it, reading it again after a reward is added, edited, taken over or deleted, or the Client ID changes. When signed out, without permission to manage redemptions, or when reading from Twitch fails, every unfulfilled redemption counts as before; after a failed read Twitch is not asked again for 30 seconds; a list read successfully but empty counts 0. The redemption records list and its filter results are not affected.
 - Settling by what played: fulfilled when everything played, refunded when one part did not; check-in cards do not count; a redelivered result does not send again; a temporary Twitch failure is retried, a refusal is not and its reason is kept; after a restart, unsent ones are sent and lost ones settled.
 - All of the above are tested (the repository with real SQLite).

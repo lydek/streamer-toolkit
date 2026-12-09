@@ -134,13 +134,9 @@ pub(crate) struct AdminState {
     db: sqlx::SqlitePool,
     /// 桌面置頂聊天室: shows new redemptions among the chat.
     chat_window: crate::chat_window::ChatWindowItems,
-    /// The rewards the toolkit made, as last read for a broadcaster, and a generation bumped when a reward is added,
-    /// taken over or deleted here, so a read that started before the change is not kept (see `managed_rewards`).
-    managed_rewards: Mutex<ManagedRewardsCache>,
+    /// What was last read of the channel's rewards (see `managed_rewards` and `list_rewards`).
+    rewards: Mutex<rewards::RewardsCache>,
 }
-
-/// A generation, then the broadcaster's user id and the ids of the rewards the toolkit made.
-type ManagedRewardsCache = (u64, Option<(String, std::collections::HashSet<String>)>);
 
 impl AdminState {
     // One argument per dependency the composition root hands over; a wrapper struct would only rename them.
@@ -206,7 +202,7 @@ impl AdminState {
             shoutouts,
             db,
             chat_window,
-            managed_rewards: Default::default(),
+            rewards: Default::default(),
         };
         state.start_eventsub(current);
         state
