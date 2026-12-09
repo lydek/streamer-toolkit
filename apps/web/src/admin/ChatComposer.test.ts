@@ -47,7 +47,11 @@ it('waits for a sign-in, and offers to grant the chat scope when it is missing',
 
   setTwitchOverview(overview('signed_in', ['user:read:chat']) as never)
   const { w, router } = await open()
-  expect(w.find('input').exists()).toBe(false)
+  // The box stays, disabled and saying why, beside the one button: 授權發言.
+  expect(w.get('input').attributes('disabled')).toBeDefined()
+  expect(w.get('input').attributes('placeholder')).toBe(t('dock.needsScope'))
+  expect(w.findAll('button').map((b) => b.text())).toEqual([t('dock.grant')])
+  expect(t('dock.grant')).toBe('授權發言')
   await w.get('button').trigger('click')
   await flushPromises()
   // The permission list opens with the chat scope ticked; the sign-in sends what was ticked there.

@@ -1,27 +1,26 @@
 <template>
-  <!-- Sending as the streamer (user:write:chat), in the docked chat and on the chat log page. Without the scope it
-       offers to sign in again for it; signed out, it waits for a sign-in. -->
+  <!-- Sending as the streamer (user:write:chat), in the docked chat and on the chat log page. Without the scope the
+       box stays, disabled, beside a button that asks for it; signed out, it waits for a sign-in. -->
   <div class="composer">
     <slot />
-    <Button v-if="needsScope" :label="t('dock.grant')" icon="pi pi-lock" severity="secondary" class="grow" @click="grant" />
-    <template v-else>
-      <InputText
-        v-model="text"
-        class="grow"
-        :maxlength="MAX"
-        :disabled="!signedIn || busy"
-        :placeholder="t(signedIn ? 'dock.sendPlaceholder' : 'dock.signInFirst')"
-        :aria-label="t('dock.send')"
-        @keydown.enter.prevent="send"
-      />
-      <Button
-        :label="label"
-        :icon="label ? undefined : 'pi pi-send'"
-        :disabled="!signedIn || busy || !text.trim()"
-        :aria-label="label ?? t('dock.send')"
-        @click="send"
-      />
-    </template>
+    <InputText
+      v-model="text"
+      class="grow"
+      :maxlength="MAX"
+      :disabled="!signedIn || needsScope || busy"
+      :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : 'dock.sendPlaceholder')"
+      :aria-label="t('dock.send')"
+      @keydown.enter.prevent="send"
+    />
+    <Button v-if="needsScope" :label="t('dock.grant')" @click="grant" />
+    <Button
+      v-else
+      :label="label"
+      :icon="label ? undefined : 'pi pi-send'"
+      :disabled="!signedIn || busy || !text.trim()"
+      :aria-label="label ?? t('dock.send')"
+      @click="send"
+    />
   </div>
 </template>
 
