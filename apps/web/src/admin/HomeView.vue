@@ -946,7 +946,7 @@ onBeforeUnmount(() => {
     .layout > :deep(.drawer-aside) {
       z-index: 3;
       margin-left: -380px;
-      box-shadow: -1rem 0 2rem rgb(0 0 0 / 0.65);
+      box-shadow: -1rem 0 2rem rgb(0 0 0 / calc(0.65 * var(--tk-shadow-scale, 1)));
     }
   }
 }

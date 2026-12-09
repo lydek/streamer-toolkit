@@ -461,7 +461,7 @@ onBeforeUnmount(() => {
 .app-bar.scrolled {
   box-shadow:
     0 1px 0 var(--p-surface-800),
-    0 0.5rem 1rem -0.5rem rgb(0 0 0 / 0.5);
+    0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
 .bar-top {

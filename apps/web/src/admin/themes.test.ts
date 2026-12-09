@@ -103,6 +103,20 @@ describe('applyTheme', () => {
     expect(root.style.getPropertyValue('color-scheme')).toBe('')
   })
 
+  it('lightens shadows on every light theme only, and clears that when switching away', () => {
+    const root = document.createElement('html')
+    for (const id of THEME_IDS) {
+      applyTheme(id, root)
+      expect(root.style.getPropertyValue('--tk-shadow-scale'), id).toBe(THEMES[id].scheme === 'light' ? '0.25' : '')
+    }
+    applyTheme('daylight', root)
+    applyTheme('mocha', root)
+    expect(root.style.getPropertyValue('--tk-shadow-scale')).toBe('')
+    applyTheme('daylight', root)
+    applyTheme('lavender', root)
+    expect(root.style.length).toBe(0)
+  })
+
   it('treats an unknown id as lavender', () => {
     const root = document.createElement('html')
     applyTheme('mocha', root)

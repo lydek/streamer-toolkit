@@ -181,6 +181,7 @@ export function applyTheme(id: string, root: HTMLElement = document.documentElem
   const known = (THEME_IDS as readonly string[]).includes(id) ? (id as ThemeId) : 'lavender'
   for (const name of ALL_VARS) root.style.removeProperty(name)
   root.style.removeProperty('color-scheme')
+  root.style.removeProperty('--tk-shadow-scale')
   if (known === 'lavender') {
     delete root.dataset.theme
     return
@@ -189,4 +190,7 @@ export function applyTheme(id: string, root: HTMLElement = document.documentElem
   const colors = THEMES[known]
   for (const [name, value] of Object.entries(themeVars(colors))) root.style.setProperty(name, value)
   root.style.setProperty('color-scheme', colors.scheme)
+  // Shadows are tuned for dark surfaces; on light ones the same black is too heavy. Kept out of themeVars, which every
+  // theme must fill alike.
+  if (colors.scheme === 'light') root.style.setProperty('--tk-shadow-scale', '0.25')
 }

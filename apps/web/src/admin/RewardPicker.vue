@@ -162,7 +162,7 @@ const simulate = (r: Schemas['Reward']) =>
   border: 1px solid var(--p-surface-700);
   border-radius: 6px;
   background: var(--p-surface-900);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
 .panel p {

@@ -162,7 +162,7 @@ async function save(change: Partial<ChatDisplay>) {
   right: 0.5rem;
   z-index: 10;
   background: var(--p-surface-900);
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
 .display-menu.compact .panel {
