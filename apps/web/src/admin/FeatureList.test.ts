@@ -43,6 +43,23 @@ describe('FeatureList', () => {
     expect(sections('viewers')[2]).toEqual([category('raids'), [name('shoutouts'), name('credits'), name('raids')]])
   })
 
+  it('counts the rows each group and the whole list show, always-on features as on', () => {
+    const wrapper = mount(FeatureList, {
+      props: { modules: [{ id: 'stream-info', enabled: true, closed: false }], busy: false, loadText: '' },
+      global: { plugins: [testRouter(), i18n, OpenVue] },
+    })
+    // 首頁: home and rehearsal always on, stream info on.
+    const home = wrapper.findAll('section').find((s) => s.get('h3').text().startsWith(t('nav.groups.home')))!
+    expect(home.findAll('li.feat')).toHaveLength(3)
+    expect(home.get('.group-count').text()).toBe(t('features.groupCount', { on: 3, all: 3 }))
+    // The total: every listed row (what opens with another feature has none), the always-on ones on.
+    const listed = FEATURES.filter((f) => !f.openWith)
+    const fixed = listed.filter((f) => f.fixed).length
+    expect(wrapper.findAll('li.feat')).toHaveLength(listed.length)
+    expect(wrapper.get('[role="status"]').text()).toBe(t('features.count', { on: fixed + 1, all: listed.length }))
+    wrapper.unmount()
+  })
+
   it('gives each feature the tinted square of its home tile, primary without one', () => {
     const icon = (feature: string) =>
       list()

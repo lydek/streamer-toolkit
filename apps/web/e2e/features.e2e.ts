@@ -29,9 +29,13 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label }
 
 test('turning a built feature off hides its tabs, also after a reload, and on brings them back', async ({ page }) => {
   await openFeatures(page)
-  // 30 features can be switched (features.ts, without the always-on ones).
+  // 37 listed features (features.ts, without what opens with another): the 7 always-on ones and the 5 modules on.
   await expect(page.getByRole('status').filter({ hasText: '已開啟' })).toHaveText(
-    zh.features.count.replace('{on}', '5').replace('{all}', '30'),
+    zh.features.count.replace('{on}', '12').replace('{all}', '37'),
+  )
+  // 首頁: home and rehearsal always on, stream info off.
+  await expect(page.getByRole('heading', { level: 3, name: zh.nav.groups.home }).locator('.group-count')).toHaveText(
+    zh.features.groupCount.replace('{on}', '2').replace('{all}', '3'),
   )
 
   await sw(page, 'sound').click()
