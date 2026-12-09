@@ -55,6 +55,25 @@ describe('CheckinRulesPage', () => {
     wrapper.unmount()
   })
 
+  it('shows 不用獎勵 when no reward is set, and picking it saves null', async () => {
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/checkin/settings'
+        ? ok({ command: '打卡', time_zone: 'Asia/Taipei', reset_hour: 0, card_slots: 10, reward_id: 'w-9' })
+        : path === '/api/admin/checkin/rewards'
+          ? ok([{ id: 'w-9', title: '打卡獎勵' }])
+          : ok(GETS[path]),
+    )
+    client.PUT.mockImplementation(async (_: string, init: { body: unknown }) => ok(init.body))
+    const wrapper = await mountSettings()
+    await vi.waitFor(() => expect(wrapper.get('#checkin-reward').text()).toBe('打卡獎勵'))
+    const select = wrapper.findAllComponents({ name: 'Select' }).find((s) => s.props('inputId') === 'checkin-reward')!
+    select.vm.$emit('update:modelValue', 'none')
+    await flushPromises()
+    expect(wrapper.get('#checkin-reward').text()).toBe(i18n.global.t('settings.checkin.noReward'))
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/checkin/settings', expect.objectContaining({ body: expect.objectContaining({ reward_id: null }) }))
+    wrapper.unmount()
+  })
+
   it('saves check-in fields committed back to back with the other values already saved', async () => {
     client.PUT.mockImplementation(async (_: string, init: { body: unknown }) => ok(init.body))
     const wrapper = await mountSettings()

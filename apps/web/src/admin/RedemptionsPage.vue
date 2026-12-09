@@ -36,7 +36,7 @@
       <div class="field">
         <label id="rf-status-label">{{ t('redemption.statusLabel') }}</label>
         <Select
-          v-model="form.status"
+          v-model="statusPick"
           input-id="rf-status"
           :options="statusOptions"
           option-label="label"
@@ -104,7 +104,7 @@ import { useAppEventsState } from './appEvents'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import RedemptionList from './RedemptionList.vue'
-import { type Filters, STATUSES, changesRecords, noFilters, pageCount, redemptionQuery } from './redemptions'
+import { type Filters, type RedemptionStatus, STATUSES, changesRecords, noFilters, pageCount, redemptionQuery } from './redemptions'
 
 const { t } = useI18n()
 const { pending } = useAppEventsState()
@@ -120,8 +120,14 @@ const failed = ref('')
 const filtersOpen = ref(false)
 let request = 0
 
+// OpenVue's Select shows null as nothing picked, so 全部 has a value of its own.
+const ALL = 'all'
+const statusPick = computed({
+  get: () => form.status ?? ALL,
+  set: (v: string) => (form.status = v === ALL ? null : (v as RedemptionStatus)),
+})
 const statusOptions = computed(() => [
-  { label: t('redemption.allStatuses'), value: null },
+  { label: t('redemption.allStatuses'), value: ALL },
   ...STATUSES.map((s) => ({ label: t(`redemption.status.${s}`), value: s })),
 ])
 const pages = computed(() => pageCount(page.value?.total ?? 0))

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +53,23 @@ describe('RedemptionsPage', () => {
     expect(wrapper.findAll('.parts .pill').map((p) => p.classes().find((c) => c !== 'pill'))).toEqual(['ok', 'bad', 'off'])
     expect(cells[5].get('.settle-error').text()).toBe(i18n.global.t('redemption.settleFailed', { reason: i18n.global.t('errors.rewards.not_ours') }))
     expect(wrapper.get('.tbl-wrap .tbl-foot').text()).toContain(i18n.global.t('redemption.page', { page: 1, pages: 3 }))
+    wrapper.unmount()
+  })
+
+  it('shows 全部 in the status filter until a status is picked, and 全部 asks for every status again', async () => {
+    client.GET.mockResolvedValue(ok({ items: [], total: 0, failed_writes: 0 }))
+    const wrapper = await mountPage()
+    await flushPromises()
+    const status = () => wrapper.get('[aria-labelledby="rf-status-label"]')
+    expect(status().text()).toBe(i18n.global.t('redemption.allStatuses'))
+    const select = wrapper.findAllComponents({ name: 'Select' }).find((s) => s.props('inputId') === 'rf-status')!
+    select.vm.$emit('update:modelValue', 'fulfilled')
+    await flushPromises()
+    expect(status().text()).toBe(i18n.global.t('redemption.status.fulfilled'))
+    select.vm.$emit('update:modelValue', 'all')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(client.GET).toHaveBeenLastCalledWith('/api/admin/redemptions', { params: { query: expect.not.objectContaining({ status: expect.anything() }) } })
     wrapper.unmount()
   })
 

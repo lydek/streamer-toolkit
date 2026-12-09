@@ -149,6 +149,17 @@ it('picks the song rewards, leaving out the other one, and says when Twitch will
   expect(labels('random_reward_id')).toEqual([t('songRules.noReward'), '點歌', 'r-gone'])
 })
 
+it('shows 不使用 when a song reward is not set, and picking it saves null', async () => {
+  const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
+  const w = await open()
+  const picker = () => w.findAllComponents(Select).find((s) => s.props('ariaLabelledby') === 'sr-random_reward_id')!
+  expect(w.get('[aria-labelledby="sr-reward_id"]').text()).toBe(t('songRules.noReward'))
+  picker().vm.$emit('update:modelValue', 'none')
+  await flushPromises()
+  expect(put).toHaveBeenLastCalledWith('/api/admin/song-rules', { body: { rules: { ...rules, random_reward_id: null }, replies } })
+  expect(w.get('[aria-labelledby="sr-random_reward_id"]').text()).toBe(t('songRules.noReward'))
+})
+
 it('saves the random cooldown and favouring old songs', async () => {
   const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
   const w = await open()

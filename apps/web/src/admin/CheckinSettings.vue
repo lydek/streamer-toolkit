@@ -125,18 +125,19 @@ const allowed = useDrawerSetting(allowedSaved, (v) => put({ allowed: v }))
 const allowedOptions = computed(() =>
   (['everyone', 'subscriber', 'vip', 'moderator'] as const).map((value) => ({ value, label: t(`commands.allowed.${value}`) })),
 )
-// '' = no reward (chat only); the Host takes null for it.
-const rewardSaved = ref('')
-const reward = useDrawerSetting(rewardSaved, (v) => put({ reward_id: v || null }))
+// NONE = no reward (chat only); the Host takes null for it. Not '': OpenVue's Select shows '' as nothing picked.
+const NONE = 'none'
+const rewardSaved = ref(NONE)
+const reward = useDrawerSetting(rewardSaved, (v) => put({ reward_id: v === NONE ? null : v }))
 const rewards = ref<Schemas['Reward'][]>([])
 const rewardError = ref('')
 // The saved reward stays listed (by its ID) when Twitch cannot list the channel's rewards or it was deleted.
 const rewardOptions = computed(() => {
   const options = [
-    { value: '', label: t('settings.checkin.noReward') },
+    { value: NONE, label: t('settings.checkin.noReward') },
     ...rewards.value.map((r) => ({ value: r.id, label: r.title })),
   ]
-  if (rewardSaved.value && !rewards.value.some((r) => r.id === rewardSaved.value)) {
+  if (rewardSaved.value !== NONE && !rewards.value.some((r) => r.id === rewardSaved.value)) {
     options.push({ value: rewardSaved.value, label: rewardSaved.value })
   }
   return options
@@ -169,7 +170,7 @@ onMounted(async () => {
     zoneSaved.value = saved.time_zone
     hourSaved.value = saved.reset_hour
     slotsSaved.value = String(saved.card_slots)
-    rewardSaved.value = saved.reward_id ?? ''
+    rewardSaved.value = saved.reward_id ?? NONE
     loaded.value = true
   } catch (e) {
     loadFailed.value = true
