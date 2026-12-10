@@ -37,9 +37,10 @@
               :maxlength="MESSAGE_MAX"
               :disabled="!canChat || !announce"
               :aria-label="t('raids.message')"
+              aria-describedby="raid-message-hint"
               @change="save"
             />
-            <template #hint>{{ t('raids.messageHint') }}</template>
+            <template #hint><span id="raid-message-hint">{{ t('raids.messageHint') }}</span></template>
           </FormRow>
           <p v-if="waiting" class="waiting">{{ t('raids.waiting', { name: waiting.channel }) }}</p>
           <template #foot>

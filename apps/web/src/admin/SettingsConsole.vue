@@ -25,9 +25,9 @@
       <FormRow :label="t('settings.console.url')">
         <span class="inline">
           <code>{{ consoleUrl(con.view.value) }}</code>
-          <Button :label="t('settings.console.copy')" icon="pi pi-copy" severity="secondary" size="small" @click="copyConsoleUrl" />
+          <Button :label="t('settings.console.copy')" icon="pi pi-copy" severity="secondary" size="small" aria-describedby="console-url-hint" @click="copyConsoleUrl" />
         </span>
-        <template #hint>{{ t('settings.console.urlHint') }}</template>
+        <template #hint><span id="console-url-hint">{{ t('settings.console.urlHint') }}</span></template>
       </FormRow>
       <FormRow :label="t('settings.console.port')" input-id="console-port">
         <span class="inline">

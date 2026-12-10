@@ -25,8 +25,8 @@
           </span>
         </FormRow>
         <FormRow :label="t('chatWindow.clickThrough')" label-id="cw-through" end>
-          <ToggleSwitch v-model="look.clickThrough" :disabled="!loaded" aria-labelledby="cw-through" @update:model-value="save" />
-          <template #hint>{{ t('chatWindow.clickThroughHint') }}</template>
+          <ToggleSwitch v-model="look.clickThrough" :disabled="!loaded" aria-labelledby="cw-through" :pt="{ input: { 'aria-describedby': 'cw-through-hint' } }" @update:model-value="save" />
+          <template #hint><span id="cw-through-hint">{{ t('chatWindow.clickThroughHint') }}</span></template>
         </FormRow>
         <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
           <span class="keys">

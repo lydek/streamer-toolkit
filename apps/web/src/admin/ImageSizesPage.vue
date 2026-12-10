@@ -8,8 +8,9 @@
           :option-label="(k: ImageKind) => t(`imageSizes.kinds.${k}`)"
           :allow-empty="false"
           aria-labelledby="is-kind"
+          aria-describedby="is-kind-hint"
         />
-        <template #hint>{{ t(`imageSizes.rules.${kind}`) }}</template>
+        <template #hint><span id="is-kind-hint">{{ t(`imageSizes.rules.${kind}`) }}</span></template>
       </FormRow>
 
       <FormRow :label="t('imageSizes.picture')" top>

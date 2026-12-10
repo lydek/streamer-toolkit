@@ -3,8 +3,8 @@
   <FullPage :intro="t('captions.summary')">
     <FormPanel fit>
       <FormRow :label="t('captions.on')" label-id="cap-on" end>
-        <ToggleSwitch disabled aria-labelledby="cap-on" />
-        <template #hint>{{ t('captions.onHint') }}</template>
+        <ToggleSwitch disabled aria-labelledby="cap-on" :pt="{ input: { 'aria-describedby': 'cap-on-hint' } }" />
+        <template #hint><span id="cap-on-hint">{{ t('captions.onHint') }}</span></template>
       </FormRow>
       <FormRow :label="t('captions.mic')" input-id="cap-mic">
         <Select input-id="cap-mic" :model-value="preview?.mic" :options="preview ? [preview.mic] : []" :placeholder="t('captions.noMic')" disabled />

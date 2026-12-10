@@ -46,6 +46,7 @@
                 :option-label="(m: string) => t(`bot.greetings.returning.modes.${m}`)"
                 :allow-empty="false"
                 :aria-label="t('bot.greetings.returning.how')"
+                aria-describedby="greet-returning-hint"
                 @update:model-value="(m: string) => { g!.returning.post = m === 'say'; save() }"
               />
               <label class="days">
@@ -70,7 +71,7 @@
             @update:model-value="(on: boolean) => { switchOf(row).enabled = on; save() }"
           />
         </div>
-        <template v-if="row === 'returning'" #hint>{{ t('bot.greetings.returning.hint') }}</template>
+        <template v-if="row === 'returning'" #hint><span id="greet-returning-hint">{{ t('bot.greetings.returning.hint') }}</span></template>
       </FormRow>
     </FormPanel>
   </FullPage>

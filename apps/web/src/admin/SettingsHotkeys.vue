@@ -2,8 +2,8 @@
   <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. Drawn ahead of its backend (dev mode only). -->
   <FormPanel>
     <FormRow :label="t('hotkeys.global')" label-id="hk-global" end>
-      <ToggleSwitch disabled aria-labelledby="hk-global" />
-      <template #hint>{{ t('hotkeys.globalHint') }}</template>
+      <ToggleSwitch disabled aria-labelledby="hk-global" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" />
+      <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
     <FormRow :label="t('hotkeys.list')" label-id="hk-list">
       <span class="muted">{{ t('hotkeys.empty') }}</span>

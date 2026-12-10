@@ -100,9 +100,9 @@
           <ToggleSwitch v-model="form.rules.favor_old" aria-labelledby="sr-old" @update:model-value="save" />
         </FormRow>
         <FormRow :label="t('songRules.hint')" label-id="sr-hint" end>
-          <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" @update:model-value="save" />
+          <ToggleSwitch v-model="form.rules.hints" aria-labelledby="sr-hint" :pt="{ input: { 'aria-describedby': 'sr-hint-preview' } }" @update:model-value="save" />
           <template #hint>
-            <span class="hint-pop" data-hint-preview>
+            <span id="sr-hint-preview" class="hint-pop" data-hint-preview>
               <i class="pi pi-music" aria-hidden="true"></i>{{ hintText(t, { title: t('songRules.hintSample'), days: 3 }) }}
             </span>
           </template>

@@ -33,6 +33,7 @@
       <div class="vol">
         <input
           id="overlay-text-size"
+          aria-describedby="overlay-text-size-hint"
           type="range"
           min="50"
           max="200"
@@ -44,7 +45,7 @@
         />
         <output for="overlay-text-size" class="pct">{{ sizeDraft ?? size.value.value }}%</output>
       </div>
-      <template #hint>{{ t('screenTools.appearance.textSizeHint') }}</template>
+      <template #hint><span id="overlay-text-size-hint">{{ t('screenTools.appearance.textSizeHint') }}</span></template>
     </FormRow>
   </FormPanel>
 </template>

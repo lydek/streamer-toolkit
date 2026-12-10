@@ -8,8 +8,8 @@
           <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
-          <template #hint>{{ [...title].length }} / {{ TITLE_MAX }}</template>
+          <InputText id="si-title" v-model="title" aria-describedby="si-title-hint" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
+          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ TITLE_MAX }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.category')" input-id="si-category">
           <AutoComplete
@@ -31,6 +31,7 @@
             </span>
             <InputText
               id="si-tags"
+              aria-describedby="si-tags-hint"
               v-model="newTag"
               :placeholder="t('streamInfo.addTag')"
               :maxlength="TAG_MAX_CHARS"
@@ -38,7 +39,7 @@
               @keydown.enter.prevent="addTag"
             />
           </div>
-          <template #hint>{{ t('streamInfo.tagsHint', { max: TAGS_MAX }) }}</template>
+          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: TAGS_MAX }) }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select

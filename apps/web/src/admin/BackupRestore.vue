@@ -8,10 +8,11 @@
           :option-label="choiceLabel"
           :allow-empty="false"
           aria-labelledby="backup-choice"
+          aria-describedby="backup-choice-hint"
         />
         <Button :label="t('backup.export')" icon="pi pi-download" :disabled="busy" @click="exportBackup" />
       </div>
-      <template #hint>{{ t('backup.choiceHint') }}</template>
+      <template #hint><span id="backup-choice-hint">{{ t('backup.choiceHint') }}</span></template>
     </FormRow>
     <FormRow :label="t('backup.restoreFile')" label-id="restore-label" top>
       <div class="restore">
