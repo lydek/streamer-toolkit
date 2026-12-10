@@ -467,6 +467,13 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 .seg input:checked + span { background: var(--s900); color: var(--s0); box-shadow: 0 0 0 1px var(--s500); }
 .seg input:disabled + span { cursor: not-allowed; color: var(--s500); }
 .seg input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
+/* as a desktop app: the interface cannot be highlighted; only what people copy can (chat, logs, records, codes, addresses) */
+body, dialog { user-select: none; } /* a modal dialog is selectable by the browser's default */
+.dock-list, .clog, .feed, .logs, .mini-log, .txt, .msg, .tbl td, .kv, .code-big, .urls, code, pre, [translate="no"], input, textarea, [contenteditable],
+.banner, .toast, .field-error, .fp-head .sub:not(button), .check-list span, #restore-preview, [aria-labelledby="h-about"] .rows, .pend-top, .queue .q-t,
+[data-obs-down], #vtp-h + .sub, #view-port p, .failed p, .vd-head .muted, .audit,
+[role="alert"], .notice, .update-notice, .vd-stats, #cf-terms .tag-chip, #cf-allow .tag-chip, .hk small { user-select: text; } /* and what goes into a bug report or a search: notices, addresses, versions, song names */
+.sc-tbl td, #dlg-mode td, label.tpl .msg, button, summary, label:has(> input:is([type="checkbox"], [type="radio"])) { user-select: none; } /* source lists are controls, not records */
 .brand [data-go] { cursor: pointer; }
 .brand h1 a { color: inherit; text-decoration: none; }
 .brand h1 a:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
