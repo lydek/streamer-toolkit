@@ -77,6 +77,7 @@ async fn each_check_in_shows_its_card_once_in_order() {
         quick(),
         presenter(),
         crate::application::test_commands(&dir),
+        || {},
     );
     full_card_sound(&dir);
     service
@@ -171,6 +172,7 @@ async fn only_twitch_images_reach_the_overlay() {
         quick(),
         presenter(),
         crate::application::test_commands(&dir),
+        || {},
     );
     service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
     let (card, _) = next_card(&mut rx).await;
@@ -183,6 +185,59 @@ async fn only_twitch_images_reach_the_overlay() {
     ] {
         assert!(!application::is_twitch_image(bad), "{bad}");
     }
+}
+
+#[tokio::test]
+async fn each_recorded_check_in_is_told_and_a_repeat_or_a_simulated_card_is_not() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let pool = pool().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let bus = Arc::new(EventBus::default());
+    let (_, mut rx) = bus.subscribe();
+    let told = Arc::new(AtomicUsize::new(0));
+    let hook = told.clone();
+    let service = start(
+        pool.clone(),
+        bus,
+        Arc::new(Modules::load(dir.clone())),
+        dir.clone(),
+        Arc::new(NoProfiles),
+        sounds(&dir),
+        quick(),
+        presenter(),
+        crate::application::test_commands(&dir),
+        move || {
+            hook.fetch_add(1, Ordering::SeqCst);
+        },
+    );
+    service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
+    next_card(&mut rx).await;
+    assert_eq!(told.load(Ordering::SeqCst), 1);
+    service.receive_chat(&chat("1", "!打卡", "2026-11-16T02:00:00Z"), Source::Twitch);
+    assert!(service.simulate_card("Sim", 3));
+    next_card(&mut rx).await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(told.load(Ordering::SeqCst), 1);
+    assert_eq!(count(&pool).await, 1);
+    // A back-filled day is a recorded check-in too; the same day again and a pushed card are not.
+    let viewer: String = sqlx::query_scalar("SELECT id FROM checkin_viewers")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let past = Some(jiff::civil::date(2026, 11, 10));
+    assert!(matches!(
+        service.check_in_manually(&viewer, past).await,
+        Ok(application::Outcome::CheckedIn { .. })
+    ));
+    assert_eq!(told.load(Ordering::SeqCst), 2);
+    assert!(matches!(
+        service.check_in_manually(&viewer, past).await,
+        Ok(application::Outcome::Repeat)
+    ));
+    assert!(service.push_card(&viewer).await.unwrap());
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(told.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -260,6 +315,7 @@ async fn stamp_cards_record_what_became_of_each() {
         },
         presenter.clone(),
         crate::application::test_commands(&dir),
+        || {},
     );
     let outcomes = || {
         service

@@ -246,6 +246,77 @@ async fn interactions_run_through_vtuber_plus_show_as_running_and_stop_when_it_g
     .await;
 }
 
+/// Waits until the fake VTuber Plus got `n` commands, for at most 10 s, and gives them.
+async fn got_n(got: &Got, n: usize) -> Vec<String> {
+    for _ in 0..100 {
+        if got.lock().unwrap().len() >= n {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    got.lock().unwrap().clone()
+}
+
+#[tokio::test]
+async fn simulated_alerts_and_check_ins_start_the_interactions_bound_to_them() {
+    let mut config = test_config();
+    config.db = db::memory_migrated().await;
+    let app = host_app(config);
+    let (vtuber_plus, got) = fake_vtuber_plus().await;
+    let address = serde_json::json!({ "address": vtuber_plus });
+    call(&app, Method::PUT, "/api/admin/vtuber-plus", Some(address)).await;
+    let on = serde_json::json!({ "enabled": true });
+    call(&app, Method::PUT, "/api/admin/modules/avatar", Some(on)).await;
+    wait_for(&app, true).await;
+    for (name, action, triggers) in [
+        (
+            "轉圈",
+            "spin",
+            serde_json::json!([{ "kind": "follow" }, { "kind": "subscribe" }]),
+        ),
+        ("敲頭", "bonk", serde_json::json!([{ "kind": "checkin" }])),
+    ] {
+        let saved = serde_json::json!({
+            "name": name,
+            "steps": [{ "kind": "action", "action": action }],
+            "triggers": triggers,
+        });
+        let (status, _) = call(
+            &app,
+            Method::POST,
+            "/api/admin/avatar/interactions",
+            Some(saved),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let follow = serde_json::json!({ "kind": "follow" });
+    call(
+        &app,
+        Method::POST,
+        "/api/admin/simulate/alert",
+        Some(follow),
+    )
+    .await;
+    assert_eq!(got_n(&got, 1).await, ["VTP_Spin"]);
+    // Five gifted subs: Twitch's sub per recipient starts nothing, so the gift starts it once.
+    let gift = serde_json::json!({ "kind": "gift", "amount": 5 });
+    call(&app, Method::POST, "/api/admin/simulate/alert", Some(gift)).await;
+    assert_eq!(got_n(&got, 2).await, ["VTP_Spin", "VTP_Spin"]);
+    let checkin = serde_json::json!({ "userName": "", "stamps": 1 });
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/simulate/checkin",
+        Some(checkin),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(got_n(&got, 3).await, ["VTP_Spin", "VTP_Spin", "VTP_Bonk"]);
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert_eq!(got.lock().unwrap().len(), 3);
+}
+
 #[tokio::test]
 async fn the_install_folder_must_hold_vtuber_plus_data_and_an_empty_one_clears_it() {
     let app = app();

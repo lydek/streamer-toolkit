@@ -6,7 +6,7 @@ mod domain;
 mod infrastructure;
 
 pub use application::requests::{
-    COMMANDS, Changed, Hint, Hinted, Queue, Say, Settle, Settled, Shown, Upcoming,
+    COMMANDS, Changed, Hint, Hinted, Queue, Requested, Say, Settle, Settled, Shown, Upcoming,
 };
 pub use infrastructure::{
     Songs,

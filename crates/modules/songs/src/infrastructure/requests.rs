@@ -24,7 +24,9 @@ use super::{
     http::{ErrorBody, error},
 };
 use crate::{
-    application::requests::{Changed, Hinted, RequestError, RequestsService, Say, Settle},
+    application::requests::{
+        Changed, Hinted, RequestError, Requested, RequestsService, Say, Settle,
+    },
     domain::{
         Song,
         requests::{Request, Review},
@@ -34,7 +36,8 @@ use crate::{
 pub type Requests = RequestsService<SqliteSongs>;
 
 /// Song requests on `pool` (migrated by the Host): replies go out through `say`, `changed` tells the page and the
-/// overlay, redemptions are settled on Twitch through `settle`, and `hinted` shows hints on the overlay. Call
+/// overlay, redemptions are settled on Twitch through `settle`, `hinted` shows hints on the overlay, and `requested` hears each
+/// viewer's request entering the queue. Call
 /// [`Requests::announce`] and [`Requests::resume`] once at startup.
 #[allow(clippy::too_many_arguments)]
 pub fn start_requests(
@@ -46,6 +49,7 @@ pub fn start_requests(
     changed: Changed,
     settle: Settle,
     hinted: Hinted,
+    requested: Requested,
 ) -> Arc<Requests> {
     Arc::new(RequestsService::new(
         SqliteSongs::new(pool),
@@ -56,6 +60,7 @@ pub fn start_requests(
         changed,
         settle,
         hinted,
+        requested,
     ))
 }
 

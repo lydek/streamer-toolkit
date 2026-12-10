@@ -1,4 +1,4 @@
-<!-- source: docs/modules/songs.md source-sha256: 92fc59431d3a708a69ea7415da539a9fc713a31923b509d1170d8a8bcd5f4236 -->
+<!-- source: docs/modules/songs.md source-sha256: 7c8b48886d8e97e110fb4672d527cfa398bf0366a364f6e45d9b6e9bce8cb39e -->
 [繁體中文](../../modules/songs.md) | **English**
 
 # Song requests
@@ -38,6 +38,7 @@ Module `songs` (the feature list's song requests: the requests, song list and re
 - Each time a song is queued, its request count goes up by 1.
 - The streamer can request a song by hand on the requests page, optionally for a viewer; requests by hand ignore whether the category is open.
 - Simulated events (`source=simulation`) and rehearsals never queue anything; the bot's own messages trigger nothing.
+- A viewer's request entering the queue is told to the Host (`requested` in `start_requests`) so virtual avatar interactions start: from chat, channel points or random requests when queued, and one waiting for review when it is added to the queue; the streamer's manual requests and "draw another" do not count.
 - With the module off, requests from chat are ignored; songs already queued stay.
 
 ## Request rules

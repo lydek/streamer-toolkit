@@ -58,6 +58,7 @@
             <tr>
               <th scope="col">{{ t('avatar.name') }}</th>
               <th scope="col">{{ t('avatar.content') }}</th>
+              <th scope="col">{{ t('avatar.triggers') }}</th>
               <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
               <th scope="col"><span class="sr-only">{{ t('avatar.editTitle') }}</span></th>
             </tr>
@@ -66,6 +67,7 @@
             <tr v-for="i in interactions" :key="i.id">
               <th scope="row">{{ i.name }}</th>
               <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
+              <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || '—' }}</td>
               <td class="end">
                 <Button
                   v-if="status?.running === i.id"
@@ -84,7 +86,8 @@
             </tr>
           </tbody>
         </table>
-        <div class="tbl-foot add">
+        <div class="tbl-foot">
+          <span class="note">{{ t('avatar.twice') }}</span>
           <Button :label="t('avatar.add')" icon="pi pi-plus" text @click="dialog?.open()" />
         </div>
       </section>
@@ -101,7 +104,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
-import { CUSTOM, FACES, type Step, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
+import { CUSTOM, FACES, type Step, type Trigger, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
 import FullPage from './FullPage.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { useLiveEvents } from './liveState'
@@ -138,6 +141,8 @@ async function load() {
 void load()
 
 /** A step as the prototype lists it, e.g. 「掉落 鐵砧 · 傷害 30」. */
+const triggerText = (x: Trigger) => (x.kind === 'reward' ? t('avatar.onReward', { title: x.title }) : t(`avatar.on.${x.kind}`))
+
 function stepText(s: Step) {
   const f = toForm(s)
   const act = t(`avatar.act.${f.act}`)
@@ -179,10 +184,6 @@ async function stop(i: Interaction) {
 <style scoped>
 .end {
   text-align: end;
-}
-
-.tbl-foot.add {
-  justify-content: flex-end;
 }
 
 .health {

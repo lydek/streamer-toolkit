@@ -136,6 +136,8 @@ pub(crate) struct AdminState {
     chat_window: crate::chat_window::ChatWindowItems,
     /// What was last read of the channel's rewards (see `managed_rewards` and `list_rewards`).
     rewards: Mutex<rewards::RewardsCache>,
+    /// 虛擬形象: Twitch alerts and redemptions, and simulated alerts and check-ins, start interactions.
+    avatar: Arc<avatar::Interactions>,
 }
 
 impl AdminState {
@@ -168,6 +170,7 @@ impl AdminState {
         shoutouts: Arc<clips::Shoutouts>,
         db: sqlx::SqlitePool,
         chat_window: crate::chat_window::ChatWindowItems,
+        avatar: Arc<avatar::Interactions>,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -203,6 +206,7 @@ impl AdminState {
             db,
             chat_window,
             rewards: Default::default(),
+            avatar,
         };
         state.start_eventsub(current);
         state
@@ -298,6 +302,8 @@ impl AdminState {
         let song_redemptions = self.songs.clone();
         let thanks = self.bot.clone();
         let raid_shoutouts = self.shoutouts.clone();
+        let (alert_avatar, redemption_avatar) = (self.avatar.clone(), self.avatar.clone());
+        let avatar_switch = self.modules.clone();
         // A replaced task may still report before it is aborted; only the newest one counts.
         let reporter = |state: &Arc<Mutex<(u64, bool)>>| -> Arc<dyn Fn(bool) + Send + Sync> {
             let state = state.clone();
@@ -350,6 +356,10 @@ impl AdminState {
                 thanks.receive_alert(&a, Source::Twitch);
                 marathon.receive_alert(&a, Source::Twitch);
                 raid_shoutouts.receive_alert(&a, Source::Twitch);
+                // Whether or not the alerts overlay is on.
+                if let Some(trigger) = avatar::Trigger::of_alert(&a.kind) {
+                    alert_avatar.fire(trigger);
+                }
                 activity.receive(a.clone(), Source::Twitch);
                 alerts.receive(a, Source::Twitch)
             }),
@@ -357,6 +367,11 @@ impl AdminState {
             deliver_redemption: Arc::new(move |r| {
                 redemption_viewers.receive_redemption(&r, Source::Twitch);
                 chat_window.redemption(&r, Source::Twitch);
+                if avatar_switch.is_enabled(modules::AVATAR)
+                    && let Some(trigger) = avatar::Trigger::of_redemption(&r)
+                {
+                    redemption_avatar.fire(trigger);
+                }
                 // Song rewards are settled by the songs module (sung or refunded), never by what they played.
                 let song_reward = song_redemptions.receive_redemption(&r, Source::Twitch);
                 let parts = u8::from(sounds.receive_redemption(&r))

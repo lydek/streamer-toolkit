@@ -47,6 +47,8 @@ struct Fixture {
     queues: Arc<Mutex<Vec<Queue>>>,
     /// Hints shown, in order.
     hints: Arc<Mutex<Vec<Hint>>>,
+    /// Viewers' requests that entered the queue.
+    requested: Arc<std::sync::atomic::AtomicUsize>,
     modules: Arc<Modules>,
     pool: sqlx::SqlitePool,
     dir: PathBuf,
@@ -63,6 +65,8 @@ async fn fixture() -> Fixture {
     let (to, told) = (said.clone(), queues.clone());
     let hints: Arc<Mutex<Vec<Hint>>> = Arc::default();
     let hinted = hints.clone();
+    let requested: Arc<std::sync::atomic::AtomicUsize> = Arc::default();
+    let entered = requested.clone();
     let (sent, answers): (SentLog, Answers) = (Arc::default(), Arc::default());
     let requests = start_requests(
         pool.clone(),
@@ -75,6 +79,9 @@ async fn fixture() -> Fixture {
         }),
         settle_to(sent.clone(), answers.clone()),
         Arc::new(move |hint| hinted.lock().unwrap().push(hint)),
+        Arc::new(move || {
+            entered.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }),
     );
     // One viewer asks for many songs in these tests; the limit has a test of its own.
     toolkit_core::settings::update(&dir, |s| s.songs.rules.per_viewer = 20).unwrap();
@@ -86,6 +93,7 @@ async fn fixture() -> Fixture {
         answers,
         queues,
         hints,
+        requested,
         modules,
         pool,
         dir,
@@ -327,6 +335,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
         Arc::new(|_| {}),
         settle_to(Arc::default(), Arc::default()),
         Arc::new(|_| {}),
+        Arc::new(|| {}),
     );
     let titles: Vec<_> = again
         .board()
@@ -468,6 +477,30 @@ impl Fixture {
         let b = self.requests.board().await.unwrap();
         b.reviews.into_iter().map(|(r, _)| r.id).collect()
     }
+}
+
+#[tokio::test]
+async fn a_viewers_request_is_told_once_it_enters_the_queue_and_the_streamers_own_is_not() {
+    use std::sync::atomic::Ordering;
+    let f = fixture().await;
+    f.song("小幸運", "田馥甄", None).await;
+    let sunny = f.song("晴天", "周杰倫", None).await;
+    let told = || f.requested.load(Ordering::SeqCst);
+    f.chat("!點歌 小幸運", Source::Twitch);
+    f.replies(1).await;
+    assert_eq!(told(), 1);
+    // Waiting for review: told once approved.
+    f.chat("!點歌 沒有這首歌", Source::Twitch);
+    f.replies(2).await;
+    assert_eq!(told(), 1);
+    let review = f.review_ids().await;
+    f.requests
+        .accept_review(&review[0], "沒有這首歌", "")
+        .await
+        .unwrap();
+    assert_eq!(told(), 2);
+    f.requests.request_by_hand(&sunny, None).await.unwrap();
+    assert_eq!(told(), 2);
 }
 
 #[tokio::test]
@@ -1201,6 +1234,12 @@ async fn a_random_request_draws_another_song_in_its_place() {
         Source::Twitch
     ));
     f.replies(1).await;
+    let told = || f.requested.load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        told(),
+        1,
+        "the viewer's random request, not the streamer's own"
+    );
     let before = f.requests.board().await.unwrap().queued;
     let (hand, drawn) = (before[0].clone(), before[1].clone());
     assert!(drawn.random);
@@ -1223,6 +1262,7 @@ async fn a_random_request_draws_another_song_in_its_place() {
     // The only song left to draw: never the same one, nor C (queued).
     f.requests.set_key_shift(&drawn.id, 2).await.unwrap();
     f.requests.redraw(&drawn.id).await.unwrap();
+    assert_eq!(told(), 1, "drawing again is the same request");
     let after = f.requests.board().await.unwrap().queued;
     assert_eq!(after[1].key_shift, 0, "the KEY was for the song drawn away");
     assert_eq!(after[1].id, drawn.id);

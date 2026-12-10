@@ -267,7 +267,7 @@
             }
           },
           "400": {
-            "description": "`avatar.invalid`: an empty or too long name, or a step out of its limits",
+            "description": "`avatar.invalid`: an empty or too long name, a step out of its limits, or triggers that break their rules",
             "content": {
               "application/json": {
                 "schema": {
@@ -13359,6 +13359,136 @@
           "glasses"
         ]
       },
+      "AvatarTrigger": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A viewer's check-in recorded (not a repeat one the same day).",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "checkin"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A viewer's song request entering the queue; one waiting for review, once approved.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "song_request"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "follow"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A sub, a resub, or a gift of subs (once per gift, however many).",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "subscribe"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "cheer"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "raid"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "VTuber Plus's health falling from above 0 to 0.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "health_zero"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A channel points reward redeemed. `title` is Twitch's at the time it was picked, shown while the rewards\ncannot be read; only `reward_id` is matched.",
+            "required": [
+              "reward_id",
+              "title",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "reward"
+                ]
+              },
+              "reward_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What starts an interaction by itself. Only shows something: nothing is recorded, so simulated events may start it\ntoo."
+      },
       "BackupSizes": {
         "type": "object",
         "description": "How large the data and the media in this folder are now, in bytes.",
@@ -17795,7 +17925,8 @@
         "required": [
           "id",
           "name",
-          "steps"
+          "steps",
+          "triggers"
         ],
         "properties": {
           "id": {
@@ -17808,6 +17939,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AvatarStep"
+            }
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarTrigger"
             }
           }
         }
@@ -17829,6 +17966,13 @@
               "$ref": "#/components/schemas/AvatarStep"
             },
             "description": "1–5, sent in order."
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarTrigger"
+            },
+            "description": "What starts it by itself: each at most once, one reward at most; with `health_zero`, no step may do damage\nabove 0. None when left out."
           }
         }
       },

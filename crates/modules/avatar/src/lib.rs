@@ -6,5 +6,5 @@ mod domain;
 mod infrastructure;
 
 pub use application::{Link, LinkError};
-pub use domain::Face;
+pub use domain::{Face, Trigger};
 pub use infrastructure::{Interactions, db::MIGRATOR, openapi, routes, start};

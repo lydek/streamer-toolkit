@@ -216,6 +216,24 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bus.clone(),
         &commands,
     );
+    // 虛擬形象: VTuber Plus and its interactions, which check-ins, song requests, Twitch alerts and redemptions, and
+    // health falling to 0 start.
+    let vtuber_plus =
+        vtuber_plus::VtuberPlusLink::start(config.data_dir.clone(), modules.clone(), bus.clone());
+    let interactions = avatar::start(
+        config.db.clone(),
+        vtuber_plus::InteractionLink(vtuber_plus.clone()),
+        {
+            let link = vtuber_plus.clone();
+            move |key| link.set_running(key)
+        },
+    );
+    {
+        let (closed, fallen) = (interactions.clone(), interactions.clone());
+        vtuber_plus.on_disconnect(move || closed.stop_all());
+        vtuber_plus.on_health_zero(move || fallen.fire(avatar::Trigger::HealthZero));
+    }
+    let checked_in = interactions.clone();
     let checkin = Arc::new(checkin::start(
         config.db.clone(),
         bus.clone(),
@@ -226,6 +244,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.checkin_timing,
         presenter.clone(),
         commands.clone(),
+        move || checked_in.fire(avatar::Trigger::Checkin),
     ));
     let counter_sessions = stream.clone();
     let counters = counter::start(
@@ -285,6 +304,10 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         song_events::announce_changes(bus.clone()),
         settle_song,
         song_events::announce_hints(bus.clone()),
+        {
+            let interactions = interactions.clone();
+            Arc::new(move || interactions.fire(avatar::Trigger::SongRequest))
+        },
     );
     {
         let song_requests = song_requests.clone();
@@ -412,20 +435,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.obs_secrets,
         bus.clone(),
     );
-    let vtuber_plus =
-        vtuber_plus::VtuberPlusLink::start(config.data_dir.clone(), modules.clone(), bus.clone());
-    let interactions = avatar::start(
-        config.db.clone(),
-        vtuber_plus::InteractionLink(vtuber_plus.clone()),
-        {
-            let link = vtuber_plus.clone();
-            move |key| link.set_running(key)
-        },
-    );
-    {
-        let interactions = interactions.clone();
-        vtuber_plus.on_disconnect(move || interactions.stop_all());
-    }
     // Background music follows the scene on air: applied when OBS connects, stopped when it goes away.
     let (mut states, music_player) = (obs.states(), player.clone());
     tokio::spawn(async move {
@@ -515,6 +524,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         shoutouts.clone(),
         config.db.clone(),
         chat_window_items,
+        interactions.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());

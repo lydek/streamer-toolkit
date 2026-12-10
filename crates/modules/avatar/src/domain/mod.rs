@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use toolkit_core::events::{AlertKind, ChannelPointsRedemption, RedemptionChange};
 use utoipa::ToSchema;
 
 pub(crate) const MAX_NAME: usize = 40;
@@ -24,12 +25,76 @@ const BETWEEN_SENDS: Duration = Duration::from_millis(200);
 const EVERY_SECOND: Duration = Duration::from_secs(1);
 /// `VTP_HeadPat` takes a speed; 1 is its normal one (not live-tested yet).
 const HEAD_PAT_SPEED: u32 = 1;
+/// A Twitch reward ID, in characters.
+const MAX_REWARD_ID: usize = 64;
+/// Twitch's longest reward title, in characters.
+const MAX_REWARD_TITLE: usize = 45;
+/// The 7 events and one reward.
+const MAX_TRIGGERS: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Interaction {
     pub id: String,
     pub name: String,
     pub steps: Vec<Step>,
+    pub triggers: Vec<Trigger>,
+}
+
+/// What starts an interaction by itself. Only shows something: nothing is recorded, so simulated events may start it
+/// too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = AvatarTrigger)]
+pub enum Trigger {
+    /// A viewer's check-in recorded (not a repeat one the same day).
+    Checkin,
+    /// A viewer's song request entering the queue; one waiting for review, once approved.
+    SongRequest,
+    Follow,
+    /// A sub, a resub, or a gift of subs (once per gift, however many).
+    Subscribe,
+    Cheer,
+    Raid,
+    /// VTuber Plus's health falling from above 0 to 0.
+    HealthZero,
+    /// A channel points reward redeemed. `title` is Twitch's at the time it was picked, shown while the rewards
+    /// cannot be read; only `reward_id` is matched.
+    Reward {
+        reward_id: String,
+        title: String,
+    },
+}
+
+impl Trigger {
+    /// Whether this trigger starts on `event` (one the Host reports).
+    pub fn matches(&self, event: &Trigger) -> bool {
+        match (self, event) {
+            (Self::Reward { reward_id: a, .. }, Self::Reward { reward_id: b, .. }) => a == b,
+            (a, b) => a == b,
+        }
+    }
+
+    /// The trigger a Twitch alert is, if any. Twitch also sends a sub per gifted one, left out like the alerts do,
+    /// so a gift starts it once.
+    pub fn of_alert(kind: &AlertKind) -> Option<Self> {
+        match kind {
+            AlertKind::Follow => Some(Self::Follow),
+            AlertKind::Subscribe { gifted: true, .. } => None,
+            AlertKind::Subscribe { .. }
+            | AlertKind::Resubscribe { .. }
+            | AlertKind::Gift { .. } => Some(Self::Subscribe),
+            AlertKind::Cheer { .. } => Some(Self::Cheer),
+            AlertKind::Raid { .. } => Some(Self::Raid),
+        }
+    }
+
+    /// The trigger a redemption is: a new one only. Fulfilling or refunding it later arrives as an update.
+    pub fn of_redemption(r: &ChannelPointsRedemption) -> Option<Self> {
+        (r.change == RedemptionChange::Added).then(|| Self::Reward {
+            reward_id: r.reward_id.clone(),
+            title: r.reward_title.clone(),
+        })
+    }
 }
 
 /// One thing the avatar does.
@@ -148,6 +213,37 @@ pub(crate) fn valid(name: &str, steps: &[Step]) -> Option<String> {
 
 pub(crate) fn valid_steps(steps: &[Step]) -> bool {
     (1..=MAX_STEPS).contains(&steps.len()) && steps.iter().all(Step::valid)
+}
+
+/// Each trigger at most once, one reward at most, and no damage on an interaction its own health falling to 0
+/// starts: it would set itself off again.
+pub(crate) fn valid_triggers(triggers: &[Trigger], steps: &[Step]) -> bool {
+    // Each event once and one reward: no more than that, checked before the pairwise check below.
+    if triggers.len() > MAX_TRIGGERS {
+        return false;
+    }
+    let unique = triggers
+        .iter()
+        .enumerate()
+        .all(|(n, t)| !triggers[..n].contains(t));
+    let rewards = triggers
+        .iter()
+        .filter(|t| matches!(t, Trigger::Reward { .. }))
+        .count();
+    let rewards_ok = triggers.iter().all(|t| match t {
+        Trigger::Reward { reward_id, title } => {
+            !reward_id.trim().is_empty()
+                && reward_id.chars().count() <= MAX_REWARD_ID
+                && !title.trim().is_empty()
+                && title.chars().count() <= MAX_REWARD_TITLE
+        }
+        _ => true,
+    });
+    let hurts = steps.iter().any(|s| match s {
+        Step::Throw(i) | Step::Drop(i) | Step::Food(i) => i.damage > 0,
+        _ => false,
+    });
+    unique && rewards <= 1 && rewards_ok && !(hurts && triggers.contains(&Trigger::HealthZero))
 }
 
 impl Step {
@@ -475,6 +571,109 @@ mod tests {
             };
             5
         ]));
+    }
+
+    #[test]
+    fn triggers_are_each_set_once_one_reward_at_most_and_health_at_0_never_hurts() {
+        let reward = |id: &str| Trigger::Reward {
+            reward_id: id.into(),
+            title: "砸鐵砧".into(),
+        };
+        let hit = |damage| vec![Step::Throw(items(0, Amount::Once { count: 1 }, damage))];
+        assert!(valid_triggers(&[], &hit(5)));
+        assert!(valid_triggers(
+            &[Trigger::Follow, Trigger::Checkin, reward("r1")],
+            &hit(5)
+        ));
+        assert!(valid_triggers(&[Trigger::HealthZero], &hit(0)));
+        // Healing is fine.
+        assert!(valid_triggers(&[Trigger::HealthZero], &hit(-10)));
+        assert!(!valid_triggers(&[Trigger::HealthZero], &hit(1)));
+        assert!(!valid_triggers(
+            &[Trigger::Follow, Trigger::Follow],
+            &hit(0)
+        ));
+        assert!(!valid_triggers(&[reward("r1"), reward("r2")], &hit(0)));
+        assert!(!valid_triggers(&[reward(" ")], &hit(0)));
+        assert!(!valid_triggers(&[reward(&"r".repeat(65))], &hit(0)));
+        let untitled = Trigger::Reward {
+            reward_id: "r1".into(),
+            title: String::new(),
+        };
+        assert!(!valid_triggers(&[untitled], &hit(0)));
+        // A reward is matched by its ID; Twitch's title may have changed since.
+        assert!(reward("r1").matches(&Trigger::Reward {
+            reward_id: "r1".into(),
+            title: "新名字".into()
+        }));
+        assert!(!reward("r1").matches(&reward("r2")));
+        assert!(!Trigger::Follow.matches(&Trigger::Raid));
+    }
+
+    #[test]
+    fn a_sub_resub_or_gift_is_a_subscribe_and_a_gifted_sub_is_nothing() {
+        use AlertKind::*;
+        let of = |k: AlertKind| Trigger::of_alert(&k);
+        assert_eq!(of(Follow), Some(Trigger::Follow));
+        assert_eq!(
+            of(Subscribe {
+                tier: 1,
+                gifted: false
+            }),
+            Some(Trigger::Subscribe)
+        );
+        assert_eq!(
+            of(Subscribe {
+                tier: 1,
+                gifted: true
+            }),
+            None
+        );
+        assert_eq!(
+            of(Resubscribe {
+                tier: 1,
+                months: 3,
+                message: String::new()
+            }),
+            Some(Trigger::Subscribe)
+        );
+        assert_eq!(of(Gift { tier: 1, count: 5 }), Some(Trigger::Subscribe));
+        assert_eq!(
+            of(Cheer {
+                bits: 100,
+                message: String::new()
+            }),
+            Some(Trigger::Cheer)
+        );
+        assert_eq!(of(Raid { viewers: 3 }), Some(Trigger::Raid));
+    }
+
+    #[test]
+    fn a_new_redemption_is_its_reward_and_an_update_is_nothing() {
+        use toolkit_core::events::RedemptionStatus;
+        let mut r = ChannelPointsRedemption {
+            id: "x".into(),
+            change: RedemptionChange::Added,
+            user_id: "1".into(),
+            user_login: "fish".into(),
+            user_name: "Fish".into(),
+            reward_id: "r1".into(),
+            reward_title: "砸鐵砧".into(),
+            reward_cost: 100,
+            user_input: String::new(),
+            status: RedemptionStatus::Unfulfilled,
+            redeemed_at: String::new(),
+        };
+        assert_eq!(
+            Trigger::of_redemption(&r),
+            Some(Trigger::Reward {
+                reward_id: "r1".into(),
+                title: "砸鐵砧".into()
+            })
+        );
+        r.change = RedemptionChange::Updated;
+        r.status = RedemptionStatus::Fulfilled;
+        assert_eq!(Trigger::of_redemption(&r), None);
     }
 
     #[test]

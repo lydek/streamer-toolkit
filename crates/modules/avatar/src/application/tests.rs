@@ -7,11 +7,11 @@ use super::*;
 use crate::domain::{Action, Amount, Items};
 
 #[derive(Default)]
-struct Repo;
+struct Repo(Vec<Interaction>);
 
 impl InteractionRepository for Repo {
     async fn list(&self) -> Result<Vec<Interaction>, RepositoryError> {
-        Ok(vec![])
+        Ok(self.0.clone())
     }
     async fn insert(&self, _: &Interaction) -> Result<(), RepositoryError> {
         Ok(())
@@ -49,10 +49,14 @@ impl Link for FakeLink {
 type Running = Arc<Mutex<Vec<Option<String>>>>;
 
 fn start() -> (Arc<Avatar<Repo>>, FakeLink, Running) {
+    start_with(vec![])
+}
+
+fn start_with(saved: Vec<Interaction>) -> (Arc<Avatar<Repo>>, FakeLink, Running) {
     let link = FakeLink::default();
     let running = Running::default();
     let seen = running.clone();
-    let avatar = Avatar::start(Repo, link.clone(), move |key| {
+    let avatar = Avatar::start(Repo(saved), link.clone(), move |key| {
         seen.lock().unwrap().push(key.map(Into::into));
     });
     (avatar, link, running)
@@ -172,4 +176,62 @@ async fn an_expression_step_goes_through_the_link_as_the_current_face() {
         .unwrap();
     after(0.1).await;
     assert_eq!(*link.sent.lock().unwrap(), ["VTP_Expression:Joy"]);
+}
+
+fn bound(id: &str, action: Action, triggers: Vec<Trigger>) -> Interaction {
+    Interaction {
+        id: id.into(),
+        name: id.into(),
+        steps: vec![Step::Action { action }],
+        triggers,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_event_queues_every_interaction_bound_to_it_in_list_order() {
+    let reward = |id: &str, title: &str| Trigger::Reward {
+        reward_id: id.into(),
+        title: title.into(),
+    };
+    let (avatar, link, running) = start_with(vec![
+        bound("a", Action::Spin, vec![Trigger::Follow, Trigger::Raid]),
+        bound("b", Action::Bonk, vec![Trigger::Raid]),
+        bound("c", Action::Yeet, vec![reward("r1", "砸鐵砧")]),
+    ]);
+    avatar.fire(Trigger::Raid);
+    after(0.1).await;
+    assert_eq!(*link.sent.lock().unwrap(), ["VTP_Spin", "VTP_Bonk"]);
+    assert_eq!(
+        running.lock().unwrap()[..2],
+        [Some("a".into()), Some("b".into())]
+    );
+    // A reward is matched by its ID, whatever its title is now; nothing bound, nothing sent.
+    avatar.fire(reward("r1", "改過的名字"));
+    avatar.fire(Trigger::Checkin);
+    after(0.1).await;
+    assert_eq!(link.sent.lock().unwrap()[2..], ["VTP_Yeet"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_event_while_not_connected_is_skipped_and_never_sent_later() {
+    let (avatar, link, _) = start_with(vec![bound("a", Action::Spin, vec![Trigger::Follow])]);
+    link.down.store(true, Ordering::SeqCst);
+    avatar.fire(Trigger::Follow);
+    after(0.1).await;
+    link.down.store(false, Ordering::SeqCst);
+    after(5.0).await;
+    assert!(link.sent.lock().unwrap().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_event_past_a_full_queue_is_dropped() {
+    let (avatar, link, _) = start_with(vec![bound("a", Action::Spin, vec![Trigger::Cheer])]);
+    avatar.test("long", &rain(30)).unwrap();
+    after(0.1).await;
+    for _ in 0..QUEUE {
+        avatar.fire(Trigger::Cheer);
+    }
+    avatar.fire(Trigger::Cheer);
+    after(60.0).await;
+    assert_eq!(link.sent.lock().unwrap().len(), 30 + QUEUE);
 }

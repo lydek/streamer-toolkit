@@ -9,7 +9,7 @@ use std::{
 
 use tokio::{sync::Notify, task::AbortHandle};
 
-use crate::domain::{self, Face, Interaction, Planned, Step};
+use crate::domain::{self, Face, Interaction, Planned, Step, Trigger};
 
 /// Runs waiting to start, at most; more are dropped.
 const QUEUE: usize = 20;
@@ -24,7 +24,7 @@ pub trait InteractionRepository: Send + Sync + 'static {
     /// Oldest first.
     fn list(&self) -> impl Future<Output = Result<Vec<Interaction>, RepositoryError>> + Send;
     fn insert(&self, i: &Interaction) -> impl Future<Output = Result<(), RepositoryError>> + Send;
-    /// Changes the name and steps; `false` when there is no such interaction.
+    /// Changes the name, steps and triggers; `false` when there is no such interaction.
     fn update(&self, i: &Interaction)
     -> impl Future<Output = Result<bool, RepositoryError>> + Send;
     /// `false` when there is no such interaction.
@@ -59,6 +59,13 @@ pub enum AvatarError {
     QueueFull,
     #[error(transparent)]
     Storage(#[from] RepositoryError),
+}
+
+/// The trimmed name when an interaction with these may be saved.
+fn checked(name: &str, steps: &[Step], triggers: &[Trigger]) -> Result<String, AvatarError> {
+    domain::valid(name, steps)
+        .filter(|_| domain::valid_triggers(triggers, steps))
+        .ok_or(AvatarError::Invalid)
 }
 
 /// Hears the key of the run that starts, or `None` once none is running.
@@ -106,12 +113,17 @@ impl<R: InteractionRepository> Avatar<R> {
         Ok(self.repo.list().await?)
     }
 
-    pub async fn create(&self, name: &str, steps: Vec<Step>) -> Result<Interaction, AvatarError> {
-        let name = domain::valid(name, &steps).ok_or(AvatarError::Invalid)?;
+    pub async fn create(
+        &self,
+        name: &str,
+        steps: Vec<Step>,
+        triggers: Vec<Trigger>,
+    ) -> Result<Interaction, AvatarError> {
         let i = Interaction {
             id: uuid::Uuid::now_v7().to_string(),
-            name,
+            name: checked(name, &steps, &triggers)?,
             steps,
+            triggers,
         };
         self.repo.insert(&i).await?;
         Ok(i)
@@ -122,12 +134,13 @@ impl<R: InteractionRepository> Avatar<R> {
         id: &str,
         name: &str,
         steps: Vec<Step>,
+        triggers: Vec<Trigger>,
     ) -> Result<Interaction, AvatarError> {
-        let name = domain::valid(name, &steps).ok_or(AvatarError::Invalid)?;
         let i = Interaction {
             id: id.into(),
-            name,
+            name: checked(name, &steps, &triggers)?,
             steps,
+            triggers,
         };
         if !self.repo.update(&i).await? {
             return Err(AvatarError::NotFound);
@@ -151,6 +164,41 @@ impl<R: InteractionRepository> Avatar<R> {
         if !self.link.connected() {
             return Err(AvatarError::NotConnected);
         }
+        self.enqueue(key, steps)
+    }
+
+    /// Queues every interaction `event` starts, in list order. While VTuber Plus is not connected they are skipped,
+    /// never kept for later; ones past a full queue are dropped. Needs a Tokio runtime.
+    pub fn fire(self: &Arc<Self>, event: Trigger) {
+        let me = Arc::clone(self);
+        tokio::spawn(async move {
+            let all = match me.repo.list().await {
+                Ok(all) => all,
+                Err(e) => {
+                    tracing::error!(code = "avatar.storage_failed", error = %e.0, "interactions not read");
+                    return;
+                }
+            };
+            let bound: Vec<_> = all
+                .iter()
+                .filter(|i| i.triggers.iter().any(|t| t.matches(&event)))
+                .collect();
+            if bound.is_empty() {
+                return;
+            }
+            // Logged only when something was bound: most events start nothing.
+            if !me.link.connected() {
+                tracing::info!(?event, "VTuber Plus interactions skipped: not connected");
+                return;
+            }
+            for i in bound {
+                // A full queue logs it.
+                let _ = me.enqueue(&i.id, &i.steps);
+            }
+        });
+    }
+
+    fn enqueue(&self, key: &str, steps: &[Step]) -> Result<(), AvatarError> {
         let mut queue = self.queue.lock().unwrap();
         if queue.waiting.len() >= QUEUE {
             tracing::warn!(key, "VTuber Plus interaction dropped: the queue is full");
