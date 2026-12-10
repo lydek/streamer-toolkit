@@ -64,7 +64,7 @@ const player = (state: string, playlist: string | null = 'p1') => ({
 afterEach(() => vi.unstubAllGlobals())
 
 /** Open overlay sockets, as the app bar's live connection hands them over. */
-const COUNTS = { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, other: 0 }
+const COUNTS = { chat: 1, alerts: 0, checkin: 1, sound: 0, bgm: 0, counter: 0, marathon: 0, clip: 0, break: 0, warnings: 0, leaderboard: 0, polls: 0, credits: 0, songs: 0, health: 0, other: 0 }
 
 async function opened(bgm: unknown = player('stopped'), overlays: unknown = COUNTS) {
   const wrapper = mount(SimulateDialog, {

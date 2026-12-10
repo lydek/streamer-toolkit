@@ -1,13 +1,15 @@
 //! 虛擬形象's VTuber Plus connection: runs the `integrations` client with the saved address while the `avatar` module
-//! is on, and publishes `avatar.status` (kept in the snapshot, admin only). The admin routes read and change the
-//! address; the caller adds the token check.
+//! is on, and publishes `avatar.status` (kept in the snapshot, admin only). While the module is on and an install
+//! folder is set, it also reads VTuber Plus's `hp.txt` and publishes `avatar.health` (kept in the snapshot, for the
+//! health overlay too). The admin routes read and change the address and the folder; the caller adds the token check.
 
 use std::{
-    path::PathBuf,
+    path::{Component, Path, PathBuf, Prefix},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use axum::{
@@ -27,7 +29,7 @@ use toolkit_core::{
     bus::{Event, EventBus},
     events::Source,
     modules::{self, Modules},
-    settings::{self, VtuberPlusSettings},
+    settings,
     time::{self, Timestamp},
 };
 use utoipa::ToSchema;
@@ -36,6 +38,14 @@ use crate::admin::{ErrorBody, error};
 
 pub(crate) const STATUS_EVENT: &str = "avatar.status";
 const STATUS_VERSION: u32 = 1;
+pub(crate) const HEALTH_EVENT: &str = "avatar.health";
+const HEALTH_VERSION: u32 = 1;
+/// How often `hp.txt` is read: VTuber Plus rewrites it on each hit, and 0 must show even when it lasts this long.
+const HEALTH_POLL: Duration = Duration::from_millis(200);
+/// `hp.txt` holds one number; a longer file is not it.
+const HP_MAX_BYTES: usize = 64;
+/// The folder an install folder must have; `hp.txt` is in it.
+const DATA_DIR: &str = "VTuber Plus_Data";
 
 /// The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -49,6 +59,9 @@ pub(crate) struct AvatarStatus {
     /// The interaction running now: its ID, or `draft` for a test of one not saved yet. Absent when none is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     running: Option<String>,
+    /// VTuber Plus's install folder, read for its health only. Absent when none is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    install_dir: Option<String>,
 }
 
 /// An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one.
@@ -72,15 +85,120 @@ enum AvatarStatusType {
     AvatarStatus,
 }
 
-pub(crate) fn publish(bus: &EventBus, status: &AvatarStatus) {
+/// The `payload` of an `avatar.health` event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub(crate) struct AvatarHealth {
+    /// 0–100 from VTuber Plus's `hp.txt`; `null` with no folder set, the feature off, or the file missing or not a
+    /// number in range.
+    hp: Option<u8>,
+}
+
+/// An `avatar.health` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one.
+// The bus serializes its own envelope; the snapshot test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AvatarHealthEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: AvatarHealthType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: AvatarHealth,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum AvatarHealthType {
+    #[serde(rename = "avatar.health")]
+    AvatarHealth,
+}
+
+fn publish(bus: &EventBus, event_type: &'static str, version: u32, payload: impl Serialize) {
     bus.publish(Event {
         id: uuid::Uuid::now_v7().to_string(),
-        event_type: STATUS_EVENT,
-        version: STATUS_VERSION,
+        event_type,
+        version,
         occurred_at: time::millis(Timestamp::now()),
         source: Source::System,
-        payload: serde_json::to_value(status).expect("status serializes"),
+        payload: serde_json::to_value(payload).expect("payload serializes"),
     });
+}
+
+/// Publishes the current value of `values` and each change after it.
+fn publish_changes<T: Clone + Serialize + Send + Sync + 'static>(
+    bus: Arc<EventBus>,
+    mut values: watch::Receiver<T>,
+    event_type: &'static str,
+    version: u32,
+) {
+    tokio::spawn(async move {
+        loop {
+            let current = values.borrow_and_update().clone();
+            publish(&bus, event_type, version, current);
+            if values.changed().await.is_err() {
+                return;
+            }
+        }
+    });
+}
+
+/// `hp.txt`'s number when it is one from 0 to 100 (VTuber Plus may write a fraction; it is rounded, but never down to
+/// 0 while above it: 0 starts the health-at-0 interactions).
+fn parse_hp(bytes: &[u8]) -> Option<u8> {
+    if bytes.len() > HP_MAX_BYTES {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes)
+        .ok()?
+        .trim_start_matches('\u{feff}')
+        .trim();
+    let hp: f64 = text.parse().ok()?;
+    (hp.is_finite() && (0.0..=100.0).contains(&hp)).then(|| {
+        let n = hp.round() as u8;
+        if n == 0 && hp > 0.0 { 1 } else { n }
+    })
+}
+
+async fn read_hp(file: &Path) -> Option<u8> {
+    use tokio::io::AsyncReadExt;
+    let mut bytes = Vec::with_capacity(HP_MAX_BYTES + 1);
+    tokio::fs::File::open(file)
+        .await
+        .ok()?
+        .take(HP_MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .ok()?;
+    parse_hp(&bytes)
+}
+
+/// An absolute path on a drive letter: no network share or device path.
+fn on_a_drive(path: &Path) -> bool {
+    matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_)))
+        && path.is_absolute()
+}
+
+/// The install folder to save for `input`: `None` for an empty one, which clears it. Only a folder on a drive letter
+/// with VTuber Plus's data folder in it.
+async fn install_dir(input: &str) -> Result<Option<PathBuf>, ()> {
+    let input = input.trim();
+    if input.is_empty() {
+        return Ok(None);
+    }
+    let path = PathBuf::from(input);
+    // Checked before the path is touched: opening a share would connect to another machine.
+    if !on_a_drive(&path) {
+        return Err(());
+    }
+    if tokio::fs::metadata(path.join(DATA_DIR))
+        .await
+        .is_ok_and(|m| m.is_dir())
+    {
+        Ok(Some(path))
+    } else {
+        Err(())
+    }
 }
 
 pub(crate) struct VtuberPlusLink {
@@ -91,6 +209,10 @@ pub(crate) struct VtuberPlusLink {
     generation: Arc<AtomicU64>,
     /// The current connection's task and where its commands go.
     task: Mutex<Option<(AbortHandle, mpsc::Sender<String>)>>,
+    health: Arc<watch::Sender<AvatarHealth>>,
+    /// The current health reader's number; a replaced one stops writing the health.
+    health_generation: Arc<AtomicU64>,
+    health_task: Mutex<Option<AbortHandle>>,
 }
 
 /// Why a command was not sent.
@@ -105,30 +227,35 @@ impl VtuberPlusLink {
     /// Connects while the `avatar` module is on, follows its switch, and publishes every status change.
     pub(crate) fn start(data_dir: PathBuf, modules: Arc<Modules>, bus: Arc<EventBus>) -> Arc<Self> {
         bus.retain(STATUS_EVENT, 1);
+        bus.retain(HEALTH_EVENT, 1);
+        let saved = settings::load(&data_dir).vtuber_plus;
         let status = Arc::new(watch::Sender::new(AvatarStatus {
-            address: settings::load(&data_dir).vtuber_plus.address,
+            address: saved.address,
             connected: false,
             expression: Expression::Neutral,
             running: None,
+            install_dir: saved.install_dir.map(|d| d.display().to_string()),
         }));
-        let mut changes = status.subscribe();
-        tokio::spawn(async move {
-            loop {
-                let current = changes.borrow_and_update().clone();
-                publish(&bus, &current);
-                if changes.changed().await.is_err() {
-                    return;
-                }
-            }
-        });
+        publish_changes(
+            bus.clone(),
+            status.subscribe(),
+            STATUS_EVENT,
+            STATUS_VERSION,
+        );
+        let health = Arc::new(watch::Sender::new(AvatarHealth { hp: None }));
+        publish_changes(bus, health.subscribe(), HEALTH_EVENT, HEALTH_VERSION);
         let link = Arc::new(Self {
             data_dir,
             modules,
             status,
             generation: Arc::default(),
             task: Mutex::new(None),
+            health,
+            health_generation: Arc::default(),
+            health_task: Mutex::new(None),
         });
         link.restart();
+        link.restart_health();
         let (weak, mut switches) = (Arc::downgrade(&link), link.modules.changes());
         let mut on = link.modules.is_enabled(modules::AVATAR);
         tokio::spawn(async move {
@@ -138,6 +265,7 @@ impl VtuberPlusLink {
                 if now != on {
                     on = now;
                     link.restart();
+                    link.restart_health();
                 }
             }
         });
@@ -186,6 +314,39 @@ impl VtuberPlusLink {
             },
         ));
         *current = Some((task.abort_handle(), commands));
+    }
+
+    /// Reads `hp.txt` from the saved folder while the module is on; otherwise the health is `null`.
+    fn restart_health(&self) {
+        let mut current = self.health_task.lock().unwrap();
+        // Bumped before anything else, so a replaced reader cannot write after this.
+        let generation = self.health_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        if let Some(old) = current.take() {
+            old.abort();
+        }
+        // Checked again here: settings.json may have been edited or restored from a backup since it was saved.
+        let dir = settings::load(&self.data_dir).vtuber_plus.install_dir;
+        let Some(dir) = dir.filter(|d| on_a_drive(d) && self.modules.is_enabled(modules::AVATAR))
+        else {
+            self.health.send_if_modified(|h| h.hp.take().is_some());
+            return;
+        };
+        let (health, latest) = (self.health.clone(), self.health_generation.clone());
+        let file = dir.join(DATA_DIR).join("hp.txt");
+        let task = tokio::spawn(async move {
+            loop {
+                let hp = read_hp(&file).await;
+                health.send_if_modified(|now| {
+                    let changes = latest.load(Ordering::SeqCst) == generation && now.hp != hp;
+                    if changes {
+                        now.hp = hp;
+                    }
+                    changes
+                });
+                tokio::time::sleep(HEALTH_POLL).await;
+            }
+        });
+        *current = Some(task.abort_handle());
     }
 
     /// Sends one command now, or says why not; a command is never kept for later.
@@ -287,6 +448,10 @@ pub(crate) fn routes(link: Arc<VtuberPlusLink>) -> Router {
             "/api/admin/vtuber-plus",
             get(vtuber_plus_status).put(set_vtuber_plus_address),
         )
+        .route(
+            "/api/admin/vtuber-plus/install-dir",
+            put(set_vtuber_plus_folder),
+        )
         .route("/api/admin/vtuber-plus/expression", put(set_expression))
         .with_state(link)
 }
@@ -329,14 +494,47 @@ pub(crate) async fn set_vtuber_plus_address(
     let Some(address) = integrations::singing_booth::normalized_address(&body.address) else {
         return error(StatusCode::BAD_REQUEST, "vtuber_plus.invalid_address");
     };
-    if settings::update(&link.data_dir, |set| {
-        set.vtuber_plus = VtuberPlusSettings { address }
-    })
-    .is_err()
-    {
+    if settings::update(&link.data_dir, |set| set.vtuber_plus.address = address).is_err() {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
     }
     link.restart();
+    Json(link.status.borrow().clone()).into_response()
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct VtuberPlusFolder {
+    /// An absolute path on a local drive with `VTuber Plus_Data` in it; empty clears it.
+    install_dir: String,
+}
+
+/// Saves VTuber Plus's install folder and reads its health from there.
+#[utoipa::path(
+    put,
+    path = "/api/admin/vtuber-plus/install-dir",
+    tag = "admin",
+    request_body = VtuberPlusFolder,
+    responses(
+        (status = 200, body = AvatarStatus),
+        (status = 400, description = "`vtuber_plus.invalid_folder`: not an absolute path on a local drive, or no `VTuber Plus_Data` in it", body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+pub(crate) async fn set_vtuber_plus_folder(
+    State(link): State<Arc<VtuberPlusLink>>,
+    body: Result<Json<VtuberPlusFolder>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "vtuber_plus.invalid_folder");
+    };
+    let Ok(dir) = install_dir(&body.install_dir).await else {
+        return error(StatusCode::BAD_REQUEST, "vtuber_plus.invalid_folder");
+    };
+    let shown = dir.as_ref().map(|d| d.display().to_string());
+    if settings::update(&link.data_dir, |set| set.vtuber_plus.install_dir = dir).is_err() {
+        return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
+    }
+    link.status.send_modify(|s| s.install_dir = shown);
+    link.restart_health();
     Json(link.status.borrow().clone()).into_response()
 }
 
@@ -368,5 +566,100 @@ pub(crate) async fn set_expression(
     match link.express(body.expression) {
         Ok(()) => Json(link.status.borrow().clone()).into_response(),
         Err(e) => send_error(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toolkit_core::modules::Modules;
+
+    #[test]
+    fn hp_is_a_number_from_0_to_100() {
+        assert_eq!(parse_hp(b"72"), Some(72));
+        assert_eq!(parse_hp(b" 0\r\n"), Some(0));
+        assert_eq!(parse_hp(b"\xef\xbb\xbf100"), Some(100));
+        assert_eq!(parse_hp(b"99.6"), Some(100));
+        // Above 0 is never shown or taken as 0.
+        assert_eq!(parse_hp(b"0.4"), Some(1));
+        assert_eq!(parse_hp(b"0.0"), Some(0));
+        for bad in [&b""[..], b"abc", b"101", b"-1", b"NaN", b"inf", b"\xff"] {
+            assert_eq!(parse_hp(bad), None, "{bad:?}");
+        }
+        let long = format!("{:0>65}", 1);
+        assert_eq!(
+            parse_hp(long.as_bytes()),
+            None,
+            "a file longer than 64 bytes"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_install_folder_is_on_a_local_drive_with_vtuber_plus_data_in_it() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(DATA_DIR)).unwrap();
+        let shown = dir.path().display().to_string();
+        assert_eq!(
+            install_dir(&format!(" {shown} ")).await,
+            Ok(Some(dir.path().to_path_buf()))
+        );
+        assert_eq!(install_dir("  ").await, Ok(None));
+        let empty = tempfile::tempdir().unwrap();
+        for bad in [
+            empty.path().display().to_string(),
+            "VTuber Plus".into(),
+            r"\\server\share\VTuber Plus".into(),
+            format!(r"\\?\{shown}"),
+            r"\\.\C:\VTuber Plus".into(),
+        ] {
+            assert_eq!(install_dir(&bad).await, Err(()), "{bad}");
+        }
+        // A share saved by hand or restored from a backup is never read.
+        assert!(on_a_drive(dir.path()));
+        assert!(!on_a_drive(Path::new(r"\\server\share\VTuber Plus")));
+    }
+
+    #[tokio::test]
+    async fn health_follows_hp_txt_while_the_feature_is_on_and_a_folder_is_set() {
+        let data = tempfile::tempdir().unwrap();
+        let install = tempfile::tempdir().unwrap();
+        let hp = install.path().join(DATA_DIR).join("hp.txt");
+        std::fs::create_dir(install.path().join(DATA_DIR)).unwrap();
+        settings::update(data.path(), |s| {
+            s.vtuber_plus.install_dir = Some(install.path().into())
+        })
+        .unwrap();
+        let modules = Arc::new(Modules::load(data.path().into()));
+        let bus = Arc::new(EventBus::default());
+        let (_, mut events) = bus.subscribe();
+        let _link = VtuberPlusLink::start(data.path().into(), modules.clone(), bus);
+        let next_hp = async |events: &mut tokio::sync::broadcast::Receiver<
+            toolkit_core::bus::Published,
+        >| loop {
+            let text = tokio::time::timeout(Duration::from_secs(5), events.recv())
+                .await
+                .expect("an event in time")
+                .unwrap();
+            let event: serde_json::Value = serde_json::from_str(&text).unwrap();
+            if event["type"] == HEALTH_EVENT {
+                return event["payload"]["hp"].clone();
+            }
+        };
+        // Off at first: no number, and the file is not read.
+        assert_eq!(next_hp(&mut events).await, serde_json::Value::Null);
+        std::fs::write(&hp, "72").unwrap();
+        modules.set_enabled(modules::AVATAR, true).unwrap();
+        assert_eq!(next_hp(&mut events).await, 72);
+        std::fs::write(&hp, "0").unwrap();
+        assert_eq!(next_hp(&mut events).await, 0);
+        // A change only: rewriting the same number sends nothing, so the next event is the file going bad.
+        std::fs::write(&hp, "0").unwrap();
+        tokio::time::sleep(HEALTH_POLL * 2).await;
+        std::fs::write(&hp, "lots").unwrap();
+        assert_eq!(next_hp(&mut events).await, serde_json::Value::Null);
+        std::fs::write(&hp, "100").unwrap();
+        assert_eq!(next_hp(&mut events).await, 100);
+        modules.set_enabled(modules::AVATAR, false).unwrap();
+        assert_eq!(next_hp(&mut events).await, serde_json::Value::Null);
     }
 }

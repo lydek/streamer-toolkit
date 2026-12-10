@@ -147,7 +147,8 @@
       "invalid_address": "位址要是這台電腦的 127.0.0.1:連接埠 或 localhost:連接埠。",
       "invalid_expression": "沒有這個表情。",
       "not_connected": "VTuber Plus 沒有連上：先開啟 VTuber Plus，或檢查設定裡的位址。",
-      "busy": "VTuber Plus 還在處理前面的指令，稍後再試。"
+      "busy": "VTuber Plus 還在處理前面的指令，稍後再試。",
+      "invalid_folder": "安裝資料夾不對：要選本機磁碟上、裡面有「VTuber Plus_Data」的 VTuber Plus 資料夾。"
     },
     "singing_booth": {
       "invalid_address": "位址要是這台電腦的 127.0.0.1:連接埠 或 localhost:連接埠。",

@@ -109,4 +109,15 @@ describe('AvatarPage', () => {
       body: { name: '丟球', steps: [three, { kind: 'throw', item: 0, amount: { mode: 'once', count: 1 }, damage: 0 }] },
     })
   })
+
+  it('shows the health as a number and a bar, and a dash without a number', async () => {
+    client.GET.mockImplementation(async () => ({ data: [], response: new Response(null, { status: 200 }) }) as never)
+    live.value = { ...live.value, hp: null }
+    const w = await page()
+    expect(w.get('.hp-line').text()).toBe('—')
+    live.value = { ...live.value, hp: 72 }
+    await w.vm.$nextTick()
+    expect(w.get('.hp-line').text()).toBe(t('avatar.hpOf', { hp: 72 }))
+    expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('72')
+  })
 })

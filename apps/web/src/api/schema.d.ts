@@ -3661,6 +3661,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/vtuber-plus/install-dir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves VTuber Plus's install folder and reads its health from there. */
+        put: operations["set_vtuber_plus_folder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3938,6 +3955,29 @@ export interface components {
         AvatarFace: "joy" | "angry" | "sorrow" | "fun" | "surprised" | "neutral";
         /** @enum {string} */
         AvatarFx: "blur" | "glitch" | "grayscale" | "pixelate" | "rainbow" | "shake" | "wave";
+        /** @description The `payload` of an `avatar.health` event. */
+        AvatarHealth: {
+            /**
+             * Format: int32
+             * @description 0–100 from VTuber Plus's `hp.txt`; `null` with no folder set, the feature off, or the file missing or not a
+             *     number in range.
+             */
+            hp?: number | null;
+        };
+        /** @description An `avatar.health` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one. */
+        AvatarHealthEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["AvatarHealth"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["AvatarHealthType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        AvatarHealthType: "avatar.health";
         /** @description Thrown, dropped or fed items. */
         AvatarItems: {
             amount: components["schemas"]["AvatarAmount"];
@@ -3960,6 +4000,8 @@ export interface components {
             connected: boolean;
             /** @description The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own). */
             expression: components["schemas"]["Expression"];
+            /** @description VTuber Plus's install folder, read for its health only. Absent when none is set. */
+            install_dir?: string | null;
             /** @description The interaction running now: its ID, or `draft` for a test of one not saved yet. Absent when none is. */
             running?: string | null;
         };
@@ -6276,6 +6318,7 @@ export interface components {
             clip: number;
             counter: number;
             credits: number;
+            health: number;
             leaderboard: number;
             marathon: number;
             other: number;
@@ -7201,6 +7244,8 @@ export interface components {
             version: number;
         };
         SnapshotPayload: {
+            /** @description At most one: VTuber Plus's health, for the health overlay. */
+            "avatar.health"?: components["schemas"]["AvatarHealthEvent"][];
             /** @description At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots. */
             "avatar.status"?: components["schemas"]["AvatarStatusEvent"][];
             /** @description At most one: the latest background music player status. */
@@ -7999,6 +8044,10 @@ export interface components {
         VtuberPlusAddress: {
             /** @description `127.0.0.1:<port>` or `localhost:<port>`. */
             address: string;
+        };
+        VtuberPlusFolder: {
+            /** @description An absolute path on a local drive with `VTuber Plus_Data` in it; empty clears it. */
+            install_dir: string;
         };
         Waiting: {
             /** @description Its overlay is open in OBS right now; when it is not as its turn comes, the item is skipped. */
@@ -18451,6 +18500,46 @@ export interface operations {
             };
             /** @description `vtuber_plus.busy` */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_vtuber_plus_folder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VtuberPlusFolder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarStatus"];
+                };
+            };
+            /** @description `vtuber_plus.invalid_folder`: not an absolute path on a local drive, or no `VTuber Plus_Data` in it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

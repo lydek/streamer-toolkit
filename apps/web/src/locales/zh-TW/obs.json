@@ -345,6 +345,7 @@
       "goals": "目標條",
       "captions": "字幕",
       "avatar": "跳跳",
+      "health": "血條",
       "requests": "觀眾點播",
       "leaderboardOther": "排行榜：其他",
       "shoutouts": "推薦頻道",
@@ -365,6 +366,7 @@
       "goals": "訂閱與小奇點目標",
       "captions": "你說的話",
       "avatar": "麥克風形象",
+      "health": "VTuber Plus 的血量",
       "requests": "觀眾點的 YouTube 影片",
       "leaderboard": "這個榜在這段期間的排名",
       "shoutouts": "推薦頻道時播的 Clip",
@@ -384,7 +386,8 @@
       "warnings": "警語會出現兩份",
       "leaderboard": "排行榜會出現兩份",
       "shoutouts": "Clip 會同時播兩份",
-      "credits": "感謝名單會同時播兩份"
+      "credits": "感謝名單會同時播兩份",
+      "health": "血條會出現兩次"
     }
   },
   "avatar": {
@@ -396,6 +399,9 @@
     "connected": "已連線 · {url}",
     "notConnected": "未連線",
     "current": "目前表情：{face}",
+    "health": "血量",
+    "healthBar": "血條",
+    "hpOf": "{hp} / 100",
     "faces": "表情",
     "face": {
       "joy": "開心",

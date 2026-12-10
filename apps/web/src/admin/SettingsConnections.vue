@@ -181,11 +181,26 @@
           @blur="vtuberPlusAddress.commit()"
         />
       </FormRow>
+      <FormRow :label="t('settings.vtuberPlus.folder')" input-id="vtuber-plus-folder">
+        <div class="folder-row">
+          <InputText
+            id="vtuber-plus-folder"
+            v-model="vtuberPlusFolder.value.value"
+            autocomplete="off"
+            aria-describedby="vtuber-plus-folder-hint"
+            @keydown.enter="vtuberPlusFolder.commit()"
+            @blur="vtuberPlusFolder.commit()"
+          />
+          <Button v-if="canPickFolder" :label="t('settings.vtuberPlus.pick')" severity="secondary" @click="pickFolder" />
+        </div>
+        <template #hint><span id="vtuber-plus-folder-hint">{{ t('settings.vtuberPlus.folderHint') }}</span></template>
+      </FormRow>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
@@ -340,6 +355,26 @@ watch(
 const vtuberPlusAddress = useDrawerSetting(vtuberPlusSaved, async (address) => {
   await api(client.PUT('/api/admin/vtuber-plus', { body: { address } }))
 })
+// Its install folder, read for the health only; the Host checks it. 選擇 needs the desktop app's folder picker.
+const vtuberPlusFolderSaved = ref('')
+watch(
+  () => props.avatar && (props.avatar.install_dir ?? ''),
+  (dir) => {
+    if (dir !== undefined) vtuberPlusFolderSaved.value = dir
+  },
+  { immediate: true },
+)
+const vtuberPlusFolder = useDrawerSetting(vtuberPlusFolderSaved, async (installDir) => {
+  await api(client.PUT('/api/admin/vtuber-plus/install-dir', { body: { install_dir: installDir } }))
+})
+// Tauri's IPC is injected into the desktop app's windows only (not a browser or the E2E harness).
+const canPickFolder = '__TAURI_INTERNALS__' in window
+async function pickFolder() {
+  const dir = await invoke<string | null>('pick_vtuber_plus_folder').catch(() => null)
+  if (!dir) return
+  vtuberPlusFolder.value.value = dir
+  await vtuberPlusFolder.commit()
+}
 
 // Signing out from the card head: the sign-in button that replaces it takes focus.
 const twitchBody = ref<HTMLElement>()
@@ -389,6 +424,16 @@ defineExpose({
 <style scoped src="./settingsCard.css"></style>
 
 <style scoped>
+.folder-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.folder-row .p-inputtext {
+  flex: 1;
+  min-width: 0;
+}
+
 .obs-form {
   border-top: 1px solid var(--p-surface-800);
 }

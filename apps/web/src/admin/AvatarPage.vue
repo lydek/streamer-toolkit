@@ -11,6 +11,20 @@
           <p class="empty-cell">
             {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
           </p>
+          <dl class="health">
+            <dt id="av-hp">{{ t('avatar.health') }}</dt>
+            <dd class="hp-line">
+              <span v-if="hp != null" class="meter" role="meter" aria-labelledby="av-hp" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="hp">
+                <i :style="{ transform: `scaleX(${hp / 100})` }"></i>
+              </span>
+              <span v-else class="meter" aria-hidden="true">
+                <i :style="{ transform: `scaleX(${(hp ?? 0) / 100})` }"></i>
+              </span>
+              <b>{{ hp != null ? t('avatar.hpOf', { hp }) : '—' }}</b>
+            </dd>
+            <dt>{{ t('avatar.healthBar') }}</dt>
+            <dd><ObsStatusLink overlay="/overlay/health/" /></dd>
+          </dl>
         </section>
         <section class="tbl-wrap" aria-labelledby="av-vseeface">
           <div class="tbl-top">
@@ -89,6 +103,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
 import { CUSTOM, FACES, type Step, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
 import FullPage from './FullPage.vue'
+import ObsStatusLink from './ObsStatusLink.vue'
 import { useLiveEvents } from './liveState'
 import { errorToast, infoToast, successToast } from './toasts'
 
@@ -97,6 +112,7 @@ type Interaction = Schemas['InteractionBody']
 const { t } = useI18n()
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
+const hp = computed(() => live.value.hp)
 const toast = useToast()
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 // The page follows the face from `avatar.status`; a refusal (VTuber Plus just closed) shows as a toast.
@@ -167,6 +183,46 @@ async function stop(i: Interaction) {
 
 .tbl-foot.add {
   justify-content: flex-end;
+}
+
+.health {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.625rem 1rem;
+  align-items: center;
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.health dd {
+  margin: 0;
+}
+
+.hp-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.meter {
+  flex: 1;
+  max-width: 20rem;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--p-content-border-color);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--p-green-500);
+  transform-origin: left;
+  transition: transform 0.12s;
+}
+
+.hp-line b {
+  font-variant-numeric: tabular-nums;
 }
 
 .avatar {

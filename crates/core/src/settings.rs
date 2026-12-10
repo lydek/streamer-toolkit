@@ -657,17 +657,21 @@ impl Default for SingingBoothSettings {
     }
 }
 
-/// 虛擬形象: VTuber Plus's WebSocket address, `<host>:<port>` on this machine.
+/// 虛擬形象: VTuber Plus's WebSocket address, `<host>:<port>` on this machine, and where it is installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct VtuberPlusSettings {
     pub address: String,
+    /// VTuber Plus's folder on a local drive; only its `VTuber Plus_Data\hp.txt` is read. `None`: no health.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_dir: Option<PathBuf>,
 }
 
 impl Default for VtuberPlusSettings {
     fn default() -> Self {
         Self {
             address: "localhost:4430".into(),
+            install_dir: None,
         }
     }
 }
