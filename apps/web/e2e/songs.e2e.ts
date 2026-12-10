@@ -154,14 +154,18 @@ test('KEY and a row’s 練唱 work from the keyboard, and fit at 390px', async 
 })
 
 test('switch rows: a long label stays on one line with the switch at the right end, and the hint runs under both', async ({ page }) => {
-  for (const [width, textSize] of [[1440, 100], [1440, 150], [390, 100]] as const) {
-    await mockAdmin(page, { modules, overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
-    await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
-    await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { blocked: [], favor_old: true, fuzzy: true, hints: true, per_viewer: 2, random_days: 7, same_song_days: 3, reward_id: null, random_reward_id: null }, replies: {} } }))
-    await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
-    await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  let textSize = 100
+  await mockAdmin(page, { modules, overview: { client_id: 'cid', scopes: [], irc_connected: true, status: { state: 'signed_in', user_id: '42', login: 'me' } } })
+  await page.route('**/api/admin/text-size', (r) => r.fulfill({ json: textSize }))
+  await page.route('**/api/admin/song-rules', (r) => r.fulfill({ json: { rules: { blocked: [], favor_old: true, fuzzy: true, hints: true, per_viewer: 2, random_days: 7, same_song_days: 3, reward_id: null, random_reward_id: null }, replies: {} } }))
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+  for (const [width, size] of [[1440, 100], [1440, 150], [390, 100]] as const) {
+    textSize = size
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/admin/song-rules')
+    // The text size comes from its own request, which may answer after the rules.
+    await expect(page.locator('html')).toHaveCSS('font-size', `${(16 * size) / 100}px`)
     for (const id of ['sr-fuzzy', 'sr-hint']) {
       const label = page.locator(`#${id}`)
       const row = label.locator('xpath=..')

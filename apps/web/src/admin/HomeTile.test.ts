@@ -48,3 +48,16 @@ it('a throttled line rebuilt with the same fields does not hold back the next re
   await nextTick()
   expect(w.text()).toContain('c')
 })
+
+it('a line that changes only its number or unit is a real change', async () => {
+  const line = (num: string, unit: string) => ({ state: 'ready' as const, text: 'x', num, unit })
+  const w = mount(HomeTile, {
+    // `immediate` like the scene tile, whose scene name is the line's `num`.
+    props: { id: 'scene', name: '場景與模式', icon: 'pi pi-images', tint: 'blue', line: line('Game', '個'), expanded: false, immediate: true },
+    global: { plugins: [testRouter(), i18n] },
+  })
+  await w.setProps({ line: line('BRB', '個') })
+  expect(w.text()).toContain('BRB')
+  await w.setProps({ line: line('BRB', '首') })
+  expect(w.text()).toContain('首')
+})
