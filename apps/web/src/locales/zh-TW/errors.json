@@ -339,6 +339,13 @@
       "devices_full": "已經有 10 台裝置，請先撤銷一台。",
       "device_not_found": "找不到這台裝置，可能已經撤銷了。",
       "save_failed": "配對資料儲存失敗；重開本工具後可能要再撤銷一次。"
+    },
+    "avatar": {
+      "invalid": "互動的內容不對：名稱 1 到 40 字，1 到 5 個步驟，每個值都在上限內。",
+      "not_found": "找不到這個互動，可能已經刪除。",
+      "not_connected": "VTuber Plus 沒有連上：先開啟 VTuber Plus，或檢查設定裡的位址。",
+      "queue_full": "排隊中的互動已滿（20 個），等前面的跑完再試。",
+      "storage_failed": "互動沒有存起來，請再試一次。"
     }
   }
 }

@@ -82,7 +82,7 @@ describe('虛擬形象', () => {
     expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected')])
     expect(w.get('a[href$="/settings/connections#vtuber-plus"]').text()).toBe(t('avatar.setup'))
     expect(button(w, t('avatar.setup')).attributes('disabled')).toBeDefined()
-    expect(w.get('.empty').text()).toBe(t('avatar.noItems'))
+    expect(w.get('.empty').text()).toBe(t('avatar.noInteractions'))
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
   })
 

@@ -90,6 +90,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/avatar/interactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_interactions"];
+        put?: never;
+        post: operations["create_interaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/avatar/interactions/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops the running interaction with this key and drops the same one waiting. */
+        post: operations["stop_interaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/avatar/interactions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queues the steps; they start once the interactions before them end (`running` in `avatar.status` says when). */
+        post: operations["test_interaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/avatar/interactions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_interaction"];
+        post?: never;
+        /** Deletes an interaction; a run of it already queued still plays. */
+        delete: operations["delete_interaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backup": {
         parameters: {
             query?: never;
@@ -3848,6 +3915,43 @@ export interface components {
             /** @enum {string} */
             state: "failed";
         };
+        /**
+         * @description Effects with nothing to set.
+         * @enum {string}
+         */
+        AvatarAction: "confetti" | "bucket" | "splash" | "goo" | "yeet" | "bonk" | "alien" | "spin" | "head_pat" | "light" | "bloom";
+        AvatarAmount: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            mode: "once";
+        } | {
+            /** @enum {string} */
+            mode: "for_seconds";
+            /** Format: int32 */
+            seconds: number;
+        };
+        /**
+         * @description The faces VTuber Plus takes.
+         * @enum {string}
+         */
+        AvatarFace: "joy" | "angry" | "sorrow" | "fun" | "surprised" | "neutral";
+        /** @enum {string} */
+        AvatarFx: "blur" | "glitch" | "grayscale" | "pixelate" | "rainbow" | "shake" | "wave";
+        /** @description Thrown, dropped or fed items. */
+        AvatarItems: {
+            amount: components["schemas"]["AvatarAmount"];
+            /**
+             * Format: int32
+             * @description −100 to 100 per item; negative heals.
+             */
+            damage: number;
+            /**
+             * Format: int32
+             * @description The built-in item's number from 0 (or one typed in, 0–99); `-1`: each one random.
+             */
+            item: number;
+        };
         /** @description The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`. */
         AvatarStatus: {
             /** @description `<host>:<port>` on this machine. */
@@ -3856,6 +3960,8 @@ export interface components {
             connected: boolean;
             /** @description The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own). */
             expression: components["schemas"]["Expression"];
+            /** @description The interaction running now: its ID, or `draft` for a test of one not saved yet. Absent when none is. */
+            running?: string | null;
         };
         /** @description An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one. */
         AvatarStatusEvent: {
@@ -3871,6 +3977,42 @@ export interface components {
         };
         /** @enum {string} */
         AvatarStatusType: "avatar.status";
+        /** @description One thing the avatar does. */
+        AvatarStep: (components["schemas"]["AvatarItems"] & {
+            /** @enum {string} */
+            kind: "throw";
+        }) | (components["schemas"]["AvatarItems"] & {
+            /** @enum {string} */
+            kind: "drop";
+        }) | (components["schemas"]["AvatarItems"] & {
+            /** @enum {string} */
+            kind: "food";
+        }) | {
+            effect: components["schemas"]["AvatarTimedEffect"];
+            /** @enum {string} */
+            kind: "timed";
+            /** Format: int32 */
+            seconds: number;
+        } | {
+            face: components["schemas"]["AvatarFace"];
+            /** @enum {string} */
+            kind: "expression";
+        } | {
+            /** Format: int32 */
+            camera: number;
+            /** @enum {string} */
+            kind: "camera";
+        } | {
+            fx: components["schemas"]["AvatarFx"];
+            /** @enum {string} */
+            kind: "fx";
+        } | {
+            action: components["schemas"]["AvatarAction"];
+            /** @enum {string} */
+            kind: "action";
+        };
+        /** @enum {string} */
+        AvatarTimedEffect: "big_head" | "fire" | "freeze" | "stink" | "glasses";
         /** @description How large the data and the media in this folder are now, in bytes. */
         BackupSizes: {
             /** Format: int64 */
@@ -5533,6 +5675,28 @@ export interface components {
              * @description The loudest channel's peak in dB, after the fader; -100 means silent.
              */
             peakDb: number;
+        };
+        /** @description An interaction. `name` is broadcaster text: render it as text. */
+        InteractionBody: {
+            id: string;
+            name: string;
+            steps: components["schemas"]["AvatarStep"][];
+        };
+        InteractionInput: {
+            /** @description 1–40 characters after trimming; names may repeat. */
+            name: string;
+            /** @description 1–5, sent in order. */
+            steps: components["schemas"]["AvatarStep"][];
+        };
+        InteractionStop: {
+            /** @description `running` from `avatar.status`: an interaction's ID, or `draft` for a test of one not saved yet. */
+            key: string;
+        };
+        InteractionTest: {
+            /** @description The saved interaction they belong to; none for one not saved yet. */
+            id?: string | null;
+            /** @description The steps as they are in the dialog now, checked like a save. */
+            steps: components["schemas"]["AvatarStep"][];
         };
         ItemBody: {
             /** @description Shows or hides the item; absent leaves it. */
@@ -8059,6 +8223,243 @@ export interface operations {
                 };
             };
             /** @description `alerts.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_interactions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionBody"][];
+                };
+            };
+            /** @description `avatar.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionBody"];
+                };
+            };
+            /** @description `avatar.invalid`: an empty or too long name, or a step out of its limits */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stop_interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionStop"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `avatar.invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionTest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `avatar.invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.not_connected`: VTuber Plus is not connected; nothing is queued */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.queue_full`: 20 are already waiting */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InteractionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionBody"];
+                };
+            };
+            /** @description `avatar.invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_interaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `avatar.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `avatar.storage_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

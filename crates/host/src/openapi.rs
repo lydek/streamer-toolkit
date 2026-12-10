@@ -218,6 +218,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     doc.merge(redemption::openapi());
     doc.merge(checkin::openapi());
     doc.merge(counter::openapi());
+    doc.merge(avatar::openapi());
     doc.merge(bot::openapi());
     doc.merge(songs::openapi());
     doc.merge(overlays::openapi());

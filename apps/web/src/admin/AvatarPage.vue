@@ -1,6 +1,5 @@
 <template>
-  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection and its faces. Interactions and VSeeFace are not built yet (grey);
-       the interaction examples show in dev mode only. -->
+  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection, its faces and its interactions. VSeeFace is not built yet (grey). -->
   <FullPage :status="status?.connected ? t('avatar.current', { face: t(`avatar.face.${status.expression}`) }) : undefined">
     <div class="avatar">
       <div class="apps">
@@ -36,71 +35,138 @@
         </div>
       </section>
 
-      <section class="tbl-wrap" aria-labelledby="av-items">
-        <h3 id="av-items" class="tbl-head">{{ t('avatar.items') }}</h3>
-        <table v-if="preview" class="table">
+      <section class="tbl-wrap" aria-labelledby="av-interactions">
+        <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
+        <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+        <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
+        <table v-else class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('avatar.itemName') }}</th>
-              <th scope="col">{{ t('avatar.itemAction') }}</th>
-              <th scope="col">{{ t('avatar.itemObject') }}</th>
-              <th scope="col" class="num">{{ t('avatar.itemCount') }}</th>
+              <th scope="col">{{ t('avatar.name') }}</th>
+              <th scope="col">{{ t('avatar.content') }}</th>
               <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
+              <th scope="col"><span class="sr-only">{{ t('avatar.editTitle') }}</span></th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="i in preview.avatarItems" :key="i.name">
-              <td :data-label="t('avatar.itemName')">{{ i.name }}</td>
-              <td :data-label="t('avatar.itemAction')"><code>{{ i.action }}</code></td>
-              <td :data-label="t('avatar.itemObject')">{{ i.item }}</td>
-              <td :data-label="t('avatar.itemCount')" class="num">{{ i.count }}</td>
-              <td class="end"><Button :label="t('avatar.test')" text size="small" disabled /></td>
+            <tr v-for="i in interactions" :key="i.id">
+              <th scope="row">{{ i.name }}</th>
+              <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
+              <td class="end">
+                <Button
+                  v-if="status?.running === i.id"
+                  :label="t('avatar.stop')"
+                  icon="pi pi-stop"
+                  severity="secondary"
+                  size="small"
+                  :aria-label="t('avatar.stopLabel', { name: i.name })"
+                  @click="stop(i)"
+                />
+                <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" size="small" @click="test(i)" />
+              </td>
+              <td class="end">
+                <Button icon="pi pi-pencil" text :aria-label="t('avatar.editLabel', { name: i.name })" @click="dialog?.open(i)" />
+              </td>
             </tr>
           </tbody>
         </table>
-        <div v-else class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noItems') }}</b></div>
-        <div class="tbl-foot">
-          <span class="note">{{ t('avatar.itemsNote') }}</span>
-          <Button :label="t('avatar.addItem')" icon="pi pi-plus" text disabled />
+        <div class="tbl-foot add">
+          <Button :label="t('avatar.add')" icon="pi pi-plus" text @click="dialog?.open()" />
         </div>
       </section>
     </div>
+    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" />
   </FullPage>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { computed, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
+import { CUSTOM, FACES, type Step, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
-import { errorToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 
-const FACES: Schemas['Expression'][] = ['joy', 'angry', 'sorrow', 'fun', 'surprised', 'neutral']
+type Interaction = Schemas['InteractionBody']
 
 const { t } = useI18n()
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
 const toast = useToast()
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 // The page follows the face from `avatar.status`; a refusal (VTuber Plus just closed) shows as a toast.
 async function express(expression: Schemas['Expression']) {
   try {
     await api(client.PUT('/api/admin/vtuber-plus/expression', { body: { expression } }))
   } catch (e) {
-    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+    toast.add(errorToast(message(e)))
   }
 }
-const preview = shallowRef<typeof import('./preview/scene')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.value = m))
+
+const interactions = ref<Interaction[]>([])
+const loadFailed = ref('')
+const dialog = ref<InstanceType<typeof AvatarInteractionDialog>>()
+async function load() {
+  try {
+    interactions.value = await api(client.GET('/api/admin/avatar/interactions'))
+    loadFailed.value = ''
+  } catch (e) {
+    loadFailed.value = message(e)
+  }
+}
+void load()
+
+/** A step as the prototype lists it, e.g. 「掉落 鐵砧 · 傷害 30」. */
+function stepText(s: Step) {
+  const f = toForm(s)
+  const act = t(`avatar.act.${f.act}`)
+  if (isItems(f.act)) {
+    const item = f.what === CUSTOM ? t('avatar.item.number', { n: f.idx }) : t(`avatar.item.${f.what}`)
+    const parts = [`${act} ${item}`]
+    if (f.mode === 'for_seconds') parts.push(t('avatar.summary.forSeconds', { n: f.n }))
+    else if (f.n > 1) parts.push(t('avatar.summary.count', { n: f.n }))
+    if (f.damage) parts.push(t('avatar.summary.damage', { n: f.damage }))
+    return parts.join(' · ')
+  }
+  if (isTimed(f.act)) return `${act} · ${t('avatar.summary.reset', { n: f.n })}`
+  if (f.act === 'expression') return `${act} ${t(`avatar.face.${f.what}`)}`
+  if (f.act === 'camera') return `${act} ${t('avatar.cameraN', { n: f.what })}`
+  if (f.act === 'fx') return `${act} ${t(`avatar.fx.${f.what}`)}`
+  return act
+}
+
+async function test(i: Interaction) {
+  try {
+    await api(client.POST('/api/admin/avatar/interactions/test', { body: { steps: i.steps, id: i.id } }))
+    const n = runSeconds(i.steps)
+    toast.add(successToast(n ? t('avatar.sentFor', { name: i.name, n }) : t('avatar.sent', { name: i.name })))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+async function stop(i: Interaction) {
+  try {
+    await api(client.POST('/api/admin/avatar/interactions/stop', { body: { key: i.id } }))
+    toast.add(infoToast(t('avatar.stopped', { name: i.name })))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
 </script>
 
 <style scoped>
 .end {
   text-align: end;
+}
+
+.tbl-foot.add {
+  justify-content: flex-end;
 }
 
 .avatar {

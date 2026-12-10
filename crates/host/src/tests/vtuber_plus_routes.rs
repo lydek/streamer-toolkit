@@ -155,3 +155,93 @@ async fn connects_only_to_this_machine_and_only_while_the_avatar_feature_is_on()
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(body["code"], "vtuber_plus.not_connected");
 }
+
+/// Polls the status until `check` holds, for at most 10 s.
+async fn until(app: &Router, check: impl Fn(&serde_json::Value) -> bool) -> serde_json::Value {
+    for _ in 0..100 {
+        let (_, status) = call(app, Method::GET, "/api/admin/vtuber-plus", None).await;
+        if check(&status) {
+            return status;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("the status never matched");
+}
+
+#[tokio::test]
+async fn interactions_run_through_vtuber_plus_show_as_running_and_stop_when_it_goes_away() {
+    let app = app();
+    let (vtuber_plus, got) = fake_vtuber_plus().await;
+    let address = serde_json::json!({ "address": vtuber_plus });
+    call(&app, Method::PUT, "/api/admin/vtuber-plus", Some(address)).await;
+    let rain = serde_json::json!([
+        { "kind": "expression", "face": "sorrow" },
+        { "kind": "throw", "item": -1, "amount": { "mode": "for_seconds", "seconds": 30 }, "damage": 0 },
+    ]);
+    // Not connected: refused, nothing queued.
+    let test = serde_json::json!({ "steps": rain });
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/admin/avatar/interactions/test",
+        Some(test.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "avatar.not_connected");
+
+    let on = serde_json::json!({ "enabled": true });
+    call(&app, Method::PUT, "/api/admin/modules/avatar", Some(on)).await;
+    wait_for(&app, true).await;
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/avatar/interactions/test",
+        Some(test.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    // An unsaved test runs as `draft`, and its face becomes the current one.
+    let now = until(&app, |s| {
+        s["running"] == "draft" && s["expression"] == "sorrow"
+    })
+    .await;
+    assert_eq!(now["connected"], true);
+    let stop = serde_json::json!({ "key": "draft" });
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/avatar/interactions/stop",
+        Some(stop),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    until(&app, |s| s.get("running").is_none()).await;
+    assert_eq!(
+        got.lock().unwrap()[..2],
+        ["VTP_Expression:Sorrow", "VTP_Throw:1:-1:0:0"]
+    );
+
+    // VTuber Plus goes away mid-run: the run stops and the queue is cleared.
+    call(
+        &app,
+        Method::POST,
+        "/api/admin/avatar/interactions/test",
+        Some(test.clone()),
+    )
+    .await;
+    call(
+        &app,
+        Method::POST,
+        "/api/admin/avatar/interactions/test",
+        Some(test),
+    )
+    .await;
+    until(&app, |s| s["running"] == "draft").await;
+    let off = serde_json::json!({ "enabled": false });
+    call(&app, Method::PUT, "/api/admin/modules/avatar", Some(off)).await;
+    until(&app, |s| {
+        s["connected"] == false && s.get("running").is_none()
+    })
+    .await;
+}

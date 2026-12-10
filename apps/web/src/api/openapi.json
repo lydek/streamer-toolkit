@@ -209,6 +209,279 @@
         }
       }
     },
+    "/api/admin/avatar/interactions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_interactions",
+        "responses": {
+          "200": {
+            "description": "Oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InteractionBody"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`avatar.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "create_interaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractionBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`avatar.invalid`: an empty or too long name, or a step out of its limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`avatar.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/avatar/interactions/stop": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Stops the running interaction with this key and drops the same one waiting.",
+        "operationId": "stop_interaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`avatar.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/avatar/interactions/test": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Queues the steps; they start once the interactions before them end (`running` in `avatar.status` says when).",
+        "operationId": "test_interaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`avatar.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`avatar.not_connected`: VTuber Plus is not connected; nothing is queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`avatar.queue_full`: 20 are already waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/avatar/interactions/{id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "update_interaction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InteractionBody"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`avatar.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`avatar.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`avatar.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Deletes an interaction; a run of it already queued still plays.",
+        "operationId": "delete_interaction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`avatar.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`avatar.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/backup": {
       "get": {
         "tags": [
@@ -12603,6 +12876,117 @@
         ],
         "description": "What the admin UI may see; never contains tokens."
       },
+      "AvatarAction": {
+        "type": "string",
+        "description": "Effects with nothing to set.",
+        "enum": [
+          "confetti",
+          "bucket",
+          "splash",
+          "goo",
+          "yeet",
+          "bonk",
+          "alien",
+          "spin",
+          "head_pat",
+          "light",
+          "bloom"
+        ]
+      },
+      "AvatarAmount": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "1–50 at once.",
+            "required": [
+              "count",
+              "mode"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "once"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One every second for 1–30 seconds.",
+            "required": [
+              "seconds",
+              "mode"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "for_seconds"
+                ]
+              },
+              "seconds": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "AvatarFace": {
+        "type": "string",
+        "description": "The faces VTuber Plus takes.",
+        "enum": [
+          "joy",
+          "angry",
+          "sorrow",
+          "fun",
+          "surprised",
+          "neutral"
+        ]
+      },
+      "AvatarFx": {
+        "type": "string",
+        "enum": [
+          "blur",
+          "glitch",
+          "grayscale",
+          "pixelate",
+          "rainbow",
+          "shake",
+          "wave"
+        ]
+      },
+      "AvatarItems": {
+        "type": "object",
+        "description": "Thrown, dropped or fed items.",
+        "required": [
+          "item",
+          "amount",
+          "damage"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/AvatarAmount"
+          },
+          "damage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "−100 to 100 per item; negative heals."
+          },
+          "item": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The built-in item's number from 0 (or one typed in, 0–99); `-1`: each one random."
+          }
+        }
+      },
       "AvatarStatus": {
         "type": "object",
         "description": "The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`.",
@@ -12623,6 +13007,13 @@
           "expression": {
             "$ref": "#/components/schemas/Expression",
             "description": "The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own)."
+          },
+          "running": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The interaction running now: its ID, or `draft` for a test of one not saved yet. Absent when none is."
           }
         }
       },
@@ -12670,6 +13061,185 @@
         "type": "string",
         "enum": [
           "avatar.status"
+        ]
+      },
+      "AvatarStep": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AvatarItems"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "throw"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AvatarItems"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "drop"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AvatarItems"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "food"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "An effect VTuber Plus takes off by itself after `seconds` (1–30).",
+            "required": [
+              "effect",
+              "seconds",
+              "kind"
+            ],
+            "properties": {
+              "effect": {
+                "$ref": "#/components/schemas/AvatarTimedEffect"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "timed"
+                ]
+              },
+              "seconds": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Stays until another face is sent; also becomes the page's current face.",
+            "required": [
+              "face",
+              "kind"
+            ],
+            "properties": {
+              "face": {
+                "$ref": "#/components/schemas/AvatarFace"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "expression"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "VTuber Plus's camera 1–9.",
+            "required": [
+              "camera",
+              "kind"
+            ],
+            "properties": {
+              "camera": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "camera"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "fx",
+              "kind"
+            ],
+            "properties": {
+              "fx": {
+                "$ref": "#/components/schemas/AvatarFx"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fx"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action",
+              "kind"
+            ],
+            "properties": {
+              "action": {
+                "$ref": "#/components/schemas/AvatarAction"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One thing the avatar does."
+      },
+      "AvatarTimedEffect": {
+        "type": "string",
+        "enum": [
+          "big_head",
+          "fire",
+          "freeze",
+          "stink",
+          "glasses"
         ]
       },
       "BackupSizes": {
@@ -17099,6 +17669,83 @@
             "type": "number",
             "format": "float",
             "description": "The loudest channel's peak in dB, after the fader; -100 means silent."
+          }
+        }
+      },
+      "InteractionBody": {
+        "type": "object",
+        "description": "An interaction. `name` is broadcaster text: render it as text.",
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarStep"
+            }
+          }
+        }
+      },
+      "InteractionInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "1–40 characters after trimming; names may repeat."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarStep"
+            },
+            "description": "1–5, sent in order."
+          }
+        }
+      },
+      "InteractionStop": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "`running` from `avatar.status`: an interaction's ID, or `draft` for a test of one not saved yet."
+          }
+        }
+      },
+      "InteractionTest": {
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The saved interaction they belong to; none for one not saved yet."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarStep"
+            },
+            "description": "The steps as they are in the dialog now, checked like a save."
           }
         }
       },
