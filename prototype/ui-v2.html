@@ -467,8 +467,10 @@ body.dock-left .rail { right: auto; left: 0; border-right: 1px solid var(--s700)
 .seg input:checked + span { background: var(--s900); color: var(--s0); box-shadow: 0 0 0 1px var(--s500); }
 .seg input:disabled + span { cursor: not-allowed; color: var(--s500); }
 .seg input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
-.brand[data-go] { cursor: pointer; border-radius: var(--radius); }
-.brand[data-go]:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.brand [data-go] { cursor: pointer; }
+.brand h1 a { color: inherit; text-decoration: none; }
+.brand h1 a:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+.brand:has(h1 a:focus-visible) .logo { outline: 2px solid var(--primary); outline-offset: 4px; } /* the title is clipped on phones */
 .pill .meta { color: var(--s300); font-variant-numeric: tabular-nums; }
 .pill.live { background: var(--t-red); }
 .obs-out { padding-left: 0.5rem; border-left: 1px solid var(--s600); color: var(--red); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
@@ -1048,7 +1050,16 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .native-win.bubble > div { justify-self: start; padding: 0.25rem 0.625rem; border-radius: 0.875rem; background: #ffffffe6; color: #1a1a2a; }
 .native-win.bubble b[style] { filter: brightness(0.5); } /* name colours made for a dark window, darkened on the white bubble as its template does */
 kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--s600); border-bottom-width: 2px; border-radius: 4px; background: var(--s800); font: 0.8125rem Consolas, monospace; text-align: center; }
-.row.hk { grid-template-columns: minmax(10rem, 1fr) auto auto; }
+.row.hk { grid-template-columns: minmax(10rem, 1fr) auto 7rem; }
+.row.hk small { display: block; color: var(--red); }
+.row.hk .tag { margin-left: 0.5rem; }
+.tag-link { border: 0; cursor: pointer; font: inherit; font-size: 0.75rem; text-decoration: underline; }
+.row.hk small .btn { padding: 0; font-size: inherit; }
+#view-bot.feat-off > .banner.page:not([hidden]) { display: flex !important; }
+.pending-item[hidden], .check-list li[hidden] { display: none; }
+.hk-act { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; }
+#hk-list.off .row:not([data-hk="unlock"]) kbd { opacity: 0.4; }
+#hk-capture { justify-content: center; min-height: 2.75rem; }
 .logs { list-style: none; margin: 0; padding: 0 1.25rem; font-size: 0.875rem; }
 .logs li { display: grid; grid-template-columns: 5.5rem 3rem 12rem 1fr; gap: 0.75rem; align-items: baseline; padding: 0.5rem 0; border-top: 1px solid var(--s800); }
 .logs time { color: var(--s400); font-variant-numeric: tabular-nums; }
@@ -1071,7 +1082,23 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .audit time { color: var(--s400); font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .logs li { grid-template-columns: 5rem 1fr; } .logs code, .logs li > span:last-child { grid-column: 1 / -1; } .auto-row, .row.hk { grid-template-columns: 1fr; } }
 
-.brand small.profile { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--s300); }
+.brand .profile { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; border: 1px solid var(--s700); border-radius: 999px; background: var(--s900); color: var(--s300); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.brand .profile:hover { border-color: var(--primary); }
+#pf-top-name { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.pf-pick b { margin-right: 0.25rem; }
+.pf-done { margin-bottom: 0.75rem; }
+.pf-table { width: 100%; border-collapse: collapse; }
+.pf-table th, .pf-table td { padding: 0.5rem 0.625rem; border-bottom: 1px solid var(--s800); text-align: center; white-space: nowrap; }
+.pf-table th:first-child { text-align: left; color: var(--s400); font-weight: 400; }
+@media (max-width: 600px) { .pf-wrap { padding-inline: 0.5rem !important; } .pf-table { font-size: 0.8125rem; } .pf-table th, .pf-table td { padding-inline: 0.1875rem; } .pf-table .btn { padding-inline: 0.5rem; } }
+.pf-table .on { background: var(--s800); }
+.pf-col { display: grid; justify-items: center; gap: 0.25rem; }
+.pf-col > span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.pf-col b { width: max-content; max-width: 6em; white-space: normal; overflow-wrap: anywhere; }
+.pf-table thead th { vertical-align: top; }
+@media (max-width: 600px) { .pf-col b { max-width: 4em; } }
+.brand .profile[hidden] { display: none; }
 /* ---------- modes, queue, credits, SO, overlays, avatar extras, card editor ---------- */
 .modes { display: inline-flex; padding: 0.1875rem; border-radius: 999px; background: var(--s900); }
 .modes button { display: flex; align-items: center; gap: 0.375rem; padding: 0.3125rem 0.75rem; border: 0; border-radius: 999px; background: none; color: var(--s300); cursor: pointer; font-size: 0.875rem; }
@@ -1246,6 +1273,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .np input { position: absolute; opacity: 0; }
 .np span { color: var(--s400); font-size: 0.875rem; }
 .np:has(input:checked) { border-color: var(--primary); }
+.np.off { opacity: 0.5; cursor: not-allowed; }
 .np:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 /* ---------- layout variants (prototype switch) ---------- */
 .sidenav, .tabbar { display: none; }
@@ -1495,7 +1523,7 @@ body.tabs-bottom .dock { height: calc(100vh - 3.25rem); }
   .tile .badge-icon { width: 2.25rem; height: 2.25rem; font-size: 1rem; }
   body.l-tabs .shell { padding-bottom: 5rem; }
   .topbar { gap: 0.5rem; margin-bottom: 1rem; }
-  .topbar .pill:not(.live), #live-meta, .brand small.profile { display: none; }
+  .topbar .pill:not(.live), #live-meta, .brand .profile { display: none; }
   .modes button { font-size: 0; gap: 0; padding: 0.375rem 0.5rem; }
   .modes button .pi { font-size: 0.875rem; }
   .brand h1 { font-size: 1.0625rem; }
@@ -1535,6 +1563,8 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
   .player, .player.mini { grid-template-columns: 1fr !important; }
   .mode-grid, .credit-grid, .ctr-grid, .outs, .tpl-grid, .expr, .combos { grid-template-columns: 1fr; }
   .row, .auto-row, .row.hk, .slot-list .row { grid-template-columns: 1fr !important; }
+  .row.hk { grid-template-columns: 1fr auto !important; }
+  .row.hk > span:first-child { grid-column: 1 / -1; }
   .row .hint { grid-column: 1; }
   /* A switch stays beside its label at the right end, as in the app. Auto-reply rows (label, message, switch) stay stacked. */
   .row:not(.auto-row):has(> label.switch) { grid-template-columns: minmax(0, 1fr) auto !important; }
@@ -2211,9 +2241,9 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
 </nav>
 <div class="shell">
   <header class="topbar">
-    <div class="brand" data-go="home" role="link" tabindex="0" aria-label="回首頁">
-      <div class="logo" aria-hidden="true"><i class="pi pi-video"></i></div>
-      <div><h1>Streamer Toolkit</h1><small class="profile">設定檔：唱歌台 <i class="pi pi-angle-down"></i></small></div>
+    <div class="brand">
+      <div class="logo" data-go="home" aria-hidden="true"><i class="pi pi-video"></i></div>
+      <div><h1><a href="#" data-go="home" title="回首頁">Streamer Toolkit</a></h1><button type="button" class="profile" id="pf-top-btn" aria-haspopup="menu" aria-expanded="false"><span id="pf-top-name"></span><i class="pi pi-angle-down" aria-hidden="true"></i></button></div>
     </div>
     <div class="modes" role="group" aria-label="模式">
       <button type="button" aria-pressed="true" data-mode="唱歌"><i class="pi pi-microphone"></i>唱歌</button>
@@ -2470,6 +2500,10 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
     <span class="muted ws-auto" id="ws-auto" hidden></span>
     <button class="btn btn-secondary" type="button" id="ws-edit-btn" style="margin-left:auto"><i class="pi pi-pencil"></i>編輯首頁</button>
   </div>
+  <div id="pf-home" hidden>
+    <div class="pf-pick" id="pf-pick" role="group" aria-label="今天播哪一組設定檔"></div>
+  </div>
+  <div class="banner info pf-done" hidden><i class="pi pi-check"></i><span></span><button class="btn btn-text" type="button" data-pf-undo>復原</button><button class="icon-btn" type="button" data-pf-close aria-label="關閉"><i class="pi pi-times"></i></button></div>
   <div class="arrange-bar" id="ws-editbar" hidden>
     <i class="pi pi-arrows-alt" aria-hidden="true"></i>
     <p>拖曳排序，右上角可以隱藏。這是「<b id="ws-edit-phase">直播中</b>」的首頁，三個階段各自排列。</p>
@@ -2481,6 +2515,8 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
       <div class="wsgrid" id="wsgrid">
 
         <div class="wg" data-w="attn"><div class="wg-m wg-attn">
+        <button class="pending-item" type="button" id="pending-bot-expired" data-go="settings" data-section-go="connections" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>機器人帳號需重新登入</span><i class="pi pi-angle-right" aria-hidden="true"></i></button>
+        <button class="pending-item" type="button" id="pending-bot-refused" data-go="bot" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>機器人帳號發言被拒</span><i class="pi pi-angle-right" aria-hidden="true"></i></button>
           <button class="pending-item" type="button" data-open="checkin"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>打卡有 2 筆兌換一直無法處理</span><i class="pi pi-angle-right" aria-hidden="true"></i></button>
           <button class="pending-item" type="button" data-go="song" style="background:var(--t-primary)"><i class="pi pi-inbox" aria-hidden="true" style="color:var(--primary)"></i><span>點歌有 2 首待審核</span><i class="pi pi-angle-right" aria-hidden="true"></i></button>
       <button class="pending-item" type="button" data-go="obssrc"><i class="pi pi-clone" aria-hidden="true"></i><span>打卡 Overlay 在 OBS 有 2 個來源</span><i class="pi pi-angle-right" aria-hidden="true"></i></button>
@@ -2493,11 +2529,12 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
           <li><i class="pi pi-check-square" style="color:var(--green)"></i><b>24</b><span>今天打卡</span></li><li><i class="pi pi-sparkles" style="color:var(--green)"></i><b>8</b><span>第一次聊天</span></li></ul></div></div>
 
         <div class="wg" data-w="checklist"><div class="wg-m card">
-          <div class="w-head"><h2>開播前檢查</h2><span class="muted">4 / 7 好了</span><button class="btn btn-text cl-toggle" type="button" aria-expanded="true" aria-controls="pre-check"><span>收起</span><i class="pi pi-angle-up"></i></button></div>
+          <div class="w-head"><h2>開播前檢查</h2><span class="muted" id="pre-count">4 / 7 好了</span><button class="btn btn-text cl-toggle" type="button" aria-expanded="true" aria-controls="pre-check"><span>收起</span><i class="pi pi-angle-up"></i></button></div>
           <ul class="check-list" id="pre-check">
             <li class="ok"><i class="pi pi-check-circle"></i><span>Twitch 已登入、EventSub 已連線</span></li>
             <li class="bad"><i class="pi pi-times-circle"></i><span>OBS 連不到 127.0.0.1:4455</span><button class="btn btn-text" type="button" data-go="settings" data-section-go="connections">修正</button></li>
             <li class="ok"><i class="pi pi-check-circle"></i><span>模式：唱歌（場景「唱歌」）</span></li>
+            <li class="warn" id="pre-bot" hidden><i class="pi pi-exclamation-circle"></i><span>機器人帳號需重新登入</span><button class="btn btn-text" type="button" data-go="settings" data-section-go="connections">重新登入</button></li>
             <li class="warn"><i class="pi pi-exclamation-circle"></i><span>直播標題還是上次的「【雜談】今天聊什麼」</span><button class="btn btn-text" type="button" data-go="streaminfo">改標題</button></li>
             <li class="ok"><i class="pi pi-check-circle"></i><span>今天的歌單 128 首 · 待唱的伴奏 5 / 5 已就緒</span></li>
             <li class="warn"><i class="pi pi-exclamation-circle"></i><span>頻道點數「點歌」還是暫停的</span><button class="btn btn-text" type="button" data-toast="success:已開放「點歌」兌換。">開放</button></li>
@@ -2658,17 +2695,36 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
           </details>
         </section>
 
+        <section class="card" aria-labelledby="h-bot" id="bot-card">
+          <div class="card-head"><span class="badge-icon tint-green"><i class="pi pi-reply"></i></span>
+            <div><h2 id="h-bot">機器人帳號</h2>
+              <span class="sub" data-botw="out"><span class="dot" style="background:var(--s500)"></span>未設定 · 聊天機器人會用你的帳號發言</span>
+              <span class="sub" data-botw="pending"><span class="dot" style="background:var(--yellow)"></span>等待登入</span>
+              <span class="sub" data-botw="in"><span class="dot" style="background:var(--green)"></span>已登入 toolkit_bot_demo</span>
+              <span class="sub" data-botw="expired"><span class="dot" style="background:var(--yellow)"></span>需重新登入 · 目前用你的帳號發言</span></div>
+            <span class="push" style="display:flex;gap:.5rem">
+              <button class="btn btn-secondary" type="button" id="bot-login" data-botw="out" data-bot="pending"><i class="pi pi-sign-in"></i>登入另一個帳號</button>
+              <button class="btn btn-primary" type="button" data-botw="expired" data-bot="pending"><i class="pi pi-sign-in"></i>重新登入</button>
+              <button class="btn btn-secondary" type="button" data-botw="in expired" data-bot="out"><i class="pi pi-sign-out"></i>登出</button>
+            </span>
+          </div>
+          <div data-botw="pending" class="rows" style="padding-bottom:1rem">
+            <p id="bot-how" style="margin:0 0 .5rem">用無痕視窗開 <b translate="no">https://www.twitch.tv/activate</b>，輸入以下代碼。一般瀏覽器通常已登入你的實況主帳號。</p>
+            <p class="code-big" id="bot-code-text" translate="no" style="font-size:2rem" data-bot-code>KRTP-9QXN</p>
+            <p class="muted" id="bot-left" style="margin:.5rem 0 0">代碼 29:41 後失效</p>
+            <p id="bot-lapsed" role="alert" style="margin:.5rem 0 0;color:var(--red)" hidden>代碼已失效。<button class="btn btn-text" type="button" data-bot="pending">重新取得代碼</button></p>
+            <div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem"><button class="btn btn-primary" type="button" id="bot-copy" aria-describedby="bot-how bot-code-text" data-bot-code data-toast="success:已複製網址。"><i class="pi pi-link"></i>複製網址</button><button class="btn btn-secondary" type="button" data-bot-code data-toast="success:已複製代碼。"><i class="pi pi-copy"></i>複製代碼</button><button class="btn btn-text" type="button" data-bot="out">取消</button></div>
+          </div>
+          <div class="banner error" id="bot-same" role="alert" style="margin:0 1.25rem 1rem" hidden><i class="pi pi-times-circle"></i><span>這是你的實況主帳號，沒有儲存。請改用另一個帳號登入。</span></div>
+          <div class="banner error" id="bot-card-refused" role="alert" style="margin:0 1.25rem 1rem" hidden><i class="pi pi-times-circle"></i><span>上一則沒送出：聊天室僅限追隨者。把機器人設成管理員就能發言。</span><button class="btn btn-text" type="button" data-toast="success:已複製指令，貼到聊天室送出。">複製 /mod 指令</button><button class="btn btn-text" type="button" data-go="bot">查看聊天指令</button></div>
+          <p class="help" style="margin:0 1.25rem .5rem">機器人帳號另外登入、另外授權，拿不到你的實況主憑證。</p>
+          <p style="margin:0 1.25rem 1.25rem;display:flex;flex-wrap:wrap;gap:.5rem"><button class="btn btn-text feat-proto conn-proto" type="button" data-botw="pending" data-bot="in">原型：授權完成</button><button class="btn btn-text feat-proto conn-proto" type="button" data-botw="pending" data-bot="same">原型：登入到實況主帳號</button><button class="btn btn-text feat-proto conn-proto" type="button" data-botw="pending" data-bot="lapsed">原型：代碼過期</button><button class="btn btn-text feat-proto conn-proto" type="button" data-botw="in" data-bot="expired">原型：授權失效</button><button class="btn btn-text feat-proto conn-proto" type="button" data-botw="in" data-bot="refused">原型：發言被拒</button></p>
+        </section>
+
         <section class="card" aria-labelledby="h-perm">
           <div class="card-head"><span class="badge-icon tint-yellow"><i class="pi pi-key"></i></span><div><h2 id="h-perm">Twitch 權限</h2><span class="sub" id="perm-sub"></span></div><button class="btn btn-primary push" type="button" id="perm-btn"><i class="pi pi-sign-in"></i>選擇權限</button></div>
           <div class="tbl-wrap" style="background:none;border-radius:0"><table class="tbl perm"><thead><tr><th>功能</th><th>權限</th><th>狀態</th></tr></thead><tbody id="perm-rows"></tbody></table></div>
           <p class="help" style="margin:.75rem 1.25rem 1.25rem">Twitch 的授權頁不能個別取消，所以在這裡勾選；勾了的功能授權後會自動開啟。取消勾選不會關掉功能，要撤銷到 Twitch 的「連結」。</p>
-        </section>
-
-        <section class="card" aria-labelledby="h-bot">
-          <div class="card-head"><span class="badge-icon tint-green"><i class="pi pi-reply"></i></span>
-            <div><h2 id="h-bot">機器人帳號</h2><span class="sub"><span class="dot" style="background:var(--s500)"></span>未設定 · 聊天機器人會用你的帳號發言</span></div>
-            <button class="btn btn-secondary push" type="button"><i class="pi pi-sign-in"></i>登入另一個帳號</button></div>
-          <p class="help" style="margin:0 1.25rem 1.25rem">機器人帳號另外登入、另外授權，拿不到你的實況主憑證。</p>
         </section>
 
         <section class="card" aria-labelledby="h-obs">
@@ -2823,29 +2879,19 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
       <!-- 設定檔 -->
       <div data-panel="profiles" hidden>
         <section class="card">
-          <div class="card-head"><div><h2>設定檔</h2><span class="sub">不同類型的直播各用一組設定</span></div><button class="btn btn-primary push" type="button" data-dialog="newprofile"><i class="pi pi-plus"></i>新增設定檔</button></div>
-          <ul class="modlist">
-            <li><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-microphone"></i></span><span class="mname">唱歌台<small class="muted">使用中 · 點歌開、背景音樂「聊天時段」、首頁磚 8 塊</small></span><span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span><button class="icon-btn" type="button" aria-label="更多：唱歌台"><i class="pi pi-ellipsis-h"></i></button></div></li>
-            <li><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-desktop"></i></span><span class="mname">遊戲台<small class="muted">點歌關、計數器開、背景音樂「遊戲 BGM」</small></span><button class="btn btn-secondary" type="button" data-toast="success:已切換到「遊戲台」。">切換</button><button class="icon-btn" type="button" aria-label="更多：遊戲台"><i class="pi pi-ellipsis-h"></i></button></div></li>
-            <li><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-shield"></i></span><span class="mname">測試用<small class="muted">安全測試範本 · 只有內建素材，不連線也能演練</small></span><span class="tag">測試</span><button class="btn btn-secondary" type="button" data-toast="info:已切換到「測試用」（頁首會標測試）。">切換</button></div></li>
-          </ul>
-          <p class="help" style="margin:0 1.25rem 1.25rem">設定檔包含：啟用的功能、首頁磚、背景音樂的場景對應、頻道點數獎勵的暫停狀態、快速鍵。Twitch、OBS 連線與紀錄資料所有設定檔共用。</p>
+          <div class="card-head"><div><h2>設定檔</h2></div><button class="btn btn-primary push" type="button" id="pf-add"><i class="pi pi-plus"></i>新增設定檔</button></div>
+          <div class="banner info pf-done" style="margin:0 1.25rem .75rem" hidden><i class="pi pi-check"></i><span></span><button class="btn btn-text" type="button" data-pf-undo>復原</button><button class="icon-btn" type="button" data-pf-close aria-label="關閉"><i class="pi pi-times"></i></button></div>
+          <div class="pf-wrap" style="overflow-x:auto;padding:0 1.25rem"><table class="pf-table" id="pf-table"></table></div>
+          <p class="help" style="margin:.75rem 1.25rem 1.25rem"><span id="pf-only">只列出不一樣的項目。</span>素材、指令、連線與紀錄資料所有設定檔共用。</p>
         </section>
       </div>
 
       <!-- 快速鍵 -->
       <div data-panel="hotkeys" hidden>
         <section class="card">
-          <div class="card-head"><div><h2>快速鍵</h2><span class="sub">在其他視窗（例如遊戲）裡也有效</span></div><label class="switch push"><input type="checkbox" role="switch" checked aria-label="啟用全域快速鍵"><span></span></label></div>
-          <div class="rows">
-            <div class="row hk"><span>切換到場景「休息中」</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd></span><button class="btn btn-text" type="button">變更</button></div>
-            <div class="row hk"><span>背景音樂 暫停／繼續</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd></span><button class="btn btn-text" type="button">變更</button></div>
-            <div class="row hk"><span>背景音樂 下一首</span><span class="muted">未設定</span><button class="btn btn-text" type="button">設定</button></div>
-            <div class="row hk"><span>死亡次數 +1</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd></span><button class="btn btn-text" type="button">變更</button></div>
-            <div class="row hk"><span>暫停所有頻道點數獎勵</span><span class="muted">未設定</span><button class="btn btn-text" type="button">設定</button></div>
-            <div class="row hk"><span>桌面置頂聊天室 解鎖</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd></span><button class="btn btn-text" type="button">變更</button></div>
-          </div>
-          <div class="card-foot" style="justify-content:space-between"><span class="muted" style="font-size:.8125rem">跟其他程式衝突的組合會提示</span><button class="btn btn-text" type="button"><i class="pi pi-plus"></i>新增快速鍵</button></div>
+          <div class="card-head"><div><h2>快速鍵<span class="muted" id="hk-profile"></span></h2><span class="sub">在其他視窗（例如遊戲）裡也有效</span></div><label class="switch push"><input type="checkbox" role="switch" id="hk-on" checked aria-label="啟用全域快速鍵"><span></span></label></div>
+          <div class="rows" id="hk-list"></div>
+          <div class="card-foot"><button class="btn btn-text" type="button" id="hk-add"><i class="pi pi-plus"></i>新增快速鍵</button></div>
         </section>
       </div>
 
@@ -3016,7 +3062,7 @@ openvue 1 — MIT
           <div class="row"><label for="nw-op">不透明度</label><div class="vol"><input id="nw-op" type="range" value="70"><output>70%</output></div></div>
           <div class="row"><label for="nw-sc">縮放</label><div class="vol"><input id="nw-sc" type="range" value="100"><output>100%</output></div></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>滑鼠穿透</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="滑鼠穿透" aria-describedby="cw-through-hint"><span></span></label><span class="hint" id="cw-through-hint" style="grid-column:1 / -1">點擊會穿過視窗，按快速鍵暫時解鎖</span></div>
-          <div class="row"><span>解鎖快速鍵</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> <button class="btn btn-text" type="button">重新設定</button></span></div>
+          <div class="row"><span>解鎖快速鍵</span><span><span id="hk-unlock"></span> <button class="btn btn-text" type="button" data-hk-edit="unlock">重新設定</button></span></div>
           <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" id="nw-bdg" checked>徽章與身分組</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
         </div>
       </section>
@@ -4248,6 +4294,8 @@ openvue 1 — MIT
     <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-reply"></i></span>
     <div><h1>聊天機器人</h1></div>
   </header>
+  <div class="banner warn page" id="bot-expired" hidden><i class="pi pi-exclamation-triangle"></i><span>機器人帳號需重新登入，目前用你的帳號發言。</span><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">前往連線</button></div>
+  <div class="banner error page" id="bot-refused" hidden><i class="pi pi-times-circle"></i><span>上一則沒送出：聊天室僅限追隨者。把機器人設成管理員就能發言。</span><button class="btn btn-text" type="button" data-toast="success:已複製指令，貼到聊天室送出。">複製 /mod 指令</button></div>
   <div class="tabs" role="tablist" aria-label="聊天機器人">
     <button type="button" role="tab" aria-selected="true" aria-controls="bot-cmd" id="tab-bot-cmd" data-tab="bot-cmd"><i class="pi pi-code"></i>指令</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="bot-timer" id="tab-bot-timer" data-tab="bot-timer"><i class="pi pi-clock"></i>定時訊息</button>
@@ -5519,16 +5567,41 @@ openvue 1 — MIT
 <dialog class="dlg dlg-wide" id="dlg-newprofile" aria-labelledby="np-h">
   <div class="dlg-body">
     <h2 id="np-h">新增設定檔</h2>
-    <div class="field"><label for="np-name">名稱</label><input id="np-name" class="input" value="新的設定檔" style="max-width:none"></div>
+    <div class="field"><label for="np-name">名稱</label><input id="np-name" class="input" maxlength="12" style="max-width:none" aria-describedby="np-err"><span id="np-err" role="alert" style="color:var(--red)"></span></div>
     <div class="np-opts" role="radiogroup" aria-label="從哪裡開始">
-      <label class="np"><input type="radio" name="np" checked><b>直播結構範本</b><span>預先建好常用的功能與對應，不含你的圖片和音效，要自己換。</span></label>
-      <label class="np"><input type="radio" name="np"><b>複製目前的「唱歌台」</b><span>連你的素材一起複製。</span></label>
-      <label class="np"><input type="radio" name="np"><b>安全測試範本</b><span>只用內建的中性素材，用來演練佇列、特效和緊急停止；頁首會一直標「測試」。</span></label>
+      <label class="np"><input type="radio" name="np" checked><b id="np-copy">複製目前的設定檔</b></label>
+      <label class="np off"><input type="radio" name="np" disabled><b>直播結構範本</b></label>
+      <label class="np off"><input type="radio" name="np" disabled><b>安全測試範本</b></label>
     </div>
-    <p class="muted" style="margin:0;font-size:.8125rem">新的設定檔不會自動連線，也不會播放任何東西，要你自己打開。</p>
   </div>
-  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" data-close="create" data-toast="success:已建立設定檔。">建立</button></div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" id="np-ok" disabled>建立</button></div>
 </dialog>
+<dialog class="dlg" id="dlg-pfname" aria-labelledby="pfn-h">
+  <div class="dlg-body">
+    <h2 id="pfn-h">重新命名設定檔</h2>
+    <div class="field"><label for="pfn-name">名稱</label><input id="pfn-name" class="input" maxlength="12" style="max-width:none" aria-describedby="pfn-err"><span id="pfn-err" role="alert" style="color:var(--red)"></span></div>
+  </div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" id="pfn-ok">儲存</button></div>
+</dialog>
+<dialog class="dlg" id="dlg-pfdel" aria-labelledby="pfd-h">
+  <div class="dlg-body"><h2 id="pfd-h"></h2><p style="margin:0">素材與紀錄資料不受影響。</p></div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-danger" type="button" id="pfd-ok">刪除</button></div>
+</dialog>
+<dialog class="dlg" id="dlg-hotkey" aria-labelledby="hk-h">
+  <div class="dlg-body">
+    <h2 id="hk-h">新增快速鍵</h2>
+    <div class="field" id="hk-action-f"><label for="hk-action">動作</label><select id="hk-action" class="input" style="max-width:none"></select></div>
+    <div class="field" id="hk-target-f"><label for="hk-target" id="hk-target-l"></label><select id="hk-target" class="input" style="max-width:none"></select></div>
+    <p class="muted" id="hk-reward" style="margin:0;font-size:.8125rem">只有本工具建立的獎勵能暫停（Twitch 的限制）。</p>
+    <div class="field"><label id="hk-key-l">按鍵</label><button type="button" class="btn btn-secondary" id="hk-capture" aria-labelledby="hk-key-l hk-capture" aria-describedby="hk-err"></button><span id="hk-err" role="alert" style="color:var(--red)"></span><span id="hk-said" class="sr-only" role="status"></span></div>
+  </div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" id="hk-ok" disabled>儲存</button></div>
+</dialog>
+<div class="pop-menu" id="pf-menu" role="menu" hidden>
+  <button type="button" role="menuitem" data-pf-act="rename"><i class="pi pi-pen-to-square"></i>重新命名</button>
+  <button type="button" role="menuitem" data-pf-act="delete"><i class="pi pi-trash"></i>刪除</button>
+</div>
+<div class="pop-menu" id="pf-top-menu" role="menu" hidden></div>
 <dialog class="dlg dlg-wide" id="dlg-tabs" aria-labelledby="tabs-h">
   <div class="dlg-body">
     <h2 id="tabs-h">編輯分頁</h2>
@@ -5575,6 +5648,7 @@ openvue 1 — MIT
   <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" data-close="ok"><i class="pi pi-sign-in"></i>重新登入並授權</button></div>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="sr-only" id="pf-said" aria-live="polite"></div>
 
 <script>
 // Prototype navigation only: two views and one drawer with fake content per tile.
@@ -5816,7 +5890,6 @@ function renderLive() {
 liveEl.addEventListener('dblclick', () => { isLive = !isLive; if (isLive) liveSince = Date.now(); renderLive() })
 setInterval(() => { if (!document.hidden) renderLive() }, 1000)
 renderLive()
-document.querySelector('.brand[data-go]').addEventListener('keydown', (e) => { if (e.key === 'Enter') show('home') })
 // ---- MVP gap screens: per-module drawers, toasts, dialogs, Twitch states, arrange, restore, onboarding ----
 function fillDrawer(id) {
   const tpl = document.getElementById('dt-' + id)
@@ -5873,6 +5946,7 @@ function setTwitch(state) {
   card.dataset.state = state
   card.querySelectorAll('[data-when]').forEach((el) => { el.hidden = el.dataset.when !== state })
   document.getElementById('tw-cid').open = state === 'out'
+  document.querySelectorAll('#bot-card [data-bot="pending"]').forEach((b) => { b.disabled = state !== 'in' })
 }
 setTwitch('in')
 
@@ -6643,6 +6717,10 @@ renderScenes()
     { name: '剪輯師', color: '#60a5fa', n: 1, show: false, mine: false, exempt: false },
   ]
   const exempt = { VIP: true, 訂閱者: true }
+  // the bot account is listed while it is signed in or needs a new sign-in; setBot (phase 9) sets the flag and fires botchange
+  const botListed = () => !!document.documentElement.dataset.botListed
+  const exemptSum = () => { $('cf-exempt-sum').textContent = ['實況主', '管理員', ...(botListed() ? ['機器人帳號'] : []), ...Object.keys(exempt).filter((k) => exempt[k]), ...groups.filter((g) => g.exempt).map((g) => g.name)].join('、') }
+  document.addEventListener('botchange', exemptSum)
   const chip = (g) => { const c = el('span', 'role', g.name); c.style.setProperty('--rc', g.color); return c }
   const two = (n) => String(n).padStart(2, '0')
   const log = (text) => {
@@ -6703,7 +6781,7 @@ renderScenes()
     const rest = groups.filter((g) => !g.mine)
     $('vd-pick').replaceChildren(...(rest.length ? rest.map((g) => button('chipf', g.name, () => member(g, true)))
       : [el('span', 'muted', groups.length ? '已經在所有身分組裡' : '還沒有身分組')]))
-    $('cf-exempt-sum').textContent = ['實況主', '管理員', ...Object.keys(exempt).filter((k) => exempt[k]), ...groups.filter((g) => g.exempt).map((g) => g.name)].join('、')
+    exemptSum()
     filterViewers()
   }
   function editGroup(g) {
@@ -6734,7 +6812,7 @@ renderScenes()
       const label = el('label', 'check'), box = el('input'); box.type = 'checkbox'; box.checked = on; box.disabled = !set; box.set = set
       label.append(box, document.createTextNode(text)); return label
     }
-    $('ex-list').replaceChildren(check('實況主、管理員', true), ...Object.keys(exempt).map((k) => check(k, exempt[k], (v) => { exempt[k] = v })),
+    $('ex-list').replaceChildren(check('實況主、管理員', true), ...(botListed() ? [check('機器人帳號', true)] : []), ...Object.keys(exempt).map((k) => check(k, exempt[k], (v) => { exempt[k] = v })),
       ...groups.map((g) => check(g.name, g.exempt, (v) => { g.exempt = v })))
     openDialog('exempt', (v) => {
       if (v !== 'ok') return
@@ -7245,6 +7323,7 @@ function renderWs() {
   document.querySelectorAll('.wg').forEach((el) => { el.draggable = wsEditing; el.querySelectorAll('.wg-edit [data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === el.dataset.size))) })
   const vis = shownTiles(); vis.forEach(([id], i) => { const bar = wgEls[id].querySelector('.wg-edit'); bar.querySelector('[data-move="-1"]').disabled = i === 0; bar.querySelector('[data-move="1"]').disabled = i === vis.length - 1 })
   document.querySelector('.ws-head .ws-phase').hidden = ui.home === 'single'
+  document.getElementById('pf-home').hidden = ui.home !== 'single' && wsPhase !== 'pre'
   document.getElementById('ws-auto').hidden = ui.home === 'single' || wsAuto
   const phaseName = { pre: '開播前', live: '直播中', post: '下播後' }[wsPhase]
   document.getElementById('ws-auto').innerHTML = wsAuto ? ''
@@ -7771,14 +7850,14 @@ const featOf = (page) => [...document.querySelectorAll('[data-panel="modules"] l
 const offSwitch = () => featOf(offCard.dataset.page)?.querySelector('input[role="switch"]')
 // `opening` keeps track across the permission or dependency dialog, so focus lands right when it closes (apply())
 offCard.querySelector('[data-off="on"]').addEventListener('click', () => { offCard.dataset.opening = ''; offSwitch()?.click() })
-offCard.querySelector('[data-off="settings"]').addEventListener('click', () => {
-  const li = featOf(offCard.dataset.page)
+offCard.querySelector('[data-off="settings"]').addEventListener('click', () => goFeat(featOf(offCard.dataset.page)))
+function goFeat(li) {
   show('settings'); document.querySelector('[data-section="modules"]').click()
   const q = document.getElementById('feat-q'); if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')) }
   if (!li) return
   li.scrollIntoView({ block: 'center' }); li.classList.remove('moved'); void li.offsetWidth; li.classList.add('moved')
   li.querySelector('input[role="switch"]')?.focus({ preventScroll: true })
-})
+}
 show = (name, fromHistory) => {
   const off = offPages.has(name) && !!views[name]
   offCard.parentElement?.classList.remove('feat-off')
@@ -8127,6 +8206,8 @@ document.addEventListener('click', (e) => {
   const affects = (li) => (li.dataset.affects || '').split('|').filter(Boolean).map((x) => x.split(':')).filter(([k]) => byId[k] && isOn(byId[k]))
 
   function apply() {
+    // group "turn all off" sets the switches without a change event, so say it here
+    document.dispatchEvent(new Event('features'))
     const off = rows.filter((li) => !isOn(li))
     // a mode's music and extra actions follow their features
     for (const [id, feat] of [['mdl-break', 'overlays'], ['mdl-clips', 'so'], ['mdl-rewards', 'song'], ['mdl-music', 'bgm']]) document.getElementById(id).disabled = !!byId[feat] && !isOn(byId[feat])
@@ -9819,6 +9900,288 @@ document.querySelectorAll('input[name="bk-what"]').forEach((r) => r.addEventList
 // ---- open the page named in the address, if any ----
 booting = false
 if (START_PAGE && views[START_PAGE]) show(START_PAGE)
+</script>
+<script>
+// 第 9 階段：設定檔、快速鍵、機器人帳號
+;(() => {
+  const $ = (id) => document.getElementById(id)
+  const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
+  const esc = (v) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+  let opener = null
+  const menus = [$('pf-menu'), $('pf-top-menu')]
+  const closeMenus = () => { menus.forEach((m) => { m.hidden = true }); opener?.setAttribute('aria-expanded', 'false') }
+  function openMenu(menu, btn) {
+    closeMenus(); opener = btn; btn.setAttribute('aria-expanded', 'true'); menu.hidden = false
+    menu.setAttribute('aria-label', btn.getAttribute('aria-label') ?? btn.textContent.trim())
+    const r = btn.getBoundingClientRect()
+    menu.style.top = `${r.bottom + 4}px`; menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`
+    ;(menu.querySelector('[aria-checked="true"]') || menu.querySelector('button:not(:disabled)')).focus()
+  }
+  document.addEventListener('keydown', (e) => {
+    const menu = menus.find((m) => !m.hidden)
+    if (!menu) return
+    if (e.key === 'Escape') { closeMenus(); opener.focus() }
+    else if (e.key === 'Tab') { closeMenus(); opener.focus() }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const items = [...menu.querySelectorAll('button:not(:disabled)')]
+      items[(items.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus()
+    }
+  })
+
+  // ---- profiles
+  // what each profile holds; the table shows only the rows that differ
+  const ROWS = [['點歌', 'songs'], ['打卡', 'checkin'], ['計數器', 'counter'], ['首頁磚', 'tiles'], ['快速鍵', 'keys'], ['背景音樂', 'music']]
+  const profiles = [
+    { name: '預設', songs: '開', checkin: '開', counter: '關', tiles: '10 塊', keys: '3 個', music: '不指定' },
+    { name: '唱歌台', songs: '開', checkin: '開', counter: '關', tiles: '8 塊', keys: '7 個', music: '聊天時段' },
+    { name: '遊戲台', songs: '關', checkin: '開', counter: '開', tiles: '6 塊', keys: '5 個', music: '遊戲 BGM' },
+  ]
+  let active = profiles[1]
+  let previous = null
+  let target = null
+  const nameError = (name, self) => !name ? '請輸入名稱。' : profiles.some((p) => p !== self && p.name === name) ? '已經有同名的設定檔。' : ''
+  const useButton = (p, i, cls = 'btn-secondary') => `<button class="btn ${cls}" type="button" data-pf-use="${i}" aria-pressed="${p === active}">${esc(p.name)}</button>`
+  function renderProfiles() {
+    const differing = ROWS.filter(([, key]) => new Set(profiles.map((p) => p[key])).size > 1)
+    const rows = differing.length ? differing : ROWS
+    $('pf-only').hidden = !differing.length
+    const on = (p) => (p === active ? ' class="on"' : '')
+    $('pf-table').innerHTML = `<thead><tr><th></th>${profiles.map((p, i) => `<th scope="col"${on(p)}><div class="pf-col"><span><b>${esc(p.name)}</b><button class="icon-btn" type="button" data-pf-more="${i}" aria-haspopup="menu" aria-expanded="false" aria-label="更多：${esc(p.name)}"><i class="pi pi-ellipsis-h"></i></button></span>${p === active
+      ? '<span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span>'
+      : `<button class="btn btn-secondary" type="button" data-pf-use="${i}" aria-label="切換到 ${esc(p.name)}">切換</button>`}</div></th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([label, key]) => `<tr><th scope="row">${label}</th>${profiles.map((p) => `<td${on(p)}>${esc(p[key])}</td>`).join('')}</tr>`).join('')}</tbody>`
+    $('pf-pick').innerHTML = `<b>今天播</b>${profiles.map((p, i) => useButton(p, i, p === active ? 'btn-primary' : 'btn-secondary')).join('')}<button class="btn btn-text" type="button" data-go="settings" data-section-go="profiles">管理</button>`
+    $('pf-pick').hidden = profiles.length < 2
+    $('pf-top-name').textContent = `設定檔：${active.name}`
+    $('hk-profile').textContent = profiles.length < 2 ? '' : ` · ${active.name}`
+    $('pf-top-btn').hidden = profiles.length < 2
+  }
+  const focusActive = () => [document.querySelector(`#pf-table [data-pf-more="${profiles.indexOf(active)}"]`), $('pf-pick').querySelector('[aria-pressed="true"]'), $('pf-top-btn')]
+    .find((x) => x?.getClientRects().length)?.focus()
+  const focusProfile = (i) => document.querySelector(`#pf-table [data-pf-more="${i}"]`)?.focus()
+  // what the switch just did, in words: features by name, the rest only as what changed
+  function changes(from, to) {
+    const differs = ROWS.filter(([, key]) => from[key] !== to[key])
+    const features = differs.filter(([, key]) => to[key] === '開' || to[key] === '關').map(([label, key]) => (to[key] === '開' ? '開啟' : '關閉') + label)
+    const rest = differs.filter(([, key]) => to[key] !== '開' && to[key] !== '關').map(([label]) => label)
+    return [features.join('、'), rest.length ? `${rest.join('、')}${features.length ? '也' : ''}換了` : ''].filter(Boolean).join('；')
+  }
+  function showDone(text) {
+    document.querySelectorAll('.pf-done').forEach((b) => {
+      b.hidden = !text
+      b.querySelector('span').textContent = text
+    })
+  }
+  function use(p) {
+    if (p === active) return
+    previous = active
+    active = p
+    renderProfiles()
+    const text = `已切換到「${p.name}」：${changes(previous, p) || '內容相同'}。`
+    showDone(text)
+    // from the top-left menu on other pages the note is not on screen, so say it in a toast too
+    const onScreen = (b) => { const r = b.getBoundingClientRect(); return r.height && r.bottom > 60 && r.top < innerHeight }
+    if (![...document.querySelectorAll('.pf-done')].some(onScreen)) toast('success', text)
+    else $('pf-said').textContent = text
+  }
+  $('pf-top-btn').addEventListener('click', () => {
+    const menu = $('pf-top-menu')
+    if (!menu.hidden) return closeMenus()
+    menu.replaceChildren(...profiles.map((p, i) => el(`<button type="button" role="menuitemradio" aria-checked="${p === active}" data-pf-use="${i}"><i class="pi pi-check" style="visibility:${p === active ? 'visible' : 'hidden'}"></i>${esc(p.name)}</button>`)),
+      el('<button type="button" role="menuitem" data-go="settings" data-section-go="profiles"><i class="pi pi-cog"></i>管理設定檔</button>'))
+    openMenu(menu, $('pf-top-btn'))
+  })
+  $('pf-add').addEventListener('click', () => {
+    $('np-name').value = ''; $('np-err').textContent = ''; $('np-ok').disabled = true
+    $('np-copy').textContent = `複製目前的「${active.name}」`
+    openDialog('newprofile')
+  })
+  $('np-name').addEventListener('input', () => {
+    const name = $('np-name').value.trim(); const err = nameError(name)
+    $('np-err').textContent = name ? err : ''; $('np-ok').disabled = !!err
+  })
+  for (const [input, ok] of [['np-name', 'np-ok'], ['pfn-name', 'pfn-ok']]) $(input).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $(ok).click() } })
+  $('np-ok').addEventListener('click', () => {
+    profiles.push({ ...active, name: $('np-name').value.trim() }); renderProfiles()
+    $('dlg-newprofile').close(); toast('success', '已建立設定檔。')
+  })
+  $('pfn-name').addEventListener('input', () => {
+    const err = nameError($('pfn-name').value.trim(), target)
+    $('pfn-err').textContent = err; $('pfn-ok').disabled = !!err
+  })
+  $('pfn-ok').addEventListener('click', () => {
+    const name = $('pfn-name').value.trim(); const err = nameError(name, target)
+    $('pfn-err').textContent = err
+    if (err) return
+    const i = profiles.indexOf(target)
+    target.name = name; showDone(''); renderProfiles(); $('dlg-pfname').close(); focusProfile(i)
+  })
+  $('pfd-ok').addEventListener('click', () => {
+    profiles.splice(profiles.indexOf(target), 1); previous = null; showDone(''); renderProfiles(); $('dlg-pfdel').close(); $('pf-add').focus(); toast('success', '已刪除設定檔。')
+  })
+
+  // ---- hotkeys
+  const keys = [
+    { label: '切換到場景「休息中」', combo: 'Ctrl+Alt+1', feat: 'scene' },
+    { label: '背景音樂 暫停／繼續', combo: 'Ctrl+Alt+P', feat: 'bgm' },
+    { label: '背景音樂 下一首', combo: 'Ctrl+Alt+N', tag: '被其他程式佔用', feat: 'bgm' },
+    { label: '死亡次數 +1', combo: 'Ctrl+Alt+D', feat: 'counter' },
+    { label: '切換到場景「結尾」', combo: 'Ctrl+Alt+9', error: '上次失敗：OBS 沒有連上', feat: 'scene' },
+    { label: '播放音效「歡呼」', combo: 'Ctrl+Alt+S', feat: 'sound' },
+    { label: '暫停所有頻道點數獎勵', combo: 'Ctrl+Alt+R', feat: 'rewards' },
+    { id: 'unlock', label: '桌面置頂聊天室 解鎖', combo: 'Ctrl+Shift+L' },
+  ]
+  // [name, target label, targets, feature]
+  const ACTIONS = [
+    ['切換到場景', '場景', SC_SCENES.map(([n]) => n), 'scene'],
+    ['套用模式', '模式', Object.keys(MD), 'scene'],
+    ['背景音樂 暫停／繼續', null, null, 'bgm'], ['背景音樂 下一首', null, null, 'bgm'],
+    ['播放音效', '音效', ['歡呼', '拍手'], 'sound'], ['停止音效', null, null, 'sound'],
+    ['計數器 +1', '計數器', ['死亡次數', '被抓包'], 'counter'], ['計數器 -1', '計數器', ['死亡次數', '被抓包'], 'counter'],
+    ['暫停所有頻道點數獎勵', null, null, 'rewards'], ['恢復所有頻道點數獎勵', null, null, 'rewards'],
+  ]
+  const featRow = (id) => document.querySelector(`[data-panel="modules"] li[data-feat="${id}"]`)
+  const featOff = (id) => !!id && !featRow(id)?.querySelector('input[role="switch"]')?.checked
+  const kbd = (combo) => combo.split('+').map((k) => `<kbd>${esc(k)}</kbd>`).join(' + ')
+  let editing = null
+  let combo = ''
+  function renderKeys() {
+    const at = [...$('hk-list').querySelectorAll('button')].indexOf(document.activeElement)
+    $('hk-list').replaceChildren(...keys.map((k, i) => el(`<div class="row hk" data-hk="${k.id || ''}"><span>${esc(k.label)}${featOff(k.feat) ? `<button type="button" class="tag tag-link" data-hk-off="${k.feat}" aria-label="功能已關閉：${esc(k.label)}">功能已關閉</button>` : k.tag ? `<span class="tag">${k.tag}</span>` : ''}${k.error ? `<small>${k.error} <button type="button" class="btn btn-text" data-go="settings" data-section-go="connections">前往連線</button></small>` : ''}</span><span>${kbd(k.combo)}</span><span class="hk-act"><button class="btn btn-text" type="button" data-hk-edit="${k.id || i}" aria-label="變更：${esc(k.label)}">變更</button>${k.id ? '<span class="icon-btn" aria-hidden="true" style="visibility:hidden"><i class="pi pi-trash"></i></span>' : `<button class="icon-btn" type="button" data-hk-del="${i}" aria-label="刪除：${esc(k.label)}"><i class="pi pi-trash"></i></button>`}</span></div>`)))
+    $('hk-unlock').innerHTML = kbd(keys.find((k) => k.id === 'unlock').combo)
+    $('hk-list').querySelectorAll('button')[at]?.focus()
+  }
+  function setCombo(value, error = '') {
+    combo = value
+    $('hk-capture').innerHTML = value ? kbd(value) : '按下按鍵組合'
+    $('hk-err').textContent = error
+    $('hk-ok').disabled = !value || !!error
+  }
+  function syncTarget() {
+    if (editing) {
+      $('hk-target-f').hidden = true
+      $('hk-reward').hidden = true
+      return
+    }
+    const [name, targetLabel, targets] = ACTIONS[$('hk-action').value]
+    $('hk-target-f').hidden = !!editing || !targets
+    if (targets) { $('hk-target-l').textContent = targetLabel; $('hk-target').replaceChildren(...targets.map((t) => new Option(t))) }
+    $('hk-reward').hidden = !!editing || !name.includes('獎勵')
+  }
+  function openKey(entry) {
+    if (!entry && ACTIONS.every(([, , , feat]) => featOff(feat))) {
+      return toast('info', '請先開啟至少一個可綁定快速鍵的功能。')
+    }
+    editing = entry
+    $('hk-h').textContent = entry ? `變更快速鍵：${entry.label}` : '新增快速鍵'
+    $('hk-action-f').hidden = !!entry
+    $('hk-action').replaceChildren(...ACTIONS.map(([name, , , feat], i) => Object.assign(new Option(featOff(feat) ? `${name}（功能已關閉）` : name, i), { disabled: featOff(feat) })))
+    syncTarget()
+    setCombo(entry ? entry.combo : '')
+    openDialog('hotkey')
+  }
+  $('hk-action').addEventListener('change', syncTarget)
+  $('hk-add').addEventListener('click', () => openKey(null))
+  $('hk-on').addEventListener('change', () => $('hk-list').classList.toggle('off', !$('hk-on').checked))
+  $('dlg-hotkey').addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' || e.key === 'Escape') return
+    // outside the key box only a real combination counts, so Enter and the arrows keep working on the lists and buttons
+    if (e.target === $('hk-capture') && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault()
+      if (!$('hk-ok').disabled) $('hk-ok').click()
+      return
+    }
+    if (e.target !== $('hk-capture') && !e.ctrlKey && !e.altKey && !/^F(1[3-9]|2[0-4])$/.test(e.code)) return
+    e.preventDefault()
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return
+    const key = e.code.replace(/^(Key|Digit)/, '')
+    const value = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Win', key].filter(Boolean).join('+')
+    const taken = keys.find((k) => k !== editing && k.combo === value)
+    const allowed = e.ctrlKey || e.altKey || /^F(1[3-9]|2[0-4])$/.test(key)
+    $('hk-capture').focus()
+    setCombo(value, !allowed ? '要含 Ctrl 或 Alt。' : taken ? `已用在「${taken.label}」。` : '')
+    $('hk-said').textContent = value.replaceAll('+', ' + ')
+  })
+  $('hk-ok').addEventListener('click', () => {
+    if (editing) {
+      if (editing.combo !== combo && editing.tag === '被其他程式佔用') editing.tag = ''
+      editing.combo = combo
+    } else {
+      const [name, label, targets, feat] = ACTIONS[$('hk-action').value]
+      const t = targets ? $('hk-target').value : ''
+      const text = !targets ? name : label === '計數器' ? name.replace('計數器', t) : `${name}「${t}」`
+      keys.splice(keys.length - 1, 0, { label: text, combo, feat })
+    }
+    const at = editing ? keys.indexOf(editing) : keys.length - 2
+    renderKeys(); $('dlg-hotkey').close(); toast('success', '已儲存快速鍵。')
+    document.querySelectorAll('#hk-list [data-hk-edit]')[at]?.focus()
+  })
+
+  // ---- bot account
+  let relogin = false
+  function setBot(state) {
+    if (state === 'expired') relogin = true
+    else if (state === 'out' || state === 'in' || state === 'refused') relogin = false
+    const lapsed = state === 'lapsed'
+    if (lapsed) state = 'pending'
+    $('bot-lapsed').hidden = !lapsed
+    $('bot-left').hidden = lapsed
+    $('bot-card').querySelectorAll('[data-bot-code]').forEach((x) => { x.hidden = lapsed })
+    const refused = state === 'refused'
+    if (refused) state = 'in'
+    $('bot-same').hidden = state !== 'same'
+    const shown = state === 'same' ? (relogin ? 'expired' : 'out') : state
+    const needsLogin = shown === 'expired' || (shown === 'pending' && relogin)
+    $('bot-card').querySelectorAll('[data-botw]').forEach((x) => { x.hidden = !x.dataset.botw.split(' ').includes(shown) })
+    $('bot-expired').hidden = !needsLogin
+    for (const id of ['bot-refused', 'bot-card-refused', 'pending-bot-refused']) $(id).hidden = !refused
+    $('pending-bot-expired').hidden = !needsLogin
+    $('pre-bot').hidden = !needsLogin
+    document.documentElement.dataset.botListed = shown === 'in' || needsLogin ? '1' : ''
+    document.dispatchEvent(new Event('botchange'))
+    $('pre-count').textContent = needsLogin ? '4 / 8 好了' : '4 / 7 好了'
+  }
+  setBot('out')
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.pop-menu, #pf-top-btn, [data-pf-more]') || e.target.closest('#pf-top-menu button')) closeMenus()
+    const t = e.target.closest('[data-pf-close],[data-pf-undo],[data-pf-use],[data-pf-more],[data-pf-act],[data-hk-edit],[data-hk-del],[data-hk-off],[data-bot]')
+    if (!t) return
+    const d = t.dataset
+    if (d.pfClose !== undefined) { showDone(''); focusActive() }
+    else if (d.pfUndo !== undefined) { active = previous; renderProfiles(); showDone(''); focusActive() }
+    else if (d.pfUse !== undefined) {
+      const from = t.closest('#pf-table') ? 'table' : t.closest('#pf-pick') ? 'pick' : 'top'
+      use(profiles[d.pfUse])
+      if (from === 'table') focusProfile(d.pfUse)
+      else if (from === 'pick') $('pf-pick').querySelector('[aria-pressed="true"]')?.focus()
+      else $('pf-top-btn').focus()
+    }
+    else if (d.pfMore !== undefined) {
+      target = profiles[d.pfMore]
+      $('pf-menu').querySelector('[data-pf-act="delete"]').disabled = target === active || profiles.length === 1
+      openMenu($('pf-menu'), t)
+    } else if (d.pfAct) {
+      closeMenus(); opener.focus() // the dialog gives focus back to this button when it closes
+      if (d.pfAct === 'rename') { $('pfn-name').value = target.name; $('pfn-err').textContent = ''; $('pfn-ok').disabled = false; openDialog('pfname') }
+      else { $('pfd-h').textContent = `刪除「${target.name}」？`; openDialog('pfdel') }
+    } else if (d.hkOff) goFeat(featRow(d.hkOff))
+    else if (d.hkEdit !== undefined) openKey(keys.find((k) => k.id === d.hkEdit) || keys[d.hkEdit])
+    else if (d.hkDel !== undefined) { const [gone] = keys.splice(d.hkDel, 1); renderKeys(); toast('success', `已刪除「${gone.label}」的快速鍵。`); (document.querySelectorAll('#hk-list [data-hk-edit]')[d.hkDel] || $('hk-add')).focus() }
+    else if (d.bot) {
+      // cancel is not a logout: a sign-in again goes back to "needs sign-in"
+      setBot(d.bot === 'out' && relogin && t.closest('[data-botw="pending"]') ? 'expired' : d.bot)
+      const visible = (x) => x.getClientRects().length
+      ;(visible($('bot-copy')) ? $('bot-copy') : [...$('bot-card').querySelectorAll('[data-bot]')].find(visible))?.focus()
+    }
+  })
+
+  document.addEventListener('features', () => setTimeout(renderKeys))
+  renderProfiles()
+  renderKeys()
+})()
 </script>
 <script>
 // ---- i18n preview: the dictionary gives real English; other Chinese becomes pseudo-English of a similar length ----
