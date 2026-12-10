@@ -95,7 +95,7 @@
 | 全域快速鍵 | `tauri-plugin-global-shortcut`（MIT/Apache-2.0），只在 Rust 端註冊與處理，不授權任何視窗它的指令；目前只有桌面置頂聊天室的解鎖鍵，只在視窗開著且滑鼠穿透開啟時註冊 |
 | 開啟外部網址 | `tauri-plugin-opener`，只在 Rust 端呼叫，於系統瀏覽器開外部網址：管理視窗要開的每個外部網址（Twitch 驗證頁、新版下載頁等）各做一個指令，網址寫死在 Rust 端；需要帶的值（Twitch 帳號、登入代碼）只收格式驗證過的那一段，格式不對就不開，絕不收網址；缺少 WebView2 時由啟動流程直接開微軟下載頁。不做接受網址參數的通用指令，也不授予任何視窗 opener plugin 的權限 |
 | 散布 | 只出可攜版 zip（`tauri build --no-bundle` 產生執行檔，再打包成 zip），不出安裝檔；程式不簽章，說明文件附 SmartScreen「仍要執行」與 zip「解除封鎖」的步驟；更新：正式版啟動時與之後每 24 小時查 GitHub Releases 的最新正式版（`releases/latest`，不含草稿與 pre-release；固定的 User-Agent、不帶使用者資料、有逾時，失敗時不提示也不顯示錯誤），比目前版本新就在管理 UI 首頁提示，並附按鈕開啟下載頁（網址寫死的指令，不使用回應裡的任何網址），使用者自己解壓縮覆蓋；「這版先不要」記在 `settings.json`，到更新的版本才再提示；設定「一般」可關掉檢查，關掉後不連線；zip 絕不包含 `data` 資料夾，覆蓋時不會動到資料；只能升級，舊版程式遇到較新的資料時拒絕開啟 |
-| WebView2 | 使用系統的 Evergreen WebView2 Runtime（Windows 11 內建）；啟動時偵測，缺少就顯示說明並開啟微軟下載頁，Host、Overlay 與系統匣照常運作；不隨附固定版；所有視窗帶同一組啟動參數（wry 的預設值，加上 `--enable-features=FluentOverlayScrollbar,OverlayScrollbar` 開啟不佔寬度的浮動滾軸） |
+| WebView2 | 使用系統的 Evergreen WebView2 Runtime（Windows 11 內建）；啟動時偵測，缺少就顯示說明並開啟微軟下載頁，Host、Overlay 與系統匣照常運作；不隨附固定版；所有視窗用同一個滾軸樣式：Tauri 的 `ScrollBarStyle::FluentOverlay`，不佔寬度的浮動滾軸；WebView2 Runtime 125.0.2535.41 之前的版本沒有效果，滾軸照舊佔寬度 |
 | 開發工具 | `@tauri-apps/cli` 與 `lefthook` 為 pnpm devDependencies，版本由 lockfile 鎖定，不需全域安裝；sccache 可選，由開發者自己安裝並設定環境變數，repo 不設定 |
 | 套件管理 | Node 24 LTS（寫在 `.nvmrc`）；pnpm 用 `npm i -g pnpm` 安裝一次，之後依 `package.json` 的 `packageManager` 自動切換版本；不依賴 Corepack |
 
@@ -155,4 +155,4 @@
 | 2026-12-05 | 抽屜改依原型：標題圖示、固定的底部列，900px 以下為底部面板 | 內容很長時「開啟完整頁」不用捲到底；平板寬度的右側 modal 蓋住大半畫面，底部面板和手機一致 |
 | 2026-12-08 | PrimeVue 4.5.5 換成 OpenVue 1.2.0、`@primeuix/themes` 換成 `@openvue/themes` 1.2.0、PrimeIcons 7.0.0 換成 `@openvue/openicons` 1.4.0 | PrimeVue 4 不會再有修正；OpenVue 是它仍在維護的 MIT fork，API 相同，只換套件名稱，之後的錯誤與安全修正能跟著升級。圖示用相容層保留 `pi` 類別名稱，換回原套件只要改回名稱 |
 | 2026-12-09 | 頁面標題列固定的條件由「高至少 560px」改成「高至少是文字基準大小的 42 倍」；大字級、一列放不下時頂部的程式名稱只留圖示 | 文字大小 150% 或 800×600 時，固定在頂端的列吃掉超過一半的畫面 |
-| 2026-12-10 | 桌面視窗改用浮動滾軸：WebView2 啟動參數開啟 Chromium 的 `FluentOverlayScrollbar`，管理介面只設 `scrollbar-color`，不設 `scrollbar-width` | 窄視窗時佔寬的滾軸看起來不像手機介面；CSS 已無法讓滾軸疊在內容上（`overflow: overlay` 已移除）。這是沒寫進文件的功能旗標，WebView2 更新可能拿掉，到時滾軸變回佔寬度；Edge 的 `msOverlayScrollbarWinStyle` 在 WebView2 158 沒有效果 |
+| 2026-12-10 | 桌面視窗改用浮動滾軸：三個視窗都設 Tauri 的 `ScrollBarStyle::FluentOverlay`（WebView2 的正式選項），管理介面只設 `scrollbar-color`，不設 `scrollbar-width` | 窄視窗時佔寬的滾軸看起來不像手機介面；CSS 已無法讓滾軸疊在內容上（`overflow: overlay` 已移除）。同一天先用過 Chromium 的 `FluentOverlayScrollbar` 啟動參數，後來改用正式選項：那是沒寫進文件的旗標，而且自訂啟動參數會整組取代 wry 的預設參數；Edge 的 `msOverlayScrollbarWinStyle` 在 WebView2 158 沒有效果 |

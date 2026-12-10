@@ -361,7 +361,7 @@ test('the tab bar can sit at the bottom, also after a restart, and restoring the
   await expect.poll(async () => Math.round((await tabs(page).boundingBox())!.y)).toBeLessThan(200)
 })
 
-test('scrollbars keep their width for the overlay scrollbars and use the theme colours, while the tab rows still hide theirs', async ({ page }) => {
+test('scrollbars set no width (so WebView2 keeps its overlay ones) and use the theme colours, while the tab rows still hide theirs', async ({ page }) => {
   await openAdmin(page)
   await page.goto('/admin/rewards')
   await expect(page.locator('.page-tabs')).toBeVisible()

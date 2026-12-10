@@ -726,13 +726,10 @@ fn webview_data_dir(app: &AppHandle) -> PathBuf {
     app.state::<AppState>().data_dir.join("WebView2")
 }
 
-/// WebView2 arguments for every window. Windows sharing a data folder must pass the same ones, or the later window
-/// fails to build. The first two are wry's defaults (autoplay is on by default), which setting our own replaces; the
-/// last turns on Chromium's Windows 11 overlay scrollbars, which take no width and show while scrolling.
-// shortcut: an undocumented Chromium feature that a WebView2 update may drop (scrollbars then take width again).
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
-     --autoplay-policy=no-user-gesture-required \
-     --enable-features=FluentOverlayScrollbar,OverlayScrollbar";
+/// The scrollbars of every window: Fluent overlay ones, which take no width and show while scrolling. Windows sharing
+/// a data folder must use the same style, or the later window fails to build.
+const SCROLL_BAR_STYLE: tauri::webview::ScrollBarStyle =
+    tauri::webview::ScrollBarStyle::FluentOverlay;
 
 fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
     if !webview_available(app) {
@@ -784,7 +781,7 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
         // tiles, scene items, song queue, tab bar); the app never takes file drops on this window.
         .disable_drag_drop_handler()
         .data_directory(webview_data_dir(app))
-        .additional_browser_args(BROWSER_ARGS)
+        .scroll_bar_style(SCROLL_BAR_STYLE)
         .on_navigation(move |url| admin_navigation_allowed(url, &allowed_origin))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .build()?;
@@ -820,7 +817,7 @@ fn open_port_page(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(480.0, 320.0)
         .resizable(false)
         .data_directory(webview_data_dir(app))
-        .additional_browser_args(BROWSER_ARGS)
+        .scroll_bar_style(SCROLL_BAR_STYLE)
         .build()?;
     Ok(())
 }
