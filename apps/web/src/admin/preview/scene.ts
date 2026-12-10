@@ -12,13 +12,6 @@ export const modes = [
   { name: '休息', active: false, lines: ['場景「休息中」· 麥克風靜音', '顯示休息中卡片（倒數 10 分鐘）', '聊天室發「休息一下，馬上回來」'] },
 ]
 
-/** 3D 形象: VTuber Plus interactions (name, action, item, count). */
-export const avatarItems = [
-  { name: '丟枕頭', action: 'VTP_Throw', item: '#10 枕頭', count: '10' },
-  { name: '掉花瓣', action: 'VTP_Drop', item: '#3 花瓣', count: '—' },
-  { name: '戴貓耳', action: 'VTP_Prop', item: '#1 貓耳', count: '—' },
-]
-
 /** 跳跳: the microphone, and the image sets (the first in use). */
 export const mic = '麥克風（USB Audio）'
 export const micSets = [

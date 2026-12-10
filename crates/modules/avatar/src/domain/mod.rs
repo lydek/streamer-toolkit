@@ -1,0 +1,495 @@
+//! Interactions: a name and 1 to 5 steps, each turned into VTuber Plus commands. Thin module: the steps are stored
+//! as they are written, so they derive their JSON form here.
+
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+pub(crate) const MAX_NAME: usize = 40;
+const MAX_STEPS: usize = 5;
+const MAX_COUNT: u32 = 50;
+const MAX_SECONDS: u32 = 30;
+const MAX_DAMAGE: i32 = 100;
+/// The highest item number that can be typed in, for items a later VTuber Plus adds.
+const MAX_ITEM: i32 = 99;
+/// Item number for "each one random".
+const RANDOM: i32 = -1;
+/// Built-in items VTuber Plus numbers from 0 (the Steam build of 2026-12-10).
+const DROP_ITEMS: i32 = 4;
+const FOOD_ITEMS: i32 = 5;
+/// Between the sends of one "N at once" drop or food: VTuber Plus takes only one per command.
+const BETWEEN_SENDS: Duration = Duration::from_millis(200);
+/// "For N seconds" sends one every second.
+const EVERY_SECOND: Duration = Duration::from_secs(1);
+/// `VTP_HeadPat` takes a speed; 1 is its normal one (not live-tested yet).
+const HEAD_PAT_SPEED: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Interaction {
+    pub id: String,
+    pub name: String,
+    pub steps: Vec<Step>,
+}
+
+/// One thing the avatar does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[schema(as = AvatarStep)]
+pub enum Step {
+    Throw(Items),
+    Drop(Items),
+    Food(Items),
+    /// An effect VTuber Plus takes off by itself after `seconds` (1–30).
+    Timed {
+        effect: TimedEffect,
+        seconds: u32,
+    },
+    /// Stays until another face is sent; also becomes the page's current face.
+    Expression {
+        face: Face,
+    },
+    /// VTuber Plus's camera 1–9.
+    Camera {
+        camera: u32,
+    },
+    Fx {
+        fx: Fx,
+    },
+    Action {
+        action: Action,
+    },
+}
+
+/// Thrown, dropped or fed items.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = AvatarItems)]
+pub struct Items {
+    /// The built-in item's number from 0 (or one typed in, 0–99); `-1`: each one random.
+    pub item: i32,
+    pub amount: Amount,
+    /// −100 to 100 per item; negative heals.
+    pub damage: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+#[schema(as = AvatarAmount)]
+pub enum Amount {
+    /// 1–50 at once.
+    Once { count: u32 },
+    /// One every second for 1–30 seconds.
+    ForSeconds { seconds: u32 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = AvatarTimedEffect)]
+pub enum TimedEffect {
+    BigHead,
+    Fire,
+    Freeze,
+    Stink,
+    Glasses,
+}
+
+/// The faces VTuber Plus takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = AvatarFace)]
+pub enum Face {
+    Joy,
+    Angry,
+    Sorrow,
+    Fun,
+    Surprised,
+    Neutral,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = AvatarFx)]
+pub enum Fx {
+    Blur,
+    Glitch,
+    Grayscale,
+    Pixelate,
+    Rainbow,
+    Shake,
+    Wave,
+}
+
+/// Effects with nothing to set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = AvatarAction)]
+pub enum Action {
+    Confetti,
+    Bucket,
+    Splash,
+    Goo,
+    Yeet,
+    Bonk,
+    Alien,
+    Spin,
+    HeadPat,
+    /// Turns the light on or off.
+    Light,
+    /// Turns the bloom on or off.
+    Bloom,
+}
+
+/// Trimmed `name` when an interaction with it and `steps` may be saved.
+pub(crate) fn valid(name: &str, steps: &[Step]) -> Option<String> {
+    let name = name.trim();
+    (!name.is_empty() && name.chars().count() <= MAX_NAME && valid_steps(steps))
+        .then(|| name.to_owned())
+}
+
+pub(crate) fn valid_steps(steps: &[Step]) -> bool {
+    (1..=MAX_STEPS).contains(&steps.len()) && steps.iter().all(Step::valid)
+}
+
+impl Step {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Throw(i) | Self::Drop(i) | Self::Food(i) => i.valid(),
+            Self::Timed { seconds, .. } => (1..=MAX_SECONDS).contains(seconds),
+            Self::Camera { camera } => (1..=9).contains(camera),
+            Self::Expression { .. } | Self::Fx { .. } | Self::Action { .. } => true,
+        }
+    }
+
+    /// The seconds it keeps sending, for a "for N seconds" step.
+    pub fn seconds(&self) -> u32 {
+        match self {
+            Self::Throw(i) | Self::Drop(i) | Self::Food(i) => match i.amount {
+                Amount::ForSeconds { seconds } => seconds,
+                Amount::Once { .. } => 0,
+            },
+            _ => 0,
+        }
+    }
+}
+
+impl Items {
+    fn valid(&self) -> bool {
+        (RANDOM..=MAX_ITEM).contains(&self.item)
+            && (-MAX_DAMAGE..=MAX_DAMAGE).contains(&self.damage)
+            && match self.amount {
+                Amount::Once { count } => (1..=MAX_COUNT).contains(&count),
+                Amount::ForSeconds { seconds } => (1..=MAX_SECONDS).contains(&seconds),
+            }
+    }
+}
+
+impl Face {
+    /// VTuber Plus's name for it (case-sensitive).
+    pub fn command(self) -> String {
+        let name = match self {
+            Self::Joy => "Joy",
+            Self::Angry => "Angry",
+            Self::Sorrow => "Sorrow",
+            Self::Fun => "Fun",
+            Self::Surprised => "Surprised",
+            Self::Neutral => "Neutral",
+        };
+        format!("VTP_Expression:{name}")
+    }
+}
+
+/// What running a step does, in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Planned {
+    Send(String),
+    Express(Face),
+    Wait(Duration),
+}
+
+/// The commands `steps` send and the waits between them. A step is done once its last command is sent (a "for N
+/// seconds" one after N seconds); the next starts right away, without waiting for the effect to play out.
+/// `random(n)` picks an item number below `n`.
+pub(crate) fn plan(steps: &[Step], mut random: impl FnMut(i32) -> i32) -> Vec<Planned> {
+    let mut out = Vec::new();
+    for step in steps {
+        match step {
+            Step::Throw(i) => match i.amount {
+                // Throw takes its count in one command, and -1 for "each random".
+                Amount::Once { count } => out.push(Planned::Send(format!(
+                    "VTP_Throw:{count}:{}:0:{}",
+                    i.item, i.damage
+                ))),
+                Amount::ForSeconds { seconds } => {
+                    for _ in 0..seconds {
+                        out.push(Planned::Send(format!(
+                            "VTP_Throw:1:{}:0:{}",
+                            i.item, i.damage
+                        )));
+                        out.push(Planned::Wait(EVERY_SECOND));
+                    }
+                }
+            },
+            Step::Drop(i) | Step::Food(i) => {
+                let (command, built_in) = match step {
+                    Step::Drop(_) => ("VTP_Drop", DROP_ITEMS),
+                    _ => ("VTP_Food", FOOD_ITEMS),
+                };
+                // -1 is untested for these, so "each random" is picked here from the known items.
+                let mut send = |out: &mut Vec<Planned>| {
+                    let item = if i.item == RANDOM {
+                        random(built_in)
+                    } else {
+                        i.item
+                    };
+                    out.push(Planned::Send(format!("{command}:{item}:0:{}", i.damage)));
+                };
+                match i.amount {
+                    Amount::Once { count } => {
+                        for n in 0..count {
+                            if n > 0 {
+                                out.push(Planned::Wait(BETWEEN_SENDS));
+                            }
+                            send(&mut out);
+                        }
+                    }
+                    Amount::ForSeconds { seconds } => {
+                        for _ in 0..seconds {
+                            send(&mut out);
+                            out.push(Planned::Wait(EVERY_SECOND));
+                        }
+                    }
+                }
+            }
+            Step::Timed { effect, seconds } => {
+                let name = match effect {
+                    TimedEffect::BigHead => "BigHead",
+                    TimedEffect::Fire => "Fire",
+                    TimedEffect::Freeze => "Freeze",
+                    TimedEffect::Stink => "Stink",
+                    TimedEffect::Glasses => "Glasses",
+                };
+                out.push(Planned::Send(format!("VTP_{name}:{seconds}")));
+            }
+            Step::Expression { face } => out.push(Planned::Express(*face)),
+            Step::Camera { camera } => out.push(Planned::Send(format!("VTP_Camera:{camera}"))),
+            Step::Fx { fx } => {
+                let name = match fx {
+                    Fx::Blur => "Blur",
+                    Fx::Glitch => "Glitch",
+                    Fx::Grayscale => "Grayscale",
+                    Fx::Pixelate => "Pixelate",
+                    Fx::Rainbow => "Rainbow",
+                    Fx::Shake => "Shake",
+                    Fx::Wave => "Wave",
+                };
+                out.push(Planned::Send(format!("VTP_FX:{name}")));
+            }
+            Step::Action { action } => out.push(Planned::Send(match action {
+                Action::Confetti => "VTP_Confetti".into(),
+                Action::Bucket => "VTP_Bucket".into(),
+                Action::Splash => "VTP_Splash".into(),
+                Action::Goo => "VTP_Goo".into(),
+                Action::Yeet => "VTP_Yeet".into(),
+                Action::Bonk => "VTP_Bonk".into(),
+                Action::Alien => "VTP_Alien".into(),
+                Action::Spin => "VTP_Spin".into(),
+                Action::HeadPat => format!("VTP_HeadPat:{HEAD_PAT_SPEED}"),
+                Action::Light => "VTP_Light".into(),
+                Action::Bloom => "VTP_Bloom".into(),
+            })),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn items(item: i32, amount: Amount, damage: i32) -> Items {
+        Items {
+            item,
+            amount,
+            damage,
+        }
+    }
+
+    fn sent(steps: &[Step]) -> Vec<String> {
+        plan(steps, |_| 0)
+            .into_iter()
+            .filter_map(|p| match p {
+                Planned::Send(c) => Some(c),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_kind_of_step_becomes_the_command_vtuber_plus_takes() {
+        let once = |n| Amount::Once { count: n };
+        assert_eq!(
+            sent(&[
+                Step::Throw(items(-1, once(3), 5)),
+                Step::Drop(items(3, once(1), 30)),
+                Step::Food(items(2, once(1), -10)),
+                Step::Timed {
+                    effect: TimedEffect::BigHead,
+                    seconds: 10
+                },
+                Step::Camera { camera: 9 },
+                Step::Fx { fx: Fx::Grayscale },
+                Step::Action {
+                    action: Action::HeadPat
+                },
+                Step::Action {
+                    action: Action::Confetti
+                },
+            ]),
+            [
+                "VTP_Throw:3:-1:0:5",
+                "VTP_Drop:3:0:30",
+                "VTP_Food:2:0:-10",
+                "VTP_BigHead:10",
+                "VTP_Camera:9",
+                "VTP_FX:Grayscale",
+                "VTP_HeadPat:1",
+                "VTP_Confetti",
+            ]
+        );
+        assert_eq!(
+            plan(&[Step::Expression { face: Face::Sorrow }], |_| 0),
+            [Planned::Express(Face::Sorrow)]
+        );
+        assert_eq!(Face::Surprised.command(), "VTP_Expression:Surprised");
+    }
+
+    #[test]
+    fn drops_and_food_send_one_command_per_item_and_pick_random_ones_from_the_known_items() {
+        let mut asked = Vec::new();
+        let planned = plan(
+            &[Step::Drop(items(RANDOM, Amount::Once { count: 3 }, 0))],
+            |n| {
+                asked.push(n);
+                2
+            },
+        );
+        assert_eq!(
+            planned,
+            [
+                Planned::Send("VTP_Drop:2:0:0".into()),
+                Planned::Wait(BETWEEN_SENDS),
+                Planned::Send("VTP_Drop:2:0:0".into()),
+                Planned::Wait(BETWEEN_SENDS),
+                Planned::Send("VTP_Drop:2:0:0".into()),
+            ]
+        );
+        assert_eq!(asked, [DROP_ITEMS; 3]);
+        let mut asked = Vec::new();
+        plan(
+            &[Step::Food(items(RANDOM, Amount::Once { count: 1 }, 0))],
+            |n| {
+                asked.push(n);
+                0
+            },
+        );
+        assert_eq!(asked, [FOOD_ITEMS]);
+    }
+
+    #[test]
+    fn for_n_seconds_sends_one_every_second_and_ends_after_n_seconds() {
+        let planned = plan(
+            &[Step::Throw(items(0, Amount::ForSeconds { seconds: 3 }, 1))],
+            |_| 0,
+        );
+        let one = Planned::Send("VTP_Throw:1:0:0:1".into());
+        let wait = Planned::Wait(EVERY_SECOND);
+        assert_eq!(
+            planned,
+            [
+                one.clone(),
+                wait.clone(),
+                one.clone(),
+                wait.clone(),
+                one,
+                wait
+            ]
+        );
+        assert_eq!(
+            sent(&[Step::Food(items(1, Amount::ForSeconds { seconds: 2 }, 0))]),
+            ["VTP_Food:1:0:0", "VTP_Food:1:0:0"]
+        );
+    }
+
+    #[test]
+    fn limits() {
+        let throw = |item, amount, damage| vec![Step::Throw(items(item, amount, damage))];
+        let once = |n| Amount::Once { count: n };
+        let secs = |n| Amount::ForSeconds { seconds: n };
+        assert_eq!(
+            valid(" 砸鐵砧 ", &throw(0, once(1), 0)).as_deref(),
+            Some("砸鐵砧")
+        );
+        assert!(valid(&"字".repeat(40), &throw(0, once(1), 0)).is_some());
+        for bad in ["", "  ", &"字".repeat(41)] {
+            assert_eq!(valid(bad, &throw(0, once(1), 0)), None, "{bad}");
+        }
+        for ok in [
+            throw(-1, once(50), 100),
+            throw(99, secs(30), -100),
+            throw(0, secs(1), 0),
+        ] {
+            assert!(valid_steps(&ok), "{ok:?}");
+        }
+        for bad in [
+            vec![],
+            throw(-2, once(1), 0),
+            throw(100, once(1), 0),
+            throw(0, once(0), 0),
+            throw(0, once(51), 0),
+            throw(0, secs(0), 0),
+            throw(0, secs(31), 0),
+            throw(0, once(1), 101),
+            throw(0, once(1), -101),
+            vec![Step::Timed {
+                effect: TimedEffect::Fire,
+                seconds: 31,
+            }],
+            vec![Step::Timed {
+                effect: TimedEffect::Fire,
+                seconds: 0,
+            }],
+            vec![Step::Camera { camera: 0 }],
+            vec![Step::Camera { camera: 10 }],
+            vec![
+                Step::Action {
+                    action: Action::Spin
+                };
+                6
+            ],
+        ] {
+            assert!(!valid_steps(&bad), "{bad:?}");
+        }
+        assert!(valid_steps(&vec![
+            Step::Action {
+                action: Action::Spin
+            };
+            5
+        ]));
+    }
+
+    #[test]
+    fn steps_read_back_from_their_stored_form() {
+        let json = r#"[{"kind":"drop","item":3,"amount":{"mode":"once","count":1},"damage":30},
+            {"kind":"timed","effect":"big_head","seconds":5},{"kind":"expression","face":"sorrow"},
+            {"kind":"action","action":"head_pat"}]"#;
+        let steps: Vec<Step> = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            steps[0],
+            Step::Drop(items(3, Amount::Once { count: 1 }, 30))
+        );
+        assert_eq!(
+            serde_json::from_str::<Vec<Step>>(&serde_json::to_string(&steps).unwrap()).unwrap(),
+            steps
+        );
+    }
+}

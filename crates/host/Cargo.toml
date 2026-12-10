@@ -10,6 +10,7 @@ alerts = { version = "0.1.0", path = "../modules/alerts" }
 axum = { version = "0.8.9", features = ["ws"] }
 chat = { version = "0.1.0", path = "../modules/chat" }
 checkin = { version = "0.1.0", path = "../modules/checkin" }
+avatar = { version = "0.1.0", path = "../modules/avatar" }
 counter = { version = "0.1.0", path = "../modules/counter" }
 bot = { version = "0.1.0", path = "../modules/bot" }
 songs = { version = "0.1.0", path = "../modules/songs" }

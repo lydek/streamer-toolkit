@@ -46,6 +46,7 @@ fn modules() -> Vec<&'static Migrator> {
         &songs::MIGRATOR,
         &clips::MIGRATOR,
         &raids::MIGRATOR,
+        &avatar::MIGRATOR,
     ]
 }
 

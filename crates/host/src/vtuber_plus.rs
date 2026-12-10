@@ -46,6 +46,9 @@ pub(crate) struct AvatarStatus {
     connected: bool,
     /// The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own).
     expression: Expression,
+    /// The interaction running now: its ID, or `draft` for a test of one not saved yet. Absent when none is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    running: Option<String>,
 }
 
 /// An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one.
@@ -106,6 +109,7 @@ impl VtuberPlusLink {
             address: settings::load(&data_dir).vtuber_plus.address,
             connected: false,
             expression: Expression::Neutral,
+            running: None,
         }));
         let mut changes = status.subscribe();
         tokio::spawn(async move {
@@ -151,10 +155,11 @@ impl VtuberPlusLink {
             old.abort();
         }
         let address = settings::load(&self.data_dir).vtuber_plus.address;
-        self.status.send_replace(AvatarStatus {
-            address: address.clone(),
-            connected: false,
-            expression: Expression::Neutral,
+        // The interactions say what is running; a disconnect stops them, and they report that themselves.
+        self.status.send_modify(|s| {
+            s.address = address.clone();
+            s.connected = false;
+            s.expression = Expression::Neutral;
         });
         if !self.modules.is_enabled(modules::AVATAR) {
             return;
@@ -207,6 +212,62 @@ impl VtuberPlusLink {
             changes
         });
         Ok(())
+    }
+
+    /// Publishes the interaction running now (its queue key), or that none is.
+    pub(crate) fn set_running(&self, key: Option<&str>) {
+        self.status.send_if_modified(|s| {
+            let changes = s.running.as_deref() != key;
+            s.running = key.map(Into::into);
+            changes
+        });
+    }
+
+    /// Calls `closed` each time an open connection closes (VTuber Plus quits, or the address or switch changes).
+    pub(crate) fn on_disconnect(&self, closed: impl Fn() + Send + 'static) {
+        let mut changes = self.status.subscribe();
+        tokio::spawn(async move {
+            let mut was = changes.borrow_and_update().connected;
+            while changes.changed().await.is_ok() {
+                let now = changes.borrow_and_update().connected;
+                if was && !now {
+                    closed();
+                }
+                was = now;
+            }
+        });
+    }
+}
+
+/// VTuber Plus as the `avatar` module's interactions use it.
+pub(crate) struct InteractionLink(pub(crate) Arc<VtuberPlusLink>);
+
+fn link_error(e: SendError) -> avatar::LinkError {
+    match e {
+        SendError::NotConnected => avatar::LinkError::NotConnected,
+        SendError::Busy => avatar::LinkError::Busy,
+    }
+}
+
+impl avatar::Link for InteractionLink {
+    fn connected(&self) -> bool {
+        self.0.status.borrow().connected
+    }
+
+    fn send(&self, command: String) -> Result<(), avatar::LinkError> {
+        self.0.send(command).map_err(link_error)
+    }
+
+    fn express(&self, face: avatar::Face) -> Result<(), avatar::LinkError> {
+        let expression = match face {
+            avatar::Face::Joy => Expression::Joy,
+            avatar::Face::Angry => Expression::Angry,
+            avatar::Face::Sorrow => Expression::Sorrow,
+            avatar::Face::Fun => Expression::Fun,
+            avatar::Face::Surprised => Expression::Surprised,
+            avatar::Face::Neutral => Expression::Neutral,
+        };
+        self.0.express(expression).map_err(link_error)
     }
 }
 

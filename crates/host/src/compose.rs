@@ -414,6 +414,18 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     let vtuber_plus =
         vtuber_plus::VtuberPlusLink::start(config.data_dir.clone(), modules.clone(), bus.clone());
+    let interactions = avatar::start(
+        config.db.clone(),
+        vtuber_plus::InteractionLink(vtuber_plus.clone()),
+        {
+            let link = vtuber_plus.clone();
+            move |key| link.set_running(key)
+        },
+    );
+    {
+        let interactions = interactions.clone();
+        vtuber_plus.on_disconnect(move || interactions.stop_all());
+    }
     // Background music follows the scene on air: applied when OBS connects, stopped when it goes away.
     let (mut states, music_player) = (obs.states(), player.clone());
     tokio::spawn(async move {
@@ -549,6 +561,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         source_settings::routes(obs.clone()),
         obs::routes(obs.clone()),
         vtuber_plus::routes(vtuber_plus),
+        avatar::routes(interactions),
         redemption::routes(config.db.clone(), redemption.clone(), {
             let admin = admin.clone();
             Arc::new(move || {
