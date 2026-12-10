@@ -779,12 +779,12 @@ button.bt.failed { cursor: pointer; }
 .sc-tbl tr.dragging { opacity: 0.4; }
 .sc-tbl .name-cell { display: inline-flex; align-items: center; gap: 0.25rem; }
 .sc-tbl .name-cell > small { margin-left: 0.25rem; font-size: 0.75rem; white-space: nowrap; }
-.sc-tbl .grp-fold { width: 1.5rem; height: 1.5rem; margin-left: -0.25rem; }
-.sc-tbl .grp-fold .pi { font-size: 0.75rem; transition: transform .15s; }
-.sc-tbl .grp-fold[aria-expanded="false"] .pi { transform: rotate(-90deg); }
+:is(.sc-tbl, .md-src) .grp-fold { width: 1.5rem; height: 1.5rem; margin-left: -0.25rem; }
+:is(.sc-tbl, .md-src) .grp-fold .pi { font-size: 0.75rem; transition: transform .15s; }
+:is(.sc-tbl, .md-src) .grp-fold[aria-expanded="false"] .pi { transform: rotate(-90deg); }
 .sc-tbl .sc-move { white-space: nowrap; }
 .sc-tbl tr.grp > td { background: color-mix(in srgb, var(--s800) 45%, transparent); }
-.sc-tbl tr.child .name-cell { margin-left: 1.75rem; padding-left: 0.5rem; border-left: 2px solid var(--s700); }
+:is(.sc-tbl, .md-src) tr.child .name-cell { margin-left: 1.75rem; padding-left: 0.5rem; border-left: 2px solid var(--s700); }
 .sc-tbl tr.child .idx { color: var(--s400); font-size: 0.8125rem; }
 .sc-tbl tr.under-hidden .name-cell, .sc-tbl tr.under-hidden .geo { opacity: 0.5; }
 .ed-grp { grid-column: auto; margin-top: 0; }
@@ -1093,6 +1093,46 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .mode-top .tag { margin-left: auto; }
 .mode-card ul { margin: 0; padding-left: 1.125rem; color: var(--s300); font-size: 0.875rem; display: grid; gap: 0.25rem; }
 .mode-act { display: flex; gap: 0.5rem; }
+/* mode editor: the other dialogs' fields and checks, and the scene page's table for the sources */
+#dlg-mode .dlg-foot { position: sticky; bottom: 0; background: var(--s900); }
+#dlg-mode fieldset { display: grid; gap: 0.5rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+#dlg-mode .form-grid > * { min-width: 0; align-content: start; }
+.md-two { grid-column: span 2; }
+#dlg-mode .seg { flex-wrap: nowrap; }
+#dlg-mode .field .seg span { padding-inline: 0.5rem; }
+.md-src { max-height: 15rem; overflow: auto; scroll-padding-top: 6.25rem; scroll-padding-bottom: 0.5rem; } /* keyboard focus clears the stuck rows */
+.md-src .seg input { inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; } /* the whole segment scrolls into view, not just the hidden radio */
+#dlg-mode { scroll-padding-bottom: 5rem; }
+.md-act:has(:is(.check input, select):disabled) { opacity: .5; }
+.modes button:disabled { opacity: .5; cursor: not-allowed; }
+/* rows laid out as blocks: a sticky group row then stops at the end of its own tbody, which a table cell would not */
+.md-src .tbl, .md-src thead, .md-src tbody { display: block; }
+.md-src tr { display: grid; grid-template-columns: minmax(0, 1fr) 12.5rem; align-items: center; }
+.md-src thead { position: sticky; top: 0; z-index: 2; height: 2.25rem; background: var(--s900); }
+.md-src th, .md-src td { padding: 0.375rem 0.75rem; }
+.md-src tbody tr { border-top: 1px solid var(--s800); }
+.md-src tbody td { border: 0; }
+.md-src td:first-child { min-width: 0; white-space: normal; }
+.md-src .name-cell { display: flex; align-items: center; gap: 0.5rem; }
+.md-src tr.child .name-cell { min-height: 1.75rem; }
+.md-src tbody.folded tr.child { display: none; }
+/* the group's row stays under the column heads while its items scroll by */
+.md-src tr.grp { position: sticky; top: 2.25rem; z-index: 1; background: var(--s800); }
+@media (max-width: 600px) {
+  .md-src tr { grid-template-columns: minmax(0, 1fr) 10.5rem; }
+  .md-src th, .md-src td { padding-inline: 0.5rem; }
+  .md-src .seg span { padding-inline: 0.3125rem; }
+  .md-src .name-cell .pi-folder, .md-src .name-cell small { display: none; }
+}
+/* a fixed row height and column, and hidden controls keep their place, so ticking a box moves nothing */
+.md-act { display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.md-act .md-extra { justify-self: start; white-space: nowrap; }
+.md-act .input:not([type="number"]) { justify-self: stretch; max-width: none; }
+.md-act input[type="number"] { width: 5rem; }
+.md-act:not(:has([type="checkbox"]:checked)) .md-extra { visibility: hidden; }
+.md-act .md-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+@media (max-width: 600px) { .md-act { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .md-two { grid-column: auto; } }
 .song-note { padding: 0 1.25rem 1.25rem; display: grid; gap: 0.375rem; }
 .note-pop { display: inline-flex; align-items: center; gap: 0.5rem; justify-self: start; padding: 0.375rem 0.75rem; border-radius: 999px; background: #000000b3; color: #fff; font-size: 0.8125rem; }
 .credit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 1rem; }
@@ -3797,17 +3837,17 @@ openvue 1 — MIT
       </div>
     </section>
     <section aria-labelledby="md-h" style="grid-column:1/-1">
-      <div class="sec-head"><h2 id="md-h" class="sr-only">模式</h2><button class="btn btn-secondary" type="button" style="margin-left:auto"><i class="pi pi-camera"></i>從目前 OBS 畫面建立</button></div>
+      <div class="sec-head"><h2 id="md-h" class="sr-only">模式</h2><button class="btn btn-secondary" type="button" style="margin-left:auto" data-dialog="mode" data-md="obs" data-needs-obs><i class="pi pi-camera"></i>從目前 OBS 畫面建立</button><button class="btn btn-primary" type="button" data-dialog="mode" data-md="new" data-needs-obs><i class="pi pi-plus"></i>新增模式</button></div>
       <div class="mode-grid">
-        <div class="mode-card on"><div class="mode-top"><i class="pi pi-microphone"></i><b>唱歌</b><span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span></div>
-          <ul><li>場景「唱歌」· 顯示 6 個、隱藏 2 個來源</li><li>麥克風 開 · 桌面音效 −12 dB · 背景音樂 停止</li><li>暫停 Clip 播放</li><li>聊天室發「開始唱歌囉！可以點歌了」</li></ul>
-          <div class="mode-act"><button class="btn btn-text" type="button">編輯</button></div></div>
+        <div class="mode-card on"><div class="mode-top"><i class="pi pi-microphone"></i><b>唱歌</b><span class="tag md-use" style="background:var(--t-green);color:var(--green)">使用中</span></div>
+          <ul><li>場景「唱歌」· 顯示 1 個、隱藏 1 個來源</li><li>麥克風 開 · 桌面音訊 −12 dB · 背景音樂 停止</li><li>暫停 Clip 播放</li><li>聊天室發「開始唱歌囉！可以點歌了」</li></ul>
+          <div class="mode-act"><button class="btn btn-primary" type="button" data-needs-obs data-apply="唱歌" data-toast="success:已切換到「唱歌」模式。">套用</button><button class="btn btn-text" type="button" data-dialog="mode" data-md="唱歌" aria-label="編輯：唱歌">編輯</button></div></div>
         <div class="mode-card"><div class="mode-top"><i class="pi pi-comments"></i><b>聊天</b></div>
-          <ul><li>場景「聊天」</li><li>背景音樂「聊天時段」</li><li>點歌獎勵暫停</li></ul>
-          <div class="mode-act"><button class="btn btn-primary" type="button" data-toast="success:已切換到「聊天」模式。">套用</button><button class="btn btn-text" type="button">編輯</button></div></div>
+          <ul><li>場景「聊天」· 顯示 1 個來源</li><li>背景音樂「聊天時段」</li><li>休息卡片 收起</li><li>暫停點歌獎勵</li><li>來源「角色貼紙」<span class="tag" style="background:var(--t-yellow);color:var(--yellow)">找不到</span></li></ul>
+          <div class="mode-act"><button class="btn btn-primary" type="button" data-needs-obs data-apply="聊天" data-toast="warn:已切換到「聊天」模式，但找不到來源「角色貼紙」。">套用</button><button class="btn btn-text" type="button" data-dialog="mode" data-md="聊天" aria-label="編輯：聊天">編輯</button></div></div>
         <div class="mode-card"><div class="mode-top"><i class="pi pi-moon"></i><b>休息</b></div>
-          <ul><li>場景「休息中」· 麥克風靜音</li><li>顯示休息中卡片（倒數 10 分鐘）</li><li>聊天室發「休息一下，馬上回來」</li></ul>
-          <div class="mode-act"><button class="btn btn-primary" type="button" data-toast="success:已切換到「休息」模式。">套用</button><button class="btn btn-text" type="button">編輯</button></div></div>
+          <ul><li>場景「休息中」· 麥克風靜音</li><li>顯示休息卡片（倒數 10 分鐘）</li><li>聊天室發「休息一下，馬上回來」</li></ul>
+          <div class="mode-act"><button class="btn btn-primary" type="button" data-needs-obs data-apply="休息" data-toast="success:已切換到「休息」模式。">套用</button><button class="btn btn-text" type="button" data-dialog="mode" data-md="休息" aria-label="編輯：休息">編輯</button></div></div>
       </div>
     </section>
   </div>
@@ -4313,8 +4353,8 @@ openvue 1 — MIT
     <form class="sim" onsubmit="return false" style="display:flex;gap:.5rem;max-width:40rem"><input class="input" style="flex:1" placeholder="貼上 Twitch Clip 網址或 ID" aria-label="Clip 網址"><button class="btn btn-secondary" type="submit">加入</button></form>
     <section class="card player-card"><div class="player" style="grid-template-columns:auto minmax(0,1fr) auto">
       <div class="cover" style="background:var(--t-blue);color:var(--blue)"><i class="pi pi-video"></i></div>
-      <div class="pl-main"><b>神操作</b><span class="muted">nightowl_tw · 預估播放中 · 預估剩餘 12 秒</span></div>
-      <div class="ctrl"><button class="icon-btn" type="button" aria-label="播放" disabled><i class="pi pi-play"></i></button><button class="icon-btn" type="button" aria-label="重播"><i class="pi pi-replay"></i></button><button class="icon-btn" type="button" aria-label="跳過"><i class="pi pi-step-forward"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
+      <div class="pl-main"><b>神操作</b><span class="muted">nightowl_tw · <span class="tag">模式暫停中</span></span></div>
+      <div class="ctrl"><button class="icon-btn" type="button" aria-label="播放"><i class="pi pi-play"></i></button><button class="icon-btn" type="button" aria-label="重播"><i class="pi pi-replay"></i></button><button class="icon-btn" type="button" aria-label="跳過" disabled><i class="pi pi-step-forward"></i></button><button class="icon-btn" type="button" aria-label="停止"><i class="pi pi-stop"></i></button></div>
     </div></section>
     <div class="split">
       <div style="display:grid;gap:1rem;align-content:start">
@@ -5045,6 +5085,42 @@ openvue 1 — MIT
       <button class="btn btn-primary" type="button" data-close="save" data-toast="success:已更新 Twitch 上的獎勵。">儲存</button>
     </div>
   </form>
+</dialog>
+<dialog class="dlg dlg-wide" id="dlg-mode" aria-labelledby="mdl-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="mdl-h">編輯模式</h2>
+      <div class="form-grid">
+        <div class="field span2"><label for="mdl-name">名稱</label><input id="mdl-name" class="input" maxlength="20" required></div>
+        <div class="field"><label aria-hidden="true">圖示</label><div class="seg" role="radiogroup" aria-label="圖示"><label><input type="radio" name="md-icon" value="pi-microphone" aria-label="麥克風"><span><i class="pi pi-microphone" aria-hidden="true"></i></span></label><label><input type="radio" name="md-icon" value="pi-comments" aria-label="對話"><span><i class="pi pi-comments" aria-hidden="true"></i></span></label><label><input type="radio" name="md-icon" value="pi-moon" aria-label="月亮"><span><i class="pi pi-moon" aria-hidden="true"></i></span></label><label><input type="radio" name="md-icon" value="pi-desktop" aria-label="螢幕"><span><i class="pi pi-desktop" aria-hidden="true"></i></span></label><label><input type="radio" name="md-icon" value="pi-star" aria-label="星星"><span><i class="pi pi-star" aria-hidden="true"></i></span></label></div></div>
+        <div class="field md-two"><label for="mdl-scene">場景</label><select id="mdl-scene" class="select"></select></div>
+        <div class="span2">
+          <p class="section-label">來源</p>
+          <div class="tbl-wrap md-src"><table class="tbl" id="mdl-sources"><thead><tr><th>物件</th><th>顯示</th></tr></thead></table></div>
+        </div>
+        <div id="mdl-audio" style="display:contents"></div>
+        <div class="field"><label for="mdl-music">背景音樂</label><select id="mdl-music" class="select"><option>不改</option><option>停止</option><option>聊天時段</option><option>開場音樂</option><option>遊戲 BGM</option><option>深夜</option></select></div>
+        <fieldset class="span2"><legend class="section-label">附帶動作</legend>
+          <div class="md-act"><label for="mdl-break">休息卡片</label><span class="md-ctl"><select id="mdl-break" class="select"><option>不改</option><option>顯示</option><option>收起</option></select><span class="num-unit md-extra">倒數<input id="mdl-minutes" class="input" type="number" min="1" max="1440" value="10" aria-label="倒數幾分鐘"><span class="unit">分鐘</span></span></span></div>
+          <div class="md-act"><label class="check"><input type="checkbox" id="mdl-chat">聊天室發訊息</label><input id="mdl-text" class="input md-extra" maxlength="500" pattern=".*\S.*" aria-label="聊天訊息"></div>
+          <div class="md-act"><label for="mdl-clips">Clip 播放</label><select id="mdl-clips" class="select"><option>不改</option><option>暫停</option><option>恢復</option></select></div>
+          <div class="md-act"><label for="mdl-rewards">點歌獎勵</label><select id="mdl-rewards" class="select"><option>不改</option><option>暫停</option><option>恢復</option></select></div>
+        </fieldset>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" id="mdl-delete" style="margin-right:auto"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" type="submit" value="save">儲存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlg-mode-delete" aria-labelledby="mdd-h">
+  <div class="dlg-body"><h2 id="mdd-h">刪除模式？</h2></div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="delete">刪除</button>
+  </div>
 </dialog>
 <dialog class="dlg dlg-wide" id="dlg-botcmd" aria-labelledby="botcmd-h">
   <form method="dialog">
@@ -6479,9 +6555,142 @@ renderScenes()
   })
 }
 // ---- modes, emergency stop, jumper meter, card editor preview ----
+const setMode = (name) => {
+  document.querySelectorAll('.modes button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === name)))
+  document.querySelectorAll('.mode-card').forEach((c) => {
+    const on = c.querySelector('b').textContent === name
+    c.classList.toggle('on', on)
+    const tag = c.querySelector('.md-use')
+    if (!on) tag?.remove()
+    else if (!tag) c.querySelector('.mode-top').insertAdjacentHTML('beforeend', '<span class="tag md-use" style="background:var(--t-green);color:var(--green)">使用中</span>')
+  })
+}
 document.querySelectorAll('.modes button').forEach((b) => b.addEventListener('click', () => {
-  b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  setMode(b.dataset.mode)
   toast('success', `已切換到「${b.dataset.mode}」模式。`)
+}))
+// the card's own data-toast shows the result
+document.querySelectorAll('[data-apply]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.apply)))
+// mode editor: 編輯 fills a saved mode, 從目前 OBS 畫面建立 fills what is on air, 新增模式 starts with 不改
+const MD = {
+  唱歌: { icon: 'pi-microphone', scene: '唱歌', set: { '聊天室 Overlay': '顯示', '警語 Overlay': '隱藏' }, mic: ['開啟', 0], desk: ['開啟', -12], music: '停止', clips: '暫停', text: '開始唱歌囉！可以點歌了' },
+  聊天: { icon: 'pi-comments', scene: '聊天', set: { '角色貼紙': '顯示' }, mic: ['不改'], desk: ['不改'], music: '聊天時段', rest: '收起', rewards: '暫停' },
+  休息: { icon: 'pi-moon', scene: '休息中', set: {}, mic: ['靜音'], desk: ['不改'], music: '不改', rest: '顯示', minutes: 10, text: '休息一下，馬上回來' },
+}
+const mdl = (id) => document.getElementById('mdl-' + id)
+mdl('scene').replaceChildren(...SC_SCENES.map(([n]) => new Option(n)))
+function mdSources(set, current) {
+  let n = 0
+  const makeRow = (i, cls) => {
+    const row = document.createElement('tr'); row.className = cls
+    const v = current ? (i.shown ? '顯示' : '隱藏') : set[i.name] || '不改'
+    const name = n++
+    row.innerHTML = `<td><span class="name-cell"><span></span></span></td><td><div class="seg" role="radiogroup">${['不改', '顯示', '隱藏'].map((o) => `<label><input type="radio" name="md-s${name}"${o === v ? ' checked' : ''}><span>${o}</span></label>`).join('')}</div></td>`
+    row.querySelector('.name-cell span').textContent = i.name
+    row.querySelector('.seg').setAttribute('aria-label', i.name)
+    return row
+  }
+  const bodies = []
+  let plain
+  scItems[mdl('scene').value].forEach((i) => {
+    if (!i.items) {
+      if (!plain) bodies.push(plain = document.createElement('tbody'))
+      plain.append(makeRow(i, ''))
+      return
+    }
+    plain = null
+    const body = document.createElement('tbody'), head = makeRow(i, 'grp')
+    head.querySelector('.name-cell').insertAdjacentHTML('afterbegin', '<button class="icon-btn grp-fold" type="button"><i class="pi pi-chevron-down" aria-hidden="true"></i></button><i class="pi pi-folder" aria-hidden="true"></i>')
+    head.querySelector('.name-cell').insertAdjacentHTML('beforeend', `<small class="muted">${i.items.length} 個</small>`)
+    const fold = head.querySelector('.grp-fold')
+    const set_ = (folded) => { body.classList.toggle('folded', folded); fold.setAttribute('aria-expanded', String(!folded)); fold.setAttribute('aria-label', `${folded ? '展開' : '收起'}：${i.name}`) }
+    set_(!current && !!i.fold && !i.items.some((c) => set[c.name]))
+    fold.addEventListener('click', () => set_(!body.classList.contains('folded')))
+    body.append(head, ...i.items.map((c) => makeRow(c, 'child')))
+    bodies.push(body)
+  })
+  // saved sources the scene no longer has: listed first, so they are seen and can be set back to 不改
+  const names = new Set(scItems[mdl('scene').value].flatMap((i) => [i.name, ...(i.items || []).map((c) => c.name)]))
+  const gone = Object.keys(set).filter((k) => !names.has(k))
+  if (gone.length) {
+    const body = document.createElement('tbody')
+    body.append(...gone.map((name) => {
+      const row = makeRow({ name }, '')
+      row.querySelector('.name-cell').insertAdjacentHTML('beforeend', '<span class="tag" style="background:var(--t-yellow);color:var(--yellow)">找不到</span>')
+      row.querySelector('.seg').setAttribute('aria-label', `${name}（找不到）`)
+      return row
+    }))
+    bodies.unshift(body)
+  }
+  mdShow(bodies)
+}
+function mdShow(bodies) {
+  mdl('sources').querySelectorAll('tbody').forEach((t) => t.remove())
+  mdl('sources').append(...bodies)
+}
+function mdAudio(m) {
+  mdl('audio').replaceChildren(...[['麥克風', m.mic], ['桌面音訊', m.desk]].map(([name, [state, db = 0]]) => {
+    const field = document.createElement('div'); field.className = 'field'
+    field.innerHTML = `<label for="mdl-a-${name}">${name}</label><select id="mdl-a-${name}" class="select"><option>不改</option><option>靜音</option><option>開啟</option></select><span class="num-unit md-db"><input class="input" type="number" min="-100" max="26" step="0.1" required value="${db}" aria-label="${name}音量" style="width:5rem"><span class="unit">dB</span></span>`
+    const sel = field.querySelector('select'), vol = field.querySelector('.md-db')
+    sel.value = state
+    // a hidden field is disabled, so it cannot block saving
+    const showVol = () => { const on = sel.value === '開啟'; vol.style.visibility = on ? '' : 'hidden'; vol.querySelector('input').disabled = !on }
+    showVol()
+    sel.addEventListener('change', showVol)
+    return field
+  }))
+}
+// each scene's choices are kept while the dialog is open: looking at another scene and coming back loses nothing
+let mdKept = {}, mdScene, mdFrom
+mdl('scene').addEventListener('change', () => {
+  mdKept[mdScene] = [...mdl('sources').tBodies]
+  mdScene = mdl('scene').value
+  if (mdKept[mdScene]) mdShow(mdKept[mdScene])
+  else mdSources({})
+})
+const mdNameCheck = () => {
+  const name = mdl('name').value.trim()
+  mdl('name').setCustomValidity(!name ? '請輸入名稱。' : name !== mdFrom && MD[name] ? '已經有同名的模式。' : '')
+}
+const mdExtras = () => {
+  const show = mdl('break').value === '顯示'
+  mdl('minutes').closest('.md-extra').style.visibility = show ? 'visible' : 'hidden'
+  mdl('minutes').disabled = !show || mdl('break').disabled
+  mdl('text').disabled = !mdl('chat').checked
+  mdl('text').required = mdl('chat').checked
+}
+mdl('name').addEventListener('input', mdNameCheck)
+mdl('break').addEventListener('change', mdExtras)
+mdl('chat').addEventListener('change', mdExtras)
+mdl('minutes').required = true
+mdl('h').closest('form').addEventListener('submit', () => toast('success', '已儲存模式。'))
+mdl('delete').addEventListener('click', () => {
+  document.getElementById('mdd-h').textContent = `刪除「${mdFrom}」？`
+  openDialog('mode-delete', (v) => {
+    if (v !== 'delete') return
+    document.getElementById('dlg-mode').close('delete')
+    toast('success', `已刪除「${mdFrom}」。`)
+  })
+})
+document.querySelectorAll('[data-md]').forEach((b) => b.addEventListener('click', () => {
+  const from = b.dataset.md, saved = MD[from]
+  const m = saved || { icon: 'pi-microphone', scene: from === 'obs' ? sc.live : '唱歌', set: {}, mic: from === 'obs' ? ['開啟', 0] : ['不改'], desk: from === 'obs' ? ['開啟', -12] : ['不改'], music: '不改' }
+  mdl('h').textContent = saved ? '編輯模式' : '新增模式'
+  mdl('delete').hidden = !saved
+  mdl('name').value = saved ? from : ''
+  document.querySelector(`input[name="md-icon"][value="${m.icon}"]`).checked = true
+  mdl('scene').value = m.scene
+  mdKept = {}; mdScene = m.scene; mdFrom = from
+  mdSources(m.set, from === 'obs')
+  mdAudio(m)
+  mdl('music').value = m.music
+  mdl('break').value = m.rest || '不改'; mdl('minutes').value = m.minutes || 10
+  mdl('chat').checked = !!m.text; mdl('text').value = m.text || ''
+  mdl('clips').value = m.clips || '不改'; mdl('rewards').value = m.rewards || '不改'
+  mdNameCheck(); mdExtras()
+  // scrolling only works once the dialog is shown
+  requestAnimationFrame(() => { document.getElementById('dlg-mode').scrollTop = 0; document.querySelector('.md-src').scrollTop = 0; document.querySelector('#dlg-mode .dlg-body').scrollTop = 0 })
 }))
 document.getElementById('estop').addEventListener('click', () => {
   document.querySelectorAll('.pq-list li').forEach((li) => li.remove())
@@ -7682,6 +7891,8 @@ document.addEventListener('click', (e) => {
 
   function apply() {
     const off = rows.filter((li) => !isOn(li))
+    // a mode's music and extra actions follow their features
+    for (const [id, feat] of [['mdl-break', 'overlays'], ['mdl-clips', 'so'], ['mdl-rewards', 'song'], ['mdl-music', 'bgm']]) document.getElementById(id).disabled = !!byId[feat] && !isOn(byId[feat])
     rows.forEach((li) => {
       li.classList.toggle('off', !isOn(li)); li.classList.toggle('soon', phase0 && !('ready' in li.dataset))
       const open = li.querySelector('.feat-open'); if (open) open.hidden = !isOn(li)
@@ -7759,6 +7970,7 @@ document.addEventListener('click', (e) => {
   function renderConn() {
     const off = down()
     renderObsState(off.includes('obs'))
+    document.querySelectorAll('[data-needs-obs], .modes button').forEach((b) => { b.disabled = off.includes('obs') })
     rows.forEach((li) => {
       li.querySelector('.ftag.conn')?.remove()
       const miss = off.filter((k) => NEEDS[k].includes(li.dataset.feat))
@@ -7775,7 +7987,7 @@ document.addEventListener('click', (e) => {
       const view = document.getElementById('view-' + pg); if (!view) return
       const names = [...ks].map((k) => CONN_NAME[k]).join('、')
       const w = document.createElement('div'); w.className = 'banner error page conn-warn'; w.setAttribute('role', 'status')
-      w.innerHTML = `<i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>${names} 沒有連上，這頁的功能暫時不能用。</span><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">去連線</button>`
+      w.innerHTML = `<i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>${names} 沒有連上，${pg === 'modes' ? '模式暫時不能套用' : '這頁的功能暫時不能用'}。</span><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">前往連線</button>`
       const anchor = view.querySelector(':scope > .cat-tabs') || view.querySelector(':scope > .fp-head')
       if (anchor) anchor.after(w); else view.prepend(w)
     })
