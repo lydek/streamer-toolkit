@@ -654,7 +654,7 @@ button.bt.failed { cursor: pointer; }
 .tabs button:hover { color: var(--s0); }
 .tabs button[aria-selected="true"], .tabs button[aria-current="page"] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
 /* Tab labels never wrap: a narrow content area scrolls the tab row sideways instead. */
-.tabs { overflow-x: auto; overflow-y: hidden; }
+.tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 /* Page title and tab rows stay under the app bar while the page scrolls; --head-h (title row height) and --pin-h
    (title + tabs) are measured per page by script. Short or narrow windows let them scroll away to keep room. */
 @media (min-width: 601px) and (min-height: 560px) {
@@ -1459,6 +1459,9 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
   .mode-grid, .credit-grid, .ctr-grid, .outs, .tpl-grid, .expr, .combos { grid-template-columns: 1fr; }
   .row, .auto-row, .row.hk, .slot-list .row { grid-template-columns: 1fr !important; }
   .row .hint { grid-column: 1; }
+  /* A switch stays beside its label at the right end, as in the app. Auto-reply rows (label, message, switch) stay stacked. */
+  .row:not(.auto-row):has(> label.switch) { grid-template-columns: minmax(0, 1fr) auto !important; }
+  .row:not(.auto-row):has(> label.switch) > .hint { grid-column: 1 / -1; }
   .filters { flex-direction: column; align-items: stretch; }
   .filters .grow { max-width: none; }
   .tbl-wrap { max-width: 100%; }
