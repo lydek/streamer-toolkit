@@ -174,6 +174,56 @@ describe('SettingsView', () => {
     }
   })
 
+  it('saves VTuber Plus\'s install folder typed in, without 選擇 outside the desktop app', async () => {
+    GETS['/api/admin/modules'] = [{ id: 'avatar', enabled: true, closed: false }]
+    client.PUT.mockResolvedValue(ok({ address: 'localhost:4430', connected: false, install_dir: 'D:\\VTuber Plus' }))
+    try {
+      const wrapper = await mountSettings('connections')
+      const empty = Object.fromEntries(
+        ['clip.state', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.message', 'obs.status'].map((k) => [k, []]),
+      )
+      const status = { address: 'localhost:4430', connected: false, install_dir: 'C:\\VTuber Plus' }
+      socket!.onmessage!({ data: JSON.stringify({ type: 'snapshot', seq: 1, payload: { ...empty, 'avatar.status': [{ payload: status }] } }) })
+      const field = () => wrapper.get<HTMLInputElement>('#vtuber-plus-folder')
+      await vi.waitFor(() => expect(field().element.value).toBe('C:\\VTuber Plus'))
+      expect(field().attributes('aria-describedby')).toBe('vtuber-plus-folder-hint')
+      expect(wrapper.findAll('button').some((b) => b.text() === i18n.global.t('settings.vtuberPlus.pick'))).toBe(false)
+      await field().setValue('D:\\VTuber Plus')
+      await field().trigger('blur')
+      await vi.waitFor(() =>
+        expect(client.PUT).toHaveBeenCalledWith('/api/admin/vtuber-plus/install-dir', { body: { install_dir: 'D:\\VTuber Plus' } }),
+      )
+      wrapper.unmount()
+    } finally {
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+    }
+  })
+
+  it('saves the folder 選擇 picks in the desktop app, and nothing when the picker is cancelled', async () => {
+    GETS['/api/admin/modules'] = [{ id: 'avatar', enabled: true, closed: false }]
+    client.PUT.mockResolvedValue(ok({ address: 'localhost:4430', connected: false, install_dir: 'E:\\VTuber Plus' }))
+    Object.assign(window, { __TAURI_INTERNALS__: {} })
+    try {
+      const wrapper = await mountSettings('connections')
+      const pick = () => wrapper.findAll('button').find((b) => b.text() === i18n.global.t('settings.vtuberPlus.pick'))!
+      await vi.waitFor(() => expect(pick()).toBeDefined())
+      vi.mocked(invoke).mockResolvedValueOnce(null)
+      await pick().trigger('click')
+      await flushPromises()
+      expect(client.PUT).not.toHaveBeenCalledWith('/api/admin/vtuber-plus/install-dir', expect.anything())
+      vi.mocked(invoke).mockResolvedValueOnce('E:\\VTuber Plus')
+      await pick().trigger('click')
+      expect(invoke).toHaveBeenCalledWith('pick_vtuber_plus_folder')
+      await vi.waitFor(() =>
+        expect(client.PUT).toHaveBeenCalledWith('/api/admin/vtuber-plus/install-dir', { body: { install_dir: 'E:\\VTuber Plus' } }),
+      )
+      wrapper.unmount()
+    } finally {
+      delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+    }
+  })
+
   it('shows no VTuber Plus card while 虛擬形象 is off', async () => {
     const wrapper = await mountSettings()
     await vi.waitFor(() => expect(wrapper.find('#vtuber-plus-address').exists()).toBe(false))

@@ -134,7 +134,10 @@
     "vtuberPlus": {
       "name": "VTuber Plus",
       "address": "位址",
-      "notConnected": "沒有連上"
+      "notConnected": "沒有連上",
+      "folder": "安裝資料夾",
+      "pick": "選擇",
+      "folderHint": "只讀取血量"
     },
     "singingBooth": {
       "name": "雷虎練唱台",

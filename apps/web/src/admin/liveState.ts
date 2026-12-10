@@ -42,6 +42,8 @@ export interface LiveState {
   rehearsal?: Schemas['RunningScript'] | null
   /** The VTuber Plus connection. */
   avatar?: Schemas['AvatarStatus']
+  /** VTuber Plus's health, 0–100; `null` without a number to show. */
+  hp?: number | null
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -67,6 +69,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       consoleDevices: msg.payload['console.devices']?.at(-1)?.payload.devices,
       rehearsal: msg.payload['rehearsal.state']?.at(-1)?.payload.running,
       avatar: msg.payload['avatar.status']?.at(-1)?.payload,
+      hp: msg.payload['avatar.health']?.at(-1)?.payload.hp,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -92,6 +95,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'console.devices') next.consoleDevices = msg.payload.devices
   if (msg.type === 'rehearsal.state') next.rehearsal = msg.payload.running
   if (msg.type === 'avatar.status') next.avatar = msg.payload
+  if (msg.type === 'avatar.health') next.hp = msg.payload.hp
   return next
 }
 

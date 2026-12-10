@@ -245,3 +245,32 @@ async fn interactions_run_through_vtuber_plus_show_as_running_and_stop_when_it_g
     })
     .await;
 }
+
+#[tokio::test]
+async fn the_install_folder_must_hold_vtuber_plus_data_and_an_empty_one_clears_it() {
+    let app = app();
+    let install = tempfile::tempdir().unwrap();
+    let folder = install.path().display().to_string();
+    let put = async |dir: &str| {
+        let body = serde_json::json!({ "install_dir": dir });
+        call(
+            &app,
+            Method::PUT,
+            "/api/admin/vtuber-plus/install-dir",
+            Some(body),
+        )
+        .await
+    };
+    let (status, body) = put(&folder).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "vtuber_plus.invalid_folder");
+    std::fs::create_dir(install.path().join("VTuber Plus_Data")).unwrap();
+    let (status, saved) = put(&folder).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["install_dir"], folder.as_str());
+    let (_, now) = call(&app, Method::GET, "/api/admin/vtuber-plus", None).await;
+    assert_eq!(now["install_dir"], folder.as_str());
+    let (status, cleared) = put(" ").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(cleared.get("install_dir").is_none());
+}

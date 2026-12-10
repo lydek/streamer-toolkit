@@ -17,6 +17,7 @@ export type Incoming =
   | components['schemas']['AlertOutcomeEvent']
   | components['schemas']['ObsStatusEvent']
   | components['schemas']['AvatarStatusEvent']
+  | components['schemas']['AvatarHealthEvent']
   | components['schemas']['ObsStateEvent']
   | components['schemas']['PresentationQueueEvent']
   | components['schemas']['PresentationStoppedEvent']

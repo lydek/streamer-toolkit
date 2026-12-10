@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|chatwindow`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|health|chatwindow`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
@@ -50,6 +50,8 @@ pub(crate) enum OverlayKind {
     Clip,
     Credits,
     Songs,
+    /// 虛擬形象's VTuber Plus health bar.
+    Health,
     /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
     ChatWindow,
 }
@@ -72,6 +74,7 @@ impl OverlayKind {
             "clip" => Some(Self::Clip),
             "credits" => Some(Self::Credits),
             "songs" => Some(Self::Songs),
+            "health" => Some(Self::Health),
             "chatwindow" => Some(Self::ChatWindow),
             _ => None,
         }
@@ -125,6 +128,7 @@ impl OverlayKind {
                 crate::song_events::HINT,
                 APPEARANCE,
             ],
+            Self::Health => &[crate::vtuber_plus::HEALTH_EVENT, APPEARANCE],
             Self::ChatWindow => &[
                 "chat.message",
                 "chat.removed",
@@ -189,6 +193,7 @@ pub(crate) struct OverlayConnections {
     clip: AtomicUsize,
     credits: AtomicUsize,
     songs: AtomicUsize,
+    health: AtomicUsize,
     /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
     chat_window: AtomicUsize,
     other: AtomicUsize,
@@ -218,6 +223,7 @@ impl Default for OverlayConnections {
             clip: AtomicUsize::default(),
             credits: AtomicUsize::default(),
             songs: AtomicUsize::default(),
+            health: AtomicUsize::default(),
             chat_window: AtomicUsize::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
@@ -244,6 +250,7 @@ impl OverlayConnections {
             Some(OverlayKind::Clip) => &self.clip,
             Some(OverlayKind::Credits) => &self.credits,
             Some(OverlayKind::Songs) => &self.songs,
+            Some(OverlayKind::Health) => &self.health,
             Some(OverlayKind::ChatWindow) => &self.chat_window,
             None => &self.other,
         }
@@ -313,6 +320,7 @@ impl OverlayConnections {
             clip: load(&self.clip),
             credits: load(&self.credits),
             songs: load(&self.songs),
+            health: load(&self.health),
             other: load(&self.other),
         }
     }
@@ -380,6 +388,7 @@ pub(crate) struct OverlayCounts {
     clip: usize,
     credits: usize,
     songs: usize,
+    health: usize,
     other: usize,
 }
 
@@ -710,6 +719,9 @@ struct SnapshotPayload {
     /// At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots.
     #[serde(rename = "avatar.status", default)]
     avatar_status: Vec<crate::vtuber_plus::AvatarStatusEvent>,
+    /// At most one: VTuber Plus's health, for the health overlay.
+    #[serde(rename = "avatar.health", default)]
+    avatar_health: Vec<crate::vtuber_plus::AvatarHealthEvent>,
 }
 
 #[cfg(test)]
@@ -734,6 +746,7 @@ mod tests {
             Polls,
             Credits,
             Songs,
+            Health,
             ChatWindow,
         ];
         for kind in kinds {
@@ -751,6 +764,7 @@ mod tests {
                 "obs.status",
                 "songs.changed",
                 "bot.returning",
+                "avatar.status",
             ] {
                 assert!(!sends(Some(kind), private), "{kind:?} gets {private}");
             }
@@ -772,6 +786,8 @@ mod tests {
         assert!(sends(Some(Songs), "songs.queue") && sends(Some(Songs), APPEARANCE));
         assert!(sends(Some(Songs), "songs.hint") && !sends(Some(Chat), "songs.hint"));
         assert!(!sends(Some(Polls), "songs.queue"));
+        assert!(sends(Some(Health), "avatar.health") && sends(Some(Health), APPEARANCE));
+        assert!(!sends(Some(Health), "avatar.status") && !sends(Some(Songs), "avatar.health"));
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
             "alert",
@@ -801,6 +817,7 @@ mod tests {
             "redemption.changed",
             "chat_window.changed",
             "chat_window.item",
+            "avatar.status",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }
@@ -861,6 +878,7 @@ mod tests {
                 clip: 0,
                 credits: 0,
                 songs: 0,
+                health: 0,
                 other: 2
             }
         );
@@ -888,6 +906,7 @@ mod tests {
                 clip: 0,
                 credits: 0,
                 songs: 0,
+                health: 0,
                 other: 0
             }
         );
@@ -993,7 +1012,16 @@ mod tests {
             version: 1,
             occurred_at: "2026-12-10T10:00:00.000Z".into(),
             source: Source::System,
-            payload: serde_json::json!({ "address": "localhost:4430", "connected": true, "expression": "joy" }),
+            payload: serde_json::json!({ "address": "localhost:4430", "connected": true, "expression": "joy", "running": "draft", "install_dir": "C:\\VTuber Plus" }),
+        });
+        bus.retain(crate::vtuber_plus::HEALTH_EVENT, 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "hp".into(),
+            event_type: crate::vtuber_plus::HEALTH_EVENT,
+            version: 1,
+            occurred_at: "2026-12-10T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "hp": 72 }),
         });
         bus.retain("rehearsal.state", 1);
         bus.publish(toolkit_core::bus::Event {

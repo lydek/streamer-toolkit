@@ -12,6 +12,7 @@
     "allow-close-hint",
     "allow-open-chat-window",
     "allow-chat-window-hotkey-taken",
+    "allow-pick-vtuber-plus-folder",
     "core:event:allow-listen",
     "core:event:allow-unlisten"
   ]

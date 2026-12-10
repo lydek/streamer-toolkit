@@ -12198,6 +12198,55 @@
           }
         }
       }
+    },
+    "/api/admin/vtuber-plus/install-dir": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves VTuber Plus's install folder and reads its health from there.",
+        "operationId": "set_vtuber_plus_folder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VtuberPlusFolder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`vtuber_plus.invalid_folder`: not an absolute path on a local drive, or no `VTuber Plus_Data` in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12963,6 +13012,67 @@
           "wave"
         ]
       },
+      "AvatarHealth": {
+        "type": "object",
+        "description": "The `payload` of an `avatar.health` event.",
+        "properties": {
+          "hp": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0–100 from VTuber Plus's `hp.txt`; `null` with no folder set, the feature off, or the file missing or not a\nnumber in range.",
+            "minimum": 0
+          }
+        }
+      },
+      "AvatarHealthEvent": {
+        "type": "object",
+        "description": "An `avatar.health` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AvatarHealth"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AvatarHealthType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AvatarHealthType": {
+        "type": "string",
+        "enum": [
+          "avatar.health"
+        ]
+      },
       "AvatarItems": {
         "type": "object",
         "description": "Thrown, dropped or fed items.",
@@ -13007,6 +13117,13 @@
           "expression": {
             "$ref": "#/components/schemas/Expression",
             "description": "The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own)."
+          },
+          "install_dir": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "VTuber Plus's install folder, read for its health only. Absent when none is set."
           },
           "running": {
             "type": [
@@ -19313,6 +19430,7 @@
           "clip",
           "credits",
           "songs",
+          "health",
           "other"
         ],
         "properties": {
@@ -19345,6 +19463,10 @@
             "minimum": 0
           },
           "credits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "health": {
             "type": "integer",
             "minimum": 0
           },
@@ -22087,6 +22209,13 @@
           "songs.queue"
         ],
         "properties": {
+          "avatar.health": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarHealthEvent"
+            },
+            "description": "At most one: VTuber Plus's health, for the health overlay."
+          },
           "avatar.status": {
             "type": "array",
             "items": {
@@ -24208,6 +24337,18 @@
           "address": {
             "type": "string",
             "description": "`127.0.0.1:<port>` or `localhost:<port>`."
+          }
+        }
+      },
+      "VtuberPlusFolder": {
+        "type": "object",
+        "required": [
+          "install_dir"
+        ],
+        "properties": {
+          "install_dir": {
+            "type": "string",
+            "description": "An absolute path on a local drive with `VTuber Plus_Data` in it; empty clears it."
           }
         }
       },

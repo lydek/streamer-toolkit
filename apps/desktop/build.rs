@@ -12,6 +12,7 @@ fn main() {
             "close_hint",
             "open_chat_window",
             "chat_window_hotkey_taken",
+            "pick_vtuber_plus_folder",
         ]),
     ))
     .expect("failed to run tauri-build");

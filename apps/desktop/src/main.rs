@@ -30,6 +30,7 @@ use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_opener::OpenerExt;
 use tracing_appender::{non_blocking::WorkerGuard, rolling};
@@ -118,6 +119,8 @@ fn main() {
             show_main_window(app)
         }))
         .plugin(tauri_plugin_opener::init())
+        // Used from Rust only, behind pick_vtuber_plus_folder; no window is granted the plugin's own commands.
+        .plugin(tauri_plugin_dialog::init())
         // Registered from Rust only, while the chat window clicks through; no window is granted its commands.
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -237,7 +240,8 @@ fn main() {
             open_logs_folder,
             close_hint,
             chat_window::open_chat_window,
-            chat_window::chat_window_hotkey_taken
+            chat_window::chat_window_hotkey_taken,
+            pick_vtuber_plus_folder
         ])
         .build(context)
         .unwrap_or_else(|e| fail(&e.to_string()));
@@ -505,6 +509,21 @@ async fn retry_with_port(app: AppHandle, port: u16) -> Result<(), &'static str> 
     Ok(())
 }
 
+/// 選擇 beside VTuber Plus's install folder: Windows' folder picker over the admin window, and the folder picked
+/// (`None` when cancelled). It takes nothing from the page; the Host checks the folder when it is saved.
+#[tauri::command]
+async fn pick_vtuber_plus_folder(app: AppHandle) -> Option<String> {
+    let mut dialog = app.dialog().file();
+    if let Some(admin) = app.get_webview_window(ADMIN) {
+        dialog = dialog.set_parent(&admin);
+    }
+    // The picker blocks until it closes, so it waits on a blocking thread, not the async one.
+    let folder = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
+        .await
+        .ok()??;
+    folder.into_path().ok().map(|p| p.display().to_string())
+}
+
 /// The admin window fetches the token once and keeps it in memory (never localStorage).
 /// 開啟記錄檔資料夾: only this data folder's `logs/`; it takes no path, so the page cannot name another folder.
 #[tauri::command]
@@ -755,6 +774,7 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .permission("allow-close-hint")
                 .permission("allow-open-chat-window")
                 .permission("allow-chat-window-hotkey-taken")
+                .permission("allow-pick-vtuber-plus-folder")
                 // Receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
                 .permission("core:event:allow-listen")
                 .permission("core:event:allow-unlisten"),
