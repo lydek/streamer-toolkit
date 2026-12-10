@@ -843,6 +843,21 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .scene-page { --sc-bottom: calc(var
 .items-mini li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .icon-btn[aria-pressed="true"] { color: var(--primary); }
 .soundboard button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--green); }
+.card.soon { opacity: 0.7; border-style: dashed; }
+.hp-line { display: flex; align-items: center; gap: 0.75rem; }
+.hp-line .meter { flex: 1; }
+.vtp-steps { display: grid; gap: 0.5rem; }
+.vtp-step { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; padding: 0.75rem; border: 1px solid var(--s700); border-radius: var(--radius); }
+.vtp-step .field { margin: 0; flex: 1 1 8rem; min-width: 0; }
+.vtp-step [data-show="amount"] { flex: 2 1 17rem; }
+.vtp-step [data-k="unit"] { white-space: nowrap; }
+.vtp-step [data-show="dmg"] { flex: 0 1 5.5rem; }
+.vtp-step > [data-k="del"] { margin-left: auto; }
+.vtp-step .amount { display: flex; gap: 0.375rem; }
+.vtp-step .amount .input { max-width: 5rem; }
+.vtp-step .amount .select { min-width: 5.5rem; width: auto; }
+.vtp-trig { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.25rem 1rem; margin: 0; padding: 0; border: 0; }
+.vtp-trig legend { padding: 0; margin-bottom: 0.375rem; font-weight: 600; }
 .expr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr)); gap: 0.75rem; }
 .expr button { display: grid; justify-items: center; gap: 0.25rem; padding: 1rem 0.5rem; border: 2px solid transparent; border-radius: var(--radius); background: var(--s900); cursor: pointer; }
 .expr button:hover { background: var(--s800); }
@@ -1805,6 +1820,12 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl.bot-cmd td:nth-child(4) { grid-area: 2 / 2; }
   .tbl.bot-cmd td:nth-child(6) { grid-area: 2 / 3; }
   .tbl.bot-cmd td.num { justify-content: flex-end; }
+  .tbl.vtp-act tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .tbl.vtp-act td:nth-child(1) { grid-area: 1 / 1; }
+  .tbl.vtp-act td:nth-child(5) { grid-area: 1 / 2; justify-content: flex-end; }
+  .tbl.vtp-act td:nth-child(2) { grid-area: 2 / 1 / 3 / 3; display: block; }
+  .tbl.vtp-act td:nth-child(3) { grid-area: 3 / 1; color: var(--s400); }
+  .tbl.vtp-act td:nth-child(4) { grid-area: 3 / 2; justify-content: flex-end; }
   .tbl.obs-src tr.grp, .tbl.bot-cmd tr.grp { display: block; padding: 0; }
   .tbl.obs-src tr.grp th, .tbl.bot-cmd tr.grp th { display: block; }
   .obs-src .add-scene-menu { left: 0; right: auto; }
@@ -2275,7 +2296,7 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
             <span class="name">虛擬形象</span>
             <span class="num" style="font-size:1.25rem">開心</span>
-            <span class="line">VTuber Plus 已連線 · VSeeFace 送出中</span>
+            <span class="line">VTuber Plus 已連線 · 血量 72</span>
           </button></li>
         </ul>
       </section>
@@ -2598,6 +2619,17 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
             <div><h2 id="h-leihu">雷虎練唱台</h2><span class="sub"><span class="dot" style="background:var(--green)"></span>已連線</span></div></div>
           <div class="rows"><div class="row"><label for="leihu-addr">位址</label><input id="leihu-addr" class="input" value="127.0.0.1:5173" autocomplete="off"></div></div>
           <div style="height:.5rem"></div>
+        </section>
+
+        <!-- shown while 虛擬形象 is on. Only this machine's address is accepted; the folder is read for hp.txt only. -->
+        <section class="card" aria-labelledby="h-vtp" id="conn-vtp">
+          <div class="card-head"><span class="badge-icon tint-green"><i class="pi pi-box"></i></span>
+            <div><h2 id="h-vtp">VTuber Plus</h2><span class="sub"><span class="dot" style="background:var(--green)"></span>已連線</span></div></div>
+          <div class="rows">
+            <div class="row"><label for="vtp-addr">位址</label><input id="vtp-addr" class="input" value="localhost:4430" autocomplete="off"></div>
+            <div class="row"><label for="vtp-dir">安裝資料夾</label><div class="inline"><input id="vtp-dir" class="input" value="D:\SteamLibrary\steamapps\common\VTuber Plus" autocomplete="off" aria-describedby="vtp-dir-hint"><button class="btn btn-secondary" type="button">選擇</button></div></div>
+          </div>
+          <p class="help" id="vtp-dir-hint" style="margin:.5rem 1.25rem 1.25rem">只讀取血量</p>
         </section>
 
 
@@ -3432,9 +3464,9 @@ openvue 1 — MIT
   <div class="drawer-sec stack-sm">
     <p class="section-label">VTuber Plus 互動</p>
     <div class="soundboard">
-      <button type="button" data-toast="success:已丟出「枕頭」×10。"><i class="pi pi-send"></i>丟枕頭</button>
-      <button type="button" data-toast="success:已掉落「花瓣」。"><i class="pi pi-arrow-down"></i>掉花瓣</button>
-      <button type="button" data-toast="success:已戴上「貓耳」。"><i class="pi pi-star"></i>戴貓耳</button>
+      <button type="button" data-toast="success:已送出「砸鐵砧」。"><i class="pi pi-arrow-down"></i>砸鐵砧</button>
+      <button type="button" data-vtp-run="水果雨"><i class="pi pi-send"></i>水果雨</button>
+      <button type="button" data-toast="success:已送出「三連擊」。"><i class="pi pi-bolt"></i>三連擊</button>
     </div>
   </div>
 </template>
@@ -3774,17 +3806,22 @@ openvue 1 — MIT
     <div class="split">
       <section class="card" aria-labelledby="vtp-h">
         <div class="card-head"><span class="badge-icon tint-green"><i class="pi pi-box"></i></span>
-          <div><h2 id="vtp-h">VTuber Plus</h2><span class="sub"><span class="dot" style="background:var(--green)"></span>已連線 · ws://127.0.0.1:3000</span></div>
-          <button class="btn btn-secondary push" type="button">設定</button></div>
+          <div><h2 id="vtp-h">VTuber Plus</h2><span class="sub"><span class="dot" style="background:var(--green)"></span>已連線 · ws://localhost:4430/vtplus</span></div>
+          <button class="btn btn-secondary push" type="button" data-go="settings" data-section-go="connections">設定</button></div>
+        <div class="rows">
+          <div class="row"><span id="vtp-hp-l">血量</span><div class="hp-line"><div class="meter" role="meter" aria-labelledby="vtp-hp-l" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72"><i style="transform:scaleX(.72)"></i></div><b>72 / 100</b></div></div>
+          <div class="row"><span>血條</span><button class="chip canceled src-link" type="button" data-go="obssrc">還沒加入 OBS</button></div>
+        </div>
       </section>
-      <section class="card" aria-labelledby="vsf-h">
+      <!-- not built yet: VSeeFace (VMC over UDP) -->
+      <section class="card soon" aria-labelledby="vsf-h">
         <div class="card-head"><span class="badge-icon tint-blue"><i class="pi pi-video"></i></span>
-          <div><h2 id="vsf-h">VSeeFace</h2><span class="sub"><span class="dot" style="background:var(--blue)"></span>VMC 送往 127.0.0.1:39539 · 無法確認是否收到</span></div>
-          <button class="btn btn-secondary push" type="button">設定</button></div>
+          <div><h2 id="vsf-h">VSeeFace</h2></div>
+          <button class="btn btn-secondary push" type="button" disabled>設定</button></div>
       </section>
     </div>
     <section aria-labelledby="ex-h">
-      <div class="sec-head"><h2 id="ex-h">表情</h2><span class="muted">送到兩邊；VSeeFace 用 VMC 的 blendshape，VTuber Plus 用 VTP_Expression</span></div>
+      <div class="sec-head"><h2 id="ex-h">表情</h2></div>
       <div class="expr">
         <button type="button" aria-pressed="true"><i class="pi pi-face-smile"></i>開心<small>Joy</small></button>
         <button type="button" data-toast="success:已送出表情「生氣」。"><i class="pi pi-bolt"></i>生氣<small>Angry</small></button>
@@ -3795,17 +3832,18 @@ openvue 1 — MIT
       </div>
     </section>
     <section aria-labelledby="vtpa-h">
-      <div class="sec-head"><h2 id="vtpa-h">VTuber Plus 互動</h2><span class="muted">物品編號照 VTuber Plus 資料夾裡的檔名排序</span></div>
+      <div class="sec-head"><h2 id="vtpa-h">VTuber Plus 互動</h2></div>
       <div class="tbl-wrap">
-        <table class="tbl">
-          <thead><tr><th>名稱</th><th>動作</th><th>物品</th><th class="num">數量</th><th></th></tr></thead>
+        <table class="tbl two-line vtp-act">
+          <thead><tr><th>名稱</th><th>內容</th><th>觸發</th><th></th><th></th></tr></thead>
           <tbody>
-            <tr><td>丟枕頭</td><td class="when">VTP_Throw</td><td>#10 枕頭</td><td class="num">10</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已丟出「枕頭」×10。"><i class="pi pi-play"></i>測試</button></td></tr>
-            <tr><td>掉花瓣</td><td class="when">VTP_Drop</td><td>#3 花瓣</td><td class="num">—</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已掉落「花瓣」。"><i class="pi pi-play"></i>測試</button></td></tr>
-            <tr><td>戴貓耳</td><td class="when">VTP_Prop</td><td>#1 貓耳</td><td class="num">—</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已戴上「貓耳」。"><i class="pi pi-play"></i>測試</button></td></tr>
+            <tr><td>砸鐵砧</td><td class="note">掉落 鐵砧 · 傷害 30</td><td class="when">打卡</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已送出「砸鐵砧」。"><i class="pi pi-play"></i>測試</button></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：砸鐵砧" data-dialog="vtpact"><i class="pi pi-pencil"></i></button></td></tr>
+            <tr><td>水果雨</td><td class="note">食物 每個隨機 · 持續 10 秒（每秒 1 個）· 傷害 1</td><td class="when">點歌</td><td class="num"><button class="btn btn-secondary" type="button" data-vtp-run="水果雨"><i class="pi pi-play"></i>測試</button></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：水果雨" data-dialog="vtpact"><i class="pi pi-pencil"></i></button></td></tr>
+            <tr><td>三連擊</td><td class="note">掉落 派 → 掉落 鐵砧 → 掉落 箱子</td><td class="when">兌換「丟東西」</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已送出「三連擊」。"><i class="pi pi-play"></i>測試</button></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：三連擊" data-dialog="vtpact"><i class="pi pi-pencil"></i></button></td></tr>
+            <tr><td>倒地</td><td class="note">表情 難過 → 彩帶</td><td class="when">血量歸零</td><td class="num"><button class="btn btn-secondary" type="button" data-toast="success:已送出「倒地」。"><i class="pi pi-play"></i>測試</button></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：倒地" data-dialog="vtpact"><i class="pi pi-pencil"></i></button></td></tr>
           </tbody>
         </table>
-        <div class="tbl-foot"><span class="muted">之後可以綁到頻道點數獎勵</span><button class="btn btn-text" type="button"><i class="pi pi-plus"></i>新增互動</button></div>
+        <div class="tbl-foot"><span class="muted">VTuber Plus 已經綁的 Twitch 兌換或事件，這裡不要再綁，會觸發兩次</span><button class="btn btn-text" type="button" data-dialog="vtpact"><i class="pi pi-plus"></i>新增互動</button></div>
       </div>
     </section>
     <section aria-labelledby="jp-h">
@@ -5017,6 +5055,48 @@ openvue 1 — MIT
     </div>
   </form>
 </dialog>
+<dialog class="dlg dlg-wide" id="dlg-vtpact" aria-labelledby="vtpact-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="vtpact-h">編輯互動</h2>
+      <div class="form-grid">
+        <div class="field span2"><label for="vtpact-name">名稱</label><input id="vtpact-name" class="input" value="三連擊" maxlength="40" required></div>
+        <div class="span2">
+          <p class="section-label" id="vtpact-steps-l">步驟（依序送出，最多 5 個）</p>
+          <div class="vtp-steps" id="vtpact-steps" role="group" aria-labelledby="vtpact-steps-l"></div>
+          <button class="btn btn-text" type="button" id="vtpact-add"><i class="pi pi-plus"></i>新增步驟</button>
+        </div>
+        <fieldset class="vtp-trig span2">
+          <legend>觸發</legend>
+          <label class="check"><input type="checkbox">打卡</label>
+          <label class="check"><input type="checkbox">點歌</label>
+          <label class="check"><input type="checkbox">追隨</label>
+          <label class="check"><input type="checkbox">訂閱</label>
+          <label class="check"><input type="checkbox">小奇點</label>
+          <label class="check"><input type="checkbox" checked>揪團</label>
+          <label class="check"><input type="checkbox">血量歸零</label>
+        </fieldset>
+        <div class="field span2"><label for="vtpact-reward">兌換</label><select id="vtpact-reward" class="select"><option>不綁</option><option>丟東西（200 點）</option><option>喝水提醒（200 點）</option></select></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto" id="vtpact-del"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-secondary" type="button" data-toast="success:已送出。"><i class="pi pi-play"></i>測試</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" type="button" data-close="save">儲存</button>
+    </div>
+  </form>
+</dialog>
+<template id="tpl-vtp-step">
+  <div class="vtp-step">
+    <div class="field"><label>動作</label><select class="select" data-k="act"></select></div>
+    <div class="field" data-show="what"><label>物品</label><select class="select" data-k="what"></select></div>
+    <div class="field" data-show="idx"><label>物品編號</label><input class="input" type="number" min="0" max="99" value="0" data-k="idx"></div>
+    <div class="field" data-show="amount"><label>數量</label><div class="amount"><select class="select" data-k="mode" aria-label="方式"><option value="n">一次</option><option value="s">持續</option></select><input class="input" type="number" min="1" max="50" value="1" data-k="n"><span data-k="unit" style="align-self:center">個</span></div></div>
+    <div class="field" data-show="dmg"><label>傷害</label><input class="input" type="number" min="-100" max="100" value="0" data-k="dmg"></div>
+    <button class="icon-btn" type="button" data-k="del" aria-label="刪除這個步驟"><i class="pi pi-times"></i></button>
+  </div>
+</template>
 <dialog class="dlg dlg-wide" id="dlg-bottimer" aria-labelledby="bottimer-h">
   <form method="dialog">
     <div class="dlg-body">
@@ -6437,7 +6517,7 @@ const WG = {
   alerts: ['特效', 'pi-bell', 'tint-yellow', '6', '次', '阿凱 訂閱了 Tier 1', 'alerts'],
   checkin: ['打卡', 'pi-check-square', 'tint-green', '24', '人今天打卡', '2 人集滿 10 格', 'checkin'],
   redemption: ['兌換紀錄', 'pi-gift', 'tint-red', '3', '筆待處理', '最新：點歌（小魚）', 'redemption'],
-  avatar: ['虛擬形象', 'pi-face-smile', 'tint-green', '開心', '', 'VTuber Plus 已連線', 'avatar'],
+  avatar: ['虛擬形象', 'pi-face-smile', 'tint-green', '開心', '', 'VTuber Plus 已連線 · 血量 72', 'avatar'],
   viewers: ['觀眾清單', 'pi-users', 'tint-blue', '312', '位', '今天新來 8 位', 'viewers'],
   bot: ['聊天機器人', 'pi-reply', 'tint-green', '9', '個指令', '定時訊息 4 分鐘後', 'bot'],
   credits: ['感謝名單', 'pi-list', 'tint-primary', '27', '位要感謝', '可搭配揪團', 'credits'],
@@ -6911,7 +6991,7 @@ splitPage('avatar', 'avoutfit', '換裝', 'pi-user', 'tint-yellow', 'section[ari
 splitPage('avatar', 'avjump', '跳跳', 'pi-microphone', 'tint-green', 'section[aria-labelledby="jp-h"]')
 document.querySelector('#view-avoutfit .sub').textContent = 'veadotube mini · 觀眾兌換後選衣服'
 document.querySelector('#view-avjump .sub').textContent = '麥克風形象 · 講話、待機、AFK 自動換圖'
-document.querySelector('#view-avatar .sub').textContent = 'VTuber Plus、VSeeFace · 目前表情：開心'
+document.querySelector('#view-avatar .sub').textContent = '目前表情：開心'
 PAGES.push(['songlist', '歌單', 'pi-book'], ['songrules', '點歌規則', 'pi-sliders-h'], ['cardstyle', '卡片樣式', 'pi-palette'], ['obssrc', 'OBS 來源', 'pi-clone'], ['marathon', '訂閱馬拉松', 'pi-stopwatch'], ['avjump', '跳跳', 'pi-microphone'], ['avoutfit', '換裝', 'pi-user'], ['alertev', '每種事件', 'pi-list'], ['alertlog', '最近事件', 'pi-history'], ['checkinrules', '打卡規則', 'pi-sliders-h'], ['modes', '模式', 'pi-sliders-v'])
 
 const GROUPS = [
@@ -7037,7 +7117,7 @@ let offPages = new Set()
   const FEAT_SPLIT = {
     overlays: [['overlays', '休息卡片', '休息中、準備中卡片與倒數', 'overlays'], ['ovwarn', '警語', '聊天室沒連上、麥克風靜音、Twitch 中斷時提醒', 'ovwarn'],
       ['ovgoal', '目標條', '訂閱與小奇點目標', 'ovgoal'], ['ovcap', '字幕', '把你說的話變成畫面上的字幕', 'ovcap'], ['ovmedia', '影片與 GIF', '兌換時播的影片與 GIF', 'ovmedia']],
-    avatar: [['avatar', '3D 形象', 'VTuber Plus、VSeeFace 的表情與互動', 'avatar'], ['avjump', '跳跳', '麥克風形象：講話、待機、AFK 自動換圖', 'avjump'], ['avoutfit', '換裝', 'veadotube mini 換裝', 'avoutfit']],
+    avatar: [['avatar', '3D 形象', 'VTuber Plus 的表情與互動', 'avatar'], ['avjump', '跳跳', '麥克風形象：講話、待機、AFK 自動換圖', 'avjump'], ['avoutfit', '換裝', 'veadotube mini 換裝', 'avoutfit']],
     counter: [['counter', '計數器', '死亡次數等計數，聊天指令可加減', 'counter'], ['marathon', '訂閱馬拉松', '訂閱和小奇點延長直播', 'marathon']],
     scene: [['scene', '場景與模式', '切換場景、顯示／隱藏物件、直播模式', 'scene'], ['mixer', '音訊混音', '麥克風、桌面音訊的音量、靜音和監聽', 'mixer']],
   }
@@ -7463,6 +7543,7 @@ document.addEventListener('click', (e) => {
       } else if (opening) offCard.querySelector('[data-off="on"]').focus()
     }
     document.getElementById('conn-leihu').hidden = offPages.has('leihu')
+    document.getElementById('conn-vtp').hidden = offPages.has('avatar')
     for (const gid in lastPage) if (offPages.has(lastPage[gid])) delete lastPage[gid] // a rebuilt tab bar would lead back to it
     document.querySelectorAll('[data-group-tab]').forEach((b) => {
       if (!offPages.has(b.dataset.go)) return
@@ -7733,11 +7814,89 @@ document.addEventListener('click', (e) => {
   apply()
 }
 </script>
+<script>
+// ---- VTuber Plus interaction editor: built-in items as VTuber Plus numbers them (0 up; -1 = each one random) ----
+{
+  const $ = (id) => document.getElementById(id)
+  const ITEMS = { 丟擲: ['網球', '沙灘球', '拖鞋', '香蕉', '玩具鴨', '玩具骨頭'], 掉落: ['箱子', '派', '墨西哥帽', '鐵砧'], 食物: ['蘋果', '香蕉', '餅乾', '披薩', '熱狗堡'] }
+  const TIMED = ['大頭', '著火', '冰凍', '臭臭', '墨鏡']
+  // 表情 has no duration in VTuber Plus: it stays until the next one.
+  const OTHER = { 表情: ['開心', '生氣', '難過', '好玩', '驚訝', '預設'], 換鏡頭: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `鏡頭 ${n}`), 畫面特效: ['模糊', '故障', '黑白', '馬賽克', '彩虹', '晃動', '波浪'] }
+  const ACTS = [...Object.keys(ITEMS), '表情', '彩帶', '水桶', '潑水', '黏液', '甩飛', '敲頭', '外星人', '旋轉', '摸頭', '燈光開關', '光暈開關', ...TIMED, '換鏡頭', '畫面特效']
+  const opts = (list, sel) => list.map((x) => `<option${x === sel ? ' selected' : ''}>${x}</option>`).join('')
+  let seq = 0
+  const sync = (step) => {
+    const q = (k) => step.querySelector(`[data-k="${k}"]`), show = (k, on) => { step.querySelector(`[data-show="${k}"]`).hidden = !on }
+    const act = q('act').value, items = ITEMS[act], other = OTHER[act], timed = TIMED.includes(act)
+    if (step.dataset.timed && !timed) q('mode').value = 'n' // a timed effect forced 持續
+    step.dataset.timed = timed ? '1' : ''
+    show('what', !!(items || other)); show('amount', !!items || timed); show('dmg', !!items)
+    if (items || other) { const keep = q('what').value; q('what').innerHTML = items ? opts([...items, '每個隨機', '自填編號'], keep) : opts(other, keep); q('what').previousElementSibling.textContent = items ? '物品' : act === '換鏡頭' ? '鏡頭' : act === '表情' ? '表情' : '特效' }
+    show('idx', !!items && q('what').value === '自填編號')
+    q('mode').hidden = !items
+    if (timed) q('mode').value = 's'
+    const secs = q('mode').value === 's'
+    q('unit').textContent = secs ? (timed ? '秒' : '秒（每秒 1 個）') : '個'
+    q('n').max = secs ? 30 : 50
+    if (+q('n').value > +q('n').max) q('n').value = q('n').max
+    step.querySelector('[data-show="amount"] label').textContent = timed ? '幾秒後恢復' : secs ? '時間' : '數量'
+  }
+  const renumber = () => {
+    const all = $('vtpact-steps').querySelectorAll('.vtp-step')
+    all.forEach((st, i) => { st.setAttribute('role', 'group'); st.setAttribute('aria-label', `步驟 ${i + 1}`); const d = st.querySelector('[data-k="del"]'); d.setAttribute('aria-label', `刪除步驟 ${i + 1}`); d.hidden = all.length < 2 })
+    $('vtpact-add').hidden = all.length >= 5
+  }
+  const add = (act = '丟擲', what = '', n = 1, mode = 'n', dmg = 0) => {
+    const box = $('vtpact-steps'); if (box.children.length >= 5) return
+    const step = $('tpl-vtp-step').content.firstElementChild.cloneNode(true)
+    step.querySelector('[data-k="act"]').innerHTML = opts(ACTS, act)
+    const id = ++seq
+    step.querySelectorAll('label').forEach((l, i) => { const c = l.nextElementSibling?.matches('select,input') ? l.nextElementSibling : l.nextElementSibling?.querySelector('input'); if (c) { c.id = `vtps-${id}-${i}`; l.htmlFor = c.id } })
+    box.append(step); sync(step)
+    if (what) step.querySelector('[data-k="what"]').value = what
+    step.querySelector('[data-k="mode"]').value = mode; step.querySelector('[data-k="n"]').value = n; step.querySelector('[data-k="dmg"]').value = dmg
+    sync(step); renumber()
+    return step
+  }
+  $('vtpact-steps').addEventListener('change', (e) => { const s = e.target.closest('.vtp-step'); if (s) sync(s) })
+  $('vtpact-steps').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-k="del"]'); if (!d) return
+    const s = d.closest('.vtp-step'), next = s.nextElementSibling ?? s.previousElementSibling
+    s.remove(); renumber()
+    ;(next?.querySelector('[data-k="act"]') ?? $('vtpact-add')).focus()
+  })
+  $('vtpact-add').addEventListener('click', () => add()?.querySelector('[data-k="act"]').focus())
+  const EXAMPLES = { 砸鐵砧: [['掉落', '鐵砧', 1, 'n', 30]], 水果雨: [['食物', '每個隨機', 10, 's', 1]], 三連擊: [['掉落', '派'], ['掉落', '鐵砧'], ['掉落', '箱子']], 倒地: [['表情', '難過'], ['彩帶']] }
+  // capture: fill the dialog before the shared handler opens it
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dialog="vtpact"]'); if (!b) return
+    const tr = b.closest('tr'), name = tr ? tr.children[0].textContent.trim() : ''
+    $('vtpact-h').textContent = tr ? '編輯互動' : '新增互動'
+    $('vtpact-del').hidden = !tr
+    $('vtpact-name').value = name
+    $('vtpact-steps').replaceChildren()
+    ;(EXAMPLES[name] ?? [['丟擲', '每個隨機', 3]]).forEach((s) => add(...s))
+    const trig = tr ? tr.children[2].textContent.trim() : ''
+    document.querySelectorAll('#dlg-vtpact .vtp-trig input').forEach((c) => { c.checked = c.parentElement.textContent.trim() === trig })
+    $('vtpact-reward').value = trig.startsWith('兌換') ? '丟東西（200 點）' : '不綁'
+  }, true)
+  // A timed interaction runs on the Host; its test button stops it early.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vtp-run]'); if (!b) return
+    const name = b.dataset.vtpRun, label = b.innerHTML
+    if (b.timer) { clearTimeout(b.timer); b.timer = null; b.innerHTML = b.dataset.label; b.removeAttribute('aria-label'); return toast('info', `已停止「${name}」。`) }
+    b.dataset.label = label
+    b.innerHTML = '<i class="pi pi-stop"></i>停止'; b.setAttribute('aria-label', `停止「${name}」`)
+    toast('success', `已送出「${name}」，持續 10 秒。`)
+    b.timer = setTimeout(() => { b.timer = null; b.innerHTML = b.dataset.label; b.removeAttribute('aria-label') }, 10000)
+  })
+}
+</script>
 <script>function bkMode(u){document.getElementById('bk-row-m').hidden=u;document.getElementById('bk-row-u').hidden=!u}</script>
 <script>
 // ---- OBS sources: one scene at a time; the same source can sit in any number of scenes ----
 const OBS_LIVE = '遊戲畫面'
-const OBS_SRC = [{"name": "聊天室", "shows": "聊天訊息", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "畫畫"], "size": "400 × 600", "sources": 1}, {"name": "特效", "shows": "追隨、訂閱、小奇點、揪團；兌換時播的影片或 GIF", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線"], "size": "1920 × 1080", "sources": 1}, {"name": "打卡", "shows": "集點卡", "scenes": ["遊戲畫面", "聊天"], "size": "800 × 400", "sources": 2}, {"name": "兌換音效", "shows": "兌換時播的音效", "scenes": [], "size": "只有聲音", "sources": 0}, {"name": "背景音樂", "shows": "正在播放的歌", "scenes": ["聊天", "休息中"], "size": "600 × 120", "sources": 1}, {"name": "計數器", "shows": "所有計數器（第一個大字，其他排一行）", "scenes": [], "size": "600 × 200", "sources": 0}, {"name": "訂閱馬拉松", "shows": "剩下的時間", "scenes": [], "size": "600 × 160", "sources": 0}, {"name": "休息卡片", "shows": "休息中／準備中", "scenes": ["開場", "休息中", "技術問題"], "size": "1920 × 1080", "sources": 1}, {"name": "警語", "shows": "聊天室沒連上、麥克風靜音、Twitch 中斷", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線", "比賽畫面"], "size": "1920 × 1080", "sources": 1}, {"name": "排行榜：小奇點・本場", "shows": "本場的小奇點排行", "scenes": ["遊戲畫面", "聊天"], "size": "400 × 500", "sources": 1}, {"name": "排行榜：其他", "shows": "每個「榜＋期間」是一個來源，從排行榜頁選", "scenes": [], "size": "400 × 500", "sources": 0}, {"name": "點歌", "shows": "正在演唱、待唱歌單", "scenes": [], "size": "500 × 300", "sources": 0}, {"name": "目標條", "shows": "訂閱與小奇點目標", "scenes": [], "size": "800 × 100", "sources": 0}, {"name": "即時字幕", "shows": "你說的話", "scenes": [], "size": "1600 × 200", "sources": 0}, {"name": "跳跳", "shows": "麥克風形象", "scenes": [], "size": "400 × 400", "sources": 0}, {"name": "投票與預測", "shows": "進行中的投票與結果", "scenes": [], "size": "600 × 300", "sources": 0}, {"name": "推薦頻道", "shows": "推薦頻道時播的 Clip", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "觀眾點播", "shows": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "感謝名單", "shows": "片尾名單、揪團前的感謝名單", "scenes": [], "size": "1920 × 1080", "sources": 0}]
+const OBS_SRC = [{"name": "聊天室", "shows": "聊天訊息", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "畫畫"], "size": "400 × 600", "sources": 1}, {"name": "特效", "shows": "追隨、訂閱、小奇點、揪團；兌換時播的影片或 GIF", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線"], "size": "1920 × 1080", "sources": 1}, {"name": "打卡", "shows": "集點卡", "scenes": ["遊戲畫面", "聊天"], "size": "800 × 400", "sources": 2}, {"name": "兌換音效", "shows": "兌換時播的音效", "scenes": [], "size": "只有聲音", "sources": 0}, {"name": "背景音樂", "shows": "正在播放的歌", "scenes": ["聊天", "休息中"], "size": "600 × 120", "sources": 1}, {"name": "計數器", "shows": "所有計數器（第一個大字，其他排一行）", "scenes": [], "size": "600 × 200", "sources": 0}, {"name": "訂閱馬拉松", "shows": "剩下的時間", "scenes": [], "size": "600 × 160", "sources": 0}, {"name": "休息卡片", "shows": "休息中／準備中", "scenes": ["開場", "休息中", "技術問題"], "size": "1920 × 1080", "sources": 1}, {"name": "警語", "shows": "聊天室沒連上、麥克風靜音、Twitch 中斷", "scenes": ["遊戲畫面", "遊戲畫面（小窗）", "聊天", "唱歌", "唱歌（無鏡頭）", "畫畫", "合作連線", "比賽畫面"], "size": "1920 × 1080", "sources": 1}, {"name": "排行榜：小奇點・本場", "shows": "本場的小奇點排行", "scenes": ["遊戲畫面", "聊天"], "size": "400 × 500", "sources": 1}, {"name": "排行榜：其他", "shows": "每個「榜＋期間」是一個來源，從排行榜頁選", "scenes": [], "size": "400 × 500", "sources": 0}, {"name": "點歌", "shows": "正在演唱、待唱歌單", "scenes": [], "size": "500 × 300", "sources": 0}, {"name": "目標條", "shows": "訂閱與小奇點目標", "scenes": [], "size": "800 × 100", "sources": 0}, {"name": "即時字幕", "shows": "你說的話", "scenes": [], "size": "1600 × 200", "sources": 0}, {"name": "跳跳", "shows": "麥克風形象", "scenes": [], "size": "400 × 400", "sources": 0}, {"name": "血條", "shows": "VTuber Plus 的血量", "scenes": [], "size": "600 × 80", "sources": 0}, {"name": "投票與預測", "shows": "進行中的投票與結果", "scenes": [], "size": "600 × 300", "sources": 0}, {"name": "推薦頻道", "shows": "推薦頻道時播的 Clip", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "觀眾點播", "shows": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）", "scenes": [], "size": "1280 × 720", "sources": 0}, {"name": "感謝名單", "shows": "片尾名單、揪團前的感謝名單", "scenes": [], "size": "1920 × 1080", "sources": 0}]
 function renderObsSources() {
   const focusedI = document.activeElement?.closest?.('#obs-src-body') ? document.activeElement.dataset.i : null
   const scene = document.getElementById('obs-scene').value
@@ -7771,7 +7930,7 @@ const OBS_GROUPS = [
   ['點歌', ['點歌']],
   ['聊天', ['聊天室']],
   ['互動', ['特效', '打卡', '兌換音效', '計數器', '訂閱馬拉松', '投票與預測']],
-  ['畫面與聲音', ['背景音樂', '觀眾點播', '休息卡片', '警語', '目標條', '即時字幕', '跳跳']],
+  ['畫面與聲音', ['背景音樂', '觀眾點播', '休息卡片', '警語', '目標條', '即時字幕', '跳跳', '血條']],
   ['觀眾', ['排行榜：小奇點・本場', '排行榜：其他', '推薦頻道', '感謝名單']],
 ]
 {
