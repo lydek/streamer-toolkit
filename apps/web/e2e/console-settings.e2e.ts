@@ -89,6 +89,10 @@ test('adding a device shows the code until the device pairs, then says who paire
   await addButton(page).click()
   const dialog = page.getByRole('dialog', { name: c.pairTitle })
   await expect(dialog).toContainText('4829 1736')
+  // The address to open can be copied out of the dialog.
+  await expect(dialog.locator('p.copyable')).toHaveCSS('user-select', 'text')
+  await expect(dialog.locator('.code-big')).toHaveCSS('user-select', 'text')
+  await expect(dialog.locator('.code-big .sr-only')).toHaveCSS('user-select', 'none')
   await expect(dialog.getByText(fill(c.codeLabel, { digits: '4 8 2 9 1 7 3 6' }))).toBeAttached()
   await expect(dialog).toContainText(fill(c.left, { time: '' }).trim())
   // A new code replaces the old one.
@@ -101,6 +105,9 @@ test('adding a device shows the code until the device pairs, then says who paire
   await expect(page.getByText(fill(c.paired, { name: 'OBS Dock' }))).toBeVisible()
   await expect(page.getByRole('rowheader', { name: 'OBS Dock' })).toBeVisible()
   await expect(page.locator('#console-devices-sub')).toHaveText(fill(c.count, { n: 1 }))
+  await expect(page.getByRole('rowheader', { name: 'OBS Dock' })).toHaveCSS('user-select', 'text')
+  // A control in a record cell stays a control.
+  await expect(page.getByRole('button', { name: fill(c.revokeLabel, { name: 'OBS Dock' }) })).toHaveCSS('user-select', 'none')
   // Paired: the code was used, so nothing is voided.
   expect(calls.pairing).toEqual(['POST', 'POST'])
 })

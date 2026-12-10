@@ -49,12 +49,19 @@ test('the item table keeps short cells on one line, and the scene list fills its
     ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } })),
   )
   await page.goto('/admin/scenes')
+  // The line under the page title can be copied; short windows hide it.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const status = page.locator('.page-header .status')
+  await status.dblclick()
+  expect(await page.evaluate(() => getSelection()!.toString())).not.toBe('')
   const oneLine = (loc: ReturnType<typeof page.locator>) =>
     loc.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).lineHeight) * 1.8 + 16))
   for (const width of [1440, 800, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(page.locator('.kind-cell').first()).toBeVisible()
     expect(await oneLine(page.locator('.kind-cell, tbody th, caption')), `${width}px`).toBe(true)
+    // A source list is controls, not records: it cannot be highlighted.
+    await expect(page.locator('.kind-cell').first()).toHaveCSS('user-select', 'none')
     const [card, list] = await Promise.all([page.locator('.pane').first().boundingBox(), page.locator('.scene-list').boundingBox()])
     expect(list!.width, `${width}px`).toBeGreaterThan(card!.width - 48)
   }

@@ -86,6 +86,7 @@ test('an unpaired device sees only the pairing form; a code with a space pairs i
   await page.getByLabel(r.pair.code).fill('1111 2222')
   await page.getByRole('button', { name: r.pair.submit }).click()
   await expect(page.getByRole('alert').filter({ hasText: r.pair.failed })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: r.pair.failed })).toHaveCSS('user-select', 'text')
   await expect(page.getByLabel(r.pair.code)).toHaveAttribute('aria-invalid', 'true')
 
   await page.getByLabel(r.pair.code).fill('4829 1736')
@@ -108,6 +109,12 @@ test('paired: status in words, the scene on air, viewer text as text', async ({ 
   const log = page.getByRole('log', { name: r.chat.title })
   await expect(log).toContainText('<b>晚安</b>')
   await expect(log.locator('b', { hasText: '晚安' })).toHaveCount(0)
+  // Only chat can be highlighted, not the interface.
+  await expect(log.locator('li').first()).toHaveCSS('user-select', 'text')
+  await expect(page.getByRole('heading', { name: r.queue.title })).toHaveCSS('user-select', 'none')
+  await expect(page.getByRole('button', { name: r.queue.skip })).toHaveCSS('user-select', 'none')
+  await expect(page.locator('.notice')).toHaveCSS('user-select', 'text')
+  await expect(page.getByRole('textbox', { name: r.chat.say })).toHaveCSS('user-select', 'text')
 })
 
 test('each action goes to its console endpoint with the console header', async ({ page }) => {

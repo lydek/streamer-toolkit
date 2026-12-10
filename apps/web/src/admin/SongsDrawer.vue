@@ -9,16 +9,16 @@
       <p v-else-if="!board">{{ t('app.loading') }}</p>
       <template v-else>
         <div v-if="board.singing" class="now" data-singing>
-          <p class="title">
+          <p class="title copyable">
             <b>{{ board.singing.title }}</b> <span class="muted">{{ board.singing.artist }}</span>
           </p>
-          <p v-if="board.singing.viewer" class="muted">{{ t('songs.by', { viewer: board.singing.viewer }) }}</p>
+          <p v-if="board.singing.viewer" class="muted copyable">{{ t('songs.by', { viewer: board.singing.viewer }) }}</p>
           <Button :label="t('songs.finish')" icon="pi pi-check" :disabled="busy" @click="finish" />
         </div>
         <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
         <h3>{{ t('songs.queue') }}</h3>
         <p v-if="!board.queued.length" class="muted">{{ t('songs.emptyQueue') }}</p>
-        <ol v-else class="next">
+        <ol v-else class="next copyable">
           <li v-for="r in board.queued.slice(0, 3)" :key="r.id">{{ r.title }}</li>
         </ol>
       </template>

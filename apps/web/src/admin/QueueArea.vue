@@ -11,7 +11,7 @@
     <ol v-if="items.length" class="queue-list">
       <li v-for="(item, i) in items" :key="keys[i]" :class="{ playing: item.playing }">
         <span class="tag">{{ item.playing ? t('queue.playing') : i + 1 }}</span>
-        <span>{{ subjectText(item.subject) }}</span>
+        <span class="copyable">{{ subjectText(item.subject) }}</span>
         <span v-if="item.problem" class="problem">{{ t(`queue.problem.${item.problem}`) }}</span>
         <span v-if="!item.onAir" class="problem">{{ t('queue.offAir') }}</span>
         <Button v-if="item.playing" :label="t('queue.skip')" text size="small" class="skip" :disabled="busy" @click="skip" />

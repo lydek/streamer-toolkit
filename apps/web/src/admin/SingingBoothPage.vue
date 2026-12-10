@@ -17,7 +17,7 @@
       <ol v-else class="queue">
         <li v-for="(r, i) in upcoming" :key="r.id" :data-request="r.id">
           <span class="n">{{ i === 0 && board.singing ? t('songs.now') : board.singing ? i : i + 1 }}</span>
-          <span class="t">
+          <span class="t copyable">
             <b>{{ r.title }}</b>
             <small class="muted">{{ r.artist }}</small>
           </span>

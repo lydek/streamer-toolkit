@@ -56,7 +56,7 @@
         </span>
       </li>
     </ul>
-    <p class="result" :class="{ error: result?.error }" role="status">{{ result?.text }}</p>
+    <p class="result copyable" :class="{ error: result?.error }" role="status">{{ result?.text }}</p>
   </AppDialog>
 </template>
 

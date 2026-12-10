@@ -16,7 +16,7 @@
       <h3 id="checkin-dead-letters">{{ t('checkin.outbox.deadLetters') }}</h3>
       <ul class="plain" aria-labelledby="checkin-dead-letters">
         <li v-for="d in outbox.dead_letters" :key="d.event_id" class="dead">
-          <span>
+          <span class="copyable">
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? `「${d.reward_title}」` : '' }}
           </span>

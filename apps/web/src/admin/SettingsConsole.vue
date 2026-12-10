@@ -100,7 +100,7 @@
   <AppDialog ref="pairEl" class="sheet" aria-labelledby="pair-title" @close="void con.dropCode()">
     <h2 id="pair-title">{{ t('settings.console.pairTitle') }}</h2>
     <template v-if="con.code.value && con.view.value">
-      <p>{{ t('settings.console.pairText', { url: consoleUrl(con.view.value) }) }}</p>
+      <p class="copyable">{{ t('settings.console.pairText', { url: consoleUrl(con.view.value) }) }}</p>
       <p class="code-big" :class="{ gone: !con.left.value }">
         <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
         <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
@@ -131,7 +131,7 @@
   </AppDialog>
   <AppDialog ref="portEl" class="sheet" aria-labelledby="port-title" @close="onPortClose">
     <h2 id="port-title">{{ t('settings.console.portTitle', { port: pendingPort }) }}</h2>
-    <p>{{ t('settings.console.portText', { url: `http://127.0.0.1:${pendingPort}/` }) }}</p>
+    <p class="copyable">{{ t('settings.console.portText', { url: `http://127.0.0.1:${pendingPort}/` }) }}</p>
     <div class="buttons sheet-actions">
       <Button :label="t('twitch.cancel')" text autofocus @click="portEl?.close()" />
       <Button :label="t('settings.console.portOk')" severity="danger" @click="portEl?.close('ok')" />

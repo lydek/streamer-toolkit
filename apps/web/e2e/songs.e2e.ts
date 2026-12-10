@@ -106,6 +106,8 @@ test('at 390px long titles, a review, every row button and the 今天 tiles fit 
   await expect(sung.locator('li')).toBeHidden()
   await sung.locator('summary').click()
   await expect(sung.locator('li')).toBeVisible()
+  // Song names can be copied.
+  await expect(sung.locator('li b')).toHaveCSS('user-select', 'text')
   expect(await scrollsSideways(page)).toBe(false)
 })
 

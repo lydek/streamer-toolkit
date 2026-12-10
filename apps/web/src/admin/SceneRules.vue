@@ -1,6 +1,6 @@
 <template>
   <div class="rules-root">
-    <p v-if="!obsScenes.length" class="muted notice">{{ t('scene.notConnected') }}</p>
+    <p v-if="!obsScenes.length" class="muted notice copyable">{{ t('scene.notConnected') }}</p>
 
     <div class="tbl-wrap">
       <table v-if="draft.length" class="table">
