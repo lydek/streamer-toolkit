@@ -10,7 +10,7 @@
   <!-- One line each with its buttons (home's 還沒處理的兌換). -->
   <ul v-else-if="layout === 'rows'" class="rows" :data-list="listId">
     <li v-for="r in records" :key="r.id" class="row" :data-record="r.id" tabindex="-1">
-      <span class="row-text">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
+      <span class="row-text copyable">{{ t(r.user_input ? 'redemption.lineWithInput' : 'redemption.line', { name: r.user_name, reward: r.reward_title, input: r.user_input }) }}</span>
       <RedemptionActions :record="r" :own="own" :can-manage="canManage" :busy="busy === r.twitch_id" @fulfil="set(r, 'fulfilled')" @refund="askRefund(r)" @grant="grant" />
       <p v-if="r.settle_error" class="settle-error">
         <i class="pi pi-exclamation-triangle" aria-hidden="true" />{{ t('redemption.settleFailed', { reason: errorMessage(r.settle_error) }) }}
@@ -58,15 +58,15 @@
   <ul v-else class="records" :data-list="listId">
     <li v-for="r in records" :key="r.id" class="record" :data-record="r.id" tabindex="-1">
       <div class="head">
-        <span class="name">{{ r.user_name }}</span>
-        <span>{{ r.reward_title }}</span>
+        <span class="name copyable">{{ r.user_name }}</span>
+        <span class="copyable">{{ r.reward_title }}</span>
         <span class="cost">{{ t('redemption.cost', { n: r.reward_cost }) }}</span>
         <!-- Icon and text, so the status never depends on color alone. -->
         <span class="status" :data-status="r.status">
           <i :class="ICONS[r.status]" aria-hidden="true" />{{ t(`redemption.status.${r.status}`) }}
         </span>
       </div>
-      <p v-if="r.user_input" class="input">{{ r.user_input }}</p>
+      <p v-if="r.user_input" class="input copyable">{{ r.user_input }}</p>
       <!-- What it played: — for nothing, 沒有紀錄 for a record from before this was kept. -->
       <p class="played">{{ t('redemption.played.label') }}{{ playedText(r) }}</p>
       <!-- Settling it by what it played failed for good; it can still be handled by hand below. -->

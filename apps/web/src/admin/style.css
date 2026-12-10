@@ -103,6 +103,54 @@ body {
   line-height: 1.5;
 }
 
+/* As a desktop app: the interface cannot be highlighted, only what people copy. The browser makes a modal <dialog>
+   selectable, so it is named too. */
+body,
+dialog {
+  user-select: none;
+}
+
+/* Chat, feeds, logs, records, diagnostics, errors and toasts (role="alert"), notices, checks, codes, addresses and typed
+   text. `.source-list` marks a table whose cells
+   are controls, not records. */
+:is(
+  [role='log'],
+  .log,
+  .plain.lines,
+  .feed-list,
+  [data-pinned] .text,
+  .table:not(.source-list) :is(td, th[scope='row']),
+  .facts dd,
+  .metrics dd,
+  .code-big,
+  .user-code,
+  code,
+  pre,
+  input,
+  textarea,
+  [contenteditable],
+  [role='alert'],
+  .error,
+  .settle-error,
+  span.problem,
+  .banner,
+  .checks li > span,
+  .page-header .status,
+  .copyable
+) {
+  user-select: text;
+}
+
+/* Controls inside that text, and the pairing code's spoken copy: pasting it would cut the code off. */
+.code-big .sr-only,
+button,
+summary,
+span[role='combobox'],
+:is(.facts, .banner) a,
+label:has(> input:is([type='checkbox'], [type='radio'])) {
+  user-select: none;
+}
+
 h1 {
   font-size: 1.5rem;
 }

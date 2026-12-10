@@ -160,6 +160,13 @@ body {
 #app {
   height: 100%;
 }
+
+/* The chat can be highlighted, the window's own text cannot. */
+.bar,
+.tag,
+.status {
+  user-select: none;
+}
 </style>
 
 <style scoped>

@@ -22,7 +22,7 @@
       </span>
     </div>
     <div class="table-scroll tbl-wrap card">
-    <table class="table">
+    <table class="table source-list">
       <thead>
         <tr>
           <th scope="col">{{ t('obsSources.overlay') }}</th>

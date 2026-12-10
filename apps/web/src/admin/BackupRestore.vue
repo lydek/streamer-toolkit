@@ -24,7 +24,7 @@
         </div>
         <p v-if="error" role="alert">{{ error }}</p>
         <template v-if="preview">
-          <ul class="preview">
+          <ul class="preview copyable">
             <li>
               {{ t('backup.createdAt') }}<time :datetime="preview.created_at">{{ formatTime(preview.created_at) }}</time>
             </li>

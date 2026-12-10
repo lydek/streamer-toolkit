@@ -23,6 +23,18 @@ body {
   font: 15px/1.45 system-ui, 'Segoe UI', 'Microsoft JhengHei', sans-serif;
 }
 
+/* As a desktop app: only chat, errors, the result notice and typed text can be highlighted. */
+body {
+  user-select: none;
+}
+
+.chat,
+[role='alert'],
+.notice,
+input {
+  user-select: text;
+}
+
 .remote {
   display: flex;
   flex-direction: column;

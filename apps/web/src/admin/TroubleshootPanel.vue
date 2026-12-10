@@ -73,7 +73,7 @@
         <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" severity="secondary" @click="openFolder" />
         <Button :label="t('troubleshoot.export')" icon="pi pi-download" severity="secondary" @click="exportReport" />
       </div>
-      <p v-if="notice" :role="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
+      <p v-if="notice" class="copyable" :role="notice.error ? 'alert' : 'status'">{{ notice.text }}</p>
     </section>
   </div>
 </template>

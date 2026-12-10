@@ -82,6 +82,8 @@ test('toasts stay above an open dialog, whether they come before or after it', a
   await expect(dialog).toBeVisible()
   fail()
   await expect(toast).toBeVisible()
+  // An error can be copied.
+  await expect(toast.locator('.p-toast-summary')).toHaveCSS('user-select', 'text')
   await expect.poll(() => topmost(page)).toContain('p-toast')
   // Bottom right, where OpenVue put it before it was a popover (polled: the toast slides in).
   const gap = async () => {

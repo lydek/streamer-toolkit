@@ -73,7 +73,7 @@
         <RouterLink to="/settings/backup#backup" class="p-button p-button-secondary backup-link">
           <i class="pi pi-database" aria-hidden="true"></i>{{ t('record.backup') }}
         </RouterLink>
-        <p v-if="exportNotice" :role="exportNotice.error ? 'alert' : 'status'">{{ exportNotice.text }}</p>
+        <p v-if="exportNotice" class="copyable" :role="exportNotice.error ? 'alert' : 'status'">{{ exportNotice.text }}</p>
       </div>
     </template>
   </section>

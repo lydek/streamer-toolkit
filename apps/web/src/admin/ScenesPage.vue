@@ -70,7 +70,7 @@
         <p v-if="!current.items.length">{{ t('scene.noItems') }}</p>
         <!-- One row per item; its name opens an editor row under it (one at a time), whose tabs group what can be
              changed. Field changes update in place, so the next click lands where it was aimed. -->
-        <table v-else class="table">
+        <table v-else class="table source-list">
           <caption>{{ t('scene.order') }}</caption>
           <thead>
             <tr>

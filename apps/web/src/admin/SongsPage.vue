@@ -20,7 +20,7 @@
           </p>
           <div v-if="board.singing" class="st-song" data-singing>
             <div class="st-body">
-              <p class="st-name">
+              <p class="st-name copyable">
                 <b>{{ board.singing.title }}</b>
                 <span v-if="board.singing.artist">{{ board.singing.artist }}</span>
               </p>
@@ -119,7 +119,7 @@
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
                 <p class="review-top">
-                  <span class="muted">
+                  <span class="muted copyable">
                     {{ r.viewer ? t('songs.typed', { viewer: r.viewer, words: r.words }) : t('songs.typedNoViewer', { words: r.words }) }}
                     <template v-if="r.points"> · {{ t('songs.points') }}</template>
                   </span>
@@ -175,7 +175,7 @@
               >
                 <i class="pi pi-bars grip" aria-hidden="true" />
                 <span class="n">{{ i + 1 }}</span>
-                <span class="t">
+                <span class="t copyable">
                   <b>{{ r.title }}</b>
                   <small class="muted">{{ detail(r) }}</small>
                 </span>
@@ -226,7 +226,7 @@
           <ol v-else class="queue sung">
             <li v-for="r in board.sung" :key="r.id">
               <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
-              <span class="t">
+              <span class="t copyable">
                 <b>{{ r.title }}</b>
                 <small class="muted">{{ detail(r) }}</small>
               </span>
@@ -243,7 +243,7 @@
             <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songs.search')" :aria-label="t('songs.search')" autocomplete="off" />
             <ul v-if="query.trim()" class="results" :aria-label="t('songs.results')">
               <li v-for="s in matches" :key="s.id">
-                <span class="t">
+                <span class="t copyable">
                   <b>{{ s.title }}</b>
                   <small class="muted">{{ [s.artist, lastSungText(s.last_sung_at)].filter(Boolean).join(' · ') }}</small>
                 </span>

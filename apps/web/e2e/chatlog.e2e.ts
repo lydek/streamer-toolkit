@@ -68,6 +68,7 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   const queries = await open(page)
   await expect(lines(page)).toHaveCount(1)
   await expect(lines(page)).toContainText('live hello')
+  await expect(lines(page)).toHaveCSS('user-select', 'text')
 
   await page.getByRole('combobox').click()
   await expect(page.getByRole('option', { name: /^11\/15 .*（沒有直播）$/ })).toBeVisible()

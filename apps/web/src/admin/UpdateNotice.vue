@@ -3,8 +3,8 @@
   <section v-if="available" class="update" aria-labelledby="update-heading">
     <i class="pi pi-download" aria-hidden="true"></i>
     <div class="text">
-      <h2 id="update-heading">{{ t('update.available', { version: available }) }}</h2>
-      <p>{{ t('update.current', { version: current }) }}</p>
+      <h2 id="update-heading" class="copyable">{{ t('update.available', { version: available }) }}</h2>
+      <p class="copyable">{{ t('update.current', { version: current }) }}</p>
     </div>
     <div class="actions">
       <Button :label="t('update.download')" icon="pi pi-external-link" :disabled="busy" @click="download" />

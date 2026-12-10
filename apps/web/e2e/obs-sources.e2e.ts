@@ -12,6 +12,8 @@ async function open(page: Page, tabs?: 'bottom') {
   )
   await page.goto('/admin/obs-sources')
   await expect(page.locator('tbody tr').first()).toBeVisible()
+  // A source list is controls, not records: it cannot be highlighted.
+  await expect(page.locator('tbody th[scope="row"]').first()).toHaveCSS('user-select', 'none')
 }
 
 /** Whether the page itself (not the table) scrolls. */
