@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: 688df05474629054408aed66e6e84736300d467e1983277124ed338afff312d0 -->
+<!-- source: docs/modules/checkin.md source-sha256: fd5ec1f78e06d3d55e58e1a6237be819fa128e515a008c4529d43574e8535333 -->
 [繁體中文](../../modules/checkin.md) | **English**
 
 # Daily check-in
@@ -12,6 +12,7 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 - A viewer counts once per business day, whether the command or the redemption came first. A unique constraint in the database (viewer + business day) also blocks repeats, not just the code.
 - Viewers are identified by their Twitch user ID (renaming does not matter); internal IDs are UUID v7, with the Twitch user ID stored in its own column. The name kept is the latest one seen.
 - Simulated events (`source=simulation`) are never written to check-in records.
+- Each recorded check-in (command, redemption, manual or past-day entry; not a repeat on the same business day) is told to the Host (`checked_in` in `checkin::start`, in the same place as `checkin.changed`) so virtual avatar interactions start. The simulator's check-in is started by the Host itself; the card style's test on OBS starts nothing.
 - Redemptions made while the program is closed never arrive (a Twitch limitation); redemptions received while it runs but not yet handled are applied after a restart, counted for the business day of the redemption.
 - While the module is disabled, chat check-in commands are dropped, like other in-memory events; existing records are kept.
 - When a chat check-in fails to write (for example, the database is briefly busy), it is retried after 1, 2 and 4 seconds while later check-ins wait in order; if it still fails, it is logged, the number of such failures since this start is returned as `failed_writes` with the viewer list, and the check-in page shows a notice.

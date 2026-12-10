@@ -108,6 +108,7 @@ async fn a_command_name_another_feature_has_is_refused_and_names_it() {
         Timing::default(),
         presenter(),
         Arc::new(CommandTable::load(dir.clone(), declared)),
+        || {},
     );
     let app = http::routes(pool().await, Arc::new(service));
     for name in ["Deaths", "!DEATHS"] {

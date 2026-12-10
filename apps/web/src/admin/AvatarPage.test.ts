@@ -23,7 +23,12 @@ vi.mock('./liveState', async (original) => ({
   useLiveEvents: () => live,
 }))
 
-const anvil = { id: 'a1', name: '砸鐵砧', steps: [{ kind: 'drop', item: 3, amount: { mode: 'once', count: 1 }, damage: 30 }] }
+const anvil = {
+  id: 'a1',
+  name: '砸鐵砧',
+  steps: [{ kind: 'drop', item: 3, amount: { mode: 'once', count: 1 }, damage: 30 }],
+  triggers: [{ kind: 'checkin' }, { kind: 'raid' }],
+}
 const rain = {
   id: 'r1',
   name: '水果雨',
@@ -31,6 +36,7 @@ const rain = {
     { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10 }, damage: 1 },
     { kind: 'expression', face: 'sorrow' },
   ],
+  triggers: [{ kind: 'reward', reward_id: 'rw1', title: '丟東西' }],
 }
 
 beforeAll(() => {
@@ -84,6 +90,8 @@ describe('AvatarPage', () => {
     await flushPromises()
     const rows = w.findAll('tbody tr')
     expect(rows.map((r) => r.get('td').text())).toEqual(['掉落 鐵砧 · 傷害 30', '食物 每個隨機 · 持續 10 秒（每秒 1 個） · 傷害 1 → 表情 難過'])
+    expect(rows.map((r) => r.findAll('td')[1].text())).toEqual(['打卡、揪團', '兌換「丟東西」'])
+    expect(w.get('.tbl-foot').text()).toContain(t('avatar.twice'))
     await rows[1].findAll('button').find((b) => b.text() === t('avatar.test'))!.trigger('click')
     expect(client.POST).toHaveBeenCalledWith('/api/admin/avatar/interactions/test', { body: { steps: rain.steps, id: 'r1' } })
     await flushPromises()
@@ -106,8 +114,66 @@ describe('AvatarPage', () => {
     expect(w.findAll('.vtp-step')).toHaveLength(2)
     await w.get('#vtp-form').trigger('submit')
     expect(client.POST).toHaveBeenCalledWith('/api/admin/avatar/interactions', {
-      body: { name: '丟球', steps: [three, { kind: 'throw', item: 0, amount: { mode: 'once', count: 1 }, damage: 0 }] },
+      body: { name: '丟球', steps: [three, { kind: 'throw', item: 0, amount: { mode: 'once', count: 1 }, damage: 0 }], triggers: [] },
     })
+  })
+
+  it('binds events and a reward, keeps a saved reward Twitch no longer lists, and refuses damage on health at 0', async () => {
+    const hit = { kind: 'throw', item: 0, amount: { mode: 'once', count: 1 }, damage: 5 }
+    const fall = { id: 'f1', name: '倒地', steps: [hit], triggers: [{ kind: 'reward', reward_id: 'gone', title: '丟東西' }] }
+    const ok = new Response(null, { status: 200 })
+    client.GET.mockImplementation((async (path: string) =>
+      path === '/api/admin/rewards'
+        ? { data: [{ id: 'rw2', title: '喝水提醒', cost: 200 }], response: ok }
+        : { data: [fall], response: ok }) as never)
+    const w = await page()
+    await flushPromises()
+    await w.get(`[aria-label="${t('avatar.editLabel', { name: '倒地' })}"]`).trigger('click')
+    await flushPromises()
+    const dialog = w.get('.vtp-dialog')
+    expect(dialog.get('#vtp-reward').element.closest('.p-select')!.textContent).toContain('丟東西')
+    await dialog.get('#vtp-on-follow').setValue(true)
+    await dialog.get('#vtp-on-health_zero').setValue(true)
+    await dialog.get('#vtp-form').trigger('submit')
+    expect(dialog.get('.failed').text()).toBe(t('avatar.healthHurts'))
+    expect(client.PUT).not.toHaveBeenCalledWith('/api/admin/avatar/interactions/{id}', expect.anything())
+    await dialog.get('#vtp-on-health_zero').setValue(false)
+    await dialog.get('#vtp-form').trigger('submit')
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/avatar/interactions/{id}', {
+      params: { path: { id: 'f1' } },
+      body: { name: '倒地', steps: [hit], triggers: [{ kind: 'follow' }, { kind: 'reward', reward_id: 'gone', title: '丟東西' }] },
+    })
+  })
+
+  it('keeps the saved reward while Twitch cannot list rewards, and starts each opening afresh', async () => {
+    const spin = [{ kind: 'action', action: 'spin' }]
+    const fall = { id: 'f1', name: '倒地', steps: spin, triggers: [{ kind: 'follow' }, { kind: 'reward', reward_id: 'gone', title: '丟東西' }] }
+    const plain = { id: 'p1', name: '轉圈', steps: spin, triggers: [] }
+    const ok = new Response(null, { status: 200 })
+    client.GET.mockImplementation((async (path: string) => {
+      if (path === '/api/admin/rewards') throw new Error('not signed in')
+      return { data: [fall, plain], response: ok }
+    }) as never)
+    const w = await page()
+    await flushPromises()
+    const dialog = () => w.get('.vtp-dialog')
+    const follow = () => dialog().get<HTMLInputElement>('#vtp-on-follow').element.checked
+    const rewardShown = () => dialog().get('#vtp-reward').element.closest('.p-select')!.textContent
+    await w.get(`[aria-label="${t('avatar.editLabel', { name: '倒地' })}"]`).trigger('click')
+    await flushPromises()
+    expect(follow()).toBe(true)
+    expect(rewardShown()).toContain('丟東西')
+    await dialog().get('#vtp-form').trigger('submit')
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/avatar/interactions/{id}', {
+      params: { path: { id: 'f1' } },
+      body: { name: '倒地', steps: spin, triggers: [{ kind: 'follow' }, { kind: 'reward', reward_id: 'gone', title: '丟東西' }] },
+    })
+    await flushPromises()
+    await w.get(`[aria-label="${t('avatar.editLabel', { name: '轉圈' })}"]`).trigger('click')
+    await flushPromises()
+    expect(follow()).toBe(false)
+    expect(rewardShown()).toContain(t('avatar.noReward'))
+    expect(dialog().find('.failed').exists()).toBe(false)
   })
 
   it('shows the health as a number and a bar, and a dash without a number', async () => {

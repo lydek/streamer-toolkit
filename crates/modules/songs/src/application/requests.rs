@@ -84,6 +84,9 @@ pub struct Hint {
 
 /// Shows a [`Hint`] on the song overlay.
 pub type Hinted = Arc<dyn Fn(Hint) + Send + Sync>;
+/// Tells the Host a viewer's request entered the queue: from chat or a reward, or approved after review; never the
+/// streamer's own.
+pub type Requested = Arc<dyn Fn() + Send + Sync>;
 
 /// How long the same song is not hinted again.
 #[cfg(not(test))]
@@ -346,6 +349,7 @@ pub struct RequestsService<R> {
     changed: Changed,
     settle: Settle,
     hinted: Hinted,
+    requested: Requested,
     /// When each song was last hinted.
     hints: Mutex<HashMap<String, Instant>>,
 }
@@ -361,6 +365,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
         changed: Changed,
         settle: Settle,
         hinted: Hinted,
+        requested: Requested,
     ) -> Self {
         Self {
             repo,
@@ -372,6 +377,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             changed,
             settle,
             hinted,
+            requested,
             hints: Mutex::default(),
         }
     }
@@ -446,6 +452,9 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
             Admit::Ready(mut r, place) => {
                 r.redemption = redemption;
                 self.repo.add_request(&r).await?;
+                if !by_hand {
+                    (self.requested)();
+                }
                 (Outcome::Queued(place), named)
             }
             Admit::Refused(outcome) => (outcome, named),
@@ -483,6 +492,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 r.random = true;
                 r.redemption = redemption;
                 self.repo.add_request(&r).await?;
+                (self.requested)();
                 (Outcome::Picked(place), named)
             }
             Admit::Refused(outcome) => (outcome, named),
@@ -1174,6 +1184,7 @@ impl<R: SongRepository + RequestRepository + Clone> RequestsService<R> {
                 if !self.repo.accept_review(id, &r).await? {
                     return Err(RequestError::NotFound);
                 }
+                (self.requested)();
             }
             Admit::Refused(Outcome::AlreadyQueued) => return Err(RequestError::AlreadyQueued),
             Admit::Refused(_) => return Err(RequestError::QueueFull),

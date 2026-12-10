@@ -6,7 +6,7 @@
 use std::{
     path::{Component, Path, PathBuf, Prefix},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
@@ -213,6 +213,8 @@ pub(crate) struct VtuberPlusLink {
     /// The current health reader's number; a replaced one stops writing the health.
     health_generation: Arc<AtomicU64>,
     health_task: Mutex<Option<AbortHandle>>,
+    /// Hears the health fall from above 0 to 0.
+    health_zero: Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>,
 }
 
 /// Why a command was not sent.
@@ -253,6 +255,7 @@ impl VtuberPlusLink {
             health,
             health_generation: Arc::default(),
             health_task: Mutex::new(None),
+            health_zero: Arc::default(),
         });
         link.restart();
         link.restart_health();
@@ -332,17 +335,32 @@ impl VtuberPlusLink {
             return;
         };
         let (health, latest) = (self.health.clone(), self.health_generation.clone());
+        let zero = self.health_zero.clone();
         let file = dir.join(DATA_DIR).join("hp.txt");
         let task = tokio::spawn(async move {
+            // The last number this reader read: a read that fails keeps it, and the first one only sets it, so a 0
+            // found at start or after a folder change starts nothing.
+            let mut last: Option<u8> = None;
             loop {
                 let hp = read_hp(&file).await;
+                let current = latest.load(Ordering::SeqCst) == generation;
                 health.send_if_modified(|now| {
-                    let changes = latest.load(Ordering::SeqCst) == generation && now.hp != hp;
+                    let changes = current && now.hp != hp;
                     if changes {
                         now.hp = hp;
                     }
                     changes
                 });
+                if let Some(now) = hp {
+                    if current
+                        && now == 0
+                        && last.is_some_and(|was| was > 0)
+                        && let Some(zero) = zero.get()
+                    {
+                        zero();
+                    }
+                    last = Some(now);
+                }
                 tokio::time::sleep(HEALTH_POLL).await;
             }
         });
@@ -382,6 +400,12 @@ impl VtuberPlusLink {
             s.running = key.map(Into::into);
             changes
         });
+    }
+
+    /// Calls `zero` (once) each time the health falls from above 0 to 0. A start, a folder change or the module
+    /// switching starts over: the first number read then only says where it starts from.
+    pub(crate) fn on_health_zero(&self, zero: impl Fn() + Send + Sync + 'static) {
+        let _ = self.health_zero.set(Box::new(zero));
     }
 
     /// Calls `closed` each time an open connection closes (VTuber Plus quits, or the address or switch changes).
@@ -661,5 +685,71 @@ mod tests {
         assert_eq!(next_hp(&mut events).await, 100);
         modules.set_enabled(modules::AVATAR, false).unwrap();
         assert_eq!(next_hp(&mut events).await, serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn health_falling_to_0_is_told_once_each_time_and_not_for_a_0_found_at_start() {
+        use std::sync::atomic::AtomicUsize;
+        let data = tempfile::tempdir().unwrap();
+        let install = tempfile::tempdir().unwrap();
+        let hp = install.path().join(DATA_DIR).join("hp.txt");
+        std::fs::create_dir(install.path().join(DATA_DIR)).unwrap();
+        std::fs::write(&hp, "0").unwrap();
+        settings::update(data.path(), |s| {
+            s.vtuber_plus.install_dir = Some(install.path().into())
+        })
+        .unwrap();
+        let modules = Arc::new(Modules::load(data.path().into()));
+        modules.set_enabled(modules::AVATAR, true).unwrap();
+        let link = VtuberPlusLink::start(
+            data.path().into(),
+            modules.clone(),
+            Arc::new(EventBus::default()),
+        );
+        let told = Arc::new(AtomicUsize::new(0));
+        let count = told.clone();
+        link.on_health_zero(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        let mut health = link.health.subscribe();
+        let read = async |health: &mut watch::Receiver<AvatarHealth>, hp: Option<u8>| {
+            tokio::time::timeout(Duration::from_secs(5), health.wait_for(|h| h.hp == hp))
+                .await
+                .expect("read in time")
+                .unwrap();
+        };
+        let polls = || tokio::time::sleep(HEALTH_POLL * 3);
+        read(&mut health, Some(0)).await;
+        polls().await;
+        assert_eq!(told.load(Ordering::SeqCst), 0, "a 0 found at start");
+        std::fs::write(&hp, "50").unwrap();
+        read(&mut health, Some(50)).await;
+        std::fs::write(&hp, "0").unwrap();
+        read(&mut health, Some(0)).await;
+        polls().await;
+        assert_eq!(told.load(Ordering::SeqCst), 1, "staying at 0 is told once");
+        // A bad read keeps the 0 it had, so 0 again is no fall.
+        std::fs::write(&hp, "lots").unwrap();
+        read(&mut health, None).await;
+        std::fs::write(&hp, "0").unwrap();
+        read(&mut health, Some(0)).await;
+        polls().await;
+        assert_eq!(told.load(Ordering::SeqCst), 1);
+        std::fs::write(&hp, "30").unwrap();
+        read(&mut health, Some(30)).await;
+        std::fs::write(&hp, "0").unwrap();
+        read(&mut health, Some(0)).await;
+        polls().await;
+        assert_eq!(told.load(Ordering::SeqCst), 2, "healed, then 0 again");
+        // Switched off and on: starts over, so the 0 there is only where it starts from.
+        std::fs::write(&hp, "40").unwrap();
+        read(&mut health, Some(40)).await;
+        modules.set_enabled(modules::AVATAR, false).unwrap();
+        read(&mut health, None).await;
+        std::fs::write(&hp, "0").unwrap();
+        modules.set_enabled(modules::AVATAR, true).unwrap();
+        read(&mut health, Some(0)).await;
+        polls().await;
+        assert_eq!(told.load(Ordering::SeqCst), 2);
     }
 }

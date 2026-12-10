@@ -15,7 +15,7 @@ use utoipa::ToSchema;
 use super::Interactions;
 use crate::{
     application::{AvatarError, DRAFT},
-    domain::{Interaction, Step},
+    domain::{Interaction, Step, Trigger},
 };
 
 /// Same shape as the host's admin error body: a stable `<area>.<reason>` code.
@@ -51,6 +51,7 @@ pub struct InteractionBody {
     pub id: String,
     pub name: String,
     pub steps: Vec<Step>,
+    pub triggers: Vec<Trigger>,
 }
 
 impl From<Interaction> for InteractionBody {
@@ -59,6 +60,7 @@ impl From<Interaction> for InteractionBody {
             id: i.id,
             name: i.name,
             steps: i.steps,
+            triggers: i.triggers,
         }
     }
 }
@@ -69,6 +71,10 @@ pub struct InteractionInput {
     pub name: String,
     /// 1–5, sent in order.
     pub steps: Vec<Step>,
+    /// What starts it by itself: each at most once, one reward at most; with `health_zero`, no step may do damage
+    /// above 0. None when left out.
+    #[serde(default)]
+    pub triggers: Vec<Trigger>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -135,7 +141,7 @@ pub(crate) async fn list_interactions(State(s): State<Arc<Interactions>>) -> Res
     request_body = InteractionInput,
     responses(
         (status = 200, body = InteractionBody),
-        (status = 400, description = "`avatar.invalid`: an empty or too long name, or a step out of its limits", body = ErrorBody),
+        (status = 400, description = "`avatar.invalid`: an empty or too long name, a step out of its limits, or triggers that break their rules", body = ErrorBody),
         (status = 500, description = "`avatar.storage_failed`", body = ErrorBody),
     )
 )]
@@ -146,7 +152,7 @@ pub(crate) async fn create_interaction(
     let Ok(Json(input)) = input else {
         return error(StatusCode::BAD_REQUEST, "avatar.invalid");
     };
-    match s.create(&input.name, input.steps).await {
+    match s.create(&input.name, input.steps, input.triggers).await {
         Ok(i) => Json(InteractionBody::from(i)).into_response(),
         Err(e) => avatar_error(e),
     }
@@ -173,7 +179,10 @@ pub(crate) async fn update_interaction(
     let Ok(Json(input)) = input else {
         return error(StatusCode::BAD_REQUEST, "avatar.invalid");
     };
-    match s.update(&id, &input.name, input.steps).await {
+    match s
+        .update(&id, &input.name, input.steps, input.triggers)
+        .await
+    {
         Ok(i) => Json(InteractionBody::from(i)).into_response(),
         Err(e) => avatar_error(e),
     }

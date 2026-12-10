@@ -230,9 +230,9 @@ fn publish_changed(bus: &EventBus, c: &CheckedIn) {
 }
 
 /// Starts check-ins into `pool`, which must already have [`db::MIGRATOR`] applied, with the settings in
-/// `data_dir`. Each recorded check-in is announced on `bus` and gets a stamp card on the overlay when `presenter`
-/// reaches it, with the viewer's profile image from `profiles` and the sound chosen in `sounds`; needs a Tokio
-/// runtime.
+/// `data_dir`. Each recorded check-in is announced on `bus`, told to `checked_in` (never a repeat one the same day)
+/// and gets a stamp card on the overlay when `presenter` reaches it, with the viewer's profile image from `profiles`
+/// and the sound chosen in `sounds`; needs a Tokio runtime.
 #[allow(clippy::too_many_arguments)]
 pub fn start(
     pool: SqlitePool,
@@ -244,9 +244,13 @@ pub fn start(
     timing: Timing,
     presenter: Arc<Presenter>,
     commands: Arc<CommandTable>,
+    checked_in: impl Fn() + Send + Sync + 'static,
 ) -> CheckinService {
     let (changed_bus, hidden_bus) = (bus.clone(), bus.clone());
-    let changed: OnCheckedIn = Arc::new(move |c| publish_changed(&changed_bus, c));
+    let changed: OnCheckedIn = Arc::new(move |c| {
+        publish_changed(&changed_bus, c);
+        checked_in();
+    });
     let hide_card: HideCard = Arc::new(move || publish_hidden(&hidden_bus));
     let config = Arc::new(Config::load(data_dir, commands));
     let styled = config.clone();

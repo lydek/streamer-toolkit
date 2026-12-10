@@ -106,3 +106,11 @@ export function toForm(s: Step): StepForm {
 /** The seconds an interaction keeps sending ("for N seconds" steps); 0 when it is over at once. */
 export const runSeconds = (steps: Step[]) =>
   steps.reduce((sum, s) => sum + ('amount' in s && s.amount.mode === 'for_seconds' ? s.amount.seconds : 0), 0)
+
+export type Trigger = Schemas['AvatarTrigger']
+export type Event = Exclude<Trigger['kind'], 'reward'>
+/** The toolkit events an interaction can start on, in the dialog's order. */
+export const EVENTS: Event[] = ['checkin', 'song_request', 'follow', 'subscribe', 'cheer', 'raid', 'health_zero']
+
+/** Whether a step does damage: an interaction health falling to 0 starts must not, or it would start itself again. */
+export const hurts = (forms: StepForm[]) => forms.some((f) => isItems(f.act) && f.damage > 0)

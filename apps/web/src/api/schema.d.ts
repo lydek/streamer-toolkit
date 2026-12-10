@@ -4055,6 +4055,37 @@ export interface components {
         };
         /** @enum {string} */
         AvatarTimedEffect: "big_head" | "fire" | "freeze" | "stink" | "glasses";
+        /**
+         * @description What starts an interaction by itself. Only shows something: nothing is recorded, so simulated events may start it
+         *     too.
+         */
+        AvatarTrigger: {
+            /** @enum {string} */
+            kind: "checkin";
+        } | {
+            /** @enum {string} */
+            kind: "song_request";
+        } | {
+            /** @enum {string} */
+            kind: "follow";
+        } | {
+            /** @enum {string} */
+            kind: "subscribe";
+        } | {
+            /** @enum {string} */
+            kind: "cheer";
+        } | {
+            /** @enum {string} */
+            kind: "raid";
+        } | {
+            /** @enum {string} */
+            kind: "health_zero";
+        } | {
+            /** @enum {string} */
+            kind: "reward";
+            reward_id: string;
+            title: string;
+        };
         /** @description How large the data and the media in this folder are now, in bytes. */
         BackupSizes: {
             /** Format: int64 */
@@ -5723,12 +5754,18 @@ export interface components {
             id: string;
             name: string;
             steps: components["schemas"]["AvatarStep"][];
+            triggers: components["schemas"]["AvatarTrigger"][];
         };
         InteractionInput: {
             /** @description 1–40 characters after trimming; names may repeat. */
             name: string;
             /** @description 1–5, sent in order. */
             steps: components["schemas"]["AvatarStep"][];
+            /**
+             * @description What starts it by itself: each at most once, one reward at most; with `health_zero`, no step may do damage
+             *     above 0. None when left out.
+             */
+            triggers?: components["schemas"]["AvatarTrigger"][];
         };
         InteractionStop: {
             /** @description `running` from `avatar.status`: an interaction's ID, or `draft` for a test of one not saved yet. */
@@ -8332,7 +8369,7 @@ export interface operations {
                     "application/json": components["schemas"]["InteractionBody"];
                 };
             };
-            /** @description `avatar.invalid`: an empty or too long name, or a step out of its limits */
+            /** @description `avatar.invalid`: an empty or too long name, a step out of its limits, or triggers that break their rules */
             400: {
                 headers: {
                     [name: string]: unknown;

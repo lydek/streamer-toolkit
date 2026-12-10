@@ -1,5 +1,5 @@
 <template>
-  <!-- 虛擬形象 › an interaction: its name and 1 to 5 steps. 測試 sends the form as it is now, saved or not. -->
+  <!-- 虛擬形象 › an interaction: its name, 1 to 5 steps and what starts it. 測試 sends the form as it is now, saved or not. -->
   <AppDialog ref="dialog" class="sheet vtp-dialog" aria-labelledby="vtp-title">
     <template v-if="!deleting">
       <h2 id="vtp-title">{{ t(editing ? 'avatar.editTitle' : 'avatar.addTitle') }}</h2>
@@ -65,6 +65,17 @@
           </div>
           <Button v-if="steps.length < MAX_STEPS" id="vtp-add" :label="t('avatar.addStep')" icon="pi pi-plus" text @click="addStep" />
         </div>
+        <fieldset class="vtp-on span2">
+          <legend class="section-label">{{ t('avatar.triggers') }}</legend>
+          <span v-for="e in EVENTS" :key="e" class="check">
+            <Checkbox :model-value="events.includes(e)" binary :input-id="`vtp-on-${e}`" @update:model-value="(on: boolean) => toggle(e, on)" />
+            <label :for="`vtp-on-${e}`">{{ t(`avatar.on.${e}`) }}</label>
+          </span>
+        </fieldset>
+        <div class="field span2">
+          <label for="vtp-reward">{{ t('avatar.reward') }}</label>
+          <Select v-model="reward" input-id="vtp-reward" :options="rewardOptions" option-label="label" option-value="value" append-to="self" />
+        </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
@@ -88,11 +99,12 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -102,17 +114,21 @@ import {
   type Act,
   CUSTOM,
   DAMAGE_MAX,
+  EVENTS,
+  type Event,
   ITEM_MAX,
   MAX_STEPS,
   NAME_MAX,
   type StepForm,
   blankStep,
   choices,
+  hurts,
   isItems,
   isTimed,
   nMax,
   toForm,
   toStep,
+  type Trigger,
   withAct,
 } from './avatarSteps'
 import { infoToast, successToast } from './toasts'
@@ -131,6 +147,13 @@ const failed = ref('')
 const name = ref('')
 let nextKey = 0
 const steps = ref<{ key: number; form: StepForm }[]>([])
+const events = ref<Event[]>([])
+// No reward: not null, which OpenVue's Select shows as nothing picked.
+const NONE = ''
+const reward = ref(NONE)
+const rewards = shallowRef<Schemas['ChannelReward'][]>([])
+/** The reward saved with the interaction: listed by the title stored with it when Twitch cannot list it. */
+const saved = ref<Extract<Trigger, { kind: 'reward' }>>()
 /** The queue key of this dialog's tests: the interaction's ID, or `draft` while it is not saved. */
 const key = computed(() => editing.value?.id ?? 'draft')
 
@@ -141,6 +164,18 @@ function whatText(act: Act, what: string) {
   if (act === 'expression') return t(`avatar.face.${what}`)
   if (act === 'camera') return t('avatar.cameraN', { n: what })
   return t(`avatar.fx.${what}`)
+}
+const rewardOptions = computed(() => {
+  const options = [
+    { value: NONE, label: t('avatar.noReward') },
+    ...rewards.value.map((r) => ({ value: r.id, label: t('avatar.rewardCost', { title: r.title, cost: r.cost }) })),
+  ]
+  const s = saved.value
+  if (s && !rewards.value.some((r) => r.id === s.reward_id)) options.push({ value: s.reward_id, label: s.title })
+  return options
+})
+function toggle(e: Event, on: boolean) {
+  events.value = on ? [...events.value, e] : events.value.filter((x) => x !== e)
 }
 const whatOptions = (act: Act) => choices(act).map((value) => ({ value, label: whatText(act, value) }))
 const whatLabel = (act: Act) =>
@@ -166,6 +201,14 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 function open(i?: Interaction) {
   editing.value = i
   name.value = i?.name ?? ''
+  events.value = (i?.triggers ?? []).flatMap((x) => (x.kind === 'reward' ? [] : [x.kind]))
+  saved.value = i?.triggers.find((x) => x.kind === 'reward')
+  reward.value = saved.value?.reward_id ?? NONE
+  // Without the scope to read them, only the saved reward shows.
+  api(client.GET('/api/admin/rewards')).then(
+    (list) => (rewards.value = list),
+    () => {},
+  )
   steps.value = (i ? i.steps.map(toForm) : [{ ...blankStep(), what: 'random', n: 3 }]).map((form) => ({ key: nextKey++, form }))
   deleting.value = false
   failed.value = ''
@@ -184,7 +227,16 @@ function removeStep(i: number) {
   void nextTick(() => document.getElementById(`vtp-${next?.key}-act`)?.focus())
 }
 
-const body = () => ({ name: name.value, steps: steps.value.map((s) => toStep(s.form)) })
+function triggers(): Trigger[] {
+  const out: Trigger[] = EVENTS.filter((e) => events.value.includes(e)).map((kind) => ({ kind }))
+  if (reward.value !== NONE) {
+    const title = rewards.value.find((r) => r.id === reward.value)?.title ?? saved.value?.title ?? reward.value
+    out.push({ kind: 'reward', reward_id: reward.value, title })
+  }
+  return out
+}
+
+const body = () => ({ name: name.value, steps: steps.value.map((s) => toStep(s.form)), triggers: triggers() })
 
 async function test() {
   failed.value = ''
@@ -202,8 +254,12 @@ async function stop() {
 }
 
 async function submit() {
-  busy.value = true
   failed.value = ''
+  if (events.value.includes('health_zero') && hurts(steps.value.map((s) => s.form))) {
+    failed.value = t('avatar.healthHurts')
+    return
+  }
+  busy.value = true
   try {
     const id = editing.value?.id
     await api(
@@ -296,6 +352,26 @@ defineExpose({ open })
 
 .remove {
   margin-inline-start: auto;
+}
+
+.vtp-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vtp-on legend {
+  width: 100%;
+  padding: 0;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .delete {

@@ -110,14 +110,35 @@ async fn interactions_are_saved_listed_changed_deleted_and_tested() {
     )
     .await;
     assert_eq!(status, 404);
-    // Triggers (set later) are kept by a change.
-    let triggers: String =
-        sqlx::query_scalar("SELECT triggers FROM avatar_interactions WHERE id = ?")
-            .bind(&id)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(triggers, "[]");
+    // Triggers are saved with a change and read back; none when left out.
+    assert_eq!(changed["triggers"], json!([]));
+    let triggers = json!([
+        {"kind": "follow"},
+        {"kind": "reward", "reward_id": "r1", "title": "砸鐵砧"},
+        {"kind": "health_zero"}
+    ]);
+    let (status, changed) = call(
+        &app,
+        "PUT",
+        &format!("/api/admin/avatar/interactions/{id}"),
+        Some(json!({"name": "倒地", "steps": [{"kind": "expression", "face": "sorrow"}], "triggers": triggers})),
+    )
+    .await;
+    assert_eq!((status, &changed["triggers"]), (200, &triggers));
+    let (_, all) = call(&app, "GET", "/api/admin/avatar/interactions", None).await;
+    assert_eq!(all[0]["triggers"], triggers);
+    // Health falling to 0 would set off an interaction that does damage again and again.
+    let (status, body) = call(
+        &app,
+        "PUT",
+        &format!("/api/admin/avatar/interactions/{id}"),
+        Some(json!({"name": "倒地", "steps": anvil, "triggers": [{"kind": "health_zero"}]})),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (400, Some("avatar.invalid"))
+    );
 
     let (status, _) = call(
         &app,

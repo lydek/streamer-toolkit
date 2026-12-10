@@ -57,6 +57,7 @@ fn start_quiet(
         Timing::default(),
         presenter(),
         crate::application::test_commands(&dir),
+        || {},
     )
 }
 

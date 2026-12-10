@@ -254,9 +254,13 @@ pub(super) async fn simulate_alert(
     }
 }
 
-/// An alert tagged `source=simulation`, through the same path as Twitch; it reaches the alerts overlay only.
+/// An alert tagged `source=simulation`, through the same path as Twitch; it reaches the alerts overlay and starts
+/// 虛擬形象 interactions, which record nothing.
 pub(crate) fn send_alert(s: &AdminState, body: SimulatedAlert) -> Result<(), &'static str> {
     for alert in simulated_alerts(body)? {
+        if let Some(trigger) = avatar::Trigger::of_alert(&alert.kind) {
+            s.avatar.fire(trigger);
+        }
         s.alerts.receive(alert, Source::Simulation);
     }
     Ok(())
@@ -292,13 +296,15 @@ pub(super) async fn simulate_checkin(
     }
 }
 
-/// A stamp card tagged `source=simulation`; nothing is recorded.
+/// A stamp card tagged `source=simulation`, which also starts 虛擬形象 interactions; nothing is recorded. Here, not
+/// in the checkin module: the card style's test on OBS shows a card too and must start nothing.
 pub(crate) fn send_checkin(
     s: &AdminState,
     user_name: &str,
     stamps: u32,
 ) -> Result<(), &'static str> {
     if s.checkin.simulate_card(&viewer(user_name).name, stamps) {
+        s.avatar.fire(avatar::Trigger::Checkin);
         Ok(())
     } else {
         Err("simulate.invalid_stamps")
