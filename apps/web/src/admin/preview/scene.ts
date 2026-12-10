@@ -12,11 +12,6 @@ export const modes = [
   { name: '休息', active: false, lines: ['場景「休息中」· 麥克風靜音', '顯示休息中卡片（倒數 10 分鐘）', '聊天室發「休息一下，馬上回來」'] },
 ]
 
-/** 3D 形象: each app's connection line. */
-export const avatarApps: Record<string, string> = {
-  vtuberPlus: '已連線 · ws://127.0.0.1:3000',
-  vseeface: 'VMC 送往 127.0.0.1:39539 · 無法確認是否收到',
-}
 /** 3D 形象: VTuber Plus interactions (name, action, item, count). */
 export const avatarItems = [
   { name: '丟枕頭', action: 'VTP_Throw', item: '#10 枕頭', count: '10' },

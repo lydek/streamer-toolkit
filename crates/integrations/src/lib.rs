@@ -1,4 +1,4 @@
-//! Adapters for external platforms (Twitch, OBS). Business modules never depend on these SDK details.
+//! Adapters for external platforms (Twitch, OBS, VTuber Plus). Business modules never depend on these SDK details.
 
 use std::time::Duration;
 
@@ -8,6 +8,7 @@ pub mod secrets;
 pub mod singing_booth;
 pub mod tls;
 pub mod twitch;
+pub mod vtuber_plus;
 
 const MAX_BACKOFF_SECS: u64 = 60;
 

@@ -49,6 +49,8 @@ pub const CLIPS: &str = "clips";
 pub const RAIDS: &str = "raids";
 /// 練唱台: accompaniments from the 雷虎練唱台 program for the song queue (docs/modules/songs.md); needs 點歌.
 pub const SINGING_BOOTH: &str = "singing-booth";
+/// 虛擬形象: the VTuber Plus connection.
+pub const AVATAR: &str = "avatar";
 pub const ALL: &[&str] = &[
     CHAT,
     ALERTS,
@@ -71,11 +73,20 @@ pub const ALL: &[&str] = &[
     CLIPS,
     RAIDS,
     SINGING_BOOTH,
+    AVATAR,
 ];
 
 /// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first, or
-/// (練唱台) a program not everyone has.
-pub const OFF_BY_DEFAULT: &[&str] = &[STREAM_INFO, REWARDS, POLLS, BOT, RAIDS, SINGING_BOOTH];
+/// (練唱台, 虛擬形象) a program not everyone has.
+pub const OFF_BY_DEFAULT: &[&str] = &[
+    STREAM_INFO,
+    REWARDS,
+    POLLS,
+    BOT,
+    RAIDS,
+    SINGING_BOOTH,
+    AVATAR,
+];
 
 /// Modules split out of another one, with the one they came from: each starts in that one's state (off, closed).
 const SPLIT: &[(&str, &str)] = &[
@@ -275,6 +286,7 @@ mod tests {
         let dir = tmp.path().to_path_buf();
         let m = Modules::load(dir.clone());
         assert!(!m.is_enabled(STREAM_INFO) && !m.is_closed(STREAM_INFO));
+        assert!(!m.is_enabled(AVATAR) && !m.is_closed(AVATAR));
         assert!(m.is_enabled(CHAT));
         // Turned on, it stays on after a restart.
         m.set_enabled(STREAM_INFO, true).unwrap();

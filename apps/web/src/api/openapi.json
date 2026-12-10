@@ -11799,6 +11799,72 @@
           }
         }
       }
+    },
+    "/api/admin/vtuber-plus": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "vtuber_plus_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the address and reconnects with it.",
+        "operationId": "set_vtuber_plus_address",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VtuberPlusAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`vtuber_plus.invalid_address`: not `127.0.0.1:<port>` or `localhost:<port>`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12476,6 +12542,70 @@
           }
         ],
         "description": "What the admin UI may see; never contains tokens."
+      },
+      "AvatarStatus": {
+        "type": "object",
+        "description": "The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`.",
+        "required": [
+          "address",
+          "connected"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "`<host>:<port>` on this machine."
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "The WebSocket to VTuber Plus is open. VTuber Plus never replies, so this says nothing about commands."
+          }
+        }
+      },
+      "AvatarStatusEvent": {
+        "type": "object",
+        "description": "An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/AvatarStatus"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AvatarStatusType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AvatarStatusType": {
+        "type": "string",
+        "enum": [
+          "avatar.status"
+        ]
       },
       "BackupSizes": {
         "type": "object",
@@ -21222,6 +21352,13 @@
           "songs.queue"
         ],
         "properties": {
+          "avatar.status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvatarStatusEvent"
+            },
+            "description": "At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots."
+          },
           "bgm.player": {
             "type": "array",
             "items": {
@@ -23324,6 +23461,18 @@
           "twitch_user_id": {
             "type": "string",
             "description": "A viewer from the viewer directory."
+          }
+        }
+      },
+      "VtuberPlusAddress": {
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "`127.0.0.1:<port>` or `localhost:<port>`."
           }
         }
       },

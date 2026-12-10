@@ -40,6 +40,8 @@ pub struct Settings {
     pub songs: SongSettings,
     /// 練唱台: where the 雷虎練唱台 program listens (this machine only).
     pub singing_booth: SingingBoothSettings,
+    /// 虛擬形象: where VTuber Plus's WebSocket server listens (this machine only).
+    pub vtuber_plus: VtuberPlusSettings,
     /// Where obs-websocket listens; its password lives in the Windows Credential Manager.
     pub obs: ObsSettings,
     /// "Don't show again" on the close hint: ✕ hides the admin window without asking.
@@ -655,6 +657,21 @@ impl Default for SingingBoothSettings {
     }
 }
 
+/// 虛擬形象: VTuber Plus's WebSocket address, `<host>:<port>` on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VtuberPlusSettings {
+    pub address: String,
+}
+
+impl Default for VtuberPlusSettings {
+    fn default() -> Self {
+        Self {
+            address: "localhost:4430".into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ObsSettings {
@@ -687,6 +704,7 @@ impl Default for Settings {
             bot: BotSettings::default(),
             songs: SongSettings::default(),
             singing_booth: SingingBoothSettings::default(),
+            vtuber_plus: VtuberPlusSettings::default(),
             obs: ObsSettings::default(),
             skip_close_hint: false,
             setup_done: false,

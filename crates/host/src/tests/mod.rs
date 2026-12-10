@@ -16,6 +16,7 @@ mod singing_booth_routes;
 mod sockets;
 mod template_routes;
 mod twitch_write_routes;
+mod vtuber_plus_routes;
 
 #[test]
 fn the_fake_twitch_must_be_on_this_machine() {

@@ -71,6 +71,7 @@
 | Twitch | 自寫 serde 型別（只定義用到的 Helix、OAuth 與 EventSub 欄位）＋自寫 EventSub WebSocket 連線（`tokio-tungstenite`）；聊天走 EventSub `channel.chat.message`，特效的追隨、訂閱、小奇點、揪團也走 EventSub（訂閱清單見 architecture.md） |
 | 對外 HTTPS | `hyper-util`＋`hyper-rustls`＋`rustls`（`ring`）＋`rustls-platform-verifier`：憑證走 Windows 憑證庫；EventSub 的 `wss://` 共用同一組 TLS 設定 |
 | OBS | `obws`；已接上，讀取場景、物件、輸入與輸出的狀態，可切換場景、顯示或隱藏物件、鎖定物件 |
+| VTuber Plus | 已在 `integrations` 的 `tokio-tungstenite` 連 VTuber Plus 自己的 WebSocket 伺服器（`ws://localhost:4430/vtplus`，只接受本機位址），不加新依賴；訊息是純文字指令，一則一個、參數用 `:` 分隔，VTuber Plus 不回應，所以只能顯示「已連線」與「已送出」 |
 | 憑證 | `keyring-core`＋`windows-native-keyring-store`（keyring 4 建議 app 直接連結的組合），只在 Windows 編譯；不會落到 mock 儲存 |
 | 機密值 | `secrecy`：Token 用 `SecretString` 包起來，永不寫進記錄檔 |
 | 記錄檔 | `tracing`＋`tracing-subscriber`（JSON）＋`tracing-appender`（按日輪替，保留 14 天）；寫在資料夾的 `logs/`，`RUST_LOG` 可調整等級；輸出層遮蔽只當備援 |

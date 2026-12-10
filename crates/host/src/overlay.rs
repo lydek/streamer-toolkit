@@ -160,6 +160,7 @@ const ADMIN_ONLY: &[&str] = &[
     "console.devices",
     "clips.shoutouts",
     "rehearsal.state",
+    "avatar.status",
 ];
 
 impl From<Stage> for OverlayKind {
@@ -706,6 +707,9 @@ struct SnapshotPayload {
     /// At most one: the rehearsal script running. Admin only, so absent from overlay snapshots.
     #[serde(rename = "rehearsal.state", default)]
     rehearsal_state: Vec<crate::rehearsal::RehearsalEvent>,
+    /// At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots.
+    #[serde(rename = "avatar.status", default)]
+    avatar_status: Vec<crate::vtuber_plus::AvatarStatusEvent>,
 }
 
 #[cfg(test)]
@@ -981,6 +985,15 @@ mod tests {
             payload: serde_json::json!({ "devices": [{
                 "id": "d1", "name": "OBS", "createdAt": "2026-11-29T09:00:00.000Z", "lastUsedAt": "2026-11-29T10:00:00.000Z"
             }] }),
+        });
+        bus.retain(crate::vtuber_plus::STATUS_EVENT, 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "av".into(),
+            event_type: crate::vtuber_plus::STATUS_EVENT,
+            version: 1,
+            occurred_at: "2026-12-10T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "address": "localhost:4430", "connected": true }),
         });
         bus.retain("rehearsal.state", 1);
         bus.publish(toolkit_core::bus::Event {

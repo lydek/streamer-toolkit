@@ -150,6 +150,36 @@ describe('SettingsView', () => {
     }
   })
 
+  it('shows the VTuber Plus card while 虛擬形象 is on, with its live connection, and saves its address', async () => {
+    GETS['/api/admin/modules'] = [{ id: 'avatar', enabled: true, closed: false }]
+    client.PUT.mockResolvedValue(ok({ address: 'localhost:4431', connected: false }))
+    try {
+      const wrapper = await mountSettings('connections')
+      const empty = Object.fromEntries(
+        ['clip.state', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.message', 'obs.status'].map((k) => [k, []]),
+      )
+      const status = { address: 'localhost:4430', connected: true }
+      socket!.onmessage!({ data: JSON.stringify({ type: 'snapshot', seq: 1, payload: { ...empty, 'avatar.status': [{ payload: status }] } }) })
+      const field = () => wrapper.get<HTMLInputElement>('#vtuber-plus-address')
+      await vi.waitFor(() => expect(field().element.value).toBe('localhost:4430'))
+      expect(wrapper.get('#vtuber-plus').element.closest('section')!.textContent).toContain(i18n.global.t('home.status.connected'))
+      await field().setValue('localhost:4431')
+      await field().trigger('blur')
+      await vi.waitFor(() =>
+        expect(client.PUT).toHaveBeenCalledWith('/api/admin/vtuber-plus', { body: { address: 'localhost:4431' } }),
+      )
+      wrapper.unmount()
+    } finally {
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+    }
+  })
+
+  it('shows no VTuber Plus card while 虛擬形象 is off', async () => {
+    const wrapper = await mountSettings()
+    await vi.waitFor(() => expect(wrapper.find('#vtuber-plus-address').exists()).toBe(false))
+    wrapper.unmount()
+  })
+
   it('shows no 練唱台 card while it is off', async () => {
     const wrapper = await mountSettings()
     await vi.waitFor(() => expect(wrapper.find('#booth-address').exists()).toBe(false))

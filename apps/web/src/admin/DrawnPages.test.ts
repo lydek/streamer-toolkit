@@ -75,10 +75,12 @@ describe('聊天過濾', () => {
 })
 
 describe('虛擬形象', () => {
-  it('3D: shows both apps not connected, the faces and setups disabled, and no interactions', async () => {
+  it('3D: shows VTuber Plus not connected with its settings link, VSeeFace and the faces disabled, and no interactions', async () => {
     const w = await page(AvatarPage, '/avatar')
     expect(w.get('h1').text()).toBe(t('pages.avatar.name'))
-    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected'), t('avatar.notConnected')])
+    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected')])
+    expect(w.get('a[href$="/settings/connections#vtuber-plus"]').text()).toBe(t('avatar.setup'))
+    expect(button(w, t('avatar.setup')).attributes('disabled')).toBeDefined()
     expect(w.get('.empty').text()).toBe(t('avatar.noItems'))
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
   })

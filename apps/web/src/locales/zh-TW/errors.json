@@ -143,6 +143,9 @@
       "storage_failed": "無法讀取或更新待處理的事件。",
       "not_found": "這筆事件已經處理過了。"
     },
+    "vtuber_plus": {
+      "invalid_address": "位址要是這台電腦的 127.0.0.1:連接埠 或 localhost:連接埠。"
+    },
     "singing_booth": {
       "invalid_address": "位址要是這台電腦的 127.0.0.1:連接埠 或 localhost:連接埠。",
       "invalid": "內容不正確：一次最多準備 20 首、找 5 首的連結，歌名不能空白；開歌要指定一筆點歌和它的歌。",

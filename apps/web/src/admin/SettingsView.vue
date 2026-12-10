@@ -41,6 +41,7 @@
           :load-text="loadText"
           :run="run"
           :obs="liveObs"
+          :avatar="live.avatar"
         />
         <SettingsConsole :shown="section === 'console'" :devices="liveDevices" />
         <SettingsFeatures

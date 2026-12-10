@@ -393,7 +393,8 @@
       "vseeface": "VSeeFace"
     },
     "setup": "設定",
-    "notConnected": "還沒連線。",
+    "connected": "已連線 · {url}",
+    "notConnected": "未連線",
     "faces": "表情",
     "face": {
       "joy": "開心",

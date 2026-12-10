@@ -158,6 +158,31 @@
       </FormRow>
     </div>
   </section>
+
+  <!-- 虛擬形象, while it is on: where VTuber Plus's WebSocket server listens on this machine. -->
+  <section v-if="avatarOn" v-show="shown" class="card conn-card" aria-labelledby="vtuber-plus">
+    <div class="card-head">
+      <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-face-smile"></i></span>
+      <div class="card-title">
+        <h2 id="vtuber-plus" tabindex="-1">{{ t('settings.vtuberPlus.name') }}</h2>
+        <span class="sub">
+          <span class="dot" :class="avatar?.connected ? 'dot-green' : 'dot-muted'" aria-hidden="true"></span>
+          {{ t(avatar?.connected ? 'home.status.connected' : 'settings.vtuberPlus.notConnected') }}
+        </span>
+      </div>
+    </div>
+    <div class="obs-rows">
+      <FormRow :label="t('settings.vtuberPlus.address')" input-id="vtuber-plus-address">
+        <InputText
+          id="vtuber-plus-address"
+          v-model="vtuberPlusAddress.value.value"
+          autocomplete="off"
+          @keydown.enter="vtuberPlusAddress.commit()"
+          @blur="vtuberPlusAddress.commit()"
+        />
+      </FormRow>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -176,8 +201,9 @@ import { signIn } from './scopes'
 import { useSingingBooth } from './singingBooth'
 import TwitchSignIn from './TwitchSignIn.vue'
 
-// Settings › connections: Twitch, its permissions, OBS and 練唱台. `run` is the page's action runner (it sets `busy`,
-// refreshes the Twitch overview and the modules afterwards and reports failures); `obs` is the live OBS status.
+// Settings › connections: Twitch, its permissions, OBS, 練唱台 and VTuber Plus. `run` is the page's action runner (it sets `busy`,
+// refreshes the Twitch overview and the modules afterwards and reports failures); `obs` and `avatar` are the live OBS
+// and VTuber Plus statuses.
 const props = defineProps<{
   shown: boolean
   modules?: Schemas['ModuleState'][]
@@ -185,6 +211,7 @@ const props = defineProps<{
   loadText: string
   run: (action: () => Promise<unknown>) => Promise<void>
   obs?: Schemas['ObsStatusPayload']
+  avatar?: Schemas['AvatarStatus']
 }>()
 const { t } = useI18n()
 
@@ -298,6 +325,20 @@ watch(
 const boothAddress = useDrawerSetting(boothSaved, async (address) => {
   await api(client.PUT('/api/admin/singing-booth', { body: { address } }))
   await refreshBooth()
+})
+
+// VTuber Plus's address, from its live status; the Host checks it is on this machine and reconnects.
+const avatarOn = computed(() => isOn({ module: 'avatar' }, props.modules ?? []))
+const vtuberPlusSaved = ref('')
+watch(
+  () => props.avatar?.address,
+  (address) => {
+    if (address !== undefined) vtuberPlusSaved.value = address
+  },
+  { immediate: true },
+)
+const vtuberPlusAddress = useDrawerSetting(vtuberPlusSaved, async (address) => {
+  await api(client.PUT('/api/admin/vtuber-plus', { body: { address } }))
 })
 
 // Signing out from the card head: the sign-in button that replaces it takes focus.
