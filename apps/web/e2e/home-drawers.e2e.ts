@@ -64,15 +64,18 @@ test('a scene picked in the drawer shows on the scene tile within a second, even
   const onAir = (scene: string) => send({ type: 'obs.state', version: 1, seq: ++seq, payload: state(scene) })
   const value = page.locator('[data-drawer-tile="scene"]').locator('xpath=ancestor::*[contains(@class,"tile-wrap")][1]').locator('.num')
   await expect(value).toHaveText('Game')
-  // OBS changes scene on its own: the tile has just updated, which starts the wait busy tiles keep between updates.
-  onAir('BRB')
-  await expect(value).toHaveText('BRB')
   await page.route('**/api/admin/obs/scene', async (r) => {
     await r.fulfill({ status: 204 })
     onAir(r.request().postDataJSON().scene)
   })
   await page.locator('[data-drawer-tile="scene"]').click()
-  await page.locator('#drawer-scene').getByRole('button', { name: 'Ending', exact: true }).click()
+  const ending = page.locator('#drawer-scene').getByRole('button', { name: 'Ending', exact: true })
+  await expect(ending).toBeVisible()
+  // OBS changes scene on its own with the drawer already open, so the pick below lands well inside the wait busy
+  // tiles keep between updates (3 s), however slow the run.
+  onAir('BRB')
+  await expect(value).toHaveText('BRB')
+  await ending.click()
   await expect(value).toHaveText('Ending', { timeout: 1000 })
 })
 
