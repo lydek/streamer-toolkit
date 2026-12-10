@@ -1,5 +1,5 @@
 <template>
-  <!-- One row of a FormPanel: the label on the left, the field on the right, an optional hint under the field. -->
+  <!-- One row of a FormPanel: the label on the left, the field on the right, an optional hint under the field (under both in an `end` row). -->
   <div class="form-row" :class="{ top, end }">
     <label v-if="inputId" :for="inputId" class="label">{{ label }}</label>
     <span v-else :id="labelId" class="label">{{ label }}</span>
