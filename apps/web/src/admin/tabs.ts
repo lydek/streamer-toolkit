@@ -176,7 +176,7 @@ export const GROUPS: TabGroup[] = [
       id: 'avatar',
       icon: 'pi pi-face-smile',
       pages: [
-        { ...soon('/avatar', 'avatar', 'pi pi-face-smile', true), tint: 'green', tabLabel: 'nav.pageTabs.avatar3d' },
+        { path: '/avatar', label: 'pages.avatar.name', icon: 'pi pi-face-smile', tint: 'green', tabLabel: 'nav.pageTabs.avatar3d' },
         { ...soon('/mic-avatar', 'micAvatar', 'pi pi-microphone'), tint: 'green' },
         { ...soon('/outfits', 'outfits', 'pi pi-user'), tint: 'yellow' },
       ],

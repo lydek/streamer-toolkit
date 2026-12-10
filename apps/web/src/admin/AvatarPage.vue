@@ -1,14 +1,23 @@
 <template>
-  <!-- 虛擬形象 › 3D 形象: VTuber Plus and VSeeFace expressions and interactions. Drawn ahead of its backend (dev mode only). -->
+  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection. Expressions, interactions and VSeeFace are not built yet (grey); the
+       interaction examples show in dev mode only. -->
   <FullPage>
     <div class="avatar">
       <div class="apps">
-        <section v-for="a in APPS" :key="a" class="tbl-wrap" :aria-labelledby="`av-${a}`">
+        <section class="tbl-wrap" aria-labelledby="av-vtuberPlus">
           <div class="tbl-top">
-            <h3 :id="`av-${a}`" class="tbl-head">{{ t(`avatar.apps.${a}`) }}</h3>
+            <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
+            <RouterLink to="/settings/connections#vtuber-plus" class="p-button p-button-sm p-button-secondary">{{ t('avatar.setup') }}</RouterLink>
+          </div>
+          <p class="empty-cell">
+            {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
+          </p>
+        </section>
+        <section class="tbl-wrap" aria-labelledby="av-vseeface">
+          <div class="tbl-top">
+            <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
             <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />
           </div>
-          <p class="empty-cell">{{ preview?.avatarApps[a] ?? t('avatar.notConnected') }}</p>
         </section>
       </div>
 
@@ -53,14 +62,16 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './liveState'
 
-const APPS = ['vtuberPlus', 'vseeface']
 const FACES = ['joy', 'angry', 'sorrow', 'fun', 'surprised', 'neutral']
 
 const { t } = useI18n()
+const live = useLiveEvents()
+const status = computed(() => live.value.avatar)
 const preview = shallowRef<typeof import('./preview/scene')>()
 // Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
 if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.value = m))

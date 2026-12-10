@@ -40,6 +40,7 @@ mod templates;
 mod text_size;
 mod theme;
 mod update;
+mod vtuber_plus;
 
 pub use backup::{BackupError, apply_pending, restore_pending};
 pub use console::DEFAULT_PORT as CONSOLE_DEFAULT_PORT;

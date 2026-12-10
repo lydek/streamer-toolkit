@@ -12,7 +12,7 @@ use crate::{
     diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
     song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
-    theme, update,
+    theme, update, vtuber_plus,
 };
 
 /// What the router is built from.
@@ -412,6 +412,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.obs_secrets,
         bus.clone(),
     );
+    let vtuber_plus =
+        vtuber_plus::VtuberPlusLink::start(config.data_dir.clone(), modules.clone(), bus.clone());
     // Background music follows the scene on air: applied when OBS connects, stopped when it goes away.
     let (mut states, music_player) = (obs.states(), player.clone());
     tokio::spawn(async move {
@@ -546,6 +548,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlay::admin_routes(overlays.clone()),
         source_settings::routes(obs.clone()),
         obs::routes(obs.clone()),
+        vtuber_plus::routes(vtuber_plus),
         redemption::routes(config.db.clone(), redemption.clone(), {
             let admin = admin.clone();
             Arc::new(move || {

@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: 76edfb2aff8b11cd5382891bee0832bc6e6cd0da1cf93724385b580843b2c498 -->
+<!-- source: docs/decisions.md source-sha256: d1ba98c37695b1b584b2f3d7804d4b9a79c572f05fc6f2bbb016bc01d9fe1210 -->
 [繁體中文](../decisions.md) | **English**
 
 # Technical decisions
@@ -72,6 +72,7 @@ Everything below is decided (2026-11-12). Change an item only when it causes a r
 | Twitch | Hand-written serde types (only the Helix, OAuth and EventSub fields we use) + custom EventSub WebSocket connection (`tokio-tungstenite`); chat via EventSub `channel.chat.message`, and the follow, sub, Bits and raid alerts via EventSub too (subscription list in architecture.md) |
 | Outgoing HTTPS | `hyper-util` + `hyper-rustls` + `rustls` (`ring`) + `rustls-platform-verifier`: certificates checked against the Windows store; EventSub `wss://` shares the same TLS config |
 | OBS | `obws`; connected, reads the state of scenes, items, inputs and outputs, and can switch scenes, show or hide items and lock items |
+| VTuber Plus | `tokio-tungstenite`, already in `integrations`, connects to VTuber Plus's own WebSocket server (`ws://localhost:4430/vtplus`; local addresses only), with no new dependency; messages are plain-text commands, one per message, parameters separated by `:`. VTuber Plus never replies, so only "connected" and "sent" can be shown |
 | Credentials | `keyring-core` + `windows-native-keyring-store` (the combination keyring 4 recommends apps link directly), compiled on Windows only; never falls back to a mock store |
 | Secrets | `secrecy`: tokens are wrapped in `SecretString` and never logged |
 | Logging | `tracing` + `tracing-subscriber` (JSON) + `tracing-appender` (daily rotation with a 14-day retention period); written to the data directory's `logs/`, level adjustable with `RUST_LOG`; output-layer masking is only a backup |

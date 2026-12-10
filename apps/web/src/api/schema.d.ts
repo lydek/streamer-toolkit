@@ -3560,6 +3560,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/vtuber-plus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vtuber_plus_status"];
+        /** Saves the address and reconnects with it. */
+        put: operations["set_vtuber_plus_address"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3814,6 +3831,27 @@ export interface components {
             /** @enum {string} */
             state: "failed";
         };
+        /** @description The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`. */
+        AvatarStatus: {
+            /** @description `<host>:<port>` on this machine. */
+            address: string;
+            /** @description The WebSocket to VTuber Plus is open. VTuber Plus never replies, so this says nothing about commands. */
+            connected: boolean;
+        };
+        /** @description An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one. */
+        AvatarStatusEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["AvatarStatus"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["AvatarStatusType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        AvatarStatusType: "avatar.status";
         /** @description How large the data and the media in this folder are now, in bytes. */
         BackupSizes: {
             /** Format: int64 */
@@ -6972,6 +7010,8 @@ export interface components {
             version: number;
         };
         SnapshotPayload: {
+            /** @description At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots. */
+            "avatar.status"?: components["schemas"]["AvatarStatusEvent"][];
             /** @description At most one: the latest background music player status. */
             "bgm.player": components["schemas"]["BgmPlayerEvent"][];
             "chat.message": components["schemas"]["ChatMessageEvent"][];
@@ -7764,6 +7804,10 @@ export interface components {
             delta: number;
             /** @description A viewer from the viewer directory. */
             twitch_user_id: string;
+        };
+        VtuberPlusAddress: {
+            /** @description `127.0.0.1:<port>` or `localhost:<port>`. */
+            address: string;
         };
         Waiting: {
             /** @description Its overlay is open in OBS right now; when it is not as its turn comes, the item is skipped. */
@@ -17861,6 +17905,65 @@ export interface operations {
                     };
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    vtuber_plus_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarStatus"];
+                };
+            };
+        };
+    };
+    set_vtuber_plus_address: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VtuberPlusAddress"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarStatus"];
+                };
+            };
+            /** @description `vtuber_plus.invalid_address`: not `127.0.0.1:<port>` or `localhost:<port>` */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -1,0 +1,103 @@
+use super::*;
+use axum::{extract::ws::WebSocketUpgrade, http::Method, routing::get};
+
+async fn call(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, serde_json::Value) {
+    let req = get_req(uri, "127.0.0.1:47810")
+        .method(method)
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body.map_or(Body::empty(), |b| Body::from(b.to_string())))
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// A VTuber Plus stand-in on this machine: accepts `/vtplus` and keeps the socket open without a word, as it does.
+async fn fake_vtuber_plus() -> String {
+    let app = Router::new().route(
+        "/vtplus",
+        get(|ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(|mut socket| async move { while socket.recv().await.is_some() {} })
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("127.0.0.1:{}", listener.local_addr().unwrap().port());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    address
+}
+
+/// Waits until the status says `connected`, for at most 10 s.
+async fn wait_for(app: &Router, connected: bool) -> serde_json::Value {
+    for _ in 0..100 {
+        let (_, status) = call(app, Method::GET, "/api/admin/vtuber-plus", None).await;
+        if status["connected"] == connected {
+            return status;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("never connected = {connected}");
+}
+
+#[tokio::test]
+async fn connects_only_to_this_machine_and_only_while_the_avatar_feature_is_on() {
+    let app = app();
+    let (status, body) = call(&app, Method::GET, "/api/admin/vtuber-plus", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        serde_json::json!({ "address": "localhost:4430", "connected": false })
+    );
+
+    // Not on this machine: refused, and the address stays.
+    for bad in [
+        "192.168.1.2:4430",
+        "example.com:4430",
+        "localhost",
+        "localhost:+4430",
+    ] {
+        let (status, body) = call(
+            &app,
+            Method::PUT,
+            "/api/admin/vtuber-plus",
+            Some(serde_json::json!({ "address": bad })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+        assert_eq!(body["code"], "vtuber_plus.invalid_address");
+    }
+    let vtuber_plus = fake_vtuber_plus().await;
+    let (status, saved) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/vtuber-plus",
+        Some(serde_json::json!({ "address": format!(" {vtuber_plus} ") })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["address"], vtuber_plus.as_str());
+
+    // The feature starts off: no connection until it is turned on, and none once it is off again.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let (_, now) = call(&app, Method::GET, "/api/admin/vtuber-plus", None).await;
+    assert_eq!(now["connected"], false);
+    let on = serde_json::json!({ "enabled": true });
+    let (status, _) = call(&app, Method::PUT, "/api/admin/modules/avatar", Some(on)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    wait_for(&app, true).await;
+    let off = serde_json::json!({ "enabled": false });
+    call(&app, Method::PUT, "/api/admin/modules/avatar", Some(off)).await;
+    wait_for(&app, false).await;
+}

@@ -59,7 +59,7 @@ export const FEATURES: Feature[] = [
   { id: 'media', group: 'media', icon: 'pi pi-video', pages: ['/media'], module: 'media' },
   { id: 'goals', group: 'media', icon: 'pi pi-flag', pages: ['/goals'] },
   { id: 'captions', group: 'media', icon: 'pi pi-align-left', pages: ['/captions'] },
-  { id: 'avatar', group: 'media', icon: 'pi pi-face-smile', pages: ['/avatar'], needs: 'program' },
+  { id: 'avatar', group: 'media', icon: 'pi pi-face-smile', pages: ['/avatar'], module: 'avatar', needs: 'program' },
   { id: 'micAvatar', group: 'media', icon: 'pi pi-microphone', pages: ['/mic-avatar'] },
   { id: 'outfits', group: 'media', icon: 'pi pi-user', pages: ['/outfits'], needs: 'program' },
   { id: 'overlayLook', group: 'media', icon: 'pi pi-palette', pages: ['/overlay-look'], fixed: true },

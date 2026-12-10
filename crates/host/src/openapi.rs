@@ -7,7 +7,7 @@ use crate::{
     admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
     credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, shoutout_suggestions, source_settings,
-    stream_summary, tab_bar, templates, text_size, theme, update,
+    stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
 };
 
 #[derive(OpenApi)]
@@ -133,6 +133,8 @@ use crate::{
         card_packs::sample_pack,
         card_packs::upload_pack,
         card_packs::delete_pack,
+        vtuber_plus::vtuber_plus_status,
+        vtuber_plus::set_vtuber_plus_address,
         obs::routes::obs_overview,
         obs::routes::update_obs,
         obs::routes::switch_scene,
@@ -182,6 +184,7 @@ use crate::{
         crate::rehearsal::RehearsalPayload,
         crate::rehearsal::RehearsalEvent,
         obs::ObsStatusEvent,
+        vtuber_plus::AvatarStatusEvent,
         obs::ObsStateEvent,
         queue::PresentationQueueEvent,
         queue::PresentationStoppedEvent,
