@@ -95,6 +95,8 @@ h1, h2, h3 { margin: 0; line-height: 1.3; }
   border-radius: var(--radius); background: var(--t-primary); }
 .notice .pi { color: var(--primary); }
 .notice p { margin: 0 auto 0 0; }
+.notice[hidden], .btn[hidden], .tbl tr[hidden], .tbl[hidden], .tbl-foot[hidden] { display: none !important; }
+.notice .btn { flex: none; white-space: nowrap; }
 .group { margin-bottom: 2rem; }
 .group-head { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.875rem; }
 .group-head h2 { font-size: 1.125rem; }
@@ -240,6 +242,8 @@ details.more > summary:hover { color: var(--s0); }
 .fp-head .badge-icon { width: 2.75rem; height: 2.75rem; grid-row: auto; }
 .fp-head h1 { font-size: 1.5rem; line-height: 1.3; }
 .fp-head .sub { display: block; color: var(--s400); font-size: 0.875rem; line-height: 1.25; }
+.fp-head button.sub { min-height: 1.5rem; padding: 0; border: 0; background: none; color: var(--primary); font-family: inherit; text-align: start; cursor: pointer; }
+#cf-log-h { scroll-margin-top: calc(var(--appbar-h, 0px) + var(--head-h, 0px) + 3.5rem); }
 .fp-head .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-left: auto; }
 .act-more, .act-menu { display: contents; }
 .act-toggle { display: none; }
@@ -1020,7 +1024,9 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .role { --rc: var(--s300); display: inline-flex; align-items: center; gap: 0.25rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.75rem;
   color: color-mix(in srgb, var(--rc) var(--nick-mix, 100%), var(--s0)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent); }
 .role.sub { --rc: var(--primary); } .role.mod { --rc: var(--green); } .role.vip { --rc: var(--pink); } .role.test { --rc: var(--s400); }
-.role .x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; }
+.role[style*="--rc"], .crole[style*="--rc"] { color: var(--s0); } /* a picked colour only goes on the border, so any colour stays readable */
+[data-crole]:not([hidden]) { display: contents; } .clog li > [data-crole] > .crole { translate: 0 -0.125rem; }
+.role .x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; width: 1.5rem; height: 1.5rem; margin: -0.25rem -0.5rem -0.25rem -0.25rem; } /* 24px target without a taller chip */
 .var { padding: 0 0.375rem; border-radius: 4px; background: var(--t-primary); color: var(--primary); font-family: Consolas, monospace; font-size: 0.8125rem; }
 .auto-row { grid-template-columns: minmax(8rem, 10rem) 1fr auto; }
 .tier { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.5rem; align-items: center; font-size: 0.8125rem; }
@@ -1036,7 +1042,7 @@ button.var:disabled { opacity: 0.4; cursor: not-allowed; }
 .native-prev { padding: 2rem; border-radius: var(--radius); background: linear-gradient(135deg, #1f4b5a, #3a2f5a); }
 .native-win { display: grid; gap: 0.375rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: #000000b3; color: #fff; font-size: 0.875rem; max-width: 22rem; }
 .native-win .bdg { margin-right: 0.25rem; vertical-align: 0.05rem; }
-.native-win.no-bdg .bdg { display: none; }
+.native-win.no-bdg .bdg, .native-win.no-bdg .crole { display: none; }
 /* the chat overlay templates; default drops its per-line backdrop here, the window opacity is the only background */
 .native-win.compact > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .native-win.bubble > div { justify-self: start; padding: 0.25rem 0.625rem; border-radius: 0.875rem; background: #ffffffe6; color: #1a1a2a; }
@@ -1050,6 +1056,7 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .logs li.warn .lv { color: var(--yellow); } .logs li.err .lv { color: var(--red); }
 .logs code { color: var(--s300); }
 @container view (max-width: 36rem) { .logs li { grid-template-columns: 5rem 1fr; } .logs code, .logs li > span:last-child { grid-column: 1 / -1; } }
+#vd-h:focus { outline: none; } /* the title takes focus on open but is not a control */
 .vd-head { display: flex; align-items: center; gap: 0.875rem; }
 .vd-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .vd-stats div { display: grid; padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--s800); }
@@ -1606,7 +1613,7 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 .cat-art { width: 2.25rem; height: 3rem; border-radius: 3px; background: linear-gradient(160deg, #3a2f5a, #5a2f45); flex: none; }
 .tags-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
 .tag-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.375rem 0.125rem 0.625rem; border-radius: 999px; background: var(--s800); font-size: 0.875rem; }
-.tag-chip button { border: 0; background: none; color: var(--s400); cursor: pointer; padding: 0 0.25rem; }
+.tag-chip button { border: 0; background: none; color: var(--s400); cursor: pointer; padding: 0; min-width: 1.5rem; min-height: 1.5rem; margin: -0.125rem -0.25rem -0.125rem 0; }
 .pollbar { display: grid; grid-template-columns: 6rem 1fr 3rem; gap: 0.625rem; align-items: center; font-size: 0.875rem; }
 .pollbar .pb { height: 0.625rem; border-radius: 999px; background: var(--s700); overflow: hidden; }
 .pollbar .pb i { display: block; height: 100%; background: var(--blue); }
@@ -1651,7 +1658,8 @@ body.tabs-bottom:has(#subtabs:not([hidden])) .dock { height: calc(100vh - var(--
 body { --chat-size: 100%; }
 .clog, .dock-list { font-size: var(--chat-size); }
 body.cs-no-av .clog li > .cav, body.cs-no-av .cm .cav:not(.from .cav) { display: none; }
-body.cs-no-bdg .clog .bdg, body.cs-no-bdg .clog .crole, body.cs-no-bdg .cm .bdg { display: none; }
+.cm .crole, .native-win .crole { margin-right: 0.375rem; }
+body.cs-no-bdg .clog .bdg, body.cs-no-bdg .clog .crole, body.cs-no-bdg .cm .bdg, body.cs-no-bdg .cm .crole { display: none; }
 body.cs-no-time .clog time, body.cs-no-time .cm time { display: none; }
 body.cs-compact .clog li { padding-top: 0.125rem; padding-bottom: 0.125rem; gap: 0.25rem; }
 body.cs-compact .clog li > .cav, body.cs-compact .cm .cav:not(.from .cav) { display: none; }
@@ -1843,9 +1851,9 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tbl tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--s800); }
   .tbl tbody tr:first-child { border-top: 0; }
-  .tbl td, .tbl td.note, .tbl .num { display: grid; align-content: start; gap: 0.125rem; padding: 0; border: 0; white-space: normal; text-align: start; min-width: 0; max-width: none; }
+  .tbl tbody td, .tbl td.note, .tbl .num { display: grid; align-content: start; gap: 0.125rem; padding: 0; border: 0; white-space: normal; text-align: start; min-width: 0; max-width: none; }
   .tbl td.note { grid-column: 1 / -1; }
-  .tbl td > .chip, .tbl td > .who { justify-self: start; }
+  .tbl td > .chip, .tbl td > .who, .tbl td > .role { justify-self: start; }
   .tbl td > * { min-width: 0; max-width: 100%; }
   .tbl td > .select.media-pick { width: 100%; max-width: 100%; }
   .tbl td .stamps { flex-wrap: wrap; }
@@ -1853,6 +1861,14 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
   .tbl td:not([data-label]) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   .tbl td[data-label]::before { content: attr(data-label); color: var(--s400); font-size: 0.75rem; }
   .tbl td:empty { display: none; }
+  /* viewers: name and roles on one line, the numbers on the next */
+  .tbl.vw tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+  .tbl.vw tr::after { content: ''; flex-basis: 100%; order: 1; }
+  .tbl.vw tbody td { display: flex; align-items: baseline; gap: 0.25rem; order: 2; }
+  .tbl.vw tbody td:nth-child(-n+2) { order: 0; align-items: center; }
+  .tbl.vw tbody td:nth-child(-n+2)::before { content: none; }
+  .tbl.vw tbody td:last-child { margin-left: auto; }
+  .tbl.vw td .btn { min-height: 1.5rem; padding-block: 0; }
   .tbl-foot { flex-wrap: wrap; }
   .filters-toggle { display: inline-flex; align-self: flex-start; justify-self: start; width: auto; }
   .filters.collapsible:not(.open) { display: none; }
@@ -2026,7 +2042,7 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
   section[id^="view-"] > .fp-head, section[id^="view-"] > .page-head, #view-ws > .ws-head { padding: 0.375rem 0 0.625rem; }
 }
 @media (max-height: 760px) {
-  .fp-head .sub { display: none; }
+  .fp-head .sub:not(button) { display: none; }
   .fp-head .badge-icon { width: 2rem; height: 2rem; font-size: 1rem; }
   .fp-head h1, .page-head h1 { font-size: 1.125rem; }
   .tabs:not(.ed-tabs) { margin-bottom: 0.5rem; }
@@ -2794,7 +2810,7 @@ label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.62
           <section class="card feat-group" data-feat-group="view" aria-labelledby="fg-view">
             <div class="card-head"><h2 id="fg-view"><i class="pi pi-users" aria-hidden="true"></i>觀眾</h2><span class="muted fg-count"></span></div>
             <ul class="modlist">
-            <li data-feat="viewers" data-pages="viewers" data-scope="moderation:read channel:read:vips"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-users"></i></span><span class="mname">觀眾清單<small class="muted" id="fd-viewers">觀眾的身分、紀錄與備註</small></span><span class="feat-tags"><span class="ftag scope" title="moderation:read channel:read:vips">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="viewers">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="觀眾清單" aria-describedby="fd-viewers"><span></span></label></div></li>
+            <li data-feat="viewers" data-pages="viewers" data-scope="moderation:read channel:read:vips"><div class="mod"><span class="badge-icon tint-blue"><i class="pi pi-users"></i></span><span class="mname">觀眾清單<small class="muted" id="fd-viewers">觀眾的身分與紀錄</small></span><span class="feat-tags"><span class="ftag scope" title="moderation:read channel:read:vips">需要 Twitch 權限</span><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="viewers">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="觀眾清單" aria-describedby="fd-viewers"><span></span></label></div></li>
             <li data-feat="roles" data-pages="roles" data-deps="viewers"><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-tags"></i></span><span class="mname">自訂身分組<small class="muted" id="fd-roles">自己定義的觀眾分組</small></span><span class="feat-tags"><span class="ftag soon" hidden>即將推出</span></span><button class="btn btn-text feat-open" type="button" data-go="roles">頁面</button><label class="switch"><input type="checkbox" role="switch" checked aria-label="自訂身分組" aria-describedby="fd-roles"><span></span></label></div></li>
             <li data-feat="leaderboard" data-pages="leaderboard" data-ready><div class="mod"><span class="badge-icon tint-yellow"><i class="pi pi-trophy"></i></span><span class="mname">排行榜<small class="muted" id="fd-leaderboard">打卡、小奇點、兌換排行</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="leaderboard">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
             <li data-feat="credits" data-pages="credits" data-ready><div class="mod"><span class="badge-icon tint-primary"><i class="pi pi-list"></i></span><span class="mname">感謝名單<small class="muted" id="fd-credits">下播前的片尾名單</small></span><span class="feat-tags"></span><button class="btn btn-text feat-open" type="button" data-go="credits">頁面</button><span class="muted feat-fixed"><i class="pi pi-lock" aria-hidden="true"></i>一定開著</span></div></li>
@@ -2974,7 +2990,7 @@ openvue 1 — MIT
       <li class="ev sub"><time>21:31</time><i class="pi pi-star-fill"></i><span><b>莓莓</b> 續訂了 6 個月！<span class="muted">「最喜歡這裡了」</span></span></li>
       <li class="shared" style="--sc:var(--teal)"><time>21:31</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#4b3f5a" aria-hidden="true">粉</span><span class="bdg sub" title="訂閱 3 個月"><i class="pi pi-heart-fill"></i><em>3</em><span class="sr-only">訂閱 3 個月</span></span><b style="--nc:#c4b5fd">鋼琴貓粉</b><span class="txt">從貓貓台過來打招呼！</span></li>
       <li class="first"><time>21:32</time><span class="cav" style="--av:#33384f" aria-hidden="true">路</span><b>路人甲</b><span class="tag first-tag">第一次聊天</span><span class="txt">第一次來，這裡好熱鬧</span></li>
-      <li class="mention"><time>21:33</time><span class="cav" style="--av:#3a3f6b" aria-hidden="true">魚</span><span class="bdg founder" title="創始者"><i class="pi pi-flag-fill"></i><span class="sr-only">創始者</span></span><span class="bdg sub" title="訂閱 12 個月"><i class="pi pi-heart-fill"></i><em>12</em><span class="sr-only">訂閱 12 個月</span></span><b style="--nc:#7dd3fc">小魚</b><span class="crole" style="--rc:#f472b6">繪師</span><span class="txt">@streamer_demo 可以點晴天嗎</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
+      <li class="mention"><time>21:33</time><span class="cav" style="--av:#3a3f6b" aria-hidden="true">魚</span><span class="bdg founder" title="創始者"><i class="pi pi-flag-fill"></i><span class="sr-only">創始者</span></span><span class="bdg sub" title="訂閱 12 個月"><i class="pi pi-heart-fill"></i><em>12</em><span class="sr-only">訂閱 12 個月</span></span><b style="--nc:#7dd3fc">小魚</b><span data-crole="小魚" hidden></span><span class="txt">@streamer_demo 可以點晴天嗎</span><span class="msg-act"><button class="icon-btn" type="button" aria-label="回覆"><i class="pi pi-reply"></i></button><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button><button class="icon-btn" type="button" aria-label="刪除訊息"><i class="pi pi-trash"></i></button><button class="icon-btn" type="button" aria-label="禁言 10 分鐘"><i class="pi pi-clock"></i></button><button class="icon-btn" type="button" aria-label="封鎖"><i class="pi pi-ban"></i></button></span></li>
       <li class="ev redeem"><time>21:34</time><i class="pi pi-gift"></i><span><b>橘子</b> 兌換了「喝水提醒」<span class="muted">200 點</span></span></li>
       <li><time>21:34</time><span class="cav" style="--av:#5a3f6b" aria-hidden="true">主</span><span class="bdg bc" title="實況主"><i class="pi pi-video"></i><span class="sr-only">實況主</span></span><span class="bdg sub" title="訂閱"><i class="pi pi-heart-fill"></i><span class="sr-only">訂閱</span></span><b style="color:var(--primary)">streamer_demo</b><span class="txt">好喔等等唱</span></li>
       <li class="shared" style="--sc:var(--teal)"><time>21:34</time><span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span>pianocat</span><span class="cav" style="--av:#1f4b5a" aria-hidden="true">琴</span><span class="bdg bc" title="實況主"><i class="pi pi-video"></i><span class="sr-only">實況主</span></span><b style="--nc:#5eead4">pianocat</b><span class="txt">等等一起唱合唱！</span></li>
@@ -2983,7 +2999,7 @@ openvue 1 — MIT
       <li class="ev bits"><time>21:35</time><i class="pi pi-bolt"></i><span><b>阿凱</b> 送出 100 小奇點！<span class="muted">「加油」</span></span></li>
       <li><time>21:36</time><span class="cav" style="--av:#4b4a2f" aria-hidden="true">橘</span><span class="bdg bits" title="小奇點 1K"><i class="pi pi-bolt"></i><em>1K</em><span class="sr-only">小奇點 1K</span></span><b style="--nc:#fdba74">橘子</b><span class="tag rtn-tag">回訪 · 23 天沒來</span><span class="txt">主播喝水<span class="emote" aria-label="表情"></span></span></li>
       <li class="ev raid"><time>21:37</time><i class="pi pi-users"></i><span><b>nightowl_tw</b> 帶著 12 人揪團來了！</span></li>
-      <li><time>21:37</time><span class="cav" style="--av:#5a3f4f" aria-hidden="true">莓</span><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i><span class="sr-only">VIP</span></span><span class="bdg sub" title="訂閱 6 個月"><i class="pi pi-heart-fill"></i><em>6</em><span class="sr-only">訂閱 6 個月</span></span><b style="--nc:#f9a8d4">莓莓</b><span class="crole" style="--rc:#facc15">老觀眾</span><span class="txt">歡迎揪團的大家！</span></li>
+      <li><time>21:37</time><span class="cav" style="--av:#5a3f4f" aria-hidden="true">莓</span><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i><span class="sr-only">VIP</span></span><span class="bdg sub" title="訂閱 6 個月"><i class="pi pi-heart-fill"></i><em>6</em><span class="sr-only">訂閱 6 個月</span></span><b style="--nc:#f9a8d4">莓莓</b><span data-crole="莓莓" hidden></span><span class="txt">歡迎揪團的大家！</span></li>
     </ol>
     <form class="chat-send" onsubmit="return false">
       <input class="input" placeholder="在聊天室發言…" aria-label="在聊天室發言" maxlength="500">
@@ -3001,16 +3017,16 @@ openvue 1 — MIT
           <div class="row"><label for="nw-sc">縮放</label><div class="vol"><input id="nw-sc" type="range" value="100"><output>100%</output></div></div>
           <div class="row" style="grid-template-columns:1fr auto"><span>滑鼠穿透</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="滑鼠穿透" aria-describedby="cw-through-hint"><span></span></label><span class="hint" id="cw-through-hint" style="grid-column:1 / -1">點擊會穿過視窗，按快速鍵暫時解鎖</span></div>
           <div class="row"><span>解鎖快速鍵</span><span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> <button class="btn btn-text" type="button">重新設定</button></span></div>
-          <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" id="nw-bdg" checked>徽章</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
+          <div class="row" style="align-items:start"><span style="padding-top:.25rem">顯示</span><div class="stack-sm"><label class="check"><input type="checkbox" checked>時間</label><label class="check"><input type="checkbox" id="nw-bdg" checked>徽章與身分組</label><label class="check"><input type="checkbox" checked>第一次聊天</label><label class="check"><input type="checkbox" checked>兌換</label><label class="check"><input type="checkbox">訂閱、小奇點、揪團</label></div></div>
         </div>
       </section>
       <section aria-label="預覽">
         <div class="sec-head"><h2>預覽</h2><span class="muted">疊在遊戲或桌面上</span></div>
         <div class="native-prev"><div class="native-win" id="nw-win">
-          <div><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b> 今天唱什麼？</div>
+          <div><span class="bdg mod" title="管理員"><i class="pi pi-shield"></i></span><b style="color:#7dd3fc">小魚</b> <span data-crole="小魚" hidden></span>今天唱什麼？</div>
           <div><span class="av-sm">新</span><b>新朋友</b> 第一次來 <span class="tag first-tag">第一次聊天</span></div>
           <div style="color:var(--red)"><i class="pi pi-gift"></i> 橘子 兌換了「喝水提醒」</div>
-          <div><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b> 好耶</div>
+          <div><span class="bdg vip" title="VIP"><i class="pi pi-star-fill"></i></span><b style="color:#f9a8d4">莓莓</b> <span data-crole="莓莓" hidden></span>好耶</div>
         </div></div>
       </section>
     </div>
@@ -4186,43 +4202,41 @@ openvue 1 — MIT
   <header class="fp-head">
     <button class="btn btn-secondary" type="button" data-go="home"><i class="pi pi-arrow-left"></i>回首頁</button>
     <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-users"></i></span>
-    <div><h1>觀眾清單</h1><span class="sub">312 位觀眾 · 4 個自訂身分組</span></div>
-    <div class="actions"><button class="btn btn-secondary" type="button" data-dialog="audit"><i class="pi pi-history"></i>異動紀錄</button><button class="btn btn-secondary" type="button" data-toast="success:已從 Twitch 更新 312 位觀眾的資料。"><i class="pi pi-refresh"></i>從 Twitch 同步</button></div>
+    <div><h1>觀眾清單</h1><span class="sub">312 位觀眾 · <span id="vw-group-n">3</span> 個自訂身分組</span></div>
+    <div class="actions"><button class="btn btn-secondary" type="button" data-dialog="audit"><i class="pi pi-history"></i>異動紀錄</button><button class="btn btn-secondary" type="button" id="vw-sync"><i class="pi pi-refresh"></i>從 Twitch 同步</button></div>
   </header>
   <div class="tabs" role="tablist" aria-label="觀眾">
     <button type="button" role="tab" aria-selected="true" aria-controls="vw-list" id="tab-vw-list" data-tab="vw-list"><i class="pi pi-list"></i>觀眾清單</button>
     <button type="button" role="tab" aria-selected="false" aria-controls="vw-roles" id="tab-vw-roles" data-tab="vw-roles"><i class="pi pi-tags"></i>自訂身分組</button>
   </div>
   <div id="vw-list" role="tabpanel" aria-labelledby="tab-vw-list" class="fp-body">
-    <form class="filters" aria-label="搜尋觀眾" onsubmit="return false">
+    <form class="filters" id="vw-form" aria-label="搜尋觀眾" onsubmit="return false">
       <div class="field grow"><label for="vw-q">觀眾</label><input id="vw-q" class="input" placeholder="名稱或帳號"></div>
-      <div class="field"><label for="vw-role">身分</label><select id="vw-role" class="select"><option>全部</option><option>訂閱者</option><option>管理員</option><option>VIP</option><option>繪師</option><option>測試帳號</option></select></div>
+      <div class="field"><label for="vw-role">身分</label><select id="vw-role" class="select"></select></div>
       <div class="btns"><button class="btn btn-primary" type="submit"><i class="pi pi-search"></i>搜尋</button></div>
     </form>
+    <div class="notice" id="vw-sync-note" role="status" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><p></p><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">前往連線</button><button class="btn btn-primary" type="button" data-scope-feat="viewers">選擇權限</button></div>
     <div class="tbl-wrap">
-      <table class="tbl">
+      <table class="tbl vw" id="vw-table">
         <thead><tr><th>觀眾</th><th>身分</th><th class="num">累計打卡</th><th class="num">死亡次數猜中</th><th>最後出現</th><th></th></tr></thead>
-        <tbody>
-          <tr><td><span class="who"><span class="avatar" style="background:#3a3f6b">魚</span>小魚 <small>fish_tw</small></span></td><td><span class="roles"><span class="role sub">訂閱者</span><span class="role" style="--rc:#f472b6">繪師</span></span></td><td class="num">47</td><td class="num">3</td><td class="when">今天</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
+        <tbody id="vw-rows">
+          <tr><td><span class="who"><span class="avatar" style="background:#3a3f6b">魚</span>小魚 <small>fish_tw</small></span></td><td><span class="roles" data-me-roles><span class="role sub">訂閱者</span><span class="role" style="--rc:#f472b6">繪師</span></span></td><td class="num">47</td><td class="num">3</td><td class="when">今天</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
           <tr><td><span class="who"><span class="avatar" style="background:#3f5a4a">凱</span>阿凱 <small>kai_0921</small></span></td><td><span class="roles"><span class="role mod">管理員</span></span></td><td class="num">30</td><td class="num">0</td><td class="when">今天</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
-          <tr><td><span class="who"><span class="avatar" style="background:#5a3f4f">莓</span>莓莓 <small>berry_b</small></span></td><td><span class="roles"><span class="role vip">VIP</span><span class="role" style="--rc:#facc15">老觀眾</span></span></td><td class="num">13</td><td class="num">1</td><td class="when">11/16</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
+          <tr><td><span class="who"><span class="avatar" style="background:#5a3f4f">莓</span>莓莓 <small>berry_b</small></span></td><td><span class="roles" data-berry-roles><span class="role vip">VIP</span><span class="role" style="--rc:#facc15">老觀眾</span></span></td><td class="num">13</td><td class="num">1</td><td class="when">11/16</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
           <tr><td><span class="who"><span class="avatar" style="background:#33384f">測</span>test_bot_01 <small>test_bot_01</small></span></td><td><span class="roles"><span class="role test">測試帳號</span></span></td><td class="num">5</td><td class="num">0</td><td class="when">11/10</td><td class="num"><button class="btn btn-text" type="button" data-dialog="viewer">詳細</button></td></tr>
         </tbody>
       </table>
-      <div class="tbl-foot"><span class="muted">第 1 / 16 頁 · 測試帳號不計入統計與抽樣</span><nav class="pager" aria-label="分頁"><button class="btn btn-text" type="button" disabled style="opacity:.4"><i class="pi pi-angle-left"></i>上一頁</button><button class="btn btn-text" type="button">下一頁<i class="pi pi-angle-right"></i></button></nav></div>
+      <p class="muted" id="vw-empty" style="margin:0;padding:1rem" hidden>找不到符合的觀眾</p>
+      <div class="tbl-foot" id="vw-foot"><span class="muted">第 1 / 7 頁</span><nav class="pager" aria-label="分頁"><button class="btn btn-text" type="button" disabled style="opacity:.4"><i class="pi pi-angle-left"></i>上一頁</button><button class="btn btn-text" type="button">下一頁<i class="pi pi-angle-right"></i></button></nav></div>
     </div>
   </div>
   <div id="vw-roles" role="tabpanel" aria-labelledby="tab-vw-roles" class="fp-body" hidden>
     <div class="tbl-wrap" style="max-width:52rem">
       <table class="tbl">
         <thead><tr><th>身分組</th><th>顏色</th><th class="num">人數</th><th>顯示在聊天室</th><th></th></tr></thead>
-        <tbody>
-          <tr><td><b>繪師</b></td><td><span class="role" style="--rc:#f472b6">繪師</span></td><td class="num">2</td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="顯示：繪師"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：繪師"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><b>老觀眾</b></td><td><span class="role" style="--rc:#facc15">老觀眾</span></td><td class="num">18</td><td><label class="switch"><input type="checkbox" role="switch" checked aria-label="顯示：老觀眾"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：老觀眾"><i class="pi pi-pencil"></i></button></td></tr>
-          <tr><td><b>剪輯師</b></td><td><span class="role" style="--rc:#60a5fa">剪輯師</span></td><td class="num">1</td><td><label class="switch"><input type="checkbox" role="switch" aria-label="顯示：剪輯師"><span></span></label></td><td class="num"><button class="icon-btn" type="button" aria-label="編輯：剪輯師"><i class="pi pi-pencil"></i></button></td></tr>
-        </tbody>
+        <tbody id="vw-group-rows"></tbody>
       </table>
-      <div class="tbl-foot"><span class="muted">在觀眾詳細資料裡加入或移除</span><button class="btn btn-text" type="button"><i class="pi pi-plus"></i>新增身分組</button></div>
+      <div class="tbl-foot"><span class="muted">在觀眾詳細資料裡加入或移除</span><button class="btn btn-text" type="button" id="vw-group-add"><i class="pi pi-plus"></i>新增身分組</button></div>
     </div>
   </div>
 </section>
@@ -4581,30 +4595,31 @@ openvue 1 — MIT
 <section id="view-chatfilter" hidden>
   <header class="fp-head">
     <span class="badge-icon tint-red" aria-hidden="true"><i class="pi pi-shield"></i></span>
-    <div><h1>聊天過濾</h1><span class="sub">今天自動處理 7 則</span></div>
+    <div><h1>聊天過濾</h1><button type="button" class="sub" id="cf-jump">今天自動處理 7 則 <i class="pi pi-arrow-down" aria-hidden="true"></i></button></div>
   </header>
   <div class="fp-body">
     <div class="split sl">
       <section class="card" aria-labelledby="cf-rules-h">
-        <div class="card-head"><h2 id="cf-rules-h">規則</h2><span class="muted">禁言最長 14 天；封鎖要自己解除</span></div>
+        <div class="card-head"><h2 id="cf-rules-h">規則</h2></div>
         <ul class="cf-rules">
-          <li class="cf-rule"><span class="cf-name"><b>封鎖字詞</b><small class="muted">右邊清單裡的 12 個字詞</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="封鎖字詞的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="封鎖字詞的禁言長度"><select class="select" aria-label="封鎖字詞的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：封鎖字詞"><span></span></label></li>
+          <li class="cf-rule"><span class="cf-name"><b>封鎖字詞</b><small class="muted">清單裡的 <span id="cf-term-n">12</span> 個字詞</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="封鎖字詞的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="封鎖字詞的禁言長度"><select class="select" aria-label="封鎖字詞的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：封鎖字詞"><span></span></label></li>
           <li class="cf-rule"><span class="cf-name"><b>連結</b><small class="muted">不在「允許的網址」裡的連結</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="連結的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="連結的禁言長度"><select class="select" aria-label="連結的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：連結"><span></span></label></li>
-          <li class="cf-rule"><span class="cf-name"><b>重複訊息</b><small class="muted">同一句 <input class="input cf-n" type="number" min="1" value="30" aria-label="重複訊息的秒數"> 秒內出現 <input class="input cf-n" type="number" min="1" value="3" aria-label="重複訊息的次數"> 次</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="重複訊息的處理"><option value="delete">刪除這則訊息</option><option value="timeout" selected>禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur"><input class="input" type="number" min="1" value="1" aria-label="重複訊息的禁言長度"><select class="select" aria-label="重複訊息的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：重複訊息"><span></span></label></li>
+          <li class="cf-rule"><span class="cf-name"><b>重複訊息</b><small class="muted">同一句 <input class="input cf-n" type="number" min="1" value="30" aria-label="重複訊息的秒數"> 秒內出現 <input class="input cf-n" type="number" min="2" value="3" aria-label="重複訊息的次數"> 次</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="重複訊息的處理"><option value="delete">刪除這則訊息</option><option value="timeout" selected>禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur"><input class="input" type="number" min="1" value="1" aria-label="重複訊息的禁言長度"><select class="select" aria-label="重複訊息的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：重複訊息"><span></span></label></li>
           <li class="cf-rule"><span class="cf-name"><b>表情太多</b><small class="muted">一則超過 <input class="input cf-n" type="number" min="1" value="15" aria-label="表情數量"> 個表情</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="表情太多的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="表情太多的禁言長度"><select class="select" aria-label="表情太多的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：表情太多"><span></span></label></li>
-          <li class="cf-rule"><span class="cf-name"><b>全大寫</b><small class="muted">至少 <input class="input cf-n" type="number" min="1" value="10" aria-label="全大寫的字母數"> 個英文字母都是大寫</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="全大寫的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="全大寫的禁言長度"><select class="select" aria-label="全大寫的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：全大寫"><span></span></label></li>
-          <li class="cf-rule"><span class="cf-name"><b>同一字元洗版</b><small class="muted">同一個字元連續 <input class="input cf-n" type="number" min="1" value="12" aria-label="連續字元數"> 次以上</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="同一字元洗版的處理"><option value="delete">刪除這則訊息</option><option value="timeout" selected>禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur"><input class="input" type="number" min="1" value="30" aria-label="同一字元洗版的禁言長度"><select class="select" aria-label="同一字元洗版的禁言單位"><option value="s" selected>秒</option><option value="m">分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：同一字元洗版"><span></span></label></li>
+          <li class="cf-rule"><span class="cf-name"><b>全大寫</b><small class="muted">至少 <input class="input cf-n" type="number" min="5" value="10" aria-label="全大寫的字母數"> 個英文字母都是大寫</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="全大寫的處理"><option value="delete" selected>刪除這則訊息</option><option value="timeout">禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur" hidden><input class="input" type="number" min="1" value="10" aria-label="全大寫的禁言長度"><select class="select" aria-label="全大寫的禁言單位"><option value="s">秒</option><option value="m" selected>分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" aria-label="啟用：全大寫"><span></span></label></li>
+          <li class="cf-rule"><span class="cf-name"><b>同一字元洗版</b><small class="muted">同一個字元連續 <input class="input cf-n" type="number" min="3" value="12" aria-label="連續字元數"> 次以上</small></span><div class="cf-act"><select class="select" data-cf-act aria-label="同一字元洗版的處理"><option value="delete">刪除這則訊息</option><option value="timeout" selected>禁言</option><option value="ban">封鎖（永久）</option></select><span class="cf-dur"><input class="input" type="number" min="1" value="30" aria-label="同一字元洗版的禁言長度"><select class="select" aria-label="同一字元洗版的禁言單位"><option value="s" selected>秒</option><option value="m">分鐘</option><option value="h">小時</option><option value="d">天</option></select></span></div><label class="switch"><input type="checkbox" role="switch" checked aria-label="啟用：同一字元洗版"><span></span></label></li>
         </ul>
         <div class="rows">
-          <div class="row" style="grid-template-columns:1fr auto"><span><b>不受影響的人</b><br><small class="muted">管理員、VIP、訂閱者</small></span><button class="btn btn-text" type="button">修改</button></div>
-          <div class="row" style="grid-template-columns:1fr auto"><span><b>Twitch AutoMod</b><br><small class="muted">等級 2（在 Twitch 後台設定）</small></span><button class="btn btn-text" type="button"><i class="pi pi-external-link"></i>開啟</button></div>
+          <div class="row" style="grid-template-columns:1fr auto"><span><b>不受影響的人</b><br><small class="muted" id="cf-exempt-sum"></small></span><button class="btn btn-text" type="button" id="cf-exempt-btn">編輯</button></div>
+          <div class="row" style="grid-template-columns:1fr auto"><span><b>Twitch AutoMod</b><br><small class="muted">在 Twitch 後台設定</small></span><button class="btn btn-text" type="button" data-toast="info:已用瀏覽器開啟 Twitch 的 AutoMod 設定頁。"><i class="pi pi-external-link"></i>開啟</button></div>
         </div>
         <div style="height:.5rem"></div>
       </section>
       <div class="cf-side">
         <section class="card" aria-labelledby="cf-terms-h">
-          <div class="card-head"><h2 id="cf-terms-h">封鎖字詞</h2><button class="btn btn-text push" type="button"><i class="pi pi-plus"></i>新增</button></div>
-          <div class="tags-edit" style="padding:0 1.25rem 1.25rem"><span class="tag-chip">廣告字詞<button type="button" aria-label="移除">×</button></span><span class="tag-chip">買粉<button type="button" aria-label="移除">×</button></span><span class="tag-chip">*爆雷*<button type="button" aria-label="移除">×</button></span><span class="tag-chip muted">⋯ 還有 9 個</span></div>
+          <div class="card-head"><h2 id="cf-terms-h">封鎖字詞</h2></div>
+          <div class="tags-edit" id="cf-terms" style="padding:0 1.25rem 0.75rem"></div>
+          <form class="cf-allow-add" id="cf-term-add" onsubmit="return false" style="padding-bottom:1.25rem"><input class="input" placeholder="例如 *爆雷*" aria-label="新增封鎖字詞"><button class="btn btn-secondary" type="submit"><i class="pi pi-plus"></i>加入</button></form>
         </section>
         <section class="card" aria-labelledby="cf-allow-h">
           <div class="card-head"><h2 id="cf-allow-h">允許的網址</h2></div>
@@ -4615,13 +4630,15 @@ openvue 1 — MIT
       </div>
     </div>
     <section aria-labelledby="cf-log-h">
-      <div class="sec-head"><h2 id="cf-log-h">最近處理的</h2><span class="muted">誤判可以撤銷</span></div>
+      <div class="sec-head"><h2 id="cf-log-h" tabindex="-1">最近處理紀錄</h2></div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>時間</th><th>觀眾</th><th>訊息</th><th>規則</th><th>處理</th><th></th></tr></thead><tbody>
-        <tr><td class="when">21:35</td><td>spam_bot_9</td><td class="note">便宜買粉 加我…</td><td>封鎖字詞</td><td>刪除＋封鎖</td><td class="num"><button class="btn btn-text" type="button">撤銷</button></td></tr>
-        <tr><td class="when">21:12</td><td>小雨</td><td class="note">哈哈哈哈哈哈哈哈哈哈</td><td>刷屏</td><td>禁言 1 分鐘</td><td class="num"><button class="btn btn-text" type="button" data-toast="success:已解除禁言。">撤銷</button></td></tr>
+        <tr><td class="when">11/18 21:35</td><td>spam_bot_9</td><td class="note">便宜買粉 加我…</td><td>封鎖字詞</td><td>封鎖</td><td class="num"><button class="btn btn-text" type="button" data-undo="ok" aria-label="解除：spam_bot_9 的封鎖">解除</button></td></tr>
+        <tr><td class="when">11/18 21:12</td><td>小雨</td><td class="note">哈哈哈哈哈哈哈哈哈哈哈哈</td><td>同一字元洗版</td><td>禁言 30 秒</td><td class="num"><button class="btn btn-text" type="button" data-undo="ok" aria-label="解除：小雨 的禁言">解除</button></td></tr>
+        <tr><td class="when">11/18 20:58</td><td>路人甲</td><td class="note">看這裡 abc-shop.com</td><td>連結</td><td>刪除訊息</td><td class="num"></td></tr>
+        <tr><td class="when">11/18 20:41</td><td>橘子</td><td class="note">晚安晚安</td><td>重複訊息</td><td>禁言 1 分鐘</td><td class="num"><button class="btn btn-text" type="button" data-undo="newer" aria-label="解除：橘子 的禁言">解除</button></td></tr>
+        <tr><td class="when">11/17 22:03</td><td>spam_bot_3</td><td class="note">代刷找我</td><td>封鎖字詞</td><td>封鎖 <span class="chip unfulfilled">失敗</span></td><td class="num"></td></tr>
       </tbody></table></div>
     </section>
-    <p class="muted" style="font-size:.8125rem;margin:0">需要 Twitch 權限 moderator:manage:chat_messages、moderator:manage:banned_users、moderator:manage:blocked_terms。</p>
   </div>
 </section>
 
@@ -5354,27 +5371,30 @@ openvue 1 — MIT
 </dialog>
 <dialog class="dlg dlg-wide" id="dlg-viewer" aria-labelledby="vd-h">
   <div class="dlg-body">
-    <div class="vd-head"><span class="avatar" style="background:#3a3f6b;width:3rem;height:3rem;font-size:1.125rem">魚</span><div><h2 id="vd-h">小魚</h2><span class="muted">fish_tw · 第一次出現 2025/03/02 · 資料同步於今天</span></div></div>
-    <div class="roles"><span class="role sub">訂閱者</span><span class="role" style="--rc:#f472b6">繪師 <button class="x" type="button" aria-label="移除身分組：繪師">×</button></span><button class="btn btn-text" type="button" style="padding:0 .25rem"><i class="pi pi-plus"></i>加入身分組</button></div>
+    <div class="vd-head"><span class="avatar" style="background:#3a3f6b;width:3rem;height:3rem;font-size:1.125rem">魚</span><div><h2 id="vd-h" tabindex="-1" autofocus>小魚</h2><span class="muted">fish_tw · 第一次出現 2025/03/02</span></div></div>
+    <div class="roles" id="vd-roles"></div>
+    <div class="roles" id="vd-pick" hidden></div>
     <div class="vd-stats"><div><span class="muted">累計打卡（永久）</span><b>47</b></div><div><span class="muted">可用印章</span><b>12</b></div><div><span class="muted">集點卡</span><b>7 / 10</b></div><div><span class="muted">猜中死亡次數</span><b>3</b></div></div>
     <form class="adjust" onsubmit="return false">
       <!-- the total itself is never edited (docs/modules/checkin.md): only a past business day can be added, once per day -->
       <p class="section-label" style="margin:0">補登打卡</p>
-      <div class="adjust-row"><input class="input" type="date" aria-label="補登哪一個營運日" style="max-width:11rem" onfocus="this.max = new Date().toLocaleDateString('sv')"><button class="btn btn-primary" type="submit" data-toast="success:已補登，累計打卡 47 → 48。那天已經打過卡的話會提示，不會多算。">補登</button></div>
+      <div class="adjust-row"><input class="input" type="date" id="vd-date" aria-label="補登哪一個營運日" style="max-width:11rem"><button class="btn btn-primary" type="submit" id="vd-add">登記今天</button></div>
     </form>
     <form class="adjust" onsubmit="return false">
       <p class="section-label" style="margin:0">扣印章</p>
-      <div class="adjust-row"><input class="input" type="number" min="1" max="12" value="2" aria-label="扣幾格" style="max-width:7rem"><input class="input" placeholder="原因（選填）" aria-label="扣印章的原因" style="max-width:none;flex:1 1 10rem"><button class="btn btn-primary" type="submit" data-toast="success:已扣小魚 2 格，還有 10 格可用。">確定扣除</button></div>
+      <div class="adjust-row"><input class="input" type="number" id="vd-n" min="1" max="12" value="1" aria-label="扣幾格" style="max-width:7rem"><input class="input" id="vd-reason" placeholder="原因（選填）" aria-label="扣印章的原因" style="max-width:none;flex:1 1 10rem"><button class="btn btn-primary" type="submit" id="vd-deduct">確定扣除</button></div>
     </form>
     <div><p class="section-label" style="margin:0 0 .375rem">異動紀錄</p>
-      <ol class="audit">
-        <li><time>11/16 22:10</time><span>補登 11/15 的打卡</span><span class="muted">累計打卡 46 → 47</span></li>
-        <li><time>10/02 21:00</time><span>加入身分組「繪師」</span><span class="muted">幫忙畫了新立繪</span></li>
+      <ol class="audit" id="vd-audit">
+        <li><time>11/18 21:05</time><span>扣 2 格</span><span class="muted">換一首點歌</span></li>
+        <li><time>11/16 22:10</time><span>補登 11/15 的打卡</span></li>
+        <li><time>10/02 21:00</time><span>加入身分組「繪師」</span></li>
       </ol></div>
+    <p class="sr-only" role="status" id="vd-said"></p>
   </div>
   <div class="dlg-foot">
-    <label class="check" style="margin-right:auto"><input type="checkbox">測試帳號</label>
-    <button class="btn btn-text btn-danger-text" type="button" data-close="delete">刪除觀眾</button>
+    <label class="check" style="margin-right:auto"><input type="checkbox" id="vd-test">測試帳號</label>
+    <button class="btn btn-text btn-danger-text" type="button" id="vd-del">刪除觀眾</button>
     <button class="btn btn-secondary" type="button" data-close>關閉</button>
   </div>
 </dialog>
@@ -5383,13 +5403,13 @@ openvue 1 — MIT
     <h2 id="dd-h">扣小魚的印章</h2>
     <p class="muted" style="margin:0 0 .75rem">可用印章 12 格 · 累計打卡次數不變</p>
     <div class="rows" style="padding:0">
-      <div class="row"><label for="dd-n">扣幾格</label><input id="dd-n" class="input" type="number" min="1" max="12" value="2" style="max-width:6rem"></div>
+      <div class="row"><label for="dd-n">扣幾格</label><input id="dd-n" class="input" type="number" min="1" max="12" value="1" style="max-width:6rem"></div>
       <div class="row"><label for="dd-r">原因（選填）</label><input id="dd-r" class="input" placeholder="例如：換一首點歌"></div>
     </div>
   </div>
   <div class="dlg-foot">
     <button class="btn btn-text" type="button" data-close autofocus>取消</button>
-    <button class="btn btn-primary" type="button" data-close="deduct" data-toast="success:已扣小魚 2 格，還有 10 格可用。">確定扣除</button>
+    <button class="btn btn-primary" type="button" data-close="deduct" id="dd-ok">確定扣除</button>
   </div>
 </dialog>
 <dialog class="dlg dlg-wide" id="dlg-tplhelp" aria-labelledby="ph-h">
@@ -5488,10 +5508,10 @@ openvue 1 — MIT
   <div class="dlg-body">
     <h2 id="au-h">異動紀錄</h2>
     <ol class="audit">
-      <li><time>11/18 21:05</time><span><b>小魚</b> 扣 2 格（可用印章 14 → 12）</span><span class="muted">換一首點歌</span></li>
-      <li><time>11/16 22:10</time><span><b>小魚</b> 補登 11/15 的打卡</span><span class="muted">累計打卡 46 → 47</span></li>
-      <li><time>11/10 19:02</time><span><b>test_bot_01</b> 標為測試帳號</span><span class="muted">—</span></li>
-      <li><time>10/02 21:00</time><span><b>小魚</b> 加入身分組「繪師」</span><span class="muted">幫忙畫了新立繪</span></li>
+      <li><time>11/18 21:05</time><span><b>小魚</b> 扣 2 格</span><span class="muted">換一首點歌</span></li>
+      <li><time>11/16 22:10</time><span><b>小魚</b> 補登 11/15 的打卡</span></li>
+      <li><time>11/10 19:02</time><span><b>test_bot_01</b> 標為測試帳號</span></li>
+      <li><time>10/02 21:00</time><span><b>小魚</b> 加入身分組「繪師」</span></li>
     </ol>
   </div>
   <div class="dlg-foot"><button class="btn btn-secondary" type="button" data-close autofocus>關閉</button></div>
@@ -5527,6 +5547,24 @@ openvue 1 — MIT
     <ul id="fdep-list" class="fdep-list"></ul>
   </div>
   <div class="dlg-foot"><button class="btn btn-text" type="button" data-close="cancel" autofocus>取消</button><button class="btn btn-primary" type="button" data-close="ok" id="fdep-ok"></button></div>
+</dialog>
+<dialog class="dlg" id="dlg-group" aria-labelledby="gr-h">
+  <div class="dlg-body">
+    <h2 id="gr-h">新增身分組</h2>
+    <div class="rows" style="padding:0">
+      <div class="row"><label for="gr-name">名稱</label><input id="gr-name" class="input" maxlength="20"></div>
+      <div class="row bg-pick"><label for="gr-color">顏色</label><input id="gr-color" type="color"></div>
+    </div>
+    <p id="gr-err" role="alert" style="margin:0;color:var(--red)" hidden></p>
+  </div>
+  <div class="dlg-foot"><button class="btn btn-text btn-danger-text" type="button" id="gr-del" style="margin-right:auto"><i class="pi pi-trash"></i>刪除</button><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" id="gr-ok">儲存</button></div>
+</dialog>
+<dialog class="dlg" id="dlg-exempt" aria-labelledby="exm-h">
+  <div class="dlg-body">
+    <h2 id="exm-h">不受影響的人</h2>
+    <div class="stack-sm" id="ex-list"></div>
+  </div>
+  <div class="dlg-foot"><button class="btn btn-text" type="button" data-close>取消</button><button class="btn btn-primary" type="button" data-close="ok">儲存</button></div>
 </dialog>
 <dialog class="dlg" id="dlg-scopes" aria-labelledby="scopes-h">
   <div class="dlg-body">
@@ -5690,6 +5728,9 @@ function render() {
 const atBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 24
 const people = [['小魚', '#7dd3fc'], ['阿凱', '#86efac'], ['莓莓', '#f9a8d4'], ['橘子', '#fdba74'], ['小雨', '#a5b4fc'], ['路人甲', null]]
 const lines = ['今天唱什麼？', '晚安～', '剛剛那首好好聽', '主播喝水', '+1', '第一次來，這裡好熱鬧', '打卡', '那個特效好可愛 ', '可以點歌嗎', '哈哈哈哈哈']
+// 顯示在聊天室 (syncCrole) rebuilds this from the groups: viewer -> [[name, colour], ...]; the name is encoded only where HTML is built
+const CROLE = { 小魚: [['繪師', '#f472b6']], 莓莓: [['老觀眾', '#facc15']] }
+const crEnc = (t) => Object.assign(document.createElement('span'), { textContent: t }).innerHTML
 const badges = { 阿凱: ['M', 'var(--green)'], 莓莓: ['V', '#f472b6'], 小魚: ['S', 'var(--primary)'] }
 let tick = 0
 function addMessage() {
@@ -5715,7 +5756,7 @@ function addMessage() {
     const shared = tick % 6 === 0
     const badge = (shared ? '<span class="from" title="來自 pianocat 的聊天室"><span class="cav" style="--av:#1f4b5a">琴</span>pianocat</span>' : '') + `<span class="cav" style="--av:${color ? `color-mix(in srgb, ${color} 40%, #2a2c3c)` : '#33384f'}">${name[0]}</span>` + (badges[name] ? ICON[badges[name][0]] : '')
     if (shared) li.classList.add('shared')
-    li.innerHTML = `<span>${badge}${first ? '<span class="av-sm">新</span>' : ''}<b${color ? ` style="--nc:${color}"` : ''}>${first ? '新朋友' : name}</b>${text}${first ? '<span class="tag first-tag">第一次聊天</span>' : ''}${tick % 5 === 0 ? '<span class="emote" aria-label="表情"></span>' : ''}</span>${time}${shared ? '' : '<span class="msg-act"><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button></span>'}`
+    li.innerHTML = `<span>${badge}${first ? '<span class="av-sm">新</span>' : ''}<b${color ? ` style="--nc:${color}"` : ''}>${first ? '新朋友' : name}</b>${!first ? (CROLE[name] || []).map(([label, color]) => `<span class="crole" style="--rc:${color}">${crEnc(label)}</span>`).join('') : ''}${text}${first ? '<span class="tag first-tag">第一次聊天</span>' : ''}${tick % 5 === 0 ? '<span class="emote" aria-label="表情"></span>' : ''}</span>${time}${shared ? '' : '<span class="msg-act"><button class="icon-btn" type="button" aria-label="置頂"><i class="pi pi-thumbtack"></i></button></span>'}`
   }
   li.hidden = !dockMatch(li)
   list.append(li)
@@ -5799,6 +5840,14 @@ function toast(kind, text) {
 let dialogDone = null
 function openDialog(name, done) { dialogDone = done || null; const d = document.getElementById('dlg-' + name); d.returnValue = ''; d.showModal() } // Esc keeps the old returnValue otherwise
 document.querySelectorAll('dialog.dlg').forEach((d) => d.addEventListener('close', () => { const f = dialogDone; dialogDone = null; f?.(d.returnValue) }))
+function ask(title, text, items, okLabel, done, danger) {
+  document.getElementById('fdep-h').textContent = title
+  document.getElementById('fdep-p').textContent = text
+  document.getElementById('fdep-list').innerHTML = items.map((t) => `<li>${t}</li>`).join('') // fixed strings only
+  const ok = document.getElementById('fdep-ok')
+  ok.textContent = okLabel; ok.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`
+  openDialog('featdep', (v) => done(v === 'ok'))
+}
 document.addEventListener('click', (e) => {
   if (e.target.closest('#drawer [data-go]')) close()
   const t = e.target.closest('[data-toast],[data-dialog],[data-close],[data-tw],[data-section-go]')
@@ -6526,8 +6575,12 @@ renderScenes()
     pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { toggle(false); btn.focus() } })
   })
 }
-// ---- 聊天過濾: the timeout length shows only for 禁言; the link allow list is edited here ----
+// ---- 聊天過濾 and 觀眾: word and link lists, recent actions, viewer details, custom groups ----
 {
+  const $ = (id) => document.getElementById(id)
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
+  const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b }
+  // the timeout length shows only for 禁言
   document.querySelectorAll('[data-cf-act]').forEach((sel) => sel.addEventListener('change', () => {
     sel.parentElement.querySelector('.cf-dur').hidden = sel.value !== 'timeout'
   }))
@@ -6537,22 +6590,205 @@ renderScenes()
     const secs = Number(n.value) * { s: 1, m: 60, h: 3600, d: 86400 }[unit]
     if (secs > 14 * 86400) { n.value = { s: 1209600, m: 20160, h: 336, d: 14 }[unit]; toast('info', 'Twitch 的禁言最長 14 天，已改成 14 天。') }
   }))
-  const allow = ['twitch.tv', 'clips.twitch.tv', 'youtube.com', 'youtu.be']
-  const box = document.getElementById('cf-allow')
-  const render = () => box.replaceChildren(...allow.map((d) => {
-    const c = document.createElement('span'); c.className = 'tag-chip'; c.textContent = d
-    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', `移除 ${d}`)
-    x.addEventListener('click', () => { allow.splice(allow.indexOf(d), 1); render(); toast('info', `已移除 ${d}，之後貼這個網域的連結會被處理。`) })
-    c.append(x); return c
+  document.querySelectorAll('.cf-n').forEach((n) => n.addEventListener('change', () => {
+    if (Number(n.value) < Number(n.min)) { n.value = n.min; toast('info', `最小是 ${n.min}。`) }
   }))
-  render()
-  document.getElementById('cf-allow-add').addEventListener('submit', (e) => {
-    const input = e.target.querySelector('input')
-    const d = input.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0]
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return toast('error', '請輸入網域，例如 instagram.com。')
-    if (allow.includes(d)) return toast('info', `${d} 已經在清單裡了。`)
-    allow.push(d); render(); input.value = ''; toast('success', `已允許 ${d}。`)
+  // A removable tag list with an input under it (blocked words, allowed addresses).
+  function tagList(box, form, items, { clean, valid, bad, added, removed, changed }) {
+    const render = () => {
+      box.replaceChildren(...items.map((v) => {
+        const c = el('span', 'tag-chip', v)
+        const x = button('', '×', () => {
+          const i = items.indexOf(v); items.splice(i, 1); render()
+          ;(box.querySelectorAll('button')[i] ?? form.querySelector('input')).focus(); toast('info', removed(v))
+        })
+        x.setAttribute('aria-label', `移除 ${v}`)
+        c.append(x); return c
+      }))
+      changed?.()
+    }
+    render()
+    form.addEventListener('submit', () => {
+      const input = form.querySelector('input'), v = clean(input.value)
+      if (!valid(v)) return toast('error', bad)
+      if (items.some((x) => x.toLowerCase() === v.toLowerCase())) return toast('info', `${v} 已經在清單裡了。`)
+      items.push(v); render(); input.value = ''; toast('success', added(v))
+    })
+  }
+  const terms = ['廣告字詞', '買粉', '*爆雷*', '代刷', '加我好友', '點我領取', '免費小奇點', '刷觀看', 'follow4follow', '出售帳號', '私訊價格', '代練']
+  tagList($('cf-terms'), $('cf-term-add'), terms, {
+    clean: (v) => v.trim(), valid: (v) => v.replaceAll('*', '').trim() !== '', bad: '請輸入字詞，不能只有 *。',
+    added: (v) => `已封鎖「${v}」。`, removed: (v) => `已移除「${v}」。`, changed: () => { $('cf-term-n').textContent = terms.length },
   })
+  tagList($('cf-allow'), $('cf-allow-add'), ['twitch.tv', 'clips.twitch.tv', 'youtube.com', 'youtu.be'], {
+    clean: (v) => v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0],
+    valid: (v) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v), bad: '請輸入網域，例如 instagram.com。',
+    added: (v) => `已允許 ${v}。`, removed: (v) => `已移除 ${v}，之後貼這個網域的連結會被處理。`,
+  })
+  // Recent actions sit at the bottom; the header's count jumps there.
+  $('cf-jump').addEventListener('click', () => { $('cf-log-h').scrollIntoView({ block: 'start' }); $('cf-log-h').focus({ preventScroll: true }) })
+  $('view-chatfilter').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-undo]'); if (!b) return
+    const [, who, , , act] = [...b.closest('tr').cells].map((c) => c.textContent)
+    if (document.querySelector('[data-conn-proto="twitch"]').checked) return toast('error', '解除失敗：Twitch 沒有連上。')
+    const done = el('span', 'muted', b.dataset.undo === 'newer' ? '之後又被處理過，不能解除' : '已解除')
+    done.tabIndex = -1; b.replaceWith(done); done.focus()
+    if (b.dataset.undo === 'ok') toast('success', `已解除 ${who} 的${act.startsWith('禁言') ? '禁言' : '封鎖'}。`)
+  })
+
+  // Groups live here so the table, the filter, a viewer's details and the exemptions agree. mine = 小魚 is in it.
+  const groups = [
+    { name: '繪師', color: '#f472b6', n: 2, show: true, mine: true, exempt: false },
+    { name: '老觀眾', color: '#facc15', n: 18, show: true, mine: false, exempt: false, berry: true },
+    { name: '剪輯師', color: '#60a5fa', n: 1, show: false, mine: false, exempt: false },
+  ]
+  const exempt = { VIP: true, 訂閱者: true }
+  const chip = (g) => { const c = el('span', 'role', g.name); c.style.setProperty('--rc', g.color); return c }
+  const two = (n) => String(n).padStart(2, '0')
+  const log = (text) => {
+    const d = new Date(), li = el('li')
+    li.append(el('time', '', `${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`), el('span', '', text))
+    $('vd-audit').prepend(li)
+    $('vd-said').textContent = text
+  }
+  const filterViewers = () => {
+    const q = $('vw-q').value.trim().toLowerCase(), role = $('vw-role').value
+    let any = false
+    for (const tr of $('vw-rows').rows) {
+      tr.hidden = !(tr.cells[0].textContent.toLowerCase().includes(q) && (role === '全部' || [...tr.cells[1].querySelectorAll('.role')].some((r) => r.textContent === role)))
+      any ||= !tr.hidden
+    }
+    $('vw-table').hidden = !any; $('vw-foot').hidden = !any; $('vw-empty').hidden = any
+  }
+  function member(g, on) {
+    g.mine = on; g.n += on ? 1 : -1; $('vd-pick').hidden = true; renderGroups(); $('vd-roles').lastElementChild.focus()
+    log(on ? `加入身分組「${g.name}」` : `移出身分組「${g.name}」`)
+  }
+  // 顯示在聊天室: the shown groups of 小魚 and 莓莓 go next to their names in new chat messages and the pinned-window preview.
+  function syncCrole() {
+    for (const [viewer, flag] of [['小魚', 'mine'], ['莓莓', 'berry']]) CROLE[viewer] = groups.filter((g) => g[flag] && g.show).map((g) => [g.name, g.color])
+    document.querySelectorAll('[data-crole]').forEach((box) => {
+      const list = CROLE[box.dataset.crole] || []
+      box.replaceChildren(...list.map(([name, color]) => { const c = el('span', 'crole', name); c.style.setProperty('--rc', color); return c }))
+      box.hidden = !list.length
+    })
+  }
+  function renderGroups() {
+    syncCrole()
+    $('vw-group-n').textContent = groups.length
+    const picked = $('vw-role').value
+    $('vw-role').replaceChildren(...['全部', '訂閱者', '管理員', 'VIP', ...groups.map((g) => g.name), '測試帳號'].map((t) => el('option', '', t)))
+    if ([...$('vw-role').options].some((o) => o.value === picked)) $('vw-role').value = picked
+    $('vw-group-rows').replaceChildren(...groups.map((g) => {
+      const tr = el('tr'), cell = (node, cls) => { const td = el('td', cls); td.append(node); tr.append(td) }
+      cell(el('b', '', g.name)); cell(chip(g)); cell(String(g.n), 'num')
+      const sw = el('label', 'switch'), box = el('input'); box.type = 'checkbox'; box.setAttribute('role', 'switch'); box.checked = g.show
+      box.setAttribute('aria-label', `顯示：${g.name}`); box.addEventListener('change', () => { g.show = box.checked; syncCrole() }); sw.append(box, el('span'))
+      cell(sw)
+      const edit = button('icon-btn', '', () => editGroup(g)); edit.setAttribute('aria-label', `編輯：${g.name}`); edit.append(el('i', 'pi pi-pencil'))
+      cell(edit, 'num')
+      return tr
+    }))
+    if (!groups.length) $('vw-group-rows').innerHTML = '<tr><td colspan="5" class="muted">還沒有身分組</td></tr>'
+    const mine = groups.filter((g) => g.mine)
+    const test = () => ($('vd-test').checked ? [el('span', 'role test', '測試帳號')] : [])
+    document.querySelector('[data-me-roles]')?.replaceChildren(el('span', 'role sub', '訂閱者'), ...mine.map(chip), ...test())
+    document.querySelector('[data-berry-roles]')?.replaceChildren(el('span', 'role vip', 'VIP'), ...groups.filter((g) => g.berry).map(chip))
+    const add = button('btn btn-text', '加入身分組', () => { $('vd-pick').hidden = !$('vd-pick').hidden; add.setAttribute('aria-expanded', String(!$('vd-pick').hidden)) })
+    add.setAttribute('aria-controls', 'vd-pick'); add.setAttribute('aria-expanded', String(!$('vd-pick').hidden))
+    add.style.padding = '0 .25rem'; add.prepend(el('i', 'pi pi-plus'))
+    $('vd-roles').replaceChildren(el('span', 'role sub', '訂閱者'), ...mine.map((g) => {
+      const c = chip(g), x = button('x', '×', () => member(g, false)); x.setAttribute('aria-label', `移除身分組：${g.name}`); c.append(x); return c
+    }), ...test(), add)
+    const rest = groups.filter((g) => !g.mine)
+    $('vd-pick').replaceChildren(...(rest.length ? rest.map((g) => button('chipf', g.name, () => member(g, true)))
+      : [el('span', 'muted', groups.length ? '已經在所有身分組裡' : '還沒有身分組')]))
+    $('cf-exempt-sum').textContent = ['實況主', '管理員', ...Object.keys(exempt).filter((k) => exempt[k]), ...groups.filter((g) => g.exempt).map((g) => g.name)].join('、')
+    filterViewers()
+  }
+  function editGroup(g) {
+    $('gr-h').textContent = g ? '編輯身分組' : '新增身分組'
+    $('gr-name').value = g?.name ?? ''; $('gr-color').value = g?.color ?? '#a78bfa'
+    $('gr-err').hidden = true; $('gr-del').hidden = !g
+    $('gr-name').oninput = () => { $('gr-err').hidden = true }
+    $('gr-name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('gr-ok').click() } }
+    $('gr-ok').onclick = () => {
+      const name = $('gr-name').value.trim()
+      const taken = ['全部', '實況主', '管理員', 'VIP', '訂閱者', '測試帳號', ...groups.filter((x) => x !== g).map((x) => x.name)]
+      const error = !name ? '請輸入名稱。' : taken.some((x) => x.toLowerCase() === name.toLowerCase()) ? '已經有同名的身分。' : ''
+      if (error) { $('gr-err').textContent = error; $('gr-err').hidden = false; return }
+      if (g) { g.name = name; g.color = $('gr-color').value }
+      else groups.push({ name, color: $('gr-color').value, n: 0, show: true, mine: false, exempt: false })
+      $('dlg-group').close(); renderGroups(); toast('success', `已儲存「${name}」。`)
+      ;(g ? $('vw-group-rows').rows[groups.indexOf(g)].querySelector('.icon-btn') : $('vw-group-add')).focus()
+    }
+    $('gr-del').onclick = () => ask(`刪除「${g.name}」？`, `${g.n} 位成員會移出這一組，觀眾本身不受影響。`, [], '刪除', (ok) => {
+      if (!ok) return
+      groups.splice(groups.indexOf(g), 1); $('dlg-group').close(); renderGroups(); $('vw-group-add').focus(); toast('success', `已刪除「${g.name}」。`)
+    }, true)
+    openDialog('group')
+  }
+  $('vw-group-add').addEventListener('click', () => (groups.length >= 20 ? toast('error', '最多 20 個身分組。') : editGroup(null)))
+  $('cf-exempt-btn').addEventListener('click', () => {
+    const check = (text, on, set) => {
+      const label = el('label', 'check'), box = el('input'); box.type = 'checkbox'; box.checked = on; box.disabled = !set; box.set = set
+      label.append(box, document.createTextNode(text)); return label
+    }
+    $('ex-list').replaceChildren(check('實況主、管理員', true), ...Object.keys(exempt).map((k) => check(k, exempt[k], (v) => { exempt[k] = v })),
+      ...groups.map((g) => check(g.name, g.exempt, (v) => { g.exempt = v })))
+    openDialog('exempt', (v) => {
+      if (v !== 'ok') return
+      $('ex-list').querySelectorAll('input').forEach((box) => box.set?.(box.checked)); renderGroups(); toast('success', '已更新不受影響的人。')
+    })
+  })
+  renderGroups()
+  // the four 詳細 buttons share one name otherwise
+  for (const b of $('vw-rows').querySelectorAll('[data-dialog="viewer"]')) b.setAttribute('aria-label', `詳細：${b.closest('tr').querySelector('.who').childNodes[1].textContent.trim()}`)
+
+  $('vw-form').addEventListener('submit', filterViewers)
+  // 補登 starts on today and the button names the day: a wrong check-in cannot be removed.
+  const today = () => new Date().toLocaleDateString('sv')
+  const day = () => $('vd-date').value.slice(5).replace('-', '/')
+  const syncDate = () => {
+    const v = $('vd-date').value
+    $('vd-add').disabled = !v || v > today()
+    $('vd-add').textContent = v === today() ? '登記今天' : v ? `補登 ${day()}` : '補登'
+  }
+  $('vd-date').addEventListener('input', syncDate)
+  $('vd-add').addEventListener('click', () => {
+    const what = $('vd-date').value === today() ? '登記今天' : `補登 ${day()} `
+    log(`${what}的打卡`); toast('success', `已${what}的打卡。`)
+  })
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-dialog="viewer"]')) return
+    $('vd-date').max = today(); $('vd-date').value = today(); syncDate()
+    $('vd-n').value = 1; $('vd-reason').value = ''; $('vd-deduct').disabled = false; $('vd-pick').hidden = true
+    $('vd-roles').lastElementChild.setAttribute('aria-expanded', 'false')
+  })
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-dialog="deduct"]')) { $('dd-n').value = 1; $('dd-r').value = ''; $('dd-ok').disabled = false }
+  })
+  // 扣印章 starts at 1 and stops at the stamps there are.
+  for (const [input, ok] of [[$('vd-n'), $('vd-deduct')], [$('dd-n'), $('dd-ok')]]) {
+    input.addEventListener('input', () => { const n = Number(input.value); ok.disabled = !Number.isInteger(n) || n < 1 || n > Number(input.max) })
+    ok.addEventListener('click', () => {
+      if (input === $('vd-n')) {
+        log(`扣 ${input.value} 格`)
+        const why = $('vd-reason').value.trim()
+        if (why) $('vd-audit').firstElementChild.append(el('span', 'muted', why))
+        $('vd-reason').value = ''
+      }
+      toast('success', `已扣小魚 ${input.value} 格，還有 ${input.max - input.value} 格可用。`)
+    })
+  }
+  $('vd-test').addEventListener('change', () => { log($('vd-test').checked ? '標為測試帳號' : '取消測試帳號'); renderGroups() })
+  $('vd-del').addEventListener('click', () => ask('刪除小魚？', '刪掉後無法復原。這位觀眾下次出現時會重新加回清單。',
+    ['刪除：身分組、測試帳號標記，以及這兩項的異動紀錄', '保留：打卡、扣印章（含紀錄）、計數器、聊天紀錄'], '刪除', (ok) => {
+      if (!ok) return
+      $('dlg-viewer').close(); document.querySelector('[data-me-roles]')?.closest('tr').remove()
+      groups.forEach((g) => { if (g.mine) { g.n--; g.mine = false } }); renderGroups(); toast('success', '已刪除小魚。')
+      ;($('vw-rows').querySelector('tr:not([hidden]) [data-dialog="viewer"]') ?? $('vw-q')).focus()
+    }, true))
 }
 // ---- modes, emergency stop, jumper meter, card editor preview ----
 const setMode = (name) => {
@@ -7468,6 +7704,7 @@ function markCurrent() {
   }
   if (refocus) document.querySelector(refocusSub ? `#subtabs [data-cat="${refocus}"]` : `.cat-tabs [data-go="${refocus}"]`)?.focus()
   render()
+  document.querySelector('.cat-tabs [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' })
 }
 const CATS = {
   'g-chat': [['聊天室', 'pi-comments', ['chat', 'chattpl', 'chatwin', 'chatfilter']], ['聊天機器人', 'pi-reply', ['bot', 'bottimer', 'botauto']]],
@@ -7953,6 +8190,7 @@ document.addEventListener('click', (e) => {
   const down = () => Object.keys(NEEDS).filter((k) => document.querySelector(`[data-conn-proto="${k}"]`)?.checked && document.querySelector(`[data-svc="${k}"]`)?.checked)
   // Pages of an OBS feature that are managed here only (playlists, library, viewer requests) work without OBS.
   const OBS_LOCAL = new Set(['bgmpl', 'bgmlib', 'bgmyt', 'avjump'])
+  const TWITCH_LOCAL = new Set(['viewers', 'roles']) // only 同步 needs Twitch there, and says so itself
   function renderObsState(obsDown) {
     const text = obsDown ? 'OBS 沒有連上' : 'OBS 已連線', color = obsDown ? 'var(--yellow)' : 'var(--green)'
     for (const id of ['obs-pill', 'scene-obs']) {
@@ -7973,7 +8211,7 @@ document.addEventListener('click', (e) => {
     document.querySelectorAll('[data-needs-obs], .modes button').forEach((b) => { b.disabled = off.includes('obs') })
     rows.forEach((li) => {
       li.querySelector('.ftag.conn')?.remove()
-      const miss = off.filter((k) => NEEDS[k].includes(li.dataset.feat))
+      const miss = off.filter((k) => NEEDS[k].includes(li.dataset.feat) && !(k === 'twitch' && TWITCH_LOCAL.has(li.dataset.feat)))
       if (!miss.length) return
       const t = document.createElement('span'); t.className = 'ftag conn'
       t.innerHTML = `<i class="pi pi-exclamation-triangle" aria-hidden="true"></i>${miss.map((k) => CONN_NAME[k]).join('、')} 沒連上，暫時不能用`
@@ -7982,7 +8220,7 @@ document.addEventListener('click', (e) => {
     // The pages of those features say so right under their title and tabs.
     document.querySelectorAll('.conn-warn').forEach((w) => w.remove())
     const pageNeeds = {}
-    off.forEach((k) => NEEDS[k].forEach((id) => (byId[id]?.dataset.pages || id).split(' ').forEach((pg) => { if (k === 'obs' && OBS_LOCAL.has(pg)) return; (pageNeeds[pg] ??= new Set()).add(k) })))
+    off.forEach((k) => NEEDS[k].forEach((id) => (byId[id]?.dataset.pages || id).split(' ').forEach((pg) => { if ((k === 'obs' && OBS_LOCAL.has(pg)) || (k === 'twitch' && TWITCH_LOCAL.has(pg))) return; (pageNeeds[pg] ??= new Set()).add(k) })))
     Object.entries(pageNeeds).forEach(([pg, ks]) => {
       const view = document.getElementById('view-' + pg); if (!view) return
       const names = [...ks].map((k) => CONN_NAME[k]).join('、')
@@ -7993,6 +8231,14 @@ document.addEventListener('click', (e) => {
     })
   }
   document.querySelectorAll('[data-conn-proto]').forEach((c) => c.addEventListener('change', renderConn))
+  document.querySelectorAll('[data-conn-proto]').forEach((c) => c.addEventListener('change', () => { document.getElementById('vw-sync-note').hidden = true }))
+  document.getElementById('vw-sync').addEventListener('click', () => {
+    const note = document.getElementById('vw-sync-note'), offline = down().includes('twitch'), need = !offline && !granted.has('viewers')
+    note.hidden = !offline && !need
+    if (note.hidden) return toast('success', '已從 Twitch 同步 312 位觀眾的身分。')
+    note.querySelector('p').textContent = offline ? '同步失敗：Twitch 沒有連上。清單沒有改變。' : '同步身分需要新的 Twitch 權限。'
+    note.querySelector('[data-go]').hidden = !offline; note.querySelector('[data-scope-feat]').hidden = offline
+  })
 
   // ---- 使用 Twitch / OBS: off turns its features off and locks them; on again restores what each was ----
   const unused = () => [...document.querySelectorAll('[data-svc]')].filter((c) => !c.checked).map((c) => c.dataset.svc)
@@ -8071,13 +8317,6 @@ document.addEventListener('click', (e) => {
     })
   })
 
-  function ask(title, text, items, okLabel, done) {
-    document.getElementById('fdep-h').textContent = title
-    document.getElementById('fdep-p').textContent = text
-    document.getElementById('fdep-list').innerHTML = items.map((t) => `<li>${t}</li>`).join('')
-    document.getElementById('fdep-ok').textContent = okLabel
-    openDialog('featdep', (v) => done(v === 'ok'))
-  }
   function needScope(li, done) {
     if (!li.dataset.scope || granted.has(li.dataset.feat)) return done(true)
     pickScopes([li], (ok) => done(ok && granted.has(li.dataset.feat)))
@@ -8129,7 +8368,7 @@ document.addEventListener('click', (e) => {
       scoped.map((li) => { const [c, i, t] = state(li); return `<tr><td>${name(li)}</td><td class="note when">${scopeText(li)}</td><td><span class="chip ${c}"><i class="pi ${i}"></i>${t}</span></td></tr>` }).join('')
     // A page whose feature is on without its scope says so under its title and opens the picker with it ticked.
     scoped.forEach((li) => (li.dataset.pages || '').split(' ').forEach((p) => {
-      const head = document.querySelector(`#view-${p} > .fp-head`); if (!head) return
+      const head = document.querySelector(`#view-${p} > .fp-head`); if (!head || p === 'viewers') return // asked at 同步
       let note = head.nextElementSibling?.classList.contains('need-scope') ? head.nextElementSibling : null
       if (!isOn(li) || granted.has(li.dataset.feat)) return note?.remove()
       if (!note) {
