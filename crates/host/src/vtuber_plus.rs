@@ -15,10 +15,14 @@ use axum::{
     extract::{State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, put},
 };
+use integrations::vtuber_plus::Expression;
 use serde::{Deserialize, Serialize};
-use tokio::{sync::watch, task::AbortHandle};
+use tokio::{
+    sync::{mpsc, watch},
+    task::AbortHandle,
+};
 use toolkit_core::{
     bus::{Event, EventBus},
     events::Source,
@@ -40,6 +44,8 @@ pub(crate) struct AvatarStatus {
     address: String,
     /// The WebSocket to VTuber Plus is open. VTuber Plus never replies, so this says nothing about commands.
     connected: bool,
+    /// The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own).
+    expression: Expression,
 }
 
 /// An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one.
@@ -80,7 +86,16 @@ pub(crate) struct VtuberPlusLink {
     status: Arc<watch::Sender<AvatarStatus>>,
     /// The current connection's number; a replaced one stops writing the status.
     generation: Arc<AtomicU64>,
-    task: Mutex<Option<AbortHandle>>,
+    /// The current connection's task and where its commands go.
+    task: Mutex<Option<(AbortHandle, mpsc::Sender<String>)>>,
+}
+
+/// Why a command was not sent.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum SendError {
+    NotConnected,
+    /// More commands are waiting than VTuber Plus takes in at once.
+    Busy,
 }
 
 impl VtuberPlusLink {
@@ -90,6 +105,7 @@ impl VtuberPlusLink {
         let status = Arc::new(watch::Sender::new(AvatarStatus {
             address: settings::load(&data_dir).vtuber_plus.address,
             connected: false,
+            expression: Expression::Neutral,
         }));
         let mut changes = status.subscribe();
         tokio::spawn(async move {
@@ -131,13 +147,14 @@ impl VtuberPlusLink {
         // Bumped before the status is reset: the old connection checks it under the status lock, so it cannot
         // write "connected" after this.
         let generation = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        if let Some(old) = current.take() {
+        if let Some((old, _)) = current.take() {
             old.abort();
         }
         let address = settings::load(&self.data_dir).vtuber_plus.address;
         self.status.send_replace(AvatarStatus {
             address: address.clone(),
             connected: false,
+            expression: Expression::Neutral,
         });
         if !self.modules.is_enabled(modules::AVATAR) {
             return;
@@ -146,17 +163,60 @@ impl VtuberPlusLink {
             return;
         };
         let (status, latest) = (self.status.clone(), self.generation.clone());
-        let task = tokio::spawn(integrations::vtuber_plus::run(url, move |connected| {
-            status.send_if_modified(|s| {
-                let changes =
-                    latest.load(Ordering::SeqCst) == generation && s.connected != connected;
-                if changes {
-                    s.connected = connected;
-                }
-                changes
-            });
-        }));
-        *current = Some(task.abort_handle());
+        let (commands, waiting) = mpsc::channel(COMMANDS_WAITING);
+        let task = tokio::spawn(integrations::vtuber_plus::run(
+            url,
+            waiting,
+            move |connected| {
+                status.send_if_modified(|s| {
+                    let changes =
+                        latest.load(Ordering::SeqCst) == generation && s.connected != connected;
+                    if changes {
+                        s.connected = connected;
+                        // VTuber Plus starts over at its own face when it comes back.
+                        s.expression = Expression::Neutral;
+                    }
+                    changes
+                });
+            },
+        ));
+        *current = Some((task.abort_handle(), commands));
+    }
+
+    /// Sends one command now, or says why not; a command is never kept for later.
+    pub(crate) fn send(&self, command: String) -> Result<(), SendError> {
+        if !self.status.borrow().connected {
+            return Err(SendError::NotConnected);
+        }
+        let current = self.task.lock().unwrap();
+        let Some((_, commands)) = current.as_ref() else {
+            return Err(SendError::NotConnected);
+        };
+        commands.try_send(command).map_err(|e| match e {
+            mpsc::error::TrySendError::Full(_) => SendError::Busy,
+            mpsc::error::TrySendError::Closed(_) => SendError::NotConnected,
+        })
+    }
+
+    /// Shows `expression` and remembers it as the current one.
+    pub(crate) fn express(&self, expression: Expression) -> Result<(), SendError> {
+        self.send(expression.command().into())?;
+        self.status.send_if_modified(|s| {
+            let changes = s.expression != expression;
+            s.expression = expression;
+            changes
+        });
+        Ok(())
+    }
+}
+
+/// Commands waiting for the socket, at most; VTuber Plus is on this machine, so they leave at once.
+const COMMANDS_WAITING: usize = 64;
+
+fn send_error(e: SendError) -> Response {
+    match e {
+        SendError::NotConnected => error(StatusCode::CONFLICT, "vtuber_plus.not_connected"),
+        SendError::Busy => error(StatusCode::SERVICE_UNAVAILABLE, "vtuber_plus.busy"),
     }
 }
 
@@ -166,6 +226,7 @@ pub(crate) fn routes(link: Arc<VtuberPlusLink>) -> Router {
             "/api/admin/vtuber-plus",
             get(vtuber_plus_status).put(set_vtuber_plus_address),
         )
+        .route("/api/admin/vtuber-plus/expression", put(set_expression))
         .with_state(link)
 }
 
@@ -216,4 +277,35 @@ pub(crate) async fn set_vtuber_plus_address(
     }
     link.restart();
     Json(link.status.borrow().clone()).into_response()
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct ExpressionBody {
+    expression: Expression,
+}
+
+/// Shows a face on the avatar (`neutral` goes back to its own).
+#[utoipa::path(
+    put,
+    path = "/api/admin/vtuber-plus/expression",
+    tag = "admin",
+    request_body = ExpressionBody,
+    responses(
+        (status = 200, body = AvatarStatus),
+        (status = 400, description = "`vtuber_plus.invalid_expression`", body = ErrorBody),
+        (status = 409, description = "`vtuber_plus.not_connected`", body = ErrorBody),
+        (status = 503, description = "`vtuber_plus.busy`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn set_expression(
+    State(link): State<Arc<VtuberPlusLink>>,
+    body: Result<Json<ExpressionBody>, JsonRejection>,
+) -> Response {
+    let Ok(Json(body)) = body else {
+        return error(StatusCode::BAD_REQUEST, "vtuber_plus.invalid_expression");
+    };
+    match link.express(body.expression) {
+        Ok(()) => Json(link.status.borrow().clone()).into_response(),
+        Err(e) => send_error(e),
+    }
 }

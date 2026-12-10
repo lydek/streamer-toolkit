@@ -4,7 +4,10 @@
 
 use std::time::Duration;
 
-use futures_util::StreamExt;
+use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::Message;
 
 use crate::Backoff;
 
@@ -22,18 +25,59 @@ pub fn url(address: &str) -> Option<String> {
     ))
 }
 
-/// Keeps a connection to `url` open, reconnecting with backoff (at most [`MAX_WAIT`] between attempts), and calls
-/// `report` with whether one is open each time that changes. Runs until aborted.
-pub async fn run(url: String, report: impl Fn(bool)) {
+/// The expressions VTuber Plus takes (VRM 0.x presets; names are case-sensitive).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Expression {
+    Joy,
+    Angry,
+    Sorrow,
+    Fun,
+    Surprised,
+    /// Back to the avatar's own face.
+    #[default]
+    Neutral,
+}
+
+impl Expression {
+    /// The command that shows it. VTuber Plus ignores a duration, so a face stays until another one is sent.
+    pub fn command(self) -> &'static str {
+        match self {
+            Self::Joy => "VTP_Expression:Joy",
+            Self::Angry => "VTP_Expression:Angry",
+            Self::Sorrow => "VTP_Expression:Sorrow",
+            Self::Fun => "VTP_Expression:Fun",
+            Self::Surprised => "VTP_Expression:Surprised",
+            Self::Neutral => "VTP_Expression:Neutral",
+        }
+    }
+}
+
+/// Keeps a connection to `url` open, reconnecting with backoff (at most [`MAX_WAIT`] between attempts), sends each
+/// command from `commands` while connected (ones that arrive while it is not are dropped), and calls `report` with
+/// whether one is open each time that changes. Runs until aborted.
+pub async fn run(url: String, mut commands: mpsc::Receiver<String>, report: impl Fn(bool)) {
     let mut backoff = Backoff::default();
     loop {
+        // Commands sent while disconnected were already refused; never play them late.
+        while commands.try_recv().is_ok() {}
         match tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(&url)).await {
-            Ok(Ok((mut socket, _))) => {
+            Ok(Ok((socket, _))) => {
                 backoff.up();
                 report(true);
                 tracing::info!("VTuber Plus connected");
-                // VTuber Plus sends nothing: the stream ends when it closes.
-                while let Some(Ok(_)) = socket.next().await {}
+                let (mut tx, mut rx) = socket.split();
+                loop {
+                    tokio::select! {
+                        // VTuber Plus sends nothing: the stream ends when it closes.
+                        incoming = rx.next() => if !matches!(incoming, Some(Ok(_))) { break },
+                        Some(command) = commands.recv() => {
+                            if tx.send(Message::text(command)).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
                 report(false);
                 tracing::info!("VTuber Plus disconnected");
             }
@@ -75,14 +119,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn expressions_use_the_case_vtuber_plus_expects() {
+        assert_eq!(Expression::Joy.command(), "VTP_Expression:Joy");
+        assert_eq!(Expression::Surprised.command(), "VTP_Expression:Surprised");
+        assert_eq!(Expression::default().command(), "VTP_Expression:Neutral");
+    }
+
     #[tokio::test]
-    async fn reports_connected_and_reconnects_after_vtuber_plus_closes() {
+    async fn sends_commands_and_reconnects_after_vtuber_plus_closes() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let (seen, mut reports) = mpsc::unbounded_channel();
-        let task = tokio::spawn(run(format!("ws://127.0.0.1:{port}/vtplus"), move |c| {
-            seen.send(c).unwrap();
-        }));
+        let (commands, waiting) = mpsc::channel(8);
+        let task = tokio::spawn(run(
+            format!("ws://127.0.0.1:{port}/vtplus"),
+            waiting,
+            move |c| {
+                seen.send(c).unwrap();
+            },
+        ));
         let next = async |reports: &mut mpsc::UnboundedReceiver<bool>| {
             tokio::time::timeout(Duration::from_secs(10), reports.recv())
                 .await
@@ -91,8 +147,15 @@ mod tests {
         };
 
         let (tcp, _) = listener.accept().await.unwrap();
-        let socket = tokio_tungstenite::accept_async(tcp).await.unwrap();
+        let mut socket = tokio_tungstenite::accept_async(tcp).await.unwrap();
         assert!(next(&mut reports).await);
+        commands.send("VTP_Confetti".into()).await.unwrap();
+        let got = tokio::time::timeout(Duration::from_secs(10), socket.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(got.into_text().unwrap().as_str(), "VTP_Confetti");
         // VTuber Plus closes: not connected, then connected again once it is back.
         drop(socket);
         assert!(!next(&mut reports).await);

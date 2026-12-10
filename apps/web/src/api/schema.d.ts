@@ -3577,6 +3577,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/vtuber-plus/expression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Shows a face on the avatar (`neutral` goes back to its own). */
+        put: operations["set_expression"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3837,6 +3854,8 @@ export interface components {
             address: string;
             /** @description The WebSocket to VTuber Plus is open. VTuber Plus never replies, so this says nothing about commands. */
             connected: boolean;
+            /** @description The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own). */
+            expression: components["schemas"]["Expression"];
         };
         /** @description An `avatar.status` event exactly as `/ws/admin` sends it; the snapshot keeps only the latest one. */
         AvatarStatusEvent: {
@@ -5324,6 +5343,14 @@ export interface components {
              * @description Records older than that, which a change to it would delete now.
              */
             count: number;
+        };
+        /**
+         * @description The expressions VTuber Plus takes (VRM 0.x presets; names are case-sensitive).
+         * @enum {string}
+         */
+        Expression: "joy" | "angry" | "sorrow" | "fun" | "surprised" | "neutral";
+        ExpressionBody: {
+            expression: components["schemas"]["Expression"];
         };
         /** @enum {string} */
         ExternalService: "twitch" | "obs";
@@ -17973,6 +18000,56 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_expression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpressionBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarStatus"];
+                };
+            };
+            /** @description `vtuber_plus.invalid_expression` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `vtuber_plus.not_connected` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `vtuber_plus.busy` */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

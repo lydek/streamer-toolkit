@@ -993,7 +993,7 @@ mod tests {
             version: 1,
             occurred_at: "2026-12-10T10:00:00.000Z".into(),
             source: Source::System,
-            payload: serde_json::json!({ "address": "localhost:4430", "connected": true }),
+            payload: serde_json::json!({ "address": "localhost:4430", "connected": true, "expression": "joy" }),
         });
         bus.retain("rehearsal.state", 1);
         bus.publish(toolkit_core::bus::Event {

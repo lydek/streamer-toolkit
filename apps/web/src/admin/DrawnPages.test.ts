@@ -2,6 +2,7 @@
 // Pages drawn ahead of their backend (UI-G): they render the prototype's layout empty, with backend actions disabled.
 import { mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
@@ -27,7 +28,7 @@ beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventLis
 async function page(component: Component, path: string) {
   const router = testRouter([{ path, component }])
   await router.push(path)
-  return mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue] } })
+  return mount({ template: '<RouterView />' }, { global: { plugins: [router, i18n, OpenVue, ToastService] } })
 }
 
 const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!

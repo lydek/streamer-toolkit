@@ -1,7 +1,7 @@
 use super::*;
 use axum::{extract::ws::WebSocketUpgrade, http::Method, routing::get};
 
-async fn call(
+pub(super) async fn call(
     app: &Router,
     method: Method,
     uri: &str,
@@ -25,22 +25,34 @@ async fn call(
     )
 }
 
-/// A VTuber Plus stand-in on this machine: accepts `/vtplus` and keeps the socket open without a word, as it does.
-async fn fake_vtuber_plus() -> String {
+/// The commands the fake VTuber Plus got, in order.
+pub(super) type Got = Arc<std::sync::Mutex<Vec<String>>>;
+
+/// A VTuber Plus stand-in on this machine: accepts `/vtplus`, keeps the socket open without a word, as it does, and
+/// notes each command.
+pub(super) async fn fake_vtuber_plus() -> (String, Got) {
+    let got: Got = Arc::default();
+    let noted = got.clone();
     let app = Router::new().route(
         "/vtplus",
-        get(|ws: WebSocketUpgrade| async move {
-            ws.on_upgrade(|mut socket| async move { while socket.recv().await.is_some() {} })
+        get(move |ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(move |mut socket| async move {
+                while let Some(Ok(message)) = socket.recv().await {
+                    if let Ok(text) = message.into_text() {
+                        noted.lock().unwrap().push(text.to_string());
+                    }
+                }
+            })
         }),
     );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("127.0.0.1:{}", listener.local_addr().unwrap().port());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    address
+    (address, got)
 }
 
 /// Waits until the status says `connected`, for at most 10 s.
-async fn wait_for(app: &Router, connected: bool) -> serde_json::Value {
+pub(super) async fn wait_for(app: &Router, connected: bool) -> serde_json::Value {
     for _ in 0..100 {
         let (_, status) = call(app, Method::GET, "/api/admin/vtuber-plus", None).await;
         if status["connected"] == connected {
@@ -58,7 +70,7 @@ async fn connects_only_to_this_machine_and_only_while_the_avatar_feature_is_on()
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        serde_json::json!({ "address": "localhost:4430", "connected": false })
+        serde_json::json!({ "address": "localhost:4430", "connected": false, "expression": "neutral" })
     );
 
     // Not on this machine: refused, and the address stays.
@@ -78,7 +90,7 @@ async fn connects_only_to_this_machine_and_only_while_the_avatar_feature_is_on()
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
         assert_eq!(body["code"], "vtuber_plus.invalid_address");
     }
-    let vtuber_plus = fake_vtuber_plus().await;
+    let (vtuber_plus, got) = fake_vtuber_plus().await;
     let (status, saved) = call(
         &app,
         Method::PUT,
@@ -97,7 +109,49 @@ async fn connects_only_to_this_machine_and_only_while_the_avatar_feature_is_on()
     let (status, _) = call(&app, Method::PUT, "/api/admin/modules/avatar", Some(on)).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     wait_for(&app, true).await;
+
+    // A face goes out as VTuber Plus spells it and becomes the current one; an unknown one is refused.
+    let joy = serde_json::json!({ "expression": "joy" });
+    let (status, now) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/vtuber-plus/expression",
+        Some(joy),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(now["expression"], "joy");
+    let odd = serde_json::json!({ "expression": "Joy" });
+    let (status, body) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/vtuber-plus/expression",
+        Some(odd),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "vtuber_plus.invalid_expression");
+    for _ in 0..100 {
+        if !got.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(*got.lock().unwrap(), ["VTP_Expression:Joy"]);
+
     let off = serde_json::json!({ "enabled": false });
     call(&app, Method::PUT, "/api/admin/modules/avatar", Some(off)).await;
-    wait_for(&app, false).await;
+    let now = wait_for(&app, false).await;
+    // Not connected: the face is back to the avatar's own, and none can be sent.
+    assert_eq!(now["expression"], "neutral");
+    let joy = serde_json::json!({ "expression": "joy" });
+    let (status, body) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/vtuber-plus/expression",
+        Some(joy),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "vtuber_plus.not_connected");
 }

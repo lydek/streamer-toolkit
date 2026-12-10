@@ -11865,6 +11865,66 @@
           }
         }
       }
+    },
+    "/api/admin/vtuber-plus/expression": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Shows a face on the avatar (`neutral` goes back to its own).",
+        "operationId": "set_expression",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpressionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`vtuber_plus.invalid_expression`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`vtuber_plus.not_connected`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`vtuber_plus.busy`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -12548,7 +12608,8 @@
         "description": "The `payload` of an `avatar.status` event, and the answer of `/api/admin/vtuber-plus`.",
         "required": [
           "address",
-          "connected"
+          "connected",
+          "expression"
         ],
         "properties": {
           "address": {
@@ -12558,6 +12619,10 @@
           "connected": {
             "type": "boolean",
             "description": "The WebSocket to VTuber Plus is open. VTuber Plus never replies, so this says nothing about commands."
+          },
+          "expression": {
+            "$ref": "#/components/schemas/Expression",
+            "description": "The face this toolkit sent last; `neutral` after a start or a disconnect (VTuber Plus cannot report its own)."
           }
         }
       },
@@ -16464,6 +16529,29 @@
             "format": "int64",
             "description": "Records older than that, which a change to it would delete now.",
             "minimum": 0
+          }
+        }
+      },
+      "Expression": {
+        "type": "string",
+        "description": "The expressions VTuber Plus takes (VRM 0.x presets; names are case-sensitive).",
+        "enum": [
+          "joy",
+          "angry",
+          "sorrow",
+          "fun",
+          "surprised",
+          "neutral"
+        ]
+      },
+      "ExpressionBody": {
+        "type": "object",
+        "required": [
+          "expression"
+        ],
+        "properties": {
+          "expression": {
+            "$ref": "#/components/schemas/Expression"
           }
         }
       },

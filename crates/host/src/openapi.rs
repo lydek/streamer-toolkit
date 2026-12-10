@@ -135,6 +135,7 @@ use crate::{
         card_packs::delete_pack,
         vtuber_plus::vtuber_plus_status,
         vtuber_plus::set_vtuber_plus_address,
+        vtuber_plus::set_expression,
         obs::routes::obs_overview,
         obs::routes::update_obs,
         obs::routes::switch_scene,
