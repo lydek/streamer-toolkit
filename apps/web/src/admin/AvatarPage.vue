@@ -1,7 +1,7 @@
 <template>
-  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection. Expressions, interactions and VSeeFace are not built yet (grey); the
-       interaction examples show in dev mode only. -->
-  <FullPage>
+  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection and its faces. Interactions and VSeeFace are not built yet (grey);
+       the interaction examples show in dev mode only. -->
+  <FullPage :status="status?.connected ? t('avatar.current', { face: t(`avatar.face.${status.expression}`) }) : undefined">
     <div class="avatar">
       <div class="apps">
         <section class="tbl-wrap" aria-labelledby="av-vtuberPlus">
@@ -24,7 +24,15 @@
       <section class="tbl-wrap" aria-labelledby="av-faces">
         <h3 id="av-faces" class="tbl-head">{{ t('avatar.faces') }}</h3>
         <div class="faces">
-          <Button v-for="f in FACES" :key="f" :label="t(`avatar.face.${f}`)" severity="secondary" disabled />
+          <Button
+            v-for="f in FACES"
+            :key="f"
+            :label="t(`avatar.face.${f}`)"
+            :severity="status?.expression === f ? undefined : 'secondary'"
+            :aria-pressed="status?.expression === f"
+            :disabled="!status?.connected"
+            @click="express(f)"
+          />
         </div>
       </section>
 
@@ -62,16 +70,29 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import { useToast } from 'openvue/usetoast'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
+import { errorToast } from './toasts'
 
-const FACES = ['joy', 'angry', 'sorrow', 'fun', 'surprised', 'neutral']
+const FACES: Schemas['Expression'][] = ['joy', 'angry', 'sorrow', 'fun', 'surprised', 'neutral']
 
 const { t } = useI18n()
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
+const toast = useToast()
+// The page follows the face from `avatar.status`; a refusal (VTuber Plus just closed) shows as a toast.
+async function express(expression: Schemas['Expression']) {
+  try {
+    await api(client.PUT('/api/admin/vtuber-plus/expression', { body: { expression } }))
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+  }
+}
 const preview = shallowRef<typeof import('./preview/scene')>()
 // Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
 if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.value = m))

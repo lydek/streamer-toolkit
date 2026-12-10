@@ -395,6 +395,7 @@
     "setup": "設定",
     "connected": "已連線 · {url}",
     "notConnected": "未連線",
+    "current": "目前表情：{face}",
     "faces": "表情",
     "face": {
       "joy": "開心",
