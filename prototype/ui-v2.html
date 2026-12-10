@@ -1130,9 +1130,24 @@ kbd { display: inline-block; min-width: 1.5rem; padding: 0.0625rem 0.375rem; bor
 .meter { position: relative; height: 0.75rem; border-radius: 999px; background: var(--s700); overflow: hidden; max-width: 20rem; }
 .meter i { display: block; height: 100%; background: var(--green); transform-origin: left; transition: transform .12s; }
 .meter .thr { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--yellow); }
-.combos { display: grid; gap: 0.75rem; padding: 0 1.25rem 1.25rem; }
+.combos { display: grid; align-content: start; gap: 0.75rem; max-height: min(34rem, 50vh); overflow-y: auto; padding: 0 1.25rem 1.25rem; }
 .combo { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: center; padding: 0.75rem; border-radius: var(--radius); background: var(--s800); }
 .combo.on { box-shadow: inset 0 0 0 2px var(--green); }
+.jp-slot { display: grid; grid-template-columns: 3.5rem 1fr 6.5rem; gap: 0.5rem; align-items: center; padding: 0.25rem 0; }
+.jp-slot .thumb { position: relative; height: 3.5rem; border-radius: 4px; background: var(--c); }
+.jp-slot .thumb button { position: absolute; top: -0.375rem; right: -0.375rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--s500); border-radius: 999px; background: var(--s900); color: var(--s300); font-size: 0.75rem; line-height: 1; cursor: pointer; }
+.jp-slot .btn { justify-content: center; }
+.jp-slot .thumb { cursor: pointer; }
+.jp-slot .thumb.jp-blank { display: grid; place-items: center; box-sizing: border-box; border: 1px dashed var(--s500); color: var(--s400); font-size: 1.25rem; }
+.jp-slot.over .thumb { outline: 2px solid var(--primary); outline-offset: 2px; }
+#jp-sets .combo > div:last-child { justify-content: flex-end; }
+#jp-sets .btn { white-space: nowrap; }
+#jp-sets b, #jpdel-msg { overflow-wrap: anywhere; }
+#jp-sets .btn-text { color: color-mix(in srgb, var(--primary) 85%, var(--s0)); }
+/* one box around the three prototype states, not one per choice */
+.feat-proto.jp-demo { flex-wrap: wrap; gap: 0.25rem 0.875rem; margin: 0 0 0.75rem; padding: 0.25rem 0.625rem; border: 1px dashed var(--yellow); border-radius: var(--radius); color: var(--yellow); }
+.feat-proto.jp-demo > label { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0; border: 0; }
+@media (max-width: 600px) { #jp-sets .combo { grid-template-columns: 1fr; } }
 .trio { grid-column: 1; display: flex; gap: 0.375rem; }
 .trio span { display: grid; place-items: end center; width: 3.5rem; height: 3.5rem; padding-bottom: 0.125rem; border-radius: 4px; background: var(--c); font-size: 0.6875rem; color: var(--s300); }
 .outfits { display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 0 1.25rem 0.5rem; }
@@ -1640,7 +1655,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 @media (max-width: 900px) { .appbar { margin-left: -1.25rem; margin-right: -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; } }
 @media (max-width: 600px) { .appbar .topbar { margin-bottom: 0.625rem; } }
 /* scrollbars: theme colored, stronger on hover; the app's windows show them as overlay scrollbars (no width) */
-* { scrollbar-color: var(--s700) transparent; }
+/* prototype only: thin keeps them slim in a browser too; the app must not copy it (WebView2 would bring back classic scrollbars) */
+* { scrollbar-width: thin; scrollbar-color: var(--s700) transparent; }
 *:hover { scrollbar-color: var(--s600) transparent; }
 .tabbar > .tb-edit-direct { color: var(--s400); }
 .tabbar > .tb-edit-direct[hidden], .tabbar > #tb-more[hidden] { display: none !important; }
@@ -1900,6 +1916,8 @@ body:not(.l-tabs) .appbar > .topbar { margin-bottom: 0.875rem; }
 .feat-head .input { flex: 1 1 14rem; max-width: 22rem; }
 .feat-proto { display: inline-flex; align-items: center; gap: 0.375rem; margin-left: auto; font-size: 0.8125rem; color: var(--s400); }
 .feat-proto.conn-proto { margin-left: 0; }
+/* prototype-only switches, not part of the app: dashed yellow so they stand apart */
+label.feat-proto, .feat-proto > label, button.feat-proto { padding: 0.25rem 0.625rem; border: 1px dashed var(--yellow); border-radius: var(--radius); color: var(--yellow); cursor: pointer; }
 .svc-use { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0.5rem 1.5rem; margin-bottom: 1rem; padding: 0.875rem 1.125rem; }
 .svc { display: flex; align-items: center; gap: 0.75rem; }
 .svc .svc-t { display: grid; margin-right: auto; }
@@ -3848,24 +3866,23 @@ openvue 1 — MIT
     </section>
     <section aria-labelledby="jp-h">
       <div class="sec-head"><h2 id="jp-h">跳跳（麥克風形象）</h2><span class="muted">講話、待機、AFK 自動換圖</span><button class="chip canceled src-link" type="button" style="margin-left:auto" data-go="obssrc">還沒加入 OBS</button></div>
+      <div class="feat-proto jp-demo" role="radiogroup" aria-labelledby="jp-demo-l"><span id="jp-demo-l">原型：</span><label><input type="radio" name="jp-demo" value="ok" checked>正常</label><label><input type="radio" name="jp-demo" value="off">OBS 沒有連上</label><label><input type="radio" name="jp-demo" value="quiet">很久沒講話</label></div>
       <div class="split">
         <section class="card">
           <div class="rows">
-            <div class="row"><label for="jp-mic">麥克風</label><select id="jp-mic" class="select"><option>麥克風（USB Audio）</option></select></div>
-            <div class="row"><span>即時音量</span><div class="meter"><i id="jp-meter" style="transform:scaleX(.42)"></i><b class="thr" style="left:30%" title="講話門檻"></b></div></div>
+            <!-- the mic is one of OBS's audio inputs; the level comes from OBS's volume meters -->
+            <div class="row"><label for="jp-mic">麥克風</label><select id="jp-mic" class="select"><option>麥克風</option><option>桌面音訊</option></select></div>
+            <div class="row"><span>即時音量</span><div class="vol"><div class="meter" role="meter" aria-label="麥克風音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42" style="flex:1;max-width:none"><i id="jp-meter" style="transform:scaleX(.42)"></i><b class="thr" style="left:30%" title="講話門檻"></b></div><output id="jp-state" aria-live="off">待機</output></div></div>
+            <div class="banner error" id="jp-off" role="status" hidden><i class="pi pi-exclamation-triangle" aria-hidden="true"></i><span>OBS 沒有連上</span><button class="btn btn-secondary" type="button" data-go="settings" data-section-go="connections">前往連線</button></div>
             <div class="row"><label for="jp-thr">講話門檻</label><div class="vol"><input id="jp-thr" type="range" value="30"><output>30%</output></div></div>
-            <div class="row" style="grid-template-columns:1fr auto"><span>擋低頻雜音（高通濾波）</span><label class="switch"><input type="checkbox" role="switch" checked aria-label="高通濾波"><span></span></label></div>
             <div class="row"><label for="jp-sm">平滑（不讓敲鍵盤觸發）</label><div class="vol"><input id="jp-sm" type="range" value="60"><output>60%</output></div></div>
-            <div class="row"><label for="jp-afk">多久沒聲音算 AFK</label><span><input id="jp-afk" class="input" type="number" value="3" style="max-width:5rem"> 分鐘（0 = 不切換）</span></div>
+            <div class="row"><label for="jp-afk">多久沒講話算 AFK</label><span><input id="jp-afk" class="input" type="number" value="3" min="0" max="60" style="max-width:5rem" aria-describedby="jp-afk-u"> <span id="jp-afk-u">分鐘（0 = 不切換）</span></span></div>
             <div class="row"><label for="jp-anim">切換動畫</label><select id="jp-anim" class="select"><option>跳一下</option><option>淡入淡出</option><option>縮放</option><option>滑入</option><option>直接切換</option></select></div>
           </div>
         </section>
         <section class="card">
-          <div class="card-head"><h2>圖片組合</h2><button class="btn btn-text push" type="button"><i class="pi pi-plus"></i>新增組合</button></div>
-          <div class="combos">
-            <div class="combo on"><b>平常 <span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span></b><div class="trio"><span style="--c:#3a2f5a">講話</span><span style="--c:#2f3a5a">待機</span><span style="--c:#33384f">AFK</span></div></div>
-            <div class="combo"><b>聖誕節</b><div class="trio"><span style="--c:#5a2f35">講話</span><span style="--c:#2f5a3a">待機</span><span style="--c:#4b4a2f">AFK</span></div><button class="btn btn-secondary" type="button" data-toast="success:已換成「聖誕節」。">使用</button></div>
-          </div>
+          <div class="card-head"><h2>圖片組合</h2><button class="btn btn-text push" type="button" id="jp-add"><i class="pi pi-plus"></i>新增組合</button></div>
+          <div class="combos" id="jp-sets"></div>
         </section>
       </div>
     </section>
@@ -5055,6 +5072,32 @@ openvue 1 — MIT
     </div>
   </form>
 </dialog>
+<!-- 跳跳: one dialog adds and edits an image set; 刪除 only while editing, and not for the set in use unless it is the last -->
+<dialog class="dlg" id="dlg-jpset" aria-labelledby="jpset-h">
+  <form method="dialog">
+    <div class="dlg-body">
+      <h2 id="jpset-h">新增組合</h2>
+      <div class="field"><label for="jpset-name">名稱</label><input id="jpset-name" class="input" style="width:100%;max-width:none" maxlength="40"></div>
+      <div id="jpset-imgs"></div>
+      <p class="field-error" id="jpset-error" role="alert" hidden></p>
+      <p class="help">沒放的圖沿用待機圖。<br>PNG、JPEG、GIF、WebP，每張最多 5 MB。</p>
+      <p class="help" id="jpset-del-why" hidden>使用中的組合要先換成別組才能刪。</p>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-text btn-danger-text" type="button" data-close="delete" style="margin-right:auto" id="jpset-del"><i class="pi pi-trash"></i>刪除</button>
+      <button class="btn btn-text" type="button" data-close>取消</button>
+      <button class="btn btn-primary" value="save" id="jpset-save">儲存</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dlg" id="dlg-jpset-delete" aria-labelledby="jpdel-h">
+  <div class="dlg-body"><h2 id="jpdel-h">刪除組合？</h2><p id="jpdel-msg"></p></div>
+  <div class="dlg-foot">
+    <button class="btn btn-text" type="button" data-close autofocus>取消</button>
+    <button class="btn btn-danger" type="button" data-close="delete">刪除</button>
+  </div>
+</dialog>
+
 <dialog class="dlg dlg-wide" id="dlg-vtpact" aria-labelledby="vtpact-h">
   <form method="dialog">
     <div class="dlg-body">
@@ -6444,7 +6487,19 @@ document.getElementById('estop').addEventListener('click', () => {
   document.querySelectorAll('.pq-list li').forEach((li) => li.remove())
   toast('warn', '已停止正在播的 1 個、取消排隊中的 2 個；已記錄的資料不受影響。')
 })
-setInterval(() => { if (document.hidden) return; const m = document.getElementById('jp-meter'); if (m && !m.closest('[hidden]')) m.style.transform = `scaleX(${(0.15 + Math.random() * 0.6).toFixed(2)})` }, 300)
+// 跳跳: made-up speech (a few seconds talking, a few quiet) and the state it gives
+setInterval(() => {
+  const $ = (id) => document.getElementById(id), m = $('jp-meter')
+  if (document.hidden || !m || m.closest('[hidden]')) return
+  const demo = document.querySelector('input[name="jp-demo"]:checked').value
+  const off = demo === 'off', quiet = demo === 'quiet'
+  const level = off || quiet ? 0 : (Math.floor(Date.now() / 3000) % 2 ? 0.4 : 0.08) + Math.random() * 0.12
+  m.style.transform = `scaleX(${level.toFixed(2)})`
+  m.parentElement.setAttribute('aria-valuenow', Math.round(level * 100))
+  const talking = level * 100 > $('jp-thr').value
+  $('jp-state').textContent = talking ? '講話' : quiet && +$('jp-afk').value > 0 ? 'AFK' : '待機'
+  $('jp-state').style.color = talking ? 'var(--green)' : ''
+}, 300)
 // 集點卡 progress from the lifetime count and 集點卡格數 (docs/modules/checkin.md): up to 20 slots as dots, more as a bar; text "stamps/slots" either way
 {
   const renderStamps = () => {
@@ -6989,6 +7044,110 @@ splitPage('alerts', 'alertev', '每種事件', 'pi-list', 'tint-yellow', 'sectio
 document.querySelector('#view-alertev .fp-head h1').insertAdjacentHTML('afterend', '<span class="sub">9 種事件</span>') // 特效 itself has no subtitle (no daily count)
 splitPage('avatar', 'avoutfit', '換裝', 'pi-user', 'tint-yellow', 'section[aria-labelledby="vt-h"]')
 splitPage('avatar', 'avjump', '跳跳', 'pi-microphone', 'tint-green', 'section[aria-labelledby="jp-h"]')
+// 跳跳 image sets: add, edit, use, delete. Swatch colours stand in for images; picking a file previews it.
+{
+  const $ = (id) => document.getElementById(id)
+  const SLOTS = [['idle', '待機（必填）'], ['talk', '講話'], ['afk', 'AFK']]
+  const isFile = (e) => e.dataTransfer.types.includes('Files')
+  const sets = [
+    { name: '平常', on: true, img: { talk: '#3a2f5a', idle: '#2f3a5a', afk: '#33384f' } },
+    { name: '聖誕節', img: { talk: '#5a2f35', idle: '#2f5a3a', afk: '#4b4a2f' } },
+    // enough to overflow the card, to show the list scrolling
+    ...['萬聖節', '新年', '睡衣', '夏天', '遊戲夜', '生日'].map((name, i) => ({ name, img: { idle: `hsl(${i * 60} 30% 27%)`, talk: `hsl(${i * 60 + 20} 30% 27%)`, afk: `hsl(${i * 60 + 40} 20% 25%)` } })),
+  ]
+  const btn = (label, cls, click) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label; b.onclick = click; return b }
+  function draw(focus) {
+    $('jp-sets').replaceChildren(...sets.map((set) => {
+      const el = document.createElement('div'); el.className = set.on ? 'combo on' : 'combo'
+      el.innerHTML = '<b><span></span></b><div class="trio"><span>待機</span><span>講話</span><span>AFK</span></div><div style="display:flex;gap:.25rem"></div>'
+      el.querySelector('b span').textContent = set.name
+      if (set.on) el.querySelector('b').insertAdjacentHTML('beforeend', ' <span class="tag" style="background:var(--t-green);color:var(--green)">使用中</span>')
+      el.querySelectorAll('.trio span').forEach((s, i) => s.style.setProperty('--c', set.img[SLOTS[i][0]] || set.img.idle))
+      const acts = el.lastChild
+      if (!set.on) acts.append(btn('使用', 'btn-secondary', () => { sets.forEach((s) => { s.on = s === set }); draw(set); toast('success', `已換成「${set.name}」。`) }))
+      acts.append(btn('編輯', 'btn-text', () => edit(set)))
+      acts.querySelectorAll('button').forEach((b) => b.setAttribute('aria-label', `${b.textContent}：${set.name}`))
+      return el
+    }))
+    if (!sets.length) $('jp-sets').innerHTML = '<p class="muted">還沒有圖片組合</p>'
+    if (focus) $('jp-sets').children[sets.indexOf(focus)].lastChild.lastChild.focus()
+  }
+  function edit(set) {
+    const img = { ...set?.img }
+    $('jpset-h').textContent = set ? '編輯組合' : '新增組合'
+    $('jpset-name').value = set?.name ?? ''
+    $('jpset-del').hidden = !set
+    $('jpset-del').disabled = !!set?.on && sets.length > 1
+    $('jpset-del-why').hidden = !$('jpset-del').disabled
+    if ($('jpset-del').disabled) $('jpset-del').setAttribute('aria-describedby', 'jpset-del-why')
+    else $('jpset-del').removeAttribute('aria-describedby')
+    $('jpset-error').hidden = true
+    const slots = (focusAt) => {
+      $('jpset-imgs').replaceChildren(...SLOTS.map(([key, label], at) => {
+        const row = document.createElement('div'); row.className = 'jp-slot'
+        row.innerHTML = `<span class="thumb"></span><span>${label}</span>`
+        row.firstChild.style.setProperty('--c', img[key] || 'var(--s800)')
+        const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/gif,image/webp'; file.hidden = true
+        const take = (f) => {
+          if (!f) return
+          const bad = !file.accept.split(',').includes(f.type) ? '只能用 PNG、JPEG、GIF、WebP 圖片。' : f.size > 5 * 1024 * 1024 ? '圖片超過 5 MB。' : ''
+          $('jpset-error').textContent = bad; $('jpset-error').hidden = !bad
+          if (!bad) { img[key] = `url(${URL.createObjectURL(f)}) center/contain no-repeat`; slots(at) }
+        }
+        file.onchange = () => take(file.files[0])
+        // mouse shortcuts; the keyboard uses the button beside it
+        const thumb = row.firstChild
+        thumb.title = '點一下或把圖片拖進來'
+        if (!img[key]) { thumb.classList.add('jp-blank'); thumb.textContent = '+' }
+        thumb.onclick = (e) => { if (e.target === thumb) file.click() }
+        row.ondragover = (e) => { if (!isFile(e)) return; e.preventDefault(); row.classList.add('over') }
+        row.ondragleave = (e) => { if (!row.contains(e.relatedTarget)) row.classList.remove('over') }
+        row.ondrop = (e) => { if (!isFile(e)) return; e.preventDefault(); row.classList.remove('over'); take(e.dataTransfer.files[0]) }
+        const pick = btn(img[key] ? '換圖' : '選擇圖片', 'btn-secondary', () => file.click())
+        pick.setAttribute('aria-label', `${pick.textContent}：${label.replace('（必填）', '')}`)
+        row.append(pick, file)
+        if (img[key] && key !== 'idle') {
+          const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'
+          x.title = '移除'; x.setAttribute('aria-label', `移除${label}圖片`); x.onclick = () => { delete img[key]; slots(at) }
+          row.firstChild.append(x)
+        }
+        return row
+      }))
+      $('jpset-save').disabled = !img.idle
+      if (focusAt !== undefined) $('jpset-imgs').children[focusAt].querySelector('.btn').focus()
+    }
+    slots()
+    const done = (v) => {
+      if (v === 'delete') {
+        $('jpdel-msg').textContent = `「${set.name}」和它的圖片會刪掉。`
+        openDialog('jpset-delete', (a) => { if (a !== 'delete') return openDialog('jpset', done); sets.splice(sets.indexOf(set), 1); draw(); $('jp-add').focus(); toast('success', `已刪除「${set.name}」。`) })
+      } else if (v === 'save') {
+        const name = $('jpset-name').value.trim() || '未命名'
+        if (set) { Object.assign(set, { name, img }); toast('success', `已儲存「${name}」。`) }
+        else { set = { name, img, on: !sets.length }; sets.push(set); toast('success', `已新增「${name}」。`) }
+        draw(set)
+      }
+    }
+    openDialog('jpset', done)
+  }
+  $('jp-add').onclick = () => edit()
+  // a file that misses a slot must not make the browser open it; dragged text still drops into the name
+  for (const type of ['dragover', 'drop']) $('dlg-jpset').addEventListener(type, (e) => { if (isFile(e)) e.preventDefault() })
+  $('jp-thr').addEventListener('input', (e) => { $('jp-meter').nextElementSibling.style.left = `min(${e.target.value}%, calc(100% - 2px))` })
+  const obs = document.querySelector('[data-conn-proto="obs"]')
+  const demo = (value) => document.querySelector(`input[name="jp-demo"][value="${value}"]`)
+  const showObs = () => {
+    const off = obs.checked
+    if (off) demo('off').checked = true
+    else if (demo('off').checked) demo('ok').checked = true
+    $('jp-off').hidden = !off; $('jp-mic').disabled = off
+    if (off) $('jp-meter').style.transform = 'scaleX(0)'
+  }
+  document.querySelectorAll('input[name="jp-demo"]').forEach((r) => { r.onchange = () => { obs.checked = r.value === 'off'; obs.dispatchEvent(new Event('change')) } })
+  obs.addEventListener('change', showObs)
+  showObs()
+  draw()
+}
 document.querySelector('#view-avoutfit .sub').textContent = 'veadotube mini · 觀眾兌換後選衣服'
 document.querySelector('#view-avjump .sub').textContent = '麥克風形象 · 講話、待機、AFK 自動換圖'
 document.querySelector('#view-avatar .sub').textContent = '目前表情：開心'
@@ -7137,6 +7296,7 @@ let offPages = new Set()
       if (n > 0) { after.after(li); after = li }
     })
   })
+  document.querySelector('li[data-feat="avjump"] .ftag').textContent = '需要 OBS'
   document.querySelector('li[data-feat="scene"]').dataset.pages = 'scene modes'
   delete document.querySelector('li[data-feat="mixer"]').dataset.affects
   const GROUP_OF = { chat: 'g-chat', act: 'g-act', media: 'g-media', view: 'g-view' }
@@ -7576,12 +7736,12 @@ document.addEventListener('click', (e) => {
   // ---- connection: features that cannot work while Twitch or OBS is not connected ----
   const NEEDS = {
     twitch: ['streaminfo', 'song', 'chat', 'chatfilter', 'bot', 'alerts', 'polls', 'rewards', 'redemption', 'checkin', 'viewers', 'roles', 'leaderboard', 'credits', 'so', 'raid', 'marathon', 'ovgoal'],
-    obs: ['scene', 'mixer', 'obssrc', 'bgm'],
+    obs: ['scene', 'mixer', 'obssrc', 'bgm', 'avjump'],
   }
   const CONN_NAME = { twitch: 'Twitch', obs: 'OBS' }
   const down = () => Object.keys(NEEDS).filter((k) => document.querySelector(`[data-conn-proto="${k}"]`)?.checked && document.querySelector(`[data-svc="${k}"]`)?.checked)
   // Pages of an OBS feature that are managed here only (playlists, library, viewer requests) work without OBS.
-  const OBS_LOCAL = new Set(['bgmpl', 'bgmlib', 'bgmyt'])
+  const OBS_LOCAL = new Set(['bgmpl', 'bgmlib', 'bgmyt', 'avjump'])
   function renderObsState(obsDown) {
     const text = obsDown ? 'OBS 沒有連上' : 'OBS 已連線', color = obsDown ? 'var(--yellow)' : 'var(--green)'
     for (const id of ['obs-pill', 'scene-obs']) {
