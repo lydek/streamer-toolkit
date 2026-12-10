@@ -184,6 +184,8 @@ test('switch rows: a long label stays on one line with the switch at the right e
       expect(s!.y, `${at}: switch beside the label`).toBeLessThan(l!.y + l!.height)
     }
     const row = page.locator('#sr-hint').locator('xpath=..')
+    // A screen reader reads the hint with the switch (its input, through `pt`).
+    await expect(row.getByRole('switch')).toHaveAccessibleDescription(/\S/)
     const [r, h] = await Promise.all([row.boundingBox(), row.locator('.hint').boundingBox()])
     expect(h!.x - r!.x, `hint at ${width}px, ${textSize}%: starts under the label`).toBeLessThan(2)
     expect(h!.width, `hint at ${width}px, ${textSize}%: spans the row`).toBeGreaterThan(r!.width - 2)
