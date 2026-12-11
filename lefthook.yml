@@ -12,7 +12,7 @@ pre-commit:
     translations:
       run: node scripts/check-translations.mjs
 
-# Same steps as .github/workflows/ci.yml's web, rust and fakes-ui jobs, run in a row; stops at the first failure to catch red
+# Same steps as .github/workflows/ci.yml's web, rust, fakes-ui and prototype jobs, run in a row; stops at the first failure to catch red
 # pushes before CI.
 # shortcut: checks the working tree, not the pushed commits; CI re-runs on the pushed commit.
 # Keep this list in sync with ci.yml. The frontend must build first: the host embeds apps/web/dist.
@@ -23,6 +23,8 @@ pre-commit:
 # Exclude lists name only what a job provably ignores, so any other file
 # (lefthook.yml, .github/, package.json, pnpm-lock.yaml, scripts/) runs it:
 # - Docs never affect a check except translations; docs/decisions.md feeds the license allowlist.
+# - apps/web/prototype/ builds on the app and nothing imports it: only the prototype steps check it (web-lint runs
+#   eslint over it too). Frontend changes run those steps as well.
 # - prototype/ is a static HTML mock-up and .agents/ and .claude/ hold agent skills and settings; no check reads them.
 # - Frontend and script checks ignore Rust, except five files they read (WEB_READS_RUST in scripts/ci-changes.mjs);
 #   those live in crates/host/ and apps/desktop/, so those folders still run them here.
@@ -45,6 +47,7 @@ pre-push:
         - "docs/en/**"
         - "docs/modules/**"
         - "prototype/**"
+        - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
         - "crates/{arch-tests,core,fakes,integrations,modules}/**"
@@ -60,6 +63,7 @@ pre-push:
         - "*.md"
         - "docs/**"
         - "prototype/**"
+        - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
         - "crates/{arch-tests,core,fakes,integrations,modules}/**"
@@ -76,8 +80,27 @@ pre-push:
         - "*.md"
         - "docs/**"
         - "prototype/**"
+        - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
+    - name: prototype
+      run: pnpm --filter web proto:check
+      exclude:
+        - "*.md"
+        - "docs/**"
+        - "prototype/**"
+        - ".agents/**"
+        - ".claude/**"
+        - "apps/web/e2e/**"
+        - "apps/desktop/**"
+        - "crates/**"
+        - "Cargo.{toml,lock}"
+        - "rust-toolchain.toml"
+        - "deny.toml"
+    # proto:check only lists copies behind their app file; a push that changes the prototype must have caught up.
+    - name: prototype-copies-current
+      run: node apps/web/prototype/upstream.mjs
+      glob: "apps/web/prototype/**"
     - name: api-gen
       run: pnpm api:gen
       exclude: *docs
@@ -108,6 +131,7 @@ pre-push:
         - "apps/web/src/locales/**"
         - "apps/web/e2e/**"
         - "prototype/**"
+        - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
     - name: fakes-panel

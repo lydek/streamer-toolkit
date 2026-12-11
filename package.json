@@ -10,6 +10,7 @@
     "prepare": "lefthook install",
     "tauri": "tauri",
     "web:dev": "pnpm --filter web dev",
+    "proto:dev": "pnpm --filter web proto",
     "web:build": "pnpm --filter web build",
     "check:translations": "node scripts/check-translations.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",

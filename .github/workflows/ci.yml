@@ -21,6 +21,8 @@ jobs:
       web: ${{ steps.changes.outputs.web }}
       rust: ${{ steps.changes.outputs.rust }}
       fakes_ui: ${{ steps.changes.outputs.fakes_ui }}
+      prototype: ${{ steps.changes.outputs.prototype }}
+      prototype_touched: ${{ steps.changes.outputs.prototype_touched }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -166,10 +168,51 @@ jobs:
       - name: Fake services control panel tests
         run: cargo test -p fakes --features ui --lib --bins
 
+  # apps/web/prototype/ (docs/dev.md 原型 app) builds on the app's source, so frontend PRs run it too; a prototype-only
+  # PR runs this job instead of `web`'s frontend steps and `rust`.
+  prototype:
+    needs: changes
+    if: needs.changes.outputs.prototype == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # One command per step: Windows pwsh reports only the last native exit code.
+      - run: pnpm --filter web exec eslint prototype
+      - run: pnpm --filter web proto:typecheck
+      - run: pnpm --filter web proto:test
+      - run: pnpm --filter web proto:build
+      # Broken copies always fail; copies behind their app file fail only a PR that changes the prototype.
+      - name: Copied pages against the app
+        run: node apps/web/prototype/upstream.mjs ${{ needs.changes.outputs.prototype_touched != 'true' && '--allow-behind' || '' }}
+
+      - name: Playwright version
+        id: playwright
+        run: '"version=$((pnpm --filter web exec playwright --version) -replace ''\s'', ''-'')" >> $env:GITHUB_OUTPUT'
+      - uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Playwright Chromium
+        run: pnpm --filter web exec playwright install chromium
+      - name: Each page shows
+        run: node apps/web/prototype/smoke.mjs
+      - name: The dev server refuses secrets
+        run: node apps/web/prototype/deny.mjs
+      - name: Nothing leaves the prototype
+        run: node apps/web/prototype/accept.mjs
+
   # The one required check. A skipped required check counts as passing, so this runs always and accepts
   # `skipped` only where the PR's files allow it.
   check:
-    needs: [changes, web, rust, deny, fakes-ui]
+    needs: [changes, web, rust, deny, fakes-ui, prototype]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -181,14 +224,16 @@ jobs:
           RUST: ${{ needs.rust.result }}
           DENY: ${{ needs.deny.result }}
           FAKES_UI: ${{ needs.fakes-ui.result }}
+          PROTOTYPE: ${{ needs.prototype.result }}
           RUN_WEB: ${{ needs.changes.outputs.web }}
           RUN_RUST: ${{ needs.changes.outputs.rust }}
           RUN_FAKES_UI: ${{ needs.changes.outputs.fakes_ui }}
+          RUN_PROTOTYPE: ${{ needs.changes.outputs.prototype }}
         run: |
-          echo "changes=$CHANGES web=$WEB (run=$RUN_WEB) rust=$RUST deny=$DENY (run=$RUN_RUST) fakes-ui=$FAKES_UI (run=$RUN_FAKES_UI)"
+          echo "changes=$CHANGES web=$WEB (run=$RUN_WEB) rust=$RUST deny=$DENY (run=$RUN_RUST) fakes-ui=$FAKES_UI (run=$RUN_FAKES_UI) prototype=$PROTOTYPE (run=$RUN_PROTOTYPE)"
           [ "$CHANGES" = success ] && [ "$WEB" = success ] || exit 1
           # `web` always runs, but a missing flag would silently skip its frontend steps.
           [ "$RUN_WEB" = true ] || [ "$RUN_WEB" = false ] || exit 1
           # A job that had to run must pass; it may be skipped only when its flag is false.
           ok() { case "$2" in true) [ "$1" = success ] ;; false) [ "$1" = skipped ] ;; *) false ;; esac; }
-          ok "$RUST" "$RUN_RUST" && ok "$DENY" "$RUN_RUST" && ok "$FAKES_UI" "$RUN_FAKES_UI"
+          ok "$RUST" "$RUN_RUST" && ok "$DENY" "$RUN_RUST" && ok "$FAKES_UI" "$RUN_FAKES_UI" && ok "$PROTOTYPE" "$RUN_PROTOTYPE"

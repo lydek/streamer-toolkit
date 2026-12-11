@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "resolveJsonModule": true },
+  "include": ["**/*.ts", "pages/**/*.vue", "../src/**/*.d.ts"],
+  "exclude": ["vite.config.ts", "dist"]
+}

@@ -19,6 +19,7 @@
 - 安裝相依套件：`pnpm install --frozen-lockfile`
 - 建置前端：`pnpm web:build`（第一次編 Rust 前必須執行，Host 會把 `apps/web/dist` 內嵌進執行檔）
 - 開發：`pnpm tauri dev`（Vite 熱更新），或 `cargo run -p desktop`
+- 原型 app：`pnpm proto:dev`（不需要 Host；見下方「原型 app」）
 - API 契約：改了 Host 的 HTTP API 或 WebSocket 事件後執行 `pnpm api:gen`（需要先建置前端），由 Rust（`utoipa`）產生 `apps/web/src/api/openapi.json`，再由 `openapi-typescript` 產生 `schema.d.ts`，兩個檔案一起 commit；CI 重新產生後有差異就失敗。WebSocket 的快照與事件型別也放在 OpenAPI components，測試會拿實際送出的 JSON 比對；新增對外事件或快照保留的事件種類時，要一起在 `crates/host/src/openapi.rs` 的 components 加型別。
 - 檢查：`pnpm web:lint`、`pnpm web:test`、`cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace`、`cargo deny check`；UI E2E 另外跑（見下方「測試底線」）；要跑和 CI 相同的步驟（另含翻譯、script 測試、前端授權、前端建置、API 契約、正式版 clippy），用 `pnpm lefthook run pre-push --force`（不加 `--force` 會依推送的檔案跳過步驟，見下方「Git」）
 - 資料：dev 建置的資料在 `target\debug\data\`，不會碰到其他份的資料；要用另一份資料測試，加 `--data-dir <資料夾>`，並把環境變數 `DEV_DATA_DIR` 設成同一個資料夾的絕對路徑（`pnpm tauri dev` 的 Vite proxy 從那裡讀 port；沒設就讀 `target\debug\data\`）。記錄檔在資料夾的 `logs\`（JSON），用 `RUST_LOG=debug` 看更多細節。
@@ -48,11 +49,12 @@
 - Hook：lefthook，設定在 `lefthook.yml`，已開啟 `assert_lefthook_installed`，找不到 lefthook 時 commit 會失敗，不會默默跳過檢查。
   - lefthook 是 pnpm 開發相依套件；根目錄 `package.json` 的 `prepare` script 執行 `lefthook install`，`pnpm install` 後自動啟用，不依賴套件的 postinstall。
   - Hook 檢查的是工作目錄，不是暫存區；CI 會在推上去的 commit 上再跑一次。
-  - `pre-push` 依 CI 的順序跑檢查（哪些步驟會跳過見下；翻譯、script 測試、前端授權、前端 lint／test／build、API 契約是否最新、`cargo fmt`、兩次 `cargo clippy`、`cargo test`、假服務控制面板（`fakes` 的 `ui` feature）的 clippy 與測試、`cargo deny check`；不跑 UI E2E），任一步失敗就擋下 push，避免推上去才在 CI 失敗。`lefthook.yml` 的 `pre-push` 步驟要和 `.github/workflows/ci.yml` 保持一致，改一邊就要改另一邊。
+  - `pre-push` 依 CI 的順序跑檢查（哪些步驟會跳過見下；翻譯、script 測試、前端授權、前端 lint／test／build、原型 app 的檢查（要先裝好 Playwright 的 Chromium，見「原型 app」）、API 契約是否最新、`cargo fmt`、兩次 `cargo clippy`、`cargo test`、假服務控制面板（`fakes` 的 `ui` feature）的 clippy 與測試、`cargo deny check`；不跑 UI E2E），任一步失敗就擋下 push，避免推上去才在 CI 失敗。`lefthook.yml` 的 `pre-push` 步驟要和 `.github/workflows/ci.yml` 保持一致，改一邊就要改另一邊。
   - `pre-push` 只跑受這次推送檔案影響的步驟。規則和 CI 相同（見「每次提交前」），但排除清單寫不出例外，所以可能比 CI 多跑，不會少跑：
     - 只改文件（根目錄的 `*.md`、`docs/`）：只檢查翻譯；改到 `docs/decisions.md` 時另跑 script 測試與前端授權檢查（授權允許清單在這份文件裡）。
     - 只改前端（`apps/web/`）：跳過 `cargo fmt`、兩次 `cargo clippy`、假服務控制面板與 `cargo deny check`，其餘照跑。只改管理 UI（`apps/web/src/admin/`）、介面文字（`apps/web/src/locales/`）或 E2E（`apps/web/e2e/`）時也跳過 `cargo test`；改到前端其他地方時照跑，因為 Host 內嵌 `apps/web/dist`，Rust 測試也會檢查 Overlay 頁面與內建樣板（`apps/web/src/overlay/chat/templates/`、`apps/web/src/overlay/alerts/templates/`）。
     - 只改 Rust（`crates/host/` 以外的 crate、`Cargo.*`、`rust-toolchain.toml`、`deny.toml`）：跳過 script 測試、前端授權與前端 lint、test；前端 build 與 API 契約照跑（Rust 要用 `dist`）。`crates/host/` 和 `apps/desktop/` 照跑這些檢查，因為裡面有前端或 script 測試會讀的檔案。只改 `crates/host/`、`crates/modules/` 或 `crates/arch-tests/` 時跳過假服務控制面板。
+    - 只改原型 app（`apps/web/prototype/`）：只跑翻譯和原型 app 的檢查。只改 Rust、文件或 E2E 時跳過原型 app 的檢查。
     - 改到其他任何檔案（`lefthook.yml`、`.github/` 等）：全部照跑。只改 `package.json`、`pnpm-lock.yaml`、`scripts/` 時跳過假服務控制面板。
     - 比對對象是遠端分支（新分支則是 `origin` 的預設分支）；lefthook 不列出已經不存在的路徑（改名檔案可能完全不出現），所以只刪除或改名檔案的推送可能跳過檢查，由 CI 把關。
 - 換行由 `.gitattributes` 統一（LF；Windows 腳本 CRLF）。
@@ -60,12 +62,13 @@
 ## 每次提交前（PR 的 CI 也跑同一套，只跑 Windows）
 順序：先建置前端（`dist/` 不進版控，`rust-embed` 需要它才編得過），再跑 Rust 檢查。
 CI 只在 PR 上跑；合併進 `main` 不再跑一次，因為 rebase-merge 合併的就是 PR 已檢查過的 commit。合併進 `main` 後，`cache.yml` 只編譯、不檢查，把 Rust 與 pnpm 快取存在 `main`；PR 從 `main` 還原快取，自己不存（各 PR 的快取會擠掉 `main` 的）。GitHub 更新 runner 映像的 Rust 後快取會對不上，到下次合併前可手動觸發 `cache.yml`。
-CI 分成幾個 job：`changes` 依 PR 改到的檔案決定要跑哪些 job；`web` 每次都跑譯文檢查，其餘前端檢查只在需要時跑；`rust` 同時跑 Rust 檢查，自己先建好前端（Host 要內嵌），型別檢查留給 `web`；`deny` 在 `rust` 要跑時另外跑 `cargo deny check`，不用編譯，新的安全公告約一分鐘就會讓 PR 失敗，不必等 `rust` 跑完；`fakes-ui` 也同時跑假服務控制面板的檢查，用自己的快取（iced 不放進主快取）；`check` 只確認該跑的 job 都成功、只有確定不必跑的 job 才跳過，`main` 的 ruleset 只要求它。根目錄 `Cargo.toml` 的 dev profile 讓自己的 crate 只留行號、外部套件不產生除錯資訊，本機和 CI 都一樣：連結較快，`target/` 和快取較小，panic 和 backtrace 仍看得到自己程式的檔名和行號；代價是用 debugger 單步進外部套件時看不到原始程式碼。
+CI 分成幾個 job：`changes` 依 PR 改到的檔案決定要跑哪些 job；`web` 每次都跑譯文檢查，其餘前端檢查只在需要時跑；`rust` 同時跑 Rust 檢查，自己先建好前端（Host 要內嵌），型別檢查留給 `web`；`deny` 在 `rust` 要跑時另外跑 `cargo deny check`，不用編譯，新的安全公告約一分鐘就會讓 PR 失敗，不必等 `rust` 跑完；`fakes-ui` 也同時跑假服務控制面板的檢查，用自己的快取（iced 不放進主快取）；`prototype` 檢查原型 app（見「原型 app」）；`check` 只確認該跑的 job 都成功、只有確定不必跑的 job 才跳過，`main` 的 ruleset 只要求它。根目錄 `Cargo.toml` 的 dev profile 讓自己的 crate 只留行號、外部套件不產生除錯資訊，本機和 CI 都一樣：連結較快，`target/` 和快取較小，panic 和 backtrace 仍看得到自己程式的檔名和行號；代價是用 debugger 單步進外部套件時看不到原始程式碼。
 格式、lint、型別檢查、測試、架構測試、`cargo deny check`（授權與安全公告）、`pnpm check:licenses`（前端授權）、`pnpm test:scripts`（`scripts/` 的 Node 測試）全部成功（Rust：`cargo fmt --check`、`cargo clippy`、`cargo test`；前端：lint、typecheck、test、build）；OpenAPI 與 TS 型別產物必須是最新。
 沒有開啟 `tauri/custom-protocol` 的 cargo 指令都以 dev 模式編譯，所以 CI 另跑 `cargo clippy --features tauri/custom-protocol`，檢查只在正式版編譯的程式碼（只用來檢查，不散布產物）。正式發布一律用 `tauri build`。
 
 CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`；其他檔案和認不得的檔案一律全部照跑）：
 - 只改文件：只跑譯文檢查。
+- 只改原型 app（`apps/web/prototype/`）：只跑譯文檢查和 `prototype`。只改 Rust、E2E 或 `docs/decisions.md` 時跳過 `prototype`。
 - 只改管理 UI、介面文字（`apps/web/src/locales/`）或 E2E：跳過 `rust`、`deny` 和 `fakes-ui`。
 - 只改 Rust：`web` 只跑譯文檢查。前端或 script 測試會讀的五個 Rust 端檔案例外（`crates/host/src/lib.rs`、`apps/desktop/src/main.rs`、`apps/desktop/src/data_folder.rs`、`apps/desktop/tauri.conf.json`、`apps/desktop/Cargo.toml`）；Rust 改到 API 時，PR 要一起更新 `apps/web/src/api/`，`web` 也會跑。
 - 只改 `apps/`、`scripts/`、`crates/host/`、`crates/modules/`、`crates/arch-tests/` 或前端的設定檔：跳過 `fakes-ui`。
@@ -81,6 +84,29 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 5. 另一個 job 下載建置好的 zip 與 `.sha256`，建立草稿 release（`gh release create --draft`）。workflow 不會發布；只有這個 job 有 `contents: write`，而且它不跑任何建置程式。
 
 步驟：用 PR 把三處版本改成新版本並合併，在 `main` 上打 `v<版本>` tag 並推上去；workflow 完成後到 GitHub Releases 下載草稿的 zip，核對檢查碼，在沒裝開發工具的 Windows 上解壓縮並啟動，確認後才按發布。
+
+## 原型 app
+`apps/web/prototype/` 是用 app 自己的程式加上假 Host 的介面原型：沒改的頁面就是 app 的原始碼，改到哪頁才複製哪頁。它和單檔 `prototype/ui-v2.html` 並存，同一個畫面只有一邊算數：某個畫面下次要改設計時搬到原型 app，在單檔標明「已移到原型 app」，之後只改原型 app。目前還沒有搬任何畫面。
+
+- 啟動：`pnpm proto:dev`，開 `http://127.0.0.1:5191/admin/`（port 被佔用時 Vite 換下一個並印出來，多個 worktree 可以同時開）。不需要 Host、OBS 或 Twitch；還沒做的頁面和範例資料一律開著。
+- 一頁一個資料夾 `pages/<名稱>/`，加一頁只新增檔案，沒有共用清單：
+
+| 檔案 | 內容 |
+|---|---|
+| `page.json` | `route`；`fate`：`app`（移回產品）、`prototype`（長期原型專用）、`discard`（丟棄）；`copies`：複製檔名對應 app 的來源路徑 |
+| `Page.vue` | 頁面；對話框、store 放同一資料夾 |
+| `<檔名>.base` | 複製檔的同步基準，由 `accept` 產生 |
+| `zh-TW.json` | 原型的字串，一開始就用打算進 app 的 key |
+| `fake.ts` | 要看寫入結果才需要：`export default { … } satisfies Handlers`，可另外 `export function snapshot()` |
+| `known.json` | 樣板檢查的已知項目 |
+
+- 改 app 已有的頁：複製到 `pages/<名稱>/Page.vue`，相對 import 改指向 `../../../src/…`，`page.json` 寫 `route`（和 app 路由的 path 一字不差）、`fate` 和 `copies`，再執行 `node apps/web/prototype/upstream.mjs accept <名稱>/Page.vue`。之後執行不帶參數的 `upstream.mjs`；若列出 `template` 項目，確認是 app 原本就有的寫法，用 `accept <名稱>` 記進 `known.json`。
+- 原型專屬頁：`page.json` 只寫 `route` 和 `fate`。新路由不會出現在分頁列，用網址開。
+- 假資料：`fake.ts` 和手寫清單沒有的請求，依 OpenAPI 產生範例回應；契約沒有的一律回 404。`fake.ts` 的路徑、方法和內容依契約定型別（`contract.ts`），只匯入 `../../world`、`../../contract` 和型別，不匯入 app 的程式。兩頁假造同一個操作會在啟動時失敗。事件用 `publish(type, payload)`，`payload` 加上 `satisfies` 對應的 schema 型別。瀏覽器主控台的 `window.__fake` 可以模擬失敗和斷線。
+- 跟上 app：`node apps/web/prototype/upstream.mjs`。exit 1 是壞掉（缺字串、兩頁同一個 key 卻不同字、同一個 key 一邊是文字一邊是群組、樣板傳了元件沒宣告的屬性），exit 2 只是落後（來源檔改了、搬了或刪了）。落後時看過差異，執行 `sync <名稱>/<檔名> [新路徑]`、解衝突，再 `accept <名稱>/<檔名> [新路徑]`；`accept <名稱>` 更新該頁的 `known.json`。
+- 移回 app：標記和 i18n key 原樣搬過去，不要重寫；沒有後端的頁，後端動作保持停用。移回後沒有原型專屬部分就刪掉資料夾。
+- 檢查：`pnpm --filter web proto:check`（lint、型別、測試、build、跟上游、啟動、dev server 隔離、對外隔離），第一次先執行 `pnpm --filter web exec playwright install chromium`。改假層或隔離設定時另跑 `node apps/web/prototype/accept.mjs --full`（兩種伺服器逐路由按按鈕，數分鐘）。CI 的 `prototype` job 跑同一套檢查；落後只擋有改到 `apps/web/prototype/` 的 PR。原型專屬的頁面不套用「測試底線」。
+- 隔離：app 永遠不 import 原型（ESLint 先擋，漏掉的由 app 的 build 失敗擋下）；假層預設拒絕、不代理任何 Host、每個回應和 HTML 都帶只准同源的 CSP，dev server 的 `fs.deny` 直接沿用 app 的清單。CSP 擋不住連結和 `window.open`。只放假資料，不放個人資料。build 產物在 `apps/web/prototype/dist/`，不會進 app 的建置。
 
 ## 檔案長度
 軟門檻，不進 CI。要不要拆看檔案有幾個改動的理由，行數只是提醒。
@@ -163,7 +189,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 - 功能範圍改了就改 `scope.md`；分層或模組規則改了就改 `architecture.md`；技術選型改了就在 `decisions.md` 的變更紀錄寫一行。
 - 待辦與想法開 GitHub Issue，不寫進文件。
 - 不寫 ADR、研究文件、品質清單。`docs/archive/` 是早期草稿，已列入 `.gitignore`，只存在本機，僅供參考，不是指令。
-- 介面的目標是可點的 prototype `prototype/ui-v2.html`：進 git，每個分支都是同一份，裡面只放假資料。畫面要改先改它，確認後才拆 issue，改動和其他檔案一樣走 commit 與 PR。檢視時在 repo 根目錄執行 `python -m http.server 5180 --bind 127.0.0.1`，再開 `http://localhost:5180/prototype/ui-v2.html`；直接開檔案讀不到 `localStorage`，畫面會停在舊版面。圖示讀 `apps/web/node_modules/@openvue/openicons`，要先裝好相依套件。`main` 上的 `prototype/` 有改動時，`.github/workflows/pages.yml` 會自動部署到 GitHub Pages，不用 clone 也能看：`https://lydek.github.io/streamer-toolkit/`。
+- 介面的目標是可點的 prototype `prototype/ui-v2.html`（已搬走的畫面以原型 app 為準，見「原型 app」）：進 git，每個分支都是同一份，裡面只放假資料。畫面要改先改它，確認後才拆 issue，改動和其他檔案一樣走 commit 與 PR。檢視時在 repo 根目錄執行 `python -m http.server 5180 --bind 127.0.0.1`，再開 `http://localhost:5180/prototype/ui-v2.html`；直接開檔案讀不到 `localStorage`，畫面會停在舊版面。圖示讀 `apps/web/node_modules/@openvue/openicons`，要先裝好相依套件。`main` 上的 `prototype/` 有改動時，`.github/workflows/pages.yml` 會自動部署到 GitHub Pages，不用 clone 也能看：`https://lydek.github.io/streamer-toolkit/`。
 
 ## 語言
 - `README.md` 與 `docs/`（含 `docs/modules/`）都雙語：繁體中文為唯一權威版本，英文版放在 `docs/en/`，路徑與中文版對應（`docs/<路徑>` 對應 `docs/en/<路徑>`，`README.md` 對應 `docs/en/README.md`）。`docs/archive/` 不翻譯。`AGENTS.md` 只有英文。
