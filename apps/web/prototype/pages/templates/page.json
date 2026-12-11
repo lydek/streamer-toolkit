@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "copies": {
+    "TemplatePicker.vue": "apps/web/src/admin/TemplatePicker.vue",
+    "ChatPreview.vue": "apps/web/src/admin/ChatPreview.vue"
+  }
+}

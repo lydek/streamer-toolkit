@@ -1,0 +1,175 @@
+<template>
+  <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. Drawn ahead of its backend. -->
+  <FormPanel>
+    <FormRow :label="profiles.list.length > 1 ? `${t('hotkeys.global')} · ${profiles.active}` : t('hotkeys.global')" label-id="hk-global" end>
+      <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
+      <template #hint>{{ t('hotkeys.globalHint') }}</template>
+    </FormRow>
+    <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
+      <li v-for="(k, i) in hotkeys" :key="i">
+        <span class="what">
+          {{ hotkeyLabel(t, k) }}
+          <button v-if="featureOff(k)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: hotkeyLabel(t, k) })" @click="goFeature(k)">
+            {{ t('hotkeys.featureOff') }}
+          </button>
+          <span v-else-if="k.taken" class="tag-pill">{{ t('hotkeys.takenElsewhere') }}</span>
+          <small v-if="k.failed">
+            {{ t('hotkeys.lastFailed') }}
+            <RouterLink to="/settings/connections#obs">{{ t('hotkeys.toConnections') }}</RouterLink>
+          </small>
+        </span>
+        <KeyCombo :combo="k.combo" />
+        <span class="acts">
+          <Button :label="t('hotkeys.change')" text size="small" data-hk-edit :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
+          <Button
+            :class="{ gone: k.action === 'unlock' }"
+            :disabled="k.action === 'unlock'"
+            :aria-hidden="k.action === 'unlock' || undefined"
+            icon="pi pi-trash"
+            text
+            :aria-label="t('hotkeys.deleteLabel', { name: hotkeyLabel(t, k) })"
+            @click="remove(k, i)"
+          />
+        </span>
+      </li>
+    </ul>
+    <template #foot>
+      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" text @click="add" />
+    </template>
+  </FormPanel>
+  <HotkeyDialog v-model:visible="visible" :entry="editing" @saved="focusRow" />
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
+import { nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import FormPanel from '../../../src/admin/FormPanel.vue'
+import FormRow from '../../../src/admin/FormRow.vue'
+import { profiles } from '../shell/profiles'
+import { FEATURES, useModules } from '../../../src/admin/features'
+import { infoToast, successToast } from '../../../src/admin/toasts'
+import HotkeyDialog from './HotkeyDialog.vue'
+import KeyCombo from './KeyCombo.vue'
+import { ACTIONS, type Hotkey, hotkeyLabel, hotkeys, hotkeysOn, moduleOf } from './hotkeys'
+
+const { t } = useI18n()
+const toast = useToast()
+const router = useRouter()
+const { modules } = useModules()
+const visible = ref(false)
+const editing = ref<Hotkey>()
+const addButton = ref<{ $el: HTMLElement }>()
+
+const off = (module: string) => modules.value?.find((m) => m.id === module)?.enabled === false
+const featureOff = (k: Hotkey) => off(moduleOf(k) ?? '')
+const goFeature = (k: Hotkey) => router.push({ path: '/settings/features', hash: `#feat-${FEATURES.find((f) => f.module === moduleOf(k))?.id}` })
+
+function change(k: Hotkey) {
+  editing.value = k
+  visible.value = true
+}
+function add() {
+  if (Object.values(ACTIONS).every((a) => off(a.module))) {
+    toast.add(infoToast(t('hotkeys.noFeature')))
+    return
+  }
+  editing.value = undefined
+  visible.value = true
+}
+const editButtons = () => document.querySelectorAll<HTMLElement>('[data-hk-edit]')
+async function focusRow(saved: Hotkey) {
+  await nextTick()
+  editButtons()[hotkeys.indexOf(saved)]?.focus()
+}
+async function remove(k: Hotkey, i: number) {
+  const name = hotkeyLabel(t, k)
+  hotkeys.splice(i, 1)
+  toast.add(successToast(t('hotkeys.deleted', { name })))
+  await nextTick()
+  ;(editButtons()[i] ?? addButton.value?.$el)?.focus()
+}
+</script>
+
+<style scoped>
+.keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keys.off {
+  opacity: 0.5;
+}
+
+.keys li {
+  display: grid;
+  /* The keys column has one width for every row, so the combinations start at the same edge. */
+  grid-template-columns: minmax(10rem, 1fr) 13rem 7rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.what small {
+  flex-basis: 100%;
+  color: var(--p-red-400);
+}
+
+.link {
+  min-height: 0;
+  border: 0;
+  font: inherit;
+  font-size: 0.75em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.acts {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gone {
+  visibility: hidden;
+}
+
+@container (max-width: 24rem) {
+  .keys li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .what {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A narrow window: name, keys and buttons under one another; on a phone the buttons sit beside the keys. */
+@media (max-width: 900px) {
+  .keys li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .what {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .keys li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+</style>

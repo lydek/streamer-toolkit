@@ -1,0 +1,10 @@
+{
+  "fate": "app",
+  "copies": {
+    "MusicPage.vue": "apps/web/src/admin/MusicPage.vue",
+    "MusicPlayer.vue": "apps/web/src/admin/MusicPlayer.vue",
+    "SceneRules.vue": "apps/web/src/admin/SceneRules.vue",
+    "MusicRow.vue": "apps/web/src/admin/MusicRow.vue",
+    "PlaylistRow.vue": "apps/web/src/admin/PlaylistRow.vue"
+  }
+}

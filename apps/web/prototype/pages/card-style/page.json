@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/card-style",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/CardStylePage.vue",
+    "cardStyle.ts": "apps/web/src/admin/cardStyle.ts"
+  }
+}

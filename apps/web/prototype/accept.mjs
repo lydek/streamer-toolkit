@@ -89,6 +89,9 @@ async function open(origin) {
 }
 
 const overlayFrames = (page) => page.frames().filter((f) => /\/overlay\/(chat|alerts|checkin)\//.test(f.url()))
+// The template editor draws in a srcdoc frame of its own (sandbox="allow-scripts", opaque origin).
+const canvasFrames = (page) => page.frames().filter((f) => f.url() === 'about:srcdoc')
+const previewFrames = (page, route) => (route === '/template-editor' ? canvasFrames(page) : overlayFrames(page))
 
 // Every route the app and the pages register, so a new one is covered without a list here.
 async function allRoutes(t) {
@@ -112,6 +115,8 @@ async function flow(t, name) {
       await buttons.nth(i).click({ timeout: 400 }).then(() => clicks++, () => {})
       await t.page.keyboard.press('Escape')
     }
+    // A click may start a lazy page: let it finish, or leaving the route aborts its import and reads as a page error.
+    await t.page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {})
   }
   check(routes.length > 20, `${name}: ${routes.length} routes found`)
   check(t.seen.outside.size === 0, `${name}: ${routes.length} routes, ${clicks} clicks, no request to another origin ${[...t.seen.outside].slice(0, 5).join(' ')}`)
@@ -129,9 +134,9 @@ async function probes(t) {
   }
   await t.go('/setup')
   await fire('page', t.page)
-  for (const route of ['/card-style', '/alerts']) {
+  for (const route of ['/card-style', '/alerts', '/template-editor']) {
     await t.go(route)
-    const [frame] = overlayFrames(t.page)
+    const [frame] = previewFrames(t.page, route)
     if (frame) await fire(`frame on ${route}`, frame)
     else out[`frame on ${route}`] = ['no preview frame']
   }
@@ -165,6 +170,12 @@ try {
     const drawn = await Promise.all(frames.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
     check(drawn.some(Boolean), `build: ${route} preview draws its sample data (${drawn.filter(Boolean).length}/${frames.length})`)
   }
+  // The template editor's own canvas: drawn, and sandboxed with scripts only.
+  await t.go('/template-editor')
+  const canvas = await t.page.locator('iframe.template-canvas').first().getAttribute('sandbox')
+  const canvases = canvasFrames(t.page)
+  const painted = await Promise.all(canvases.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
+  check(canvas === 'allow-scripts' && painted.some(Boolean), `build: /template-editor canvas is sandboxed (${canvas}) and draws (${painted.filter(Boolean).length}/${canvases.length})`)
   await flow(t, 'build')
   await noneOut(t, 'build')
   // A link or window.open is a navigation, which CSP does not restrict: recorded, not a failure.

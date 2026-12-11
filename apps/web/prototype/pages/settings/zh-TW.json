@@ -1,0 +1,173 @@
+{
+  "outputDevice": {
+    "default": "預設裝置",
+    "demoHeadset": "耳機（USB Audio）",
+    "demoSpeakers": "喇叭（Realtek）"
+  },
+  "settings": {
+    "language": "語言",
+    "audioHint": "在 OBS 播放的音效和背景音樂，跟著 OBS 的音訊與監聽設定。",
+    "twitch": {
+      "logoutTitle": "登出 Twitch？",
+      "logoutText": "登出後，聊天、獎勵等要用 Twitch 的功能會停止，重新登入才會恢復。",
+      "enterCode": "請在 Twitch 驗證頁輸入以下代碼：",
+      "guide": "到 Twitch Developer Console 註冊 Public app，OAuth Redirect URL 填 {url}。"
+    },
+    "bot": {
+      "title": "機器人帳號",
+      "out": "未設定 · 聊天機器人會用你的帳號發言",
+      "pending": "等待登入",
+      "in": "已登入 toolkit_bot_demo",
+      "expired": "需重新登入 · 目前用你的帳號發言",
+      "login": "登入另一個帳號",
+      "relogin": "重新登入",
+      "logout": "登出",
+      "how": "用無痕視窗開 {url}，輸入以下代碼。一般瀏覽器通常已登入你的實況主帳號。",
+      "left": "代碼 {time} 後失效",
+      "lapsed": "代碼已失效。",
+      "again": "重新取得代碼",
+      "copyUrl": "複製網址",
+      "copyCode": "複製代碼",
+      "urlCopied": "已複製網址。",
+      "codeCopied": "已複製代碼。",
+      "cancel": "取消",
+      "same": "這是你的實況主帳號，沒有儲存。請改用另一個帳號登入。",
+      "refused": "上一則沒送出：聊天室僅限追隨者。把機器人設成管理員就能發言。",
+      "copyMod": "複製 /mod 指令",
+      "modCopied": "已複製指令，貼到聊天室送出。",
+      "commands": "查看聊天指令",
+      "help": "機器人帳號另外登入、另外授權，拿不到你的實況主憑證。",
+      "demo": {
+        "in": "原型：授權完成",
+        "same": "原型：登入到實況主帳號",
+        "lapsed": "原型：代碼過期",
+        "expired": "原型：授權失效",
+        "refused": "原型：發言被拒"
+      }
+    },
+    "upToDate": "已經是最新版。",
+    "textSizePreview": "預覽：今天唱什麼？ 放開後套用到整個介面",
+    "scopePicker": {
+      "text": "勾選要用的功能，重新登入一次就全部授權。",
+      "alreadyGranted": "勾選的功能權限都已授權，不用重新登入。"
+    },
+    "permissions": {
+      "states": {
+        "unused": "未開啟"
+      }
+    },
+    "console": {
+      "demo": {
+        "busy": "原型：連接埠被佔用",
+        "two": "原型：2 台",
+        "none": "原型：沒有裝置",
+        "full": "原型：滿 10 台",
+        "expired": "原型：代碼過期"
+      }
+    }
+  },
+  "features": {
+    "checkin": {
+      "now": "!{command} · {slots} 格"
+    },
+    "marathon": {
+      "desc": "訂閱和小奇點延長直播"
+    },
+    "mixer": {
+      "desc": "麥克風、桌面音訊的音量、靜音和監聽"
+    },
+    "screenTools": {
+      "desc": "休息中、準備中卡片與倒數"
+    },
+    "warnings": {
+      "desc": "聊天室沒連上、麥克風靜音、Twitch 中斷時提醒"
+    },
+    "captions": {
+      "desc": "把你說的話變成畫面上的字幕"
+    },
+    "media": {
+      "desc": "兌換時播的影片與 GIF"
+    },
+    "avatar": {
+      "desc": "VTuber Plus 的表情與互動"
+    },
+    "viewers": {
+      "desc": "觀眾的身分與紀錄"
+    },
+    "rules": "打卡規則",
+    "down": "{service} 沒連上，暫時不能用",
+    "said": {
+      "on": "已開啟{name}。",
+      "off": "已關閉{name}。",
+      "offHidden": "已關閉{name}，它的分頁和功能磚都收起來了。",
+      "offAll": "一起關閉"
+    },
+    "demo": {
+      "phase0": "原型：看階段 0 的樣子",
+      "twitchDown": "原型：Twitch 沒連上",
+      "obsDown": "原型：OBS 沒連上"
+    }
+  },
+  "profiles": {
+    "heading": "設定檔",
+    "item": "項目",
+    "more": "更多：{name}",
+    "inUse": "使用中",
+    "switch": "切換",
+    "switchTo": "切換到 {name}",
+    "onlyDiffering": "只列出不一樣的項目。",
+    "shared": "素材、指令、連線與紀錄資料所有設定檔共用。",
+    "rename": "重新命名",
+    "renameTitle": "重新命名設定檔",
+    "delete": "刪除",
+    "name": "名稱",
+    "startFrom": "從哪裡開始",
+    "copyCurrent": "複製目前的「{name}」",
+    "templateStructure": "直播結構範本",
+    "templateSafe": "安全測試範本",
+    "cancel": "取消",
+    "create": "建立",
+    "save": "儲存",
+    "needName": "請輸入名稱。",
+    "sameName": "已經有同名的設定檔。",
+    "created": "已建立設定檔。",
+    "deleteTitle": "刪除「{name}」？",
+    "deleteText": "素材與紀錄資料不受影響。",
+    "deleted": "已刪除設定檔。"
+  },
+  "troubleshoot": {
+    "latency": "正常 · {ms} ms",
+    "subscriptions": "訂閱 {n} 種事件",
+    "checked": "檢查完成。",
+    "folderOpened": "已開啟記錄資料夾。",
+    "obsUp": "已連線 · {address}",
+    "obsDown": "沒有連上 · 連不到 {address}",
+    "levelNames": {
+      "error": "錯誤",
+      "warn": "警告",
+      "info": "資訊",
+      "debug": "除錯",
+      "trace": "追蹤"
+    }
+  },
+  "performance": {
+    "memoryOf": "{used} / {total} GB"
+  },
+  "retention": {
+    "hint": "超過期限的紀錄會自動刪除。聊天紀錄和活動紀錄（追隨、訂閱、小奇點、揪團等）都會進備份。",
+    "confirmText": "超過 {days} 天的聊天和活動紀錄（約 {count} 筆）會立刻刪除，不能復原。要留一份的話，先匯出備份。",
+    "exportFirst": "先匯出備份"
+  },
+  "services": {
+    "useDesc": "關掉後，需要 {service} 的功能和它們的分頁、功能磚都收起來"
+  },
+  "twitch": {
+    "signedIn": "已登入 ",
+    "saved": "已儲存。"
+  },
+  "checkin": {
+    "disable": {
+      "closeWarning": "關閉：略過停用期間的頻道點數兌換，重新啟用後也不會補打卡。"
+    }
+  }
+}

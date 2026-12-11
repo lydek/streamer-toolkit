@@ -1,0 +1,6 @@
+{
+  "raids": {
+    "scopes": "需要 channel:manage:raids；追隨中正在直播的頻道要 user:read:follows。",
+    "started": "揪團準備中，90 秒後出發。"
+  }
+}

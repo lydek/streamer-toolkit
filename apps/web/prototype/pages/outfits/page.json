@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/outfits",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/OutfitsPage.vue"
+  }
+}

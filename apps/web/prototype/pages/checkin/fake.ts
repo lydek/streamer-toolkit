@@ -1,0 +1,100 @@
+// 打卡名單 and its dialogs, with the old file's four demo viewers and 308 filler ones (312 in all, as its pager showed).
+import { Fail, type Handlers } from '../../contract'
+import type { components } from '../../../src/api/schema'
+
+type S = components['schemas']
+const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// The Host's day starts at reset_hour (6), so before 06:00 it is still yesterday.
+const businessDay = () => day(new Date(Date.now() - 6 * 36e5))
+
+const viewer = (id: string, user_name: string, user_login: string, total: number, available: number, stamps: number, last: string): S['CheckinViewer'] =>
+  ({ id, user_name, user_login, total, available, stamps, card_slots: 10, last_check_in: last })
+
+const viewers = [
+  viewer('v1', '小魚', 'fish_tw', 47, 12, 7, businessDay()),
+  viewer('v2', '阿凱', 'kai_0921', 30, 5, 10, businessDay()),
+  viewer('v3', '莓莓', 'berry_b', 13, 3, 3, '2026-11-16'),
+  viewer('v4', '橘子', 'orange_juice', 1, 1, 1, '2026-10-02'),
+  ...Array.from({ length: 308 }, (_, i) =>
+    viewer(`v${i + 5}`, `觀眾${i + 5}`, `viewer_${i + 5}`, 1 + (i % 9), i % 3, 1 + (i % 10), '2026-10-02'),
+  ),
+]
+let today = 24
+const imported = (): S['ImportSummary'] => ({ added: 12, updated: 3, skipped: [{ key: '123abc', reason: 'invalid_id' }] })
+let failedWrites = 1
+const deductions: S['CheckinDeduction'][] = [
+  { id: 'd1', viewer_id: 'v1', user_name: '小魚', amount: 2, reason: '換一首點歌', deducted_at: '2026-11-18T21:05:00+08:00' },
+]
+let settings: S['CheckinSettingsBody'] = {
+  allowed: 'everyone', card_slots: 10, command: '打卡', reset_hour: 6, time_zone: 'Asia/Taipei', reward_id: 'r-checkin',
+}
+const at = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString()
+const failed = (event_id: string, user_name: string, time: string): S['CheckinDeadLetter'] =>
+  ({ event_id, attempts: 5, error: 'database is locked', failed_at: time, occurred_at: time, user_name, reward_title: '每日打卡' })
+let dead = [failed('e1', '小雨', at(21, 5)), failed('e2', '路人甲', at(20, 47))]
+const recent = (viewer_id: string, user_name: string, stamps: number, minutes: number): S['CheckinRecent'] =>
+  ({ viewer_id, user_name, stamps, card_slots: 10, occurred_at: new Date(Date.now() - minutes * 60_000).toISOString() })
+const find = (id: string) => viewers.find((v) => v.id === id)
+const missing = () => new Fail('checkin.viewer_not_found', 404)
+
+export default {
+  '/api/admin/checkin/viewers': {
+    get: (_id, _body, query) => {
+      const search = query.get('search')?.toLowerCase()
+      const found = search ? viewers.filter((v) => `${v.user_name} ${v.user_login}`.toLowerCase().includes(search)) : viewers
+      const offset = Number(query.get('offset') ?? 0)
+      const limit = Number(query.get('limit') ?? 50)
+      return { items: found.slice(offset, offset + limit), total: found.length, failed_writes: failedWrites }
+    },
+  },
+  '/api/admin/checkin/today': { get: () => ({ business_day: businessDay(), count: today, full_today: 2, recent: [recent('v1', '小魚', 7, 2), recent('v2', '阿凱', 10, 5), recent('v3', '莓莓', 3, 9)] }) },
+  '/api/admin/checkin/viewers/{id}/check-ins': {
+    post: (id, body) => {
+      const v = find(id)
+      if (!v) return missing()
+      const date = body.date ?? businessDay()
+      if (v.last_check_in === date) return { result: 'already_checked_in' }
+      v.last_check_in = date
+      v.total++
+      v.available++
+      v.stamps = (v.stamps % v.card_slots) + 1
+      if (!body.date) today++
+      return { result: 'checked_in' }
+    },
+  },
+  '/api/admin/checkin/viewers/{id}/card': { post: (id) => (find(id) ? undefined : missing()) },
+  '/api/admin/checkin/card/hide': { post: () => {} },
+  // The old file's demo result, whatever file is chosen.
+  '/api/admin/checkin/import/preview': { post: () => imported() },
+  '/api/admin/checkin/import': { post: () => imported() },
+  '/api/admin/checkin/viewers/{id}/deductions': {
+    post: (id, body) => {
+      const v = find(id)
+      if (!v) return missing()
+      if (body.amount > v.available) return new Fail('checkin.not_enough_stamps', 409)
+      v.available -= body.amount
+      deductions.unshift({ id: `d${deductions.length + 1}`, viewer_id: id, user_name: v.user_name, amount: body.amount, reason: body.reason ?? '', deducted_at: new Date().toISOString() })
+      return { available: v.available }
+    },
+  },
+  '/api/admin/checkin/deductions': { get: () => deductions },
+  '/api/admin/checkin/settings': { get: () => settings, put: (_id, body) => (settings = body) },
+  '/api/admin/checkin/rewards': {
+    get: () => [
+      { id: 'r-checkin', title: '每日打卡' },
+      { id: 'r-song', title: '點歌' },
+      { id: 'r-water', title: '喝水提醒' },
+      { id: 'r-pillow', title: '丟枕頭' },
+      { id: 'r-cat', title: '貓咪跳舞' },
+      { id: 'r-hydrate', title: 'Hydrate!' },
+    ],
+  },
+  '/api/admin/checkin/outbox': { get: () => ({ pending: 0, oldest_pending_at: null, dead_letters: dead }) },
+  '/api/admin/checkin/outbox/{event_id}/retry': { post: (id) => void (dead = dead.filter((d) => d.event_id !== id)) },
+  '/api/admin/checkin/outbox/{event_id}/skip': {
+    post: (id) => {
+      dead = dead.filter((d) => d.event_id !== id)
+      failedWrites = 0
+    },
+  },
+} satisfies Handlers

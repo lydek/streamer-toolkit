@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/checkin-rules",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/CheckinRulesPage.vue",
+    "CheckinSettings.vue": "apps/web/src/admin/CheckinSettings.vue"
+  }
+}

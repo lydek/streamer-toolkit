@@ -1,0 +1,6 @@
+[
+  "MicSetDialog.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "MicSetDialog.vue TS2353 Object literal may only specify known properties, and 'onDragover' does not exist",
+  "MicSetDialog.vue TS2353 Object literal may only specify known properties, and 'onDrop' does not exist",
+  "MicSetDialog.vue TS2353 Object literal may only specify known properties, and 'onKeydown' does not exist"
+]

@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/alert-events",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/AlertEventsPage.vue"
+  }
+}

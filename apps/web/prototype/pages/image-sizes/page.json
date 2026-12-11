@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/image-sizes",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ImageSizesPage.vue"
+  }
+}

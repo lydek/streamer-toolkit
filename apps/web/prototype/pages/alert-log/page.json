@@ -1,0 +1,6 @@
+{
+  "fate": "app",
+  "copies": {
+    "RecentAlerts.vue": "apps/web/src/admin/RecentAlerts.vue"
+  }
+}

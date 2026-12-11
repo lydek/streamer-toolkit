@@ -1,0 +1,21 @@
+{
+  "bot": {
+    "greetings": {
+      "field": "{name}的訊息",
+      "sub": {
+        "short": "訂閱"
+      },
+      "bits": {
+        "spoken": {
+          "small": "1 到 99 小奇點",
+          "mid": "100 到 999 小奇點",
+          "big": "1000 以上小奇點"
+        }
+      },
+      "returning": {
+        "after": "多久沒來算「回訪」：",
+        "daysLabel": "天數"
+      }
+    }
+  }
+}

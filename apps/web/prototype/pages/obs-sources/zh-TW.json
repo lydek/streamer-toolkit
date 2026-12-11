@@ -1,0 +1,18 @@
+{
+  "obsSources": {
+    "duplicate": "「{name}」有 {n} 個來源，{effect}",
+    "removeExtra": "移除多的",
+    "removedExtra": "已移除多的那一個。",
+    "boardShows": "{period}的{board}排行",
+    "names": {
+      "captions": "即時字幕"
+    },
+    "desc": {
+      "counter": "所有計數器（第一個大字，其他排一行）",
+      "polls": "進行中的投票與結果",
+      "requests": "觀眾用 !play 點的 YouTube 影片（選「播影片」時）",
+      "credits": "片尾名單、揪團前的感謝名單"
+    },
+    "copyFor": "複製網址：{name}"
+  }
+}

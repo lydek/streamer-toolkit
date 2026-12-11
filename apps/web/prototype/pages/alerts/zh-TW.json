@@ -1,0 +1,7 @@
+{
+  "alerts": {
+    "wordsHeading": "顯示文字",
+    "wordsNote": "所有樣板共用",
+    "wordsSaved": "已儲存「{label}」的文字，OBS 馬上使用。"
+  }
+}

@@ -1,0 +1,150 @@
+{
+  "appBar": {
+    "home": "回首頁",
+    "modes": "模式",
+    "modeSwitched": "已切換到「{name}」模式。",
+    "toast": {
+      "success": "完成",
+      "info": "提示",
+      "warn": "注意",
+      "error": "失敗"
+    },
+    "moreActions": "更多動作",
+    "tabsCount": "已選 {n} 個分頁，其他放在「更多」",
+    "tabsPhone": "手機一律用下方分頁列，只放前 4 個，其他收進「更多」。",
+    "drawer": {
+      "checkedIn": "今天打卡",
+      "full": "集滿",
+      "hypeTrain": "熱力列車",
+      "charity": "慈善",
+      "practice": "練唱",
+      "practicing": "正在雷虎練唱台開啟「{title}」",
+      "reviews": "{n} 首待審核",
+      "sceneRules": "場景對應",
+      "playing": "播放中",
+      "autoplay": "進場自動播",
+      "silent": "不播放",
+      "inMinutes": "{n} 分鐘後",
+      "soundHint": "按一下就在 OBS 播放",
+      "pauseHint": "關掉 = 暫停兌換，觀眾看得到但不能兌換。",
+      "counterHint": "管理員也可以在聊天室打 !{command} +1",
+      "localOnly": "圖片只在這台電腦處理，不會上傳。",
+      "unreachable": "連不到 127.0.0.1:4455",
+      "editConnections": "到設定修改",
+      "shoutouts": "推薦頻道",
+      "expressions": "表情",
+      "interactions": "VTuber Plus 互動",
+      "expressed": "已送出表情「{name}」。",
+      "sent": "已送出「{name}」。",
+      "searchViewers": "搜尋觀眾…",
+      "newViewers": "今天新來的觀眾",
+      "noViewers": "找不到符合的觀眾",
+      "firstChat": "第一次聊天",
+      "nowPlaying": "正在播放",
+      "channel": "頻道帳號",
+      "recommend": "推薦",
+      "recommended": "已推薦並播放 Clip。",
+      "played": "在 OBS 播放「{name}」。",
+      "expressionReset": "已恢復預設表情。",
+      "sentTimed": "已送出「{name}」，持續 {seconds} 秒。",
+      "stop": "停止",
+      "songDone": "已移到已唱歌單。",
+      "practicingKey": "正在雷虎練唱台開啟「{title}」（KEY {key}）",
+      "micMuted": "麥克風靜音了，觀眾聽不到你。",
+      "countdown": "休息中卡片倒數 {n} 分鐘。",
+      "covered": "休息卡片蓋上畫面了。",
+      "uncovered": "休息卡片收起來了。",
+      "channelLabel": "要推薦的頻道帳號"
+    },
+    "tile": {
+      "singing": "正在演唱：{title}",
+      "queuedSongs": "首待唱",
+      "commands": "個指令",
+      "nextTimer": "定時訊息 {n} 分鐘後",
+      "openRewards": "個啟用中",
+      "paused": "{names} 已暫停",
+      "hp": "血量 {n}",
+      "avatarOn": "VTuber Plus 已連線",
+      "avatarOff": "VTuber Plus 未連線",
+      "seconds": "約 {n} 秒",
+      "unfulfilled": "筆待處理",
+      "fullCards": "{n} 人集滿 {slots} 格",
+      "mode": "模式：{name}",
+      "people": "位",
+      "newToday": "今天新來 {n} 位",
+      "shoutouts": "次推薦",
+      "clipPlaying": "正在播 Clip",
+      "breakHidden": "沒有顯示",
+      "warnings": "警語 {n} 條開著",
+      "inputs": "{n} 個聲音來源",
+      "subAlert": "{viewer}訂閱特效",
+      "subscribed": "{name} 訂閱了 Tier {tier}",
+      "bgmOffAir": "背景音樂 Overlay 不在直播中的場景"
+    },
+    "expressions": {
+      "joy": "開心",
+      "angry": "生氣",
+      "sorrow": "難過",
+      "fun": "好玩",
+      "surprised": "驚訝",
+      "neutral": "預設"
+    },
+    "feed": {
+      "review": "進入待審核",
+      "replay": "重播",
+      "replayed": "已重播。"
+    },
+    "pending": {
+      "botExpired": "機器人帳號需重新登入",
+      "botRefused": "機器人帳號發言被拒"
+    },
+    "undo": "復原",
+    "profile": "設定檔：{name}",
+    "manageProfiles": "管理設定檔",
+    "pickProfile": "今天播哪一組設定檔",
+    "today": "今天播",
+    "manage": "管理"
+  },
+  "stage": {
+    "stats": {
+      "checkins": "今天打卡",
+      "songsSung": "唱了幾首"
+    },
+    "checks": {
+      "obs": {
+        "bad": "OBS 連不到 127.0.0.1:4455"
+      },
+      "twitchAndEventsub": "Twitch 已登入、EventSub 已連線",
+      "mode": "模式：{name}（場景「{scene}」）",
+      "title": "直播標題還是上次的「{title}」",
+      "titleFix": "改標題",
+      "songList": "今天的歌單 {songs} 首 · 待唱的伴奏 {ready} / {queued} 已就緒",
+      "songReward": "頻道點數「{title}」還是暫停的",
+      "open": "開放",
+      "opened": "已開放「{title}」兌換。",
+      "standby": "準備中卡片：{until} 開播倒數"
+    }
+  },
+  "home": {
+    "blocks": {
+      "avatar": "虛擬形象",
+      "viewers": "觀眾清單",
+      "rewards": "頻道點數"
+    }
+  },
+  "services": {
+    "banner": "{service} 沒有連上，這頁的功能暫時不能用。",
+    "connect": "前往連線"
+  },
+  "nav": {
+    "problem": "連線有問題：{names} 沒有連上"
+  },
+  "queue": {
+    "item": {
+      "alert": "特效「{viewer} {action}」",
+      "card": "打卡卡片「{viewer} {stamps}/{slots}」",
+      "sound": "音效「{sound}」",
+      "media": "影片「{media}」"
+    }
+  }
+}

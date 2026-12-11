@@ -1,0 +1,7 @@
+{
+  "sound": {
+    "formats": "mp3、wav、ogg",
+    "unused": "沒有地方用到",
+    "usedBy": "刪除後，{uses} 會改回預設。"
+  }
+}

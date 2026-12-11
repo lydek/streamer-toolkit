@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/marathon",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/MarathonPage.vue",
+    "MarathonTimer.vue": "apps/web/src/admin/MarathonTimer.vue"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/mixer",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/MixerPage.vue",
+    "MixerRow.vue": "apps/web/src/admin/MixerRow.vue"
+  }
+}

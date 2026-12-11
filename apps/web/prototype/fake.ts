@@ -45,23 +45,39 @@ function sample(s: Schema, name: string, depth: number): unknown {
   return null
 }
 
-const MODULES = 'alerts avatar bgm bot chat checkin clips counter marathon media mixer polls raids redemption rewards scene screen-tools singing-booth songs sound stream-info warnings'
-// Flags, ids and states carry meaning a schema cannot give: a generated `true` raises a warning banner, a generated
-// module id turns every feature off.
+// Flags, ids and states carry meaning a schema cannot give: a generated `true` raises a warning banner. Only what no page
+// answers is here: the modules, theme, update, OBS and Twitch state are the shell's (pages/_shell/fake.ts).
 const HAND = {
-  '/api/admin/modules': MODULES.split(' ').map((id) => ({ id, enabled: true, closed: false })),
-  // follow the OS, so both color schemes can be looked at
-  '/api/admin/theme': 'system',
   '/api/admin/general': { ask_before_close: true, settings_unreadable: false },
-  '/api/admin/update': { current: '0.1.0', available: null, check: true, can_check: true },
-  '/api/admin/obs': { host: '127.0.0.1', port: 4455, password_set: false, status: { state: 'connected', reason: null } },
-  '/api/admin/twitch': {
-    client_id: 'fake', eventsub_connected: true, irc_connected: true, scopes: [], chat_missed_writes: null, chat_write_delayed: null,
-    status: { state: 'signed_in', user_id: '1', login: 'prototype' },
-  },
 } satisfies Answers as Record<string, unknown>
 
 const TOKEN = 'prototype-dummy-token'
+
+// The app's Tauri commands (apps/desktop), by what the app does with the answer. A command not listed here is not
+// answered: it throws, is listed in __fake.unknown and smoke.mjs prints it.
+//   get_admin_token             the token the fake socket asks for
+//   plugin:event|listen         the handler id; |unlisten nothing (the event plugin, below)
+//   open_twitch_chat            nothing: the page only opens a browser window
+//   open_twitch_page            nothing: same (a rejection would be shown as an API error)
+//   open_twitch_activate        nothing: same
+//   open_download_page          nothing: same
+//   open_logs_folder            nothing: same
+//   open_chat_window            nothing: the chat window is a window of its own
+//   chat_window_hotkey_taken    false: the hotkey is free
+//   pick_vtuber_plus_folder     a folder path (null would be a cancelled dialog)
+//   close_hint                  nothing: the hint's answer is only passed on to the Host
+// Not answered: retry_with_port (the port page, which the prototype does not build).
+const COMMANDS: Record<string, unknown> = {
+  open_twitch_chat: null,
+  open_twitch_page: null,
+  open_twitch_activate: null,
+  open_download_page: null,
+  open_logs_folder: null,
+  open_chat_window: null,
+  chat_window_hotkey_taken: false,
+  pick_vtuber_plus_folder: 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\VTuber Plus',
+  close_hint: null,
+}
 
 function generated(method: string, path: string): Response | undefined {
   const found = path in contract.paths ? path : Object.keys(contract.paths).find((p) => world.pattern(p).test(path))
@@ -76,9 +92,12 @@ export function installFakes() {
   /** What nothing answered; smoke.mjs prints it. */
   const unknown: string[] = []
 
+  const real = window.fetch.bind(window)
   window.fetch = async (input, init) => {
     const request = input instanceof Request ? input : new Request(new URL(input, location.href), init)
-    const { pathname } = new URL(request.url)
+    const { pathname, origin } = new URL(request.url)
+    // Static files of this server, not the Host's API (vite.config.ts).
+    if (request.method === 'GET' && origin === location.origin && pathname.startsWith('/templates/built-in/')) return real(request)
     const answer =
       (await world.handle(request.method, pathname, request)) ??
       (request.method === 'GET' && pathname in HAND ? world.json(HAND[pathname]) : generated(request.method, pathname))
@@ -149,6 +168,7 @@ export function installFakes() {
         if (cmd === 'get_admin_token') return TOKEN
         if (cmd === 'plugin:event|listen') return args.handler
         if (cmd === 'plugin:event|unlisten') return null
+        if (Object.hasOwn(COMMANDS, cmd)) return COMMANDS[cmd]
         unknown.push(`invoke ${cmd}`)
         throw new Error(`prototype: unknown command ${cmd}`)
       },

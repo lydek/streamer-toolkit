@@ -1,0 +1,48 @@
+{
+  "preview": {
+    "applied": "預設"
+  },
+  "tpl": {
+    "hint": "點一下設成預設",
+    "new": "新增樣板",
+    "newName": "新樣板",
+    "import": "匯入",
+    "mine": "我的",
+    "broken": "檔案有錯",
+    "afterApply": "套用到 OBS 之後才能設成預設",
+    "edit": "編輯",
+    "copy": "複製「{name}」",
+    "url": "複製「{name}」的 OBS 網址",
+    "export": "匯出「{name}」",
+    "delete": "刪除「{name}」",
+    "copied": "已複製成「{name}」。",
+    "exported": "已匯出「{name}.zip」。",
+    "deleted": "已刪除「{name}」。",
+    "isDefault": "「{name}」是預設樣板，先把別的樣板設成預設再刪除。",
+    "deleteTitle": "刪除「{name}」？",
+    "deleteScenes": "這些場景還在用，刪除後改用預設樣板：",
+    "sceneChat": "聊天",
+    "sceneSong": "唱歌",
+    "obsOff": "OBS 沒連上，無法檢查沒開的場景。",
+    "deleteConfirm": "刪除",
+    "cancel": "取消",
+    "name": "名稱",
+    "base": "從哪一款開始",
+    "blank": "空白",
+    "create": "建立",
+    "importTitle": "匯入樣板",
+    "importNote": "收 HTML、CSS、圖片、字型與音效；有腳本或 SVG 的 zip 不能匯入。",
+    "pick": "選擇 zip",
+    "importFiles": "6 個檔案",
+    "importOk": "可以匯入",
+    "importBadName": "霓虹2.zip",
+    "importBad": "不能匯入",
+    "importBadLine": "第 20 行第 9 欄：不能用 onclick 屬性",
+    "imported": "已匯入「{name}」。",
+    "sample": {
+      "chat": "櫻花對話框",
+      "alerts": "像素風",
+      "checkin": "楓葉"
+    }
+  }
+}

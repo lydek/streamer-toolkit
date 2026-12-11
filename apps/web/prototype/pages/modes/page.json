@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/modes",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ModesPage.vue"
+  }
+}

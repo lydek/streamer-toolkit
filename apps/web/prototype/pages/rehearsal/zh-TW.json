@@ -1,0 +1,7 @@
+{
+  "rehearsal": {
+    "banner": "演練中的事件都標成測試（source=simulation），不會進兌換、打卡等正式紀錄，也不算進統計與計數器。",
+    "file": "匯入劇本（JSON，最多 256 KB）",
+    "fileHint": ""
+  }
+}

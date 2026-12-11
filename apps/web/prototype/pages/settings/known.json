@@ -1,0 +1,12 @@
+[
+  "BotAccountCard.vue TS2353 Object literal may only specify known properties, and 'id' does not exist",
+  "FeatureList.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsConnections.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsConnections.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsConnections.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsConnections.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsConsole.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SettingsProfiles.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "TwitchSignIn.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "TwitchSignIn.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+]

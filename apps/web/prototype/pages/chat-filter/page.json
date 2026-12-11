@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/chat-filter",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ChatFilterPage.vue"
+  }
+}

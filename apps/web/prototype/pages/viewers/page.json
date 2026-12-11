@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/viewers",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ViewersPage.vue"
+  }
+}

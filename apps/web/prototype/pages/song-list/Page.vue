@@ -1,0 +1,662 @@
+<template>
+  <!-- 歌單: the songs viewers can request, their categories, and importing a spreadsheet (docs/modules/songs.md). -->
+  <FullPage :status="status">
+    <div class="song-list">
+      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+
+      <div class="list-head">
+        <h2 id="list-head">{{ t('pages.songList.name') }}</h2>
+        <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
+        <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="categoryDialog?.open()" />
+        <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
+        <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
+      </div>
+      <section class="tbl-wrap" aria-labelledby="list-head">
+        <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
+        <div v-if="categories.length" class="chips" role="group" :aria-label="t('songList.openCategories')">
+          <span class="muted">{{ t('songList.openCategories') }}</span>
+          <Button
+            v-for="c in categories"
+            :key="c.id"
+            :label="t('songList.chip', { name: c.name, n: c.songs })"
+            :icon="c.requestable ? 'pi pi-check' : undefined"
+            size="small"
+            :severity="c.requestable ? undefined : 'secondary'"
+            :outlined="!c.requestable"
+            :aria-pressed="c.requestable"
+            :data-category="c.id"
+            @click="saveCategory(c, c.name, !c.requestable)"
+          />
+        </div>
+        <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
+        <table v-else class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('songList.title') }}</th>
+              <th scope="col">{{ t('songList.artist') }}</th>
+              <th scope="col">{{ t('songList.category') }}</th>
+              <th scope="col">{{ t('songList.lastSung') }}</th>
+              <th scope="col" class="num">{{ t('songList.requested') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('songList.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in visible" :key="s.id" :data-song="s.id">
+              <th scope="row" :data-label="t('songList.title')">
+                {{ s.title }}
+                <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
+              </th>
+              <td :data-label="t('songList.artist')">{{ s.artist || '—' }}</td>
+              <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
+              <td class="last-sung" :data-label="t('songList.lastSung')">
+                {{ lastSungText(s.last_sung_at) }}
+                <span v-if="s.cooling_down" class="tag">{{ t('songList.coolingDown') }}</span>
+              </td>
+              <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
+              <td class="num">
+                <Button icon="pi pi-pencil" text :aria-label="t('songList.editLabel', { title: s.title })" @click="edit(s)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- YouTube 連結: 練唱台 prepares accompaniments from them; it can also search YouTube for the songs without one. -->
+      <section class="tbl-wrap" aria-labelledby="links-head" data-links>
+        <div class="links-top">
+          <span class="links-icon tint-red" aria-hidden="true"><i class="pi pi-youtube"></i></span>
+          <div class="links-title">
+            <h3 id="links-head">{{ t('songList.youtube') }}</h3>
+            <p class="note" role="status">{{ t('songList.links', { n: total, linked }) }}<template v-if="findNote"> · {{ findNote }}</template></p>
+          </div>
+          <Button
+            :label="t('songList.findLinks')"
+            icon="pi pi-search"
+            :disabled="!boothConnected || !unlinked.length || finding"
+            @click="findLinks"
+          />
+        </div>
+        <ul v-if="unsure.length" class="unsure">
+          <li v-for="u in unsure" :key="u.song.id" :data-unsure="u.song.id">
+            <span class="t copyable">
+              <b>{{ u.song.title }}</b>
+              <small class="muted">{{ u.video ? t('songList.foundOne', { title: u.video.title, channel: u.video.channel }) : t('songList.foundNone') }}</small>
+            </span>
+            <Button v-if="u.video" :label="t('songList.useThis')" text size="small" :disabled="busy" @click="useLink(u, u.video.url)" />
+            <form class="paste" @submit.prevent="useLink(u, u.pasted)">
+              <InputText v-model="u.pasted" size="small" :placeholder="t('songList.pasteLink')" :aria-label="t('songList.pasteLabel', { title: u.song.title })" />
+              <Button :label="t('songList.saveLink')" type="submit" text size="small" :disabled="busy || !u.pasted.trim()" />
+            </form>
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <AppDialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title">
+      <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
+      <ul class="categories">
+        <li v-for="c in categories" :key="c.id" :data-category="c.id">
+          <InputText
+            :model-value="c.name"
+            :maxlength="CATEGORY_MAX"
+            :aria-label="t('songList.categoryName', { name: c.name })"
+            @change="renameCategory(c, $event.target as HTMLInputElement)"
+          />
+          <span class="muted">{{ t('songList.count', { n: c.songs }) }}</span>
+          <Button icon="pi pi-trash" text data-delete-category :aria-label="t('songList.deleteCategory', { name: c.name })" @click="askDeleteCategory($event, c)" />
+        </li>
+      </ul>
+      <form class="add-category" @submit.prevent="addCategory">
+        <InputText v-model="newCategory" :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
+        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text :disabled="!newCategory.trim()" />
+      </form>
+      <div class="buttons sheet-actions">
+        <Button :label="t('songList.done')" @click="categoryDialog?.close()" />
+      </div>
+    </AppDialog>
+
+    <DangerConfirm ref="danger" />
+
+    <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
+      <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
+      <form id="song-form" @submit.prevent="saveSong">
+        <FormRow :label="t('songList.title')" input-id="song-name">
+          <InputText id="song-name" v-model="draft.title" :maxlength="TITLE_MAX" />
+        </FormRow>
+        <FormRow :label="t('songList.artist')" input-id="song-artist">
+          <InputText id="song-artist" v-model="draft.artist" :maxlength="TITLE_MAX" />
+        </FormRow>
+        <FormRow :label="t('songList.category')" input-id="song-category">
+          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" :placeholder="t('songList.uncategorised')" append-to="self" />
+        </FormRow>
+        <FormRow :label="t('songList.youtube')" input-id="song-link">
+          <InputText id="song-link" v-model="draft.youtube_url" />
+        </FormRow>
+      </form>
+      <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+      <div class="buttons sheet-actions">
+        <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="askDeleteSong" />
+        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy || !draft.title.trim()" />
+        <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
+      </div>
+    </AppDialog>
+
+    <AppDialog ref="importDialog" class="sheet import-dialog" aria-labelledby="import-title">
+      <h2 id="import-title">{{ t('songList.importTitle', { file: picked?.name }) }}</h2>
+      <template v-if="preview">
+        <p role="status" data-preview>{{ t('songList.importSummary', { added: preview.added, updated: preview.updated, unchanged: preview.unchanged }) }}</p>
+        <p v-if="preview.new_categories.length">{{ t('songList.importCategories', { names: preview.new_categories.join('、') }) }}</p>
+        <ul v-if="preview.skipped.length" class="skipped">
+          <li v-for="(s, i) in preview.skipped" :key="i">{{ skipText(s) }}</li>
+        </ul>
+      </template>
+      <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+      <div class="buttons sheet-actions">
+        <Button :label="t('songList.importOk')" :disabled="busy || !preview || !(preview.added + preview.updated)" @click="applyImport" />
+        <Button :label="t('features.cancel')" text @click="importDialog?.close()" />
+      </div>
+    </AppDialog>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
+import { useToast } from 'openvue/usetoast'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../../../src/i18n'
+import AppDialog from '../../../src/admin/AppDialog.vue'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import FormRow from '../../../src/admin/FormRow.vue'
+import FullPage from '../../../src/admin/FullPage.vue'
+import { lastSungText } from '../../../src/admin/lastSung'
+import { useSingingBooth } from '../../../src/admin/singingBooth'
+import { errorToast, successToast } from '../../../src/admin/toasts'
+import DangerConfirm from '../chat-log/DangerConfirm.vue'
+import type { Library, Song } from '../songs/extra'
+
+type Category = Schemas['CategoryView']
+type ImportResult = Schemas['ImportResult']
+// The Host's limits, checked again there.
+const TITLE_MAX = 100
+const CATEGORY_MAX = 30
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024
+const UNCATEGORISED = ''
+
+const { t } = useI18n()
+const toast = useToast()
+const songs = ref<Song[]>([])
+const categories = ref<Category[]>([])
+const loadFailed = ref('')
+const busy = ref(false)
+const failed = ref('')
+const query = ref('')
+const newCategory = ref('')
+const songDialog = ref<InstanceType<typeof AppDialog>>()
+const categoryDialog = ref<InstanceType<typeof AppDialog>>()
+const importDialog = ref<InstanceType<typeof AppDialog>>()
+const fileInput = ref<HTMLInputElement>()
+const searchBox = ref<{ $el: HTMLElement }>()
+const danger = ref<InstanceType<typeof DangerConfirm>>()
+const editing = ref<Song>()
+const picked = ref<File>()
+const preview = ref<ImportResult>()
+const draft = reactive({ title: '', artist: '', category_id: UNCATEGORISED, youtube_url: '' })
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+// The library is bigger than the rows listed: the totals come with it.
+const totals = ref<{ total?: number; linked?: number }>({})
+const more = ref<Song[]>([])
+const total = computed(() => totals.value.total ?? songs.value.length)
+const linked = computed(() => totals.value.linked ?? songs.value.filter((s) => s.youtube_url).length)
+const unlinked = computed(() => songs.value.filter((s) => !s.youtube_url))
+
+// 幫沒有的找: songs go to 練唱台 a few at a time; every find waits here for the streamer, a sure one marked so.
+const FIND_BATCH = 5
+type Video = Schemas['FoundVideo']
+interface Unsure {
+  song: Song
+  video: Video | null
+  pasted: string
+}
+const { on: boothOn, connected: boothConnected } = useSingingBooth()
+const finding = ref(false)
+const progress = reactive({ done: 0, total: 0, saved: 0, ran: false })
+const unsure = ref<Unsure[]>([])
+// Leaving the page stops the search, the request in flight included, and saves nothing more.
+const stop = new AbortController()
+onBeforeUnmount(() => stop.abort())
+const findNote = computed(() => {
+  if (finding.value) return t('songList.finding', { done: progress.done, total: progress.total })
+  if (progress.ran) return t('songList.foundSaved', { n: progress.saved, unsure: unsure.value.length })
+  if (!unlinked.value.length) return ''
+  if (!boothOn.value) return t('songList.findNeedsBooth')
+  return boothConnected.value ? t('songList.linksUse') : t('songList.findOffline')
+})
+
+/** Saves `url` as the song's link, on the song as last read (it may have changed while searching). */
+async function saveLink(id: string, url: string) {
+  const s = songs.value.find((x) => x.id === id)
+  if (!s) return false
+  try {
+    const body = { title: s.title, artist: s.artist, category_id: s.category_id, youtube_url: url }
+    await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
+    return true
+  } catch (e) {
+    toast.add(errorToast(`${s.title}：${message(e)}`))
+    return false
+  }
+}
+
+async function findLinks() {
+  const todo = unlinked.value
+  finding.value = true
+  Object.assign(progress, { done: 0, total: todo.length, saved: 0, ran: true })
+  toast.add({ severity: 'info', summary: t('songList.findStarted', { n: total.value - linked.value }), life: 3000 })
+  unsure.value = []
+  try {
+    for (let i = 0; i < todo.length && !stop.signal.aborted; i += FIND_BATCH) {
+      const batch = todo.slice(i, i + FIND_BATCH)
+      const { found } = await api(
+        client.POST('/api/admin/singing-booth/find-links', {
+          body: { songs: batch.map((s) => ({ id: s.id, title: s.title, artist: s.artist })) },
+          signal: stop.signal,
+        }),
+      )
+      await load()
+      for (const f of found) {
+        if (stop.signal.aborted) return
+        const asked = batch.find((s) => s.id === f.id)!
+        const now = songs.value.find((s) => s.id === f.id)
+        // Changed while searching: a link added by hand stays, and a renamed song is not given the old one's video.
+        if (!now || now.youtube_url) continue
+        // A sure match is saved at once, the first video only; the rest wait for the streamer. A renamed song is not given the old one's video.
+        const same = now.title === asked.title && now.artist === asked.artist
+        if (same && f.sure && f.video && (await saveLink(now.id, f.video.url))) progress.saved++
+        else unsure.value.push({ song: now, video: f.video ?? null, pasted: '' })
+      }
+      progress.done += batch.length
+    }
+  } catch (e) {
+    if (!stop.signal.aborted) toast.add(errorToast(message(e)))
+  } finally {
+    finding.value = false
+    if (!stop.signal.aborted) await load().catch(() => {})
+  }
+}
+
+async function useLink(u: Unsure, url: string) {
+  // Enter in an empty field still submits; an empty link would clear the song's link, not set one.
+  const link = url.trim()
+  if (busy.value || !link) return
+  busy.value = true
+  if (await saveLink(u.song.id, link)) {
+    unsure.value = unsure.value.filter((x) => x !== u)
+    await load().catch(() => {})
+  }
+  busy.value = false
+}
+const status = computed(() => t('songList.summary', { n: total.value }))
+const categoryName = (id: string | null) => categories.value.find((c) => c.id === id)?.name ?? t('songList.uncategorised')
+const categoryOptions = computed(() => [
+  { value: UNCATEGORISED, label: t('songList.uncategorised') },
+  ...categories.value.map((c) => ({ value: c.id, label: c.name })),
+])
+const visible = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  return q ? [...songs.value, ...more.value].filter((s) => `${s.title} ${s.artist} ${categoryName(s.category_id)}`.toLowerCase().includes(q)) : songs.value
+})
+
+function skipText(s: Schemas['ImportSkipped']) {
+  const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
+  return `${where}：${t(`songList.skip.${s.reason}`)}`
+}
+
+let read = false
+async function load() {
+  const library: Library = await api(client.GET('/api/admin/song-list'))
+  // The finds already waiting, on the first read.
+  if (!read) unsure.value = (library.found ?? []).filter((f) => !f.sure).flatMap((f) => library.songs.filter((s) => s.id === f.id).map((s) => ({ song: s, video: f.video ?? null, pasted: '' })))
+  read = true
+  more.value = library.more ?? []
+  totals.value = { total: library.total, linked: library.linked }
+  songs.value = library.songs
+  categories.value = library.categories
+  // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
+  unsure.value = unsure.value.flatMap((u) => {
+    const song = library.songs.find((s) => s.id === u.song.id)
+    return song && !song.youtube_url ? [{ ...u, song }] : []
+  })
+}
+
+async function run(action: () => Promise<unknown>) {
+  try {
+    await action()
+    await load()
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+    await load().catch(() => {})
+  }
+}
+
+const saveCategory = (c: Category, name: string, requestable: boolean) =>
+  run(() => api(client.PUT('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } }, body: { name, requestable } })))
+// A blank name is never saved: the box goes back to the name it had, as a name left empty in the other lists is refused.
+function renameCategory(c: Category, input: HTMLInputElement) {
+  if (!input.value.trim()) input.value = c.name
+  else if (input.value !== c.name) return saveCategory(c, input.value, c.requestable)
+}
+
+/** The element that had focus is gone with its row: `target` takes the focus instead. */
+async function refocus(target: () => HTMLElement | null | undefined) {
+  await nextTick()
+  const a = document.activeElement
+  // In an open dialog the focus of a removed element falls to the dialog itself.
+  if (!a || !a.isConnected || a.matches('body, dialog')) target()?.focus()
+}
+
+function askDeleteCategory(e: Event, c: Category) {
+  const at = [...document.querySelectorAll('[data-delete-category]')].indexOf(e.currentTarget as Element)
+  danger.value?.ask({
+    title: t('songList.deleteCategoryTitle', { name: c.name }),
+    text: t('songList.deleteCategoryText', { n: c.songs }),
+    ok: t('songList.delete'),
+    then: async () => {
+      await run(() => api(client.DELETE('/api/admin/song-list/categories/{id}', { params: { path: { id: c.id } } })))
+      // The next row's trash button, else the last one, else the box for a new category.
+      await refocus(() => {
+        const left = document.querySelectorAll<HTMLElement>('[data-delete-category]')
+        return left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.add-category input')
+      })
+    },
+  })
+}
+const addCategory = () =>
+  run(async () => {
+    await api(client.POST('/api/admin/song-list/categories', { body: { name: newCategory.value.trim(), requestable: true } }))
+    newCategory.value = ''
+  })
+
+function edit(s?: Song) {
+  editing.value = s
+  Object.assign(draft, {
+    title: s?.title ?? '',
+    artist: s?.artist ?? '',
+    category_id: s?.category_id ?? UNCATEGORISED,
+    youtube_url: s?.youtube_url ?? '',
+  })
+  failed.value = ''
+  songDialog.value!.open()
+}
+
+async function saveSong() {
+  busy.value = true
+  failed.value = ''
+  const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
+  try {
+    const id = editing.value?.id
+    await api(
+      id
+        ? client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body })
+        : client.POST('/api/admin/song-list/songs', { body }),
+    )
+    songDialog.value?.close()
+    toast.add(successToast(t('songList.saved')))
+    await load()
+  } catch (e) {
+    failed.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+function askDeleteSong() {
+  const song = editing.value!
+  danger.value?.ask({
+    title: t('songList.deleteTitle', { title: song.title }),
+    text: t('songList.deleteText'),
+    ok: t('songList.delete'),
+    then: () => deleteSong(song),
+  })
+}
+
+async function deleteSong(song: Song) {
+  const id = song.id
+  try {
+    await api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } }))
+    songDialog.value?.close()
+    toast.add({ severity: 'info', summary: t('songList.deleted'), life: 3000 })
+    await load()
+    // The row the dialog was opened from is gone.
+    await refocus(() => searchBox.value?.$el)
+  } catch (e) {
+    failed.value = message(e)
+  }
+}
+
+/** Sends the picked file as itself (not JSON), for a preview or the import. */
+function send(path: '/api/admin/song-list/import/preview' | '/api/admin/song-list/import', file: File) {
+  const format = file.name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv'
+  return api(
+    client.POST(path, {
+      params: { query: { format } },
+      body: file as unknown as number[],
+      bodySerializer: (b: unknown) => b as BodyInit,
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  )
+}
+
+async function pick(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  picked.value = file
+  preview.value = undefined
+  failed.value = ''
+  importDialog.value!.open()
+  // The Host refuses a larger body before reading it, without an error code.
+  if (file.size > IMPORT_MAX_BYTES) return (failed.value = errorMessage('songs.unreadable_file'))
+  try {
+    preview.value = await send('/api/admin/song-list/import/preview', file)
+  } catch (err) {
+    failed.value = message(err)
+  }
+}
+
+async function applyImport() {
+  busy.value = true
+  try {
+    const done = await send('/api/admin/song-list/import', picked.value!)
+    importDialog.value?.close()
+    toast.add(successToast(t('songList.imported', { added: done.added, updated: done.updated })))
+    await load()
+  } catch (e) {
+    failed.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+load().catch((e: unknown) => (loadFailed.value = message(e)))
+</script>
+
+<style scoped>
+.last-sung {
+  color: var(--p-text-muted-color);
+}
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.list-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.125rem;
+}
+
+.list-head input {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.links-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+}
+
+.links-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+}
+
+.links-title {
+  margin-right: auto;
+}
+
+.links-title h3,
+.links-title p {
+  margin: 0;
+}
+
+.tag {
+  display: inline-block;
+  width: fit-content;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.tag.ok {
+  background: color-mix(in srgb, var(--p-green-500) 18%, transparent);
+  color: var(--p-green-400);
+}
+
+.song-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 72rem;
+}
+
+.song-list .tbl-wrap {
+  margin-top: 0;
+}
+
+.categories {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.categories li,
+.add-category,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.add-category {
+  padding-top: 0.75rem;
+}
+
+.unsure {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unsure li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+.unsure .t {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* The old prototype's narrow card: the title is the first labelled cell, beside the artist. */
+@container view (max-width: 45rem) {
+  th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .song-list .table tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+}
+
+.chips :deep(.p-button) {
+  border-radius: 999px;
+  padding-block: 0.25rem;
+}
+
+.paste {
+  display: flex;
+  flex-direction: row;
+  gap: 0.25rem;
+}
+
+.muted,
+.note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.num {
+  text-align: end;
+}
+
+.song-dialog,
+.category-dialog,
+.import-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.skipped {
+  max-height: 12rem;
+  overflow: auto;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.delete {
+  margin-inline-end: auto;
+}
+
+.failed {
+  color: var(--p-red-400);
+}
+</style>

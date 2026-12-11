@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/songs",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/SongsPage.vue",
+    "BoothChip.vue": "apps/web/src/admin/BoothChip.vue"
+  }
+}

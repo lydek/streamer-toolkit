@@ -1,0 +1,9 @@
+{
+  "shoutouts": {
+    "modePaused": "模式暫停中",
+    "queueHeading": "佇列",
+    "bufferSecs": "切換緩衝秒數",
+    "maxClipSecsLabel": "Clip 最長秒數",
+    "clipDaysLabel": "天數"
+  }
+}

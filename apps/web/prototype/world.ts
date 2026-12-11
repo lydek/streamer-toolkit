@@ -24,13 +24,14 @@ export const json = (body: unknown, status = 200) =>
 /** A contract path as a pattern: each `{param}` matches one segment. */
 export const pattern = (path: string) => new RegExp(`^${path.replace(/\{[^}]+\}/g, '([^/]+)')}$`)
 
-type Handler = (id: string, body: unknown) => unknown
+type Handler = (id: string, body: unknown, query: URLSearchParams) => unknown
 let handlers = new Map<string, Record<string, Handler>>()
 let seeds: NonNullable<PageFake['snapshot']>[] = []
 
 export function register(fakes: Record<string, PageFake>) {
   handlers = new Map()
   seeds = []
+  const seeded = new Map<string, string>()
   for (const [file, fake] of Object.entries(fakes)) {
     for (const [path, methods] of Object.entries(fake.default ?? {})) {
       const merged = handlers.get(path) ?? {}
@@ -41,7 +42,15 @@ export function register(fakes: Record<string, PageFake>) {
       }
       handlers.set(path, merged)
     }
-    if (fake.snapshot) seeds.push(fake.snapshot)
+    if (fake.snapshot) {
+      // Two pages seeding one list would make the first message depend on folder names.
+      for (const channel of Object.keys(fake.snapshot())) {
+        const other = seeded.get(channel)
+        if (other) throw new Error(`prototype: ${file} and ${other} both seed ${channel}`)
+        seeded.set(channel, file)
+      }
+      seeds.push(fake.snapshot)
+    }
   }
 }
 
@@ -79,10 +88,19 @@ const snapshot = () => ({
   ),
 })
 
-/** Sends an event to every open admin socket. Pass `payload` with `satisfies` its schema type. */
-export function publish(type: Channel, payload: unknown) {
-  const event = { id: `e${++seq}`, type, version: 1, seq, occurredAt: new Date().toISOString(), source: 'system', payload }
+/**
+ * Sends an event to every open admin socket; any event type of the contract, not only the lists of the snapshot. Pass
+ * `payload` with `satisfies` its schema type. Returns the event's id. `id` and `seq` are for a caller that must match
+ * what it stored (a sent chat message) or what the Host fixes (`obs.meters` always has seq 0).
+ * shortcut: `type` is any string, since the contract lists no event names: a mistyped one reaches no listener, so check a new
+ * one against what the app subscribes to before relying on it.
+ */
+export function publish(type: string, payload: unknown, options: { id?: string; seq?: number } = {}) {
+  const next = options.seq ?? ++seq
+  const id = options.id ?? `e${next}`
+  const event = { id, type, version: 1, seq: next, occurredAt: new Date().toISOString(), source: 'system', payload }
   for (const socket of sockets) socket.deliver(event)
+  return id
 }
 
 export const connect = (socket: FakeAdminSocket) => {
@@ -114,7 +132,8 @@ export async function handle(method: string, path: string, request: Request): Pr
   const handler = key ? handlers.get(key)?.[method.toLowerCase()] : undefined
   if (!key || !handler) return
   const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await request.clone().json().catch(() => ({})) : undefined
-  const answer = handler(pattern(key).exec(path)?.[1] ?? '', body)
+  // The client encodes a path parameter (a file name with non-ASCII letters), the handlers compare plain text.
+  const answer = handler(decodeURIComponent(pattern(key).exec(path)?.[1] ?? ''), body, new URL(request.url).searchParams)
   if (answer instanceof Fail) return json({ code: answer.code }, answer.status)
   return answer === undefined ? new Response(null, { status: 204 }) : json(answer)
 }

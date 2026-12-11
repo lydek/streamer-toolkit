@@ -1,0 +1,497 @@
+<template>
+  <section class="preview-section" aria-labelledby="preview-heading">
+    <div class="head">
+      <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
+      <span class="hint">{{ t('tpl.hint') }}</span>
+      <Button class="first-end" :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
+      <Button :label="t('tpl.import')" icon="pi pi-upload" severity="secondary" @click="openImport" />
+    </div>
+    <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
+    <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
+    <div ref="grid" class="options" role="radiogroup" aria-labelledby="preview-heading">
+      <div v-for="key in keys" :key="key" class="cell">
+        <!-- Picking applies at once; clicks on a preview reach the radio because the iframe ignores the pointer. -->
+        <div class="option">
+          <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
+            <input
+              :id="`${domId(key)}-pick`"
+              type="radio"
+              :name="`${overlay}-template`"
+              :value="key"
+              :checked="selected === key"
+              :disabled="library.entries[key]!.fresh"
+              :aria-labelledby="`${domId(key)}-name`"
+              @change="pick(key)"
+            />
+            {{ nameFor(key) }}
+            <span v-if="!library.entries[key]!.builtin" class="tag">{{ t('tpl.mine') }}</span>
+            <span v-if="library.entries[key]!.errors" class="tag bad">{{ t('tpl.broken') }}</span>
+            <span v-if="selected === key" class="applied">{{ t('preview.applied') }}</span>
+          </label>
+          <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
+               sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
+               check-in card's exist in the prototype only and draw in TemplateCanvas, sandboxed the same way.
+               A new run replays the entrance animation. -->
+          <div class="box">
+            <label class="frame" :class="overlay" :for="`${domId(key)}-pick`">
+              <iframe
+                v-if="isOverlay(key)"
+                :key="runs[key] ?? 0"
+                ref="frames"
+                class="preview"
+                sandbox="allow-scripts"
+                loading="lazy"
+                tabindex="-1"
+                :src="`/overlay/${overlay}/?preview&template=${key.split(':')[1]}`"
+                :title="nameFor(key)"
+                @load="post(start!(), $event.target as HTMLIFrameElement)"
+              ></iframe>
+              <TemplateCanvas v-else :state="looks.get(key)!" :title="nameFor(key)" :replay="runs[key]" />
+            </label>
+            <PreviewReplay @click="runs[key] = (runs[key] ?? 0) + 1" />
+          </div>
+        </div>
+        <div class="acts">
+          <Button class="edit" :data-edit="key" :label="t('tpl.edit')" icon="pi pi-pencil" text @click="edit(key)" />
+          <Button icon="pi pi-copy" text severity="secondary" :aria-label="t('tpl.copy', { name: nameFor(key) })" @click="copy(key)" />
+          <Button icon="pi pi-link" text severity="secondary" :aria-label="t('tpl.url', { name: nameFor(key) })" @click="toast.add(urlToast(nameFor(key), !!library.entries[key]!.fresh))" />
+          <Button icon="pi pi-download" text severity="secondary" :aria-label="t('tpl.export', { name: nameFor(key) })" @click="toast.add(successToast(t('tpl.exported', { name: nameFor(key) })))" />
+          <Button v-if="!library.entries[key]!.builtin" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
+        </div>
+      </div>
+    </div>
+
+    <AppDialog ref="newEl" class="sheet tpl-dialog" aria-labelledby="tpl-new-title">
+      <form class="stack" @submit.prevent="create">
+        <h2 id="tpl-new-title">{{ t('tpl.new') }}</h2>
+        <label for="tpl-new-name">{{ t('tpl.name') }}</label>
+        <InputText id="tpl-new-name" v-model="newName" maxlength="40" autocomplete="off" autofocus :placeholder="t('tpl.newName')" />
+        <fieldset>
+          <legend>{{ t('tpl.base') }}</legend>
+          <label v-for="key in keys.filter((k) => library.entries[k]!.builtin)" :key="key" class="base">
+            <input v-model="base" type="radio" name="tpl-base" :value="key" />{{ nameFor(key) }}
+          </label>
+          <label class="base"><input v-model="base" type="radio" name="tpl-base" value="" />{{ t('tpl.blank') }}</label>
+        </fieldset>
+        <div class="sheet-actions">
+          <Button :label="t('tpl.cancel')" text @click="newEl?.close()" />
+          <Button type="submit" :label="t('tpl.create')" />
+        </div>
+      </form>
+    </AppDialog>
+
+    <AppDialog ref="importEl" class="sheet tpl-dialog" aria-labelledby="tpl-import-title">
+      <div class="stack">
+        <h2 id="tpl-import-title">{{ t('tpl.importTitle') }}</h2>
+        <p class="hint">{{ t('tpl.importNote') }}</p>
+        <Button class="pick" :label="t('tpl.pick')" icon="pi pi-folder-open" severity="secondary" @click="picks++" />
+        <p v-if="picks % 2 === 1">
+          <i class="pi pi-file" aria-hidden="true"></i> <b>{{ importName }}.zip</b> · {{ t('tpl.importFiles') }}
+          <span class="tag ok">{{ t('tpl.importOk') }}</span>
+        </p>
+        <div v-else-if="picks" class="banner error" role="alert">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span><b>{{ t('tpl.importBadName') }}</b> {{ t('tpl.importBad') }}<br /><code>template.html</code> {{ t('tpl.importBadLine') }}</span>
+        </div>
+        <div class="sheet-actions">
+          <Button :label="t('tpl.cancel')" text autofocus @click="importEl?.close()" />
+          <Button :label="t('tpl.import')" :disabled="picks % 2 !== 1" @click="doImport" />
+        </div>
+      </div>
+    </AppDialog>
+
+    <AppDialog ref="deleteEl" class="sheet tpl-dialog" aria-labelledby="tpl-delete-title">
+      <div class="stack">
+        <h2 id="tpl-delete-title">{{ t('tpl.deleteTitle', { name: deleting ? nameFor(deleting) : '' }) }}</h2>
+        <p>{{ t('tpl.deleteScenes') }}</p>
+        <ul>
+          <li>{{ t('tpl.sceneChat') }}</li>
+          <li>{{ t('tpl.sceneSong') }}</li>
+        </ul>
+        <p class="hint"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ t('tpl.obsOff') }}</p>
+        <div class="sheet-actions">
+          <Button :label="t('tpl.cancel')" text autofocus @click="deleteEl?.close()" />
+          <Button :label="t('tpl.deleteConfirm')" severity="danger" @click="confirmDelete" />
+        </div>
+      </div>
+    </AppDialog>
+  </section>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import { useToast } from 'openvue/usetoast'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { errorMessage } from '../../../src/i18n'
+import type { PreviewBadges } from '../../../src/overlay/chat/badges'
+import type { Incoming } from '../../../src/overlay/chat/chat'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import AppDialog from '../../../src/admin/AppDialog.vue'
+import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
+import { errorToast, successToast } from '../../../src/admin/toasts'
+import { useLiveEvents } from '../../../src/admin/liveState'
+import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
+import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
+
+// The template library of an overlay's full page: one live preview per template.
+const props = defineProps<{
+  overlay: 'chat' | 'alerts' | 'checkin'
+  /** The built-in templates the Host has; none for the check-in card, whose templates exist in the prototype only. */
+  ids?: string[]
+  label?: (id: string) => string
+  /** What an overlay preview starts from, posted when it loads, after each new snapshot and on `repost`. */
+  start?: () => (Incoming | PreviewBadges)[]
+  /** Sees each live event before it is forwarded to the previews. */
+  onLive?: (msg: Incoming) => void
+}>()
+
+const { t } = useI18n()
+const toast = useToast()
+const router = useRouter()
+const grid = ref<HTMLElement>()
+// How often each preview was replayed.
+const runs = reactive<Record<string, number>>({})
+const templateError = ref<string | null>(null)
+const loadFailed = ref(false)
+
+const keys = computed(() => keysOf(props.overlay))
+const selected = computed(() => library.defaults[props.overlay])
+const domId = (key: string) => key.replace(':', '-')
+const isOverlay = (key: string) => !!library.entries[key]?.builtin && !!props.ids?.includes(key.split(':')[1]!)
+const nameFor = (key: string) => (isOverlay(key) ? props.label!(key.split(':')[1]!) : nameOfTemplate(key))
+const SAMPLE = { chat: '3', alerts: 'subscribe', checkin: 'new' }
+const looks = computed(() => new Map(keys.value.map((k) => [k, { ...lookOf(k), sample: SAMPLE[props.overlay], fill: true }])))
+
+let choosing = false
+let next: string | undefined
+
+const frames = ref<HTMLIFrameElement[]>([])
+// The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
+const post = (msgs: (Incoming | PreviewBadges)[], frame?: HTMLIFrameElement) =>
+  (frame ? [frame] : frames.value).forEach((f) => msgs.forEach((m) => f.contentWindow?.postMessage(m, '*')))
+defineExpose({ repost: () => post(props.start?.() ?? []) })
+
+useLiveEvents(2000, (msg) => {
+  props.onLive?.(msg)
+  // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
+  if (msg.type === 'snapshot') post(props.start?.() ?? [])
+  else post([msg])
+  if (msg.type === 'template.changed' && msg.payload.overlay === props.overlay) void refresh()
+})
+
+const read = () =>
+  props.overlay === 'chat'
+    ? api(client.GET('/api/admin/templates/chat'))
+    : api(client.GET('/api/admin/templates/alerts'))
+
+const save = (id: string) =>
+  props.overlay === 'chat'
+    ? api(client.PUT('/api/admin/templates/chat', { body: { selected: id as Schemas['ChatTemplate'] } }))
+    : api(client.PUT('/api/admin/templates/alerts', { body: { selected: id as Schemas['AlertTemplate'] } }))
+
+/** The selected template, and (chat only) why the user template is not in use: the overlay shows the default. */
+async function refresh() {
+  if (props.overlay === 'checkin') return
+  try {
+    const status = await read()
+    // A switch still in flight wins over an older answer; one of the streamer's own is not the Host's to say.
+    if (!choosing && library.entries[selected.value]?.builtin) library.defaults[props.overlay] = `${props.overlay}:${status.selected}`
+    templateError.value = 'error' in status ? status.error : null
+    loadFailed.value = false
+  } catch {
+    // Say so instead of showing no template picked; the next template change tries again.
+    loadFailed.value = true
+  }
+}
+
+/** Saves one pick at a time and then only the latest, so quick arrow-key moves cannot land out of order. */
+async function choose(id: string) {
+  next = id
+  if (choosing) return
+  choosing = true
+  try {
+    while (next) {
+      const pick = next
+      next = undefined
+      try {
+        await save(pick)
+      } catch (e) {
+        toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+      }
+    }
+  } finally {
+    choosing = false
+  }
+  // Shows what the Host really has: the old template after a failure.
+  await refresh()
+}
+
+function pick(key: string) {
+  library.defaults[props.overlay] = key
+  if (isOverlay(key)) void choose(key.split(':')[1]!)
+}
+
+const edit = (key: string) => void router.push({ path: '/template-editor', query: { t: key } })
+
+async function copy(key: string) {
+  const name = copyOf(nameFor(key))
+  const made = duplicate(key, name)
+  toast.add(successToast(t('tpl.copied', { name })))
+  await nextTick()
+  grid.value?.querySelector<HTMLElement>(`[data-edit="${made}"]`)?.focus()
+}
+
+const newEl = ref<InstanceType<typeof AppDialog>>()
+const newName = ref('')
+const base = ref('')
+function openNew() {
+  newName.value = ''
+  base.value = keys.value.find((k) => library.entries[k]!.builtin) ?? ''
+  newEl.value?.open()
+}
+function create() {
+  newEl.value?.close()
+  const name = newName.value.trim() || t('tpl.newName')
+  edit(base.value ? duplicate(base.value, name) : blank(props.overlay, name))
+}
+
+const importEl = ref<InstanceType<typeof AppDialog>>()
+// Importing is faked as in the old file: the first pick passes the checks, the next shows a rejected file.
+const picks = ref(0)
+const importName = computed(() => t(`tpl.sample.${props.overlay}`))
+function openImport() {
+  picks.value = 0
+  importEl.value?.open()
+}
+function doImport() {
+  importEl.value?.close()
+  add(newKey(props.overlay), { name: importName.value, fresh: true }, keys.value[keys.value.length - 1]!)
+  toast.add(successToast(t('tpl.imported', { name: importName.value })))
+}
+
+const deleteEl = ref<InstanceType<typeof AppDialog>>()
+const deleting = ref('')
+function askDelete(key: string) {
+  if (selected.value === key) {
+    toast.add({ severity: 'info', summary: t('tpl.isDefault', { name: nameFor(key) }), life: 4000 })
+    return
+  }
+  deleting.value = key
+  deleteEl.value?.open()
+}
+function confirmDelete() {
+  const name = nameFor(deleting.value)
+  deleteEl.value?.close()
+  remove(deleting.value)
+  deleting.value = ''
+  toast.add(successToast(t('tpl.deleted', { name })))
+}
+
+onMounted(refresh)
+</script>
+
+<style scoped>
+.preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.preview-section h2 {
+  margin: 0;
+}
+
+.hint {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.first-end {
+  margin-left: auto;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  align-content: start;
+}
+
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.acts .edit {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.option:hover {
+  background: var(--p-surface-800);
+}
+
+.option:has(input:checked) {
+  border-color: var(--p-primary-color);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag {
+  padding: 0 0.375rem;
+  border-radius: 4px;
+  background: var(--p-surface-800);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.tag.bad {
+  color: var(--p-red-400);
+}
+
+.tag.ok {
+  color: var(--p-green-400);
+}
+
+.box {
+  position: relative;
+}
+
+.applied {
+  margin-left: auto;
+  color: var(--p-primary-color);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--p-primary-color);
+}
+
+/* OBS browser sources are transparent: a dark checkerboard stands in for the scene. Each frame has the ratio of its
+   overlay's suggested OBS size: alerts 1920 × 1080, chat 400 × 600. */
+.frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#1b1d2a 0 25%, #222433 0 50%) 0 0 / 1rem 1rem;
+  cursor: pointer;
+  --scale: 0.35;
+}
+
+.frame.chat {
+  aspect-ratio: 2 / 3;
+  container-type: inline-size;
+  /* 400px wide inside, as in OBS (tan(atan2()) divides two lengths). */
+  --scale: tan(atan2(100cqw, 400px));
+}
+
+/* The overlay at its own sizes in a frame `1 / --scale` times bigger, scaled down to fit the card whole.
+   Its color scheme matches the overlay's, or the browser paints the frame opaque white behind it. */
+.preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--scale));
+  height: calc(100% / var(--scale));
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* The card is 2:1 and does not fill the 16:9 frame. */
+.frame.checkin .template-canvas {
+  position: absolute;
+  top: 50%;
+  left: 14.5%;
+  width: 71%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 1px #ffffff1a;
+  transform: translateY(-50%);
+}
+
+.tpl-dialog {
+  width: min(28rem, 100%);
+}
+
+.stack h2 {
+  margin: 0;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.base {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.base input {
+  accent-color: var(--p-primary-color);
+}
+
+.pick {
+  align-self: flex-start;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+</style>

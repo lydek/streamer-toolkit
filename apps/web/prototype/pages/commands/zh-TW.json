@@ -1,0 +1,13 @@
+{
+  "bot": {
+    "owners": { "music": "觀眾點播" },
+    "commands": { "en": "EN：{reply}" },
+    "account": {
+      "expired": "機器人帳號需重新登入，目前用你的帳號發言。",
+      "connect": "前往連線",
+      "refused": "上一則沒送出：聊天室僅限追隨者。把機器人設成管理員就能發言。",
+      "copyMod": "複製 /mod 指令",
+      "copied": "已複製指令，貼到聊天室送出。"
+    }
+  }
+}

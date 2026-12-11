@@ -1,0 +1,45 @@
+{
+  "scene": {
+    "headLine": "直播中：{scene} · {count} 個場景",
+    "groupCount": "{n} 個物件",
+    "underHidden": "「{group}」隱藏中，這個物件也看不到",
+    "added": "已把「{name}」加進「{scene}」（{size}）。",
+    "wentLive": "「{scene}」上直播了。",
+    "switched": "已切換到「{scene}」。",
+    "oneUp": "上移一格",
+    "oneDown": "下移一格",
+    "emptyGroup": "沒有物件",
+    "groupBox": "群組的位置和大小是框住裡面物件的範圍；改了會一起移動、縮放裡面的物件。",
+    "wide": "寬",
+    "tall": "高",
+    "degrees": "度",
+    "transformReset": "「{item}」的變形還原了。",
+    "aligned": "「{item}」移到 {x}, {y}。",
+    "transition": "轉場",
+    "studioNote": "工作室模式：改的是預覽畫面，按「轉場」後才會上直播。",
+    "lockedNote": "鎖定中：位置、大小、變形都不能改；順序和來源設定可以。",
+    "boundsNone": "大小直接縮放內容",
+    "order": "由上到下 = 由前到後",
+    "sourceInObs": "外掛的來源，這裡只能看；要改請到 OBS 的「屬性」。",
+    "kinds": {
+      "camera": "視訊擷取"
+    },
+    "src": {
+      "pageSize": "畫面大小",
+      "pageSizeHint": "px，網頁本身的大小，和畫面上的大小分開",
+      "colorShort": "顏色",
+      "app": "程式",
+      "appHint": "只收這個程式的聲音",
+      "pickFile": "換檔案",
+      "pickFileHint": "會開啟選擇檔案的視窗（prototype 不開）。",
+      "changed": "「{source}」的來源設定改好了，用到它的場景都會跟著變。"
+    },
+    "geometry": "位置 · 大小",
+    "fold": "收起：{group}",
+    "unfold": "展開：{group}",
+    "offset": "偏移",
+    "showItem": "顯示：{item}",
+    "lockItem": "鎖定：{item}",
+    "leaderboard": "排行榜"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "fate": "app",
+  "route": "/checkin",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/CheckinsPage.vue",
+    "CheckinOutbox.vue": "apps/web/src/admin/CheckinOutbox.vue",
+    "CheckinDeductions.vue": "apps/web/src/admin/CheckinDeductions.vue"
+  }
+}

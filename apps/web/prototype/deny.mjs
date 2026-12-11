@@ -32,6 +32,8 @@ try {
     check((await get('/main.ts')).headers.get('access-control-allow-origin'), 'null', 'CORS for the null origin')
     check((await get('/main.ts', 'https://example.com')).headers.get('access-control-allow-origin'), null, 'no CORS for a site')
     check((await get('/api/admin/general')).status, 404, 'no proxy to a Host')
+    check((await get('/templates/built-in/chat/default/style.css')).status, 200, 'a built-in template')
+    check((await get('/templates/built-in/chat/default/..%2f..%2f..%2f..%2f..%2fpackage.json')).status, 404, 'nothing else through it')
     // Paths devServer() leaves without a policy, including a file reached through one of them.
     for (const path of ['/api/admin/general', '/api/%2e%2e%2f%2e%2e%2fsrc/overlay/chat/templates/default/template.html', '/admin/'])
       check((await get(path)).headers.get('content-security-policy')?.includes("connect-src 'self';"), true, `CSP on ${path}`)

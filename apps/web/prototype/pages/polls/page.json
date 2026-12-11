@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/polls",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/PollsPage.vue"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "avatar": {
+    "outfits": {
+      "connected": "已連線 · WebSocket",
+      "default": "預設",
+      "worn": "已換成「{name}」。"
+    }
+  }
+}

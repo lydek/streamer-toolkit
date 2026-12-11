@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/setup",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/SetupPage.vue"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "fate": "app",
+  "copies": {
+    "AppBar.vue": "apps/web/src/admin/AppBar.vue",
+    "FullPage.vue": "apps/web/src/admin/FullPage.vue",
+    "TabBarEditor.vue": "apps/web/src/admin/TabBarEditor.vue",
+    "ToastLayer.vue": "apps/web/src/admin/ToastLayer.vue",
+    "StageCard.vue": "apps/web/src/admin/StageCard.vue",
+    "stage.ts": "apps/web/src/admin/stage.ts",
+    "preStream.ts": "apps/web/src/admin/preStream.ts",
+    "homeLines.ts": "apps/web/src/admin/homeLines.ts",
+    "homeData.ts": "apps/web/src/admin/homeData.ts",
+    "tiles.ts": "apps/web/src/admin/tiles.ts",
+    "AlertsDrawer.vue": "apps/web/src/admin/AlertsDrawer.vue",
+    "ChatDrawer.vue": "apps/web/src/admin/ChatDrawer.vue",
+    "CheckinDrawer.vue": "apps/web/src/admin/CheckinDrawer.vue",
+    "AppDrawer.vue": "apps/web/src/admin/AppDrawer.vue",
+    "SongsDrawer.vue": "apps/web/src/admin/SongsDrawer.vue",
+    "BgmDrawer.vue": "apps/web/src/admin/BgmDrawer.vue",
+    "CommandsDrawer.vue": "apps/web/src/admin/CommandsDrawer.vue",
+    "CreditsDrawer.vue": "apps/web/src/admin/CreditsDrawer.vue",
+    "ConnectionsDrawer.vue": "apps/web/src/admin/ConnectionsDrawer.vue",
+    "SoundDrawer.vue": "apps/web/src/admin/SoundDrawer.vue",
+    "RewardsDrawer.vue": "apps/web/src/admin/RewardsDrawer.vue",
+    "CounterDrawer.vue": "apps/web/src/admin/CounterDrawer.vue",
+    "ImageSizesDrawer.vue": "apps/web/src/admin/ImageSizesDrawer.vue",
+    "pendingCounts.ts": "apps/web/src/admin/pendingCounts.ts",
+    "UpdateNotice.vue": "apps/web/src/admin/UpdateNotice.vue",
+    "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
+    "dock.ts": "apps/web/src/admin/dock.ts",
+    "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue"
+  }
+}

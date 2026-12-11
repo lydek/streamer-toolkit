@@ -1,0 +1,5 @@
+[
+  "ChatComposer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ChatDock.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "RewardPicker.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+]

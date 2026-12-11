@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/goals",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/GoalsPage.vue"
+  }
+}

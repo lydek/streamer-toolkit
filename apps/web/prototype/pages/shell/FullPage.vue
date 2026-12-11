@@ -1,0 +1,453 @@
+<template>
+  <!-- The layout of every full page (usage in page.ts). -->
+  <main ref="root">
+    <!-- Title and page tabs stay under the app bar while the page scrolls (wide and tall enough windows). -->
+    <div ref="top" class="page-top">
+    <!-- The page tab's name and icon; home is the 首頁 tab or Alt+←, so there is no back button. -->
+    <header class="page-header">
+      <!-- Icon and title stay side by side; a long status line wraps under the title, not the title under the icon. -->
+      <div class="title">
+        <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
+        <div class="heading">
+          <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
+          <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
+          <span v-if="status" class="status">{{ status }}</span>
+          <!-- A control under the title (a jump link); it stays on short windows. -->
+          <slot name="under-title" />
+        </div>
+      </div>
+      <!-- The page's main buttons, then where its overlay is in OBS, at the right end. -->
+      <div v-if="$slots.actions || showChip" class="page-end" :class="{ 'chip-first': route.path === '/credits' }">
+        <!-- Phones: the buttons after the first one wait behind ⋯ (pages with their own `narrow-only` menu keep it). -->
+        <div v-if="$slots.actions" ref="actionsEl" class="actions" :class="{ open: moreOpen }" @click="onAction">
+          <slot name="actions" />
+          <button ref="toggleEl" type="button" class="act-toggle" :aria-label="t('appBar.moreActions')" :aria-expanded="moreOpen" @click.stop="moreOpen = !moreOpen">
+            <i class="pi pi-ellipsis-v" aria-hidden="true"></i>
+          </button>
+        </div>
+        <ObsStatusLink v-if="showChip" :overlay="`/overlay/${overlay}/`" />
+      </div>
+    </header>
+    <!-- Third level: the other pages of this page's category, when it has more than one. -->
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :aria-label="t(`nav.categories.${category!.id}`)">
+      <template v-for="p in pageTabs" :key="p.path">
+        <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
+          {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
+        </span>
+        <RouterLink v-else :to="p.path" @click="navOpened.path = p.path">
+          <span class="tab-label" :data-label="t(p.tabLabel ?? p.label)">{{ t(p.tabLabel ?? p.label) }}</span>
+        </RouterLink>
+      </template>
+    </nav>
+    </div>
+    <!-- The page's feature needs Twitch or OBS and it is down: one notice per service, with a way to fix it. -->
+    <p v-for="s in down" :key="s" role="status" class="banner error page">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>{{ t('services.banner', { service: SERVICE_NAMES[s] }) }}</span>
+      <RouterLink :to="{ path: '/settings/connections', hash: `#${s}` }" class="p-button p-button-sm p-button-secondary">{{
+        t('services.connect')
+      }}</RouterLink>
+    </p>
+    <!-- Signed in, but without the Twitch scopes this page's feature needs: a way to grant them (prototype
+         `.notice.need-scope`; the picker it opens lists the scopes). -->
+    <p v-if="missing.length" role="status" class="banner perm page">
+      <i class="pi pi-key" aria-hidden="true"></i>
+      <span>{{ t('features.scopes.needed', { name: t(`features.${featureOfPage(route.path)!.id}.name`) }) }}</span>
+      <span v-if="grantFailed" role="alert">{{ grantFailed }}</span>
+      <Button :label="t('features.scopes.choose')" size="small" @click="grant" />
+    </p>
+    <!-- Prototype only: the old file asks for these permissions on pages that stay usable. -->
+    <p v-if="demoNeed && !missing.length" role="status" class="banner perm page">
+      <i class="pi pi-key" aria-hidden="true"></i>
+      <span>{{ t('features.scopes.needed', { name: demoNeed.name }) }}</span>
+      <Button :label="t('features.scopes.choose')" size="small" @click="grantDemo" />
+    </p>
+    <!-- Sticky, so a failed setting further down the page still shows its error. -->
+    <p v-if="error" role="alert" class="page-error">{{ error }}</p>
+    <!-- The prototype's sec-head: what the page is for on the left, where its overlay is in OBS on the right. -->
+    <div v-if="intro != null" class="sec-head">
+      <p v-if="intro">{{ intro }}</p>
+      <ObsStatusLink v-if="overlay" class="intro-chip" :overlay="`/overlay/${overlay}/`" />
+    </div>
+    <slot />
+  </main>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { errorMessage } from '../../../src/i18n'
+import { ApiError } from '../../../src/admin/api'
+import { useDrawer } from '../../../src/admin/drawer'
+import { featureOfPage, servicesOf, useModules } from '../../../src/admin/features'
+import { TILES } from '../../../src/admin/tiles'
+import { servicesDown, twitchOverview } from '../../../src/admin/status'
+import { missingScopes, requestScopes, signIn } from '../../../src/admin/scopes'
+import { DEMO_NEEDS, granted } from './demoScopes'
+import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
+import { navOpened, turnedOn } from '../../../src/admin/page'
+import { canPinTop } from '../../../src/admin/pinTop'
+import { categoryOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
+
+const props = defineProps<{
+  /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
+  title?: string
+  /** The home tile this page belongs to, for its icon's color when the page tab has none (settings, not found). */
+  tile?: string
+  /** The line under the title: what this page holds now, e.g. 目前場景：聊天; nothing on pages without one. */
+  status?: string
+  /** The page's one overlay (`/overlay/<overlay>/`), whose place in OBS the header shows; a page with several
+   * puts each status by its own overlay instead. */
+  overlay?: string
+  /** A line atop the content on what the page is for; the overlay's OBS chip moves beside it from the header ('' for
+   * the chip alone). */
+  intro?: string
+  /** A part of its feature that works without OBS (background music's playlists and library): no OBS notice. */
+  withoutObs?: boolean
+}>()
+
+const { t } = useI18n()
+const route = useRoute()
+// The old file has no chip on these two (their overlay is the check-in card's, already shown on 打卡 itself).
+const NO_CHIP = new Set(['/card-style', '/checkin-rules'])
+const showChip = computed(() => !!props.overlay && props.intro == null && !NO_CHIP.has(route.path))
+const { error } = useDrawer()
+const root = ref<HTMLElement>()
+const look = computed(() => TILES.find((tile) => tile.id === props.tile))
+const page = computed(() => tabPage(route.path))
+// Two pages the old prototype titles after their section, not their own tab.
+const SECTION_TITLES: Record<string, string> = { '/chat-log': 'modules.names.chat', '/commands': 'modules.names.bot' }
+const heading = computed(() => (SECTION_TITLES[route.path] ? t(SECTION_TITLES[route.path]!) : page.value ? t(page.value.label) : props.title))
+const icon = computed(() => page.value?.icon ?? page.value?.soon?.icon ?? look.value?.icon)
+// The page's own color first (the prototype's page header can differ from its home tile); grey while not built.
+const tint = computed(() => (page.value && isGrey(page.value) ? 'muted' : (page.value?.tint ?? look.value?.tint ?? 'muted')))
+const titleEl = ref<HTMLElement>()
+const { hidden } = useModules()
+const category = computed(() => categoryOf(route.path))
+const pageTabs = computed(() => category.value?.pages.filter((p) => !hidden.value.has(p.path)) ?? [])
+const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
+const down = computed(() => {
+  const f = featureOfPage(route.path)
+  return f ? servicesOf(f.id).filter((s) => servicesDown[s] && !(s === 'obs' && props.withoutObs)) : []
+})
+// Only while signed in: signed out, the Twitch notice above already covers it.
+const missing = computed(() => {
+  const f = featureOfPage(route.path)
+  return f && twitchOverview.value?.status.state === 'signed_in' ? missingScopes(f) : []
+})
+const router = useRouter()
+const demoNeed = computed(() => {
+  const need = DEMO_NEEDS[route.path]
+  return need && !granted.has(need.name) ? need : undefined
+})
+// The app's own way to ask: the picker, then the sign-in code on the connections page.
+async function grantDemo() {
+  const need = demoNeed.value!
+  if (await signIn(need.scopes)) {
+    granted.add(need.name)
+    await router.push({ path: '/settings/connections', hash: '#twitch' })
+  }
+}
+const grantFailed = ref('')
+async function grant() {
+  grantFailed.value = ''
+  try {
+    await requestScopes(missing.value, router)
+  } catch (e) {
+    grantFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+  }
+}
+
+// The pinned block's height (0 when the window is too small to pin it) is --page-top-h, so the error bar, focused
+// elements and anchor targets land below it instead of under it. The height needed is counted in text sizes (672px at
+// 100%, 1008px at 150%), which a media query cannot see; a new text size resizes the block, so the observer runs this.
+const top = ref<HTMLElement>()
+const setTopHeight = () => {
+  const el = top.value
+  if (!el) return
+  const root = document.documentElement
+  const pinned = canPinTop()
+  el.classList.toggle('pinned', pinned)
+  root.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
+}
+// Also on resize: a narrower window can leave the current page tab past the edge.
+const observer =
+  typeof ResizeObserver === 'undefined'
+    ? null
+    : new ResizeObserver(() => {
+        setTopHeight()
+        revealCurrentTab(pageTabsEl.value)
+      })
+// A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
+// when one page component serves several tabs (/music, /music-playlists, /music-library) and is not mounted again.
+const pageTabsEl = ref<HTMLElement>()
+const actionsEl = ref<HTMLElement>()
+const toggleEl = ref<HTMLElement>()
+const moreOpen = ref(false)
+function onAction(e: MouseEvent) {
+  if (moreOpen.value && (e.target as Element).closest('.p-button')) {
+    moreOpen.value = false
+    // The button just used is hidden again: keep the keyboard on ⋯ unless the action moved it (a dialog).
+    toggleEl.value?.focus()
+  }
+}
+const onOutside = (e: Event) => {
+  if (!actionsEl.value?.contains(e.target as Node)) moreOpen.value = false
+}
+const onEscape = (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || !moreOpen.value) return
+  moreOpen.value = false
+  toggleEl.value?.focus()
+}
+onMounted(() => {
+  document.addEventListener('click', onOutside)
+  document.addEventListener('keydown', onEscape)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onOutside)
+  document.removeEventListener('keydown', onEscape)
+})
+watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post' })
+onMounted(() => {
+  revealCurrentTab(pageTabsEl.value)
+  setTopHeight()
+  if (top.value) observer?.observe(top.value)
+  addEventListener('resize', setTopHeight)
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  removeEventListener('resize', setTopHeight)
+  document.documentElement.style.removeProperty('--page-top-h')
+})
+
+// A page just turned on from its turned-off notice focuses its title (turnedOn). A hash names a section to land on (it
+// needs tabindex="-1"); a page opened from a category or page tab keeps the keyboard there (navOpened); otherwise the
+// first button in the header takes focus, else the title.
+onMounted(() => {
+  if (turnedOn.path === route.path) {
+    turnedOn.path = ''
+    return titleEl.value?.focus()
+  }
+  const target = route.hash ? document.getElementById(decodeURIComponent(route.hash.slice(1))) : null
+  const fromNav = navOpened.path === route.path
+  navOpened.path = ''
+  const kept = fromNav && document.activeElement !== document.body && document.activeElement?.isConnected
+  if (kept && !target) return
+  const tab = fromNav ? root.value?.querySelector<HTMLElement>('.page-tabs [aria-current="page"]') : null
+  // The first one shown: a narrow layout may hide some (CheckinsPage moves them into a menu).
+  const actions = [...(root.value?.querySelectorAll<HTMLElement>('.page-header .actions button:not(:disabled)') ?? [])]
+  const action = actions.find((b) => b.offsetParent) ?? actions[0]
+  ;(target ?? tab ?? action ?? titleEl.value)?.focus()
+})
+</script>
+
+<style scoped>
+/* The button stays beside the sentence; the sentence wraps (old prototype .notice). */
+.banner.perm > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Room between the title or tabs and the page. Padding, not margin: --page-top-h is this block's offsetHeight,
+   which counts padding only, so a pinned block still covers what scrolls under it. */
+.page-top {
+  padding-bottom: 1rem;
+}
+
+/* Short or narrow windows (setTopHeight) let it scroll away to keep room for the page. */
+.page-top.pinned {
+  position: sticky;
+  top: var(--appbar-h, 0px);
+  z-index: 2;
+  margin-top: -0.5rem;
+  padding-top: 0.5rem;
+  background: var(--p-surface-950);
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.3125rem;
+  line-height: 1.3;
+}
+
+.page-header h1:focus {
+  outline: none;
+}
+
+.title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.act-toggle {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .actions:not(:has(:deep(.narrow-only))) > :deep(.p-button ~ .p-button) {
+    display: none;
+    order: 2;
+  }
+
+  .actions.open:not(:has(:deep(.narrow-only))) > :deep(.p-button ~ .p-button) {
+    display: inline-flex;
+  }
+
+  .actions:not(:has(:deep(.narrow-only))):has(:deep(.p-button ~ .p-button)) > .act-toggle {
+    display: inline-grid;
+    order: 1;
+    place-items: center;
+    width: 2.5rem;
+    border: 0;
+    border-radius: 6px;
+    background: var(--p-surface-800);
+    color: inherit;
+    cursor: pointer;
+  }
+}
+
+/* The tabs themselves look as every underlined tab row (`.tab-row`, style.css). Positioned, so the sr-only text of a
+   grey tab scrolls with the row instead of widening the page. */
+.page-tabs {
+  position: relative;
+  margin-top: 0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Not built yet: grey and inert (same contrast note as the app bar). */
+.page-tabs .off {
+  color: var(--p-surface-500);
+  cursor: not-allowed;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 6px;
+  font-size: 1.125rem;
+}
+
+/* With a status line, as tall as the title block: h1 1.3125rem × 1.3 + status 0.875rem × 1.25 = 2.8rem. */
+.title:has(.status) .badge,
+.title:has(.title-link) .badge {
+  width: 2.8rem;
+  height: 2.8rem;
+}
+
+/* The old file's header chip takes the page's text size and the buttons' height. */
+.page-end > .obs-status {
+  align-self: stretch;
+  font-size: 1rem;
+}
+
+/* The old credits page puts its chip before the buttons. */
+.page-end.chip-first > .obs-status {
+  order: -1;
+}
+
+.page-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-left: auto;
+}
+
+.status {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+/* The chip goes to the line's far end, under the line on a narrow page. */
+.sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.sec-head > p {
+  flex: 1 1 16rem;
+  max-width: none;
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.intro-chip {
+  margin-left: auto;
+}
+
+/* As wide as the page, like the cards under them (main's paragraphs otherwise stop at 48rem). */
+.page-error {
+  max-width: none;
+}
+
+/* Short windows (760px or less): a smaller title and icon, and closer tabs. */
+@media (max-height: 760px) {
+  .page-header h1 {
+    font-size: 1.125rem;
+  }
+
+  /* The status line is gone here: the icon matches the title alone. */
+  .badge,
+  .title:has(.status) .badge {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1rem;
+  }
+
+  /* Room for the page: the summary line goes. */
+  .status {
+    display: none;
+  }
+
+  .page-tabs {
+    margin-top: 0.375rem;
+  }
+
+  .page-tabs a,
+  .page-tabs .off {
+    padding: 0.375rem 0.75rem;
+  }
+}
+
+.page-error {
+  position: sticky;
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--p-surface-800);
+}
+</style>

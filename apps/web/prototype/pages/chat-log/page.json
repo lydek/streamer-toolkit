@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/chat-log",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ChatLogPage.vue"
+  }
+}

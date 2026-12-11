@@ -43,8 +43,9 @@ const ignored = {
     /^(apps|scripts|assets)\//.test(f) ||
     /^crates\/(host|modules|arch-tests)\//.test(f) ||
     /^(deny\.toml|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|docs\/decisions\.md)$/.test(f),
-  // Reads no Rust: its contract is the checked-in apps/web/src/api.
-  prototype: (f) => isRust(f) || f.startsWith('apps/web/e2e/') || f === 'docs/decisions.md',
+  // Reads no Rust but what the app's own files read (the About page imports tauri.conf.json's version); its contract is
+  // the checked-in apps/web/src/api.
+  prototype: (f) => (!WEB_READS_RUST.includes(f) && isRust(f)) || f.startsWith('apps/web/e2e/') || f === 'docs/decisions.md',
 };
 
 export function classify(files) {

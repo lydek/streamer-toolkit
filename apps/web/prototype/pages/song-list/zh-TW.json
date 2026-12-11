@@ -1,0 +1,18 @@
+{
+  "songList": {
+    "coolingDown": "冷卻中",
+    "links": "{n} 首裡 {linked} 首有連結",
+    "linksUse": "練唱台靠它準備伴奏",
+    "findStarted": "開始幫 {n} 首找連結。",
+    "foundSure": "找到 {n} 部，最像「{title}」",
+    "foundUnsure": "沒有明確結果",
+    "sure": "有把握",
+    "pickVideo": "挑影片",
+    "saved": "已儲存。",
+    "deleted": "已刪除這首歌。",
+    "deleteTitle": "刪除「{title}」？",
+    "deleteText": "它會從歌單移除，不能復原。",
+    "deleteCategoryTitle": "刪除分類「{name}」？",
+    "deleteCategoryText": "{n} 首歌會變成未分類，歌曲本身不會刪除。"
+  }
+}

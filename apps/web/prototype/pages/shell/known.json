@@ -1,0 +1,15 @@
+[
+  "AlertsDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "AlertsDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "AlertsDrawer.vue TS2353 Object literal may only specify known properties, and 'required' does not exist",
+  "AppBar.vue TS2353 Object literal may only specify known properties, and 'id' does not exist",
+  "AppBar.vue TS2353 Object literal may only specify known properties, and 'id' does not exist",
+  "AppBar.vue TS2353 Object literal may only specify known properties, and 'onClick' does not exist",
+  "AppBar.vue TS2353 Object literal may only specify known properties, and 'onClick' does not exist",
+  "ChatDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ChatDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "CheckinDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "CheckinDrawer.vue TS2353 Object literal may only specify known properties, and 'required' does not exist",
+  "ShoutoutDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ViewersDrawer.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+]

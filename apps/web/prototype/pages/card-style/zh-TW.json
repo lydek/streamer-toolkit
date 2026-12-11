@@ -1,0 +1,7 @@
+{
+  "cardStyle": {
+    "content": "卡片內容",
+    "contentSaved": "已儲存卡片內容。",
+    "tested": "已在 OBS 播放一次預覽（測試，不寫紀錄）。"
+  }
+}

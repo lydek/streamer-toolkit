@@ -1,0 +1,8 @@
+{
+  "polls": {
+    "started": "已開始投票。",
+    "predictionStarted": "已開始預測。",
+    "pollOn": "已有進行中的投票。",
+    "predictionOn": "已有進行中的預測。"
+  }
+}

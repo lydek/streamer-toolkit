@@ -1,0 +1,10 @@
+[
+  "CounterRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "CounterRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "Page.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "Page.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "Page.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "Page.vue TS2353 Object literal may only specify known properties, and 'label' does not exist",
+  "ViewerCounterRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ViewerCounterRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+]

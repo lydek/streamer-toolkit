@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/stream-info",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/StreamInfoPage.vue"
+  }
+}

@@ -1,0 +1,6 @@
+[
+  "BreakCardSettings.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "BreakCardSettings.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "BreakCardSettings.vue TS2353 Object literal may only specify known properties, and 'inputmode' does not exist",
+  "BreakCardSettings.vue TS2353 Object literal may only specify known properties, and 'onKeydown' does not exist"
+]

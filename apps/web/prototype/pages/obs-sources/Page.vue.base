@@ -1,0 +1,351 @@
+<template>
+  <FullPage>
+    <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-else-if="data && !data.connected && !servicesDown.obs">{{ t('obsSources.notConnected') }}</p>
+    <p v-else-if="data && !data.local">{{ t('obsSources.notLocal') }}</p>
+    <!-- The scene picker and the duplicate warnings stay on one line above the table; only the rows scroll. -->
+    <div class="bar">
+      <div v-if="data?.connected && data.scenes.length" class="field">
+        <label for="obs-scene">{{ t('obsSources.scene') }}</label>
+        <Select v-model="scene" input-id="obs-scene" :options="sceneOptions" option-label="label" option-value="value" />
+      </div>
+      <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
+      <span
+        v-for="d in duplicates"
+        :key="d.key"
+        role="alert"
+        class="dup-tag"
+        :title="t('obsSources.duplicateWhy')"
+      >
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        {{ t('obsSources.duplicate', { name: rowName(d), n: d.sources.length, effect: t(`obsSources.twice.${d.entry.id}`) }) }}
+      </span>
+    </div>
+    <div class="table-scroll tbl-wrap card">
+    <table class="table source-list">
+      <thead>
+        <tr>
+          <th scope="col">{{ t('obsSources.overlay') }}</th>
+          <th scope="col">{{ t('obsSources.shows') }}</th>
+          <th v-if="scene" scope="col">{{ t('obsSources.inScene', { scene }) }}</th>
+          <th v-if="scene" scope="col">{{ t('obsSources.otherScenes') }}</th>
+          <th scope="col">{{ t('obsSources.size') }}</th>
+          <th scope="col"><span class="sr-only">{{ t('obsSources.actions') }}</span></th>
+        </tr>
+      </thead>
+      <tbody v-for="g in groups" :key="g.id">
+        <tr class="group">
+          <th :colspan="scene ? 6 : 4" scope="colgroup">{{ t(`nav.groups.${g.id}`) }}</th>
+        </tr>
+        <tr
+          v-for="r in g.rows"
+          :id="r.key === 'leaderboard-other' ? r.key : undefined"
+          :key="r.key"
+          :class="{ off: !r.entry.path }"
+          :tabindex="r.key === 'leaderboard-other' ? -1 : undefined"
+        >
+          <th scope="row">
+            {{ rowName(r) }}
+            <span v-if="r.sources.length > 1" class="chip">{{ t('obsSources.sources', { n: r.sources.length }) }}</span>
+            <span v-if="!r.entry.path" class="sr-only">{{ t('home.unbuilt') }}</span>
+          </th>
+          <td v-if="r.key === 'leaderboard-other'" :data-label="t('obsSources.shows')">
+            <div class="pick">
+              <Select
+                v-model="pick.board"
+                :options="BOARDS"
+                :option-label="(b: string) => t(`overlay.leaderboard.${b}`)"
+                :aria-label="t('obsSources.board')"
+                :disabled="!!saving"
+                size="small"
+              />
+              <Select
+                v-model="pick.period"
+                :options="PERIODS"
+                :option-label="(p: string) => t(`leaderboard.periods.${p}`)"
+                :aria-label="t('leaderboard.period')"
+                :disabled="!!saving"
+                size="small"
+              />
+            </div>
+          </td>
+          <td v-else :data-label="t('obsSources.shows')" class="muted">{{ t(`obsSources.desc.${r.entry.id}`) }}</td>
+          <td :data-label="t('obsSources.inScene', { scene })" v-if="scene">
+            <template v-if="r.url">
+              <ToggleSwitch
+                :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
+                :disabled="!data?.local || !!saving || !!indirectIn(r, scene)"
+                :aria-label="t('obsSources.inSceneFor', { name: rowName(r), scene })"
+                @update:model-value="(on: boolean) => setInScene(r, on)"
+              />
+              <small v-if="indirectIn(r, scene)" class="muted via">{{ t(`obsSources.via.${indirectIn(r, scene)}`) }}</small>
+            </template>
+          </td>
+          <td :data-label="t('obsSources.otherScenes')" v-if="scene">
+            <!-- Keyed by the scene: a jump to another one leaves every list closed. -->
+            <details v-if="others(r).length" :key="scene" class="others">
+              <summary>{{ t('obsSources.moreScenes', { n: others(r).length }) }}</summary>
+              <ul>
+                <li v-for="s in others(r)" :key="s">
+                  <Button text size="small" @click="showScene(s)">
+                    {{ s === data?.live_scene ? t('obsSources.liveScene', { scene: s }) : s }}
+                  </Button>
+                </li>
+              </ul>
+            </details>
+            <span v-else class="muted">—</span>
+          </td>
+          <td :data-label="t('obsSources.size')">{{ r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size }}</td>
+          <td class="end">
+            <Button
+              v-if="r.url"
+              :label="t('obsSources.copy')"
+              icon="pi pi-copy"
+              text
+              :aria-label="t('obsSources.copyFor', { name: rowName(r) })"
+              @click="copy(r.url)"
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
+import { useModules } from './features'
+import FullPage from './FullPage.vue'
+import { errorToast, successToast } from './toasts'
+import { servicesDown } from './status'
+import { useLiveEvents } from './liveState'
+import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene } from './obsSources'
+import { GROUPS } from './tabs'
+
+const { t } = useI18n()
+const toast = useToast()
+const { modules } = useModules()
+
+const data = shallowRef<Schemas['ObsSources']>()
+const failed = ref('')
+// The scene the table looks at: the one on air until another is picked.
+const scene = ref<string | null>(null)
+
+const sceneOptions = computed(() =>
+  (data.value?.scenes ?? []).map((value) => ({ value, label: value === data.value?.live_scene ? t('obsSources.liveScene', { scene: value }) : value })),
+)
+
+async function load() {
+  try {
+    data.value = await api(client.GET('/api/admin/obs/sources'))
+    failed.value = ''
+    if (!scene.value || !data.value.scenes.includes(scene.value)) scene.value = data.value.live_scene ?? null
+  } catch (e) {
+    failed.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
+  }
+}
+
+const off = computed(() => new Set((modules.value ?? []).filter((m) => !m.enabled).map((m) => m.id)))
+const rows = computed(() => overlayRows(data.value?.sources ?? [], off.value))
+// 「排行榜：其他」 acts on the board and period picked in it.
+const pick = reactive({ board: BOARDS[0], period: PERIODS[0] })
+const shown = computed(() =>
+  rows.value.map((r) => (r.key === 'leaderboard-other' ? pickedBoard(rows.value, pick.board, pick.period) : r)),
+)
+const groups = computed(() =>
+  GROUPS.map((g) => ({ id: g.id, rows: shown.value.filter((r) => r.entry.group === g.id) })).filter((g) => g.rows.length),
+)
+const duplicates = computed(() => rows.value.filter((r) => r.sources.length > 1))
+const others = (r: OverlayRow) => r.scenes.filter((s) => s !== scene.value)
+
+const rowName = (r: OverlayRow) => (r.key === 'leaderboard-other' ? t('obsSources.names.leaderboardOther') : overlayName(r, t))
+
+/** Looks at another scene on this page; OBS's live scene does not change. */
+function showScene(name: string) {
+  scene.value = name
+  // The pressed button leaves with its list; the picker names the scene now shown.
+  document.getElementById('obs-scene')?.focus()
+}
+
+// The switch being saved and what was asked of it; the others wait so two changes never cross. Binding the asked value
+// lets the switch (which flips by itself) go back when OBS ends up unchanged.
+const saving = ref<{ key: string; scene: string; on: boolean }>()
+
+/** Puts the overlay in the picked scene or takes it out; a failure leaves the switch as OBS has it. */
+async function setInScene(r: OverlayRow, on: boolean) {
+  if (!scene.value || !r.url) return
+  saving.value = { key: r.key, scene: scene.value, on }
+  try {
+    await setOverlayInScene(scene.value, r, on, t)
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
+  } finally {
+    await load()
+    saving.value = undefined
+  }
+}
+
+async function copy(path: string) {
+  try {
+    // shortcut: under `tauri dev` this is the Vite URL, which works only while Vite runs.
+    await navigator.clipboard.writeText(`${location.origin}${path}`)
+    toast.add(successToast(t('chat.copied')))
+  } catch {
+    toast.add(errorToast(t('chat.copyFailed')))
+  }
+}
+
+void load()
+// Scenes and items come and go with OBS; read the sources again when its state changes.
+const live = useLiveEvents()
+watch(
+  // Scenes, items and the scene on air: not a fader or mute moving.
+  () => JSON.stringify([live.value.obsState?.scene, live.value.obsState?.scenes]),
+  () => void load(),
+)
+</script>
+
+<style scoped>
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.table {
+  max-width: 72rem;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.via {
+  margin-left: 0.5rem;
+  vertical-align: middle;
+}
+
+.group th {
+  padding-top: 1rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+tbody th[scope='row'] {
+  font-weight: 600;
+}
+
+.off {
+  color: var(--p-text-muted-color);
+}
+
+.off th[scope='row'] {
+  font-weight: 400;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.chip {
+  margin-inline-start: 0.5rem;
+  padding: 0 0.375rem;
+  border: 1px solid var(--p-yellow-700);
+  border-radius: 999px;
+  color: var(--p-yellow-200);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.pi-check {
+  margin-inline-end: 0.25rem;
+  color: var(--p-green-400);
+}
+
+.others summary {
+  cursor: pointer;
+  color: var(--p-primary-color);
+}
+
+.others ul {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.others .muted {
+  margin-inline-start: 0.5rem;
+}
+
+.end {
+  text-align: end;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dup-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, transparent);
+  color: var(--p-yellow-200);
+  font-size: 0.8125rem;
+}
+
+/* The table is a card, as the prototype; its heads and buttons keep to one line. */
+.card {
+  border: 1px solid var(--p-surface-500);
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.table th[scope='col'],
+.end :deep(.p-button) {
+  white-space: nowrap;
+}
+
+/* A narrow window lays each row out as lines (the shared table rule); the copy button closes its row. */
+@container view (max-width: 45rem) {
+  .end {
+    margin-left: auto;
+  }
+}
+
+/* Wide and tall enough: the page fits the window; the table's rows scroll under its fixed head. When the title is not
+   pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
+@media (min-width: 601px) and (min-height: 560px) {
+  .table-scroll {
+    /* Also the containing block of the rows' screen-reader-only text: absolutely placed against the page, it
+       escaped this scroll box and stretched the page, giving it a second scrollbar. */
+    position: relative;
+    max-height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--bottom-tabs-h, 0px) - 8rem);
+    overflow: auto;
+  }
+
+  .table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--p-surface-900);
+  }
+}
+</style>

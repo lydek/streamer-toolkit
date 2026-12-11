@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/reward-playback",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/RewardPlaybackPage.vue"
+  }
+}

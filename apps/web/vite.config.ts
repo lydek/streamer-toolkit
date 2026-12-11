@@ -6,31 +6,16 @@ import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { devDataDeny, devDataDir, devServer, hostProxy } from './dev-server.ts'
 
 // Whatever the spelling of the import (a glob, a computed path), nothing under prototype/ goes into the app.
-const PROTOTYPE = `${resolve(import.meta.dirname, 'prototype').replaceAll('\\', '/')}/`
-const inPrototype = (file: string) => file.replaceAll('\\', '/').startsWith(PROTOTYPE)
+// Compared lower-case: Windows paths are, whatever case an import spells them in.
+const PROTOTYPE = `${resolve(import.meta.dirname, 'prototype').replaceAll('\\', '/').toLowerCase()}/`
+const inPrototype = (file: string) => file.replaceAll('\\', '/').toLowerCase().startsWith(PROTOTYPE)
 const refusal = (file: string) => `the app must not import the prototype: ${file}`
 let asset: string | undefined
-const noPrototype: Plugin = {
-  name: 'no-prototype',
-  apply: 'build',
-  // A file taken as an asset (`new URL(…, import.meta.url)`, CSS `url()`) is no module, but each is asked here whether
-  // to inline it. Only noted: Vite turns an error thrown here into a warning. Returning nothing keeps Vite's own rule.
-  config: () => ({
-    build: {
-      assetsInlineLimit: (file: string) => {
-        if (inPrototype(file)) asset = file
-        return undefined
-      },
-    },
-  }),
-  buildStart() {
-    asset = undefined
-  },
+// The two checks on what reached a bundle. A worker is bundled in a pass of its own that runs only `worker.plugins`,
+// so these also go there (noPrototypeInWorkers).
+const bundled: Pick<Plugin, 'moduleParsed' | 'generateBundle'> = {
   moduleParsed({ id }) {
     if (inPrototype(id)) this.error(refusal(id))
-  },
-  buildEnd() {
-    if (asset) this.error(refusal(asset))
   },
   // Vite does not ask about `.html` or `?no-inline` assets; those are always written out, with their source recorded.
   generateBundle(_options, bundle) {
@@ -40,12 +25,53 @@ const noPrototype: Plugin = {
     }
   },
 }
+const noPrototypeInWorkers: Plugin = { name: 'no-prototype-worker', apply: 'build', ...bundled }
+const noPrototype: Plugin = {
+  ...bundled,
+  name: 'no-prototype',
+  apply: 'build',
+  // A file taken as an asset (`new URL(…, import.meta.url)`, CSS `url()`) is no module, but each is asked here whether
+  // to inline it. shortcut: a reference ending in `?inline` (CSS `url()`, HTML) is inlined without asking, so it passes unseen; only lint and review catch it. Only noted: Vite turns an error thrown here into a warning. Returning nothing keeps Vite's own rule.
+  config: () => ({
+    build: {
+      assetsInlineLimit: (file: string) => {
+        if (inPrototype(file)) asset = file
+        return undefined
+      },
+    },
+    // A CSS `@import` is inlined before Rollup sees a module. Each rule keeps the file it came from, so every sheet that
+    // reached the bundle is checked here, however the import is spelled. Sass and Less are not installed.
+    // An inline `postcss` object makes Vite skip any postcss.config.*: the app has none; add its plugins here if it gets one.
+    css: {
+      postcss: {
+        plugins: [
+          {
+            postcssPlugin: 'no-prototype',
+            Once(root: { walk: (visit: (node: { source?: { input: { file?: string } } }) => void) => void }) {
+              root.walk((node) => {
+                const file = node.source?.input.file
+                if (file && inPrototype(file)) throw new Error(refusal(file))
+              })
+            },
+          },
+        ],
+      },
+    },
+  }),
+  buildStart() {
+    asset = undefined
+  },
+  buildEnd() {
+    if (asset) this.error(refusal(asset))
+  },
+}
 
 export default defineConfig(({ mode }) => ({
   // Locale JSON is precompiled at build time; the runtime-only vue-i18n build never needs eval, nor its message compiler.
   // public/ holds only the release-time THIRD_PARTY_LICENSES.txt (scripts/third-party-licenses.mjs); the port page needs none.
   publicDir: mode === 'port' ? false : 'public',
   plugins: [vue(), VueI18nPlugin({ include: resolve(import.meta.dirname, 'src/locales/**'), dropMessageCompiler: true }), devServer(), noPrototype],
+  worker: { plugins: () => [noPrototypeInWorkers] },
   server: {
     port: 5173,
     strictPort: true,

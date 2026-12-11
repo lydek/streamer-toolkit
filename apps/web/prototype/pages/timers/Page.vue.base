@@ -1,0 +1,248 @@
+<template>
+  <!-- 聊天機器人 › 定時訊息: messages posted on a timer while live, skipped when chat was too quiet. -->
+  <FullPage :status="timersOn ? t('bot.timersOn', { n: timersOn }) : undefined">
+    <div class="bot">
+      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <section class="tbl-wrap" aria-labelledby="bot-timers">
+        <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
+        <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
+        <table v-else class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('bot.timers.name') }}</th>
+              <th scope="col">{{ t('bot.timers.message') }}</th>
+              <th scope="col">{{ t('bot.timers.every') }}</th>
+              <th scope="col">{{ t('bot.timers.minLines') }}</th>
+              <th scope="col">{{ t('bot.timers.next') }}</th>
+              <th scope="col" class="num">{{ t('bot.commands.enabled') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="tm in timers" :key="tm.id" :data-timer="tm.id">
+              <th scope="row">{{ tm.name }}</th>
+              <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
+              <td :data-label="t('bot.timers.every')">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
+              <td :data-label="t('bot.timers.minLines')">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
+              <td :data-label="t('bot.timers.next')" data-next>{{ nextText(tm) }}</td>
+              <td :data-label="t('bot.commands.enabled')" class="num">
+                <ToggleSwitch
+                  :model-value="tm.enabled"
+                  :disabled="busy"
+                  :aria-label="t('bot.timers.enableLabel', { name: tm.name })"
+                  @update:model-value="save(tm.id, { ...body(tm), enabled: $event })"
+                />
+              </td>
+              <td class="num">
+                <Button icon="pi pi-pencil" text :aria-label="t('bot.timers.editLabel', { name: tm.name })" @click="edit(tm)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="tbl-foot">
+          <span class="note">{{ t('bot.timers.note') }}</span>
+          <Button :label="t('bot.timers.add')" icon="pi pi-plus" text :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
+        </div>
+      </section>
+    </div>
+
+    <AppDialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title">
+      <template v-if="!deleting">
+        <h2 id="timer-title">{{ t(editing ? 'bot.timers.editTitle' : 'bot.timers.addTitle') }}</h2>
+        <form id="timer-form" class="form-grid" @submit.prevent="submit">
+          <div class="field span2">
+            <label for="timer-name">{{ t('bot.timers.name') }}</label>
+            <InputText id="timer-name" v-model="form.name" :maxlength="NAME_MAX" />
+          </div>
+          <div class="field span2">
+            <label for="timer-message">{{ t('bot.timers.message') }}</label>
+            <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
+            <BotVarBar field="timer-message" :vars="TIMER_VARS" />
+            <BotReplyCheck :message="{ template: form.message }" />
+          </div>
+          <div class="field span2">
+            <span id="timer-try" class="sr-only">{{ t('bot.try.run') }}</span>
+            <BotTryIt :key="opened" :template="form.message" aria-labelledby="timer-try" role="group" />
+          </div>
+          <div class="field">
+            <label for="timer-every">{{ t('bot.timers.every') }}</label>
+            <Select v-model="form.every_minutes" input-id="timer-every" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+          <div class="field">
+            <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
+            <Select v-model="form.min_chat_lines" input-id="timer-lines" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+        </form>
+        <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+        <div class="buttons sheet-actions">
+          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
+          <Button :label="t('bot.commands.save')" type="submit" form="timer-form" :disabled="busy || !form.name.trim() || !form.message.trim()" />
+          <Button :label="t('features.cancel')" text @click="dialog?.close()" />
+        </div>
+      </template>
+      <template v-else>
+        <h2 id="timer-title">{{ t('bot.timers.deleteTitle', { name: editing?.name }) }}</h2>
+        <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+        <div class="buttons sheet-actions">
+          <Button :label="t('bot.commands.delete')" severity="danger" autofocus @click="remove" />
+          <Button :label="t('features.cancel')" text @click="deleting = false" />
+        </div>
+      </template>
+    </AppDialog>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
+import Textarea from 'openvue/textarea'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
+import { ApiError, type Schemas, api, client } from './api'
+import BotReplyCheck from './BotReplyCheck.vue'
+import BotTryIt from './BotTryIt.vue'
+import BotVarBar from './BotVarBar.vue'
+import { TIMER_VARS } from './botVars'
+import FullPage from './FullPage.vue'
+import { errorToast } from './toasts'
+
+type Timer = Schemas['BotTimerView']
+type Body = Schemas['BotTimerBody']
+// The Host's limits, checked again there.
+const NAME_MAX = 50
+const MESSAGE_MAX = 500
+const MAX_TIMERS = 20
+// The next times move along while live.
+const REFRESH_MS = 30_000
+// The usual choices; the Host takes any value in its range.
+const EVERY = [5, 10, 15, 30, 60]
+const LINES = [3, 5, 10, 20]
+
+const { t } = useI18n()
+const toast = useToast()
+const timers = ref<Timer[]>([])
+const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
+const loadFailed = ref('')
+const busy = ref(false)
+const failed = ref('')
+const dialog = ref<InstanceType<typeof AppDialog>>()
+const editing = ref<Timer>()
+const deleting = ref(false)
+// 試試看 starts afresh each time the dialog opens.
+const opened = ref(0)
+const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 10, enabled: true })
+const form = reactive<Body>(blank())
+
+/** The presets, plus the saved value when it is none of them, so saving keeps it. */
+const choices = (presets: number[], saved: number | undefined) =>
+  saved === undefined || presets.includes(saved) ? presets : [...presets, saved].sort((a, b) => a - b)
+const everyOptions = computed(() =>
+  choices(EVERY, editing.value?.every_minutes).map((value) => ({ value, label: value === 60 ? t('bot.timers.hour') : t('bot.minutes', { n: value }) })),
+)
+const lineOptions = computed(() => choices(LINES, editing.value?.min_chat_lines).map((value) => ({ value, label: t('bot.timers.lines', { n: value }) })))
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const body = (tm: Timer): Body => ({
+  name: tm.name,
+  message: tm.message,
+  every_minutes: tm.every_minutes,
+  min_chat_lines: tm.min_chat_lines,
+  enabled: tm.enabled,
+})
+function nextText(tm: Timer) {
+  if (!tm.enabled) return '—'
+  if (!tm.next_at) return t('bot.timers.offline')
+  const minutes = Math.max(0, Math.round((Date.parse(tm.next_at) - Date.now()) / 60_000))
+  return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')
+}
+
+async function load() {
+  timers.value = await api(client.GET('/api/admin/bot/timers'))
+}
+
+function edit(tm?: Timer) {
+  editing.value = tm
+  Object.assign(form, tm ? body(tm) : blank())
+  deleting.value = false
+  failed.value = ''
+  opened.value++
+  dialog.value!.open()
+}
+
+async function save(id: string | undefined, next: Body) {
+  busy.value = true
+  failed.value = ''
+  try {
+    await api(
+      id
+        ? client.PUT('/api/admin/bot/timers/{id}', { params: { path: { id } }, body: next })
+        : client.POST('/api/admin/bot/timers', { body: next }),
+    )
+    await load()
+    return true
+  } catch (e) {
+    if (dialog.value?.isOpen) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function submit() {
+  if (await save(editing.value?.id, { ...form })) dialog.value?.close()
+}
+
+async function remove() {
+  const id = editing.value!.id
+  try {
+    await api(client.DELETE('/api/admin/bot/timers/{id}', { params: { path: { id } } }))
+    dialog.value?.close()
+    await load()
+  } catch (e) {
+    failed.value = message(e)
+  }
+}
+
+load().catch((e: unknown) => (loadFailed.value = message(e)))
+const refresh = window.setInterval(() => void load().catch(() => {}), REFRESH_MS)
+onBeforeUnmount(() => window.clearInterval(refresh))
+</script>
+
+<style scoped>
+.bot {
+  max-width: 72rem;
+}
+
+.message {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.num {
+  text-align: end;
+}
+
+.note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.timer-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+}
+
+.delete {
+  margin-inline-end: auto;
+}
+
+.failed {
+  color: var(--p-red-400);
+}
+</style>

@@ -1,6 +1,6 @@
 // The prototype app (docs/dev.md 原型 app): the app's own source with a faked Host. It may use anything in ../src;
 // the app never imports from here (eslint.config.js). Its build output (dist/) is never embedded or shipped.
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import vue from '@vitejs/plugin-vue'
@@ -55,16 +55,30 @@ const previewFallback: Plugin = {
 // design change reaches a component, drawer or helper that is no route of its own.
 // shortcut: read once, so restart the dev server after adding a copy; types are not checked across the swap.
 export function replaceCopies(pages: string): Plugin {
+  // Keyed on the real path (Vite's ids are: a subst drive or a junction would otherwise never match), lower-case: Windows
+  // paths are, whatever case an import spells them in.
+  const real = (path: string) => normalizePath(existsSync(path) ? realpathSync.native(path) : path)
+  const key = (path: string) => path.toLowerCase()
+  let building = false
   const copies = new Map<string, string>()
+  const names = new Map<string, string>() // copy's key: page/file, for what is said of it
   for (const dir of existsSync(pages) ? readdirSync(pages) : []) {
     const meta = resolve(pages, dir, 'page.json')
     if (!existsSync(meta)) continue
     const listed = (JSON.parse(readFileSync(meta, 'utf8')) as { copies?: Record<string, string> }).copies ?? {}
     for (const [file, from] of Object.entries(listed)) {
-      const source = normalizePath(resolve(pages, '../../../..', from))
-      const other = copies.get(source)
+      const source = resolve(pages, '../../../..', from)
+      // A source that was renamed or deleted would otherwise stop being replaced without a word.
+      if (!existsSync(source)) {
+        // upstream.mjs reports it (`moved to …`) and the copy is not swapped in: an app-only PR that renames a file must still build.
+        console.warn(`prototype: pages/${dir}/page.json lists ${from} for ${file}, which is not there`)
+        continue
+      }
+      const at = key(real(source))
+      const other = copies.get(at)
       if (other) throw new Error(`prototype: ${from} is copied twice: ${other} and ${dir}/${file}`)
-      copies.set(source, normalizePath(resolve(pages, dir, file)))
+      copies.set(at, real(resolve(pages, dir, file)))
+      names.set(key(real(resolve(pages, dir, file))), `${dir}/${file}`)
     }
   }
   return {
@@ -75,11 +89,38 @@ export function replaceCopies(pages: string): Plugin {
       const found = await this.resolve(id, importer, { ...options, skipSelf: true })
       if (!found) return
       const [path, query] = found.id.split('?')
-      const copy = copies.get(path!)
+      // A resolved id is not always the real path (a symlinked project on Linux): try that too.
+      const copy = copies.get(key(path!)) ?? copies.get(key(real(path!)))
       return copy && (query ? `${copy}?${query}` : copy)
+    },
+    // A copy that nothing imported, by its source's name or its own, is dead weight or a source that moved.
+    // Only a build loads every module: the dev server closes having seen just the pages that were opened.
+    configResolved(config) {
+      building = config.command === 'build'
+    },
+    buildEnd(error) {
+      if (error || !building) return
+      const loaded = new Set([...this.getModuleIds()].map((id) => key(id.split('?')[0]!)))
+      for (const [copy, name] of names) if (!loaded.has(copy)) this.warn(`prototype: pages/${name} is not used by this build`)
     },
   }
 }
+
+// The Host serves the built-in overlay templates, which the previews draw with; here they come from their sources.
+// The pattern names every file there is, so nothing else is reachable through it.
+const TEMPLATE = /^\/templates\/built-in\/(chat|alerts)\/([a-z]+)\/(template\.html|style\.css)(\?|$)/
+const serveTemplates = (server: Pick<ViteDevServer | PreviewServer, 'middlewares'>) => {
+  server.middlewares.use((req, res, next) => {
+    const found = TEMPLATE.exec(req.url ?? '')
+    const file = found && resolve(web, 'src/overlay', found[1]!, 'templates', found[2]!, found[3]!)
+    if (!file || !existsSync(file)) return next()
+    res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8')
+    // The sandboxed preview frames read it.
+    res.setHeader('Access-Control-Allow-Origin', 'null')
+    res.end(readFileSync(file))
+  })
+}
+const templates: Plugin = { name: 'prototype-templates', configureServer: serveTemplates, configurePreviewServer: serveTemplates }
 
 export default defineConfig(({ command, isPreview }) => ({
   root: here,
@@ -99,6 +140,7 @@ export default defineConfig(({ command, isPreview }) => ({
     VueI18nPlugin({ include: [resolve(web, 'src/locales/**'), resolve(here, 'pages/*/zh-TW.json')], dropMessageCompiler: true }),
     devServer(),
     csp,
+    templates,
     previewFallback,
   ],
   // No proxy. The ports are not strict: parallel sessions each get their own, and Vite prints it.

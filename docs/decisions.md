@@ -158,4 +158,4 @@
 | 2026-12-09 | 頁面標題列固定的條件由「高至少 560px」改成「高至少是文字基準大小的 42 倍」；大字級、一列放不下時頂部的程式名稱只留圖示 | 文字大小 150% 或 800×600 時，固定在頂端的列吃掉超過一半的畫面 |
 | 2026-12-10 | 桌面視窗改用浮動滾軸：三個視窗都設 Tauri 的 `ScrollBarStyle::FluentOverlay`（WebView2 的正式選項），管理介面只設 `scrollbar-color`，不設 `scrollbar-width` | 窄視窗時佔寬的滾軸看起來不像手機介面；CSS 已無法讓滾軸疊在內容上（`overflow: overlay` 已移除）。同一天先用過 Chromium 的 `FluentOverlayScrollbar` 啟動參數，後來改用正式選項：那是沒寫進文件的旗標，而且自訂啟動參數會整組取代 wry 的預設參數；Edge 的 `msOverlayScrollbarWinStyle` 在 WebView2 158 沒有效果 |
 | 2026-12-10 | VTuber Plus 安裝資料夾的「選擇」加 `tauri-plugin-dialog`：只在 Rust 端使用，包在沒有參數的 `pick_vtuber_plus_folder` 指令後面，不授權 plugin 自己的 `dialog:*` 指令 | Host 要讀那個資料夾，網頁的 `showDirectoryPicker` 拿不到完整路徑；2026-11-17「不加 Tauri dialog plugin」只為這個用途改變，另存新檔仍用 `showSaveFilePicker` |
-| 2026-12-11 | 介面原型逐頁改成分化的 Vue 原型 app（`apps/web/prototype/`）：沒改的頁面直接用 app 的程式，改到哪頁才複製哪頁，Host 用假的；單檔 `prototype/ui-v2.html` 在畫面搬完前並存 | 一頁一個資料夾，平行開發少衝突；定稿後同一套 Vue 程式移回 app，不用重畫 |
+| 2026-12-11 | 介面原型逐頁改成分化的 Vue 原型 app（`apps/web/prototype/`）：沒改的頁面直接用 app 的程式，改到哪頁才複製哪頁，Host 用假的；單檔 `prototype/ui-v2.html` 的畫面已全部搬進原型 app，單檔只在每個畫面確認兩邊一致後才標明「已移到原型 app」，標明之後只改原型 app | 一頁一個資料夾，平行開發少衝突；定稿後同一套 Vue 程式移回 app，不用重畫 |

@@ -17,6 +17,18 @@ export interface Page {
   component?: () => Promise<RouteComponent>
 }
 
+type Node = Record<string, unknown>
+// A compiled message is an object too; only it has a numeric node type.
+const isGroup = (v: unknown): v is Node =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as Node).type !== 'number' && typeof (v as Node).t !== 'number'
+
+/** A page's strings over the app's: each text replaces the whole text. A deep merge would keep parts of the old one. */
+export function overlayMessages(base: Node, own: Node): Node {
+  const out = { ...base }
+  for (const [key, value] of Object.entries(own)) out[key] = isGroup(value) && isGroup(out[key]) ? overlayMessages(out[key], value) : value
+  return out
+}
+
 /** Puts each page on its route: instead of the app's component when the app has the route, as a new one when not. */
 export function addPages(router: Router, pages: Page[]) {
   const taken = new Map<string, string>()

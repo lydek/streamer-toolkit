@@ -1,0 +1,6 @@
+[
+  "MusicPage.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "MusicRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "PlaylistRow.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "SceneRules.vue TS2322 Type 'string | undefined' is not assignable to type 'string'."
+]

@@ -1,0 +1,555 @@
+<template>
+  <!-- Tabs only when there is more than one thing to edit. -->
+  <nav v-if="tabsOf(item).length > 1" class="editor-tabs tab-row" :aria-label="t('scene.editItem', { item: item.source })">
+    <button
+      v-for="tab in tabsOf(item)"
+      :key="tab"
+      type="button"
+      :aria-current="shownTab(item) === tab ? 'page' : undefined"
+      @click="editorTab = tab"
+    >
+      <span class="tab-label" :data-label="t(`scene.tabs.${tab}`)">{{ t(`scene.tabs.${tab}`) }}</span>
+    </button>
+  </nav>
+  <div v-if="shownTab(item) === 'layout'" class="editor-grid">
+    <!-- Locked in OBS: where it sits and how large it is stay as they are; its order still changes. -->
+    <template v-if="item.locked">
+      <span></span>
+      <span class="locked-note">
+        <i class="pi pi-lock" aria-hidden="true"></i>{{ t('scene.lockedNote') }}
+        <Button :label="t('scene.unlock')" size="small" text :disabled="busy" @click="$emit('change', { locked: false })" />
+      </span>
+    </template>
+    <template v-if="placements.get(item.id)">
+      <span>{{ t('scene.position') }}</span>
+      <span class="fields">
+        <InputNumber
+          :model-value="placements.get(item.id)!.x"
+          :max-fraction-digits="1"
+          :disabled="busy || item.locked"
+          :aria-label="t('scene.x', { item: item.source })"
+          class="coord"
+          @update:model-value="(x: number | null) => x !== null && place(item, { x })"
+        />
+        <InputNumber
+          :model-value="placements.get(item.id)!.y"
+          :max-fraction-digits="1"
+          :disabled="busy || item.locked"
+          :aria-label="t('scene.y', { item: item.source })"
+          class="coord"
+          @update:model-value="(y: number | null) => y !== null && place(item, { y })"
+        />
+        <span v-if="canvas" class="unit-note">{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</span>
+      </span>
+      <!-- Size on the canvas; 等比例 keeps its width ÷ height (on unless turned off). -->
+      <span>{{ t('scene.size') }}</span>
+      <span class="fields">
+        <InputNumber
+          :model-value="Math.round(placements.get(item.id)!.width)"
+          :min="1"
+          :use-grouping="false"
+          :disabled="busy || item.locked || !placements.get(item.id)!.width"
+          :aria-label="t('scene.width', { item: item.source })"
+          class="coord"
+          @update:model-value="(v: number | null) => v !== null && resize(item, 'width', v)"
+        />
+        <Button
+          :label="t('scene.ratio')"
+          :icon="unlocked.has(item.id) ? 'pi pi-lock-open' : 'pi pi-lock'"
+          :aria-pressed="!unlocked.has(item.id)"
+          size="small"
+          severity="secondary"
+          :disabled="busy || item.locked"
+          @click="toggleRatio(item)"
+        />
+        <InputNumber
+          :model-value="Math.round(placements.get(item.id)!.height)"
+          :min="1"
+          :use-grouping="false"
+          :disabled="busy || item.locked || !placements.get(item.id)!.height"
+          :aria-label="t('scene.height', { item: item.source })"
+          class="coord"
+          @update:model-value="(v: number | null) => v !== null && resize(item, 'height', v)"
+        />
+      </span>
+      <span>{{ t('scene.align') }}</span>
+      <span class="fields">
+        <Select
+          :model-value="placements.get(item.id)!.align"
+          :options="ALIGNS"
+          :option-label="(a: Align) => t(`scene.aligns.${a}`)"
+          :disabled="busy || item.locked"
+          :aria-label="t('scene.alignOf', { item: item.source })"
+          @update:model-value="(align: Align) => place(item, { align })"
+        />
+        <span v-if="!item.group && outside(placements.get(item.id)!)" class="warn">{{ t('scene.outside') }}</span>
+      </span>
+      <template v-if="item.group">
+        <span></span>
+        <span class="hint">{{ t('scene.inGroup', { group: item.group }) }}</span>
+      </template>
+      <!-- Against the canvas (inside it) or another item (outside it), once: nothing follows later. -->
+      <template v-if="placements.get(item.id)!.width && !item.group">
+        <span>{{ t('scene.relative') }}</span>
+        <span class="fields">
+          <Select
+            v-model="rel.ref"
+            :options="refOptions(item)"
+            option-label="label"
+            option-value="value"
+            :aria-label="t('scene.relativeRef', { item: item.source })"
+            :disabled="busy || item.locked"
+          />
+          <SelectButton
+            v-model="rel.side"
+            :options="SIDES"
+            :option-label="(v: Side) => t(`scene.sides.${v}`)"
+            :allow-empty="false"
+            :aria-label="t('scene.relativeSide')"
+            :disabled="busy || item.locked"
+          />
+          <SelectButton
+            v-model="rel.cross"
+            :options="CROSSES"
+            :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
+            :allow-empty="false"
+            :aria-label="t('scene.relativeCross')"
+            :disabled="busy || item.locked || rel.side === 'center'"
+          />
+          <InputNumber
+            v-model="rel.ox"
+            :use-grouping="false"
+            :aria-label="t('scene.offsetX')"
+            class="coord"
+            :disabled="busy || item.locked"
+          />
+          <InputNumber
+            v-model="rel.oy"
+            :use-grouping="false"
+            :aria-label="t('scene.offsetY')"
+            class="coord"
+            :disabled="busy || item.locked"
+          />
+          <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
+        </span>
+        <span></span>
+        <span class="hint">{{ t('scene.relativeHint') }}</span>
+      </template>
+    </template>
+    <p v-else class="muted">{{ t('scene.noPlacement') }}</p>
+    <!-- Order: a number counted from the front (1), or right below another item. -->
+    <span>{{ t('scene.order') }}</span>
+    <span class="fields">
+      <label :for="`index-${item.id}`">{{ t('scene.indexBefore') }}</label>
+      <InputNumber
+        :input-id="`index-${item.id}`"
+        :model-value="at + 1"
+        :min="1"
+        :max="siblings.length"
+        :use-grouping="false"
+        :disabled="busy"
+        class="index"
+        @update:model-value="(n: number | null) => n !== null && $emit('move', n - 1)"
+      />
+      <span>{{ t('scene.indexAfter') }}</span>
+      <Select
+        :model-value="null"
+        :options="siblings.filter((o) => o.id !== item.id)"
+        :option-label="(o: ItemRow) => o.source"
+        :placeholder="t('scene.belowPick')"
+        ref="belowSelect"
+        :input-id="`below-${item.id}`"
+        :aria-label="t('scene.belowLabel', { item: item.source })"
+        :disabled="busy"
+        @update:model-value="(o: ItemRow) => $emit('moveBelow', o)"
+      />
+      <span>{{ t('scene.belowAfter') }}</span>
+    </span>
+  </div>
+  <!-- 變形: turn, flip, crop and fit; only the part changed is sent, the rest of OBS's transform stays. -->
+  <div v-else-if="shownTab(item) === 'transform'" class="editor-grid">
+    <template v-if="item.locked">
+      <span></span>
+      <span class="locked-note">
+        <i class="pi pi-lock" aria-hidden="true"></i>{{ t('scene.lockedNote') }}
+        <Button :label="t('scene.unlock')" size="small" text :disabled="busy" @click="$emit('change', { locked: false })" />
+      </span>
+    </template>
+    <template v-if="transforms.get(item.id)">
+      <span>{{ t('scene.rotation') }}</span>
+      <span class="fields">
+        <InputNumber
+          :model-value="transforms.get(item.id)!.rotation"
+          :min="-360"
+          :max="360"
+          :use-grouping="false"
+          :aria-label="t('scene.rotationOf', { item: item.source })"
+          :disabled="busy || item.locked"
+          class="index"
+          @update:model-value="(v: number | null) => v !== null && transform(item, { rotation: v })"
+        />
+        <Button
+          v-for="d in [0, 90, 180, 270]"
+          :key="d"
+          :label="`${d}°`"
+          size="small"
+          text
+          :aria-pressed="transforms.get(item.id)!.rotation === d"
+          :disabled="busy || item.locked"
+          @click="transform(item, { rotation: d })"
+        />
+      </span>
+      <span>{{ t('scene.flip') }}</span>
+      <span class="fields">
+        <Button
+          v-for="f in (['flip_h', 'flip_v'] as const)"
+          :key="f"
+          :label="t(`scene.${f}`)"
+          size="small"
+          severity="secondary"
+          :aria-pressed="transforms.get(item.id)![f]"
+          :disabled="busy || item.locked"
+          @click="transform(item, { [f]: !transforms.get(item.id)![f] })"
+        />
+      </span>
+      <span>{{ t('scene.crop') }}</span>
+      <span class="fields">
+        <template v-for="side in (['top', 'right', 'bottom', 'left'] as const)" :key="side">
+          <span>{{ t(`scene.cropSides.${side}`) }}</span>
+          <InputNumber
+            :model-value="transforms.get(item.id)!.crop[side]"
+            :min="0"
+            :use-grouping="false"
+            :aria-label="t('scene.cropOf', { item: item.source, side: t(`scene.cropSides.${side}`) })"
+            :disabled="busy || item.locked"
+            class="index"
+            @update:model-value="(v: number | null) => v !== null && transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
+          />
+        </template>
+      </span>
+      <span>{{ t('scene.bounds') }}</span>
+      <span class="fields">
+        <Select
+          :model-value="transforms.get(item.id)!.bounds"
+          :options="BOUNDS"
+          :option-label="(b: BoundsKind) => t(`scene.boundsKinds.${b}`)"
+          :aria-label="t('scene.boundsOf', { item: item.source })"
+          :disabled="busy || item.locked"
+          @update:model-value="(b: BoundsKind) => transform(item, { bounds: b })"
+        />
+        <span class="hint">{{ t(transforms.get(item.id)!.bounds === 'none' ? 'scene.boundsNone' : 'scene.boundsBox') }}</span>
+      </span>
+      <span></span>
+      <span class="fields">
+        <Button
+          :label="t('scene.resetTransform')"
+          icon="pi pi-undo"
+          size="small"
+          text
+          :disabled="busy || item.locked"
+          @click="transform(item, RESET)"
+        />
+      </span>
+    </template>
+    <p v-else class="muted">{{ t('app.loading') }}</p>
+  </div>
+  <!-- 來源設定: the source's own settings, shared by every scene that shows it. -->
+  <div v-else-if="shownTab(item) === 'source'" class="editor-grid">
+    <span></span>
+    <span class="hint">{{ t('scene.sourceShared', { source: item.source }) }}</span>
+    <template v-if="sources.get(item.source)">
+      <template v-if="sources.get(item.source)!.family === 'other'">
+        <span></span>
+        <span class="muted">{{ t('scene.sourceInObs') }}</span>
+      </template>
+      <template v-if="sources.get(item.source)!.url_hidden">
+        <span></span>
+        <span class="muted">{{ t('scene.sourceUrlHidden') }}</span>
+      </template>
+      <!-- Browser: this Host's overlay address, the page's own size, custom CSS, shut down when hidden. -->
+      <template v-if="sources.get(item.source)!.family === 'browser'">
+        <template v-if="!sources.get(item.source)!.url_hidden">
+          <span>{{ t('scene.src.url') }}</span>
+          <InputText
+            :model-value="String(field(item, 'url') ?? '')"
+            :aria-label="t('scene.src.url')"
+            class="wide"
+            @change="(e: Event) => setField(item, 'url', (e.target as HTMLInputElement).value)"
+          />
+        </template>
+        <span>{{ t('scene.src.pageSize') }}</span>
+        <span class="fields">
+          <InputNumber
+            v-for="k in (['width', 'height'] as const)"
+            :key="k"
+            :model-value="Number(field(item, k) ?? 0)"
+            :min="1"
+            :max="16384"
+            :use-grouping="false"
+            :aria-label="t(`scene.src.${k}`)"
+            class="coord"
+            @update:model-value="(v: number | null) => v !== null && setField(item, k, v)"
+          />
+          <span class="hint">{{ t('scene.src.pageSizeHint') }}</span>
+        </span>
+        <span>{{ t('scene.src.css') }}</span>
+        <Textarea
+          :model-value="String(field(item, 'css') ?? '')"
+          :aria-label="t('scene.src.css')"
+          rows="2"
+          spellcheck="false"
+          class="wide code"
+          @change="(e: Event) => setField(item, 'css', (e.target as HTMLTextAreaElement).value)"
+        />
+        <span></span>
+        <span class="fields">
+          <Checkbox
+            :model-value="Boolean(field(item, 'shutdown'))"
+            :input-id="`shutdown-${item.id}`"
+            binary
+            @update:model-value="(v: boolean) => setField(item, 'shutdown', v)"
+          />
+          <label :for="`shutdown-${item.id}`">{{ t('scene.src.shutdown') }}</label>
+          <Button :label="t('scene.src.refresh')" icon="pi pi-refresh" size="small" severity="secondary" @click="refreshSource(item)" />
+        </span>
+      </template>
+      <!-- Text: what it says, its font and size, its color. -->
+      <template v-else-if="sources.get(item.source)!.family === 'text'">
+        <span>{{ t('scene.src.text') }}</span>
+        <Textarea
+          :model-value="String(field(item, 'text') ?? '')"
+          :aria-label="t('scene.src.text')"
+          rows="2"
+          class="wide"
+          @change="(e: Event) => setField(item, 'text', (e.target as HTMLTextAreaElement).value)"
+        />
+        <span>{{ t('scene.src.font') }}</span>
+        <span class="fields">
+          <InputText
+            :model-value="String(fontOf(item).face ?? '')"
+            :aria-label="t('scene.src.fontFace')"
+            @change="(e: Event) => setField(item, 'font', { ...fontOf(item), face: (e.target as HTMLInputElement).value })"
+          />
+          <InputNumber
+            :model-value="Number(fontOf(item).size ?? 36)"
+            :min="1"
+            :max="1000"
+            :use-grouping="false"
+            :aria-label="t('scene.src.fontSize')"
+            class="index"
+            @update:model-value="(v: number | null) => v !== null && setField(item, 'font', { ...fontOf(item), size: v })"
+          />
+          <input
+            type="color"
+            class="color"
+            :value="textColor(item)"
+            :aria-label="t('scene.src.color')"
+            @change="(e: Event) => setTextColor(item, (e.target as HTMLInputElement).value)"
+          />
+        </span>
+      </template>
+      <!-- Capture and audio: choices come from OBS; the window shows only for a specific window. -->
+      <template v-else-if="['video_capture', 'app_audio', 'game'].includes(sources.get(item.source)!.family)">
+        <template v-for="key in listedFields(item)" :key="key">
+          <span>{{ t(`scene.src.${key}`) }}</span>
+          <Select
+            :model-value="field(item, key)"
+            :options="options.get(`${item.source}/${key}`) ?? []"
+            option-label="name"
+            option-value="value"
+            :placeholder="t('scene.src.pick')"
+            :aria-label="t(`scene.src.${key}`)"
+            class="wide"
+            @show="loadOptions(item, key)"
+            @update:model-value="(v: unknown) => setField(item, key, v, key === 'resolution' ? { res_type: 1 } : {})"
+          />
+        </template>
+      </template>
+      <!-- Image: its file, typed in when OBS runs on this computer; elsewhere OBS changes it. -->
+      <template v-else-if="sources.get(item.source)!.family === 'image'">
+        <span>{{ t('scene.src.file') }}</span>
+        <span class="fields">
+          <InputText
+            :model-value="String(field(item, 'file') ?? '')"
+            :aria-label="t('scene.src.file')"
+            :readonly="!local"
+            class="wide"
+            @change="(e: Event) => setField(item, 'file', (e.target as HTMLInputElement).value)"
+          />
+          <span v-if="!local" class="hint">{{ t('scene.src.fileRemote') }}</span>
+        </span>
+      </template>
+    </template>
+    <p v-else class="muted">{{ t('app.loading') }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
+import SelectButton from 'openvue/selectbutton'
+import Textarea from 'openvue/textarea'
+import { computed, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type { Cross, Side } from './relativeAlign'
+import { ALIGNS, type Align, BOUNDS, type BoundsKind, CROSSES, type ItemChange, type ItemEditor, RESET, SIDES } from './sceneItemEditor'
+import type { ItemRow } from './scenes'
+
+// The open item's editor, under its row; what it shows and changes lives in `editor`, which the page keeps.
+const { item, editor, siblings } = defineProps<{
+  item: ItemRow
+  editor: ItemEditor
+  busy: boolean
+  /** The items it moves among (its scene's or group's), front first. */
+  siblings: ItemRow[]
+  /** OBS runs on this computer. */
+  local?: boolean
+}>()
+defineEmits<{ change: [what: ItemChange]; move: [to: number]; moveBelow: [other: ItemRow] }>()
+
+const belowSelect = useTemplateRef<{ $el: HTMLElement }>('belowSelect')
+/** Focus the 「放到某項之後」 picker (the page calls it after opening the layout tab). */
+defineExpose({ focusBelow: () => belowSelect.value?.$el.querySelector<HTMLElement>('[role="combobox"]')?.focus() })
+
+const { t } = useI18n()
+const {
+  editorTab,
+  tabsOf,
+  shownTab,
+  placements,
+  canvas,
+  outside,
+  place,
+  resize,
+  unlocked,
+  toggleRatio,
+  rel,
+  refOptions,
+  alignOnce,
+  transforms,
+  transform,
+  sources,
+  field,
+  fontOf,
+  setField,
+  textColor,
+  setTextColor,
+  options,
+  listedFields,
+  loadOptions,
+  refreshSource,
+} = editor
+const at = computed(() => siblings.findIndex((r) => r.id === item.id))
+</script>
+
+<style scoped>
+.wide {
+  width: min(100%, 28rem);
+}
+
+.code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+.color {
+  width: 2.5rem;
+  height: 2rem;
+  padding: 0.125rem;
+  border: 1px solid var(--p-surface-600);
+  border-radius: 6px;
+  background: none;
+}
+
+.hint {
+  margin-top: -0.25rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.locked-note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--p-yellow-300);
+  font-size: 0.875rem;
+}
+
+.index :deep(.p-inputnumber-input) {
+  width: 4rem;
+}
+
+/* The look of every underlined tab row (`.tab-row`, style.css), a little smaller inside the editor row. */
+.editor-tabs {
+  margin-bottom: 0.5rem;
+}
+
+.editor-tabs button {
+  padding: 0.375rem 0.75rem;
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+
+/* The labels (spans without a class; the empty ones only push a note into the second column). */
+.editor-grid > span:not([class]) {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+/* A message instead of the position fields takes the whole row, so the pairs after it stay in their columns. */
+.editor-grid > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* A narrow page: each label over its fields, and the fields and notes take the whole width. */
+@container view (max-width: 45rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .editor-grid > span:empty {
+    display: none;
+  }
+
+  .editor-grid > span:not([class]):not(:first-child) {
+    margin-top: 0.5rem;
+  }
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.unit-note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.coord :deep(.p-inputnumber-input) {
+  width: 5.5rem;
+}
+
+.warn {
+  display: block;
+  color: var(--p-yellow-300);
+  font-size: 0.8125rem;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+</style>

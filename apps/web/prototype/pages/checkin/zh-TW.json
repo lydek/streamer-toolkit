@@ -1,0 +1,22 @@
+{
+  "sound": {
+    "checkinNormal": "打卡音效",
+    "checkinFull": "集滿音效"
+  },
+  "settings": {
+    "checkin": {
+      "reward": "頻道點數獎勵"
+    }
+  },
+  "checkin": {
+    "page": {
+      "apply": "搜尋",
+      "matched": "符合 {n} 位",
+      "today": "今天"
+    },
+    "push": {
+      "shown": "已把集點卡推到畫面（不寫紀錄）。",
+      "hidden": "已隱藏畫面上的集點卡。"
+    }
+  }
+}
