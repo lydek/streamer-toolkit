@@ -1,6 +1,6 @@
 // Decides which CI jobs a PR's files can affect; run by the `changes` job in .github/workflows/ci.yml.
-// Usage: node scripts/ci-changes.mjs   (lists the files of the PR merge commit and writes web, rust and fakes_ui to
-// $GITHUB_OUTPUT when set)
+// Usage: node scripts/ci-changes.mjs   (lists the files of the PR merge commit and writes web, rust, fakes_ui,
+// prototype and prototype_touched to $GITHUB_OUTPUT when set)
 // A flag is false only when every changed file is one its job provably ignores, so any path not named here runs every
 // job. With rebase-merge main is never re-checked: a wrong `false` lets broken code into main, so list only what is
 // verified (ci-changes.test.mjs checks the cross-reads).
@@ -27,18 +27,24 @@ export const WEB_READS_RUST = [
   'crates/host/src/lib.rs', // apps/web/dev-server.test.ts
 ];
 
+// apps/web/prototype/ builds on the app's source and nothing imports it back (eslint.config.js), so only the
+// `prototype` job checks it. The root prototype/ is the old HTML mock-up (isDocs).
+const isPrototype = (f) => f.startsWith('apps/web/prototype/');
+const isRust = (f) =>
+  /^(crates|apps\/desktop)\//.test(f) || /^(Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml)$/.test(f);
+
 const ignored = {
-  web: (f) =>
-    !WEB_READS_RUST.includes(f) &&
-    (/^(crates|apps\/desktop)\//.test(f) || /^(Cargo\.(toml|lock)|rust-toolchain\.toml|deny\.toml)$/.test(f)),
+  web: (f) => isPrototype(f) || (!WEB_READS_RUST.includes(f) && isRust(f)),
   // Rust reads apps/web only through dist, dist-port, the built-in templates and the api:gen output in src/api; the
   // Host tests check that built pages exist, not what they contain.
-  rust: (f) => /^apps\/web\/(src\/admin|src\/locales|e2e)\//.test(f) || f === 'docs/decisions.md',
+  rust: (f) => isPrototype(f) || /^apps\/web\/(src\/admin|src\/locales|e2e)\//.test(f) || f === 'docs/decisions.md',
   // fakes builds against core and integrations only (dev-dependencies), and no crate depends on it.
   fakes_ui: (f) =>
     /^(apps|scripts|assets)\//.test(f) ||
     /^crates\/(host|modules|arch-tests)\//.test(f) ||
     /^(deny\.toml|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.nvmrc|docs\/decisions\.md)$/.test(f),
+  // Reads no Rust: its contract is the checked-in apps/web/src/api.
+  prototype: (f) => isRust(f) || f.startsWith('apps/web/e2e/') || f === 'docs/decisions.md',
 };
 
 export function classify(files) {
@@ -48,6 +54,9 @@ export function classify(files) {
   return Object.fromEntries(Object.entries(ignored).map(([job, skips]) => [job, all || !code.every(skips)]));
 }
 
+// A copy that fell behind its app file blocks only a PR that works on the prototype; any other PR just lists it.
+export const prototypeTouched = (files) => files.some(isPrototype);
+
 function main() {
   // core.quotepath=false: non-ASCII paths print as they are instead of quoted octal; --no-renames: a rename lists the
   // old path too, so moving a file another check reads still counts.
@@ -55,7 +64,8 @@ function main() {
     encoding: 'utf8',
   });
   const files = out.split(/\r?\n/).filter(Boolean);
-  const lines = Object.entries(classify(files)).map(([job, run]) => `${job}=${run}`);
+  const flags = { ...classify(files), prototype_touched: prototypeTouched(files) };
+  const lines = Object.entries(flags).map(([job, run]) => `${job}=${run}`);
   console.log(`${files.length} changed file(s): ${lines.join(' ')}`);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
 }

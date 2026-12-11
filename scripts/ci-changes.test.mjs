@@ -4,26 +4,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { WEB_READS_RUST, classify, isDocs } from './ci-changes.mjs';
+import { WEB_READS_RUST, classify, isDocs, prototypeTouched } from './ci-changes.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const rel = (p) => path.relative(root, p).split(path.sep).join('/');
-const all = { web: true, rust: true, fakes_ui: true };
+const all = { web: true, rust: true, fakes_ui: true, prototype: true };
 
 test('runs each job only when the files can affect it', () => {
   const cases = [
-    [['README.md', 'docs/dev.md', 'prototype/ui-v2.html', '.claude/settings.json'], { web: false, rust: false, fakes_ui: false }],
-    [['apps/web/src/admin/HomeView.vue', 'apps/web/e2e/home.e2e.ts'], { web: true, rust: false, fakes_ui: false }],
-    [['apps/web/src/locales/zh-TW/common.json'], { web: true, rust: false, fakes_ui: false }],
-    [['docs/decisions.md'], { web: true, rust: false, fakes_ui: false }],
-    [['crates/modules/chat/src/lib.rs', 'Cargo.lock'], { web: false, rust: true, fakes_ui: true }],
-    [['crates/host/src/admin.rs', 'apps/desktop/src/tray.rs'], { web: false, rust: true, fakes_ui: false }],
-    [['crates/fakes/src/obs.rs'], { web: false, rust: true, fakes_ui: true }],
-    [['crates/integrations/src/obs.rs'], { web: false, rust: true, fakes_ui: true }],
-    [['apps/web/src/overlay/chat/templates/default/template.html'], { web: true, rust: true, fakes_ui: false }],
-    [['apps/web/src/api/schema.d.ts', 'crates/host/src/openapi.rs'], { web: true, rust: true, fakes_ui: false }],
-    [['package.json'], { web: true, rust: true, fakes_ui: false }],
-    [['scripts/bench.mjs'], { web: true, rust: true, fakes_ui: false }],
+    [['README.md', 'docs/dev.md', 'prototype/ui-v2.html', '.claude/settings.json'], { web: false, rust: false, fakes_ui: false, prototype: false }],
+    [['apps/web/src/admin/HomeView.vue', 'apps/web/e2e/home.e2e.ts'], { web: true, rust: false, fakes_ui: false, prototype: true }],
+    [['apps/web/src/locales/zh-TW/common.json'], { web: true, rust: false, fakes_ui: false, prototype: true }],
+    [['docs/decisions.md'], { web: true, rust: false, fakes_ui: false, prototype: false }],
+    [['crates/modules/chat/src/lib.rs', 'Cargo.lock'], { web: false, rust: true, fakes_ui: true, prototype: false }],
+    [['crates/host/src/admin.rs', 'apps/desktop/src/tray.rs'], { web: false, rust: true, fakes_ui: false, prototype: false }],
+    [['crates/fakes/src/obs.rs'], { web: false, rust: true, fakes_ui: true, prototype: false }],
+    [['crates/integrations/src/obs.rs'], { web: false, rust: true, fakes_ui: true, prototype: false }],
+    [['apps/web/src/overlay/chat/templates/default/template.html'], { web: true, rust: true, fakes_ui: false, prototype: true }],
+    [['apps/web/src/api/schema.d.ts', 'crates/host/src/openapi.rs'], { web: true, rust: true, fakes_ui: false, prototype: true }],
+    [['package.json'], { web: true, rust: true, fakes_ui: false, prototype: true }],
+    [['scripts/bench.mjs'], { web: true, rust: true, fakes_ui: false, prototype: true }],
+    [['apps/web/prototype/pages/modes/Page.vue'], { web: false, rust: false, fakes_ui: false, prototype: true }],
+    [['apps/web/prototype/vite.config.ts', 'prototype/ui-v2.html'], { web: false, rust: false, fakes_ui: false, prototype: true }],
+    // Moving a design back into the app touches both.
+    [['apps/web/prototype/fake.ts', 'apps/web/src/admin/ModesPage.vue'], { web: true, rust: false, fakes_ui: false, prototype: true }],
     [['lefthook.yml'], all],
     [['clippy.toml'], all],
     [['.github/workflows/pages.yml'], all],
@@ -32,6 +36,11 @@ test('runs each job only when the files can affect it', () => {
     [[], all],
   ];
   for (const [files, want] of cases) assert.deepEqual(classify(files), want, files.join(' '));
+});
+
+test('only a PR with prototype files is held to current copies', () => {
+  assert.equal(prototypeTouched(['apps/web/src/admin/ModesPage.vue', 'prototype/ui-v2.html']), false);
+  assert.equal(prototypeTouched(['apps/web/src/admin/ModesPage.vue', 'apps/web/prototype/pages/modes/Page.vue']), true);
 });
 
 test('a Rust file that frontend checks read runs web, also when moved', () => {

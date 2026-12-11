@@ -1,15 +1,51 @@
 /// <reference types="vitest/config" />
 import { resolve } from 'node:path'
-import { defineConfig } from 'vite'
+import { type Plugin, defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import { devDataDeny, devDataDir, devServer, hostProxy } from './dev-server.ts'
+
+// Whatever the spelling of the import (a glob, a computed path), nothing under prototype/ goes into the app.
+const PROTOTYPE = `${resolve(import.meta.dirname, 'prototype').replaceAll('\\', '/')}/`
+const inPrototype = (file: string) => file.replaceAll('\\', '/').startsWith(PROTOTYPE)
+const refusal = (file: string) => `the app must not import the prototype: ${file}`
+let asset: string | undefined
+const noPrototype: Plugin = {
+  name: 'no-prototype',
+  apply: 'build',
+  // A file taken as an asset (`new URL(…, import.meta.url)`, CSS `url()`) is no module, but each is asked here whether
+  // to inline it. Only noted: Vite turns an error thrown here into a warning. Returning nothing keeps Vite's own rule.
+  config: () => ({
+    build: {
+      assetsInlineLimit: (file: string) => {
+        if (inPrototype(file)) asset = file
+        return undefined
+      },
+    },
+  }),
+  buildStart() {
+    asset = undefined
+  },
+  moduleParsed({ id }) {
+    if (inPrototype(id)) this.error(refusal(id))
+  },
+  buildEnd() {
+    if (asset) this.error(refusal(asset))
+  },
+  // Vite does not ask about `.html` or `?no-inline` assets; those are always written out, with their source recorded.
+  generateBundle(_options, bundle) {
+    for (const out of Object.values(bundle)) {
+      const from = out.type === 'asset' ? out.originalFileNames.map((name) => resolve(import.meta.dirname, name)) : []
+      for (const file of from) if (inPrototype(file)) this.error(refusal(file))
+    }
+  },
+}
 
 export default defineConfig(({ mode }) => ({
   // Locale JSON is precompiled at build time; the runtime-only vue-i18n build never needs eval, nor its message compiler.
   // public/ holds only the release-time THIRD_PARTY_LICENSES.txt (scripts/third-party-licenses.mjs); the port page needs none.
   publicDir: mode === 'port' ? false : 'public',
-  plugins: [vue(), VueI18nPlugin({ include: resolve(import.meta.dirname, 'src/locales/**'), dropMessageCompiler: true }), devServer()],
+  plugins: [vue(), VueI18nPlugin({ include: resolve(import.meta.dirname, 'src/locales/**'), dropMessageCompiler: true }), devServer(), noPrototype],
   server: {
     port: 5173,
     strictPort: true,
