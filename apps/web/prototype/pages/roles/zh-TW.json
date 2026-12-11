@@ -1,0 +1,22 @@
+{
+  "viewers": {
+    "roles": { "broadcaster": "實況主" },
+    "groups": {
+      "empty": "還沒有身分組",
+      "edit": "編輯",
+      "show": "顯示：{name}",
+      "editLabel": "編輯：{name}",
+      "editTitle": "編輯身分組",
+      "field": "名稱",
+      "delete": "刪除",
+      "cancel": "取消",
+      "save": "儲存",
+      "sameName": "已經有同名的身分組。",
+      "full": "最多 20 個身分組。",
+      "saved": "已儲存「{name}」。",
+      "deleteTitle": "刪除「{name}」？",
+      "deleteText": "{n} 位成員會移出這一組，觀眾本身不受影響。",
+      "deleted": "已刪除「{name}」。"
+    }
+  }
+}

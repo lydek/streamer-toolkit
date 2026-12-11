@@ -1,0 +1,10 @@
+{
+  "fate": "app",
+  "route": "/scenes",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ScenesPage.vue",
+    "SceneItemEditor.vue": "apps/web/src/admin/SceneItemEditor.vue",
+    "sceneItemEditor.ts": "apps/web/src/admin/sceneItemEditor.ts",
+    "SceneList.vue": "apps/web/src/admin/SceneList.vue"
+  }
+}

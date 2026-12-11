@@ -1,0 +1,173 @@
+<template>
+  <FullPage tile="sound" overlay="sound" :status="library ? t('sound.count', { n: library.sounds.length }) : undefined">
+    <!-- Applied on top of every sound's own volume and the reward videos'. Dragging changes only the number shown;
+         letting go saves it. -->
+    <div class="master">
+      <label for="sound-master">{{ t('sound.master') }}</label>
+      <input
+        id="sound-master"
+        v-model.number="master.value.value"
+        type="range"
+        min="0"
+        max="100"
+        :disabled="!library"
+        @change="master.commit()"
+      />
+      <output for="sound-master">{{ master.value.value }}%</output>
+    </div>
+    <div class="import">
+      <span class="formats">{{ t('sound.formats') }}</span>
+      <FilePick ref="pick" input-id="sound-file" :label="t('sound.file')" icon="pi pi-plus" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" :disabled="busy" @pick="choose" />
+      <p v-if="importError" role="alert">{{ importError }}</p>
+    </div>
+
+    <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-else-if="!library">{{ t('app.loading') }}</p>
+    <div v-else-if="library.sounds.length === 0" class="tbl-wrap">
+      <div class="empty"><i class="pi pi-volume-up" aria-hidden="true"></i><b>{{ t('sound.empty') }}</b></div>
+    </div>
+    <ul v-else class="sounds">
+      <SoundRow
+        v-for="s in library.sounds"
+        :key="s.id"
+        :sound="s"
+        :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
+        @deleted="deleted"
+        @error="report"
+      />
+    </ul>
+
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import { useToast } from 'openvue/usetoast'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../../../src/i18n'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import { useDrawerSetting } from '../../../src/admin/drawer'
+import FullPage from '../../../src/admin/FullPage.vue'
+import FilePick from '../../../src/admin/FilePick.vue'
+import { errorToast, successToast } from '../../../src/admin/toasts'
+import { keepFocus } from '../../../src/admin/page'
+import { importSound, measureUnmeasured, slotLabel } from '../../../src/admin/sounds'
+import SoundRow from './SoundRow.vue'
+
+const { t } = useI18n()
+const toast = useToast()
+const pick = ref<InstanceType<typeof FilePick>>()
+const library = shallowRef<Schemas['SoundLibrary']>()
+const failed = ref('')
+const importError = ref('')
+const busy = ref(false)
+const rewards = ref<Schemas['Reward'][]>([])
+const savedMaster = ref(100)
+const master = useDrawerSetting(savedMaster, (volume) => api(client.PUT('/api/admin/sounds/volume', { body: { volume } })))
+watch(library, (l) => l && (savedMaster.value = l.volume))
+// Reward titles for each sound's "used by"; what a reward plays is set on 兌換時播放.
+const rewardTitles = computed(() => new Map(rewards.value.map((r) => [r.id, r.title])))
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
+
+async function load() {
+  try {
+    library.value = await api(client.GET('/api/admin/sounds'))
+    failed.value = ''
+  } catch (e) {
+    failed.value = e instanceof ApiError ? errorMessage(e.code) : t('sound.loadFailed')
+  }
+}
+
+async function choose(files: File[]) {
+  importError.value = ''
+  const file = files[0]
+  if (!file) return
+  busy.value = true
+  try {
+    const sound = await importSound(file)
+    toast.add(successToast(t('sound.imported', { label: sound.label })))
+    // Its length decides how long it holds the presentation queue; a failure is retried when the window opens.
+    void measureUnmeasured().catch(() => {})
+    await load()
+  } catch (e) {
+    importError.value = message(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function deleted(s: Schemas['Sound']) {
+  toast.add(successToast(t('sound.deleted', { label: s.label })))
+  await load()
+  // The deleted row took the focused button with it.
+  await keepFocus(() => pick.value?.element())
+}
+
+const report = (e: unknown) => toast.add(errorToast(message(e)))
+
+async function loadRewards() {
+  // Without the list, a reward shows by its ID.
+  rewards.value = await api(client.GET('/api/admin/checkin/rewards')).catch(() => [])
+}
+
+void load()
+void loadRewards()
+</script>
+
+<style scoped>
+.copy {
+  align-self: flex-start;
+}
+
+.import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.import p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.formats {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.master {
+  display: grid;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 20rem) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.master input {
+  min-width: 0;
+  accent-color: var(--p-primary-color);
+}
+
+.master output {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* One card around all the sounds; the rows draw their own separators (SoundRow). */
+.sounds {
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  list-style: none;
+}
+</style>

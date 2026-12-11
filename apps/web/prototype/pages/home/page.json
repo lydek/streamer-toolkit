@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/HomeView.vue"
+  }
+}

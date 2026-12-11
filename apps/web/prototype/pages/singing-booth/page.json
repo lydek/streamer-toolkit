@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/singing-booth",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/SingingBoothPage.vue"
+  }
+}

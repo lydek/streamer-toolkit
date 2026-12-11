@@ -10,6 +10,8 @@ dist/
 dist-port/
 # THIRD_PARTY_LICENSES, generated at release build time (scripts/third-party-licenses.mjs)
 apps/web/public/
+# Files apps/web/prototype/deny.mjs plants to test the dev server's deny list
+apps/web/prototype/deny-tmp/
 *.tsbuildinfo
 # Playwright results and traces
 test-results/

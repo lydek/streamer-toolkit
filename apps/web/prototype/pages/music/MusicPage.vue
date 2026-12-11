@@ -1,0 +1,378 @@
+<template>
+  <!-- The background music pages, one part each: 播放 (player and scene rules), 音樂歌單, 音樂庫. -->
+  <FullPage tile="bgm" :overlay="part === 'player' ? 'bgm' : undefined" :without-obs="part !== 'player'" :status="part === 'player' ? t('music.summary') : undefined">
+    <!-- The scene on air, which the scene rules follow; OBS names are text only. -->
+    <template v-if="part === 'player' && live.obsState?.scene" #actions>
+      <span class="scene-pill"><span class="dot" aria-hidden="true"></span><span class="scene-name">{{ t('music.currentScene', { scene: live.obsState.scene }) }}</span></span>
+    </template>
+    <p v-if="part === 'player' && notInScene" role="alert" class="banner warn page">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>{{ t('music.notInScene', { scene: obsSources?.live_scene }) }}</span>
+      <Button
+        :label="t('music.addTo', { scene: obsSources?.live_scene })"
+        size="small"
+        :disabled="!obsSources?.local || adding"
+        :title="obsSources?.local ? undefined : t('obsSources.notLocal')"
+        @click="addToScene"
+      />
+    </p>
+    <section v-if="part === 'player'" class="section" aria-labelledby="music-player">
+      <h2 id="music-player" class="sr-only">{{ t('music.player.heading') }}</h2>
+      <MusicPlayer :event="live.bgm" :playlists="library?.playlists ?? []" @error="report" />
+    </section>
+
+    <section v-if="part === 'player'" class="section rules-section" aria-labelledby="music-rules">
+      <div class="sec-head">
+        <h2 id="music-rules" class="sr-only">{{ t('music.rules.heading') }}</h2>
+        <span class="muted">{{ t('music.rules.hint') }}</span>
+      </div>
+      <SceneRules
+        v-if="library"
+        :rules="library.scene_rules"
+        :playlists="library.playlists"
+        :obs-scenes="live.obsState?.scenes.map((s) => s.name) ?? []"
+        :playing-rule="playingRule"
+        @saved="load"
+        @error="report"
+      />
+    </section>
+
+    <section v-if="part === 'library'" class="section" aria-labelledby="music-library">
+      <div class="sec-head lib-head">
+        <h2 id="music-library" class="sr-only">{{ t('music.library') }}</h2>
+        <span class="muted">{{ t('music.librarySummary', { n: library?.tracks.length ?? 0 }) }}</span>
+        <div class="push">
+          <FilePick
+            ref="pick"
+            input-id="music-file"
+            :label="t('music.file')"
+            icon="pi pi-plus"
+            multiple
+            accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"
+            :disabled="busy"
+            @pick="choose"
+          />
+        </div>
+      </div>
+      <ul v-if="importErrors.length" role="alert" class="errors">
+        <li v-for="e in importErrors" :key="e">{{ e }}</li>
+      </ul>
+
+      <p v-if="failed" role="alert">{{ failed }}</p>
+      <p v-else-if="!library">{{ t('app.loading') }}</p>
+      <div v-else-if="library.tracks.length === 0" class="tbl-wrap">
+        <div class="empty"><i class="pi pi-headphones" aria-hidden="true"></i><b>{{ t('music.empty') }}</b></div>
+      </div>
+      <ul v-else class="sound-list">
+        <MusicRow
+          v-for="track in library.tracks"
+          :key="track.id"
+          :track="track"
+          :playlists="library.playlists"
+          @changed="load"
+          @deleted="deleted"
+          @error="report"
+        />
+      </ul>
+    </section>
+
+    <section v-if="part === 'playlists'" class="section" aria-labelledby="music-playlists">
+      <h2 id="music-playlists" class="sr-only">{{ t('music.playlists') }}</h2>
+      <div class="tbl-wrap playlists-wrap">
+        <table v-if="library?.playlists.length" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('music.playlists') }}</th>
+              <th scope="col">{{ t('music.songsCol') }}</th>
+              <th scope="col">{{ t('music.usedInCol') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
+            </tr>
+          </thead>
+          <PlaylistRow
+            v-for="p in library.playlists"
+            :key="p.id"
+            :playlist="p"
+            @changed="load"
+            @deleted="playlistDeleted"
+            @error="report"
+          />
+        </table>
+        <div v-else-if="library" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('music.noPlaylists') }}</b></div>
+        <div class="tbl-foot">
+          <span class="muted">{{ t('music.playlistFootHint') }}</span>
+          <Button
+            ref="addPlaylistBtn"
+            :label="t('music.addPlaylist')"
+            icon="pi pi-plus"
+            text
+            :aria-expanded="addingPlaylist"
+            @click="toggleAddPlaylist"
+          />
+        </div>
+      </div>
+      <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
+        <div class="field">
+          <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
+          <InputText id="new-playlist" ref="nameInput" v-model="newName" autocomplete="off" maxlength="100" />
+        </div>
+        <div class="form-actions">
+          <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="!newName.trim() || creating" />
+          <Button :label="t('music.cancel')" text @click="closeAddPlaylist" />
+        </div>
+      </form>
+    </section>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import { useToast } from 'openvue/usetoast'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../../../src/i18n'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import FullPage from '../../../src/admin/FullPage.vue'
+import FilePick from '../../../src/admin/FilePick.vue'
+import { errorToast, successToast } from '../../../src/admin/toasts'
+import { useLiveEvents } from '../../../src/admin/liveState'
+import { importMusic, measureUnmeasured } from '../../../src/admin/music'
+import MusicPlayer from './MusicPlayer.vue'
+import MusicRow from '../../../src/admin/MusicRow.vue'
+import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../src/admin/obsSources'
+import { keepFocus } from '../../../src/admin/page'
+import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
+import SceneRules from './SceneRules.vue'
+
+withDefaults(defineProps<{ part?: 'player' | 'playlists' | 'library' }>(), { part: 'player' })
+const { t } = useI18n()
+const toast = useToast()
+const pick = ref<InstanceType<typeof FilePick>>()
+const library = shallowRef<Schemas['MusicLibrary']>()
+const failed = ref('')
+const importErrors = ref<string[]>([])
+const busy = ref(false)
+const newName = ref('')
+const creating = ref(false)
+const addingPlaylist = ref(false)
+const addPlaylistBtn = ref<{ $el: HTMLElement }>()
+const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
+
+async function toggleAddPlaylist() {
+  addingPlaylist.value = !addingPlaylist.value
+  if (addingPlaylist.value) {
+    await nextTick()
+    nameInput.value?.$el.focus()
+  }
+}
+
+async function closeAddPlaylist() {
+  addingPlaylist.value = false
+  await nextTick()
+  addPlaylistBtn.value?.$el.focus()
+}
+
+const live = useLiveEvents()
+// The scene rule marked 播放中: matched by ID, and only while its music is heard.
+const playingRule = computed(() => {
+  const p = live.value.bgm?.payload
+  return p?.state === 'playing' && p.onAir ? p.rule?.id : undefined
+})
+
+// The scene on air has a playlist but the music overlay is not in it: say so, and put it there. Read again as
+// OBS's scenes and items change, so the warning follows the scene on air.
+const obsSources = useObsSources()
+watch(
+  // Scenes, items and the scene on air: not a fader or mute moving.
+  () => JSON.stringify([live.value.obsState?.scene, live.value.obsState?.scenes]),
+  () => void useObsSources(true),
+)
+const notInScene = computed(() =>
+  obsProblems(obsSources.value, library.value?.scene_rules ?? [], new Set(), t).some((p) => p.id === 'bgm:scene'),
+)
+const adding = ref(false)
+async function addToScene() {
+  const scene = obsSources.value?.live_scene
+  const row = overlayRows(obsSources.value?.sources ?? []).find((r) => r.key === 'bgm')
+  if (!scene || !row) return
+  adding.value = true
+  try {
+    await addOverlay(scene, row, t)
+    toast.add(successToast(t('music.addedTo', { scene })))
+  } catch (e) {
+    report(e)
+  } finally {
+    adding.value = false
+    useObsSources(true)
+  }
+}
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
+const report = (e: unknown) => toast.add(errorToast(message(e)))
+
+async function load() {
+  try {
+    library.value = await api(client.GET('/api/admin/music'))
+    failed.value = ''
+  } catch (e) {
+    failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')
+  }
+}
+
+/** Loads the library, then measures the tracks without a length and shows them once saved. */
+async function refresh() {
+  await load()
+  if (library.value && (await measureUnmeasured(library.value.tracks))) await load()
+}
+
+async function choose(files: File[]) {
+  importErrors.value = []
+  busy.value = true
+  let imported = 0
+  // One at a time: each file is up to 50 MB.
+  for (const file of files) {
+    try {
+      await importMusic(file)
+      imported++
+    } catch (e) {
+      importErrors.value.push(t('music.importFailed', { file: file.name, reason: message(e) }))
+    }
+  }
+  busy.value = false
+  if (imported) toast.add(successToast(t('music.imported', { n: imported })))
+  await refresh()
+}
+
+async function create() {
+  creating.value = true
+  try {
+    await api(client.POST('/api/admin/music/playlists', { body: { name: newName.value } }))
+    newName.value = ''
+    void closeAddPlaylist()
+    await load()
+  } catch (e) {
+    report(e)
+  } finally {
+    creating.value = false
+  }
+}
+
+async function deleted(track: Schemas['Track']) {
+  toast.add(successToast(t('music.deleted', { title: track.title })))
+  await load()
+  // The deleted row took the focused button with it.
+  await keepFocus(() => pick.value?.element())
+}
+
+async function playlistDeleted(p: Schemas['MusicPlaylist']) {
+  toast.add(successToast(t('music.deleted', { title: p.name })))
+  await load()
+  await keepFocus(() => addPlaylistBtn.value?.$el)
+}
+
+void refresh()
+</script>
+
+<style scoped>
+.errors {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rules-section {
+  margin-top: 1.25rem;
+}
+
+.sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+}
+
+.sec-head h2 {
+  margin: 0;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.lib-head {
+  align-items: center;
+}
+
+.push {
+  margin-left: auto;
+}
+
+.scene-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 20rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--p-surface-900);
+  font-size: 0.875rem;
+}
+
+.scene-pill .dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--p-green-400);
+}
+
+.scene-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* One card around all the songs; the rows draw their own separators (MusicRow). */
+.sound-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.playlists-wrap {
+  max-width: 56rem;
+  margin-top: 0;
+}
+
+.add-panel {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  max-width: 56rem;
+  padding: 0.875rem 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+</style>

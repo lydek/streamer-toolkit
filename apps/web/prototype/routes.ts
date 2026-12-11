@@ -3,13 +3,16 @@ import type { RouteComponent } from 'vue-router'
 import { router } from '../src/admin/router'
 import { i18n } from '../src/i18n'
 import type { Messages } from '../src/overlay/i18n'
-import { type PageMeta, addPages } from './pages'
+import { type PageMeta, addPages, overlayMessages } from './pages'
 
 const metas = import.meta.glob<PageMeta>('./pages/*/page.json', { eager: true, import: 'default' })
 const components = import.meta.glob<RouteComponent>('./pages/*/Page.vue')
 const strings = import.meta.glob<Messages>('./pages/*/zh-TW.json', { eager: true, import: 'default' })
 
-for (const messages of Object.values(strings)) i18n.global.mergeLocaleMessage('zh-TW', messages)
+i18n.global.setLocaleMessage(
+  'zh-TW',
+  Object.values(strings).reduce(overlayMessages, i18n.global.getLocaleMessage('zh-TW')) as Messages,
+)
 addPages(
   router,
   // A folder without a route only replaces app files (vite.config.ts).

@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/rehearsal",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/RehearsalPage.vue"
+  }
+}

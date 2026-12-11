@@ -1,0 +1,23 @@
+{
+  "fate": "app",
+  "route": "/settings/:section(general|connections|console|features|profiles|hotkeys|debug|backup|about)",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/SettingsView.vue",
+    "SettingsProfiles.vue": "apps/web/src/admin/SettingsProfiles.vue",
+    "SettingsGeneral.vue": "apps/web/src/admin/SettingsGeneral.vue",
+    "SettingsConnections.vue": "apps/web/src/admin/SettingsConnections.vue",
+    "TwitchSignIn.vue": "apps/web/src/admin/TwitchSignIn.vue",
+    "TroubleshootPanel.vue": "apps/web/src/admin/TroubleshootPanel.vue",
+    "PerformancePanel.vue": "apps/web/src/admin/PerformancePanel.vue",
+    "FeatureList.vue": "apps/web/src/admin/FeatureList.vue",
+    "features.ts": "apps/web/src/admin/features.ts",
+    "SettingsAbout.vue": "apps/web/src/admin/SettingsAbout.vue",
+    "ScopePicker.vue": "apps/web/src/admin/ScopePicker.vue",
+    "RecordRetention.vue": "apps/web/src/admin/RecordRetention.vue",
+    "BackupRestore.vue": "apps/web/src/admin/BackupRestore.vue",
+    "ThemePicker.vue": "apps/web/src/admin/ThemePicker.vue",
+    "OutputDevicePicker.vue": "apps/web/src/admin/OutputDevicePicker.vue",
+    "SettingsConsole.vue": "apps/web/src/admin/SettingsConsole.vue",
+    "CheckinDisableDialog.vue": "apps/web/src/admin/CheckinDisableDialog.vue"
+  }
+}

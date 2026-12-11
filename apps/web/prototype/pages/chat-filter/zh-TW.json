@@ -1,0 +1,33 @@
+{
+  "chatFilter": {
+    "handledToday": "今天自動處理 {n} 則",
+    "termsCount": "清單裡的 {n} 個字詞",
+    "change": "編輯",
+    "automodOpened": "已用瀏覽器開啟 Twitch 的 AutoMod 設定頁。",
+    "actionFor": "{name}的處理",
+    "recent": "最近處理紀錄",
+    "revoke": "解除",
+    "revokeLabel": "解除：{name} 的{action}",
+    "short": { "delete": "刪除訊息", "timeout": "禁言", "ban": "封鎖" },
+    "failed": "失敗",
+    "undone": "已解除",
+    "newer": "之後又被處理過，不能解除",
+    "unblocked": "已解除 {name} 的{action}。",
+    "removeItem": "移除 {item}",
+    "termHint": "例如 *爆雷*",
+    "addTerm": "新增封鎖字詞",
+    "badTerm": "請輸入字詞，不能只有 *。",
+    "termAdded": "已封鎖「{item}」。",
+    "termRemoved": "已移除「{item}」。",
+    "badUrl": "請輸入網域，例如 instagram.com。",
+    "urlAdded": "已允許 {item}。",
+    "urlRemoved": "已移除 {item}，之後貼這個網域的連結會被處理。",
+    "listed": "{item} 已經在清單裡了。",
+    "broadcaster": "實況主",
+    "mods": "管理員",
+    "save": "儲存",
+    "exemptSaved": "已更新不受影響的人。",
+    "least": "最小是 {n}。",
+    "longest": "Twitch 的禁言最長 {n} 天，已改成 {n} 天。"
+  }
+}

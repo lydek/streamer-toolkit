@@ -1,0 +1,72 @@
+<template>
+  <AppDrawer id="alerts" :title="title" full-page="/alerts">
+    <template #actions>
+      <!-- The latest alerts first, as the prototype; replay works as on 最近事件. -->
+      <RecentAlerts compact :notify="notify" />
+      <ObsStatusLink overlay="/overlay/alerts/" />
+      <form @submit.prevent="sendAlert">
+        <p>{{ t('simulate.hint') }}</p>
+        <span id="sim-kind">{{ t('simulate.kind') }}</span>
+        <SelectButton
+          v-model="simAlert.kind"
+          :options="[...ALERT_KINDS, ...MORE_KINDS]"
+          :option-label="kindName"
+          :allow-empty="false"
+          aria-labelledby="sim-kind"
+        />
+        <label for="sim-alert-user">{{ t('simulate.userName') }}</label>
+        <InputText id="sim-alert-user" v-model="simAlert.userName" autocomplete="off" maxlength="25" />
+        <template v-if="simAlert.kind in AMOUNT_MAX">
+          <label for="sim-amount">{{ t(`alerts.amount.${simAlert.kind}`) }}</label>
+          <InputNumber
+            v-model="simAlert.amount"
+            input-id="sim-amount"
+            :min="1"
+            :max="AMOUNT_MAX[simAlert.kind]"
+            :use-grouping="false"
+            required
+          />
+        </template>
+        <template v-if="simAlert.kind === 'resubscribe' || simAlert.kind === 'cheer'">
+          <label for="sim-alert-message">{{ t('simulate.message') }}</label>
+          <InputText id="sim-alert-message" v-model="simAlert.message" autocomplete="off" maxlength="500" />
+        </template>
+        <Button type="submit" :label="t('simulate.sendAlert')" icon="pi pi-send" :disabled="busy" />
+      </form>
+      <DrawerNotice />
+    </template>
+  </AppDrawer>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputNumber from 'openvue/inputnumber'
+import InputText from 'openvue/inputtext'
+import SelectButton from 'openvue/selectbutton'
+import { reactive } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ALERT_KINDS, type AlertKind } from '../../../src/overlay/alerts/alerts'
+import AppDrawer from '../../../src/admin/AppDrawer.vue'
+import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
+import { useHomeDrawer } from '../../../src/admin/homeDrawer'
+import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
+import RecentAlerts from '../../../src/admin/RecentAlerts.vue'
+import { simulateAlert } from '../../../src/admin/simulate'
+
+defineProps<{ title: string }>()
+const { t } = useI18n()
+const { busy, run, notify } = useHomeDrawer()
+// The Host's limits for the kinds that take an amount (crates/host/src/admin.rs).
+const AMOUNT_MAX: Partial<Record<AlertKind, number>> = { resubscribe: 100000, gift: 100, cheer: 100000, raid: 100000 }
+// shortcut: drawn only, the Host cannot simulate these two yet; upgrade with the Host operation.
+const MORE_KINDS = ['hypeTrain', 'charity'] as const
+const kindName = (k: AlertKind) => t((MORE_KINDS as readonly string[]).includes(k) ? `appBar.drawer.${k}` : `alerts.kinds.${k}`)
+const simAlert = reactive({ kind: 'follow' as AlertKind, userName: '', amount: 5 as number | null, message: '' })
+
+const sendAlert = () =>
+  run(async () => {
+    const { kind, userName, amount, message } = simAlert
+    if (!(MORE_KINDS as readonly string[]).includes(kind)) await simulateAlert({ kind, userName, amount, message })
+    notify(t('simulate.alertSent'), false)
+  })
+</script>

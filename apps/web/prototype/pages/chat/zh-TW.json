@@ -1,0 +1,12 @@
+{
+  "chat": {
+    "events": {
+      "heading": "事件",
+      "hint": "所有樣板共用，留空用內建文字",
+      "show": "在 OBS 聊天室顯示「{name}」",
+      "saved": "已儲存「{name}」的文字，OBS 馬上使用。",
+      "switchedOn": "已開啟「{name}」，OBS 聊天室馬上顯示。",
+      "switchedOff": "已關閉「{name}」，OBS 聊天室馬上不顯示。"
+    }
+  }
+}

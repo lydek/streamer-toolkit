@@ -1,0 +1,6 @@
+{
+  "counter": {
+    "deleteFor": "刪除：{name}",
+    "resetDone": "已將「{name}」歸零，原本是 {value}。"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "fate": "app",
+  "route": "/redemptions",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/RedemptionsPage.vue",
+    "RedemptionList.vue": "apps/web/src/admin/RedemptionList.vue",
+    "RedemptionActions.vue": "apps/web/src/admin/RedemptionActions.vue"
+  }
+}

@@ -1,0 +1,519 @@
+<template>
+  <!-- 兌換時播放: one table for what each reward plays on a redemption (sound + video/GIF); the files themselves are
+       on the sound and media pages. -->
+  <FullPage>
+    <div class="sources">
+      <ObsStatusLink v-if="showSounds" :label="t('rewardPlayback.soundSource')" overlay="/overlay/sound/" />
+      <ObsStatusLink v-if="showMedia" :label="t('rewardPlayback.mediaSource')" overlay="/overlay/alerts/" />
+      <!-- Applies to redemptions that arrive from now on. -->
+      <span v-if="autoSettle !== undefined" class="settle">
+        <ToggleSwitch :model-value="autoSettle" input-id="auto-settle" @update:model-value="setAutoSettle" />
+        <label for="auto-settle">{{ t('rewardPlayback.autoSettle') }}</label>
+      </span>
+    </div>
+
+    <p v-if="rewardError" role="alert">{{ rewardError }}</p>
+    <p v-if="loading && !rewardError">{{ t('app.loading') }}</p>
+    <p v-else-if="!rows.length && !rewardError">{{ t('screenTools.rules.noRewards') }}</p>
+
+    <div v-if="rows.length" class="tbl-wrap">
+      <table class="table playback-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ t('screenTools.rules.reward') }}</th>
+            <th v-if="showSounds" scope="col">{{ t('rewardPlayback.sound') }}</th>
+            <th v-if="showMedia" scope="col">{{ t('rewardPlayback.media') }}</th>
+            <th v-if="showMedia" scope="col">{{ t('screenTools.rules.position') }}</th>
+            <th v-if="showMedia" scope="col">{{ t('rewardPlayback.videoVolume') }}</th>
+            <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in rows" :key="row.id" :data-reward="row.id">
+            <th :id="`reward-name-${row.id}`" scope="row" :data-label="t('screenTools.rules.reward')">
+              <span class="rw-name">
+                <span v-if="row.color" class="swatch" :style="{ background: row.color }" aria-hidden="true"></span>
+                <span>
+                  {{ row.title }}
+                  <span v-if="row.isCheckin && canTest(row.id)" class="muted checkin-note">{{ t('rewardPlayback.checkinManaged') }}</span>
+                  <span v-else-if="settleNote(row.id)" class="muted checkin-note">{{ t(settleNote(row.id)!) }}</span>
+                </span>
+              </span>
+            </th>
+            <template v-if="row.isCheckin && !canTest(row.id)">
+              <td :colspan="controlCols"><span class="muted">{{ t('rewardPlayback.checkinManaged') }}</span></td>
+              <td class="end"></td>
+            </template>
+            <template v-else>
+              <td :data-label="t('rewardPlayback.sound')" v-if="showSounds">
+                <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. As the
+                     old prototype, one sound reads as a plain menu and several as chips with a ＋. -->
+                <i v-if="soundsOf(row.id).length > 1" class="pi pi-arrow-right-arrow-left muted" aria-hidden="true"></i>
+                <MultiSelect
+                  :class="{ random: soundsOf(row.id).length > 1 }"
+                  :dropdown-icon="soundsOf(row.id).length > 1 ? 'pi pi-plus' : undefined"
+                  :model-value="soundsOf(row.id)"
+                  :options="soundOptions"
+                  option-label="label"
+                  option-value="value"
+                  :display="soundsOf(row.id).length > 1 ? 'chip' : 'comma'"
+                  :placeholder="t('sound.silent')"
+                  :max-selected-labels="3"
+                  :show-toggle-all="false"
+                  :aria-label="t('rewardPlayback.soundFor', { reward: row.title })"
+                  @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
+                />
+              </td>
+              <td :data-label="t('rewardPlayback.media')" class="media-cell" v-if="showMedia">
+                <Select
+                  :model-value="ruleOf(row.id)?.media_id ?? ''"
+                  :options="[{ id: '', title: t('screenTools.rules.none') }, ...media]"
+                  option-label="title"
+                  option-value="id"
+                  :placeholder="t('screenTools.rules.none')"
+                  :aria-label="t('rewardPlayback.mediaFor', { reward: row.title })"
+                  @update:model-value="(id: string) => setMedia(row.id, id || null)"
+                />
+              </td>
+              <td :data-label="t('screenTools.rules.position')" v-if="showMedia">
+                <Select
+                  :model-value="ruleOf(row.id)?.position ?? 'bottom_right'"
+                  :options="POSITIONS"
+                  :option-label="(p: Position) => t(`screenTools.rules.positions.${p}`)"
+                  :aria-label="t('screenTools.rules.positionFor', { reward: row.title })"
+                  :disabled="!ruleOf(row.id)"
+                  @update:model-value="(position: Position) => saveRule(row.id, { position })"
+                />
+              </td>
+              <td :data-label="t('rewardPlayback.videoVolume')" v-if="showMedia">
+                <span v-if="!ruleOf(row.id)" class="muted">—</span>
+                <span v-else-if="isGif(row.id)" class="muted">{{ t('rewardPlayback.gifNoAudio') }}</span>
+                <span v-else class="volume">
+                  <Checkbox
+                    :model-value="ruleOf(row.id)!.volume == null"
+                    :input-id="`follow-${row.id}`"
+                    binary
+                    @update:model-value="(follow: boolean) => saveRule(row.id, { volume: follow ? null : 100 })"
+                  />
+                  <label :for="`follow-${row.id}`">{{ t('screenTools.rules.followMaster') }}</label>
+                  <span v-if="ruleOf(row.id)!.volume != null" class="slider">
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      :value="ruleOf(row.id)!.volume!"
+                      :aria-label="t('rewardPlayback.volumeFor', { reward: row.title })"
+                      @input="dragged[row.id] = Number(($event.target as HTMLInputElement).value)"
+                      @change="saveVolume(row.id)"
+                    />
+                    <output>{{ dragged[row.id] ?? ruleOf(row.id)!.volume }}%</output>
+                  </span>
+                </span>
+              </td>
+              <td class="end">
+                <Button
+                  :label="t(testing === row.id ? 'sound.stopInObs' : 'rewardPlayback.test')"
+                  :icon="testing === row.id ? 'pi pi-stop' : 'pi pi-play'"
+                  text
+                  :aria-describedby="`reward-name-${row.id}`"
+                  :disabled="testing !== row.id && !canTest(row.id)"
+                  @click="testing === row.id ? stopSound() : testRow(row.id)"
+                />
+              </td>
+            </template>
+          </tr>
+        </tbody>
+      </table>
+      <div class="tbl-foot">
+        <span class="muted">{{ t('rewardPlayback.filesHint') }}</span>
+      </div>
+    </div>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
+import MultiSelect from 'openvue/multiselect'
+import Select from 'openvue/select'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../../../src/i18n'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import { useModules } from '../../../src/admin/features'
+import FullPage from '../../../src/admin/FullPage.vue'
+import { errorToast, infoToast } from '../../../src/admin/toasts'
+import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
+
+type Position = Schemas['MediaPosition']
+type Rule = Schemas['MediaRuleBody']
+const DEFAULT = 'default'
+const POSITIONS: Position[] = ['top_left', 'top_right', 'bottom_left', 'bottom_right', 'center', 'full']
+
+const { t } = useI18n()
+const toast = useToast()
+const { hidden } = useModules()
+const showSounds = computed(() => !hidden.value.has('/sounds'))
+const showMedia = computed(() => !hidden.value.has('/media'))
+const controlCols = computed(() => (showSounds.value ? 1 : 0) + (showMedia.value ? 3 : 0))
+
+const library = shallowRef<Schemas['SoundLibrary']>()
+const media = shallowRef<Schemas['MediaItem'][]>([])
+const rules = shallowRef<Rule[]>([])
+const rewards = shallowRef<Schemas['Reward'][]>()
+const checkinRewardId = ref<string | null>(null)
+const rewardError = ref('')
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const report = (e: unknown) => toast.add(errorToast(message(e)))
+
+const loading = computed(() => !rewards.value && !rows.value.length)
+
+const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })))
+
+// The sounds a reward picks from: a slot holds one ID (or silent) or several; none means it plays nothing.
+const soundsOf = (rewardId: string): string[] => {
+  const chosen = library.value?.slots[`reward.${rewardId}`]
+  if (Array.isArray(chosen)) return chosen
+  return chosen && chosen !== 'silent' ? [chosen] : []
+}
+
+const ruleOf = (rewardId: string) => rules.value.find((r) => r.reward_id === rewardId)
+const itemOf = (rewardId: string) => media.value.find((m) => m.id === ruleOf(rewardId)?.media_id)
+const isGif = (rewardId: string) => itemOf(rewardId)?.format === 'gif'
+
+// Channel rewards, plus any reward IDs with a saved sound or media rule that Twitch no longer lists (shown by ID).
+const rows = computed(() => {
+  const titles = new Map((rewards.value ?? []).map((r) => [r.id, r.title]))
+  const ids = [
+    ...(rewards.value ?? []).map((r) => r.id),
+    ...(showSounds.value
+      ? Object.keys(library.value?.slots ?? {}).flatMap((s) => (s.startsWith('reward.') ? [s.slice(7)] : []))
+      : []),
+    ...(showMedia.value ? rules.value.map((r) => r.reward_id) : []),
+  ]
+  return [...new Set(ids)].map((id) => ({
+    id,
+    title: titles.get(id) ?? id,
+    // Twitch's background color; none for a reward shown by its ID.
+    color: titles.has(id) ? channelRewards.value.find((r) => r.id === id)?.background_color : undefined,
+    isCheckin: Boolean(checkinRewardId.value && id === checkinRewardId.value),
+  }))
+})
+
+const canTest = (rewardId: string) =>
+  (showSounds.value && soundsOf(rewardId).length > 0) || (showMedia.value && Boolean(ruleOf(rewardId)))
+
+// The slider shows where it is while dragged and saves once when let go.
+const dragged = reactive<Record<string, number>>({})
+async function saveVolume(rewardId: string) {
+  await saveRule(rewardId, { volume: dragged[rewardId]! })
+  delete dragged[rewardId]
+}
+
+// Settling redemptions by what they played: on unless turned off; Twitch lets only the toolkit's own rewards, and
+// only ones whose redemptions wait in the queue, be settled.
+const autoSettle = ref<boolean>()
+const channelRewards = shallowRef<Schemas['ChannelReward'][]>([])
+function settleNote(rewardId: string) {
+  const reward = channelRewards.value.find((r) => r.id === rewardId)
+  if (!autoSettle.value || !reward || !canTest(rewardId)) return undefined
+  if (!reward.manageable) return 'rewardPlayback.needsTakeover'
+  if (reward.skip_queue) return 'rewardPlayback.skipsQueue'
+  return undefined
+}
+
+async function setAutoSettle(on: boolean) {
+  const before = autoSettle.value
+  autoSettle.value = on
+  try {
+    await api(client.PUT('/api/admin/redemptions/auto-settle', { body: on }))
+  } catch (e) {
+    autoSettle.value = before
+    report(e)
+  }
+}
+
+// Serialize media rule PUT/DELETE calls so each edit builds from the latest saved state.
+let ruleQueue: Promise<unknown> = Promise.resolve()
+function serialRule(task: () => Promise<void>) {
+  ruleQueue = ruleQueue.then(task).catch(report)
+  return ruleQueue
+}
+
+async function setSounds(rewardId: string, ids: string[]) {
+  const slot = `reward.${rewardId}`
+  // None: back to its default (nothing); one: that sound; more: a list to pick from.
+  const body = ids.length > 1 ? { sound: null, sounds: ids } : { sound: ids[0] ?? null }
+  try {
+    await api(client.PUT('/api/admin/sounds/slots/{slot}', { params: { path: { slot } }, body }))
+    if (library.value) {
+      const slots = { ...library.value.slots }
+      if (ids.length === 0) delete slots[slot]
+      else slots[slot] = ids.length > 1 ? ids : ids[0]
+      library.value = { ...library.value, slots }
+    }
+  } catch (e) {
+    report(e)
+  }
+}
+
+const saveRule = (rewardId: string, patch: Partial<Schemas['MediaRuleInput']>) =>
+  serialRule(async () => {
+    const rule = ruleOf(rewardId)
+    if (!rule) return
+    await api(
+      client.PUT('/api/admin/screen-tools/media-rules/{reward_id}', {
+        params: { path: { reward_id: rewardId } },
+        body: { media_id: rule.media_id, position: rule.position, volume: rule.volume ?? null, ...patch },
+      }),
+    )
+    rules.value = await api(client.GET('/api/admin/screen-tools/media-rules'))
+  })
+
+const setMedia = (rewardId: string, mediaId: string | null) =>
+  serialRule(async () => {
+    if (mediaId === null) {
+      await api(client.DELETE('/api/admin/screen-tools/media-rules/{reward_id}', { params: { path: { reward_id: rewardId } } }))
+    } else {
+      const rule = ruleOf(rewardId)
+      await api(
+        client.PUT('/api/admin/screen-tools/media-rules/{reward_id}', {
+          params: { path: { reward_id: rewardId } },
+          body: { media_id: mediaId, position: rule?.position ?? 'bottom_right', volume: rule?.volume ?? null },
+        }),
+      )
+    }
+    rules.value = await api(client.GET('/api/admin/screen-tools/media-rules'))
+  })
+
+const testing = ref<string>()
+let ended: ReturnType<typeof setTimeout> | undefined
+function testOver() {
+  clearTimeout(ended)
+  testing.value = undefined
+}
+onBeforeUnmount(() => clearTimeout(ended))
+
+async function testRow(rewardId: string) {
+  // A test plays one of the reward's sounds, picked like a redemption would.
+  const choices = showSounds.value ? soundsOf(rewardId) : []
+  const soundId = choices[Math.floor(Math.random() * choices.length)] ?? DEFAULT
+  const hasSound = choices.length > 0
+  const hasMedia = showMedia.value && Boolean(ruleOf(rewardId))
+  try {
+    if (hasSound) {
+      await api(client.POST('/api/admin/sounds/{id}/play', { params: { path: { id: soundId } } }))
+      testOver()
+      testing.value = rewardId
+      const ms = library.value?.sounds.find((s) => s.id === soundId)?.duration_ms
+      if (ms) ended = setTimeout(testOver, ms)
+    }
+    if (hasMedia) {
+      await api(client.POST('/api/admin/screen-tools/media-rules/{reward_id}/test', { params: { path: { reward_id: rewardId } } }))
+    }
+    if (hasSound || hasMedia) toast.add(infoToast(t('rewardPlayback.tested')))
+  } catch (e) {
+    report(e)
+  }
+}
+
+async function stopSound() {
+  try {
+    await api(client.POST('/api/admin/sounds/stop'))
+    testOver()
+  } catch (e) {
+    report(e)
+  }
+}
+
+void api(client.GET('/api/admin/checkin/rewards')).then(
+  (r) => (rewards.value = r),
+  (e: unknown) => (rewardError.value = message(e)),
+)
+void api(client.GET('/api/admin/redemptions/auto-settle')).then((on) => (autoSettle.value = on), report)
+// Only for the notes above: without the scope to read them, none show.
+void api(client.GET('/api/admin/rewards')).then(
+  (r) => (channelRewards.value = r),
+  () => {},
+)
+void api(client.GET('/api/admin/checkin/settings')).then(
+  (s) => (checkinRewardId.value = s.reward_id ?? null),
+  () => {},
+)
+if (showSounds.value) void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), report)
+if (showMedia.value) {
+  void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), report)
+  void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), report)
+}
+</script>
+
+<style scoped>
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.slider input {
+  width: 7rem;
+  min-width: 0;
+  flex-shrink: 1;
+  accent-color: var(--p-primary-color);
+}
+
+.slider output {
+  min-width: 2.5rem;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.settle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.checkin-note {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+
+.rw-name {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.swatch {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.25rem;
+}
+
+/* The random list: chips without the box, as the old prototype. */
+.random {
+  border-color: transparent;
+  background: none;
+}
+
+.random :deep(.p-chip-remove-icon) {
+  display: none;
+}
+
+.playback-table :deep(.p-multiselect) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.playback-table .end :deep(.p-button .p-button-label) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/* Narrow: the reward is one value among the others, under its column's name, as the old file. */
+@container view (max-width: 45rem) {
+  .table.playback-table tbody td:has(.random) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .table.playback-table tbody td:has(.random)::before {
+    grid-column: 1 / -1;
+  }
+
+  .table:has(th[data-label]) tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+
+  .table th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+}
+
+.playback-table :deep(.p-select) {
+  min-width: 0;
+  max-width: 10.5rem;
+}
+
+/* A video's name carries its file name: more room than the others, where the page has it. */
+.playback-table td.media-cell :deep(.p-select) {
+  max-width: 9.5rem;
+}
+
+@container view (min-width: 60rem) {
+  .playback-table td.media-cell :deep(.p-select) {
+    max-width: 13rem;
+  }
+
+  .volume {
+    min-width: 9rem;
+  }
+}
+
+/* The follow box sits over the slider, so the table fits where the old one does. */
+.playback-table td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.volume {
+  display: grid;
+  min-width: 7rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 0.8125rem;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.volume .slider {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.volume .slider input {
+  width: 100%;
+  max-width: 7rem;
+}
+
+.playback-table :is(th, td) {
+  padding-inline: 0.375rem;
+}
+
+.playback-table .random :deep(.p-multiselect-label) {
+  padding-inline: 0;
+}
+
+.playback-table .random :deep(.p-multiselect-dropdown) {
+  width: 1.75rem;
+}
+
+.volume :deep(.p-inputnumber-input) {
+  width: 5rem;
+}
+
+.end {
+  text-align: right;
+  white-space: nowrap;
+}
+</style>

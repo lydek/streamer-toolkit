@@ -1,0 +1,11 @@
+{
+  "music": {
+    "notInScene": "「{scene}」有對應的歌單，但背景音樂 Overlay 不在這個場景，直播聽不到音樂。",
+    "addTo": "加進「{scene}」",
+    "addedTo": "已把背景音樂 Overlay 加進「{scene}」。",
+    "deleteFor": "刪除 {name}",
+    "title": "名稱",
+    "play": "試聽 {title}",
+    "stop": "停止試聽 {title}"
+  }
+}

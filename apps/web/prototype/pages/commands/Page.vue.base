@@ -1,0 +1,302 @@
+<template>
+  <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
+  <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
+    <div class="bot">
+      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
+      <section class="tbl-wrap" aria-labelledby="bot-commands">
+        <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
+        <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
+        <table v-if="commands.length || others.length" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('bot.commands.name') }}</th>
+              <th scope="col">{{ t('bot.commands.reply') }}</th>
+              <th scope="col">{{ t('bot.commands.allowed') }}</th>
+              <th scope="col">{{ t('bot.commands.cooldown') }}</th>
+              <th scope="col" class="num">{{ t('bot.commands.enabled') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in commands" :key="c.id" :data-command="c.id">
+              <th scope="row"><code>!{{ c.name }}</code></th>
+              <td :data-label="t('bot.commands.reply')" class="reply">{{ c.reply }}</td>
+              <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${c.allowed}`) }}</td>
+              <td :data-label="t('bot.commands.cooldown')">{{ cooldowns(c) }}</td>
+              <td :data-label="t('bot.commands.enabled')" class="num">
+                <ToggleSwitch
+                  :model-value="c.enabled"
+                  :disabled="busy"
+                  :aria-label="t('bot.commands.enableLabel', { name: c.name })"
+                  @update:model-value="save(c.id, { ...body(c), enabled: $event })"
+                />
+              </td>
+              <td class="num">
+                <Button icon="pi pi-pencil" text :aria-label="t('bot.commands.editLabel', { name: c.name })" @click="edit(c)" />
+              </td>
+            </tr>
+          </tbody>
+          <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
+          <tbody v-if="others.length" data-others>
+            <tr>
+              <th scope="colgroup" colspan="6" class="group">{{ t('bot.commands.others') }}</th>
+            </tr>
+            <tr v-for="o in others" :key="`${o.module}:${o.name}`" :data-other="o.name">
+              <th scope="row"><code>!{{ o.name }}</code></th>
+              <td class="note">{{ owner(o.module).name }}</td>
+              <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${o.allowed}`) }}</td>
+              <td class="num" colspan="3">
+                <span v-if="o.fixed" class="note">{{ t('bot.commands.fixed') }}</span>
+                <RouterLink v-else-if="owner(o.module).to" :to="owner(o.module).to!">{{ t('bot.commands.editThere', { feature: owner(o.module).name }) }}</RouterLink>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="tbl-foot">
+          <span class="note">{{ t('bot.commands.note') }}</span>
+          <Button :label="t('bot.commands.add')" icon="pi pi-plus" text :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
+        </div>
+      </section>
+    </div>
+
+    <AppDialog ref="dialog" class="sheet command-dialog" aria-labelledby="cmd-title">
+      <template v-if="!deleting">
+        <h2 id="cmd-title">{{ t(editing ? 'bot.commands.editTitle' : 'bot.commands.addTitle') }}</h2>
+        <form id="cmd-form" class="form-grid" @submit.prevent="clash || submit()">
+          <div class="field span2">
+            <label for="cmd-name">{{ t('bot.commands.name') }}</label>
+            <InputText
+              id="cmd-name"
+              v-model="form.name"
+              :maxlength="NAME_MAX + 1"
+              placeholder="!discord"
+              :invalid="!!clash"
+              :aria-invalid="!!clash"
+              :aria-describedby="clash ? 'cmd-name-clash' : undefined"
+            />
+            <p v-if="clash" id="cmd-name-clash" class="failed clash" role="alert">
+              {{ clash.text }}
+              <RouterLink v-if="clash.owner?.to" :to="clash.owner.to" @click="dialog?.close()">{{ t('bot.commands.editThere', { feature: clash.owner.name }) }}</RouterLink>
+            </p>
+          </div>
+          <div class="field span2">
+            <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
+            <Textarea id="cmd-reply" v-model="form.reply" :maxlength="REPLY_MAX" rows="3" />
+            <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
+            <BotReplyCheck :message="{ template: form.reply, viewer: t('bot.try.sampleViewer'), args: '' }" />
+          </div>
+          <div class="field span2">
+            <span id="cmd-try" class="sr-only">{{ t('bot.try.run') }}</span>
+            <BotTryIt :key="opened" :template="form.reply" command aria-labelledby="cmd-try" role="group" />
+          </div>
+          <div class="field span2">
+            <label for="cmd-allowed">{{ t('bot.commands.allowed') }}</label>
+            <Select v-model="form.allowed" input-id="cmd-allowed" :options="allowedOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+          <div class="field">
+            <label for="cmd-cooldown">{{ t('bot.commands.cooldown') }}</label>
+            <Select v-model="form.cooldown_seconds" input-id="cmd-cooldown" :options="sharedOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+          <div class="field">
+            <label for="cmd-viewer-cooldown">{{ t('bot.commands.viewerCooldown') }}</label>
+            <Select v-model="form.viewer_cooldown_seconds" input-id="cmd-viewer-cooldown" :options="viewerOptions" option-label="label" option-value="value" append-to="self" />
+          </div>
+        </form>
+        <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+        <div class="buttons sheet-actions">
+          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
+          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy || !!clash || !form.name.trim() || !form.reply.trim()" />
+          <Button :label="t('features.cancel')" text @click="dialog?.close()" />
+        </div>
+      </template>
+      <template v-else>
+        <h2 id="cmd-title">{{ t('bot.commands.deleteTitle', { name: editing?.name }) }}</h2>
+        <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
+        <div class="buttons sheet-actions">
+          <Button :label="t('bot.commands.delete')" severity="danger" autofocus @click="remove" />
+          <Button :label="t('features.cancel')" text @click="deleting = false" />
+        </div>
+      </template>
+    </AppDialog>
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
+import Select from 'openvue/select'
+import Textarea from 'openvue/textarea'
+import ToggleSwitch from 'openvue/toggleswitch'
+import { useToast } from 'openvue/usetoast'
+import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
+import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
+import { ApiError, type Schemas, api, client } from './api'
+import BotReplyCheck from './BotReplyCheck.vue'
+import BotTryIt from './BotTryIt.vue'
+import BotVarBar from './BotVarBar.vue'
+import { COMMAND_VARS } from './botVars'
+import FullPage from './FullPage.vue'
+import { errorToast } from './toasts'
+
+type Command = Schemas['BotCommandView']
+type Body = Schemas['BotCommandBody']
+// The Host's limits, checked again there.
+const NAME_MAX = 25
+const REPLY_MAX = 500
+const MAX_COMMANDS = 100
+const COOLDOWNS = [0, 10, 30, 60, 300]
+const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
+const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']
+
+const { t } = useI18n()
+const toast = useToast()
+const commands = ref<Command[]>([])
+const others = ref<Schemas['OtherCommandView'][]>([])
+const dropped = ref(0)
+const loadFailed = ref('')
+const busy = ref(false)
+const failed = ref('')
+const dialog = ref<InstanceType<typeof AppDialog>>()
+const editing = ref<Command>()
+const deleting = ref(false)
+// 試試看 starts afresh each time the dialog opens.
+const opened = ref(0)
+const blank: Body = { name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
+const form = reactive<Body>({ ...blank })
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+const cooldown = (s: number) =>
+  !s ? t('bot.commands.noCooldown') : s % 60 ? t('bot.seconds', { n: s }) : s % 3600 ? t('bot.minutes', { n: s / 60 }) : t('bot.hours', { n: s / 3600 })
+const cooldowns = (c: Command) =>
+  c.viewer_cooldown_seconds
+    ? `${cooldown(c.cooldown_seconds)} · ${t('bot.commands.perViewer', { time: cooldown(c.viewer_cooldown_seconds) })}`
+    : cooldown(c.cooldown_seconds)
+// A command's own cooldown stays a choice even when it is not one of the usual ones.
+const options = (usual: number[], own: number) =>
+  [...new Set([...usual, own])].sort((a, b) => a - b).map((value) => ({ value, label: cooldown(value) }))
+const sharedOptions = computed(() => options(COOLDOWNS, form.cooldown_seconds))
+const viewerOptions = computed(() => options(VIEWER_COOLDOWNS, form.viewer_cooldown_seconds))
+const allowedOptions = computed(() => ALLOWED.map((value) => ({ value, label: t(`commands.allowed.${value}`) })))
+const body = ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled }: Command): Body =>
+  ({ name, reply, allowed, cooldown_seconds, viewer_cooldown_seconds, enabled })
+
+// Where each feature's command is changed. SO's names are fixed, and the song request command has no setting yet.
+const OWNER_PAGES: Record<string, string> = { checkin: '/checkin-rules', counter: '/counters' }
+const owner = (module: string) => ({ name: t(`bot.owners.${module}`), to: OWNER_PAGES[module] })
+
+const bare = (name: string) => name.trim().replace(/^!/, '')
+/** Why the dialog's name cannot be saved: another command has it. The Host checks again. */
+const clash = computed(() => {
+  const name = bare(form.name)
+  const same = (other: string) => other.toLowerCase() === name.toLowerCase()
+  if (!name) return undefined
+  const taken = others.value.find((o) => same(o.name))
+  if (taken) {
+    const feature = owner(taken.module)
+    const text = t(taken.fixed ? 'bot.commands.takenFixed' : 'bot.commands.takenBy', { name: `!${name}`, feature: feature.name })
+    return { text, owner: taken.fixed ? undefined : feature }
+  }
+  const mine = commands.value.some((c) => c.id !== editing.value?.id && same(c.name))
+  return mine ? { text: t('bot.commands.takenHere', { name: `!${name}` }), owner: undefined } : undefined
+})
+
+async function load() {
+  ;[commands.value, others.value] = await Promise.all([
+    api(client.GET('/api/admin/bot/commands')),
+    api(client.GET('/api/admin/bot/other-commands')),
+  ])
+}
+
+function edit(c?: Command) {
+  editing.value = c
+  Object.assign(form, c ? body(c) : blank)
+  deleting.value = false
+  failed.value = ''
+  opened.value++
+  dialog.value!.open()
+}
+
+async function save(id: string | undefined, next: Body) {
+  busy.value = true
+  failed.value = ''
+  try {
+    await api(
+      id
+        ? client.PUT('/api/admin/bot/commands/{id}', { params: { path: { id } }, body: next })
+        : client.POST('/api/admin/bot/commands', { body: next }),
+    )
+    await load()
+    return true
+  } catch (e) {
+    if (dialog.value?.isOpen) failed.value = message(e)
+    else toast.add(errorToast(message(e)))
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+
+async function submit() {
+  if (await save(editing.value?.id, { ...form })) dialog.value?.close()
+}
+
+async function remove() {
+  const id = editing.value!.id
+  try {
+    await api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id } } }))
+    dialog.value?.close()
+    await load()
+  } catch (e) {
+    failed.value = message(e)
+  }
+}
+
+load().catch((e: unknown) => (loadFailed.value = message(e)))
+void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dropped), () => {})
+</script>
+
+<style scoped>
+.bot {
+  max-width: 72rem;
+}
+
+.reply {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.num {
+  text-align: end;
+}
+
+.note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.command-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+}
+
+.group {
+  padding-top: 1.25rem;
+  text-align: start;
+}
+
+.clash {
+  margin: 0.25rem 0 0;
+}
+
+.delete {
+  margin-inline-end: auto;
+}
+
+.failed {
+  color: var(--p-red-400);
+}
+</style>

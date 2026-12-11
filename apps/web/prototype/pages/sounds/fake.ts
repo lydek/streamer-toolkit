@@ -1,0 +1,72 @@
+// 音效: the single-file prototype's four sounds and where each is used.
+import type { components } from '../../../src/api/schema'
+import { Fail, type Handlers } from '../../contract'
+
+type Schemas = components['schemas']
+
+let sounds = [
+  { id: 'ding', label: '叮咚', volume: 80, duration_ms: 1200 },
+  { id: 'cheer', label: '歡呼', volume: 65, duration_ms: 3000 },
+  { id: 'water', label: '喝水', volume: 100, duration_ms: 2000 },
+  { id: 'clap', label: '拍手', volume: 70, duration_ms: 2500 },
+]
+let slots: Record<string, string | string[]> = {
+  checkin: 'ding',
+  'alert.subscribe': 'ding',
+  'alert.raid': 'cheer',
+  'alert.cheer': 'silent',
+  'checkin.full': 'silent',
+  'reward.r-water': 'water',
+  'reward.r-cat': ['cheer', 'clap'],
+  'reward.r-hydrate': 'ding',
+}
+let volume = 80
+// What each built-in sound plays at; the alert and check-in pages show it.
+const builtInVolumes = Object.fromEntries(['follow', 'subscribe', 'resubscribe', 'gift', 'cheer', 'raid', 'hypetrain', 'shared', 'charity'].map((k) => [`alert.${k}`, 60]).concat([['checkin', 60], ['checkin.full', 60]]))
+let nextId = 0
+
+// The library's own demo lists where a sound is used; random picks of a reward are shown on 兌換時播放 only.
+const usedBy = (id: string) => Object.entries(slots).flatMap(([slot, chosen]) => (chosen === id && slot !== 'reward.r-hydrate' ? [slot] : []))
+const soundOf = (s: (typeof sounds)[number]): Schemas['Sound'] => ({ ...s, used_by: usedBy(s.id) })
+
+export default {
+  '/api/admin/sounds': {
+    get: () => ({ sounds: sounds.map(soundOf), slots: slots as Record<string, never>, built_in_volumes: builtInVolumes, volume }),
+    // The file's name does not reach the fake.
+    post: () => {
+      const sound = { id: `s${++nextId}`, label: `匯入的音效 ${nextId}`, volume: 100, duration_ms: 1500 }
+      sounds = [...sounds, sound]
+      return soundOf(sound)
+    },
+  },
+  '/api/admin/sounds/{id}': {
+    put: (id, body) => {
+      const sound = sounds.find((s) => s.id === id)
+      if (!sound) return new Fail('sound.not_found', 404)
+      // As the Host: an empty name or a volume over 100 is refused, and the page puts the saved value back.
+      if (!body.label.trim() || body.volume < 0 || body.volume > 100) return new Fail('sound.invalid', 400)
+      // The Host stores the name trimmed.
+      Object.assign(sound, { label: body.label.trim(), volume: body.volume })
+      return soundOf(sound)
+    },
+    delete: (id) => {
+      sounds = sounds.filter((s) => s.id !== id)
+      slots = Object.fromEntries(
+        Object.entries(slots).flatMap(([slot, chosen]) => {
+          const left = [chosen].flat().filter((s) => s !== id)
+          return left.length ? [[slot, Array.isArray(chosen) ? left : left[0]]] : []
+        }),
+      )
+    },
+  },
+  '/api/admin/sounds/{id}/play': { post: () => {} },
+  '/api/admin/sounds/stop': { post: () => {} },
+  '/api/admin/sounds/volume': { put: (_id, body) => void (volume = body.volume) },
+  '/api/admin/sounds/slots/{slot}': {
+    put: (slot, body) => {
+      const chosen = body.sounds?.length ? body.sounds : body.sound
+      if (chosen) slots[slot] = chosen
+      else delete slots[slot]
+    },
+  },
+} satisfies Handlers

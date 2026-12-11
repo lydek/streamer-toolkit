@@ -1,0 +1,7 @@
+{
+  "singingBooth": {
+    "preparingOne": "已開始準備「{title}」的伴奏。",
+    "preparingAgain": "重新準備「{title}」的伴奏。",
+    "opened": "正在雷虎練唱台自己的視窗開啟。"
+  }
+}

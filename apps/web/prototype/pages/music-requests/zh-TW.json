@@ -1,0 +1,10 @@
+{
+  "musicRequests": {
+    "rules": "誰能點：訂閱者 · 每首最長 6 分鐘 · 每人同時 1 首",
+    "videoOverlay": "播影片時：觀眾點播 Overlay",
+    "remove": "移除：{title}",
+    "reject": "拒絕：{title}",
+    "notAdded": "還沒加入 OBS",
+    "settingsHint": "點播設定還沒做（prototype 不開）。"
+  }
+}

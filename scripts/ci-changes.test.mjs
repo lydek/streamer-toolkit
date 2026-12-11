@@ -16,6 +16,8 @@ test('runs each job only when the files can affect it', () => {
     [['apps/web/src/admin/HomeView.vue', 'apps/web/e2e/home.e2e.ts'], { web: true, rust: false, fakes_ui: false, prototype: true }],
     [['apps/web/src/locales/zh-TW/common.json'], { web: true, rust: false, fakes_ui: false, prototype: true }],
     [['docs/decisions.md'], { web: true, rust: false, fakes_ui: false, prototype: false }],
+    // The About page imports its version.
+    [['apps/desktop/tauri.conf.json'], { web: true, rust: true, fakes_ui: false, prototype: true }],
     [['crates/modules/chat/src/lib.rs', 'Cargo.lock'], { web: false, rust: true, fakes_ui: true, prototype: false }],
     [['crates/host/src/admin.rs', 'apps/desktop/src/tray.rs'], { web: false, rust: true, fakes_ui: false, prototype: false }],
     [['crates/fakes/src/obs.rs'], { web: false, rust: true, fakes_ui: true, prototype: false }],

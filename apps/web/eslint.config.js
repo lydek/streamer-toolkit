@@ -29,7 +29,9 @@ export default defineConfigWithVueTs(
           `ImportExpression > Literal.source[value=${PROTOTYPE}]`,
           `ImportExpression > TemplateLiteral.source > TemplateElement[value.raw=${PROTOTYPE}]`,
           `CallExpression[callee.property.name='glob'] Literal[value=${PROTOTYPE}]`,
+          // Also what `new Worker(new URL(…))` and `new SharedWorker(new URL(…))` bundle.
           `NewExpression[callee.name='URL'] > Literal[value=${PROTOTYPE}]`,
+          `NewExpression[callee.name='URL'] > TemplateLiteral > TemplateElement[value.raw=${PROTOTYPE}]`,
         ].map((selector) => ({ selector, message })),
       ],
     },

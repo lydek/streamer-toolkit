@@ -1,0 +1,6 @@
+{
+  "avatar": {
+    "faceSent": "已送出表情「{face}」。",
+    "faceReset": "已恢復預設表情。"
+  }
+}

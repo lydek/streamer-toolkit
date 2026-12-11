@@ -1,0 +1,14 @@
+{
+  "songRules": {
+    "blockedCount": "{n} 位 · 修改",
+    "hintPreview": "歌曲提示預覽",
+    "hintSample": "Lemon",
+    "spoken": {
+      "fuzzy": "模糊比對",
+      "perViewer": "每人同時最多幾首",
+      "sameSong": "同一首冷卻天數",
+      "random": "冷卻天數",
+      "hint": "歌曲提示"
+    }
+  }
+}

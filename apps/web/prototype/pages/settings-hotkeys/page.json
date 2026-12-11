@@ -1,0 +1,6 @@
+{
+  "fate": "app",
+  "copies": {
+    "SettingsHotkeys.vue": "apps/web/src/admin/SettingsHotkeys.vue"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "chatLog": {
+    "search": "搜尋訊息或名字…",
+    "searchLabel": "搜尋訊息或名字",
+    "cost": " {n} 點",
+    "event": {
+      "resubscribe": "{name} 續訂了 {months} 個月！",
+      "cheer": "{name} 送出 {bits} 小奇點！",
+      "raid": "{name} 帶著 {viewers} 人揪團來了！"
+    },
+    "period": "顯示哪一場"
+  },
+  "chat": {
+    "sharedTitle": "共享聊天中",
+    "sharedWith": "：和",
+    "confirm": {
+      "delete": { "title": "刪除 {name} 的訊息？", "text": "聊天室會把這則訊息換成「已刪除」。", "ok": "刪除" },
+      "timeout": { "title": "禁言 {name} 10 分鐘？", "text": "{name} 這 10 分鐘不能在聊天室發言。", "ok": "禁言" },
+      "ban": { "title": "封鎖 {name}？", "text": "{name} 不能再在聊天室發言，直到解除封鎖。", "ok": "封鎖" }
+    },
+    "done": {
+      "delete": "已刪除 {name} 的訊息。",
+      "timeout": "已禁言 {name} 10 分鐘。",
+      "ban": "已封鎖 {name}。"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "fate": "app",
+  "copies": {
+    "BreakCardSettings.vue": "apps/web/src/admin/BreakCardSettings.vue"
+  }
+}

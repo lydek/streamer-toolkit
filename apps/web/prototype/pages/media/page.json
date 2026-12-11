@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/media",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/MediaPage.vue",
+    "MediaLibrary.vue": "apps/web/src/admin/MediaLibrary.vue"
+  }
+}

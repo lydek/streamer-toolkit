@@ -1,0 +1,27 @@
+{
+  "chat": {
+    "reply": "回覆",
+    "deleteMessage": "刪除訊息",
+    "timeout": "禁言 10 分鐘",
+    "ban": "封鎖",
+    "display": {
+      "badges": "徽章與身分組",
+      "dockTitle": "聊天室顯示方式"
+    },
+    "emote": "表情"
+  },
+  "dock": {
+    "rewards": {
+      "viewerHint": "給哪位觀眾（可不填）",
+      "note": "播放效果不扣點數、不進兌換紀錄；模擬兌換只是測試，不進正式紀錄。"
+    },
+    "searchButton": "搜尋",
+    "searchInput": "搜尋訊息或名字",
+    "searchHint": "搜尋訊息或名字…",
+    "sendShort": "發言…",
+    "sendInChat": "在聊天室發言",
+    "sent": "已送出。",
+    "close": "收起聊天室",
+    "send": "送出"
+  }
+}

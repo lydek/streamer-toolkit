@@ -19,12 +19,12 @@ export class Fail {
   ) {}
 }
 
-/** A page's fake.ts default export. `id` is the path's first parameter, `''` when it has none. */
+/** A page's fake.ts default export. `id` is the path's first parameter, `''` when it has none; `query` is the URL's. */
 export type Handlers = {
   [P in keyof paths]?: {
     [M in Method]?: [Operation<P, M>] extends [never]
       ? never
-      : (id: string, body: Body<Operation<P, M>>) => Answer<Operation<P, M>> | Fail
+      : (id: string, body: Body<Operation<P, M>>, query: URLSearchParams) => Answer<Operation<P, M>> | Fail
   }
 }
 

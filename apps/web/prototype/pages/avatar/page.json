@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/avatar",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/AvatarPage.vue",
+    "AvatarInteractionDialog.vue": "apps/web/src/admin/AvatarInteractionDialog.vue"
+  }
+}

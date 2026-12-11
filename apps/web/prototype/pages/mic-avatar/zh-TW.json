@@ -1,0 +1,52 @@
+{
+  "avatar": {
+    "mic": {
+      "afk": "多久沒講話算 AFK",
+      "meter": "麥克風音量",
+      "obsDown": "OBS 沒有連上",
+      "demo": {
+        "label": "原型：",
+        "ok": "正常",
+        "off": "OBS 沒有連上",
+        "quiet": "很久沒講話"
+      },
+      "state": {
+        "talk": "講話",
+        "idle": "待機",
+        "afk": "AFK"
+      },
+      "slot": {
+        "idle": "待機",
+        "talk": "講話",
+        "afk": "AFK"
+      },
+      "required": "待機（必填）",
+      "noSets": "還沒有圖片組合",
+      "edit": "編輯",
+      "useLabel": "使用：{name}",
+      "editLabel": "編輯：{name}",
+      "used": "已換成「{name}」。",
+      "editTitle": "編輯組合",
+      "drag": "點一下或把圖片拖進來",
+      "choose": "選擇圖片",
+      "change": "換圖",
+      "chooseLabel": "選擇圖片：{slot}",
+      "changeLabel": "換圖：{slot}",
+      "remove": "移除",
+      "removeLabel": "移除{slot}圖片",
+      "badType": "只能用 PNG、JPEG、GIF、WebP 圖片。",
+      "tooBig": "圖片超過 5 MB。",
+      "fallback": "沒放的圖沿用待機圖。",
+      "formats": "PNG、JPEG、GIF、WebP，每張最多 5 MB。",
+      "inUseWhy": "使用中的組合要先換成別組才能刪。",
+      "cancel": "取消",
+      "unnamed": "未命名",
+      "saved": "已儲存「{name}」。",
+      "added": "已新增「{name}」。",
+      "deleted": "已刪除「{name}」。",
+      "deleteTitle": "刪除組合？",
+      "deleteText": "「{name}」和它的圖片會刪掉。",
+      "connect": "前往連線"
+    }
+  }
+}

@@ -1,0 +1,289 @@
+<template>
+  <!-- 頻道點數 › 獎勵: the channel point rewards on Twitch. The toolkit's own can be switched; those made in the Twitch
+       dashboard are read-only here (Twitch lets an app change only the rewards it made). -->
+  <FullPage :status="status">
+    <div class="rewards">
+      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <section class="tbl-wrap" aria-labelledby="rw-heading">
+        <div class="tbl-top">
+          <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
+          <span v-if="full" class="sub">{{ t('rewards.full', { max: MAX_REWARDS }) }}</span>
+          <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="edit()" />
+        </div>
+        <p v-if="!rewards && !loadFailed" class="empty-cell">{{ t('app.loading') }}</p>
+        <div v-else-if="rewards && !rewards.length" class="empty"><i class="pi pi-star" aria-hidden="true"></i><b>{{ t('rewards.empty') }}</b></div>
+        <table v-else-if="rewards" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('rewards.reward') }}</th>
+              <th scope="col" class="num">{{ t('rewards.cost') }}</th>
+              <th scope="col">{{ t('rewards.cooldown') }}</th>
+              <th scope="col">{{ t('rewards.usedBy') }}</th>
+              <th scope="col">{{ t('rewards.state.heading') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('rewards.actions') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in rewards" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
+              <th scope="row" :data-label="t('rewards.reward')">
+                <span class="name">
+                  <span class="swatch" :style="{ background: r.background_color }" aria-hidden="true"></span>
+                  <span>
+                    <b>{{ r.title }}</b>
+                    <small>{{ detail(r) }}</small>
+                  </span>
+                </span>
+              </th>
+              <td :data-label="t('rewards.cost')" class="num">{{ n(r.cost) }}</td>
+              <td :data-label="t('rewards.cooldown')">{{ cooldown(r.cooldown_seconds) }}</td>
+              <td :data-label="t('rewards.usedBy')">
+                <span v-if="usedBy(r.id).length" class="used">
+                  <span v-for="u in usedBy(r.id)" :key="u">{{ u }}</span>
+                </span>
+                <span v-else class="muted">{{ t('rewards.unused') }}</span>
+              </td>
+              <template v-if="r.manageable">
+                <td :data-label="t('rewards.state.heading')">
+                  <Select
+                    :model-value="stateOf(r)"
+                    :options="STATES"
+                    :option-label="(s: State) => t(`rewards.state.${s}`)"
+                    :aria-label="t('rewards.state.label', { name: r.title })"
+                    @update:model-value="setState(r, $event)"
+                  />
+                </td>
+                <td class="num">
+                  <Button icon="pi pi-pencil" text :aria-label="t('rewards.editLabel', { name: r.title })" @click="edit(r)" />
+                </td>
+              </template>
+              <template v-else>
+                <td class="muted">{{ t('rewards.dashboardOnly') }}</td>
+                <td class="num">
+                  <Button :label="t('rewards.takeover.button')" text :disabled="full" @click="takeover?.open(r, titles)" />
+                </td>
+              </template>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note">{{ t('rewards.note') }}</p>
+      </section>
+    </div>
+    <RewardDialog ref="dialog" @saved="reload" />
+    <TakeoverDialog ref="takeover" @done="reloadAll" />
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import Select from 'openvue/select'
+import { useToast } from 'openvue/usetoast'
+import { computed, nextTick, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { errorMessage } from '../../../src/i18n'
+import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import FullPage from '../../../src/admin/FullPage.vue'
+import { errorToast } from '../../../src/admin/toasts'
+import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
+import RewardDialog from '../../../src/admin/RewardDialog.vue'
+import TakeoverDialog from '../../../src/admin/TakeoverDialog.vue'
+
+type Reward = Schemas['ChannelReward']
+// Twitch's limit of custom rewards per channel.
+const MAX_REWARDS = 50
+
+const { t, n } = useI18n()
+const toast = useToast()
+const rewards = shallowRef<Reward[]>()
+const busy = ref<string>()
+// What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF, an avatar interaction.
+const checkinReward = ref<string | null>(null)
+const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})
+const library = shallowRef<Schemas['SoundLibrary']>()
+const media = shallowRef<Schemas['MediaItem'][]>([])
+const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
+const interactions = shallowRef<Schemas['InteractionBody'][]>([])
+
+const full = computed(() => (rewards.value?.length ?? 0) >= MAX_REWARDS)
+const dialog = ref<InstanceType<typeof RewardDialog>>()
+const takeover = ref<InstanceType<typeof TakeoverDialog>>()
+const titles = computed(() => rewards.value?.map((x) => x.title) ?? [])
+const status = computed(() => {
+  if (!rewards.value) return ''
+  const on = rewards.value.filter((r) => r.is_enabled)
+  return t('rewards.summary', { on: on.length, paused: on.filter((r) => r.is_paused).length })
+})
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+function cooldown(seconds?: number | null) {
+  if (!seconds) return '—'
+  return seconds % 60 ? t('rewards.seconds', { n: seconds }) : t('rewards.minutes', { n: seconds / 60 })
+}
+
+function detail(r: Reward) {
+  if (!r.manageable) return t('rewards.readOnly')
+  const parts = [t(r.is_user_input_required ? 'rewards.inputYes' : 'rewards.inputNo')]
+  if (r.max_per_stream) parts.push(t('rewards.perStream', { n: r.max_per_stream }))
+  if (r.max_per_user_per_stream) parts.push(t('rewards.perUser', { n: r.max_per_user_per_stream }))
+  return parts.join(' · ')
+}
+
+function usedBy(id: string) {
+  const uses: string[] = []
+  if (checkinReward.value === id) uses.push(t('rewards.used.checkin'))
+  if (songRewards.value.reward_id === id) uses.push(t('rewards.used.songs'))
+  if (songRewards.value.random_reward_id === id) uses.push(t('rewards.used.random_song'))
+  for (const i of interactions.value) {
+    if (i.triggers.some((tr) => tr.kind === 'reward' && tr.reward_id === id)) uses.push(t('rewards.used.avatar', { name: i.name }))
+  }
+  const sound = [library.value?.slots[`reward.${id}`]].flat()[0]
+  const soundName = library.value?.sounds.find((s) => s.id === sound)?.label
+  if (soundName) uses.push(t('rewards.used.sound', { name: soundName }))
+  const rule = rules.value.find((r) => r.reward_id === id)
+  // The old file names the video without its file.
+  const mediaName = media.value.find((m) => m.id === rule?.media_id)?.title.replace(/（.*）$/, '')
+  if (mediaName) uses.push(t('rewards.used.media', { name: mediaName }))
+  return uses
+}
+
+async function load() {
+  const list = await api(client.GET('/api/admin/rewards'))
+  rewardsWritten()
+  rewards.value = list
+}
+
+function edit(r?: Reward) {
+  dialog.value?.open(r, titles.value, r ? usedBy(r.id) : [])
+}
+
+function reload() {
+  load().catch((e: unknown) => toast.add(errorToast(message(e))))
+}
+
+// One choice for the two switches Twitch has: paused only means something while it is enabled.
+type State = 'on' | 'paused' | 'off'
+const STATES: State[] = ['on', 'paused', 'off']
+const stateOf = (r: Reward): State => (!r.is_enabled ? 'off' : r.is_paused ? 'paused' : 'on')
+const setState = (r: Reward, s: State) => change(r, s === 'off' ? { is_enabled: false } : { is_enabled: true, is_paused: s === 'paused' })
+
+async function change(r: Reward, body: { is_enabled?: boolean; is_paused?: boolean }) {
+  // A second pick on the row that is saving is ignored; another row saves on its own.
+  if (busy.value === r.id) return
+  busy.value = r.id
+  try {
+    await api(client.PATCH('/api/admin/rewards/{id}', { params: { path: { id: r.id } }, body }))
+    await load()
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  } finally {
+    busy.value = undefined
+  }
+}
+
+// Each is only for the "used by" column; one failing leaves its part out.
+function loadUses() {
+  void api(client.GET('/api/admin/checkin/settings')).then((s) => (checkinReward.value = s.reward_id ?? null), () => {})
+  void api(client.GET('/api/admin/song-rules')).then((s) => (songRewards.value = s.rules), () => {})
+  void api(client.GET('/api/admin/sounds')).then((l) => (library.value = l), () => {})
+  void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), () => {})
+  void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})
+  void api(client.GET('/api/admin/avatar/interactions')).then((i) => (interactions.value = i), () => {})
+}
+
+// A takeover also moves what used the original.
+function reloadAll() {
+  reload()
+  loadUses()
+}
+
+// 「新增獎勵」 from the home drawer comes as `?new=1`: once the list is read, and while there is room, the add dialog
+// opens as from the page's own button (focused first, so closing the dialog returns there).
+const route = useRoute()
+const router = useRouter()
+const addButton = ref<{ $el: HTMLElement }>()
+const { failed: loadFailed, invalidate: rewardsWritten } = useReloadOnTwitchReady(
+  () => api(client.GET('/api/admin/rewards')),
+  async (list) => {
+    rewards.value = list
+    if (route.query.new !== '1') return
+    await router.replace({ query: {} })
+    if (full.value) return
+    await nextTick()
+    addButton.value?.$el.focus()
+    edit()
+  },
+)
+loadUses()
+</script>
+
+<style scoped>
+.rewards {
+  max-width: 68rem;
+}
+
+.sub,
+.muted,
+small {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.name {
+  display: inline-flex;
+  gap: 0.625rem;
+  align-items: center;
+  font-weight: 400;
+}
+
+.name > span:last-child {
+  display: grid;
+}
+
+.swatch {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.25rem;
+}
+
+.used {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.used span {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  font-size: 0.8125rem;
+}
+
+.num {
+  text-align: end;
+}
+
+.note {
+  margin: 0;
+  padding: 0.75rem 1.25rem 1rem;
+}
+
+.table td:nth-child(3) {
+  white-space: nowrap;
+}
+
+/* Narrow: the reward is one value among the others, under its column's name, as the old file. */
+@container view (max-width: 45rem) {
+  .table:has(th[data-label]) tbody tr > th[data-label] {
+    grid-column: auto;
+  }
+
+  .table th[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+}
+</style>

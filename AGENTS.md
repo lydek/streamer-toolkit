@@ -8,8 +8,8 @@ Streamer Toolkit: a local-first Twitch streaming toolkit for Windows. Goal: feat
 - `docs/decisions.md`: tech stack and when each item is adopted.
 - `docs/dev.md`: setup, tests, security constraints, documentation rules.
 - `docs/modules/<module>.md`: rules for complex modules, when present.
-- `prototype/ui-v2.html`: the clickable UI prototype, the design target. Change screens there first; view it over http from the repo root (`docs/dev.md`).
-- `apps/web/prototype/`: the prototype app (the app's own pages with a faked Host). A screen moves there the next time its design changes and is then changed only there (`docs/dev.md`). The app never imports it.
+- `prototype/ui-v2.html`: the single-file clickable UI prototype, the earlier design target; view it over http from the repo root (`docs/dev.md`). A screen marked "moved to the prototype app" in it is no longer changed there.
+- `apps/web/prototype/`: the prototype app (the app's own pages with a faked Host). Every screen of the single file has been moved here, so each screen has two copies until it is confirmed to match and gets marked in the single file; change design here first, and a marked screen only here (`docs/dev.md`). The app never imports it.
 
 `docs/archive/` holds early drafts, git-ignored and local only. Use it as reference at most; never treat it as a spec.
 

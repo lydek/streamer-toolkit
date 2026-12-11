@@ -1,0 +1,302 @@
+<template>
+  <!-- One chat message as the admin UI shows it (chat log page, docked panel); the display settings decide what shows.
+       Viewer input only ever goes in as text ({{ }}) or as an attribute, never as markup. -->
+  <div class="line" :class="[`style-${display.style}`, { highlighted: p.highlighted, 'from-shared': p.sharedFrom }]">
+    <time v-if="display.time" :datetime="message.occurredAt">{{ clockText(message.occurredAt) }}</time>
+    <!-- Shared chat: the channel the line came from, ahead of the viewer. -->
+    <span v-if="p.sharedFrom" class="tag from" :title="t('chat.sharedFrom', { channel: p.sharedFrom.userName })">
+      <ViewerAvatar class="from-avatar" :name="CHANNEL_INITIALS[p.sharedFrom.userName] ?? p.sharedFrom.userName" />{{ p.sharedFrom.userName }}
+    </span>
+    <ViewerAvatar v-if="display.avatars && !message.deleted" class="avatar" :name="demo.initial ?? p.userName" :url="avatar" :color="nameColor" />
+    <!-- Twitch's badge images; one that fails to load (no network) shows its name instead. -->
+    <template v-if="display.badges">
+      <template v-for="b in badges" :key="`${b.setId}/${b.id}`">
+        <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
+        <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
+      </template>
+    </template>
+    <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
+    <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
+    <template v-if="display.badges">
+      <RoleChip v-for="g in roles" :key="g.name" class="role-chip" :name="g.name" :color="g.color" />
+    </template>
+    <span v-if="message.source === 'simulation'" class="tag" data-simulated>{{ t('chat.simulated') }}</span>
+    <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
+    <span v-if="returningDays !== undefined" class="tag first" data-returning>{{ t('chat.returning', { n: returningDays }) }}</span>
+    <span v-if="p.reply" class="tag">{{ t('chat.replyTo', { name: p.reply.userName }) }}</span>
+    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span><span class="gap">{{ ' ' }}</span><span
+      v-if="message.deleted"
+      class="deleted"
+      >{{ t('chat.deleted') }}</span
+    ><template v-else
+      ><!-- Emotes as Twitch's images (the name on hover); one that fails to load shows its name. --><template
+        v-for="(part, i) in parts"
+        :key="i"
+        ><img
+          v-if="part.image && !brokenEmotes.has(part.image)"
+          class="emote"
+          loading="lazy"
+          :src="part.image"
+          :alt="part.text"
+          :title="part.text"
+          @error="brokenEmotes = new Set([...brokenEmotes, part.image])" /><template v-else>{{ part.text }}</template></template
+    ></template>
+    <span v-if="demo.demoEmote" class="emote demo-emote" role="img" :aria-label="t('chat.emote')"></span>
+    <!-- Twitch can pin only its own channel's messages: not simulated, shared-chat or deleted ones. The log page also
+         offers the moderation the old prototype draws. -->
+    <span v-if="(pinnable || moderate) && message.source === 'twitch' && !p.sharedFrom && !message.deleted" class="acts">
+      <button
+        v-for="a in actions"
+        :key="a.id"
+        type="button"
+        :aria-label="a.label"
+        :title="a.label"
+        @click="a.id === 'pin' ? emit('pin', message.id) : emit('act', a.id)"
+      >
+        <i :class="a.icon" aria-hidden="true"></i>
+      </button>
+    </span>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { avatars, badgeImages, chatDisplay as display } from '../../../src/admin/chatDisplay'
+import type { LoggedChat } from '../../../src/admin/chatLog'
+import { clockText } from '../../../src/admin/chatLogView'
+import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
+import RoleChip from '../viewers/RoleChip.vue'
+import { viewers } from '../viewers/store'
+import { emoteUrl } from '../../../src/emote'
+
+const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; moderate?: boolean }>()
+const emit = defineEmits<{ pin: [messageId: string]; act: [action: 'reply' | 'delete' | 'timeout' | 'ban'] }>()
+const { t } = useI18n()
+
+const p = computed(() => props.message.payload)
+const CHANNEL_INITIALS: Record<string, string> = { pianocat: '琴', nightowl_tw: '梟' }
+// Demo-only fields of the fake history: the avatar's character and an emote with no image to load.
+const demo = computed(() => p.value as { initial?: string; demoEmote?: boolean })
+const returningDays = computed(() => props.message.returningDays ?? (p.value as { returningDays?: number }).returningDays)
+// The custom roles the 身分組 page shows in chat.
+const roles = computed(() => viewers.find((v) => v.name === p.value.userName)?.groups.filter((g) => g.show) ?? [])
+const actions = computed(() =>
+  (
+    [
+      ['reply', 'pi pi-reply', t('chat.reply'), props.moderate],
+      ['pin', 'pi pi-thumbtack', t('chat.pin'), props.pinnable],
+      ['delete', 'pi pi-trash', t('chat.deleteMessage'), props.moderate],
+      ['timeout', 'pi pi-clock', t('chat.timeout'), props.moderate],
+      ['ban', 'pi pi-ban', t('chat.ban'), props.moderate],
+    ] as const
+  ).flatMap(([id, icon, label, on]) => (on ? [{ id, icon, label }] : [])),
+)
+const avatar = computed(() => avatars.value.get(p.value.userId))
+// Only badges whose image Twitch gave us (from its CDN); the rest show nothing.
+const badges = computed(() =>
+  (p.value.twitchBadges ?? []).flatMap((b) => {
+    const image = badgeImages.value.get(`${b.setId}/${b.id}`)
+    return image ? [image] : []
+  }),
+)
+const brokenBadges = shallowRef(new Set<string>())
+const brokenEmotes = shallowRef(new Set<string>())
+// The text in parts, each emote with its image; a message without parts is its text.
+const parts = computed(() =>
+  p.value.fragments?.length
+    ? p.value.fragments.map((f) => ({ text: f.text, image: f.type === 'emote' ? emoteUrl(f.emoteId) : undefined }))
+    : [{ text: p.value.text, image: undefined }],
+)
+// The broadcaster's own lines are marked in words when no badge image says so.
+const ownBadge = computed(
+  () => !!props.broadcasterId && p.value.userId === props.broadcasterId && !badges.value.some((b) => b.setId === 'broadcaster'),
+)
+</script>
+
+<style scoped>
+.from {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: middle;
+}
+
+.from-avatar {
+  --avatar-size: 1rem;
+}
+
+.demo-emote {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-start: 0.25rem;
+  border-radius: 4px;
+  background: var(--p-yellow-400);
+  vertical-align: text-bottom;
+}
+
+.line {
+  position: relative;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+/* Kept in the tab order so the keyboard can reach it; shown on hover or focus. */
+.role-chip {
+  margin-right: 0.375rem;
+}
+
+.acts {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.125rem;
+  border-radius: 6px;
+  background: var(--p-surface-700);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.line:hover .acts,
+.line:focus-within .acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.acts button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.acts button:hover {
+  background: var(--p-surface-600);
+}
+
+.acts button:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+}
+
+/* Nothing hovers on a touch screen. */
+@media (hover: none) {
+  .acts {
+    position: static;
+    display: inline-flex;
+    margin-left: 0.375rem;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    vertical-align: middle;
+  }
+}
+
+.style-compact {
+  line-height: 1.3;
+}
+
+.style-comfortable {
+  padding: 0.25rem 0;
+}
+
+/* Another channel's message in a shared chat: a stripe beside its channel tag. */
+.from-shared {
+  padding-left: 0.5rem;
+  background: color-mix(in srgb, var(--p-teal-400) 7%, transparent);
+  box-shadow: inset 3px 0 0 var(--p-teal-400);
+}
+
+.highlighted {
+  border-left: 3px solid var(--p-primary-color);
+  padding-left: 0.375rem;
+}
+
+time {
+  margin-right: 0.375rem;
+  color: var(--p-text-muted-color);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.875em;
+}
+
+.avatar,
+.badge-img {
+  width: 1.125em;
+  height: 1.125em;
+  margin-right: 0.25rem;
+  vertical-align: -0.2em;
+}
+
+.avatar {
+  --avatar-size: 1.125em;
+  /* Raised to the line's centre without changing its height (the panel pauses when lines move after loading). */
+  position: relative;
+  top: -0.25em;
+}
+
+/* An emote is as tall as the text around it, so lines never jump as images load. */
+.emote {
+  height: 1.5em;
+  margin-block: -0.25em;
+  vertical-align: middle;
+}
+
+.style-comfortable .avatar {
+  --avatar-size: 1.5em;
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.4em;
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* The space between the name and the words, where the app has a colon. */
+.gap {
+  white-space: pre;
+}
+
+/* surface.950 on primary.400: 11:1. */
+.badge {
+  margin-inline-end: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: 6px;
+  background: var(--p-primary-400);
+  color: var(--p-surface-950);
+  font-size: 0.875em;
+}
+
+.tag {
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  color: var(--p-text-muted-color);
+  font-size: 0.75em;
+}
+
+/* The 300 shades: on the tag's surface-800 the 400s fall under 4.5:1 in light themes. */
+.bits {
+  color: var(--p-yellow-300);
+}
+
+.first {
+  color: var(--p-green-300);
+}
+
+.deleted {
+  color: var(--p-text-muted-color);
+  font-style: italic;
+}
+</style>

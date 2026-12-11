@@ -1,0 +1,12 @@
+{
+  "rewardPlayback": {
+    "soundSource": "音效：兌換音效 Overlay",
+    "mediaSource": "影片與 GIF：特效 Overlay",
+    "media": "影片或 GIF",
+    "soundFor": "「{reward}」的音效",
+    "mediaFor": "「{reward}」的影片或 GIF",
+    "volumeFor": "「{reward}」的影片音量",
+    "test": "試播",
+    "tested": "已在 OBS 試播。"
+  }
+}

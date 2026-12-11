@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "copies": {
+    "style.css": "apps/web/src/admin/style.css",
+    "AppDialog.vue": "apps/web/src/admin/AppDialog.vue"
+  }
+}

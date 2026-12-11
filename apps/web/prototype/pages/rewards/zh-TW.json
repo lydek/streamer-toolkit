@@ -1,0 +1,14 @@
+{
+  "rewards": {
+    "state": {
+      "heading": "狀態",
+      "label": "{name}的狀態",
+      "on": "啟用",
+      "paused": "暫停",
+      "off": "停用"
+    },
+    "used": {
+      "avatar": "虛擬形象：{name}"
+    }
+  }
+}

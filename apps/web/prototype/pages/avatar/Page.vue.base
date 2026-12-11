@@ -1,0 +1,256 @@
+<template>
+  <!-- 虛擬形象 › 3D 形象: the VTuber Plus connection, its faces and its interactions. VSeeFace is not built yet (grey). -->
+  <FullPage :status="status?.connected ? t('avatar.current', { face: t(`avatar.face.${status.expression}`) }) : undefined">
+    <div class="avatar">
+      <div class="apps">
+        <section class="tbl-wrap" aria-labelledby="av-vtuberPlus">
+          <div class="tbl-top">
+            <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
+            <RouterLink to="/settings/connections#vtuber-plus" class="p-button p-button-sm p-button-secondary">{{ t('avatar.setup') }}</RouterLink>
+          </div>
+          <p class="empty-cell">
+            {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
+          </p>
+          <dl class="health">
+            <dt id="av-hp">{{ t('avatar.health') }}</dt>
+            <dd class="hp-line">
+              <span v-if="hp != null" class="meter" role="meter" aria-labelledby="av-hp" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="hp">
+                <i :style="{ transform: `scaleX(${hp / 100})` }"></i>
+              </span>
+              <span v-else class="meter" aria-hidden="true">
+                <i :style="{ transform: `scaleX(${(hp ?? 0) / 100})` }"></i>
+              </span>
+              <b>{{ hp != null ? t('avatar.hpOf', { hp }) : '—' }}</b>
+            </dd>
+            <dt>{{ t('avatar.healthBar') }}</dt>
+            <dd><ObsStatusLink overlay="/overlay/health/" /></dd>
+          </dl>
+        </section>
+        <section class="tbl-wrap" aria-labelledby="av-vseeface">
+          <div class="tbl-top">
+            <h3 id="av-vseeface" class="tbl-head">{{ t('avatar.apps.vseeface') }}</h3>
+            <Button :label="t('avatar.setup')" severity="secondary" size="small" disabled />
+          </div>
+        </section>
+      </div>
+
+      <section class="tbl-wrap" aria-labelledby="av-faces">
+        <h3 id="av-faces" class="tbl-head">{{ t('avatar.faces') }}</h3>
+        <div class="faces">
+          <Button
+            v-for="f in FACES"
+            :key="f"
+            :label="t(`avatar.face.${f}`)"
+            :severity="status?.expression === f ? undefined : 'secondary'"
+            :aria-pressed="status?.expression === f"
+            :disabled="!status?.connected"
+            @click="express(f)"
+          />
+        </div>
+      </section>
+
+      <section class="tbl-wrap" aria-labelledby="av-interactions">
+        <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
+        <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+        <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
+        <table v-else class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('avatar.name') }}</th>
+              <th scope="col">{{ t('avatar.content') }}</th>
+              <th scope="col">{{ t('avatar.triggers') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('avatar.test') }}</span></th>
+              <th scope="col"><span class="sr-only">{{ t('avatar.editTitle') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="i in interactions" :key="i.id">
+              <th scope="row">{{ i.name }}</th>
+              <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
+              <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || '—' }}</td>
+              <td class="end">
+                <Button
+                  v-if="status?.running === i.id"
+                  :label="t('avatar.stop')"
+                  icon="pi pi-stop"
+                  severity="secondary"
+                  size="small"
+                  :aria-label="t('avatar.stopLabel', { name: i.name })"
+                  @click="stop(i)"
+                />
+                <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" size="small" @click="test(i)" />
+              </td>
+              <td class="end">
+                <Button icon="pi pi-pencil" text :aria-label="t('avatar.editLabel', { name: i.name })" @click="dialog?.open(i)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="tbl-foot">
+          <span class="note">{{ t('avatar.twice') }}</span>
+          <Button :label="t('avatar.add')" icon="pi pi-plus" text @click="dialog?.open()" />
+        </div>
+      </section>
+    </div>
+    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" />
+  </FullPage>
+</template>
+
+<script setup lang="ts">
+import Button from 'openvue/button'
+import { useToast } from 'openvue/usetoast'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
+import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
+import { CUSTOM, FACES, type Step, type Trigger, isItems, isTimed, runSeconds, toForm } from './avatarSteps'
+import FullPage from './FullPage.vue'
+import ObsStatusLink from './ObsStatusLink.vue'
+import { useLiveEvents } from './liveState'
+import { errorToast, infoToast, successToast } from './toasts'
+
+type Interaction = Schemas['InteractionBody']
+
+const { t } = useI18n()
+const live = useLiveEvents()
+const status = computed(() => live.value.avatar)
+const hp = computed(() => live.value.hp)
+const toast = useToast()
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+// The page follows the face from `avatar.status`; a refusal (VTuber Plus just closed) shows as a toast.
+async function express(expression: Schemas['Expression']) {
+  try {
+    await api(client.PUT('/api/admin/vtuber-plus/expression', { body: { expression } }))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+const interactions = ref<Interaction[]>([])
+const loadFailed = ref('')
+const dialog = ref<InstanceType<typeof AvatarInteractionDialog>>()
+async function load() {
+  try {
+    interactions.value = await api(client.GET('/api/admin/avatar/interactions'))
+    loadFailed.value = ''
+  } catch (e) {
+    loadFailed.value = message(e)
+  }
+}
+void load()
+
+/** A step as the prototype lists it, e.g. 「掉落 鐵砧 · 傷害 30」. */
+const triggerText = (x: Trigger) => (x.kind === 'reward' ? t('avatar.onReward', { title: x.title }) : t(`avatar.on.${x.kind}`))
+
+function stepText(s: Step) {
+  const f = toForm(s)
+  const act = t(`avatar.act.${f.act}`)
+  if (isItems(f.act)) {
+    const item = f.what === CUSTOM ? t('avatar.item.number', { n: f.idx }) : t(`avatar.item.${f.what}`)
+    const parts = [`${act} ${item}`]
+    if (f.mode === 'for_seconds') parts.push(t('avatar.summary.forSeconds', { n: f.n }))
+    else if (f.n > 1) parts.push(t('avatar.summary.count', { n: f.n }))
+    if (f.damage) parts.push(t('avatar.summary.damage', { n: f.damage }))
+    return parts.join(' · ')
+  }
+  if (isTimed(f.act)) return `${act} · ${t('avatar.summary.reset', { n: f.n })}`
+  if (f.act === 'expression') return `${act} ${t(`avatar.face.${f.what}`)}`
+  if (f.act === 'camera') return `${act} ${t('avatar.cameraN', { n: f.what })}`
+  if (f.act === 'fx') return `${act} ${t(`avatar.fx.${f.what}`)}`
+  return act
+}
+
+async function test(i: Interaction) {
+  try {
+    await api(client.POST('/api/admin/avatar/interactions/test', { body: { steps: i.steps, id: i.id } }))
+    const n = runSeconds(i.steps)
+    toast.add(successToast(n ? t('avatar.sentFor', { name: i.name, n }) : t('avatar.sent', { name: i.name })))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
+async function stop(i: Interaction) {
+  try {
+    await api(client.POST('/api/admin/avatar/interactions/stop', { body: { key: i.id } }))
+    toast.add(infoToast(t('avatar.stopped', { name: i.name })))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+</script>
+
+<style scoped>
+.end {
+  text-align: end;
+}
+
+.health {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.625rem 1rem;
+  align-items: center;
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+}
+
+.health dd {
+  margin: 0;
+}
+
+.hp-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.meter {
+  flex: 1;
+  max-width: 20rem;
+  height: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--p-content-border-color);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--p-green-500);
+  transform-origin: left;
+  transition: transform 0.12s;
+}
+
+.hp-line b {
+  font-variant-numeric: tabular-nums;
+}
+
+.avatar {
+  display: grid;
+  gap: 1rem;
+  max-width: 90rem;
+}
+
+.avatar .tbl-wrap {
+  margin-top: 0;
+}
+
+.apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+.faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+</style>

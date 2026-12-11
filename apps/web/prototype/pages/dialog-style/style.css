@@ -1,0 +1,933 @@
+/*
+ * shortcut: the dialog rules at the end of this file (the `order` ones) put 取消 then 儲存 at the right end by
+ * CSS `order`, so the Tab order differs from what the eye sees. The real change reorders each dialog's markup instead.
+ * Never copy these rules into apps/web/src/admin/style.css.
+ */
+/* Sizes in rem so text follows the user's zoom and font size. */
+:root {
+  color-scheme: dark;
+  /* Text on a solid yellow; themes.ts sets it per theme. */
+  --tk-on-yellow: #2a2205;
+  /* Focused or linked elements scroll clear of the sticky app bar and a page's pinned title (FullPage.vue). */
+  scroll-padding-top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  /* And clear of the tabs held at the bottom (App.vue #bottom-tabs). */
+  scroll-padding-bottom: var(--bottom-tabs-h, 0px);
+  font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif;
+  /* Room at the window's left and right edges: the page, the app bar and the tab rows line up on it (prototype
+     `.shell`). */
+  --gutter: 2rem;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --gutter: 1.25rem;
+  }
+}
+
+/* Scrollbars in the theme's colours, a little stronger on hover. The desktop windows turn on WebView2's overlay
+   scrollbars (`SCROLL_BAR_STYLE` in apps/desktop), which take no width and stay overlay with `scrollbar-color`. No
+   `scrollbar-width` here: an explicit one such as `thin` may bring back the classic scrollbars. */
+* {
+  scrollbar-color: var(--p-surface-700) transparent;
+}
+
+*:hover {
+  scrollbar-color: var(--p-surface-600) transparent;
+}
+
+/* A small grey pill beside a line (模擬 on simulated chat and alerts). */
+.tag-pill {
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--p-surface-800);
+  color: var(--p-text-muted-color);
+  font-size: 0.75em;
+}
+
+/* Tabs and menus (FullPage page tabs, AppBar sub-tabs, the scene editor's tabs, the settings menu): the selected
+   item is bold. Its label is wrapped in `.tab-label` with the text in `data-label`, and a hidden bold copy keeps the
+   label as wide as when bold, so the row never moves when the selection changes. */
+.tab-label {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.tab-label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+:is(.page-tabs, .sub-tabs, .editor-tabs, .settings-menu) [aria-current] {
+  font-weight: 600;
+}
+
+/* Underlined tab rows (FullPage page tabs, the scene editor's tabs): a clear 3px line under the selected tab, and
+   the same width (transparent) under the rest, so the row height never changes. */
+.tab-row {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--p-surface-800);
+}
+
+.tab-row > * {
+  flex: none;
+  margin-bottom: -1px;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.tab-row > :is(a, button):hover {
+  color: var(--p-text-color);
+}
+
+.tab-row > [aria-current] {
+  border-bottom-color: var(--p-primary-color);
+  color: var(--p-primary-color);
+  font-weight: 600;
+}
+
+body {
+  margin: 0;
+  /* Long viewer names and titles wrap instead of widening the page. */
+  overflow-wrap: break-word;
+  background: var(--p-surface-950);
+  color: var(--p-text-color);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* As a desktop app: the interface cannot be highlighted, only what people copy. The browser makes a modal <dialog>
+   selectable, so it is named too. */
+body,
+dialog {
+  user-select: none;
+}
+
+/* Chat, feeds, logs, records, diagnostics, errors and toasts (role="alert"), notices, checks, codes, addresses and typed
+   text. `.source-list` marks a table whose cells
+   are controls, not records. */
+:is(
+  [role='log'],
+  .log,
+  .plain.lines,
+  .feed-list,
+  [data-pinned] .text,
+  .table:not(.source-list) :is(td, th[scope='row']),
+  .facts dd,
+  .metrics dd,
+  .code-big,
+  .user-code,
+  code,
+  pre,
+  input,
+  textarea,
+  [contenteditable],
+  [role='alert'],
+  .error,
+  .settle-error,
+  span.problem,
+  .banner,
+  .checks li > span,
+  .page-header .status,
+  .copyable
+) {
+  user-select: text;
+}
+
+/* Controls inside that text, and the pairing code's spoken copy: pasting it would cut the code off. */
+.code-big .sr-only,
+button,
+summary,
+span[role='combobox'],
+:is(.facts, .banner) a,
+label:has(> input:is([type='checkbox'], [type='radio'])) {
+  user-select: none;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+/* Each page lays out by its own width (`@container view`), not the window's, so it also reflows when a panel
+   takes room beside it. */
+main {
+  container: view / inline-size;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 1.25rem var(--gutter);
+}
+
+/* Pages use the full width; forms and running text keep a readable width. */
+main :is(form, p) {
+  max-width: 48rem;
+}
+
+/* The toast container is a popover (ToastLayer.vue): drop the browser's popover box, keep OpenVue's placement. */
+.p-toast[popover] {
+  top: auto;
+  left: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  color: inherit;
+}
+
+/* Notifications sit at the bottom right, clear of a chat panel docked there (ChatDock.vue gives its width) and of
+   group tabs put at the bottom. !important: OpenVue writes the toast's position as an inline style. */
+.p-toast.p-toast-bottom-right {
+  --toast-right: calc(var(--dock-right, 0px) + 1.5rem);
+  right: var(--toast-right) !important;
+  bottom: 1.5rem !important;
+  /* Large text widens a toast: never past the window's left edge. */
+  max-width: calc(100vw - var(--toast-right) - 0.75rem);
+}
+
+body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
+  bottom: 6.5rem !important;
+}
+
+/* The slide-in chat panel (24rem) too, where the window has room for both side by side (51.5rem). Not a media query:
+   its rem does not follow the text size. */
+body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
+  --toast-right: clamp(1.5rem, (100vw - 51.5rem) * 999, 25.5rem);
+}
+
+/* Below 600px the group tabs are a fixed bottom bar (AppBar.vue); keep the page end clear of it, and show
+   notifications just above it. */
+@media (max-width: 599.98px) {
+  body {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  /* A focused or linked element scrolls clear of the bar too. */
+  :root {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + var(--bottom-tabs-h, 0px));
+  }
+
+  .p-toast.p-toast-bottom-right,
+  body:has(.tabs.bottom) .p-toast.p-toast-bottom-right {
+    --toast-right: 1.25rem;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* A segmented choice that does not fit wraps whole options; an option wider than the row breaks only at a space,
+   never between the characters of a word. */
+.p-selectbutton {
+  flex-wrap: wrap;
+}
+
+.p-selectbutton .p-togglebutton {
+  word-break: keep-all;
+}
+
+/* A segmented choice in a frame, the chosen option raised inside it (prototype `.seg`). */
+.p-selectbutton {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0.1875rem;
+  border: 1px solid var(--p-surface-500);
+  border-radius: 6px;
+  background: var(--p-surface-950);
+}
+
+.p-selectbutton .p-togglebutton,
+.p-selectbutton .p-togglebutton:not(:disabled):hover {
+  border-color: transparent;
+  background: transparent;
+}
+
+.p-selectbutton .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
+  background: var(--p-surface-900);
+  color: var(--p-text-color);
+  box-shadow: 0 0 0 1px var(--p-surface-500);
+}
+
+/* Sliders in the theme colour (prototype `.vol input`); every admin slider is a native range input. */
+input[type='range'] {
+  accent-color: var(--p-primary-color);
+}
+
+/* The admin tables (class "table"). */
+.tbl-wrap {
+  /* The containing block of the rows' absolutely placed screen-reader-only text and switch inputs: without it
+     they escape a scrolling or clipped table and stretch the page. */
+  position: relative;
+  margin-top: 0.75rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  /* A table wider than its card scrolls sideways instead of losing its last columns. */
+  overflow-x: auto;
+}
+
+/* A number with its unit: one box width and a unit slot, so the boxes on a card end at the same x whatever the
+   unit (prototype .num-unit). A card with a longer unit sets --unit-w on itself. */
+.unit-field {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.unit-field .p-inputnumber-input {
+  width: 5rem;
+}
+
+.unit-field > :last-child:not(.p-inputnumber) {
+  min-width: var(--unit-w, 2.5em);
+  white-space: nowrap;
+}
+
+/* The table's heading, its text when it has no rows and its foot stay put while a wide table scrolls under them. */
+.tbl-wrap > :is(.tbl-head, .tbl-top, .tbl-foot, .empty-cell, .empty) {
+  position: sticky;
+  left: 0;
+}
+
+/* A trailing column whose header is for screen readers only holds the row's actions: pinned at the right edge, on
+   one line, so they stay in view while a wide table scrolls. Not on a narrow page, where each row is a card. */
+@container view not (max-width: 45rem) {
+  .tbl-wrap > .table thead th:last-child:has(> .sr-only:only-child),
+  .tbl-wrap > .table:has(thead th:last-child > .sr-only:only-child) tbody td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--p-surface-900);
+    white-space: nowrap;
+  }
+}
+
+.tbl-wrap > .table {
+  margin: 0;
+}
+
+.tbl-wrap > .table thead th {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.625rem 0.75rem;
+}
+
+.tbl-wrap > .table tbody :is(th, td) {
+  padding: 0.625rem 0.75rem;
+}
+
+.tbl-wrap > .table tbody:last-child tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.tbl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0.75rem;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/* A table panel's heading, its text when it has no rows, and a note in its foot. */
+.tbl-head {
+  margin: 0;
+  padding: 0.75rem 0.75rem 0;
+  font-size: 1.0625rem;
+}
+
+.tbl-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  /* The bar's own padding, so a line under the heading or a search box lines up with it, not with the card's edge. */
+  padding: 0.75rem 0.75rem 0;
+}
+
+.tbl-top .tbl-head {
+  padding: 0;
+}
+
+/* A list or table with nothing in it: icon, bold title, then a line or a button (prototype .empty). */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--p-text-muted-color);
+}
+
+.empty > .pi {
+  font-size: 2rem;
+  color: var(--p-surface-500);
+}
+
+.empty > b {
+  color: var(--p-text-color);
+}
+
+.empty-cell {
+  margin: 0;
+  padding: 1rem 0.75rem;
+  color: var(--p-text-muted-color);
+}
+
+.tbl-foot .note {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table :is(th, td) {
+  padding: 0.5rem;
+  text-align: start;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+/* A narrow page: each table row is two lines (its first cell, then the rest) and the column names go. */
+@container view (max-width: 45rem) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+
+  .tbl-wrap > .table tbody tr {
+    padding: 0.625rem 0.75rem;
+  }
+
+  .tbl-wrap > .table tbody:last-child tr:last-child {
+    border-bottom: 0;
+  }
+
+  .tbl-wrap > .table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .table tbody tr > :first-child {
+    flex-basis: 100%;
+  }
+
+  .table tbody :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* A narrow page, in a table whose cells name their column (data-label): each row is a card, every value under its
+   column's name, the row's own header and wide cells across, the unnamed action cell on the last line (prototype). */
+@container view (max-width: 45rem) {
+  .table:has(td[data-label]) tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
+    gap: 0.5rem 1rem;
+  }
+
+  .table:has(td[data-label]) tbody :is(th, td) {
+    display: grid;
+    align-content: start;
+    gap: 0.125rem;
+    min-width: 0;
+    text-align: start;
+    /* Wrap only: a cell that keeps its line breaks (white-space: pre-wrap) still keeps them. */
+    text-wrap-mode: wrap;
+  }
+
+  .table:has(td[data-label]) tbody :is(th, td.note, td[colspan]) {
+    grid-column: 1 / -1;
+  }
+
+  .table:has(td[data-label]) tbody td[colspan] {
+    display: block;
+  }
+
+  .table:has(td[data-label]) tbody td:not([data-label], [colspan]) {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .table:has(td[data-label]) tbody .num {
+    text-align: start;
+  }
+
+  .table:has(td[data-label]) tbody td:empty {
+    display: none;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--p-text-muted-color);
+    font-size: 0.75rem;
+  }
+}
+
+/* A narrow page: a table that keeps its columns under one heading row (`table-keep`), where the rows would stack with every
+   value under its own column name. */
+@container view (max-width: 45rem) {
+  .table.table-keep {
+    display: table;
+  }
+
+  .table.table-keep thead {
+    position: static;
+    display: table-header-group;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table.table-keep tbody {
+    display: table-row-group;
+  }
+
+  .table.table-keep tr {
+    display: table-row;
+  }
+
+  .table.table-keep :is(thead, tbody) :is(th, td) {
+    display: table-cell;
+    padding: 0.5rem;
+    border-bottom: 1px solid var(--p-content-border-color);
+  }
+}
+
+/* Narrower still: buttons in a table row keep only their icon (the label stays for screen readers). */
+@container view (max-width: 28rem) {
+  .table td .p-button:has(.p-button-icon) .p-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A text box keeps its default width only while it fits, so large text never widens a narrow page. */
+main :is(input, .p-inputtext, .p-inputnumber, .p-select) {
+  max-width: 100%;
+}
+
+form,
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+/* Filter bars on list pages (RedemptionsPage, CheckinsPage): a full-width tinted row that wraps. */
+form.filters {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  max-width: none;
+  margin-top: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+form.filters .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+form.filters .field label {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+form.filters .grow {
+  flex: 1 1 12rem;
+  max-width: 24rem;
+}
+
+form.filters .grow :is(.p-inputtext, .p-select) {
+  width: 100%;
+}
+
+form.filters .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+form.filters .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--p-surface-800);
+}
+
+/* Fields stacked in a form (or a .stack) or set in a settings card's row (FormRow) share one width per kind, so
+   same-purpose fields line up: text and choices 20rem, numbers 8rem (prototype `.row .select/.input`). Multi-line text
+   keeps its own; a wide field (`.wide`, such as a stream title) takes the row. A number with a unit keeps its 5rem
+   box (`.unit-field`). */
+main :is(form, .stack, .form-row .field) > :is(.p-select, input.p-inputtext):not(.wide) {
+  width: min(20rem, 100%);
+}
+
+main :is(form, .stack, .form-row .field) > .p-inputnumber:not(.wide) {
+  width: min(8rem, 100%);
+}
+
+main :is(form, .stack, .form-row .field) > .p-inputnumber:not(.wide) .p-inputnumber-input {
+  width: 1%;
+}
+
+main .form-row .field > .wide {
+  width: 100%;
+}
+
+/* Short windows (760px or less): one step tighter, so the controls keep the room. */
+@media (max-height: 760px) {
+  main {
+    padding: 0.75rem var(--gutter);
+  }
+
+  form,
+  .stack {
+    gap: 0.375rem;
+  }
+
+  .table :is(th, td) {
+    padding: 0.375rem 0.5rem;
+  }
+}
+
+code {
+  font-size: 0.875rem;
+}
+
+/* Solid tints for a tile or page icon: 14% of the hue over a tile, as in the prototype. */
+.tint-primary {
+  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
+  color: var(--p-primary-400);
+}
+
+.tint-green {
+  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
+  color: var(--p-green-400);
+}
+
+.tint-yellow {
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+  color: var(--p-yellow-400);
+}
+
+.tint-red {
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+  color: var(--p-red-400);
+}
+
+.tint-muted {
+  background: var(--p-surface-800);
+  color: var(--p-text-muted-color);
+}
+
+.tint-blue {
+  background: color-mix(in srgb, var(--p-blue-400) 14%, var(--p-surface-900));
+  color: var(--p-blue-400);
+}
+
+/* One notice style (prototype .banner): the state only swaps the tint and the icon colour; actions sit at the end. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: none;
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 6px;
+  color: var(--p-text-color);
+  font-size: 0.875rem;
+}
+
+.banner > span {
+  flex: 1 1 14rem;
+}
+
+.banner.error {
+  background: color-mix(in srgb, var(--p-red-400) 14%, var(--p-surface-900));
+}
+
+.banner.error > .pi {
+  color: var(--p-red-400);
+}
+
+.banner.warn {
+  background: color-mix(in srgb, var(--p-yellow-400) 14%, var(--p-surface-900));
+}
+
+.banner.warn > .pi {
+  color: var(--p-yellow-400);
+}
+
+.banner.ok {
+  background: color-mix(in srgb, var(--p-green-400) 14%, var(--p-surface-900));
+}
+
+.banner.ok > .pi {
+  color: var(--p-green-400);
+}
+
+/* Missing Twitch permissions (prototype `.notice.need-scope`). */
+.banner.perm {
+  background: color-mix(in srgb, var(--p-primary-400) 14%, var(--p-surface-900));
+}
+
+.banner.perm > .pi {
+  color: var(--p-primary-400);
+}
+
+/* A page-level notice under the header. */
+.banner.page {
+  margin: 0 0 1rem;
+}
+
+/* An edit dialog's fields (prototype .form-grid): three columns, the label over each field; .span2 takes the row. */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.form-grid > .span2 {
+  grid-column: 1 / -1;
+}
+
+.form-grid > .field {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.form-grid > .field > label {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.form-grid :is(.p-inputtext, .p-select, .p-textarea, .p-inputnumber) {
+  width: 100%;
+}
+
+.form-grid .hint {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 600px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+a {
+  color: var(--p-primary-color);
+}
+
+:is(a, button):focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Off screen until focused with the keyboard. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  /* Above the sticky app bar. */
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--p-surface-800);
+  /* Not the link colour: some themes' accent is under 4.5:1 on surface-800. */
+  color: var(--p-text-color);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* Touch screens: every control is at least 44px tall. */
+@media (pointer: coarse) {
+  :is(button, a, input, select, textarea, .p-button, .p-select, .p-inputtext) {
+    min-height: 2.75rem;
+  }
+}
+
+/* A dialog with class "sheet" looks like the prototype's dialog.dlg: a thin border, the card surface and a dimmed
+   page behind it, not the browser's thick frame. A component's own scoped rules still win. */
+dialog.sheet {
+  border: 1px solid var(--p-content-border-color);
+  border-radius: var(--p-content-border-radius);
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+}
+
+dialog.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+/*
+ * Below 600px a dialog with class "sheet" is a full-width sheet from the bottom: its content scrolls, its buttons
+ * stay at the bottom edge, at least 44px tall and sharing the width. Higher specificity than a component's own
+ * scoped `dialog` rules on purpose.
+ */
+@media (max-width: 599.98px) {
+  dialog.sheet[open] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    overflow-y: auto;
+    align-items: stretch;
+    border-width: 1px 0 0;
+    border-radius: 1rem 1rem 0 0;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  dialog.sheet .sheet-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 0.5rem;
+    /* Solid: its parent is a transparent form, so `inherit` let the scrolling content show through. */
+    background: var(--p-content-background);
+  }
+
+  dialog.sheet .sheet-actions > * {
+    flex: 1 1 8rem;
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 599.98px) and (prefers-reduced-motion: no-preference) {
+  dialog.sheet[open] {
+    animation: sheet-up 0.2s ease-out;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/*
+ * The single-file prototype's dialogs (prototype only, appended to the app's style.css): a field's label above its
+ * input, and the buttons at the right end, 取消 then 儲存. The order is CSS only: delete at the left, then the cancel
+ * and any secondary action in their markup order, then the main action. The real change reorders each dialog's
+ * markup. A dialog whose own scoped rule is more specific than these keeps its layout.
+ */
+/* A global `form` / `.stack` is a column with `align-items: flex-start`, which would shrink the footer to its buttons. */
+dialog.sheet .sheet-actions {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+dialog.sheet .sheet-actions > * {
+  order: 2;
+}
+
+dialog.sheet .sheet-actions > :is(.p-button-secondary, .p-button-text):not(.p-button-danger) {
+  order: 1;
+}
+
+dialog.sheet .sheet-actions > :is(label, .p-button-danger.p-button-text) {
+  order: 0;
+  margin-inline-end: auto;
+}
+
+/* A leading label (a checkbox) already takes the free space. */
+dialog.sheet .sheet-actions > label ~ .p-button-danger.p-button-text {
+  margin-inline-end: 0;
+}
+
+/* A FormRow in a dialog: the label over the field, no dividers (a switch row keeps its label and switch on one line). */
+dialog.sheet .form-row:not(.end) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+dialog.sheet .form-row:not(.end) .hint {
+  grid-column: 1;
+}
+
+dialog.sheet .form-row.top .label {
+  padding-top: 0;
+}
+
+dialog.sheet .form-row + .form-row {
+  border-top: 0;
+}
+
+/* AppDialog's focus fallbacks (the page heading once the opener is gone, the dialog itself when its focused control was removed): focused by script only, so no ring. */
+main h1[tabindex='-1']:focus,
+dialog[tabindex='-1']:focus {
+  outline: none;
+}

@@ -1,0 +1,12 @@
+{
+  "fate": "app",
+  "copies": {
+    "ChatLine.vue": "apps/web/src/admin/ChatLine.vue",
+    "ChatComposer.vue": "apps/web/src/admin/ChatComposer.vue",
+    "RewardPicker.vue": "apps/web/src/admin/RewardPicker.vue",
+    "ChatNow.vue": "apps/web/src/admin/ChatNow.vue",
+    "alertFeed.ts": "apps/web/src/admin/alertFeed.ts",
+    "ChatDisplayMenu.vue": "apps/web/src/admin/ChatDisplayMenu.vue",
+    "ChatDock.vue": "apps/web/src/admin/ChatDock.vue"
+  }
+}

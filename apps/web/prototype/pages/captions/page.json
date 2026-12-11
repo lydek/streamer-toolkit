@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/captions",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/CaptionsPage.vue"
+  }
+}

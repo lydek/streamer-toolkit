@@ -1,0 +1,7 @@
+[
+  "ModeDialog.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ModeDialog.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ModeDialog.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ModeDialog.vue TS2322 Type 'string | undefined' is not assignable to type 'string'.",
+  "ModeDialog.vue TS2353 Object literal may only specify known properties, and 'onKeydown' does not exist"
+]

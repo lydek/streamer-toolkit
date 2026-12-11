@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/mic-avatar",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/MicAvatarPage.vue"
+  }
+}

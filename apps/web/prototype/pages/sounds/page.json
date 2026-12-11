@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/sounds",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/SoundsPage.vue",
+    "SoundRow.vue": "apps/web/src/admin/SoundRow.vue"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "mixer": {
+    "shared": "音量和靜音是整個來源共用的，每個場景都一樣；換場景只會改變聽得到哪些。",
+    "inScene": "在「{scene}」聽得到",
+    "notInScene": "這個場景聽不到（{n}）",
+    "everyScene": "每個場景都有",
+    "micMutedToast": "麥克風靜音了，觀眾聽不到你。",
+    "micOpenToast": "麥克風打開了。"
+  }
+}

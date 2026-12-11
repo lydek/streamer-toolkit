@@ -1,0 +1,10 @@
+{
+  "alerts": {
+    "kinds": {
+      "hypetrain": "熱力列車",
+      "shared": "共享聊天",
+      "charity": "慈善捐款"
+    },
+    "testedFake": "已在 OBS 試播「{kind}」。"
+  }
+}

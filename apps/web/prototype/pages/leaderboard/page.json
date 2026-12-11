@@ -1,0 +1,7 @@
+{
+  "fate": "app",
+  "route": "/leaderboard",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/LeaderboardPage.vue"
+  }
+}

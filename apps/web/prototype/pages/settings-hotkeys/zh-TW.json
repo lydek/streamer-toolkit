@@ -1,0 +1,43 @@
+{
+  "hotkeys": {
+    "global": "快速鍵",
+    "profileName": "（{name}）",
+    "toggle": "啟用全域快速鍵",
+    "change": "變更",
+    "changeLabel": "變更：{name}",
+    "changeTitle": "變更快速鍵：{name}",
+    "deleteLabel": "刪除：{name}",
+    "deleted": "已刪除「{name}」的快速鍵。",
+    "featureOff": "功能已關閉",
+    "featureOffLabel": "功能已關閉：{name}",
+    "takenElsewhere": "被其他程式佔用",
+    "lastFailed": "上次失敗：OBS 沒有連上",
+    "toConnections": "前往連線",
+    "noFeature": "請先開啟至少一個可綁定快速鍵的功能。",
+    "action": "動作",
+    "key": "按鍵",
+    "press": "按下按鍵組合",
+    "rewardNote": "只有本工具建立的獎勵能暫停（Twitch 的限制）。",
+    "needModifier": "要含 Ctrl 或 Alt。",
+    "usedBy": "已用在「{name}」。",
+    "actionOff": "{action}（功能已關閉）",
+    "cancel": "取消",
+    "save": "儲存",
+    "saved": "已儲存快速鍵。",
+    "withTarget": "{action}「{target}」",
+    "targets": { "scene": "場景", "mode": "模式", "sound": "音效", "counter": "計數器" },
+    "actions": {
+      "scene": "切換到場景",
+      "mode": "套用模式",
+      "bgmToggle": "背景音樂 暫停／繼續",
+      "bgmNext": "背景音樂 下一首",
+      "soundPlay": "播放音效",
+      "soundStop": "停止音效",
+      "counterUp": "{target} +1",
+      "counterDown": "{target} -1",
+      "rewardsPause": "暫停所有頻道點數獎勵",
+      "rewardsResume": "恢復所有頻道點數獎勵",
+      "unlock": "桌面置頂聊天室 解鎖"
+    }
+  }
+}

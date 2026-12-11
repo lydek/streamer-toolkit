@@ -1,0 +1,8 @@
+{
+  "fate": "app",
+  "route": "/obs-sources",
+  "copies": {
+    "Page.vue": "apps/web/src/admin/ObsSourcesPage.vue",
+    "obsSources.ts": "apps/web/src/admin/obsSources.ts"
+  }
+}

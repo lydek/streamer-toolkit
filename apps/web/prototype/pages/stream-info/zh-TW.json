@@ -1,0 +1,13 @@
+{
+  "streamInfo": {
+    "addTag": "加標籤（最多 10 個）",
+    "addTagLabel": "加標籤",
+    "tagSpace": "標籤不能有空白。",
+    "templates": {
+      "mode": "模式",
+      "apply": "切換時套用",
+      "applyFor": "{mode}時套用",
+      "keep": "不改"
+    }
+  }
+}

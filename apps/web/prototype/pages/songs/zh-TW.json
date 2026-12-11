@@ -1,0 +1,26 @@
+{
+  "songs": {
+    "elapsed": "唱了 {time}",
+    "by": "{'@'}{viewer} 點的",
+    "pointsCost": "頻道點數 {n}",
+    "lastWas": "上次唱是 {when}",
+    "boothReady": "伴奏已就緒",
+    "random": "隨機抽到",
+    "countAbout": "{n} 首 · 大約 {minutes} 分鐘",
+    "eta": "約 {n} 分鐘後",
+    "typed": "{'@'}{viewer} 打了「{words}」",
+    "typedNoViewer": "打了「{words}」",
+    "find": "找",
+    "justSung": "剛唱完",
+    "sungTodayText": "今天唱過",
+    "notPrepared": "未準備",
+    "connected": "已連線",
+    "preparing": "開始準備接下來 {n} 首的伴奏。",
+    "opening": "正在雷虎練唱台開啟「{title}」（{key}）",
+    "finishedNext": "已唱完「{title}」，換下一首「{next}」。",
+    "finished": "已唱完「{title}」。",
+    "added": "已加入：{title}（第 {n} 首）",
+    "copiedTitle": "已複製：{title}",
+    "requester": "點歌者"
+  }
+}
