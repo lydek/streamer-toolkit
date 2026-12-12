@@ -72,9 +72,12 @@ page.on('response', (r) => {
 const current = () => page.evaluate(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$router.currentRoute.value.path)
 
 try {
-  await page.goto(`${origin}${BASE}`)
+  // The front page keeps a query and a hash on its way to /admin/, and the router starts on the admin page's home.
+  await page.goto(`${origin}${BASE}?q=1#h`)
   await page.waitForURL(`${origin}${BASE}admin/**`, { timeout: 10_000 })
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__, null, { timeout: 10_000 })
+  if (page.url() !== `${origin}${BASE}admin/?q=1#h`) note(`the front page moved to ${page.url()}`)
+  if ((await current()) !== '/') note(`the front page started the router on ${await current()}`)
   // Every route the app and the pages register (as accept.mjs does), a choice like `:tab(a|b)` once per choice.
   const paths = await page.evaluate(() =>
     document
@@ -114,6 +117,11 @@ try {
   const template = await page.evaluate(async (base) => fetch(`${location.origin}${base}templates/built-in/chat/bubble/template.html`).then((r) => r.text()), BASE)
   if (!template.includes('chat bubble')) note('the bubble template did not load')
   if (!existsSync(join(out, 'third-party-licenses.md'))) note('third-party-licenses.md is missing')
+  // The front page is the app (a redirect page would cost a second load): it starts at once and moves the address to /admin/.
+  const front = readFileSync(join(out, 'index.html'), 'utf8')
+  if (!front.includes('id="app"')) note('the front page is not the app')
+  const font = /<link rel="preload" as="font"[^>]*href="([^"]+\.woff2)"/.exec(front)?.[1]
+  if (!font || !existsSync(join(out, font.replace(BASE, '')))) note('the icon font is not preloaded from the front page')
   if (existsSync(join(out, 'templates/built-in/chat/bubble/template.html'))) note('a template is stored as a .html page')
   // Frames: the overlays only. Any other file of the site is a document with a fetch of its own that the page's policy
   // would not cover, and a static host sends no CSP header of its own.

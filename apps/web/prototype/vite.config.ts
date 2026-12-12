@@ -1,6 +1,7 @@
 // The prototype app (docs/dev.md 原型 app): the app's own source with a faked Host. It may use anything in ../src;
 // the app never imports from here (eslint.config.js). Its build output (dist/) is never embedded or shipped.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import vue from '@vitejs/plugin-vue'
@@ -152,7 +153,8 @@ const baseSwaps = (): Plugin => {
 }
 
 // What the Pages site needs besides the built pages: the built-in templates (the Host serves them in the app), a front
-// page that opens /admin/, and 404.html as the admin page, so a link to or a reload of a sub-page opens it. A template's
+// page that is the admin page itself with one script that moves the address to /admin/ (a redirect page would cost a
+// second load before the app starts), and 404.html as the admin page, so a link to or a reload of a sub-page opens it. A template's
 // HTML is stored as template.txt (the fake answers a request for template.html with it): a file named .html is a page
 // anyone can open on a static host, which sends no CSP.
 
@@ -172,11 +174,20 @@ const pagesSite = (outDir: string): Plugin => ({
           if (existsSync(join(from, name, file))) copyFileSync(join(from, name, file), join(to, as))
       }
     }
+    // The icon font is only found once the stylesheet is read; a preload starts it with the page.
+    const font = readdirSync(resolve(here, outDir, 'assets')).find((f) => /^openicons-.*\.woff2$/.test(f))
+    if (!font) throw new Error('prototype: the icon font was not found to preload')
+    const link = `<link rel="preload" as="font" type="font/woff2" crossorigin href="${base}assets/${font}" />`
+    writeFileSync(admin, readFileSync(admin, 'utf8').replace('</head>', `  ${link}\n  </head>`))
     copyFileSync(admin, resolve(here, outDir, '404.html'))
-    writeFileSync(
-      resolve(here, outDir, 'index.html'),
-      '<!doctype html>\n<html lang="zh-TW">\n  <head>\n    <meta charset="UTF-8" />\n    <meta http-equiv="refresh" content="0; url=admin/" />\n    <title>Streamer Toolkit Prototype</title>\n  </head>\n  <body><a href="admin/">Streamer Toolkit Prototype</a></body>\n</html>\n',
-    )
+    // The one inline script is allowed in this page's policy by its hash, and nothing else is.
+    const script = `history.replaceState(null, '', '${base}admin/' + location.search + location.hash)`
+    const hash = createHash('sha256').update(script).digest('base64')
+    const front = readFileSync(admin, 'utf8')
+      .replace("script-src 'self'", `script-src 'self' 'sha256-${hash}'`)
+      .replace(/(<meta http-equiv="Content-Security-Policy"[^>]*\/>)/, `$1\n    <script>${script}</script>`)
+    if (!front.includes(hash) || !front.includes(script)) throw new Error('prototype: the front page could not be made from the admin page')
+    writeFileSync(resolve(here, outDir, 'index.html'), front)
   },
 })
 
