@@ -3,3 +3,5 @@
 import './install'
 import './routes'
 import '../src/admin/main'
+// After the app's own styles, so it wins over its scrollbar rule.
+import './scrollbar.css'

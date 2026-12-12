@@ -1,0 +1,38 @@
+/* The app's desktop windows use WebView2's overlay scrollbars: a thin pill that takes no width, in the theme's colours
+   (`style.css`). A browser has no overlay scrollbar to ask for, so this draws the nearest thing: a thin rounded thumb on a
+   clear track. Chromium and Safari ignore `::-webkit-scrollbar` while `scrollbar-color` is set, so it is put back to auto
+   here, after the app's rule. Firefox keeps the standard properties, with a thin bar. */
+@supports selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: auto;
+  }
+
+  *:hover {
+    scrollbar-color: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--p-surface-700);
+  }
+
+  *:hover::-webkit-scrollbar-thumb {
+    background: var(--p-surface-600);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+  }
+}
