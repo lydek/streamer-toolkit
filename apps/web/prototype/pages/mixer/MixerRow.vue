@@ -234,6 +234,14 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
   width: min(12rem, 100%);
 }
 
+/* On one line the column is as wide as its widest cell, and a percentage of that depends on the select's own text, so
+   each row got another width; a fixed one lines the rows up. */
+@container (min-width: 40rem) {
+  .mix-grid > .p-select {
+    width: 12rem;
+  }
+}
+
 .mix-name {
   display: grid;
   min-width: 0;
