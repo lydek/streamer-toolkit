@@ -17,7 +17,7 @@
         </div>
         <div class="field">
           <label aria-hidden="true">{{ t('modes.icon') }}</label>
-          <SelectButton v-model="form.icon" class="icon-pick" :options="ICONS" option-value="value" :allow-empty="false" :aria-label="t('modes.icon')">
+          <SelectButton v-model="form.icon" class="icon-pick" :options="ICONS" option-label="name" option-value="value" :allow-empty="false" :aria-label="t('modes.icon')">
             <template #option="{ option }"><i :class="option.value" aria-hidden="true"></i><span class="sr-only">{{ t(`modes.icons.${option.name}`) }}</span></template>
           </SelectButton>
         </div>
