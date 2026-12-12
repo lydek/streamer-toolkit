@@ -1,7 +1,7 @@
 // The prototype app (docs/dev.md 原型 app): the app's own source with a faked Host. It may use anything in ../src;
 // the app never imports from here (eslint.config.js). Its build output (dist/) is never embedded or shipped.
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import vue from '@vitejs/plugin-vue'
 import { type Plugin, type PreviewServer, type ViteDevServer, defineConfig, normalizePath } from 'vite'
@@ -11,10 +11,19 @@ import app from '../vite.config.ts'
 const here = import.meta.dirname
 const web = resolve(here, '..')
 
+// The path a Pages build lives under (`PROTOTYPE_BASE=streamer-toolkit`), '/' otherwise; see SWAPS below.
+const raw = process.env.PROTOTYPE_BASE?.replace(/^\/+|\/+$/g, '')
+const base = raw ? `/${raw}/` : '/'
+// A static host sends no CSP header, so a page's frames could open any file of the site (each is a document with a
+// fetch of its own that the policy does not cover): a Pages build lets it frame the overlays only (PROTOTYPE_ORIGIN).
+const origin = process.env.PROTOTYPE_ORIGIN
+if (origin !== undefined && !/^https?:\/\/[^/\s;']+$/.test(origin)) throw new Error('prototype: PROTOTYPE_ORIGIN must be an origin like https://example.github.io')
+
 // Same origin only: no Host, no OBS, no Twitch CDN. CSP does not cover navigation (links, window.open).
+const frames = origin !== undefined && base !== '/' ? `${origin}${base}overlay/` : "'self'"
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-  "media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; " +
+  "media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src " + frames + "; object-src 'none'; " +
   "base-uri 'none'; form-action 'none'"
 // Only for accept.mjs's negative control, which builds into its own folder.
 const noCsp = !!process.env.PROTOTYPE_NO_CSP
@@ -106,6 +115,71 @@ export function replaceCopies(pages: string): Plugin {
   }
 }
 
+// GitHub Pages serves a project site under a path (`PROTOTYPE_BASE=/streamer-toolkit/`), where the app expects the root of
+// its origin (`/admin/`, `/overlay/…`, `/templates/…`). Assets follow Vite's `base`; the few places the app spells such a
+// URL out are swapped when building, and a swap that no longer matches fails the build instead of shipping a broken link.
+// shortcut: text swaps on four app files; a new hard-coded URL there needs another line here (pages.mjs finds it).
+const SWAPS: { file: RegExp; from: string; to: string }[] = [
+  { file: /\/src\/admin\/router\.ts$/, from: "createWebHistory('/admin/')", to: `createWebHistory('${base}admin/')` },
+  { file: /\/CardPreview\.vue$/, from: 'src="/overlay/checkin/', to: `src="${base}overlay/checkin/` },
+  { file: /\/TemplatePicker\.vue$/, from: ':src="`/overlay/', to: `:src="\`${base}overlay/` },
+  { file: /\/(Alerts|Chat)Overlay\.vue$/, from: '/templates/built-in/', to: `${base}templates/built-in/` },
+]
+const baseSwaps = (): Plugin => {
+  const hit = new Set<number>()
+  return {
+    name: 'prototype-base-swaps',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      // The blocks of an SFC come back as `?vue&…` requests of the text already swapped: once only.
+      if (id.includes('?')) return
+      const file = normalizePath(id)
+      let out = code
+      SWAPS.forEach((swap, i) => {
+        if (!swap.file.test(file) || !out.includes(swap.from)) return
+        out = out.replaceAll(swap.from, swap.to)
+        hit.add(i)
+      })
+      return out === code ? undefined : out
+    },
+    buildEnd(error) {
+      if (error) return
+      const missed = SWAPS.filter((_, i) => !hit.has(i)).map((swap) => swap.from)
+      if (missed.length) this.error(`prototype: the app no longer spells ${missed.join(', ')} as vite.config.ts expects (SWAPS)`)
+    },
+  }
+}
+
+// What the Pages site needs besides the built pages: the built-in templates (the Host serves them in the app), a front
+// page that opens /admin/, and 404.html as the admin page, so a link to or a reload of a sub-page opens it. A template's
+// HTML is stored as template.txt (the fake answers a request for template.html with it): a file named .html is a page
+// anyone can open on a static host, which sends no CSP.
+
+const pagesSite = (outDir: string): Plugin => ({
+  name: 'prototype-pages-site',
+  apply: 'build',
+  closeBundle() {
+    const admin = resolve(here, outDir, 'admin/index.html')
+    if (!existsSync(admin)) return
+    for (const kind of ['chat', 'alerts']) {
+      const from = resolve(web, 'src/overlay', kind, 'templates')
+      for (const name of existsSync(from) ? readdirSync(from) : []) {
+        if (!/^[a-z]+$/.test(name)) continue
+        const to = resolve(here, outDir, 'templates/built-in', kind, name)
+        mkdirSync(to, { recursive: true })
+        for (const [file, as] of [['template.html', 'template.txt'], ['style.css', 'style.css']] as const)
+          if (existsSync(join(from, name, file))) copyFileSync(join(from, name, file), join(to, as))
+      }
+    }
+    copyFileSync(admin, resolve(here, outDir, '404.html'))
+    writeFileSync(
+      resolve(here, outDir, 'index.html'),
+      '<!doctype html>\n<html lang="zh-TW">\n  <head>\n    <meta charset="UTF-8" />\n    <meta http-equiv="refresh" content="0; url=admin/" />\n    <title>Streamer Toolkit Prototype</title>\n  </head>\n  <body><a href="admin/">Streamer Toolkit Prototype</a></body>\n</html>\n',
+    )
+  },
+})
+
 // The Host serves the built-in overlay templates, which the previews draw with; here they come from their sources.
 // The pattern names every file there is, so nothing else is reachable through it.
 const TEMPLATE = /^\/templates\/built-in\/(chat|alerts)\/([a-z]+)\/(template\.html|style\.css)(\?|$)/
@@ -122,8 +196,11 @@ const serveTemplates = (server: Pick<ViteDevServer | PreviewServer, 'middlewares
 }
 const templates: Plugin = { name: 'prototype-templates', configureServer: serveTemplates, configurePreviewServer: serveTemplates }
 
+const outDir = noCsp ? 'dist/no-csp' : base === '/' ? 'dist' : 'dist/pages'
+
 export default defineConfig(({ command, isPreview }) => ({
   root: here,
+  base,
   appType: 'mpa',
   publicDir: false,
   // Its own pre-bundle cache, so it does not invalidate the app dev server's.
@@ -142,6 +219,7 @@ export default defineConfig(({ command, isPreview }) => ({
     csp,
     templates,
     previewFallback,
+    ...(base === '/' ? [] : [baseSwaps(), pagesSite(outDir)]),
   ],
   // No proxy. The ports are not strict: parallel sessions each get their own, and Vite prints it.
   server: {
@@ -154,7 +232,9 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   preview: { host: '127.0.0.1', port: 4191, cors: { origin: 'null' } },
   build: {
-    outDir: noCsp ? 'dist/no-csp' : 'dist',
+    outDir,
+    // A site that ships the bundled packages ships their notices.
+    license: base === '/' ? false : { fileName: 'third-party-licenses.md' },
     emptyOutDir: true,
     rollupOptions: {
       input: Object.fromEntries(

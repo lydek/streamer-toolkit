@@ -14,7 +14,7 @@
     "proto:typecheck": "vue-tsc -p prototype/tsconfig.json --noEmit",
     "proto:test": "vitest run prototype/",
     "proto:build": "vite build --config prototype/vite.config.ts",
-    "proto:check": "eslint prototype && pnpm proto:typecheck && pnpm proto:test && pnpm proto:build && node prototype/upstream.mjs --allow-behind && node prototype/smoke.mjs && node prototype/deny.mjs && node prototype/accept.mjs"
+    "proto:check": "eslint prototype && pnpm proto:typecheck && pnpm proto:test && pnpm proto:build && node prototype/upstream.mjs --allow-behind && node prototype/smoke.mjs && node prototype/deny.mjs && node prototype/accept.mjs && node prototype/site.mjs"
   },
   "dependencies": {
     "@openvue/openicons": "1.4.0",
