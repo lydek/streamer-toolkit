@@ -1,5 +1,6 @@
 {
   "app": {
+    "required": "請填寫這個欄位",
     "name": "Streamer Toolkit",
     "loading": "載入中……",
     "notFound": "找不到這個頁面。",

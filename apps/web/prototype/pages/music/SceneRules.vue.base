@@ -86,7 +86,7 @@
                   <label :for="`rule-scenes-${i}`">{{ t('music.rules.scenes') }}</label>
                   <MultiSelect
                     v-model="rule.scenes"
-                    :input-id="`rule-scenes-${i}`"
+                    :input-id="`rule-scenes-${i}`" :aria-label="t('music.rules.scenes')"
                     :options="sceneOptions"
                     display="chip"
                     @update:model-value="save"
@@ -96,7 +96,7 @@
                   <label :for="`rule-playlist-${i}`">{{ t('music.rules.playlist') }}</label>
                   <Select
                     v-model="rule.playlist"
-                    :input-id="`rule-playlist-${i}`"
+                    :input-id="`rule-playlist-${i}`" :aria-label="t('music.rules.playlist')"
                     :options="playlists"
                     option-label="name"
                     option-value="id"

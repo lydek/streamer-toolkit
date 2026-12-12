@@ -5,7 +5,7 @@
       <FormPanel>
         <FormRow :label="t('avatar.mic.device')" input-id="av-mic">
           <Select
-            input-id="av-mic"
+            input-id="av-mic" :aria-label="t('avatar.mic.device')"
             :model-value="preview?.mic"
             :options="preview ? [preview.mic] : []"
             :placeholder="t('avatar.mic.noDevice')"
@@ -42,7 +42,7 @@
         <FormRow :label="t('avatar.mic.animation')" input-id="av-animation">
           <Select
             v-model="animation"
-            input-id="av-animation"
+            input-id="av-animation" :aria-label="t('avatar.mic.animation')"
             :options="ANIMATIONS"
             :option-label="(a: string) => t(`avatar.mic.animations.${a}`)"
           />

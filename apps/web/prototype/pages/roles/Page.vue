@@ -35,7 +35,7 @@
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
           <label for="gr-name">{{ t('viewers.groups.field') }}</label>
-          <InputText id="gr-name" v-model="name" maxlength="20" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
+          <InputText id="gr-name" v-model="name" v-filled maxlength="20" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
         </div>
         <div class="field">
           <label for="gr-color">{{ t('viewers.groups.color') }}</label>
@@ -45,7 +45,7 @@
         <div class="buttons sheet-actions">
           <Button v-if="editing" :label="t('viewers.groups.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="askRemove" />
           <Button :label="t('viewers.groups.cancel')" severity="secondary" text @click="dialog?.close()" />
-          <Button type="submit" :label="t('viewers.groups.save')" :disabled="!name.trim()" />
+          <Button type="submit" :label="t('viewers.groups.save')" />
         </div>
       </form>
       <!-- Inside the dialog, so it opens over it. -->
@@ -64,6 +64,7 @@ import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import { vFilled } from '../../../src/admin/validity'
 import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import RoleChip from '../viewers/RoleChip.vue'
 import { type Group, groups, removeGroup } from '../viewers/store'

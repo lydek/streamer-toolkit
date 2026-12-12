@@ -52,11 +52,11 @@
         <form id="timer-form" class="form-grid" @submit.prevent="submit">
           <div class="field span2">
             <label for="timer-name">{{ t('bot.timers.name') }}</label>
-            <InputText id="timer-name" v-model="form.name" :maxlength="NAME_MAX" />
+            <InputText id="timer-name" v-model="form.name" v-filled :maxlength="NAME_MAX" />
           </div>
           <div class="field span2">
             <label for="timer-message">{{ t('bot.timers.message') }}</label>
-            <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
+            <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="MESSAGE_MAX" rows="3" />
             <BotVarBar field="timer-message" :vars="TIMER_VARS" />
             <BotReplyCheck :message="{ template: form.message }" />
           </div>
@@ -66,17 +66,17 @@
           </div>
           <div class="field">
             <label for="timer-every">{{ t('bot.timers.every') }}</label>
-            <Select v-model="form.every_minutes" input-id="timer-every" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
+            <Select v-model="form.every_minutes" input-id="timer-every" :aria-label="t('bot.timers.every')" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
           </div>
           <div class="field">
             <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
-            <Select v-model="form.min_chat_lines" input-id="timer-lines" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
+            <Select v-model="form.min_chat_lines" input-id="timer-lines" :aria-label="t('bot.timers.minLines')" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
           </div>
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
-          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
-          <Button :label="t('bot.commands.save')" type="submit" form="timer-form" :disabled="busy || !form.name.trim() || !form.message.trim()" />
+          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
+          <Button :label="t('bot.commands.save')" type="submit" form="timer-form" :disabled="busy" />
           <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         </div>
       </template>
@@ -84,8 +84,8 @@
         <h2 id="timer-title">{{ t('bot.timers.deleteTitle', { name: editing?.name }) }}</h2>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
-          <Button :label="t('bot.commands.delete')" severity="danger" autofocus @click="remove" />
-          <Button :label="t('features.cancel')" text @click="deleting = false" />
+          <Button :label="t('bot.commands.delete')" severity="danger" @click="remove" />
+          <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
         </div>
       </template>
     </AppDialog>
@@ -99,7 +99,7 @@ import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -110,6 +110,7 @@ import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import { vFilled } from './validity'
 
 type Timer = Schemas['BotTimerView']
 type Body = Schemas['BotTimerBody']
@@ -154,6 +155,13 @@ const body = (tm: Timer): Body => ({
   min_chat_lines: tm.min_chat_lines,
   enabled: tm.enabled,
 })
+
+// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
+function ask(on: boolean) {
+  deleting.value = on
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.timer-dialog [autofocus]' : '.timer-dialog .delete')?.focus())
+}
+
 function nextText(tm: Timer) {
   if (!tm.enabled) return '—'
   if (!tm.next_at) return t('bot.timers.offline')

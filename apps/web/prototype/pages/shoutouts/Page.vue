@@ -7,7 +7,7 @@
         <!-- Suggestions: this stream's raiders not shouted out yet, then channels shouted out before. Picking one fills
              in its login only; 推薦 still sends. Names are Twitch text: text interpolation only. -->
         <AutoComplete
-          v-model="channel"
+          v-model="channel" v-filled
           :suggestions="shown"
           option-group-label="label"
           option-group-children="items"
@@ -27,15 +27,15 @@
             </span>
           </template>
         </AutoComplete>
-        <Button type="submit" :label="noScope ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending || !channel.trim()" />
+        <Button type="submit" :label="noScope ? t('shoutouts.clipOnly') : t('shoutouts.send')" :disabled="sending" />
       </form>
       <p v-if="noScope" class="scope-hint" data-no-scope>
         {{ t('shoutouts.noScope') }}
         <Button :label="t('shoutouts.grant')" text size="small" @click="grant" />
       </p>
       <form class="add" data-add-clip @submit.prevent="add">
-        <InputText v-model="input" :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" />
-        <Button type="submit" :label="t('shoutouts.add')" :disabled="busy || !input.trim()" />
+        <InputText v-model="input" v-filled :placeholder="t('shoutouts.inputHint')" :aria-label="t('shoutouts.input')" />
+        <Button type="submit" :label="t('shoutouts.add')" :disabled="busy" />
       </form>
 
       <!-- A failed reload keeps what was loaded, so the stop button stays. -->
@@ -198,6 +198,7 @@ import { keepFocus } from '../../../src/admin/page'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { requestScopes } from '../../../src/admin/scopes'
+import { vFilled } from '../../../src/admin/validity'
 
 type Command = 'play' | 'replay' | 'skip' | 'stop'
 

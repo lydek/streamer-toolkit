@@ -1,12 +1,12 @@
 <template>
   <!-- 虛擬形象 › an interaction: its name, 1 to 5 steps and what starts it. 測試 sends the form as it is now, saved or not. -->
-  <AppDialog ref="dialog" class="sheet vtp-dialog" aria-labelledby="vtp-title">
+  <AppDialog ref="dialog" data-fields class="sheet vtp-dialog" aria-labelledby="vtp-title">
     <template v-if="!deleting">
       <h2 id="vtp-title">{{ t(editing ? 'avatar.editTitle' : 'avatar.addTitle') }}</h2>
       <form id="vtp-form" class="form-grid" @submit.prevent="submit">
         <div class="field span2">
           <label for="vtp-name">{{ t('avatar.name') }}</label>
-          <InputText id="vtp-name" v-model="name" :maxlength="NAME_MAX" />
+          <InputText id="vtp-name" v-model="name" v-filled :maxlength="NAME_MAX" />
         </div>
         <div class="span2">
           <p id="vtp-steps" class="section-label">{{ t('avatar.steps') }}</p>
@@ -39,7 +39,7 @@
               </div>
               <div v-if="isItems(s.form.act) && s.form.what === CUSTOM" class="field">
                 <label :for="`vtp-${s.key}-idx`">{{ t('avatar.field.idx') }}</label>
-                <InputNumber v-model="s.form.idx" :input-id="`vtp-${s.key}-idx`" :min="0" :max="ITEM_MAX" :use-grouping="false" />
+                <InputNumber v-model="s.form.idx" v-bind="{ required: true }" :input-id="`vtp-${s.key}-idx`" :min="0" :max="ITEM_MAX" :use-grouping="false" :max-fraction-digits="0" />
               </div>
               <div v-if="isItems(s.form.act) || isTimed(s.form.act)" class="field amount">
                 <label :for="`vtp-${s.key}-n`">{{ amountLabel(s.form) }}</label>
@@ -54,13 +54,13 @@
                     append-to="self"
                     @update:model-value="setMode(s.form, $event)"
                   />
-                  <InputNumber v-model="s.form.n" :input-id="`vtp-${s.key}-n`" :min="1" :max="nMax(s.form)" :use-grouping="false" />
+                  <InputNumber v-model="s.form.n" v-bind="{ required: true }" :input-id="`vtp-${s.key}-n`" :min="1" :max="nMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
                   <span class="unit">{{ unit(s.form) }}</span>
                 </div>
               </div>
               <div v-if="isItems(s.form.act)" class="field damage">
                 <label :for="`vtp-${s.key}-damage`">{{ t('avatar.field.damage') }}</label>
-                <InputNumber v-model="s.form.damage" :input-id="`vtp-${s.key}-damage`" :min="-DAMAGE_MAX" :max="DAMAGE_MAX" :use-grouping="false" />
+                <InputNumber v-model="s.form.damage" v-bind="{ required: true }" :input-id="`vtp-${s.key}-damage`" :min="-DAMAGE_MAX" :max="DAMAGE_MAX" :use-grouping="false" :max-fraction-digits="0" />
               </div>
               <Button v-if="steps.length > 1" icon="pi pi-times" text class="remove" :aria-label="t('avatar.deleteStep', { n: i + 1 })" @click="removeStep(i)" />
             </div>
@@ -81,11 +81,11 @@
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button v-if="editing" :label="t('avatar.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
+        <Button v-if="editing" :label="t('avatar.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
         <Button v-if="running === key" :label="t('avatar.stop')" icon="pi pi-stop" severity="secondary" @click="stop" />
-        <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" :disabled="!valid" @click="test" />
+        <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" @click="filled($event) && test()" />
         <Button :label="t('features.cancel')" text @click="dialog?.close()" />
-        <Button :label="t('avatar.save')" type="submit" form="vtp-form" :disabled="busy || !valid" />
+        <Button :label="t('avatar.save')" type="submit" form="vtp-form" :disabled="busy" />
       </div>
     </template>
     <template v-else>
@@ -93,7 +93,7 @@
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
         <Button :label="t('avatar.delete')" severity="danger" @click="remove" />
-        <Button :label="t('features.cancel')" text autofocus @click="deleting = false" />
+        <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
       </div>
     </template>
   </AppDialog>
@@ -134,6 +134,7 @@ import {
   withAct,
 } from '../../../src/admin/avatarSteps'
 import { infoToast, successToast } from '../../../src/admin/toasts'
+import { filled, vFilled } from '../../../src/admin/validity'
 
 type Interaction = Schemas['InteractionBody']
 
@@ -161,6 +162,12 @@ const key = computed(() => editing.value?.id ?? 'draft')
 
 const actOptions = computed(() => ACTS.map((value) => ({ value, label: t(`avatar.act.${value}`) })))
 const modeOptions = computed(() => (['once', 'for_seconds'] as const).map((value) => ({ value, label: t(`avatar.mode.${value}`) })))
+// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
+function ask(on: boolean) {
+  deleting.value = on
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.vtp-dialog [autofocus]' : '.vtp-dialog .delete')?.focus())
+}
+
 function whatText(act: Act, what: string) {
   if (isItems(act)) return t(`avatar.item.${what}`)
   if (act === 'expression') return t(`avatar.face.${what}`)
@@ -189,15 +196,6 @@ function setMode(f: StepForm, mode: StepForm['mode']) {
   f.n = Math.min(f.n, nMax(f))
 }
 
-const inRange = (n: unknown, min: number, max: number) => typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max
-const valid = computed(
-  () =>
-    name.value.trim() !== '' &&
-    steps.value.every(({ form: f }) =>
-      (!isItems(f.act) && !isTimed(f.act)) ||
-      (inRange(f.n, 1, nMax(f)) && (isTimed(f.act) || (inRange(f.damage, -DAMAGE_MAX, DAMAGE_MAX) && (f.what !== CUSTOM || inRange(f.idx, 0, ITEM_MAX))))),
-    ),
-)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 function open(i?: Interaction) {

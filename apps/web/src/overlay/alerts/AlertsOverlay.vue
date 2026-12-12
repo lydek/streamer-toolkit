@@ -32,6 +32,8 @@ const params = new URLSearchParams(location.search)
 // template instead of the selected one.
 const preview = params.has('preview')
 const builtIn = preview ? params.get('template') : null
+// Under reduced motion a preview stands still instead of replaying; what OBS shows never changes.
+const still = () => preview && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const TEMPLATE_BASE =
   builtIn && /^[a-z0-9-]{1,32}$/.test(builtIn)
     ? `${location.origin}/templates/built-in/alerts/${builtIn}/`
@@ -71,7 +73,8 @@ async function applyTemplate() {
   while (host.value.firstChild !== box) host.value.firstChild!.remove()
   template = next
   // An alert playing when the template changed carries on in the new one for the rest of its time.
-  if (current && current.until > Date.now()) show(current.p, current.until - Date.now())
+  if (current && still()) show(current.p, current.p.durationMs)
+  else if (current && current.until > Date.now()) show(current.p, current.until - Date.now())
 }
 
 const reload = () => (ready = applyTemplate())
@@ -125,6 +128,14 @@ function show(p: AlertPayload, ms: number, slack = 0) {
   clearTimeout(hide)
   template.stage.replaceChildren(fillAlert(template.item, { ...p, durationMs: ms }))
   current = { p, until: Date.now() + ms + slack }
+  if (still()) {
+    // Held halfway through its animations, where the built-in templates have the alert in full view.
+    for (const a of template.stage.getAnimations?.({ subtree: true }) ?? []) {
+      a.pause()
+      a.currentTime = ms / 2
+    }
+    return
+  }
   hide = setTimeout(() => finish(p), ms + slack)
 }
 

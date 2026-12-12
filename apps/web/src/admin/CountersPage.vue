@@ -20,7 +20,7 @@
       <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" autocomplete="off" maxlength="100" />
+          <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
         </div>
         <div class="field">
           <label for="new-counter-command">{{ t('counter.command') }}</label>
@@ -30,7 +30,7 @@
           </span>
         </div>
         <div class="form-actions">
-          <Button type="submit" :label="t('counter.add')" icon="pi pi-plus" :disabled="!newName.trim() || busy" />
+          <Button type="submit" :label="t('counter.add')" icon="pi pi-plus" :disabled="busy" />
           <Button :label="t('counter.cancel')" text @click="closeAddCounter" />
         </div>
       </form>
@@ -93,10 +93,10 @@
       <form v-show="addingViewer" class="add-panel" @submit.prevent="createViewerCounter">
         <div class="field">
           <label for="new-viewer-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" autocomplete="off" maxlength="100" />
+          <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" v-filled autocomplete="off" maxlength="100" />
         </div>
         <div class="form-actions">
-          <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="!newViewerName.trim() || busy" />
+          <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="busy" />
           <Button :label="t('counter.cancel')" text @click="closeAddViewer" />
         </div>
       </form>
@@ -120,6 +120,7 @@ import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import { keepFocus } from './page'
 import ViewerCounterRow from './ViewerCounterRow.vue'
+import { vFilled } from './validity'
 
 const { t } = useI18n()
 const toast = useToast()

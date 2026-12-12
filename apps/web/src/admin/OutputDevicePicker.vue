@@ -4,7 +4,7 @@
     <div class="row">
       <Select
         :model-value="outputDevice?.id ?? DEFAULT"
-        input-id="preview-output"
+        input-id="preview-output" :aria-label="t('outputDevice.label')"
         :options="options"
         option-label="label"
         option-value="id"

@@ -4,7 +4,7 @@
     <h1 class="title">{{ shown.poll.title }}</h1>
     <div v-for="c in shown.poll.choices" :key="c.id" class="row" :class="{ lead: ended && c.votes === topVotes && topVotes > 0 }">
       <span class="name">{{ c.title }}</span>
-      <span class="track" aria-hidden="true"><i :style="{ width: `${share(c.votes, pollTotal)}%` }"></i></span>
+      <span class="track" aria-hidden="true"><i :style="{ transform: `scaleX(${share(c.votes, pollTotal) / 100})` }"></i></span>
       <b class="value">{{ share(c.votes, pollTotal) }}%</b>
     </div>
     <p class="foot">{{ ended ? t('overlay.polls.ended') : timeLeft(shown.poll.endsAt) }}</p>
@@ -18,7 +18,7 @@
       :class="{ lead: o.id === shown.prediction.winningOutcomeId }"
     >
       <span class="name">{{ o.title }}</span>
-      <span class="track" aria-hidden="true"><i :style="{ width: `${share(o.points, predictionTotal)}%` }"></i></span>
+      <span class="track" aria-hidden="true"><i :style="{ transform: `scaleX(${share(o.points, predictionTotal) / 100})` }"></i></span>
       <b class="value">{{ o.points.toLocaleString() }}</b>
     </div>
     <p class="foot">{{ predictionFoot }}</p>
@@ -171,7 +171,8 @@ body {
   display: block;
   height: 100%;
   background: var(--ov-accent, #ffd54f);
-  transition: width 0.3s;
+  transform-origin: left;
+  transition: transform 0.3s;
 }
 
 .row.lead .name,

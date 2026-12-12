@@ -79,6 +79,15 @@ it('sends on Enter and clears the box, and says why Twitch did not send it', asy
   expect((w.get('input').element as HTMLInputElement).value).toBe('again')
 })
 
+it('says why an empty box is not sent on Enter', async () => {
+  setTwitchOverview(overview('signed_in', ['user:write:chat']) as never)
+  const { w } = await open()
+  const report = vi.spyOn(w.get('input').element as HTMLInputElement, 'reportValidity')
+  await w.get('input').trigger('keydown', { key: 'Enter' })
+  expect(report).toHaveBeenCalled()
+  expect(post).not.toHaveBeenCalled()
+})
+
 it('shows the send button as text when a page names it', async () => {
   setTwitchOverview(overview('signed_in', ['user:write:chat']) as never)
   const { w } = await open()

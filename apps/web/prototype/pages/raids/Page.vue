@@ -9,14 +9,14 @@
         <Button :label="t('raids.grant')" icon="pi pi-lock" severity="secondary" size="small" @click="grant" />
       </p>
       <div class="split">
-        <FormPanel :heading="t('raids.to')">
+        <FormPanel :heading="t('raids.to')" data-fields>
           <FormRow :label="t('raids.channel')" input-id="raid-channel">
             <InputText
               id="raid-channel"
-              v-model="channel"
+              v-model="channel" v-filled
               :maxlength="CHANNEL_MAX"
               :placeholder="t('raids.channelHint')"
-              @keydown.enter.prevent="start"
+              @keydown.enter.prevent="filled($event) && start()"
             />
           </FormRow>
           <FormRow :label="t('raids.before')" label-id="raid-before">
@@ -51,7 +51,7 @@
               :disabled="waiting ? !!waiting.starting : !canRaid || busy"
               @click="cancel"
             />
-            <Button :label="t('raids.start')" icon="pi pi-send" :disabled="!canRaid || busy || !!waiting || !channel.trim()" @click="start" />
+            <Button :label="t('raids.start')" icon="pi pi-send" :disabled="!canRaid || busy || !!waiting" @click="filled($event) && start()" />
           </template>
         </FormPanel>
         <section class="tbl-wrap" aria-labelledby="raid-random">
@@ -110,6 +110,7 @@ import { twitchOverview } from '../../../src/admin/status'
 import { obsPresence, useObsSources } from '../../../src/admin/obsSources'
 import { cancelWait, markStops, waitThen, waiting } from '../../../src/admin/raidAfterCredits'
 import { requestScopes } from '../../../src/admin/scopes'
+import { filled, vFilled } from '../../../src/admin/validity'
 
 const RAID_SCOPE = 'channel:manage:raids'
 const CHAT_SCOPE = 'user:write:chat'

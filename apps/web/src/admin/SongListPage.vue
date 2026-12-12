@@ -81,8 +81,8 @@
             </span>
             <Button v-if="u.video" :label="t('songList.useThis')" size="small" :disabled="busy" @click="useLink(u, u.video.url)" />
             <form class="paste" @submit.prevent="useLink(u, u.pasted)">
-              <InputText v-model="u.pasted" size="small" :placeholder="t('songList.pasteLink')" :aria-label="t('songList.pasteLabel', { title: u.song.title })" />
-              <Button :label="t('songList.saveLink')" type="submit" text size="small" :disabled="busy || !u.pasted.trim()" />
+              <InputText v-model="u.pasted" v-filled size="small" :placeholder="t('songList.pasteLink')" :aria-label="t('songList.pasteLabel', { title: u.song.title })" />
+              <Button :label="t('songList.saveLink')" type="submit" text size="small" :disabled="busy" />
             </form>
           </li>
         </ul>
@@ -104,8 +104,8 @@
         </li>
       </ul>
       <form class="add-category" @submit.prevent="addCategory">
-        <InputText v-model="newCategory" :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
-        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text :disabled="!newCategory.trim()" />
+        <InputText v-model="newCategory" v-filled :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
+        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
       </form>
       <div class="buttons sheet-actions">
         <Button :label="t('songList.done')" @click="categoryDialog?.close()" />
@@ -116,13 +116,13 @@
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
-          <InputText id="song-name" v-model="draft.title" :maxlength="TITLE_MAX" />
+          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="TITLE_MAX" />
         </FormRow>
         <FormRow :label="t('songList.artist')" input-id="song-artist">
           <InputText id="song-artist" v-model="draft.artist" :maxlength="TITLE_MAX" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
-          <Select v-model="draft.category_id" input-id="song-category" :options="categoryOptions" option-label="label" option-value="value" append-to="self" />
+          <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" />
         </FormRow>
         <FormRow :label="t('songList.youtube')" input-id="song-link">
           <InputText id="song-link" v-model="draft.youtube_url" />
@@ -131,7 +131,7 @@
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
         <Button v-if="editing" :label="t('songList.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleteSong" />
-        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy || !draft.title.trim()" />
+        <Button :label="t('songList.save')" type="submit" form="song-form" :disabled="busy" />
         <Button :label="t('features.cancel')" text @click="songDialog?.close()" />
       </div>
     </AppDialog>
@@ -169,6 +169,7 @@ import FullPage from './FullPage.vue'
 import { lastSungText } from './lastSung'
 import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
+import { vFilled } from './validity'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']

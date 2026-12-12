@@ -584,6 +584,7 @@ onBeforeUnmount(() => {
 
 .profile {
   display: inline-flex;
+  min-block-size: 1.5rem;
   align-items: center;
   gap: 0.25rem;
   padding: 0 0.5rem;

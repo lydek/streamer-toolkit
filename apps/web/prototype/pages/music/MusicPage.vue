@@ -113,10 +113,10 @@
       <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
-          <InputText id="new-playlist" ref="nameInput" v-model="newName" autocomplete="off" maxlength="100" />
+          <InputText id="new-playlist" ref="nameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
         </div>
         <div class="form-actions">
-          <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="!newName.trim() || creating" />
+          <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="creating" />
           <Button :label="t('music.cancel')" text @click="closeAddPlaylist" />
         </div>
       </form>
@@ -143,6 +143,7 @@ import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../sr
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
 import SceneRules from './SceneRules.vue'
+import { vFilled } from '../../../src/admin/validity'
 
 withDefaults(defineProps<{ part?: 'player' | 'playlists' | 'library' }>(), { part: 'player' })
 const { t } = useI18n()

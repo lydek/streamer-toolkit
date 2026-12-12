@@ -13,6 +13,9 @@ import { UNBUILT_TILES } from './tiles'
 import HomeView from './HomeView.vue'
 import { testRouter } from './testRouter'
 
+// Loaded up front, so a drawer’s first open resolves within `flushPromises`.
+import.meta.glob('./*Drawer.vue', { eager: true })
+
 const t = i18n.global.t
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -815,6 +818,7 @@ describe('HomeView arrange mode', () => {
     pencil()!.click()
     await flushPromises()
     await drawer.open('connections')
+    await flushPromises()
     await esc()
     expect(drawer.current.value).toBeNull()
     expect(done()).toBeDefined()

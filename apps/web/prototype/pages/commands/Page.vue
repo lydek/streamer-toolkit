@@ -82,7 +82,7 @@
             <label for="cmd-name">{{ t('bot.commands.name') }}</label>
             <InputText
               id="cmd-name"
-              v-model="form.name"
+              v-model="form.name" v-filled="clash?.text"
               :maxlength="NAME_MAX + 1"
               placeholder="!discord"
               :invalid="!!clash"
@@ -96,7 +96,7 @@
           </div>
           <div class="field span2">
             <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
-            <Textarea id="cmd-reply" v-model="form.reply" :maxlength="REPLY_MAX" rows="3" />
+            <Textarea id="cmd-reply" v-model="form.reply" v-filled :maxlength="REPLY_MAX" rows="3" />
             <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
             <BotReplyCheck :message="{ template: form.reply, viewer: t('bot.try.sampleViewer'), args: '' }" />
           </div>
@@ -119,8 +119,8 @@
         </form>
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
-          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="deleting = true" />
-          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy || !!clash || !form.name.trim() || !form.reply.trim()" />
+          <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
+          <Button :label="t('bot.commands.save')" type="submit" form="cmd-form" :disabled="busy" />
           <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         </div>
       </template>
@@ -129,7 +129,7 @@
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
           <Button :label="t('bot.commands.delete')" severity="danger" @click="remove" />
-          <Button :label="t('features.cancel')" text autofocus @click="deleting = false" />
+          <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
         </div>
       </template>
     </AppDialog>
@@ -143,7 +143,7 @@ import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -155,6 +155,7 @@ import BotVarBar from '../../../src/admin/BotVarBar.vue'
 import { COMMAND_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import { vFilled } from '../../../src/admin/validity'
 
 // The English line is not in the contract yet.
 type Command = Schemas['BotCommandView'] & { reply_en?: string }
@@ -223,6 +224,12 @@ const clash = computed(() => {
   const mine = commands.value.some((c) => c.id !== editing.value?.id && same(c.name))
   return mine ? { text: t('bot.commands.takenHere', { name: `!${name}` }), owner: undefined } : undefined
 })
+
+// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
+function ask(on: boolean) {
+  deleting.value = on
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.command-dialog [autofocus]' : '.command-dialog .delete')?.focus())
+}
 
 async function load() {
   ;[commands.value, others.value] = await Promise.all([

@@ -1,25 +1,25 @@
 <template>
   <!-- Sending as the streamer (user:write:chat), in the docked chat and on the chat log page. Without the scope the
        box stays, disabled, beside a button that asks for it; signed out, it waits for a sign-in. -->
-  <div class="composer">
+  <div class="composer" data-fields>
     <slot />
     <InputText
-      v-model="text"
+      v-model="text" v-filled
       class="grow"
       :maxlength="MAX"
       :disabled="!signedIn || needsScope || busy"
       :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : 'dock.sendPlaceholder')"
       :aria-label="t('dock.send')"
-      @keydown.enter.prevent="send"
+      @keydown.enter.prevent="filled($event) && send()"
     />
     <Button v-if="needsScope" :label="t('dock.grant')" @click="grant" />
     <Button
       v-else
       :label="label"
       :icon="label ? undefined : 'pi pi-send'"
-      :disabled="!signedIn || busy || !text.trim()"
+      :disabled="!signedIn || busy"
       :aria-label="label ?? t('dock.send')"
-      @click="send"
+      @click="filled($event) && send()"
     />
   </div>
 </template>
@@ -36,6 +36,7 @@ import { ApiError, api, client } from './api'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
+import { filled, vFilled } from './validity'
 
 // Twitch's limit for one chat message, checked again by the Host.
 const MAX = 500
