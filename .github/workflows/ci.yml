@@ -208,6 +208,8 @@ jobs:
         run: node apps/web/prototype/deny.mjs
       - name: Nothing leaves the prototype
         run: node apps/web/prototype/accept.mjs
+      - name: Works on GitHub Pages
+        run: node apps/web/prototype/site.mjs
 
   # The one required check. A skipped required check counts as passing, so this runs always and accepts
   # `skipped` only where the PR's files allow it.

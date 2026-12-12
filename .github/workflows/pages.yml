@@ -3,14 +3,18 @@ name: prototype-pages
 on:
   push:
     branches: [main]
-    paths: [prototype/**, .github/workflows/pages.yml]
+    paths: [apps/web/**, package.json, pnpm-lock.yaml, .nvmrc, .github/workflows/pages.yml]
+  # A pull request only builds, on Linux as the deploy does; the site is published from main.
+  pull_request:
+    paths: [apps/web/**, package.json, pnpm-lock.yaml, .nvmrc, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  # A pull request's build never cancels a deploy, and the other way round.
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
   cancel-in-progress: true
 
 jobs:
@@ -18,23 +22,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Build site
-        # Pages has no node_modules: pack the same @openvue/openicons version as apps/web/package.json.
-        # Its primeicons.css shim imports openicons-compat.css, which imports openicons.css and the fonts.
-        run: |
-          mkdir -p _site/openicons
-          npm pack @openvue/openicons@1.4.0 --silent
-          tar -xzf openvue-openicons-1.4.0.tgz
-          cp -r package/primeicons.css package/openicons-compat.css package/openicons.css package/fonts _site/openicons/
-          sed 's#\.\./apps/web/node_modules/@openvue/openicons/primeicons\.css#openicons/primeicons.css#' prototype/ui-v2.html > _site/index.html
-          grep -q 'href="openicons/primeicons.css"' _site/index.html
-          # The link preview image named by og:image in the page's head.
-          cp prototype/og.png _site/
+
+      - uses: pnpm/action-setup@v6 # version comes from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # The prototype app, built for the project site's path (apps/web/prototype/vite.config.ts). Its Pages check
+      # (site.mjs) runs in CI's prototype job, on every pull request that touches it.
+      - run: pnpm --filter web proto:build
+        env:
+          PROTOTYPE_BASE: streamer-toolkit
+          # The page may frame the overlays of this site and nothing else (the CSP's frame-src).
+          PROTOTYPE_ORIGIN: https://${{ github.repository_owner }}.github.io
       - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/prototype/dist/pages
 
   # Separate job: deploy-pages in the upload job can miss the fresh artifact (actions/deploy-pages#451).
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write
