@@ -61,7 +61,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -103,6 +103,9 @@ const heading = computed(() => (page.value ? t(page.value.label) : props.title))
 const icon = computed(() => page.value?.icon ?? page.value?.soon?.icon ?? look.value?.icon)
 // The page's own color first (the prototype's page header can differ from its home tile); grey while not built.
 const tint = computed(() => (page.value && isGrey(page.value) ? 'muted' : (page.value?.tint ?? look.value?.tint ?? 'muted')))
+// Each page has its own document title (WCAG 2.4.2); leaving gives the app's name back.
+watchEffect(() => (document.title = heading.value ? `${heading.value} – ${t('app.name')}` : t('app.name')))
+onBeforeUnmount(() => (document.title = t('app.name')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))

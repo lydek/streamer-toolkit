@@ -52,11 +52,11 @@
         <form id="timer-form" class="form-grid" @submit.prevent="submit">
           <div class="field span2">
             <label for="timer-name">{{ t('bot.timers.name') }}</label>
-            <InputText id="timer-name" v-model="form.name" :maxlength="NAME_MAX" />
+            <InputText id="timer-name" v-model="form.name" v-filled :maxlength="NAME_MAX" />
           </div>
           <div class="field span2">
             <label for="timer-message">{{ t('bot.timers.message') }}</label>
-            <Textarea id="timer-message" v-model="form.message" :maxlength="MESSAGE_MAX" rows="3" />
+            <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="MESSAGE_MAX" rows="3" />
             <div class="var-row">
               <span>{{ t('bot.vars.insert') }}</span>
               <BotVarBar field="timer-message" :vars="TIMER_VARS" />
@@ -65,11 +65,11 @@
           </div>
           <div class="field">
             <label for="timer-every">{{ t('bot.timers.every') }}</label>
-            <Select v-model="form.every_minutes" input-id="timer-every" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
+            <Select v-model="form.every_minutes" input-id="timer-every" :aria-label="t('bot.timers.every')" :options="everyOptions" option-label="label" option-value="value" append-to="self" />
           </div>
           <div class="field">
             <label for="timer-lines">{{ t('bot.timers.minLines') }}</label>
-            <Select v-model="form.min_chat_lines" input-id="timer-lines" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
+            <Select v-model="form.min_chat_lines" input-id="timer-lines" :aria-label="t('bot.timers.minLines')" :options="lineOptions" option-label="label" option-value="value" append-to="self" />
           </div>
           <div class="field try-cell">
             <span id="timer-try" class="sr-only">{{ t('bot.try.run') }}</span>
@@ -79,7 +79,7 @@
         <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
         <div class="buttons sheet-actions">
           <Button v-if="editing" :label="t('bot.commands.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
-          <Button :label="t('bot.commands.save')" type="submit" form="timer-form" :disabled="busy || !form.name.trim() || !form.message.trim()" />
+          <Button :label="t('bot.commands.save')" type="submit" form="timer-form" :disabled="busy" />
           <Button :label="t('features.cancel')" text @click="dialog?.close()" />
         </div>
       </template>
@@ -113,6 +113,7 @@ import BotVarBar from '../../../src/admin/BotVarBar.vue'
 import { TIMER_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast } from '../../../src/admin/toasts'
+import { vFilled } from '../../../src/admin/validity'
 
 type Timer = Schemas['BotTimerView']
 type Body = Schemas['BotTimerBody']
@@ -162,6 +163,7 @@ const body = (tm: Timer): Body => ({
   min_chat_lines: tm.min_chat_lines,
   enabled: tm.enabled,
 })
+
 function nextText(tm: Timer) {
   if (!tm.enabled) return '—'
   if (!tm.next_at) return t('bot.timers.offline')

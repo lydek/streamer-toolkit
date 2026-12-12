@@ -31,16 +31,16 @@
       <form class="adjust" @submit.prevent="checkIn">
         <h3>{{ t('viewers.backfill') }}</h3>
         <div>
-          <InputText v-model="date" type="date" :max="today()" :aria-label="t('viewers.backfillDay')" />
-          <Button type="submit" :label="dateLabel" :disabled="!date || date > today()" />
+          <InputText v-model="date" type="date" :max="today()" required :aria-label="t('viewers.backfillDay')" />
+          <Button type="submit" :label="dateLabel" />
         </div>
       </form>
       <form class="adjust" @submit.prevent="deduct">
         <h3>{{ t('viewers.deduct') }}</h3>
         <div>
-          <InputText v-model="count" type="number" min="1" :max="viewer.stamps" class="count" :aria-label="t('viewers.deductCount')" />
+          <InputText v-model="count" type="number" min="1" :max="viewer.stamps" required class="count" :aria-label="t('viewers.deductCount')" />
           <InputText v-model="reason" class="reason" :placeholder="t('viewers.reasonHint')" :aria-label="t('viewers.reason')" />
-          <Button type="submit" :label="t('viewers.deductOk')" :disabled="!countValid" />
+          <Button type="submit" :label="t('viewers.deductOk')" />
         </div>
       </form>
       <div>
@@ -95,10 +95,6 @@ const day = () => date.value.slice(5).replace('-', '/')
 const rest = computed(() => groups.filter((g) => !viewer.value?.groups.includes(g)))
 // The button names the day: a wrong check-in cannot be removed.
 const dateLabel = computed(() => (date.value === today() ? t('viewers.addToday') : date.value ? t('viewers.addDay', { day: day() }) : t('viewers.add')))
-const countValid = computed(() => {
-  const n = Number(count.value)
-  return Number.isInteger(n) && n >= 1 && n <= (viewer.value?.stamps ?? 0)
-})
 
 async function open(who: Viewer) {
   viewer.value = who

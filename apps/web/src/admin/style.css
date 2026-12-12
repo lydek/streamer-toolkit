@@ -23,11 +23,11 @@
    scrollbars (`SCROLL_BAR_STYLE` in apps/desktop), which take no width and stay overlay with `scrollbar-color`. No
    `scrollbar-width` here: an explicit one such as `thin` may bring back the classic scrollbars. */
 * {
-  scrollbar-color: var(--p-surface-700) transparent;
+  scrollbar-color: var(--p-surface-500) transparent;
 }
 
 *:hover {
-  scrollbar-color: var(--p-surface-600) transparent;
+  scrollbar-color: var(--p-surface-400) transparent;
 }
 
 /* A small grey pill beside a line (模擬 on simulated chat and alerts). */

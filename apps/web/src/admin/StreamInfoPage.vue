@@ -3,12 +3,12 @@
   <FullPage :status="categoryName ? t('streamInfo.status', { category: categoryName }) : undefined">
     <div class="stream-info">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
-      <FormPanel :heading="t('streamInfo.now')">
+      <FormPanel :heading="t('streamInfo.now')" data-fields>
         <template #aside>
           <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" aria-describedby="si-title-hint" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
+          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
           <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ TITLE_MAX }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.category')" input-id="si-category">
@@ -44,7 +44,7 @@
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select
             v-model="language"
-            input-id="si-language"
+            input-id="si-language" :aria-label="t('streamInfo.language')"
             :options="languages"
             option-label="label"
             option-value="value"
@@ -52,7 +52,7 @@
           />
         </FormRow>
         <template #foot>
-          <Button :label="t('streamInfo.update')" :disabled="!loaded || busy || !title.trim()" @click="save" />
+          <Button :label="t('streamInfo.update')" :disabled="!loaded || busy" @click="filled($event) && save()" />
         </template>
       </FormPanel>
 
@@ -81,6 +81,7 @@ import FullPage from './FullPage.vue'
 import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
+import { filled, vFilled } from './validity'
 
 // Twitch's limits, checked again by the Host.
 const TITLE_MAX = 140

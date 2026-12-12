@@ -97,6 +97,8 @@ it('saves a timer whose values are not among the choices unchanged', async () =>
   await w.get(`button[aria-label="${t('bot.timers.editLabel', { name: '舊的' })}"]`).trigger('click')
   const options = w.findAllComponents(Select).map((s) => (s.props('options') as { value: number }[]).map((o) => o.value))
   expect(options).toEqual([[5, 10, 15, 30, 45, 60], [0, 3, 5, 10, 20]])
+  // Each list is named by its field, not by the value it shows.
+  expect(w.findAll('[role="combobox"]').map((c) => c.attributes('aria-label'))).toEqual([t('bot.timers.every'), t('bot.timers.minLines')])
   await w.get('#timer-form').trigger('submit')
   await flushPromises()
   expect(put).toHaveBeenCalledWith('/api/admin/bot/timers/{id}', {

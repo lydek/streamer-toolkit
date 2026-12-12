@@ -28,7 +28,8 @@ const POLL_MS = 60_000
 
 const { t } = useI18n()
 const toast = useToast()
-const emit = defineEmits<{ dismissed: [] }>()
+// `read`: the first answer (or failure) is in, so home can draw the notice and its tiles together.
+const emit = defineEmits<{ dismissed: []; read: [] }>()
 const available = ref<string | null>(null)
 const current = ref('')
 const busy = ref(false)
@@ -64,7 +65,7 @@ const dismiss = () =>
   })
 
 onMounted(() => {
-  void load()
+  void load().then(() => emit('read'))
   timer = window.setInterval(() => void load(), POLL_MS)
 })
 onBeforeUnmount(() => window.clearInterval(timer))

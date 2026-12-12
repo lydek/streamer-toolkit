@@ -113,7 +113,7 @@
 
           <!-- 待審核: requests from chat no song matched for sure. -->
           <ul v-if="board.reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
-            <li v-for="r in board.reviews" :key="r.id" :data-review="r.id">
+            <li v-for="r in board.reviews" :key="r.id" :data-review="r.id" data-fields>
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
                 <p class="review-top">
@@ -124,7 +124,7 @@
                   <span class="score" :class="{ none: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
                 </p>
                 <div class="review-edit">
-                  <InputText v-model="edit(r).title" :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
+                  <InputText v-model="edit(r).title" v-filled :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
                   <InputText v-model="edit(r).artist" :maxlength="TITLE_MAX" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
                 </div>
                 <div class="review-acts">
@@ -132,8 +132,8 @@
                     :label="t('songs.accept')"
                     icon="pi pi-check"
                     data-act="accept"
-                    :disabled="!edit(r).title.trim() || busy"
-                    @click="keepRow($event, '[data-act=accept]', () => accept(r))"
+                    :disabled="busy"
+                    @click="filled($event) && keepRow($event, '[data-act=accept]', () => accept(r))"
                   />
                   <Select
                     :model-value="null"
@@ -320,6 +320,7 @@ import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { filled, vFilled } from '../../../src/admin/validity'
 
 type Review = Schemas['ReviewView']
 // The Host's limits, checked again there.

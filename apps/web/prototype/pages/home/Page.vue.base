@@ -45,10 +45,11 @@
         </div>
       </header>
       <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
-      <UpdateNotice @dismissed="keepFocus(firstTile)" />
+      <UpdateNotice @read="updateRead = true" @dismissed="keepFocus(firstTile)" />
 
       <section id="tiles" ref="tilesEl" tabindex="-1" :aria-label="t('home.tiles')">
-        <p v-if="!modules">{{ loadFailed ? t('home.loadFailed') : t('app.loading') }}</p>
+        <!-- The tiles wait for the update notice too, so its arrival moves nothing. -->
+        <p v-if="!modules || !updateRead">{{ loadFailed ? t('home.loadFailed') : t('app.loading') }}</p>
         <!-- One per stage: a save still running for another stage cannot move focus or announce here. -->
         <ArrangeTiles
           v-else-if="arranging"
@@ -158,7 +159,7 @@
                   v-for="d in [-1, 1] as const"
                   :key="d"
                   :label="d < 0 ? '−1' : '+1'"
-                  :aria-label="`${t(d < 0 ? 'counter.minusOne' : 'counter.plusOne')}：${live.counters[0].name}`"
+                  :aria-label="`${d < 0 ? '−1' : '+1'}：${live.counters[0].name}`"
                   size="small"
                   severity="secondary"
                   @click="tileAction(stepCounter(live.counters[0].id, d))"
@@ -198,37 +199,37 @@
     </main>
 
     <!-- Each drawer is its own component; they share this page's notice, run and busy (homeDrawer.ts). -->
-    <ConnectionsDrawer :overview="overview" :live="live" />
-    <ChatDrawer v-model:log="chatLog" :title="moduleName('chat')" :broadcaster-id="broadcasterId" :disconnected="live.status === 'failed'" />
-    <AlertsDrawer :title="moduleName('alerts')" />
-    <RedemptionDrawer :title="moduleName('redemption')" :recent="recent" />
-    <CheckinDrawer :title="moduleName('checkin')" :today="checkinToday" />
+    <ConnectionsDrawer v-if="seen.has('connections')" :overview="overview" :live="live" />
+    <ChatDrawer v-if="seen.has('chat')" v-model:log="chatLog" :title="moduleName('chat')" :broadcaster-id="broadcasterId" :disconnected="live.status === 'failed'" />
+    <AlertsDrawer v-if="seen.has('alerts')" :title="moduleName('alerts')" />
+    <RedemptionDrawer v-if="seen.has('redemption')" :title="moduleName('redemption')" :recent="recent" />
+    <CheckinDrawer v-if="seen.has('checkin')" :title="moduleName('checkin')" :today="checkinToday" />
     <!-- 呈現佇列 opens a drawer like the other tiles; the queue's own heading gives way to the drawer's title. -->
     <AppDrawer id="queue" :title="moduleName('queue')">
       <template #now>
         <QueueArea :status="live.queue" in-drawer />
       </template>
     </AppDrawer>
-    <SoundDrawer :title="moduleName('sound')" :sounds="sounds" />
-    <SceneDrawer :title="moduleName('scene')" :live="live" />
-    <MixerDrawer :title="moduleName('mixer')" :live="live" />
-    <CounterDrawer :title="moduleName('counter')" :counters="live.counters" />
-    <ScreenToolsDrawer :title="moduleName('screen-tools')" :live="live" />
-    <RehearsalDrawer :title="moduleName('rehearsal')" />
-    <ImageSizesDrawer :title="moduleName('image-sizes')" />
+    <SoundDrawer v-if="seen.has('sound')" :title="moduleName('sound')" :sounds="sounds" />
+    <SceneDrawer v-if="seen.has('scene')" :title="moduleName('scene')" :live="live" />
+    <MixerDrawer v-if="seen.has('mixer')" :title="moduleName('mixer')" :live="live" />
+    <CounterDrawer v-if="seen.has('counter')" :title="moduleName('counter')" :counters="live.counters" />
+    <ScreenToolsDrawer v-if="seen.has('screen-tools')" :title="moduleName('screen-tools')" :live="live" />
+    <RehearsalDrawer v-if="seen.has('rehearsal')" :title="moduleName('rehearsal')" />
+    <ImageSizesDrawer v-if="seen.has('image-sizes')" :title="moduleName('image-sizes')" />
     <AppDrawer id="stream-info" :title="moduleName('stream-info')" full-page="/stream-info">
       <template #now>
         <p>{{ t('streamInfo.tile') }}</p>
       </template>
     </AppDrawer>
-    <RewardsDrawer :title="moduleName('rewards')" />
+    <RewardsDrawer v-if="seen.has('rewards')" :title="moduleName('rewards')" />
     <AppDrawer id="polls" :title="moduleName('polls')" full-page="/polls">
       <template #now>
         <p>{{ t('polls.tile') }}</p>
       </template>
     </AppDrawer>
-    <CommandsDrawer :title="moduleName('commands')" />
-    <SongsDrawer :title="moduleName('songs')" :changed="songsChanged" />
+    <CommandsDrawer v-if="seen.has('commands')" :title="moduleName('commands')" />
+    <SongsDrawer v-if="seen.has('songs')" :title="moduleName('songs')" :changed="songsChanged" />
     <AppDrawer id="shoutouts" :title="moduleName('shoutouts')" full-page="/shoutouts">
       <template #now>
         <p v-if="lines.shoutouts.state === 'ready'">{{ lines.shoutouts.text }}</p>
@@ -239,8 +240,8 @@
         <p>{{ t('raids.tile') }}</p>
       </template>
     </AppDrawer>
-    <CreditsDrawer :title="moduleName('credits')" :credits="credits" />
-    <BgmDrawer :title="moduleName('bgm')" :live="live" :playlists="playlists" />
+    <CreditsDrawer v-if="seen.has('credits')" :title="moduleName('credits')" :credits="credits" />
+    <BgmDrawer v-if="seen.has('bgm')" :title="moduleName('bgm')" :live="live" :playlists="playlists" />
   </div>
 </template>
 
@@ -254,29 +255,12 @@ import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AppDrawer from './AppDrawer.vue'
-import AlertsDrawer from './AlertsDrawer.vue'
-import BgmDrawer from './BgmDrawer.vue'
-import ChatDrawer from './ChatDrawer.vue'
-import CheckinDrawer from './CheckinDrawer.vue'
-import CommandsDrawer from './CommandsDrawer.vue'
-import ConnectionsDrawer from './ConnectionsDrawer.vue'
-import CounterDrawer from './CounterDrawer.vue'
-import CreditsDrawer from './CreditsDrawer.vue'
-import ImageSizesDrawer from './ImageSizesDrawer.vue'
-import MixerDrawer from './MixerDrawer.vue'
-import RedemptionDrawer from './RedemptionDrawer.vue'
 import RedemptionList from './RedemptionList.vue'
-import RehearsalDrawer from './RehearsalDrawer.vue'
-import RewardsDrawer from './RewardsDrawer.vue'
-import SceneDrawer from './SceneDrawer.vue'
-import ScreenToolsDrawer from './ScreenToolsDrawer.vue'
-import SongsDrawer from './SongsDrawer.vue'
-import SoundDrawer from './SoundDrawer.vue'
 import { HOME_DRAWER } from './homeDrawer'
 import ArrangeTiles from './ArrangeTiles.vue'
 import { EMPTY_LOG, applyChat } from './chatLog'
@@ -306,6 +290,25 @@ import { tileLines, tileName } from './homeLines'
 import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
 
+// Each drawer's code loads when it first opens (`seen`); it stays mounted from then on, keeping its state.
+const AlertsDrawer = defineAsyncComponent(() => import('./AlertsDrawer.vue'))
+const BgmDrawer = defineAsyncComponent(() => import('./BgmDrawer.vue'))
+const ChatDrawer = defineAsyncComponent(() => import('./ChatDrawer.vue'))
+const CheckinDrawer = defineAsyncComponent(() => import('./CheckinDrawer.vue'))
+const CommandsDrawer = defineAsyncComponent(() => import('./CommandsDrawer.vue'))
+const ConnectionsDrawer = defineAsyncComponent(() => import('./ConnectionsDrawer.vue'))
+const CounterDrawer = defineAsyncComponent(() => import('./CounterDrawer.vue'))
+const CreditsDrawer = defineAsyncComponent(() => import('./CreditsDrawer.vue'))
+const ImageSizesDrawer = defineAsyncComponent(() => import('./ImageSizesDrawer.vue'))
+const MixerDrawer = defineAsyncComponent(() => import('./MixerDrawer.vue'))
+const RedemptionDrawer = defineAsyncComponent(() => import('./RedemptionDrawer.vue'))
+const RehearsalDrawer = defineAsyncComponent(() => import('./RehearsalDrawer.vue'))
+const RewardsDrawer = defineAsyncComponent(() => import('./RewardsDrawer.vue'))
+const SceneDrawer = defineAsyncComponent(() => import('./SceneDrawer.vue'))
+const ScreenToolsDrawer = defineAsyncComponent(() => import('./ScreenToolsDrawer.vue'))
+const SongsDrawer = defineAsyncComponent(() => import('./SongsDrawer.vue'))
+const SoundDrawer = defineAsyncComponent(() => import('./SoundDrawer.vue'))
+
 const { t, te, locale } = useI18n()
 const toast = useToast()
 // Set once: the app shell renders the target before any page (absent when a test mounts home alone).
@@ -318,6 +321,7 @@ const modules = ref<Schemas['ModuleState'][]>()
 const shared = useModules().modules
 watch(shared, (list) => list && (modules.value = list))
 const loadFailed = ref(false)
+const updateRead = ref(false)
 const busy = ref(false)
 // The chat template's problem, pushed as `template.status`; the last one known stays while the socket reconnects.
 const lastTemplate = shallowRef<Schemas['TemplateStatus']>()
@@ -348,6 +352,8 @@ let timer: number | undefined
 
 const drawer = useDrawer()
 watch(drawer.current, () => (notice.value = undefined))
+const seen = ref(new Set<string>())
+watch(drawer.current, (id) => id && seen.value.add(id), { immediate: true })
 // Kept here, not in the drawer, so messages keep arriving while it is closed.
 const chatLog = shallowRef(EMPTY_LOG)
 const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadCheckinToday, sounds, loadSounds, playlists, feed, reloadFeedSoon, credits, loadCredits, reloadCreditsSoon } = useHomeData(
@@ -660,6 +666,8 @@ onMounted(async () => {
   await run(async () => {})
   void loadSounds()
   void loadCredits()
+  // The opener is a tile: wait until the tiles are drawn.
+  await new Promise<void>((done) => watch(updateRead, (read) => read && done(), { immediate: true }))
   await focusReturnTarget()
 })
 onBeforeUnmount(() => {

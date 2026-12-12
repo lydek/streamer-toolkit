@@ -9,7 +9,7 @@
       <div class="controls">
         <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.search')" :placeholder="t('chatLog.search')" />
         <label for="chat-period" class="sr-only">{{ t('chatLog.period') }}</label>
-        <Select v-model="periodKey" input-id="chat-period" :options="periodOptions" option-label="label" option-value="value" />
+        <Select v-model="periodKey" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
         <span class="check">
           <Checkbox v-model="hideBots" input-id="hide-bots" binary />
           <label for="hide-bots">{{ t('chatLog.hideBots') }}</label>

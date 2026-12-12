@@ -79,7 +79,7 @@
         </section>
       </div>
 
-      <FormPanel class="new" :heading="t('polls.new')">
+      <FormPanel data-fields class="new" :heading="t('polls.new')">
         <template #aside>
           <SelectButton
             v-model="kind"
@@ -92,7 +92,7 @@
         <FormRow :label="t('polls.question')" input-id="polls-question">
           <InputText
             id="polls-question"
-            v-model="title"
+            v-model="title" v-filled
             class="wide"
             :maxlength="kind === 'poll' ? TITLE_MAX : PREDICTION_TITLE_MAX"
             :placeholder="t(kind === 'poll' ? 'polls.questionHint' : 'polls.predictionHint')"
@@ -102,7 +102,7 @@
           <div class="options" role="group" aria-labelledby="polls-options">
             <span v-for="(_, i) in choices" :key="i" class="option">
               <InputText
-                v-model="choices[i]"
+                v-model="choices[i]" v-filled="enoughChoices ? false : undefined"
                 :maxlength="CHOICE_MAX"
                 :placeholder="t('polls.option', { n: i + 1 })"
                 :aria-label="t('polls.option', { n: i + 1 })"
@@ -125,14 +125,14 @@
           </div>
         </FormRow>
         <FormRow :label="t(kind === 'poll' ? 'polls.duration' : 'polls.window')" input-id="polls-duration">
-          <Select v-model="seconds" input-id="polls-duration" :options="durations" option-label="label" option-value="value" />
+          <Select v-model="seconds" input-id="polls-duration" :aria-label="t(kind === 'poll' ? 'polls.duration' : 'polls.window')" :options="durations" option-label="label" option-value="value" />
         </FormRow>
         <template #foot>
           <template v-if="kind === 'poll'">
-            <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="!ready || busy || !templates" @click="save" />
-            <Button :label="t('polls.start')" :disabled="!ready || busy || poll?.status === 'active'" @click="start(draft())" />
+            <Button :label="t('polls.save')" icon="pi pi-bookmark" text :disabled="busy || !templates" @click="filled($event) && save()" />
+            <Button :label="t('polls.start')" :disabled="busy || poll?.status === 'active'" @click="filled($event) && start(draft())" />
           </template>
-          <Button v-else :label="t('polls.start')" :disabled="!ready || busy || predictionOn" @click="startPrediction" />
+          <Button v-else :label="t('polls.start')" :disabled="busy || predictionOn" @click="filled($event) && startPrediction()" />
         </template>
       </FormPanel>
 
@@ -183,6 +183,7 @@ import { shortClockText } from '../clock'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
+import { filled, vFilled } from './validity'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -256,7 +257,7 @@ const predictionState = computed(() => {
   }
   return t(`polls.predictionStatus.${p.status}`)
 })
-const ready = computed(() => !!title.value.trim() && choices.value.filter((c) => c.trim()).length >= MIN_CHOICES)
+const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= MIN_CHOICES)
 
 const { failed: loadFailed, invalidate: contestWritten } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls')),

@@ -10,7 +10,7 @@
       </FormRow>
       <FormRow :label="t('avatar.outfits.reward')" input-id="av-reward">
         <Select
-          input-id="av-reward"
+          input-id="av-reward" :aria-label="t('avatar.outfits.reward')"
           :model-value="preview?.outfitReward"
           :options="preview ? [preview.outfitReward] : []"
           :placeholder="t('avatar.outfits.noReward')"

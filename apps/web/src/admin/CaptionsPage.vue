@@ -7,10 +7,10 @@
         <template #hint><span id="cap-on-hint">{{ t('captions.onHint') }}</span></template>
       </FormRow>
       <FormRow :label="t('captions.mic')" input-id="cap-mic">
-        <Select input-id="cap-mic" :model-value="preview?.mic" :options="preview ? [preview.mic] : []" :placeholder="t('captions.noMic')" disabled />
+        <Select input-id="cap-mic" :aria-label="t('captions.mic')" :model-value="preview?.mic" :options="preview ? [preview.mic] : []" :placeholder="t('captions.noMic')" disabled />
       </FormRow>
       <FormRow :label="t('captions.language')" input-id="cap-language">
-        <Select v-model="language" input-id="cap-language" :options="LANGUAGES" />
+        <Select v-model="language" input-id="cap-language" :aria-label="t('captions.language')" :options="LANGUAGES" />
       </FormRow>
       <FormRow :label="t('captions.offWhenSinging')" label-id="cap-singing" end>
         <ToggleSwitch disabled aria-labelledby="cap-singing" />

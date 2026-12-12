@@ -10,7 +10,7 @@
           </div>
         </template>
         <FormRow :label="t('chatWindow.style')" input-id="cw-style">
-          <Select v-model="look.style" input-id="cw-style" :options="styles" option-label="label" option-value="value" :disabled="!loaded" append-to="self" @update:model-value="save" />
+          <Select v-model="look.style" input-id="cw-style" :aria-label="t('chatWindow.style')" :options="styles" option-label="label" option-value="value" :disabled="!loaded" append-to="self" @update:model-value="save" />
         </FormRow>
         <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
           <span class="range">

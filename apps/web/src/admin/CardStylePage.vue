@@ -82,7 +82,7 @@
         <FormRow :label="t('cardStyle.animation')" input-id="cs-animation">
           <Select
             v-model="form.animation"
-            input-id="cs-animation"
+            input-id="cs-animation" :aria-label="t('cardStyle.animation')"
             :options="ANIMATIONS"
             :option-label="(a: string) => t(`cardStyle.animations.${a}`)"
           />

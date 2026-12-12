@@ -123,7 +123,7 @@ describe('adding, editing and deleting', () => {
     await w.get('#rwd-cost').setValue('200')
     await w.get('#rwd-cost').trigger('blur')
     expect(w.text()).toContain(t('rewards.dialog.titleTaken'))
-    expect(w.get('.reward-dialog').findAll('button').find((b) => b.text() === t('rewards.dialog.save'))!.attributes('disabled')).toBeDefined()
+    expect((w.get('#rwd-name').element as HTMLInputElement).validationMessage).toBe(t('rewards.dialog.titleTaken'))
     await w.get('#rwd-form').trigger('submit')
     expect(post).not.toHaveBeenCalled()
 
@@ -177,8 +177,6 @@ describe('taking over a reward made in the Twitch dashboard', () => {
       this.open = true
     }
   })
-  const okButton = (w: Awaited<ReturnType<typeof open>>) =>
-    w.get('.takeover-dialog').findAll('button').find((b) => b.text() === t('rewards.takeover.ok'))!
 
   it('asks for a new name, then says what still uses the original', async () => {
     const post = vi.fn(() => ok({ id: 'r-new', moved: ['checkin'], not_moved: ['sound'], pause_failed: true }))
@@ -189,9 +187,10 @@ describe('taking over a reward made in the Twitch dashboard', () => {
     // Prefilled with the original's name, which Twitch would refuse.
     expect((w.get('#tk-name').element as HTMLInputElement).value).toBe('Hydrate!')
     expect(w.get('#tk-help').text()).toBe(t('rewards.takeover.sameName'))
-    expect(okButton(w).attributes('disabled')).toBeDefined()
+    const refused = () => (w.get('#tk-name').element as HTMLInputElement).validationMessage
+    expect(refused()).toBe(t('rewards.takeover.sameName'))
     await w.get('#tk-name').setValue('喝水提醒')
-    expect(okButton(w).attributes('disabled')).toBeDefined()
+    expect(refused()).toBe(t('rewards.takeover.sameName'))
 
     await w.get('#tk-name').setValue('Hydrate! 2')
     await w.get('#tk-form').trigger('submit')

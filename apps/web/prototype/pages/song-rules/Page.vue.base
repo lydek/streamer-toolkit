@@ -47,8 +47,8 @@
               </li>
             </ul>
             <form class="add-name" @submit.prevent="block">
-              <InputText id="sr-blocked" v-model="name" :maxlength="25" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
-              <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" :disabled="!name.trim()" />
+              <InputText id="sr-blocked" v-model="name" v-filled :maxlength="25" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
+              <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
             </form>
           </div>
         </FormRow>
@@ -145,6 +145,7 @@ import FormRow from './FormRow.vue'
 import { hintText } from '../overlay/songs/hint'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import { vFilled } from './validity'
 
 type Body = Schemas['SongRulesBody']
 type Category = Schemas['CategoryView']

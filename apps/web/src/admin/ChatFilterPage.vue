@@ -9,7 +9,7 @@
               <span class="action">
                 <Select
                   v-model="rules[r].action"
-                  :input-id="`cf-${r}`"
+                  :input-id="`cf-${r}`" :aria-label="t(`chatFilter.rule.${r}.name`)"
                   :options="ACTIONS"
                   :option-label="(a: string) => t(`chatFilter.actions.${a}`)"
                 />

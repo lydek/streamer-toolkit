@@ -79,6 +79,16 @@ it('starts a raid with the chat message first, and cancels it', async () => {
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'success', summary: t('raids.canceled') }))
 })
 
+it('says why an empty channel is not raided on Enter', async () => {
+  const post = vi.fn(() => ok())
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  const w = await open(ALL)
+  const report = vi.spyOn(w.get('#raid-channel').element as HTMLInputElement, 'reportValidity')
+  await w.get('#raid-channel').trigger('keydown', { key: 'Enter' })
+  expect(report).toHaveBeenCalled()
+  expect(post).not.toHaveBeenCalled()
+})
+
 it('saves the message as it changes', async () => {
   const put = vi.fn(() => ok({ message: '出發 {頻道}', exclude_days: 7 }))
   vi.spyOn(client, 'PUT').mockImplementation(put as never)

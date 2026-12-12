@@ -7,7 +7,7 @@
       <form id="rwd-form" class="form-grid" @submit.prevent="save">
         <div class="field span2">
           <label for="rwd-name">{{ t('rewards.dialog.name') }}</label>
-          <InputText id="rwd-name" v-model="form.title" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
+          <InputText id="rwd-name" v-model="form.title" v-filled="titleProblem" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
           <span v-if="titleProblem" id="rwd-name-problem" class="hint">{{ titleProblem }}</span>
         </div>
         <div class="field span2">
@@ -16,7 +16,7 @@
         </div>
         <div class="field">
           <label for="rwd-cost">{{ t('rewards.cost') }}</label>
-          <InputNumber v-model="form.cost" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
+          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
         </div>
         <div class="field">
           <label for="rwd-color">{{ t('rewards.dialog.color') }}</label>
@@ -29,7 +29,7 @@
         </div>
         <div class="field">
           <label for="rwd-cooldown">{{ t('rewards.cooldown') }}</label>
-          <Select v-model="form.cooldown" input-id="rwd-cooldown" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
+          <Select v-model="form.cooldown" input-id="rwd-cooldown" :aria-label="t('rewards.cooldown')" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
         </div>
         <div class="field">
           <label for="rwd-max">{{ t('rewards.dialog.maxPerStream') }}</label>
@@ -50,13 +50,13 @@
           text
           class="delete"
           :disabled="busy"
-          @click="deleting = true"
+          @click="ask(true)"
         />
         <Button
           :label="t('rewards.dialog.save')"
           type="submit"
           form="rwd-form"
-          :disabled="busy || !form.title.trim() || !form.cost || !!titleProblem"
+          :disabled="busy"
         />
         <Button :label="t('features.cancel')" text @click="dialog?.close()" />
       </div>
@@ -69,8 +69,8 @@
       </ul>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
-        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" autofocus @click="remove" />
-        <Button :label="t('features.cancel')" text @click="deleting = false" />
+        <Button :label="t('rewards.dialog.delete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button :label="t('features.cancel')" text autofocus @click="ask(false)" />
       </div>
     </template>
   </AppDialog>
@@ -83,13 +83,14 @@ import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { rewardDeleted } from './pendingCounts'
 import { successToast } from './toasts'
+import { vFilled } from './validity'
 
 type Reward = Schemas['ChannelReward']
 // Twitch's limits, checked again by the Host.
@@ -131,6 +132,12 @@ const cooldowns = computed(() =>
 const titleProblem = computed(() =>
   others.value.includes(form.title.trim().toLowerCase()) ? t('rewards.dialog.titleTaken') : '',
 )
+
+// The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
+function ask(on: boolean) {
+  deleting.value = on
+  void nextTick(() => document.querySelector<HTMLElement>(on ? '.reward-dialog [autofocus]' : '.reward-dialog .delete')?.focus())
+}
 
 /** `reward`: edit it; none: add one. `titles`: every reward's title on the channel; `used`: what uses it. */
 function open(reward: Reward | undefined, titles: string[], used: string[] = []) {

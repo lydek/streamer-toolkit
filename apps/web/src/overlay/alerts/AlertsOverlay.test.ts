@@ -332,6 +332,22 @@ describe('AlertsOverlay', () => {
     wrapper.unmount()
   })
 
+  it('under reduced motion a preview keeps the alert on screen instead of replaying it', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const wrapper = preview()
+    loads[0].release('old')
+    post(alert(1, 6000))
+    await flushPromises()
+    vi.advanceTimersByTime(6100)
+    expect(titles()).toHaveLength(1)
+    post(changed)
+    loads[1].release('new')
+    await flushPromises()
+    expect(document.querySelectorAll('.new [data-field="title"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('an alert on screen carries on in a new template for the rest of its time', async () => {
     vi.useFakeTimers()
     const wrapper = preview()

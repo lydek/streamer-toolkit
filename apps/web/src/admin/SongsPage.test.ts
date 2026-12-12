@@ -264,7 +264,7 @@ it('shows reviews only while there are some, with the suggested song filled in',
   expect((first.get(`input[aria-label="${t('songList.artist')}"]`).element as HTMLInputElement).value).toBe('周杰倫')
   expect(second.text()).toContain(t('songs.noMatch'))
   // Nothing to queue until a title is typed or picked.
-  expect(second.findAll('button').find((b) => b.text() === t('songs.accept'))!.attributes('disabled')).toBeDefined()
+  expect((second.get(`input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).validationMessage).toBe(t('app.required'))
 })
 
 it('queues a review as typed, and skips another', async () => {

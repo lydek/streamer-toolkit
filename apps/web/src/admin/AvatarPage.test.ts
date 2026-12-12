@@ -118,6 +118,20 @@ describe('AvatarPage', () => {
     })
   })
 
+  it('keeps a typed or pasted count whole', async () => {
+    client.GET.mockImplementation(async () => ({ data: [], response: new Response(null, { status: 200 }) }) as never)
+    const w = await page()
+    await w.findAll('button').find((b) => b.text() === t('avatar.add'))!.trigger('click')
+    await w.get('#vtp-name').setValue('丟球')
+    const count = w.get('.vtp-step input[id$="-n"]')
+    await count.setValue('1.5')
+    await count.trigger('blur')
+    await w.get('#vtp-form').trigger('submit')
+    const [, sent] = client.POST.mock.calls.at(-1) as unknown as [string, { body: { steps: { amount: { count: number } }[] } }]
+    // Rounded, not read as 15.
+    expect(sent.body.steps[0].amount.count).toBe(2)
+  })
+
   it('binds events and a reward, keeps a saved reward Twitch no longer lists, and refuses damage on health at 0', async () => {
     const hit = { kind: 'throw', item: 0, amount: { mode: 'once', count: 1 }, damage: 5 }
     const fall = { id: 'f1', name: '倒地', steps: [hit], triggers: [{ kind: 'reward', reward_id: 'gone', title: '丟東西' }] }

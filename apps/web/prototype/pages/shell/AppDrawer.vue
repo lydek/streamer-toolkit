@@ -107,8 +107,9 @@ function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && !e.defaultPrevented && isOpen.value && !modal.value && !document.querySelector('dialog[open]')) close()
 }
 
+// `mounted` too: the home page mounts a drawer that is already open.
 watch(
-  isOpen,
+  () => mounted.value && isOpen.value,
   (open) => {
     if (!open) return closeDialog()
     if (modal.value) openDialog()

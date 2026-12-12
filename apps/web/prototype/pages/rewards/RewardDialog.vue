@@ -7,7 +7,7 @@
       <form id="rwd-form" class="form-grid" @submit.prevent="save">
         <div class="field span2">
           <label for="rwd-name">{{ t('rewards.dialog.name') }}</label>
-          <InputText id="rwd-name" v-model="form.title" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
+          <InputText id="rwd-name" v-model="form.title" v-filled="titleProblem" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
           <span v-if="titleProblem" id="rwd-name-problem" class="hint">{{ titleProblem }}</span>
         </div>
         <div class="field span2">
@@ -16,7 +16,7 @@
         </div>
         <div class="field">
           <label for="rwd-cost">{{ t('rewards.cost') }}</label>
-          <InputNumber v-model="form.cost" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
+          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
         </div>
         <div class="field">
           <label for="rwd-color">{{ t('rewards.dialog.color') }}</label>
@@ -29,7 +29,7 @@
         </div>
         <div class="field">
           <label for="rwd-cooldown">{{ t('rewards.cooldown') }}</label>
-          <Select v-model="form.cooldown" input-id="rwd-cooldown" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
+          <Select v-model="form.cooldown" input-id="rwd-cooldown" :aria-label="t('rewards.cooldown')" :options="cooldowns" option-label="label" option-value="value" append-to="self" />
         </div>
         <div class="field">
           <label for="rwd-max">{{ t('rewards.dialog.maxPerStream') }}</label>
@@ -56,7 +56,7 @@
           :label="t('rewards.dialog.save')"
           type="submit"
           form="rwd-form"
-          :disabled="busy || !form.title.trim() || !form.cost || !!titleProblem"
+          :disabled="busy"
         />
         <Button :label="t('features.cancel')" text @click="dialog?.close()" />
       </div>
@@ -90,6 +90,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { rewardDeleted } from '../../../src/admin/pendingCounts'
 import { successToast } from '../../../src/admin/toasts'
+import { vFilled } from '../../../src/admin/validity'
 
 type Reward = Schemas['ChannelReward']
 // Twitch's limits, checked again by the Host.

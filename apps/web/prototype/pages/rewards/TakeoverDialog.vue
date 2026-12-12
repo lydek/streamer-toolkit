@@ -6,12 +6,12 @@
     <p>{{ t('rewards.takeover.text') }}</p>
     <form id="tk-form" @submit.prevent="takeOver">
       <label for="tk-name" class="label">{{ t('rewards.takeover.name') }}</label>
-      <InputText id="tk-name" v-model="title" :maxlength="TITLE_MAX" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
+      <InputText id="tk-name" v-model="title" v-filled="same ? t('rewards.takeover.sameName') : ''" :maxlength="TITLE_MAX" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
       <p id="tk-help" class="help">{{ problem || t('rewards.takeover.help') }}</p>
     </form>
     <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
     <div class="buttons sheet-actions">
-      <Button :label="t('rewards.takeover.ok')" type="submit" form="tk-form" :disabled="busy || !title.trim() || same" />
+      <Button :label="t('rewards.takeover.ok')" type="submit" form="tk-form" :disabled="busy" />
       <Button :label="t('features.cancel')" text autofocus @click="dialog?.close()" />
     </div>
   </AppDialog>
@@ -27,6 +27,7 @@ import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { successToast, warnToast } from '../../../src/admin/toasts'
+import { vFilled } from '../../../src/admin/validity'
 
 const TITLE_MAX = 45
 
