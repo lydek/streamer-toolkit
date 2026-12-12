@@ -87,7 +87,7 @@ async function test(kind: AlertKind) {
   :deep(.volumes.extra .slot-head),
   :deep(.volumes.extra .slot-row) {
     display: grid;
-    grid-template-columns: 6rem minmax(0, 11rem) minmax(11rem, 1fr) 9rem 5.5rem;
+    grid-template-columns: 6rem minmax(0, 11rem) minmax(11rem, 1fr) 10.5rem 5.5rem;
   }
 }
 
