@@ -2,7 +2,8 @@
 //! one falls back to the idle picture). Thin module, no database: `sets.json` and the pictures live together in the
 //! data folder's `mic-avatar/`, and the pictures are read from `GET /media/mic-avatar/{name}` (read-only, no token).
 //! The first set created is in use; the set in use cannot be deleted while another set exists. Admin routes; the
-//! caller adds the token check. `detect` reads the mic and says whether 跳跳 is talking, idle or AFK.
+//! caller adds the token check. `detect` reads the mic and says whether 跳跳 is talking, idle or AFK; `config` tells the overlay which pictures and
+//! animation to show.
 
 use std::{
     collections::HashSet,
@@ -29,7 +30,9 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::admin::{ErrorBody, error};
 
+pub(crate) mod config;
 pub(crate) mod detect;
+pub(crate) use config::MicConfigEvent;
 pub(crate) use detect::{MicStateEvent, STATE_EVENT};
 
 /// The largest picture accepted.
@@ -42,18 +45,21 @@ pub(crate) struct MicAvatarState {
     dir: PathBuf,
     /// One read-modify-write of `sets.json` at a time.
     lock: Arc<Mutex<()>>,
+    /// Told after every change of the sets, so the overlay follows.
+    config: Arc<config::Feed>,
 }
 
 impl MicAvatarState {
-    pub(crate) fn new(data_dir: &Path) -> Self {
+    pub(crate) fn new(data_dir: &Path, config: Arc<config::Feed>) -> Self {
         Self {
             dir: data_dir.join("mic-avatar"),
             lock: Arc::default(),
+            config,
         }
     }
 }
 
-pub(crate) fn routes(data_dir: &Path) -> Router {
+pub(crate) fn routes(data_dir: &Path, config: Arc<config::Feed>) -> Router {
     Router::new()
         .route(
             "/api/admin/mic-avatar/sets",
@@ -68,7 +74,7 @@ pub(crate) fn routes(data_dir: &Path) -> Router {
             "/api/admin/mic-avatar/pictures",
             post(upload_picture).layer(DefaultBodyLimit::max(MAX_BYTES)),
         )
-        .with_state(MicAvatarState::new(data_dir))
+        .with_state(MicAvatarState::new(data_dir, config))
 }
 
 /// The read-only picture files the overlay and the page show: `GET /media/mic-avatar/{name}`, no token.
@@ -98,7 +104,6 @@ struct StoredSet {
 
 /// Which picture the avatar shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[allow(dead_code)] // The overlay reads it.
 pub(crate) enum Look {
     Idle,
     Talk,
@@ -107,7 +112,6 @@ pub(crate) enum Look {
 
 impl StoredSet {
     /// The file shown for `look`: a talking or AFK picture left out falls back to the idle one.
-    #[allow(dead_code)] // The overlay reads it.
     pub(crate) fn picture(&self, look: Look) -> &str {
         let own = match look {
             Look::Idle => None,
@@ -183,6 +187,7 @@ fn update<T>(
             tracing::warn!(error = %e, picture = %gone, "mic avatar picture not removed");
         }
     }
+    s.config.publish();
     Ok(out)
 }
 

@@ -18,6 +18,7 @@ fn tune(smoothing: u8, afk_minutes: u8) -> Tune {
         threshold: 30,
         smoothing,
         afk_minutes,
+        ..MicAvatarSettings::default()
     })
 }
 
@@ -226,6 +227,7 @@ impl Rig {
                 threshold: 30,
                 smoothing: 0,
                 afk_minutes: 0,
+                ..MicAvatarSettings::default()
             };
         })
         .unwrap();

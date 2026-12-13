@@ -1611,6 +1611,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mic-avatar/animation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The animation in use. */
+        get: operations["get_animation"];
+        /** Saves the animation; the overlay applies it at once. */
+        put: operations["put_animation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/mic-avatar/detect": {
         parameters: {
             query?: never;
@@ -6214,6 +6232,36 @@ export interface components {
             /** @description 1–100 characters after trimming. */
             title: string;
         };
+        /**
+         * @description How 跳跳's overlay switches pictures: 跳一下, 淡入淡出, 縮放, 滑入 or 直接切換.
+         * @enum {string}
+         */
+        MicAnimation: "bounce" | "fade" | "zoom" | "slide" | "cut";
+        /** @description How the overlay switches pictures. */
+        MicAnimationBody: {
+            animation: components["schemas"]["MicAnimation"];
+        };
+        /** @description The `payload` of a `mic-avatar.config` event. */
+        MicConfig: {
+            animation: components["schemas"]["MicAnimation"];
+            /** @description The module is on. */
+            enabled: boolean;
+            images: components["schemas"]["MicImages"] | null;
+        };
+        /** @description A `mic-avatar.config` event exactly as `/ws/overlay` and `/ws/admin` send it; the snapshot keeps only the latest. */
+        MicConfigEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["MicConfig"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["MicConfigType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        MicConfigType: "mic-avatar.config";
         /** @description 跳跳's mic and tuning. */
         MicDetect: {
             /**
@@ -6233,6 +6281,12 @@ export interface components {
              * @description Speaking threshold, 0 to 100 % of the mixer meter's scale (-60 to 0 dB).
              */
             threshold: number;
+        };
+        /** @description The three pictures of the set in use, as addresses; a left-out one is the idle picture. */
+        MicImages: {
+            afk: string;
+            idle: string;
+            talking: string;
         };
         /** @description A stored picture. */
         MicPicture: {
@@ -7477,6 +7531,8 @@ export interface components {
             "counter.values": components["schemas"]["CounterValuesEvent"][];
             /** @description At most one: the latest leaderboard. */
             "leaderboard.update": components["schemas"]["LeaderboardEvent"][];
+            /** @description At most one: what 跳跳's overlay shows (set in use, animation, module on). */
+            "mic-avatar.config"?: components["schemas"]["MicConfigEvent"][];
             /** @description At most one: 跳跳's state, published once at start. */
             "mic-avatar.state"?: components["schemas"]["MicStateEvent"][];
             /** @description At most one: the latest streaming-software state. */
@@ -12595,6 +12651,63 @@ export interface operations {
                 };
             };
             /** @description `leaderboard.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_animation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicAnimationBody"];
+                };
+            };
+        };
+    };
+    put_animation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicAnimationBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mic_avatar.invalid_animation`: not one of the five */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 // Pages drawn ahead of their backend (UI-G): they render the prototype's layout empty, with backend actions disabled.
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
-import { client } from './api'
 import ModesPage from './ModesPage.vue'
 import ViewersPage from './ViewersPage.vue'
 import RolesPage from './RolesPage.vue'
@@ -17,7 +16,6 @@ import GoalsPage from './GoalsPage.vue'
 import MusicRequestsPage from './MusicRequestsPage.vue'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
-import MicAvatarPage from './MicAvatarPage.vue'
 import OutfitsPage from './OutfitsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -85,17 +83,6 @@ describe('虛擬形象', () => {
     expect(button(w, t('avatar.setup')).attributes('disabled')).toBeDefined()
     expect(w.get('.empty').text()).toBe(t('avatar.noInteractions'))
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
-  })
-
-  it('跳跳: shows the mic settings and no image sets yet', async () => {
-    vi.stubGlobal('WebSocket', class { close() {} })
-    const get = vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({ data: path === '/api/admin/mic-avatar/sets' ? { sets: [], active: null } : path === '/api/admin/mic-avatar/detect' ? { input: null, threshold: 30, smoothing: 60, afkMinutes: 3 } : [], response: new Response(null, { status: 200 }) })) as never)
-    const w = await page(MicAvatarPage, '/mic-avatar')
-    await flushPromises()
-    expect(w.get('h1').text()).toBe(t('pages.micAvatar.name'))
-    expect(w.get('.none').text()).toBe(t('avatar.mic.noSets'))
-    expect(button(w, t('avatar.addSet')).attributes('disabled')).toBeUndefined()
-    get.mockRestore()
   })
 
   it('換裝: shows no outfits and no reward to pick', async () => {

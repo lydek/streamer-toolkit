@@ -60,7 +60,7 @@ export const FEATURES: Feature[] = [
   { id: 'goals', group: 'media', icon: 'pi pi-flag', pages: ['/goals'] },
   { id: 'captions', group: 'media', icon: 'pi pi-align-left', pages: ['/captions'] },
   { id: 'avatar', group: 'media', icon: 'pi pi-face-smile', pages: ['/avatar'], module: 'avatar', needs: 'program' },
-  { id: 'micAvatar', group: 'media', icon: 'pi pi-microphone', pages: ['/mic-avatar'], needs: 'obs' },
+  { id: 'micAvatar', group: 'media', icon: 'pi pi-microphone', pages: ['/mic-avatar'], module: 'mic-avatar', needs: 'obs' },
   { id: 'outfits', group: 'media', icon: 'pi pi-user', pages: ['/outfits'], needs: 'program' },
   { id: 'overlayLook', group: 'media', icon: 'pi pi-palette', pages: ['/overlay-look'], fixed: true },
   { id: 'imageSizes', group: 'media', icon: 'pi pi-image', pages: ['/image-sizes'], fixed: true },
@@ -177,7 +177,7 @@ export type Service = Schemas['ExternalService']
 /** The features that cannot work without each service (built or not); the pages and the feature list warn by it. */
 export const SERVICE_NEEDS: Record<Service, string[]> = {
   twitch: ['streamInfo', 'songs', 'chat', 'chatFilter', 'bot', 'alerts', 'polls', 'rewards', 'redemption', 'checkin', 'viewers', 'roles', 'leaderboard', 'credits', 'shoutouts', 'raids', 'marathon', 'goals'],
-  obs: ['scenes', 'mixer', 'music', 'obsSources'],
+  obs: ['scenes', 'mixer', 'music', 'obsSources', 'micAvatar'],
 }
 export const servicesOf = (featureId: string) => (Object.keys(SERVICE_NEEDS) as Service[]).filter((s) => SERVICE_NEEDS[s].includes(featureId))
 /** The feature a page belongs to. */

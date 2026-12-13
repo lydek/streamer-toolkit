@@ -1,6 +1,6 @@
 <template>
   <!-- 虛擬形象 › 跳跳: the mic avatar that swaps images for talking, idle and AFK. -->
-  <FullPage :status="t('avatar.mic.summary')">
+  <FullPage :status="t('avatar.mic.summary')" overlay="mic-avatar">
     <div class="mic-avatar">
       <FormPanel>
         <template v-if="form">
@@ -49,12 +49,13 @@
             </span>
           </FormRow>
         </template>
-        <FormRow :label="t('avatar.mic.animation')" input-id="av-animation">
+        <FormRow v-if="animation" :label="t('avatar.mic.animation')" input-id="av-animation">
           <Select
-            v-model="animation"
+            :model-value="animation"
             input-id="av-animation" :aria-label="t('avatar.mic.animation')"
             :options="ANIMATIONS"
             :option-label="(a: string) => t(`avatar.mic.animations.${a}`)"
+            @update:model-value="saveAnimation"
           />
         </FormRow>
       </FormPanel>
@@ -109,12 +110,11 @@ import MicSetDialog from './MicSetDialog.vue'
 import { obsReady } from './scenes'
 import { errorToast, successToast } from './toasts'
 
-const ANIMATIONS = ['bounce', 'fade', 'zoom', 'slide', 'cut']
+const ANIMATIONS: Schemas['MicAnimation'][] = ['bounce', 'fade', 'zoom', 'slide', 'cut']
 const SLOTS = ['idle', 'talk', 'afk'] as const
 
 const { t } = useI18n()
 const toast = useToast()
-const animation = ref('bounce')
 
 /** Which picture each state shows, by the locale's state names. */
 const LOOKS = { idle: 'idle', talking: 'talk', afk: 'afk' } as const
@@ -168,6 +168,22 @@ async function save(change: Partial<Schemas['MicDetect']>) {
   await inOrder(() => api(client.PUT('/api/admin/mic-avatar/detect', { body: next })), loadForm)
 }
 
+/** How the overlay switches pictures; undefined until loaded. */
+const animation = ref<Schemas['MicAnimation']>()
+async function loadAnimation() {
+  try {
+    animation.value = (await api(client.GET('/api/admin/mic-avatar/animation'))).animation
+  } catch (e) {
+    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+  }
+}
+
+/** Saves the animation; the overlay applies it at once. A refused save puts the saved one back. */
+async function saveAnimation(next: Schemas['MicAnimation']) {
+  animation.value = next
+  await inOrder(() => api(client.PUT('/api/admin/mic-avatar/animation', { body: { animation: next } })), loadAnimation)
+}
+
 /** The image sets; undefined until loaded. */
 const list = shallowRef<Schemas['MicSets']>()
 const loadFailed = ref('')
@@ -184,6 +200,7 @@ async function load() {
 }
 void load()
 void loadForm()
+void loadAnimation()
 
 async function use(set: Schemas['MicSet'], at: number) {
   try {

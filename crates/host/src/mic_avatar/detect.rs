@@ -336,16 +336,15 @@ pub(crate) async fn put_detect(
     if !body.valid() {
         return error(StatusCode::BAD_REQUEST, "mic_avatar.invalid_detect");
     }
-    let next = MicAvatarSettings {
-        input: body.input,
-        threshold: body.threshold,
-        smoothing: body.smoothing,
-        afk_minutes: body.afk_minutes,
-    };
-    if settings::update(&d.data_dir, |s| s.mic_avatar = next.clone()).is_err() {
+    let saved = settings::update(&d.data_dir, |s| {
+        let mic = &mut s.mic_avatar;
+        (mic.input, mic.threshold) = (body.input, body.threshold);
+        (mic.smoothing, mic.afk_minutes) = (body.smoothing, body.afk_minutes);
+    });
+    let Ok(saved) = saved else {
         return error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed");
-    }
-    d.tune.send_replace(next);
+    };
+    d.tune.send_replace(saved.mic_avatar);
     StatusCode::NO_CONTENT.into_response()
 }
 

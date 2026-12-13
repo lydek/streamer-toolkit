@@ -413,7 +413,9 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         broadcaster: broadcaster.clone(),
     });
     let credits_files = credits::file_routes(config.data_dir.clone());
-    let mic_avatar_routes = mic_avatar::routes(&config.data_dir);
+    let mic_config =
+        mic_avatar::config::start(config.data_dir.clone(), bus.clone(), modules.clone());
+    let mic_avatar_routes = mic_avatar::routes(&config.data_dir, mic_config.clone());
     let mic_avatar_files = mic_avatar::file_routes(&config.data_dir);
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),
@@ -604,6 +606,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clips::shoutout_routes(shoutouts),
         credits_routes,
         mic_avatar_routes,
+        mic_avatar::config::routes(mic_config),
         mic_avatar::detect::routes(mic_detection),
         bgm::routes(music.clone(), player, bus.clone()),
         counter::routes(counters),

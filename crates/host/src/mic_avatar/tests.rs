@@ -1,6 +1,10 @@
 use super::*;
 use axum::{body::Body, http::Request};
 use serde_json::{Value, json};
+use toolkit_core::{
+    bus::EventBus,
+    modules::{self, Modules},
+};
 use tower::ServiceExt;
 
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n rest";
@@ -8,21 +12,42 @@ const GIF: &[u8] = b"GIF89a rest";
 
 struct Harness {
     dir: PathBuf,
+    bus: Arc<EventBus>,
+    modules: Arc<Modules>,
+    feed: Arc<config::Feed>,
     _tmp: tempfile::TempDir,
 }
 
 impl Harness {
     fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let bus = Arc::new(EventBus::default());
+        let modules = Arc::new(Modules::load(dir.clone()));
         Self {
-            dir: tmp.path().to_path_buf(),
+            feed: config::start(dir.clone(), bus.clone(), modules.clone()),
+            dir,
+            bus,
+            modules,
             _tmp: tmp,
         }
     }
 
+    /// The `mic-avatar.config` a socket would get in its snapshot.
+    fn config(&self) -> Value {
+        let snapshot: Value = serde_json::from_str(&self.bus.subscribe().0).unwrap();
+        let events = snapshot["payload"][config::CONFIG_EVENT]
+            .as_array()
+            .unwrap();
+        assert_eq!(events.len(), 1, "one retained config");
+        events[0]["payload"].clone()
+    }
+
     /// A fresh router on the same folder, as after a restart.
     async fn send(&self, req: Request<Body>) -> (StatusCode, Response) {
-        let app = routes(&self.dir).merge(file_routes(&self.dir));
+        let app = routes(&self.dir, self.feed.clone())
+            .merge(config::routes(self.feed.clone()))
+            .merge(file_routes(&self.dir));
         let res = app.oneshot(req).await.unwrap();
         (res.status(), res)
     }
@@ -402,4 +427,91 @@ async fn pictures_are_served_by_name_with_a_fixed_type_and_nothing_outside_the_f
     // The listing is not a file route either.
     let (status, _) = h.send(get("/media/mic-avatar/".into())).await;
     assert_ne!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn the_overlay_config_follows_the_set_in_use_the_animation_and_the_module() {
+    let h = Harness::new();
+    // No set: no pictures, but on, with the default animation.
+    assert_eq!(
+        h.config(),
+        json!({ "enabled": true, "animation": "bounce", "images": null })
+    );
+    let (a, b) = (h.picture("a.png", PNG).await, h.picture("b.gif", GIF).await);
+    let (_, first) = h.add("平常", &a, Some(&b)).await;
+    let url = |n: &str| format!("/media/mic-avatar/{n}");
+    // The AFK picture was left out: it falls back to the idle one.
+    assert_eq!(
+        h.config()["images"],
+        json!({ "talking": url(&b), "idle": url(&a), "afk": url(&a) })
+    );
+    let (_, second) = h.add("聖誕節", &b, None).await;
+    let uri = format!(
+        "/api/admin/mic-avatar/sets/{}/use",
+        second["id"].as_str().unwrap()
+    );
+    h.json("POST", &uri, None).await;
+    assert_eq!(
+        h.config()["images"],
+        json!({ "talking": url(&b), "idle": url(&b), "afk": url(&b) })
+    );
+    // Replacing the pictures of the set in use shows at once.
+    let c = h.picture("c.png", PNG).await;
+    let uri = format!(
+        "/api/admin/mic-avatar/sets/{}",
+        second["id"].as_str().unwrap()
+    );
+    h.json("PUT", &uri, Some(json!({ "name": "聖誕節", "idle": c })))
+        .await;
+    assert_eq!(h.config()["images"]["idle"], url(&c));
+
+    let (status, _) = h
+        .json(
+            "PUT",
+            "/api/admin/mic-avatar/animation",
+            Some(json!({ "animation": "slide" })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(h.config()["animation"], "slide");
+    assert_eq!(
+        h.json("GET", "/api/admin/mic-avatar/animation", None)
+            .await
+            .1,
+        json!({ "animation": "slide" })
+    );
+    let (status, body) = h
+        .json(
+            "PUT",
+            "/api/admin/mic-avatar/animation",
+            Some(json!({ "animation": "spin" })),
+        )
+        .await;
+    assert_eq!(
+        (status, code(&body)),
+        (StatusCode::BAD_REQUEST, "mic_avatar.invalid_animation")
+    );
+    assert_eq!(h.config()["animation"], "slide");
+
+    // The module switch publishes, from the watcher task.
+    h.modules.set_enabled(modules::MIC_AVATAR, false).unwrap();
+    for _ in 0..100 {
+        if h.config()["enabled"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(h.config()["enabled"], false);
+    // Deleting the last set in use leaves no pictures.
+    let uri = format!(
+        "/api/admin/mic-avatar/sets/{}",
+        first["id"].as_str().unwrap()
+    );
+    assert_eq!(h.json("DELETE", &uri, None).await.0, StatusCode::NO_CONTENT);
+    let uri = format!(
+        "/api/admin/mic-avatar/sets/{}",
+        second["id"].as_str().unwrap()
+    );
+    assert_eq!(h.json("DELETE", &uri, None).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(h.config()["images"], Value::Null);
 }
