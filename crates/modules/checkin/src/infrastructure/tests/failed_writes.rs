@@ -62,6 +62,9 @@ async fn a_check_in_still_failing_after_the_retries_is_counted() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(service.failed_writes(), 2);
+    // Real time again: the connection may still be on its way back to the pool, and a paused clock would jump to the
+    // acquire timeout while waiting for it (as in activity's `a_write_still_failing_after_the_retries_is_counted`).
+    tokio::time::resume();
     assert_eq!(count(&pool).await, 0);
     let app = http::routes(pool.clone(), service.clone());
     let (_, page) = admin_routes::call(&app, "GET", "/api/admin/checkin/viewers", None).await;
