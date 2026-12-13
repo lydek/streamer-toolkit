@@ -24,6 +24,7 @@ const pic = (name: string) => ({ name, url: `/media/mic-avatar/${name}` })
 const usual = { id: 's1', name: '平常', idle: pic('i1.png'), talk: pic('t1.gif'), afk: null }
 const xmas = { id: 's2', name: '聖誕節', idle: pic('i2.png'), talk: null, afk: null }
 let state: { sets: unknown[]; active: string | null }
+let animation: string
 let detect: { input: string | null; threshold: number; smoothing: number; afkMinutes: number }
 
 type Fake = { sent: string[]; onopen?: () => void; onmessage?: (e: { data: string }) => void }
@@ -45,6 +46,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state = { sets: [usual, xmas], active: 's1' }
   detect = { input: null, threshold: 30, smoothing: 60, afkMinutes: 3 }
+  animation = 'bounce'
   sockets = []
   seq = 0
   vi.stubGlobal(
@@ -65,7 +67,7 @@ beforeEach(() => {
     },
   )
   client.GET.mockImplementation(async (path: string) =>
-    done(path === '/api/admin/mic-avatar/sets' ? { ...state } : path === '/api/admin/mic-avatar/detect' ? { ...detect } : []),
+    done(path === '/api/admin/mic-avatar/sets' ? { ...state } : path === '/api/admin/mic-avatar/detect' ? { ...detect } : path === '/api/admin/mic-avatar/animation' ? { animation } : []),
   )
 })
 enableAutoUnmount(afterEach)
@@ -349,6 +351,23 @@ describe('跳跳 mic', () => {
     await flushPromises()
     expect(client.PUT).toHaveBeenCalledTimes(2)
     expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/detect', { body: { input: null, threshold: 55, smoothing: 0, afkMinutes: 3 } })
+  })
+
+  it('shows the saved animation and saves a new one as it is picked, putting the saved one back when refused', async () => {
+    animation = 'fade'
+    const w = await page()
+    const picker = w.findAllComponents(Select).find((s) => s.props('inputId') === 'av-animation')!
+    expect(picker.props('modelValue')).toBe('fade')
+    expect(picker.props('options')).toEqual(['bounce', 'fade', 'zoom', 'slide', 'cut'])
+    picker.vm.$emit('update:modelValue', 'slide')
+    await flushPromises()
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/animation', { body: { animation: 'slide' } })
+    expect(picker.props('modelValue')).toBe('slide')
+    client.PUT.mockImplementation(async () => refused('mic_avatar.invalid_animation', 400))
+    picker.vm.$emit('update:modelValue', 'cut')
+    await flushPromises()
+    expect(document.body.textContent).toContain(t('errors.mic_avatar.invalid_animation'))
+    expect(picker.props('modelValue')).toBe('fade')
   })
 
   it('keeps showing a chosen input OBS no longer has, and says it is missing', async () => {

@@ -19,6 +19,7 @@ export type Incoming =
   | components['schemas']['AvatarStatusEvent']
   | components['schemas']['AvatarHealthEvent']
   | components['schemas']['MicStateEvent']
+  | components['schemas']['MicConfigEvent']
   | components['schemas']['ObsStateEvent']
   | components['schemas']['PresentationQueueEvent']
   | components['schemas']['PresentationStoppedEvent']

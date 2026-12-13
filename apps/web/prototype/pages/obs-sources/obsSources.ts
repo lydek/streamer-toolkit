@@ -33,7 +33,7 @@ export const OVERLAYS: OverlayEntry[] = [
   { id: 'warnings', group: 'media', path: '/overlay/warnings/', module: 'warnings', size: '1920 × 1080' },
   { id: 'goals', group: 'media', path: '/overlay/goals/', size: '800 × 100' },
   { id: 'captions', group: 'media', path: '/overlay/captions/', size: '1600 × 200' },
-  { id: 'avatar', group: 'media', path: '/overlay/avatar/', size: '400 × 400' },
+  { id: 'avatar', group: 'media', path: '/overlay/mic-avatar/', module: 'mic-avatar', size: '400 × 400' },
   { id: 'health', group: 'media', path: '/overlay/health/', module: 'avatar', size: '600 × 80' },
   { id: 'leaderboard', group: 'viewers', path: '/overlay/leaderboard/', size: '400 × 500' },
   { id: 'shoutouts', group: 'viewers', path: '/overlay/clip/', module: 'clips', size: '1280 × 720' },

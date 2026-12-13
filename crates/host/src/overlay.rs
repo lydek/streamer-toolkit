@@ -132,7 +132,10 @@ impl OverlayKind {
                 APPEARANCE,
             ],
             Self::Health => &[crate::vtuber_plus::HEALTH_EVENT, APPEARANCE],
-            Self::MicAvatar => &[crate::mic_avatar::STATE_EVENT],
+            Self::MicAvatar => &[
+                crate::mic_avatar::STATE_EVENT,
+                crate::mic_avatar::config::CONFIG_EVENT,
+            ],
             Self::ChatWindow => &[
                 "chat.message",
                 "chat.removed",
@@ -755,6 +758,9 @@ struct SnapshotPayload {
     /// At most one: 跳跳's state, published once at start.
     #[serde(rename = "mic-avatar.state", default)]
     mic_avatar_state: Vec<crate::mic_avatar::MicStateEvent>,
+    /// At most one: what 跳跳's overlay shows (set in use, animation, module on).
+    #[serde(rename = "mic-avatar.config", default)]
+    mic_avatar_config: Vec<crate::mic_avatar::MicConfigEvent>,
 }
 
 #[cfg(test)]
@@ -824,6 +830,11 @@ mod tests {
         assert!(!sends(Some(Health), "avatar.status") && !sends(Some(Songs), "avatar.health"));
         assert!(
             sends(Some(MicAvatar), "mic-avatar.state") && !sends(Some(Health), "mic-avatar.state")
+        );
+        assert!(
+            sends(Some(MicAvatar), "mic-avatar.config")
+                && !sends(Some(Health), "mic-avatar.config")
+                && !sends(Some(MicAvatar), APPEARANCE)
         );
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
@@ -1088,6 +1099,15 @@ mod tests {
             occurred_at: "2026-12-13T10:00:00.000Z".into(),
             source: Source::System,
             payload: serde_json::json!({ "state": "talking" }),
+        });
+        bus.retain(crate::mic_avatar::config::CONFIG_EVENT, 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "mc".into(),
+            event_type: crate::mic_avatar::config::CONFIG_EVENT,
+            version: 1,
+            occurred_at: "2026-12-13T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "enabled": true, "animation": "bounce", "images": { "talking": "/media/mic-avatar/t.png", "idle": "/media/mic-avatar/i.png", "afk": "/media/mic-avatar/i.png" } }),
         });
         bus.retain("rehearsal.state", 1);
         bus.publish(toolkit_core::bus::Event {

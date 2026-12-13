@@ -16,7 +16,7 @@ const at = (hhmm: string) => {
 }
 const STARTED = ago(4985) // 1:23:05
 
-const modules: Schemas['ModuleState'][] = 'alerts avatar bgm bot chat checkin clips counter marathon media mixer polls raids redemption rewards scene screen-tools singing-booth songs sound stream-info warnings'
+const modules: Schemas['ModuleState'][] = 'alerts avatar bgm bot chat checkin clips counter marathon media mic-avatar mixer polls raids redemption rewards scene screen-tools singing-booth songs sound stream-info warnings'
   .split(' ')
   .map((id) => ({ id, enabled: true, closed: false }))
 

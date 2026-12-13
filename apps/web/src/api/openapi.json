@@ -5085,6 +5085,65 @@
         }
       }
     },
+    "/api/admin/mic-avatar/animation": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The animation in use.",
+        "operationId": "get_animation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicAnimationBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the animation; the overlay applies it at once.",
+        "operationId": "put_animation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicAnimationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`mic_avatar.invalid_animation`: not one of the five",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/mic-avatar/detect": {
       "get": {
         "tags": [
@@ -19321,6 +19380,104 @@
           }
         }
       },
+      "MicAnimation": {
+        "type": "string",
+        "description": "How 跳跳's overlay switches pictures: 跳一下, 淡入淡出, 縮放, 滑入 or 直接切換.",
+        "enum": [
+          "bounce",
+          "fade",
+          "zoom",
+          "slide",
+          "cut"
+        ]
+      },
+      "MicAnimationBody": {
+        "type": "object",
+        "description": "How the overlay switches pictures.",
+        "required": [
+          "animation"
+        ],
+        "properties": {
+          "animation": {
+            "$ref": "#/components/schemas/MicAnimation"
+          }
+        }
+      },
+      "MicConfig": {
+        "type": "object",
+        "description": "The `payload` of a `mic-avatar.config` event.",
+        "required": [
+          "enabled",
+          "animation",
+          "images"
+        ],
+        "properties": {
+          "animation": {
+            "$ref": "#/components/schemas/MicAnimation"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The module is on."
+          },
+          "images": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MicImages",
+                "description": "`null` while there is no set (or `sets.json` cannot be read): the overlay shows nothing."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MicConfigEvent": {
+        "type": "object",
+        "description": "A `mic-avatar.config` event exactly as `/ws/overlay` and `/ws/admin` send it; the snapshot keeps only the latest.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MicConfig"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MicConfigType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "MicConfigType": {
+        "type": "string",
+        "enum": [
+          "mic-avatar.config"
+        ]
+      },
       "MicDetect": {
         "type": "object",
         "description": "跳跳's mic and tuning.",
@@ -19355,6 +19512,26 @@
             "format": "int32",
             "description": "Speaking threshold, 0 to 100 % of the mixer meter's scale (-60 to 0 dB).",
             "minimum": 0
+          }
+        }
+      },
+      "MicImages": {
+        "type": "object",
+        "description": "The three pictures of the set in use, as addresses; a left-out one is the idle picture.",
+        "required": [
+          "talking",
+          "idle",
+          "afk"
+        ],
+        "properties": {
+          "afk": {
+            "type": "string"
+          },
+          "idle": {
+            "type": "string"
+          },
+          "talking": {
+            "type": "string"
           }
         }
       },
@@ -23047,6 +23224,13 @@
               "$ref": "#/components/schemas/LeaderboardEvent"
             },
             "description": "At most one: the latest leaderboard."
+          },
+          "mic-avatar.config": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MicConfigEvent"
+            },
+            "description": "At most one: what 跳跳's overlay shows (set in use, animation, module on)."
           },
           "mic-avatar.state": {
             "type": "array",

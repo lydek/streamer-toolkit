@@ -691,6 +691,8 @@ pub struct MicAvatarSettings {
     pub smoothing: u8,
     /// Minutes without talking before AFK; 0 never switches.
     pub afk_minutes: u8,
+    /// How the overlay changes from one picture to the next.
+    pub animation: MicAnimation,
 }
 
 impl Default for MicAvatarSettings {
@@ -700,8 +702,21 @@ impl Default for MicAvatarSettings {
             threshold: 30,
             smoothing: 60,
             afk_minutes: 3,
+            animation: MicAnimation::default(),
         }
     }
+}
+
+/// How 跳跳's overlay switches pictures: 跳一下, 淡入淡出, 縮放, 滑入 or 直接切換.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MicAnimation {
+    #[default]
+    Bounce,
+    Fade,
+    Zoom,
+    Slide,
+    Cut,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
