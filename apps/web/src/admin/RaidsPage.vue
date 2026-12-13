@@ -76,6 +76,7 @@
                 input-id="raid-exclude"
                 :min="0"
                 :max="EXCLUDE_MAX"
+                :max-fraction-digits="0"
                 :use-grouping="false"
                 @blur="saveExclude"
               />

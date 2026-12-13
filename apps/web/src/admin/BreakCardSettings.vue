@@ -28,6 +28,7 @@
           input-id="break-minutes"
           :min="1"
           :max="1440"
+          :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
           :disabled="!card"

@@ -19,7 +19,7 @@
       </FormRow>
       <FormRow :label="t('avatar.outfits.back')" input-id="av-back">
         <span class="unit-field">
-          <InputNumber v-model="back" input-id="av-back" :min="0" :max="120" :use-grouping="false" />
+          <InputNumber v-model="back" input-id="av-back" :min="0" :max="120" :max-fraction-digits="0" :use-grouping="false" />
           <span>{{ t('avatar.outfits.backUnit') }}</span>
         </span>
       </FormRow>

@@ -52,6 +52,7 @@
                 :input-id="`crop-${f}`"
                 :model-value="crop[f]"
                 :min="0"
+                :max-fraction-digits="0"
                 :use-grouping="false"
                 input-class="crop-input"
                 @update:model-value="(v: number | null) => setField(f, v)"

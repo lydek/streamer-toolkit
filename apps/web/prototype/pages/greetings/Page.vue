@@ -57,6 +57,7 @@
                     v-model="g.returning.days"
                     :min="1"
                     :max="365"
+                    :max-fraction-digits="0"
                     :use-grouping="false"
                     :aria-label="t('bot.greetings.returning.daysLabel')"
                     @blur="save"
