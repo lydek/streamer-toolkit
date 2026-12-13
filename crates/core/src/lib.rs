@@ -11,6 +11,7 @@ pub mod modes;
 pub mod modules;
 pub mod outbox;
 pub mod presentation;
+pub mod profiles;
 pub mod records;
 pub mod settings;
 pub mod streaming;

@@ -6,6 +6,7 @@ import ToastService from 'openvue/toastservice'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { reloadModules } from './features'
+import { switchProfile } from './profiles'
 import SettingsHotkeys from './SettingsHotkeys.vue'
 import { testRouter } from './testRouter'
 
@@ -14,7 +15,7 @@ const t = i18n.global.t
 const invoke = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 
-const client = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn() }))
+const client = vi.hoisted(() => ({ GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
 const scene = { id: 'a', combo: 'Ctrl+Alt+Digit1', action: { kind: 'scene', scene: '休息中' }, taken: false }
@@ -130,6 +131,86 @@ describe('設定 › 快速鍵', () => {
     await flushPromises()
     expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { unlock: 'F14' } })
     expect(last().findAll('kbd').map((k) => k.text())).toEqual(['F14'])
+  })
+
+  it('reads the list again after a profile switch, so the other profile is not written over', async () => {
+    client.POST.mockImplementation(async () => answer({ previous: 'A', held: [], unlinked: [], profiles: [] }))
+    const w = await page()
+    bindings = [{ ...scene, id: 'b', combo: 'F15' }]
+    await switchProfile('B')
+    await flushPromises()
+    expect(w.findAll('.keys li')[0].findAll('kbd').map((k) => k.text())).toEqual(['F15'])
+  })
+
+  const label = (key: string) => t(key, { name: t('hotkeys.withTarget', { action: t('hotkeys.actions.scene'), target: '休息中' }) })
+  const switched = () => answer({ previous: 'A', held: [], unlinked: [], profiles: [] })
+
+  it('says why a change made while a profile switch is under way is not saved', async () => {
+    let release!: () => void
+    client.POST.mockImplementation(() => new Promise((done) => (release = () => done(switched()))))
+    const w = await page()
+    const switching = switchProfile('B')
+    await flushPromises()
+    await w.get(`[aria-label="${label('hotkeys.deleteLabel')}"]`).trigger('click')
+    await flushPromises()
+    expect(client.PUT).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain(t('errors.profiles.switching'))
+    release()
+    await switching
+  })
+
+  it('does not report a change as saved when the profile switched to has no such row', async () => {
+    client.POST.mockImplementation(async () => switched())
+    const w = await page()
+    await w.get(`[aria-label="${label('hotkeys.changeLabel')}"]`).trigger('click')
+    bindings = [{ ...scene, id: 'b', combo: 'F15' }]
+    await switchProfile('B')
+    await flushPromises()
+    await press(w, { code: 'F13', key: 'F13' })
+    await press(w, { code: 'Enter', key: 'Enter' })
+    await flushPromises()
+    expect(client.PUT).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain(t('hotkeys.gone'))
+    expect(document.body.textContent).not.toContain(t('hotkeys.saved'))
+  })
+
+  it.each([
+    { fails: 1, shown: true },
+    { fails: 2, shown: false },
+  ])('reads the list once more after a switch, then says why: $fails failed reads', async ({ fails, shown }) => {
+    client.POST.mockImplementation(async () => switched())
+    const w = await page()
+    let left = fails
+    const read = client.GET.getMockImplementation()!
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/hotkeys' && left-- > 0
+        ? { error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) }
+        : read(path),
+    )
+    await switchProfile('B')
+    await flushPromises()
+    // Read, then read once more: no further.
+    expect(left).toBe(fails - 2)
+    expect(w.find('.keys').exists()).toBe(shown)
+    expect(document.body.textContent?.includes(t('errors.settings.save_failed'))).toBe(!shown)
+  })
+
+  it('says the list could not be read, not that a switch is under way, once the switch is over', async () => {
+    client.POST.mockImplementation(async () => switched())
+    const w = await page()
+    await w.get(`[aria-label="${label('hotkeys.changeLabel')}"]`).trigger('click')
+    const read = client.GET.getMockImplementation()!
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/hotkeys' ? { error: { code: 'settings.save_failed' }, response: new Response(null, { status: 500 }) } : read(path),
+    )
+    await switchProfile('B')
+    await flushPromises()
+    await press(w, { code: 'F13', key: 'F13' })
+    await press(w, { code: 'Enter', key: 'Enter' })
+    await flushPromises()
+    expect(client.PUT).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain(t('errors.hotkeys.unreadable'))
+    expect(document.body.textContent).not.toContain(t('errors.profiles.switching'))
   })
 
   it('marks a row whose feature is off, and adds none then', async () => {

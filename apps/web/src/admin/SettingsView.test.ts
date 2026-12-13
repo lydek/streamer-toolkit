@@ -10,6 +10,7 @@ import FeatureList from './FeatureList.vue'
 import SettingsView from './SettingsView.vue'
 import { testRouter } from './testRouter'
 import { setServices } from './services'
+import { switchProfile } from './profiles'
 import { clearGrant, pendingGrant, picking, signIn, useGrant } from './scopes'
 import { setServicesDown, setTwitchOverview } from './status'
 
@@ -405,6 +406,37 @@ describe('SettingsView', () => {
     }
   })
 
+  it('turns nothing on from a grant that arrives while a profile switch is under way', async () => {
+    client.PUT.mockResolvedValue(ok())
+    let release!: () => void
+    client.POST.mockImplementation((path: string) =>
+      path === '/api/admin/profile-switch'
+        ? new Promise((done) => (release = () => done(ok({ previous: '預設', held: [], unlinked: [], profiles: [] }))))
+        : Promise.resolve(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 })),
+    )
+    const root = mountRoot()
+    const scopes = ['channel:manage:broadcast']
+    try {
+      const signing = signIn(scopes, [{ id: 'stream-info', enabled: true }])
+      picking.value!.done({ scopes, enable: [] })
+      await signing
+      const status = { state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: 0 }
+      setTwitchOverview({ client_id: 'cid', scopes: [], status } as never)
+      await flushPromises()
+      const switching = switchProfile('唱歌台')
+      await flushPromises()
+      setTwitchOverview({ client_id: 'cid', scopes, status: { state: 'signed_in', user_id: '1', login: 'me' } } as never)
+      await flushPromises()
+      expect(client.PUT).not.toHaveBeenCalled()
+      release()
+      await switching
+    } finally {
+      setTwitchOverview(undefined)
+      clearGrant()
+      root.unmount()
+    }
+  })
+
   it('turns nothing on from the sign-in before, nor from one that is cancelled', { timeout: 15000 }, async () => {
     client.PUT.mockResolvedValue(ok())
     client.POST.mockResolvedValue(ok({ user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_in_secs: 600 }))
@@ -670,6 +702,81 @@ describe('SettingsView', () => {
       // Chat went on before check-in failed: it goes off again.
       expect(client.PUT.mock.calls[3]).toEqual(['/api/admin/modules/{id}', { params: { path: { id: 'chat' } }, body: { enabled: false, close: false } }])
       expect(client.PUT.mock.calls[4]).toEqual(['/api/admin/services', { body: before }])
+      wrapper.unmount()
+    })
+
+    const switched = ok({ previous: '預設', held: [], unlinked: [], profiles: [] })
+    const parkedBefore = { unused: ['twitch'], parked: [{ service: 'twitch', id: 'chat' }, { service: 'twitch', id: 'alerts' }] }
+    const confirmWith = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.includes(label))!.click()
+    it.each([
+      {
+        what: 'a whole group going off',
+        ids: ['alerts', 'redemption'],
+        services: null,
+        saves: 2,
+        start: async (wrapper: Awaited<ReturnType<typeof mountSettings>>) => {
+          const group = i18n.global.t('nav.groups.interact')
+          await wrapper.findAll('button').find((b) => b.attributes('aria-label') === i18n.global.t('features.bulk.offLabel', { group }))!.trigger('click')
+          confirmWith(i18n.global.t('features.bulk.off'))
+        },
+      },
+      {
+        what: 'a service going unused',
+        ids: ['chat', 'alerts'],
+        services: null,
+        saves: 3,
+        start: async (wrapper: Awaited<ReturnType<typeof mountSettings>>) => {
+          await wrapper.get('#use-twitch').trigger('change')
+          confirmWith(i18n.global.t('services.offOk'))
+        },
+      },
+      {
+        what: 'a service coming back',
+        ids: ['chat', 'alerts'],
+        services: parkedBefore,
+        saves: 3,
+        start: (wrapper: Awaited<ReturnType<typeof mountSettings>>) => wrapper.get('#use-twitch').trigger('change'),
+      },
+    ])('holds a profile switch back until $what is saved', async ({ ids, services, saves, start }) => {
+      GETS['/api/admin/modules'] = ids.map((id) => ({ id, enabled: !services, closed: false }))
+      GETS['/api/admin/services'] = services
+      setServices(structuredClone(services ?? { unused: [], parked: [] }) as never)
+      const releases: (() => void)[] = []
+      client.PUT.mockImplementation((() => new Promise((done) => releases.push(() => done(ok())))) as never)
+      client.POST.mockResolvedValue(switched)
+      const wrapper = await mountSettings()
+      await vi.waitFor(() => expect(wrapper.find('#module-alerts').exists()).toBe(true))
+      client.POST.mockClear()
+      await start(wrapper)
+      await flushPromises()
+      const switching = switchProfile('唱歌台')
+      for (let i = 0; i < saves; i++) {
+        await vi.waitFor(() => expect(releases).toHaveLength(i + 1))
+        expect(client.POST).not.toHaveBeenCalled()
+        releases[i]()
+      }
+      await switching
+      expect(client.POST).toHaveBeenCalledWith('/api/admin/profile-switch', expect.anything())
+      wrapper.unmount()
+    })
+
+    it('saves no module switch while a profile switch is under way', async () => {
+      GETS['/api/admin/modules'] = [{ id: 'chat', enabled: true, closed: false }]
+      GETS['/api/admin/services'] = null
+      setServices({ unused: [], parked: [] })
+      let release!: () => void
+      client.POST.mockImplementation(() => new Promise((done) => (release = () => done(switched))))
+      client.PUT.mockResolvedValue(ok())
+      const wrapper = await mountSettings()
+      await vi.waitFor(() => expect(wrapper.find('#module-chat').exists()).toBe(true))
+      const switching = switchProfile('唱歌台')
+      await flushPromises()
+      await wrapper.get('#module-chat').trigger('change')
+      await flushPromises()
+      expect(client.PUT).not.toHaveBeenCalled()
+      release()
+      await switching
       wrapper.unmount()
     })
 

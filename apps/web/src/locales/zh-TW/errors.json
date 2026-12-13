@@ -5,7 +5,17 @@
       "duplicate": "這組按鍵已經用在另一個快速鍵。",
       "reserved": "這組按鍵是桌面置頂聊天室的解鎖鍵。",
       "system_reserved": "這組按鍵是 Windows 保留的，請換一組。",
-      "feature_off": "這個動作的功能已關閉。"
+      "feature_off": "這個動作的功能已關閉。",
+      "unreadable": "讀不到快速鍵清單，請再試一次。",
+      "used_by_profile": "這組按鍵已用在設定檔「{profile}」的快速鍵。"
+    },
+    "profiles": {
+      "invalid_name": "名稱要 1 到 12 個字，不能是「.」或「..」。",
+      "switching": "正在切換設定檔，請稍後再試。",
+      "name_taken": "已經有同名的設定檔。",
+      "not_found": "找不到這個設定檔。",
+      "in_use": "使用中的設定檔不能刪除。",
+      "too_many": "最多 20 個設定檔。"
     },
     "unknown": "發生錯誤（{code}）",
     "commands": {

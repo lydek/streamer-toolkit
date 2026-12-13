@@ -134,6 +134,18 @@ struct Switches {
     closed: HashSet<String>,
 }
 
+impl Switches {
+    /// From the saved lists; only a disabled module can be closed.
+    fn of(disabled: Vec<String>, closed: Vec<String>) -> Self {
+        let disabled: HashSet<String> = disabled.into_iter().collect();
+        let closed = closed
+            .into_iter()
+            .filter(|m| disabled.contains(m))
+            .collect();
+        Self { disabled, closed }
+    }
+}
+
 pub struct Modules {
     data_dir: PathBuf,
     switches: RwLock<Switches>,
@@ -141,33 +153,51 @@ pub struct Modules {
     changes: tokio::sync::watch::Sender<()>,
 }
 
-/// Turns off each module that starts off and was never put off before, and notes it; `true` when anything changed.
-fn default_off(s: &mut settings::Settings) -> bool {
-    let mut changed = false;
-    for id in OFF_BY_DEFAULT {
-        if !s.modules_defaulted.iter().any(|m| m == id) {
-            s.modules_defaulted.push((*id).to_owned());
-            if !s.disabled_modules.iter().any(|m| m == id) {
-                s.disabled_modules.push((*id).to_owned());
-            }
-            changed = true;
-        }
+/// Brings the switches of the settings in use and of every stored profile up to date: split-out modules get the state
+/// of the one they came from, and each module that starts off and was never put off before is put off. The markers are
+/// global, so a profile not upgraded now never would be. `true` when anything changed.
+fn upgrade(s: &mut settings::Settings) -> bool {
+    let split_now = !s.modules_split;
+    // Before any is marked, so the stored profiles get the same ones.
+    let new: Vec<&str> = OFF_BY_DEFAULT
+        .iter()
+        .copied()
+        .filter(|id| !s.modules_defaulted.iter().any(|m| m == id))
+        .collect();
+    if !split_now && new.is_empty() {
+        return false;
     }
-    s.disabled_modules.sort();
-    changed
+    let mut lists = vec![(&mut s.disabled_modules, &mut s.closed_modules)];
+    lists.extend(
+        s.profiles
+            .iter_mut()
+            .map(|p| (&mut p.disabled_modules, &mut p.closed_modules)),
+    );
+    for (disabled, closed) in lists {
+        if split_now {
+            split(disabled);
+            split(closed);
+        }
+        for id in &new {
+            if !disabled.iter().any(|m| m == id) {
+                disabled.push((*id).to_owned());
+            }
+        }
+        disabled.sort();
+    }
+    s.modules_split = true;
+    s.modules_defaulted
+        .extend(new.iter().map(|id| (*id).to_owned()));
+    true
 }
 
-/// Gives each split-out module the state of the module it came from.
-fn split(s: &mut settings::Settings) {
+fn split(list: &mut Vec<String>) {
     for (new, old) in SPLIT {
-        for list in [&mut s.disabled_modules, &mut s.closed_modules] {
-            if list.iter().any(|m| m == old) && !list.iter().any(|m| m == new) {
-                list.push((*new).to_owned());
-            }
+        if list.iter().any(|m| m == old) && !list.iter().any(|m| m == new) {
+            list.push((*new).to_owned());
         }
     }
-    s.disabled_modules.sort();
-    s.closed_modules.sort();
+    list.sort();
 }
 
 fn sorted(set: &HashSet<String>) -> Vec<String> {
@@ -179,30 +209,17 @@ fn sorted(set: &HashSet<String>) -> Vec<String> {
 impl Modules {
     pub fn load(data_dir: PathBuf) -> Self {
         let mut s = settings::load(&data_dir);
-        let split_now = !s.modules_split;
-        if split_now {
-            split(&mut s);
-        }
-        if default_off(&mut s) || split_now {
+        if upgrade(&mut s) {
             // Saved so it happens once; a failed save tries again next start, which gives the same states.
             if let Err(e) = settings::update(&data_dir, |saved| {
-                saved.disabled_modules = s.disabled_modules.clone();
-                saved.closed_modules = s.closed_modules.clone();
-                saved.modules_split = true;
-                saved.modules_defaulted = s.modules_defaulted.clone();
+                upgrade(saved);
             }) {
                 tracing::warn!(error = %e, "split or default-off module switches not saved");
             }
         }
-        let disabled: HashSet<String> = s.disabled_modules.into_iter().collect();
-        let closed = s
-            .closed_modules
-            .into_iter()
-            .filter(|m| disabled.contains(m))
-            .collect();
         Self {
             data_dir,
-            switches: RwLock::new(Switches { disabled, closed }),
+            switches: RwLock::new(Switches::of(s.disabled_modules, s.closed_modules)),
             changes: tokio::sync::watch::Sender::new(()),
         }
     }
@@ -241,6 +258,27 @@ impl Modules {
         self.set(id, true, true)
     }
 
+    /// Lets `change` rewrite the settings, switches included, in one write; the switches follow what was written.
+    /// Takes the switches lock before the settings one, as every other change does.
+    pub fn apply<T>(
+        &self,
+        change: impl FnOnce(&mut settings::Settings) -> T,
+    ) -> Result<T, ModuleError> {
+        let mut switches = self.switches.write().unwrap();
+        let mut out = None;
+        let saved = settings::update(&self.data_dir, |s| out = Some(change(s)))?;
+        *switches = Switches::of(saved.disabled_modules, saved.closed_modules);
+        drop(switches);
+        self.changes.send_replace(());
+        Ok(out.expect("a saved update ran its change"))
+    }
+
+    /// Runs `f` while no switch is being changed: before or after a whole change, never during one.
+    pub(crate) fn between_switches<T>(&self, f: impl FnOnce() -> T) -> T {
+        let _switches = self.switches.read().unwrap();
+        f()
+    }
+
     /// Saves first, so the switch never claims a state that is not on disk.
     fn set(&self, id: &str, disabled: bool, closed: bool) -> Result<(), ModuleError> {
         if !ALL.contains(&id) {
@@ -262,6 +300,8 @@ impl Modules {
         settings::update(&self.data_dir, |s| {
             s.disabled_modules = sorted(&next_disabled);
             s.closed_modules = sorted(&next_closed);
+            // Set by hand: no longer the one a profile switch holds paused.
+            s.held_closed.retain(|m| m != id);
         })?;
         *switches = Switches {
             disabled: next_disabled,

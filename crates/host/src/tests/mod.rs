@@ -12,6 +12,7 @@ mod guard;
 mod hotkeys;
 mod obs_source_routes;
 mod performance_routes;
+mod profiles;
 mod settings_routes;
 mod signed_out_start;
 mod singing_booth_routes;

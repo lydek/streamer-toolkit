@@ -6,7 +6,7 @@ use utoipa::OpenApi;
 use crate::{
     admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
     credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes, leaderboard, mic_avatar,
-    mixer, obs, overlay, overlay_test, performance, queue, rehearsal, services,
+    mixer, obs, overlay, overlay_test, performance, profiles, queue, rehearsal, services,
     shoutout_suggestions, source_settings, stream_summary, tab_bar, templates, text_size, theme,
     update, vtuber_plus,
 };
@@ -94,6 +94,11 @@ use crate::{
         home_tiles::set_home_tiles,
         hotkeys::read_hotkeys,
         hotkeys::set_hotkeys,
+        profiles::read_profiles,
+        profiles::create_profile,
+        profiles::rename_profile,
+        profiles::delete_profile,
+        profiles::switch_profile,
         chat_dock::chat_dock,
         chat_dock::set_chat_dock,
         chat_window::chat_window,

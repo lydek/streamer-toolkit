@@ -31,6 +31,7 @@ mod openapi;
 mod overlay;
 mod overlay_test;
 mod performance;
+mod profiles;
 mod queue;
 mod rehearsal;
 mod router;

@@ -1,8 +1,9 @@
 // Global shortcuts (設定 › 快速鍵): what an action is called, which feature it belongs to, and reading and saving them.
 import { useToast } from 'openvue/usetoast'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { profileWrite, useProfiles } from './profiles'
 import { errorToast } from './toasts'
 
 export type Hotkey = Schemas['HotkeyView']
@@ -48,16 +49,40 @@ export function useHotkeys() {
     if (read === version) view.value = now
   }
 
+  const report = (e: unknown) => {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+  }
+
+  // The list belongs to the profile: the one on screen must not be saved into the one switched to.
+  const profiles = useProfiles()
+  watch(
+    () => profiles.switches,
+    () => {
+      version++
+      view.value = undefined
+      // Nothing else reads it again on the chat window's page: once more, then say why it stays empty.
+      void load()
+        .catch(load)
+        .catch(report)
+    },
+  )
+
   /** Saves only what `change` names; `true` when the Host took it. */
   async function save(change: Partial<Schemas['HotkeysBody']>): Promise<boolean> {
-    if (!view.value || saving.value) return false
+    // Every control that saves is disabled meanwhile.
+    if (saving.value) return false
+    // A switch dropped the list and the new one is not read: still under way, or the reading failed.
+    if (!view.value) {
+      report(new ApiError(profiles.busy ? 'profiles.switching' : 'hotkeys.unreadable'))
+      return false
+    }
     saving.value = true
     version++
     try {
-      view.value = await api(client.PUT('/api/admin/hotkeys', { body: change }))
+      view.value = await profileWrite(() => api(client.PUT('/api/admin/hotkeys', { body: change })))
       return true
     } catch (e) {
-      toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+      report(e)
       return false
     } finally {
       version++

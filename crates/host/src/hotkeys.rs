@@ -221,6 +221,24 @@ impl Hotkeys {
         };
     }
 
+    /// The stored list was replaced by a profile switch.
+    pub(crate) fn replaced(&self) {
+        self.runtime.lock().unwrap().failed.clear();
+        (self.changed)();
+    }
+
+    /// The other profile that already has a shortcut on `unlock`, when those are new unlock keys.
+    fn profile_using(&self, unlock: &str) -> Option<String> {
+        let s = settings::load(&self.data_dir);
+        if unlock == unlock_of(&s) {
+            return None;
+        }
+        s.profiles
+            .into_iter()
+            .find(|p| p.hotkeys.iter().any(|h| h.combo == unlock))
+            .map(|p| p.name)
+    }
+
     fn view(&self, s: Settings) -> HotkeysView {
         let runtime = self.runtime.lock().unwrap();
         HotkeysView {
@@ -401,6 +419,12 @@ pub(crate) async fn set_hotkeys(
     let Ok(Json(body)) = body else {
         return error(StatusCode::BAD_REQUEST, "hotkeys.invalid");
     };
+    if let Some(unlock) = &body.unlock
+        && let Some(profile) = hotkeys.profile_using(unlock)
+    {
+        let used = serde_json::json!({ "code": "hotkeys.used_by_profile", "profile": profile });
+        return (StatusCode::CONFLICT, Json(used)).into_response();
+    }
     match hotkeys.save(body) {
         Ok(saved) => Json(hotkeys.view(saved)).into_response(),
         Err((status, code)) => error(status, code),

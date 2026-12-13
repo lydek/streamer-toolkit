@@ -31,7 +31,7 @@
         <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
           <span class="keys">
             <KeyCombo v-if="hotkeys" :combo="hotkeys.unlock.combo" />
-            <Button :label="t('chatWindow.rebind')" text size="small" :disabled="!hotkeys || saving" @click="rebind" />
+            <Button :label="t('chatWindow.rebind')" text size="small" :disabled="saving" @click="rebind" />
           </span>
           <template v-if="hotkeyTaken && hotkeys" #hint>
             <span class="taken" role="status">{{ t('chatWindow.hotkeyTaken', { keys: keyNames(hotkeys.unlock.combo).join('+') }) }}</span>
@@ -166,7 +166,9 @@ api(client.GET('/api/admin/chat-window'))
 void checkHotkey()
 void loadHotkeys().catch(failed)
 
-function rebind() {
+async function rebind() {
+  // Nothing polls here, so after a failed read this is what reads again.
+  if (!hotkeys.value) await loadHotkeys().catch(failed)
   if (hotkeys.value) dialog.value?.open(unlockKeys(t, hotkeys.value))
 }
 
