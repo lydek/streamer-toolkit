@@ -906,4 +906,36 @@ describe('HomeView and a profile switch', () => {
     await switching
   })
 
+  it('saves no tile order before the tiles of the new profile are read', async () => {
+    let held = false
+    vi.mocked(client.GET).mockImplementation(((path: string) =>
+      held && path === '/api/admin/home-tiles' ? new Promise(() => {}) : ok(responses[path])) as never)
+    vi.spyOn(client, 'POST').mockImplementation((() => switched()) as never)
+    await home()
+    held = true
+    await switchProfile('唱歌台')
+    await removeChat()
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('drops the tiles of the profile left that answer after those of the new one', async () => {
+    const late: (() => void)[] = []
+    let order = ['chat']
+    vi.mocked(client.GET).mockImplementation(((path: string) => {
+      if (path !== '/api/admin/home-tiles') return ok(responses[path])
+      const sent = [...order]
+      // The first profile's three stages stay unanswered until the second's are shown.
+      return order[0] === 'chat' ? new Promise((done) => late.push(() => done(ok(sent)))) : ok(sent)
+    }) as never)
+    vi.spyOn(client, 'POST').mockImplementation((() => switched()) as never)
+    await home()
+    order = ['songs']
+    await switchProfile('唱歌台')
+    await flushPromises()
+    late.forEach((answer) => answer())
+    await flushPromises()
+    pencil()!.click()
+    await flushPromises()
+    expect([...document.querySelectorAll('#tiles [data-tile]')].map((el) => el.getAttribute('data-tile'))).toEqual(['songs'])
+  })
 })

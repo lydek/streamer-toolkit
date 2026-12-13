@@ -4,9 +4,13 @@ import OpenVue from 'openvue/config'
 import Toast from 'openvue/toast'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent } from 'vue'
 import { i18n } from '../i18n'
+import { useAppEvents } from './appEvents'
 import { type Profile, activeName, beforeSwitch, dismissDone, loadProfiles, switchProfile } from './profiles'
 import SettingsProfiles from './SettingsProfiles.vue'
+import AppBar from './AppBar.vue'
+import { testRouter } from './testRouter'
 
 const t = i18n.global.t
 
@@ -48,6 +52,8 @@ beforeEach(() => {
   client.GET.mockImplementation(async (path: string) => {
     if (path === '/api/admin/profiles') return answer(list)
     if (path === '/api/admin/services') return answer({ unused, parked: [] })
+    // The app bar shows the modes too.
+    if (path === '/api/admin/modes') return answer({ modes: [], active: null })
     return answer([])
   })
   client.POST.mockReset()
@@ -205,5 +211,52 @@ describe('設定 › 設定檔', () => {
     await flushPromises()
     expect(client.POST).toHaveBeenCalledWith('/api/admin/profiles', { body: { name: '遊戲台' } })
     expect(w.findAll('thead th b').map((b) => b.text())).toEqual(['預設', '唱歌台', '遊戲台'])
+  })
+})
+
+describe('the profile button in the app bar and home', () => {
+  it('lists the profiles, marks the one in use and switches from its menu', async () => {
+    client.POST.mockImplementation(async () => answer({ previous: '預設', held: [], unlinked: [], profiles: [{ ...list[0], active: false }, { ...list[1], active: true }] }))
+    vi.stubGlobal('WebSocket', class { close() {} })
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    const router = testRouter([{ path: '/', component: { template: '<div />' } }])
+    await router.push('/')
+    const w = mount(
+      defineComponent({ components: { AppBar, Toast }, setup: () => void useAppEvents(), template: '<AppBar /><Toast />' }),
+      { attachTo: document.body, global: { plugins: [router, i18n, OpenVue, ToastService] } },
+    )
+    await flushPromises()
+    const open = w.get('.profile')
+    expect(open.text()).toBe(t('profiles.bar', { name: '預設' }))
+    await open.trigger('click')
+    await flushPromises()
+    const items = [...document.querySelectorAll<HTMLElement>('#profile-menu [role="menuitem"]')]
+    expect(items.map((i) => i.getAttribute('aria-label'))).toEqual(['預設', '唱歌台', t('profiles.manageAll')])
+    items[1].querySelector<HTMLElement>('a')!.click()
+    await flushPromises()
+    expect(client.POST.mock.calls[0][1].body.name).toBe('唱歌台')
+    expect(open.text()).toBe(t('profiles.bar', { name: '唱歌台' }))
+    // Not on a page that shows the summary: a toast says it.
+    expect(document.body.textContent).toContain(t('profiles.switched', { name: '唱歌台', what: '' }).split('：')[0])
+  })
+
+  it('reads the profiles once more when the first read fails', async () => {
+    vi.stubGlobal('WebSocket', class { close() {} })
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    let reads = 0
+    const get = client.GET.getMockImplementation()!
+    client.GET.mockImplementation(async (path: string) =>
+      path === '/api/admin/profiles' && reads++ === 0
+        ? { error: { code: 'settings.unreadable' }, response: new Response(null, { status: 500 }) }
+        : get(path),
+    )
+    const router = testRouter([{ path: '/', component: { template: '<div />' } }])
+    await router.push('/')
+    mount(defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' }), {
+      attachTo: document.body,
+      global: { plugins: [router, i18n, OpenVue, ToastService] },
+    })
+    await flushPromises()
+    expect(reads).toBe(2)
   })
 })

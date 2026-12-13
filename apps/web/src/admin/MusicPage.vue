@@ -26,8 +26,10 @@
         <h2 id="music-rules">{{ t('music.rules.heading') }}</h2>
         <span class="muted">{{ t('music.rules.hint') }}</span>
       </div>
+      <!-- Not editable while a switch is on its way, or before the new profile's rules are here. -->
       <SceneRules
         v-if="library"
+        :inert="profiles.busy || readAt !== profiles.switches || undefined"
         :rules="library.scene_rules"
         :playlists="library.playlists"
         :obs-scenes="live.obsState?.scenes.map((s) => s.name) ?? []"
@@ -143,6 +145,7 @@ import { addOverlay, obsProblems, overlayRows, useObsSources } from './obsSource
 import { keepFocus } from './page'
 import PlaylistRow from './PlaylistRow.vue'
 import SceneRules from './SceneRules.vue'
+import { useProfiles } from './profiles'
 import { vFilled } from './validity'
 
 withDefaults(defineProps<{ part?: 'player' | 'playlists' | 'library' }>(), { part: 'player' })
@@ -210,14 +213,26 @@ async function addToScene() {
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 const report = (e: unknown) => toast.add(errorToast(message(e)))
 
+// The scene rules belong to the profile: a stale list must not be saved over the one just switched to.
+const profiles = useProfiles()
+/** The switch count the library on screen was read at. */
+const readAt = ref(profiles.switches)
+let reads = 0
+
 async function load() {
+  const mine = ++reads
+  const at = profiles.switches
   try {
-    library.value = await api(client.GET('/api/admin/music'))
+    const now = await api(client.GET('/api/admin/music'))
+    if (mine !== reads) return
+    library.value = now
+    readAt.value = at
     failed.value = ''
   } catch (e) {
-    failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')
+    if (mine === reads) failed.value = e instanceof ApiError ? errorMessage(e.code) : t('music.loadFailed')
   }
 }
+watch(() => profiles.switches, load)
 
 /** Loads the library, then measures the tracks without a length and shows them once saved. */
 async function refresh() {

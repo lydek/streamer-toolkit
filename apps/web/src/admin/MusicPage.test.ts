@@ -8,6 +8,7 @@ import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { MUSIC_MAX_BYTES, formatLength } from './music'
 import MusicPage from './MusicPage.vue'
+import { switchProfile } from './profiles'
 import { testRouter } from './testRouter'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
@@ -325,6 +326,35 @@ describe('MusicPage scene rules', () => {
     socket.onmessage!({ data: JSON.stringify({ ...next, id: 'o2', seq: 2 }) })
     await flushPromises()
     expect(wrapper.get('.scene-pill').text()).toBe(t('music.currentScene', { scene: 'Game' }))
+  })
+
+  it('switches profiles only after the queued rule saves, and takes no edit meanwhile', async () => {
+    library.scene_rules = [rule()]
+    get.mockImplementation((path: string) => (path === '/api/admin/music' ? ok(structuredClone(library)) : ok([])))
+    const answers: (() => void)[] = []
+    put.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({ response: new Response(null, { status: 204 }) }))))
+    post.mockImplementation(() => ok({ previous: 'A', held: [], unlinked: [], profiles: [] }))
+    const wrapper = await page()
+    const volume = wrapper.get<HTMLInputElement>('#rule-volume-0')
+    for (const value of [35, 40]) {
+      await volume.setValue(value)
+      await volume.trigger('change')
+    }
+    const switching = switchProfile('B')
+    await flushPromises()
+    const rules = () => wrapper.getComponent({ name: 'SceneRules' }).element as HTMLElement
+    expect(rules().hasAttribute('inert')).toBe(true)
+    // Each answer lets the next queued save out; the switch waits for the last.
+    for (let next = 0; next < answers.length; next++) {
+      expect(post).not.toHaveBeenCalled()
+      answers[next]()
+      await flushPromises()
+    }
+    expect(answers.length).toBeGreaterThan(1)
+    await switching
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/profile-switch', expect.anything())
+    expect(rules().hasAttribute('inert')).toBe(false)
   })
 
   it('lists the scenes without a rule, saves every change and adds rules', async () => {
