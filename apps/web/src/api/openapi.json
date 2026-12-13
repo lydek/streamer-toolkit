@@ -17463,7 +17463,7 @@
         "properties": {
           "clickThrough": {
             "type": "boolean",
-            "description": "Clicks go through the window; Ctrl+Shift+L unlocks it for a moment."
+            "description": "Clicks go through the window; the unlock hotkey (Ctrl+Shift+L by default) unlocks it for a moment."
           },
           "opacity": {
             "type": "integer",
@@ -19720,10 +19720,6 @@
       },
       "HotkeysBody": {
         "type": "object",
-        "required": [
-          "enabled",
-          "bindings"
-        ],
         "properties": {
           "bindings": {
             "type": "array",
@@ -19733,7 +19729,12 @@
             "description": "The whole list; a binding without a known `id` is a new one."
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Left out: unchanged, as for the other two."
+          },
+          "unlock": {
+            "type": "string",
+            "description": "The chat window's unlock keys; left out: unchanged."
           }
         }
       },
@@ -19741,7 +19742,8 @@
         "type": "object",
         "required": [
           "enabled",
-          "bindings"
+          "bindings",
+          "unlock"
         ],
         "properties": {
           "bindings": {
@@ -19753,6 +19755,9 @@
           "enabled": {
             "type": "boolean",
             "description": "The master switch."
+          },
+          "unlock": {
+            "$ref": "#/components/schemas/UnlockView"
           }
         }
       },
@@ -27077,6 +27082,23 @@
         "enum": [
           "twitch.status"
         ]
+      },
+      "UnlockView": {
+        "type": "object",
+        "description": "The pinned chat window's unlock keys.",
+        "required": [
+          "combo",
+          "taken"
+        ],
+        "properties": {
+          "combo": {
+            "type": "string"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Another program holds them."
+          }
+        }
       },
       "UpdateState": {
         "type": "object",

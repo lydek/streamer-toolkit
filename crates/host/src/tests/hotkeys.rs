@@ -58,7 +58,9 @@ async fn bindings_are_kept_and_the_master_switch_releases_them_all() {
     // A settings.json from before shortcuts existed: the switch is on, the list empty.
     std::fs::write(tmp.path().join("settings.json"), r#"{"port":47800}"#).unwrap();
     let (app, hotkeys, told) = host_on(tmp.path());
-    assert_eq!(read(&app).await, json!({ "enabled": true, "bindings": [] }));
+    let unlock = json!({ "combo": "Ctrl+Shift+KeyL", "taken": false });
+    let empty = json!({ "enabled": true, "bindings": [], "unlock": unlock });
+    assert_eq!(read(&app).await, empty);
 
     let (status, saved) = put(&app, true, json!([scene("", "Ctrl+Alt+Digit1", "Live")])).await;
     assert_eq!(status, StatusCode::OK);
@@ -156,6 +158,77 @@ async fn a_list_with_a_bad_repeated_or_reserved_combination_is_refused_whole() {
         );
     }
     assert!(settings::load(tmp.path()).hotkeys.is_empty());
+}
+
+#[tokio::test]
+async fn the_unlock_keys_can_be_changed_and_stay_apart_from_the_shortcuts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (app, hotkeys, told) = host_on(tmp.path());
+    assert_eq!(read(&app).await["unlock"]["combo"], "Ctrl+Shift+KeyL");
+    assert_eq!(hotkeys.unlock_combo(), "Ctrl+Shift+KeyL");
+    put(&app, true, json!([scene("", "F13", "Live")])).await;
+    let id = read(&app).await["bindings"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let kept = json!([scene(&id, "F13", "Live")]);
+    let change = |unlock: &str| {
+        let body = json!({ "enabled": true, "bindings": kept, "unlock": unlock });
+        call(&app, Method::PUT, "/api/admin/hotkeys", Some(body))
+    };
+
+    // Taken by a binding, or no real combination: refused.
+    assert_eq!(change("F13").await.1["code"], "hotkeys.reserved");
+    assert_eq!(change("KeyL").await.1["code"], "hotkeys.invalid");
+
+    assert_eq!(change("Alt+F4").await.1["code"], "hotkeys.system_reserved");
+
+    let before = told.load(Ordering::Relaxed);
+    let (status, saved) = change("Ctrl+Alt+KeyU").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["unlock"]["combo"], "Ctrl+Alt+KeyU");
+    assert_eq!(told.load(Ordering::Relaxed), before + 1);
+    // Its old keys are free now, the new ones are not.
+    let (status, _) = put(&app, true, json!([scene(&id, "Ctrl+Shift+KeyL", "Live")])).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, error) = put(&app, true, json!([scene(&id, "Ctrl+Alt+KeyU", "Live")])).await;
+    assert_eq!(error["code"], "hotkeys.reserved");
+
+    hotkeys.report_unlock_taken(true);
+    assert_eq!(read(&app).await["unlock"]["taken"], true);
+
+    // Kept across a restart, and not part of the master switch.
+    put(&app, false, json!([])).await;
+    let (_, again, _) = host_on(tmp.path());
+    assert_eq!(again.unlock_combo(), "Ctrl+Alt+KeyU");
+}
+
+#[tokio::test]
+async fn what_a_save_leaves_out_is_unchanged() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (app, _, _) = host_on(tmp.path());
+    put(&app, false, json!([scene("", "F13", "Live")])).await;
+    let before = read(&app).await;
+    let body = Some(json!({ "unlock": "Ctrl+Alt+KeyU" }));
+    let (status, saved) = call(&app, Method::PUT, "/api/admin/hotkeys", body).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(saved["bindings"], before["bindings"]);
+    assert_eq!(saved["enabled"], false);
+    assert_eq!(saved["unlock"]["combo"], "Ctrl+Alt+KeyU");
+    let (_, saved) = call(
+        &app,
+        Method::PUT,
+        "/api/admin/hotkeys",
+        Some(json!({ "enabled": true })),
+    )
+    .await;
+    assert_eq!(saved["bindings"], before["bindings"]);
+    assert_eq!(saved["unlock"]["combo"], "Ctrl+Alt+KeyU");
+    // The unlock keys still may not take a binding's keys.
+    let body = Some(json!({ "unlock": "F13" }));
+    let (status, saved) = call(&app, Method::PUT, "/api/admin/hotkeys", body).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(saved["code"], "hotkeys.reserved");
 }
 
 #[tokio::test]

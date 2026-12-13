@@ -131,7 +131,7 @@ fn main() {
                     if event.state() != ShortcutState::Pressed {
                         return;
                     }
-                    if *shortcut == chat_window::unlock_hotkey() {
+                    if chat_window::is_unlock(app, shortcut) {
                         chat_window::on_unlock_hotkey(app);
                     } else {
                         hotkeys::pressed(app, shortcut);

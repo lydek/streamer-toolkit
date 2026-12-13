@@ -16,6 +16,7 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
 const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: data ? 200 : 204 }) })
 const SHOWN = { time: true, badges: true, firstChat: true, redemptions: true, support: false }
+const HOTKEYS = { enabled: true, bindings: [], unlock: { combo: 'Ctrl+Shift+KeyL', taken: false } }
 const refused = (code: string) => Promise.resolve({ error: { code }, response: new Response(null, { status: 400 }) })
 
 beforeEach(() => {
@@ -27,7 +28,9 @@ beforeEach(() => {
         ? { opacity: 40, zoom: 120, show: { ...SHOWN }, clickThrough: false }
         : path === '/api/admin/templates/chat'
           ? { selected: 'default', error: null }
-          : [],
+          : path === '/api/admin/hotkeys'
+            ? HOTKEYS
+            : [],
     )) as never)
 })
 enableAutoUnmount(afterEach)
@@ -122,15 +125,37 @@ it('saves click-through, and says when another program holds the unlock hotkey',
   vi.mocked(invoke).mockResolvedValue(false)
   const w = await open()
   expect(invoke).toHaveBeenCalledWith('chat_window_hotkey_taken')
-  expect(w.text()).not.toContain(t('chatWindow.hotkeyTaken'))
+  const taken = t('chatWindow.hotkeyTaken', { keys: 'Ctrl+Shift+L' })
+  expect(w.text()).not.toContain(taken)
   // The desktop app registers the hotkey as click-through is applied, before the save answers.
   vi.mocked(invoke).mockResolvedValue(true)
   await w.get('input[role="switch"]').setValue(true)
   await flushPromises()
   expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: SHOWN, clickThrough: true } })
-  expect(w.get('[role="status"]').text()).toBe(t('chatWindow.hotkeyTaken'))
-  // Rebinding belongs to the hotkeys page.
-  expect(button(w, t('chatWindow.rebind')).attributes('disabled')).toBeDefined()
+  expect(w.get('[role="status"]').text()).toBe(taken)
+})
+
+it('changes the unlock keys in place', async () => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  const put = vi.fn(() => ok({ enabled: true, bindings: [], unlock: { combo: 'Ctrl+Alt+KeyU', taken: false } }))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  vi.mocked(invoke).mockResolvedValue(false)
+  const w = await open()
+  const keys = () => w.findAll('.keys kbd').map((k) => k.text())
+  expect(keys()).toEqual(['Ctrl', 'Shift', 'L'])
+  await button(w, t('chatWindow.rebind')).trigger('click')
+  await w.get('#hk-capture').trigger('keydown', { code: 'KeyU', key: 'u', ctrlKey: true, altKey: true })
+  await button(w, t('hotkeys.save')).trigger('click')
+  await flushPromises()
+  // The unlock keys alone: the list read when the page opened may be another profile's by now.
+  expect(put).toHaveBeenCalledWith('/api/admin/hotkeys', { body: { unlock: 'Ctrl+Alt+KeyU' } })
+  expect(keys()).toEqual(['Ctrl', 'Alt', 'U'])
 })
 
 it('saves one change after another, so the last one is kept', async () => {
@@ -163,7 +188,7 @@ it('goes back to the saved look when a save fails', async () => {
 
 it('saves the picked style, and previews the chat overlay template while it follows OBS', async () => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : { selected: 'bubble', error: null })) as never)
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : path === '/api/admin/hotkeys' ? HOTKEYS : { selected: 'bubble', error: null })) as never)
   const put = vi.fn(() => ok())
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
   const w = await open()
@@ -176,7 +201,7 @@ it('saves the picked style, and previews the chat overlay template while it foll
 
 it('previews the default look while it follows a custom OBS template', async () => {
   vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
-    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : { selected: 'custom', error: null })) as never)
+    ok(path === '/api/admin/chat-window' ? { opacity: 40, zoom: 120, style: 'obs', show: { ...SHOWN }, clickThrough: false } : path === '/api/admin/hotkeys' ? HOTKEYS : { selected: 'custom', error: null })) as never)
   const w = await open()
   expect(w.get('.win').classes()).toContain('style-default')
 })

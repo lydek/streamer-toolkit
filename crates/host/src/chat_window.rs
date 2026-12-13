@@ -50,7 +50,7 @@ pub(crate) struct ChatWindowLook {
     /// `obs` follows the chat overlay's template; the event the window reads names the style it draws instead.
     style: settings::ChatWindowStyle,
     show: settings::ChatWindowShow,
-    /// Clicks go through the window; Ctrl+Shift+L unlocks it for a moment.
+    /// Clicks go through the window; the unlock hotkey (Ctrl+Shift+L by default) unlocks it for a moment.
     click_through: bool,
 }
 

@@ -1,7 +1,7 @@
 <template>
-  <!-- 新增／變更快速鍵. With `entry` it changes that shortcut's keys; without it, it adds one. -->
+  <!-- 新增／變更快速鍵. With `entry` it changes that row's keys; without it, it adds a shortcut. -->
   <AppDialog ref="dialog" class="sheet hotkey-dialog" aria-labelledby="hk-title" @close="closed" @keydown="capture" @keydown.escape.capture="escape">
-    <h2 id="hk-title">{{ entry ? t('hotkeys.changeTitle', { name: hotkeyLabel(t, entry.action) }) : t('hotkeys.add') }}</h2>
+    <h2 id="hk-title">{{ entry ? t('hotkeys.changeTitle', { name: entry.name }) : t('hotkeys.add') }}</h2>
     <div class="form-grid">
       <template v-if="!entry">
         <div class="field span2">
@@ -40,27 +40,25 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { useModules } from './features'
-import { ACTION_MODULE, type Hotkey, type HotkeyAction, hotkeyLabel } from './hotkeys'
+import { ACTION_MODULE, type HotkeyAction, type Keys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { comboOf, hasModifier, keyNames } from './keyNames'
 
 const props = defineProps<{
-  /** The other shortcuts, to refuse their keys. */
-  taken: Hotkey[]
+  /** Every combination in use, to refuse another row's. */
+  used: Keys[]
   /** OBS's scenes; none while it is not connected. */
   scenes?: string[]
 }>()
-const emit = defineEmits<{ save: [entry: Hotkey | undefined, combo: string, action: HotkeyAction] }>()
-
-/** The pinned chat window's unlock keys (the Host refuses them too). */
-const UNLOCK = 'Ctrl+Shift+KeyL'
+/** `action` is what a new shortcut does; a changed row keeps its own. */
+const emit = defineEmits<{ save: [id: string | undefined, combo: string, action: HotkeyAction] }>()
 
 const { t } = useI18n()
 const { modules } = useModules()
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const box = ref<HTMLButtonElement>()
 
-const entry = ref<Hotkey>()
+const entry = ref<Keys>()
 const kind = ref<HotkeyAction['kind']>('scene')
 const scene = ref<string>()
 const combo = ref('')
@@ -77,9 +75,8 @@ const kinds = computed(() =>
 const error = computed(() => {
   if (!combo.value) return ''
   if (!hasModifier(combo.value)) return t('hotkeys.needModifier')
-  if (combo.value === UNLOCK) return t('hotkeys.usedBy', { name: t('hotkeys.actions.unlock') })
-  const used = props.taken.find((k) => k.id !== entry.value?.id && k.combo === combo.value)
-  return used ? t('hotkeys.usedBy', { name: hotkeyLabel(t, used.action) }) : ''
+  const other = props.used.find((k) => k.id !== entry.value?.id && k.combo === combo.value)
+  return other ? t('hotkeys.usedBy', { name: other.name }) : ''
 })
 const ready = computed(() => !!combo.value && !error.value && (!!entry.value || !!scene.value))
 
@@ -97,7 +94,7 @@ function stop() {
 }
 onBeforeUnmount(stop)
 
-function open(changing?: Hotkey) {
+function open(changing?: Keys) {
   entry.value = changing
   kind.value = kinds.value.find((a) => !a.off)?.value ?? 'scene'
   scene.value = props.scenes?.[0]
@@ -136,10 +133,9 @@ function capture(event: KeyboardEvent) {
 }
 
 function save() {
-  const action: HotkeyAction = entry.value?.action ?? { kind: kind.value, scene: scene.value! }
-  const changing = entry.value
+  const changing = entry.value?.id
   dialog.value?.close()
-  emit('save', changing, combo.value, action)
+  emit('save', changing, combo.value, { kind: kind.value, scene: scene.value ?? '' })
 }
 </script>
 

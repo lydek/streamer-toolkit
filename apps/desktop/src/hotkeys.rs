@@ -31,6 +31,11 @@ pub fn start(app: &AppHandle, host: Arc<Hotkeys>) {
     sync(app);
 }
 
+/// The Host's side, once it listens.
+pub fn host(app: &AppHandle) -> Option<Arc<Hotkeys>> {
+    app.state::<AppState>().hotkeys.host.lock().unwrap().clone()
+}
+
 /// Whether the admin window is taking a combination, so none may be registered.
 pub fn capturing(app: &AppHandle) -> bool {
     app.state::<AppState>()
@@ -51,9 +56,11 @@ pub fn sync(app: &AppHandle) {
 
 fn apply(app: &AppHandle) {
     let state = &app.state::<AppState>().hotkeys;
-    let Some(host) = state.host.lock().unwrap().clone() else {
+    let Some(host) = host(app) else {
         return;
     };
+    // A changed unlock key lets go first: a shortcut may now use its old keys.
+    chat_window::release(app, chat_window::wanted(app));
     let suspended = capturing(app);
     let combos = if suspended { Vec::new() } else { host.wanted() };
     let shortcuts = app.global_shortcut();
@@ -83,6 +90,8 @@ fn apply(app: &AppHandle) {
     if !suspended {
         host.report_taken(taken);
     }
+    // And takes its keys last, after a shortcut that had them let go.
+    chat_window::apply(app);
 }
 
 /// A registered shortcut was pressed.
@@ -124,7 +133,6 @@ pub fn capture_hotkeys(app: AppHandle, on: bool) {
     });
     if started {
         sync(&app);
-        chat_window::refresh(&app);
     }
 }
 
@@ -140,6 +148,5 @@ pub fn end_capture(app: &AppHandle) {
         .is_some();
     if ended {
         sync(app);
-        chat_window::refresh(app);
     }
 }

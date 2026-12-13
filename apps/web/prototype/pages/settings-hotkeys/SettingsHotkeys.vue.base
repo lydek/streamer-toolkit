@@ -6,24 +6,32 @@
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
-    <p v-if="!view.bindings.length" class="muted">{{ t('hotkeys.empty') }}</p>
-    <ul v-else class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
-      <li v-for="(k, i) in view.bindings" :key="k.id">
+    <ul class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
+      <li v-for="(row, i) in rows" :key="row.id">
         <span class="what">
-          {{ hotkeyLabel(t, k.action) }}
-          <button v-if="featureOff(k)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: hotkeyLabel(t, k.action) })" @click="goFeature(k)">
+          {{ row.name }}
+          <button v-if="row.hotkey && featureOff(row.hotkey)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: row.name })" @click="goFeature(row.hotkey)">
             {{ t('hotkeys.featureOff') }}
           </button>
-          <span v-else-if="k.taken" class="tag-pill">{{ t('hotkeys.takenElsewhere') }}</span>
-          <small v-if="k.failed">
-            <span class="copyable">{{ t('hotkeys.failedBecause', { reason: errorMessage(k.failed) }) }}</span>
-            <RouterLink v-if="k.failed === 'obs.not_connected'" to="/settings/connections#obs">{{ t('hotkeys.toConnections') }}</RouterLink>
+          <span v-else-if="row.taken" class="tag-pill">{{ t('hotkeys.takenElsewhere') }}</span>
+          <small v-if="row.hotkey?.failed">
+            <span class="copyable">{{ t('hotkeys.failedBecause', { reason: errorMessage(row.hotkey.failed) }) }}</span>
+            <RouterLink v-if="row.hotkey.failed === 'obs.not_connected'" to="/settings/connections#obs">{{ t('hotkeys.toConnections') }}</RouterLink>
           </small>
         </span>
-        <KeyCombo :combo="k.combo" />
+        <KeyCombo :combo="row.combo" />
         <span class="acts">
-          <Button :label="t('hotkeys.change')" text size="small" data-hk-edit :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k.action) })" @click="dialog?.open(k)" />
-          <Button icon="pi pi-trash" text :disabled="saving" :aria-label="t('hotkeys.deleteLabel', { name: hotkeyLabel(t, k.action) })" @click="remove(k, i)" />
+          <Button :label="t('hotkeys.change')" text size="small" data-hk-edit :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
+          <!-- The unlock row cannot go; its hidden button keeps the columns in line. -->
+          <Button
+            :class="{ gone: !row.hotkey }"
+            :disabled="saving || !row.hotkey"
+            :aria-hidden="!row.hotkey || undefined"
+            icon="pi pi-trash"
+            text
+            :aria-label="t('hotkeys.deleteLabel', { name: row.name })"
+            @click="row.hotkey && remove(row.hotkey, i)"
+          />
         </span>
       </li>
     </ul>
@@ -31,25 +39,24 @@
       <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" text :disabled="saving" @click="add" />
     </template>
   </FormPanel>
-  <HotkeyDialog ref="dialog" :taken="view?.bindings ?? []" :scenes="scenes" @save="saved" />
+  <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" @save="saved" />
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
-import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, useModules } from './features'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import HotkeyDialog from './HotkeyDialog.vue'
-import { ACTION_MODULE, type Hotkey, type HotkeyAction, hotkeyLabel } from './hotkeys'
+import { ACTION_MODULE, type Hotkey, type HotkeyAction, type Keys, UNLOCK, hotkeyLabel, storedHotkey, unlockKeys, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
-import { errorToast, infoToast, successToast } from './toasts'
+import { infoToast, successToast } from './toasts'
 
 const props = defineProps<{ shown: boolean; loadText: string; scenes?: string[] }>()
 
@@ -57,25 +64,23 @@ const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
-const view = ref<Schemas['HotkeysView']>()
-const saving = ref(false)
+const { view, saving, load, save } = useHotkeys()
 const dialog = ref<InstanceType<typeof HotkeyDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
+
+/** The shortcuts, then the pinned chat window's unlock keys (no `hotkey`). */
+const rows = computed<(Keys & { taken: boolean; hotkey?: Hotkey })[]>(() => {
+  if (!view.value) return []
+  return [
+    ...view.value.bindings.map((k) => ({ id: k.id, combo: k.combo, name: hotkeyLabel(t, k.action), taken: k.taken, hotkey: k })),
+    { ...unlockKeys(t, view.value), taken: view.value.unlock.taken },
+  ]
+})
 
 const off = (module: string) => modules.value?.find((m) => m.id === module)?.enabled === false
 const featureOff = (k: Hotkey) => off(ACTION_MODULE[k.action.kind])
 const goFeature = (k: Hotkey) =>
   router.push({ path: '/settings/features', hash: `#feat-${FEATURES.find((f) => f.module === ACTION_MODULE[k.action.kind])?.id}` })
-
-const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
-
-// A read that started before a save answers with the old list.
-let version = 0
-async function load() {
-  const read = version
-  const now = await api(client.GET('/api/admin/hotkeys'))
-  if (read === version) view.value = now
-}
 
 // Which shortcuts are taken or failed changes with presses and the desktop app, which push nothing.
 let timer: number | undefined
@@ -91,25 +96,6 @@ watch(
 )
 onBeforeUnmount(() => window.clearInterval(timer))
 
-const stored = (k: Hotkey) => ({ id: k.id, combo: k.combo, action: k.action })
-
-/** Saves the whole list; `true` when the Host took it. */
-async function save(change: Partial<Schemas['HotkeysBody']>): Promise<boolean> {
-  if (!view.value || saving.value) return false
-  saving.value = true
-  version++
-  try {
-    view.value = await api(client.PUT('/api/admin/hotkeys', { body: { enabled: view.value.enabled, bindings: view.value.bindings.map(stored), ...change } }))
-    return true
-  } catch (e) {
-    report(e)
-    return false
-  } finally {
-    version++
-    saving.value = false
-  }
-}
-
 function add() {
   if (Object.values(ACTION_MODULE).every(off)) {
     toast.add(infoToast(t('hotkeys.noFeature')))
@@ -120,20 +106,20 @@ function add() {
 
 const editButtons = () => document.querySelectorAll<HTMLElement>('[data-hk-edit]')
 
-async function saved(entry: Hotkey | undefined, combo: string, action: HotkeyAction) {
-  const list = view.value?.bindings.map(stored) ?? []
-  const at = entry ? list.findIndex((k) => k.id === entry.id) : -1
-  if (at < 0) list.push({ id: '', combo, action })
-  else list[at] = { ...list[at], combo }
-  if (!(await save({ bindings: list }))) return
+async function saved(id: string | undefined, combo: string, action: HotkeyAction) {
+  const list = view.value?.bindings.map(storedHotkey) ?? []
+  const at = list.findIndex((k) => k.id === id)
+  if (id === undefined) list.push({ id: '', combo, action })
+  else if (at >= 0) list[at] = { ...list[at], combo }
+  if (!(await save(id === UNLOCK ? { unlock: combo } : { bindings: list }))) return
   toast.add(successToast(t('hotkeys.saved')))
   await nextTick()
-  editButtons()[at < 0 ? list.length - 1 : at]?.focus()
+  editButtons()[id === undefined ? list.length - 1 : rows.value.findIndex((r) => r.id === id)]?.focus()
 }
 
 async function remove(k: Hotkey, i: number) {
   const name = hotkeyLabel(t, k.action)
-  if (!(await save({ bindings: view.value!.bindings.filter((b) => b.id !== k.id).map(stored) }))) return
+  if (!(await save({ bindings: view.value!.bindings.filter((b) => b.id !== k.id).map(storedHotkey) }))) return
   toast.add(successToast(t('hotkeys.deleted', { name })))
   await nextTick()
   ;(editButtons()[i] ?? addButton.value?.$el)?.focus()
@@ -189,6 +175,10 @@ async function remove(k: Hotkey, i: number) {
 .acts {
   display: inline-flex;
   align-items: center;
+}
+
+.gone {
+  visibility: hidden;
 }
 
 @container (max-width: 24rem) {
