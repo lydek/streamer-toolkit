@@ -70,6 +70,7 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
         latest_release_url: None,
         restart: Arc::new(|| {}),
         chat_window_click_through: Arc::new(|_| {}),
+        hotkeys_changed: Arc::new(|| {}),
         console_default_port: 0,
     })
     .unwrap();

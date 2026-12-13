@@ -5138,6 +5138,84 @@
         }
       }
     },
+    "/api/admin/hotkeys": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The global shortcuts, with what is known about each.",
+        "operationId": "read_hotkeys",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotkeysView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replaces the shortcuts and the master switch.",
+        "operationId": "set_hotkeys",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HotkeysBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotkeysView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`hotkeys.invalid`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`hotkeys.duplicate`, `hotkeys.reserved`, `hotkeys.system_reserved` or `hotkeys.feature_off`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/image-sizes": {
       "post": {
         "tags": [
@@ -19564,6 +19642,117 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "Hotkey": {
+        "type": "object",
+        "description": "One global shortcut.",
+        "required": [
+          "combo",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HotkeyAction"
+          },
+          "combo": {
+            "type": "string",
+            "description": "Modifiers (`Ctrl`, `Alt`, `Shift`, `Super`, in that order) and a key named by its `KeyboardEvent.code`,\njoined by `+`."
+          },
+          "id": {
+            "type": "string",
+            "description": "UUID v7; empty in a new one the admin UI sends."
+          }
+        }
+      },
+      "HotkeyAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Puts an OBS scene on air.",
+            "required": [
+              "scene",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "scene"
+                ]
+              },
+              "scene": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "What a shortcut does."
+      },
+      "HotkeyView": {
+        "type": "object",
+        "required": [
+          "id",
+          "combo",
+          "action",
+          "taken"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HotkeyAction"
+          },
+          "combo": {
+            "type": "string"
+          },
+          "failed": {
+            "type": "string",
+            "description": "The error code of the last press, when it failed."
+          },
+          "id": {
+            "type": "string"
+          },
+          "taken": {
+            "type": "boolean",
+            "description": "Another program holds the combination."
+          }
+        }
+      },
+      "HotkeysBody": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "bindings"
+        ],
+        "properties": {
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hotkey"
+            },
+            "description": "The whole list; a binding without a known `id` is a new one."
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HotkeysView": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "bindings"
+        ],
+        "properties": {
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HotkeyView"
+            }
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "The master switch."
           }
         }
       },

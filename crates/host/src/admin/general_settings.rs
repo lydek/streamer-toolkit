@@ -114,6 +114,7 @@ pub(super) async fn set_module(
     s.outbox.wake();
     match result {
         Ok(()) => {
+            (s.hotkeys_changed)();
             // Modules has no change signal, so the clip player is told here to stop what it is playing.
             if !body.enabled && id == modules::CLIPS {
                 s.clips.turned_off();

@@ -69,6 +69,7 @@ async fn main() {
         latest_release_url: None,
         restart: Arc::new(|| {}),
         chat_window_click_through: Arc::new(|_| {}),
+        hotkeys_changed: Arc::new(|| {}),
         // Any free port: the E2E Host never switches the console on by itself.
         console_default_port: 0,
     })

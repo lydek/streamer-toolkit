@@ -1623,6 +1623,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/hotkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The global shortcuts, with what is known about each. */
+        get: operations["read_hotkeys"];
+        /** Replaces the shortcuts and the master switch. */
+        put: operations["set_hotkeys"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/image-sizes": {
         parameters: {
             query?: never;
@@ -6259,6 +6277,42 @@ export interface components {
         Greeting: {
             enabled: boolean;
             message: string;
+        };
+        /** @description One global shortcut. */
+        Hotkey: {
+            action: components["schemas"]["HotkeyAction"];
+            /**
+             * @description Modifiers (`Ctrl`, `Alt`, `Shift`, `Super`, in that order) and a key named by its `KeyboardEvent.code`,
+             *     joined by `+`.
+             */
+            combo: string;
+            /** @description UUID v7; empty in a new one the admin UI sends. */
+            id?: string;
+        };
+        /** @description What a shortcut does. */
+        HotkeyAction: {
+            /** @enum {string} */
+            kind: "scene";
+            scene: string;
+        };
+        HotkeyView: {
+            action: components["schemas"]["HotkeyAction"];
+            combo: string;
+            /** @description The error code of the last press, when it failed. */
+            failed?: string;
+            id: string;
+            /** @description Another program holds the combination. */
+            taken: boolean;
+        };
+        HotkeysBody: {
+            /** @description The whole list; a binding without a known `id` is a new one. */
+            bindings: components["schemas"]["Hotkey"][];
+            enabled: boolean;
+        };
+        HotkeysView: {
+            bindings: components["schemas"]["HotkeyView"][];
+            /** @description The master switch. */
+            enabled: boolean;
         };
         /** @enum {string} */
         ImageKind: "badge" | "points";
@@ -13488,6 +13542,75 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_hotkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotkeysView"];
+                };
+            };
+        };
+    };
+    set_hotkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HotkeysBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotkeysView"];
+                };
+            };
+            /** @description `hotkeys.invalid` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `hotkeys.duplicate`, `hotkeys.reserved`, `hotkeys.system_reserved` or `hotkeys.feature_off` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -56,6 +56,8 @@ import HotkeyDialog from './HotkeyDialog.vue'
 import KeyCombo from './KeyCombo.vue'
 import { ACTIONS, type Hotkey, hotkeyLabel, hotkeys, hotkeysOn, moduleOf } from './hotkeys'
 
+// What the app's settings page passes; the demo shortcuts here need none of it.
+defineProps<{ shown?: boolean; loadText?: string; scenes?: string[] }>()
 const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()

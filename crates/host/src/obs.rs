@@ -13,7 +13,7 @@ pub(crate) use events::{ObsStateEvent, ObsStatusEvent};
 pub(crate) use events::{publish, publish_state, retain};
 pub(crate) use link::ObsLink;
 pub(crate) use overlay_sources::own_overlay;
-pub(crate) use routes::{command_response, console_routes, routes};
+pub(crate) use routes::{command_response, console_routes, error_code, routes};
 
 #[cfg(test)]
 mod tests {

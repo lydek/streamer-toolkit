@@ -1,5 +1,12 @@
 {
   "errors": {
+    "hotkeys": {
+      "invalid": "快速鍵的內容不對。",
+      "duplicate": "這組按鍵已經用在另一個快速鍵。",
+      "reserved": "這組按鍵是桌面置頂聊天室的解鎖鍵。",
+      "system_reserved": "這組按鍵是 Windows 保留的，請換一組。",
+      "feature_off": "這個動作的功能已關閉。"
+    },
     "unknown": "發生錯誤（{code}）",
     "commands": {
       "taken": "已被{feature}的「{label}」使用。"

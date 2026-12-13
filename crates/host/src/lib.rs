@@ -20,6 +20,7 @@ mod diagnostics;
 mod event_feed;
 mod file_name;
 mod home_tiles;
+mod hotkeys;
 mod image_sizes;
 mod leaderboard;
 mod mic_avatar;
@@ -48,6 +49,7 @@ mod vtuber_plus;
 
 pub use backup::{BackupError, apply_pending, restore_pending};
 pub use console::DEFAULT_PORT as CONSOLE_DEFAULT_PORT;
+pub use hotkeys::Hotkeys;
 pub use openapi::openapi;
 
 pub use alerts::Timing as AlertTiming;
@@ -176,6 +178,9 @@ pub struct HostConfig {
     /// Told the chat window's click-through setting each time it is saved; the desktop app applies it to an open
     /// window.
     pub chat_window_click_through: Arc<dyn Fn(bool) + Send + Sync>,
+    /// Told when the global shortcuts to register may have changed; the desktop app reads them from
+    /// [`BoundHost::hotkeys`].
+    pub hotkeys_changed: Arc<dyn Fn() + Send + Sync>,
     /// The remote console's port unless the broadcaster saved another ([`CONSOLE_DEFAULT_PORT`] in release builds;
     /// 0 in tests: any free port).
     pub console_default_port: u16,
@@ -235,6 +240,7 @@ pub struct BoundHost {
     router: Router,
     port: u16,
     chat: Arc<ChatService>,
+    hotkeys: Arc<Hotkeys>,
 }
 
 /// Binds before serving so the caller can open the port-change page when the port is taken.
@@ -247,12 +253,13 @@ pub async fn bind(mut config: HostConfig) -> Result<BoundHost, HostError> {
     })?;
     config.port = listener.local_addr()?.port();
     let port = config.port;
-    let (router, chat) = router_with_chat(config)?;
+    let (router, chat, hotkeys) = router_with_handles(config)?;
     Ok(BoundHost {
         listener,
         router,
         port,
         chat,
+        hotkeys,
     })
 }
 
@@ -263,6 +270,10 @@ impl BoundHost {
 
     pub fn chat(&self) -> Arc<ChatService> {
         self.chat.clone()
+    }
+
+    pub fn hotkeys(&self) -> Arc<Hotkeys> {
+        self.hotkeys.clone()
     }
 
     pub async fn serve(self) -> std::io::Result<()> {
@@ -289,12 +300,14 @@ impl Guard {
 }
 
 pub fn router(config: HostConfig) -> Result<Router, HostError> {
-    router_with_chat(config).map(|(router, _)| router)
+    router_with_handles(config).map(|(router, ..)| router)
 }
-fn router_with_chat(config: HostConfig) -> Result<(Router, Arc<ChatService>), HostError> {
+type Handles = (Router, Arc<ChatService>, Arc<Hotkeys>);
+fn router_with_handles(config: HostConfig) -> Result<Handles, HostError> {
     let composed = compose::compose(config)?;
     let chat = composed.chat.clone();
-    Ok((router::router(composed), chat))
+    let hotkeys = composed.hotkeys.clone();
+    Ok((router::router(composed), chat, hotkeys))
 }
 
 /// Blocks DNS rebinding (Host header) and cross-site WebSocket / state-changing requests (Origin).

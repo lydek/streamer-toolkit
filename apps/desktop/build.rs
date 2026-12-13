@@ -13,6 +13,7 @@ fn main() {
             "close_hint",
             "open_chat_window",
             "chat_window_hotkey_taken",
+            "capture_hotkeys",
             "pick_vtuber_plus_folder",
         ]),
     ))

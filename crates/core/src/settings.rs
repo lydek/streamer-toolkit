@@ -133,6 +133,32 @@ pub struct Settings {
     pub clips: ClipsSettings,
     /// 揪團.
     pub raids: RaidSettings,
+    /// 全域快速鍵 (設定 › 快速鍵).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hotkeys: Vec<Hotkey>,
+    /// The master switch of the shortcuts, turned off; on by default.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hotkeys_off: bool,
+}
+
+/// One global shortcut.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct Hotkey {
+    /// UUID v7; empty in a new one the admin UI sends.
+    #[serde(default)]
+    pub id: String,
+    /// Modifiers (`Ctrl`, `Alt`, `Shift`, `Super`, in that order) and a key named by its `KeyboardEvent.code`,
+    /// joined by `+`.
+    pub combo: String,
+    pub action: HotkeyAction,
+}
+
+/// What a shortcut does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum HotkeyAction {
+    /// Puts an OBS scene on air.
+    Scene { scene: String },
 }
 
 /// The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
@@ -792,6 +818,8 @@ impl Default for Settings {
             bgm: BgmSettings::default(),
             update_check: true,
             dismissed_version: None,
+            hotkeys: Vec::new(),
+            hotkeys_off: false,
         }
     }
 }

@@ -53,15 +53,17 @@
           :refresh="refresh"
         />
 
-        <section v-for="s in SOON" v-show="section === s" :key="s" :aria-labelledby="`soon-${s}`">
-          <h2 :id="`soon-${s}`" tabindex="-1">
-            {{ t(`settings.menu.${s}`) }}<span v-if="s === 'hotkeys' && profiles.list.length > 1" class="of-profile"> · {{ profiles.active }}</span>
+        <section v-show="section === 'hotkeys'" aria-labelledby="hotkeys">
+          <h2 id="hotkeys" tabindex="-1">
+            {{ t('settings.menu.hotkeys') }}<span v-if="profiles.list.length > 1" class="of-profile"> · {{ profiles.active }}</span>
           </h2>
+          <SettingsHotkeys :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
+        </section>
+
+        <section v-for="s in SOON" v-show="section === s" :key="s" :aria-labelledby="`soon-${s}`">
+          <h2 :id="`soon-${s}`" tabindex="-1">{{ t(`settings.menu.${s}`) }}</h2>
           <!-- Dev mode shows the screen drawn ahead of its backend (tabs.ts showUnbuilt). -->
-          <template v-if="showUnbuilt()">
-            <SettingsProfiles v-if="s === 'profiles'" />
-            <SettingsHotkeys v-else />
-          </template>
+          <SettingsProfiles v-if="showUnbuilt()" />
           <p v-else class="soon"><i class="pi pi-hourglass" aria-hidden="true"></i>{{ t('pages.soon') }}</p>
         </section>
 
@@ -116,12 +118,12 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number], string> = {
   about: 'pi pi-info-circle',
 }
 /** Sections of later phases: they say so and call nothing. */
-const SOON = ['profiles', 'hotkeys'] as const
+const SOON = ['profiles'] as const
 const section = computed(() => (route.params.section as string | undefined) ?? 'general')
 const router = useRouter()
 // Switching sections moves focus to the new section's heading, like entering a page; a hash naming a heading in the
 // shown section (a status light's #obs) wins, also when only the hash changes.
-const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', backup: 'backup', about: 'about' }
+const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', hotkeys: 'hotkeys', backup: 'backup', about: 'about' }
 watch([section, () => route.hash], ([s, hash]) =>
   nextTick(() => {
     const named = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
@@ -142,6 +144,7 @@ const live = useLiveEvents()
 // Computed, so the page renders again only when these change, not on every live message.
 const liveObs = computed(() => live.value.obs)
 const liveDevices = computed(() => live.value.consoleDevices)
+const liveScenes = computed(() => live.value.obsState?.scenes.map((s) => s.name))
 // 連線's dot: red when Twitch or OBS in use is down, yellow while it only reconnects; none when fine or unused.
 const connectionDot = computed(() => {
   const failed = live.value.status === 'failed'
