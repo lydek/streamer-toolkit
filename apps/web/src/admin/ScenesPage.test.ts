@@ -319,6 +319,54 @@ describe('ScenesPage', () => {
     expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, size: { width: 250, height: 300 } } })
   })
 
+  it('sends nothing when a number field showing a rounded value is only focused and left', async () => {
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
+      Promise.resolve({
+        data:
+          path === '/api/admin/obs/transform'
+            ? { rotation: 12.34567, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' }
+            : path === '/api/admin/obs/source'
+              ? { family: 'browser', fields: {} }
+              : { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40.44, y: -0.04, align: 'top_left', width: 640.4, height: 360.6 }] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const wrapper = await page()
+    snapshot(connected())
+    await flushPromises()
+    await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
+    const leave = async () => {
+      for (const input of wrapper.findAll('tr.editor input.p-inputnumber-input')) {
+        await input.trigger('focus')
+        await input.trigger('blur')
+      }
+      await flushPromises()
+    }
+    await leave()
+    for (const tab of ['transform', 'source'] as const) {
+      await wrapper.findAll('.editor-tabs button').find((b) => b.text() === t(`scene.tabs.${tab}`))!.trigger('click')
+      await flushPromises()
+      await leave()
+    }
+    expect(put.mock.calls).toEqual([])
+  })
+
+  it('takes a typed limit on a field whose shown value is outside it', async () => {
+    vi.spyOn(client, 'GET').mockImplementation((() =>
+      Promise.resolve({
+        data: { canvas: { width: 1920, height: 1080 }, items: [{ item: 2, x: 40, y: 30, align: 'top_left', width: 0.4, height: 0.4 }] },
+        response: new Response(null, { status: 200 }),
+      })) as never)
+    const wrapper = await page()
+    snapshot(connected())
+    await flushPromises()
+    await wrapper.findAll('.item-name').find((b) => b.text() === 'Chat overlay')!.trigger('click')
+    const width = wrapper.get(`input[aria-label="${t('scene.width', { item: 'Chat overlay' })}"]`)
+    await width.setValue('1')
+    await width.trigger('blur')
+    await flushPromises()
+    expect(put).toHaveBeenLastCalledWith('/api/admin/obs/item', { body: { scene: 'Game', item: 2, size: { width: 1, height: 1 } } })
+  })
+
   it('keeps a locked item where it is: its fields are off, its order still changes, and 解鎖 unlocks it', async () => {
     vi.spyOn(client, 'GET').mockImplementation((() =>
       Promise.resolve({
