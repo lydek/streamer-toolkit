@@ -9,7 +9,7 @@
               <span class="badge tint-green" aria-hidden="true"><i class="pi pi-box"></i></span>
               <div>
                 <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
-                <span class="sub">
+                <span class="sub copyable">
                   <span class="dot" :class="{ on: status?.connected }" aria-hidden="true"></span>
                   {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
                 </span>

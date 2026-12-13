@@ -67,6 +67,8 @@ describe('AvatarPage', () => {
     live.value = { ...live.value, avatar: { address: 'localhost:4430', connected: true, expression: 'joy' } }
     await w.vm.$nextTick()
     expect(w.get('.empty-cell').text()).toBe(t('avatar.connected', { url: 'ws://localhost:4430/vtplus' }))
+    // The address can be highlighted to copy it (style.css: `.copyable`).
+    expect(w.get('.empty-cell').classes()).toContain('copyable')
     expect(w.get('h1').element.parentElement!.textContent).toContain(t('avatar.current', { face: t('avatar.face.joy') }))
     expect(joy().attributes('aria-pressed')).toBe('true')
     expect(joy().attributes('disabled')).toBeUndefined()
