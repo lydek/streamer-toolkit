@@ -40,6 +40,35 @@ export function missingIn(mode: Mode, obs: Schemas['StreamingState'] | undefined
   return missing
 }
 
+/**
+ * A new mode that keeps the program as it is now: the scene on air, each of its sources shown or hidden (left alone
+ * when same-named items differ), and OBS's audio devices and `mic`, muted or at their volume.
+ */
+export function capturedMode(obs: Schemas['StreamingState'], mic: string | null): Mode {
+  const sources = new Map<string, { group: string | null; name: string; shown: boolean | null }>()
+  const see = (group: string | null, item: Schemas['SceneItem']) => {
+    const key = sourceKey(group, item.source)
+    const seen = sources.get(key)
+    if (!seen) sources.set(key, { group, name: item.source, shown: item.enabled })
+    else if (seen.shown !== item.enabled) seen.shown = null
+  }
+  for (const item of obs.scenes.find((s) => s.name === obs.scene)?.items ?? []) {
+    see(null, item)
+    for (const child of item.children ?? []) see(item.source, child)
+  }
+  return {
+    id: '',
+    name: '',
+    icon: 'microphone',
+    scene: obs.scene ?? '',
+    sources: [...sources.values()].flatMap((s) => (s.shown === null ? [] : [{ group: s.group, name: s.name, shown: s.shown }])),
+    audio: obs.inputs
+      .filter((i) => i.global || i.name === mic)
+      .map((i) => ({ input: i.name, volume_db: i.muted ? null : modeDb(i.volumeDb ?? 0) })),
+    music: null,
+  }
+}
+
 type T = (key: string, named?: Record<string, unknown>) => string
 
 /** The card's lines: the scene and its sources, then sound and music. */
