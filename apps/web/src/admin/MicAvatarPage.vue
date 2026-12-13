@@ -1,44 +1,54 @@
 <template>
-  <!-- 虛擬形象 › 跳跳: the mic avatar that swaps images for talking, idle and AFK. Drawn ahead of its backend (dev mode only). -->
+  <!-- 虛擬形象 › 跳跳: the mic avatar that swaps images for talking, idle and AFK. -->
   <FullPage :status="t('avatar.mic.summary')">
     <div class="mic-avatar">
       <FormPanel>
-        <FormRow :label="t('avatar.mic.device')" input-id="av-mic">
-          <Select
-            input-id="av-mic" :aria-label="t('avatar.mic.device')"
-            :model-value="preview?.mic"
-            :options="preview ? [preview.mic] : []"
-            :placeholder="t('avatar.mic.noDevice')"
-            disabled
-          />
-        </FormRow>
-        <FormRow :label="t('avatar.mic.level')" label-id="av-level">
-          <!-- No mic yet: the bar stays empty; the line marks the speaking threshold. -->
-          <span class="meter" role="img" :aria-label="t('avatar.mic.levelNone')">
-            <b :style="{ left: `${threshold}%` }"></b>
-          </span>
-        </FormRow>
-        <FormRow :label="t('avatar.mic.threshold')" input-id="av-threshold">
-          <span class="range">
-            <input id="av-threshold" v-model.number="threshold" type="range" min="0" max="100" />
-            <output for="av-threshold">{{ threshold }}%</output>
-          </span>
-        </FormRow>
-        <FormRow :label="t('avatar.mic.highPass')" label-id="av-high-pass" end>
-          <ToggleSwitch disabled aria-labelledby="av-high-pass" />
-        </FormRow>
-        <FormRow :label="t('avatar.mic.smoothing')" input-id="av-smoothing">
-          <span class="range">
-            <input id="av-smoothing" v-model.number="smoothing" type="range" min="0" max="100" />
-            <output for="av-smoothing">{{ smoothing }}%</output>
-          </span>
-        </FormRow>
-        <FormRow :label="t('avatar.mic.afk')" input-id="av-afk">
-          <span class="unit-field">
-            <InputNumber v-model="afk" input-id="av-afk" :min="0" :max="60" :max-fraction-digits="0" :use-grouping="false" />
-            <span>{{ t('avatar.mic.afkUnit') }}</span>
-          </span>
-        </FormRow>
+        <template v-if="form">
+          <FormRow :label="t('avatar.mic.device')" input-id="av-mic">
+            <!-- The mic is one of OBS's audio inputs; the level comes from OBS's volume meters. -->
+            <Select
+              :model-value="form.input"
+              input-id="av-mic" :aria-label="t('avatar.mic.device')"
+              :options="micOptions"
+              :placeholder="t('avatar.mic.noDevice')"
+              show-clear
+              @update:model-value="(v: string | null) => save({ input: v ?? null })"
+            />
+            <template v-if="form.input && up && !names.includes(form.input)" #hint><span role="status">{{ t('mixer.micMissing', { input: form.input }) }}</span></template>
+          </FormRow>
+          <FormRow :label="t('avatar.mic.level')" label-id="av-level">
+            <span class="level">
+              <span class="meter" role="meter" :aria-label="t('avatar.mic.meter')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent">
+                <i :style="{ transform: `scaleX(${percent / 100})` }"></i>
+                <b :style="{ left: `min(${form.threshold}%, calc(100% - 2px))` }" :title="t('avatar.mic.threshold')"></b>
+              </span>
+              <output :class="{ talking: mood === 'talking' }" aria-live="off">{{ mood ? t(`avatar.mic.state.${LOOKS[mood]}`) : '' }}</output>
+            </span>
+          </FormRow>
+          <p v-if="!up && live.status === 'open'" role="status" class="banner error">
+            <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+            <span>{{ t('avatar.mic.obsDown') }}</span>
+            <RouterLink to="/settings/connections#obs" class="p-button p-button-sm p-button-secondary">{{ t('avatar.mic.connect') }}</RouterLink>
+          </p>
+          <FormRow :label="t('avatar.mic.threshold')" input-id="av-threshold">
+            <span class="range">
+              <input id="av-threshold" v-model.number="form.threshold" type="range" min="0" max="100" @change="save({})" />
+              <output for="av-threshold">{{ form.threshold }}%</output>
+            </span>
+          </FormRow>
+          <FormRow :label="t('avatar.mic.smoothing')" input-id="av-smoothing">
+            <span class="range">
+              <input id="av-smoothing" v-model.number="form.smoothing" type="range" min="0" max="100" @change="save({})" />
+              <output for="av-smoothing">{{ form.smoothing }}%</output>
+            </span>
+          </FormRow>
+          <FormRow :label="t('avatar.mic.afk')" input-id="av-afk">
+            <span class="unit-field">
+              <InputNumber :model-value="form.afkMinutes" input-id="av-afk" :min="0" :max="60" :max-fraction-digits="0" :use-grouping="false" @update:model-value="(v: number | null) => save({ afkMinutes: v ?? 0 })" />
+              <span>{{ t('avatar.mic.afkUnit') }}</span>
+            </span>
+          </FormRow>
+        </template>
         <FormRow :label="t('avatar.mic.animation')" input-id="av-animation">
           <Select
             v-model="animation"
@@ -85,30 +95,78 @@ import Button from 'openvue/button'
 import InputNumber from 'openvue/inputnumber'
 import Select from 'openvue/select'
 import Tag from 'openvue/tag'
-import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './liveState'
+import { meterFill, useMeters } from './mixer'
 import MicSetDialog from './MicSetDialog.vue'
-import { successToast } from './toasts'
+import { obsReady } from './scenes'
+import { errorToast, successToast } from './toasts'
 
 const ANIMATIONS = ['bounce', 'fade', 'zoom', 'slide', 'cut']
 const SLOTS = ['idle', 'talk', 'afk'] as const
 
 const { t } = useI18n()
 const toast = useToast()
-const threshold = ref(30)
-const smoothing = ref(60)
-const afk = ref(3)
 const animation = ref('bounce')
-const preview = shallowRef<typeof import('./preview/scene')>()
-// The microphone, as the prototype shows it, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/scene').then((m) => (preview.value = m))
+
+/** Which picture each state shows, by the locale's state names. */
+const LOOKS = { idle: 'idle', talking: 'talk', afk: 'afk' } as const
+
+// The Host reads the mic only while this page (or the overlay) shows, which this socket says on every reconnect; the
+// state it sends is what the page shows, never worked out here.
+const live = useLiveEvents(2000, undefined, (send) => send(JSON.stringify({ action: 'subscribe', topic: 'mic-avatar' })))
+const obs = computed(() => live.value.obsState)
+const up = computed(() => obsReady(obs.value))
+const mood = computed(() => live.value.micAvatar?.state)
+const meters = useMeters(up)
+const names = computed(() => obs.value?.inputs.map((i) => i.name) ?? [])
+const micOptions = computed(() => (form.value?.input && !names.value.includes(form.value.input) ? [form.value.input, ...names.value] : names.value))
+// The meter reads the same scale as the mixer's, so the threshold line sits where the bar reaches it.
+const percent = computed(() => {
+  const input = obs.value?.inputs.find((i) => i.name === form.value?.input)
+  return up.value && input ? meterFill(meters.value.get(input.name), input.muted) : 0
+})
+
+/** The mic and tuning; undefined until loaded. Not the mixer's mic. */
+const form = ref<Schemas['MicDetect']>()
+async function loadForm() {
+  try {
+    form.value = await api(client.GET('/api/admin/mic-avatar/detect'))
+  } catch (e) {
+    loadFailed.value = e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)
+  }
+}
+
+// Saves go one at a time in the order they were made (as afterNumbers.ts does), so an older one never lands last.
+let queue: Promise<unknown> = Promise.resolve()
+let latest = 0
+/** Sends `put` after the saves before it; a refused one shows why and, if no newer save follows, reloads. */
+async function inOrder(put: () => Promise<unknown>, reload: () => Promise<void>) {
+  const mine = ++latest
+  const run = queue.then(put)
+  queue = run.catch(() => undefined)
+  try {
+    await run
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    if (mine === latest) await reload()
+  }
+}
+
+/** Saves the form with `change` applied; it takes effect at once. A refused save puts the saved values back. */
+async function save(change: Partial<Schemas['MicDetect']>) {
+  if (!form.value) return
+  const next = { ...form.value, ...change }
+  form.value = next
+  await inOrder(() => api(client.PUT('/api/admin/mic-avatar/detect', { body: next })), loadForm)
+}
 
 /** The image sets; undefined until loaded. */
 const list = shallowRef<Schemas['MicSets']>()
@@ -125,6 +183,7 @@ async function load() {
   }
 }
 void load()
+void loadForm()
 
 async function use(set: Schemas['MicSet'], at: number) {
   try {
@@ -221,13 +280,31 @@ async function focusAdd() {
   margin-top: 0;
 }
 
+.level {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.level output.talking {
+  color: var(--p-green-500);
+}
+
 .meter {
   position: relative;
-  display: block;
-  width: min(14rem, 100%);
-  height: 0.5rem;
+  flex: 1;
+  height: 0.75rem;
   border-radius: 999px;
   background: var(--p-surface-800);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--p-green-500);
+  transform-origin: left;
+  transition: transform 0.12s;
 }
 
 .meter b {
@@ -239,12 +316,13 @@ async function focusAdd() {
 }
 
 .range {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 
 .range input {
-  width: min(14rem, 100%);
+  flex: 1;
+  min-width: 0;
 }
 </style>

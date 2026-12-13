@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import InputNumber from 'openvue/inputnumber'
+import Select from 'openvue/select'
 import Toast from 'openvue/toast'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +15,7 @@ const client = vi.hoisted(() => {
   const call = () => vi.fn<(path: string) => Promise<never>>(async () => ({ data: undefined, response: new Response(null, { status: 204 }) }) as never)
   return { GET: call(), PUT: call(), POST: call(), DELETE: call() }
 })
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => 'token') }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 
 const done = (data: unknown, status = 200) => ({ data, response: new Response(null, { status }) }) as never
@@ -21,6 +24,11 @@ const pic = (name: string) => ({ name, url: `/media/mic-avatar/${name}` })
 const usual = { id: 's1', name: '平常', idle: pic('i1.png'), talk: pic('t1.gif'), afk: null }
 const xmas = { id: 's2', name: '聖誕節', idle: pic('i2.png'), talk: null, afk: null }
 let state: { sets: unknown[]; active: string | null }
+let detect: { input: string | null; threshold: number; smoothing: number; afkMinutes: number }
+
+type Fake = { sent: string[]; onopen?: () => void; onmessage?: (e: { data: string }) => void }
+let sockets: Fake[] = []
+let seq = 0
 
 beforeAll(() => {
   // jsdom has no <dialog> methods and no matchMedia (OpenVue's Select reads it).
@@ -36,7 +44,29 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   state = { sets: [usual, xmas], active: 's1' }
-  client.GET.mockImplementation(async (path: string) => done(path === '/api/admin/mic-avatar/sets' ? { ...state } : []))
+  detect = { input: null, threshold: 30, smoothing: 60, afkMinutes: 3 }
+  sockets = []
+  seq = 0
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      readonly OPEN = 1
+      readyState = 1
+      sent: string[] = []
+      onopen?: () => void
+      onmessage?: (e: { data: string }) => void
+      constructor() {
+        sockets.push(this)
+      }
+      send(text: string) {
+        this.sent.push(text)
+      }
+      close() {}
+    },
+  )
+  client.GET.mockImplementation(async (path: string) =>
+    done(path === '/api/admin/mic-avatar/sets' ? { ...state } : path === '/api/admin/mic-avatar/detect' ? { ...detect } : []),
+  )
 })
 enableAutoUnmount(afterEach)
 
@@ -231,5 +261,123 @@ describe('跳跳 image sets', () => {
     answer(done(undefined, 204))
     await flushPromises()
     expect((w.get('dialog[open] #jpset-name').element as HTMLInputElement).value).toBe('平常二')
+  })
+})
+
+const input = (name: string, extra: object = {}) => ({ name, muted: false, volumeDb: 0, monitor: 'off', scenes: [], global: true, ...extra })
+const obs = (inputs: object[]) => ({ scene: 'Main', scenes: [{ name: 'Main', items: [] }], inputs, streaming: false, recording: false })
+const down = { scene: null, scenes: [], inputs: [], streaming: false, recording: false }
+const send = (to: Fake, msg: object) => to.onmessage!({ data: JSON.stringify({ seq: ++seq, ...msg }) })
+/** The page's own socket says hello, and the Host's snapshot comes back with OBS and 跳跳's state. */
+async function hello(state: object, mic = 'idle') {
+  sockets.forEach((s) => s.onopen?.())
+  await flushPromises()
+  const quiet = ['obs.status', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'chat.message']
+  const payload = { ...Object.fromEntries(quiet.map((k) => [k, []])), 'obs.state': [{ payload: state }], 'mic-avatar.state': [{ payload: { state: mic } }] }
+  send(sockets[0], { type: 'snapshot', version: 1, payload })
+  await flushPromises()
+}
+
+describe('跳跳 mic', () => {
+  it('asks the Host to read the mic while it shows, and shows the state the Host sends beside the meter', async () => {
+    detect.input = 'Mic'
+    const w = await page()
+    await hello(obs([input('Mic'), input('Desktop')]))
+    expect(sockets[0].sent).toEqual(['token', JSON.stringify({ action: 'subscribe', topic: 'mic-avatar' })])
+    const label = () => w.get('.level output')
+    expect(label().text()).toBe(t('avatar.mic.state.idle'))
+    send(sockets[0], { type: 'mic-avatar.state', payload: { state: 'talking' } })
+    await flushPromises()
+    expect(label().text()).toBe(t('avatar.mic.state.talk'))
+    expect(label().classes()).toContain('talking')
+    send(sockets[0], { type: 'mic-avatar.state', payload: { state: 'afk' } })
+    await flushPromises()
+    expect(label().text()).toBe(t('avatar.mic.state.afk'))
+    // The bar is the mixer's: -30 dB is half of -60 to 0, and the line sits at the threshold.
+    sockets[1].onmessage!({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: [{ name: 'Mic', peakDb: -30 }, { name: 'Desktop', peakDb: -3 }] }) })
+    await flushPromises()
+    expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('50')
+    expect((w.get('.meter i').element as HTMLElement).style.transform).toBe('scaleX(0.5)')
+    expect((w.get('.meter b').element as HTMLElement).style.left).toContain('30%')
+    expect(w.find('.banner').exists()).toBe(false)
+  })
+
+  it('shows a muted mic as an empty bar', async () => {
+    detect.input = 'Mic'
+    const w = await page()
+    await hello(obs([input('Mic', { muted: true })]))
+    sockets[1].onmessage!({ data: JSON.stringify({ type: 'obs.meters', seq: 0, payload: [{ name: 'Mic', peakDb: -3 }] }) })
+    await flushPromises()
+    expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('0')
+  })
+
+  it('saves the mic and each setting as they change, and never touches the mixer mic', async () => {
+    const w = await page()
+    await hello(obs([input('Mic'), input('Desktop')]))
+    const picker = w.findAllComponents(Select).find((s) => s.props('inputId') === 'av-mic')!
+    expect(picker.props('options')).toEqual(['Mic', 'Desktop'])
+    picker.vm.$emit('update:modelValue', 'Desktop')
+    await flushPromises()
+    const body = { input: 'Desktop', threshold: 30, smoothing: 60, afkMinutes: 3 }
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/detect', { body })
+    const slider = w.get('#av-threshold')
+    await slider.setValue(55)
+    await slider.trigger('change')
+    await w.get('#av-smoothing').setValue(0)
+    await w.get('#av-smoothing').trigger('change')
+    w.findAllComponents(InputNumber).find((n) => n.props('inputId') === 'av-afk')!.vm.$emit('update:modelValue', 0)
+    await flushPromises()
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/detect', { body: { input: 'Desktop', threshold: 55, smoothing: 0, afkMinutes: 0 } })
+    const paths = [...client.GET.mock.calls, ...client.PUT.mock.calls].map((c) => c[0])
+    expect(paths.some((p) => p.includes('/mixer/mic'))).toBe(false)
+    expect(w.text()).not.toContain('高通')
+  })
+
+  it('sends one save at a time, so an older save never lands after a newer one', async () => {
+    const w = await page()
+    await hello(obs([input('Mic')]))
+    const answers: ((v: never) => void)[] = []
+    const later = async () => new Promise<never>((r) => answers.push(r))
+    client.PUT.mockImplementationOnce(later).mockImplementationOnce(later)
+    await w.get('#av-threshold').setValue(55)
+    await w.get('#av-threshold').trigger('change')
+    await w.get('#av-smoothing').setValue(0)
+    await w.get('#av-smoothing').trigger('change')
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledTimes(1)
+    answers[0](done(undefined, 204))
+    await flushPromises()
+    expect(client.PUT).toHaveBeenCalledTimes(2)
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/mic-avatar/detect', { body: { input: null, threshold: 55, smoothing: 0, afkMinutes: 3 } })
+  })
+
+  it('keeps showing a chosen input OBS no longer has, and says it is missing', async () => {
+    detect.input = 'Old mic'
+    const w = await page()
+    await hello(obs([input('Mic')]))
+    const picker = w.findAllComponents(Select).find((s) => s.props('inputId') === 'av-mic')!
+    expect(picker.props('options')).toEqual(['Old mic', 'Mic'])
+    expect(w.text()).toContain(t('mixer.micMissing', { input: 'Old mic' }))
+  })
+
+  it('says OBS is not connected as a notice, not an error, and reads no levels', async () => {
+    detect.input = 'Mic'
+    const w = await page()
+    await hello(down)
+    expect(w.get('.banner').text()).toContain(t('avatar.mic.obsDown'))
+    expect(w.find('[role="alert"]').exists()).toBe(false)
+    expect(w.get('[role="meter"]').attributes('aria-valuenow')).toBe('0')
+    expect(sockets).toHaveLength(1)
+  })
+
+  it('puts the saved values back and says why when a save is refused', async () => {
+    const w = await page()
+    await hello(obs([input('Mic')]))
+    client.PUT.mockImplementation(async () => refused('mic_avatar.invalid_detect', 400))
+    const picker = w.findAllComponents(Select).find((s) => s.props('inputId') === 'av-mic')!
+    picker.vm.$emit('update:modelValue', 'Mic')
+    await flushPromises()
+    expect(document.body.textContent).toContain(t('errors.mic_avatar.invalid_detect'))
+    expect(picker.props('modelValue')).toBeNull()
   })
 })

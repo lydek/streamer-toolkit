@@ -76,6 +76,7 @@
       "unreadable": "讀不到圖片組合的資料；檔案沒有被改動。",
       "save_failed": "無法儲存圖片組合。",
       "invalid": "圖片組合的內容不正確。",
+      "invalid_detect": "麥克風設定的內容不正確。",
       "invalid_name": "名稱不能空白，最多 40 個字。",
       "idle_required": "待機圖一定要放。",
       "picture_not_found": "找不到這張圖片，請重新選擇。",

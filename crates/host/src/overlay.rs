@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|health|chatwindow`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|health|mic-avatar|chatwindow`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get everything but chat, check-in and redemption events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
@@ -52,6 +52,8 @@ pub(crate) enum OverlayKind {
     Songs,
     /// 虛擬形象's VTuber Plus health bar.
     Health,
+    /// 虛擬形象's 跳跳, the mic avatar.
+    MicAvatar,
     /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
     ChatWindow,
 }
@@ -75,6 +77,7 @@ impl OverlayKind {
             "credits" => Some(Self::Credits),
             "songs" => Some(Self::Songs),
             "health" => Some(Self::Health),
+            "mic-avatar" => Some(Self::MicAvatar),
             "chatwindow" => Some(Self::ChatWindow),
             _ => None,
         }
@@ -129,6 +132,7 @@ impl OverlayKind {
                 APPEARANCE,
             ],
             Self::Health => &[crate::vtuber_plus::HEALTH_EVENT, APPEARANCE],
+            Self::MicAvatar => &[crate::mic_avatar::STATE_EVENT],
             Self::ChatWindow => &[
                 "chat.message",
                 "chat.removed",
@@ -194,11 +198,14 @@ pub(crate) struct OverlayConnections {
     credits: AtomicUsize,
     songs: AtomicUsize,
     health: AtomicUsize,
+    mic_avatar: AtomicUsize,
     /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
     chat_window: AtomicUsize,
     other: AtomicUsize,
     /// Admin sockets showing the leaderboard page (not overlays, so not in [`OverlayCounts`]).
     leaderboard_pages: AtomicUsize,
+    /// Admin sockets showing the 跳跳 page (not overlays, so not in [`OverlayCounts`]).
+    mic_avatar_pages: AtomicUsize,
     /// Counts every socket that came to show the leaderboard, so a watcher that comes and goes between two looks is
     /// still seen.
     leaderboard_arrivals: AtomicU64,
@@ -224,9 +231,11 @@ impl Default for OverlayConnections {
             credits: AtomicUsize::default(),
             songs: AtomicUsize::default(),
             health: AtomicUsize::default(),
+            mic_avatar: AtomicUsize::default(),
             chat_window: AtomicUsize::default(),
             other: AtomicUsize::default(),
             leaderboard_pages: AtomicUsize::default(),
+            mic_avatar_pages: AtomicUsize::default(),
             leaderboard_arrivals: AtomicU64::default(),
             changes: watch::channel(()).0,
         }
@@ -251,6 +260,7 @@ impl OverlayConnections {
             Some(OverlayKind::Credits) => &self.credits,
             Some(OverlayKind::Songs) => &self.songs,
             Some(OverlayKind::Health) => &self.health,
+            Some(OverlayKind::MicAvatar) => &self.mic_avatar,
             Some(OverlayKind::ChatWindow) => &self.chat_window,
             None => &self.other,
         }
@@ -270,6 +280,13 @@ impl OverlayConnections {
             .any(|c| c.load(Ordering::Relaxed) > 0)
     }
 
+    /// Whether anything shows 跳跳: its overlay or the admin page. The Host reads the mic only then.
+    pub(crate) fn mic_avatar_watched(&self) -> bool {
+        [&self.mic_avatar, &self.mic_avatar_pages]
+            .iter()
+            .any(|c| c.load(Ordering::Relaxed) > 0)
+    }
+
     /// How many sockets came to show the leaderboard so far; it only grows.
     pub(crate) fn leaderboard_arrivals(&self) -> u64 {
         self.leaderboard_arrivals.load(Ordering::Relaxed)
@@ -284,6 +301,7 @@ impl OverlayConnections {
         match slot {
             Slot::Overlay(kind) => self.counter(kind),
             Slot::LeaderboardPage => &self.leaderboard_pages,
+            Slot::MicAvatarPage => &self.mic_avatar_pages,
         }
     }
 
@@ -321,6 +339,7 @@ impl OverlayConnections {
             credits: load(&self.credits),
             songs: load(&self.songs),
             health: load(&self.health),
+            mic_avatar: load(&self.mic_avatar),
             other: load(&self.other),
         }
     }
@@ -331,6 +350,7 @@ impl OverlayConnections {
 enum Slot {
     Overlay(Option<OverlayKind>),
     LeaderboardPage,
+    MicAvatarPage,
 }
 
 struct Open {
@@ -389,6 +409,8 @@ pub(crate) struct OverlayCounts {
     credits: usize,
     songs: usize,
     health: usize,
+    #[serde(rename = "mic-avatar")]
+    mic_avatar: usize,
     other: usize,
 }
 
@@ -486,7 +508,8 @@ pub(crate) struct AdminSocketState {
 const METERS_EVERY: Duration = Duration::from_millis(100);
 
 /// What an admin socket may send after the token: asking for the volume meters while the mixer shows, or saying the
-/// leaderboard page shows (the Host works the boards out only while something shows them). It holds until the socket
+/// leaderboard or 跳跳 page shows (the Host works the boards out and reads the mic only while something shows
+/// them). It holds until the socket
 /// closes; the page closes its own socket when it no longer shows.
 #[derive(Deserialize)]
 #[serde(tag = "action", content = "topic", rename_all = "snake_case")]
@@ -500,6 +523,8 @@ enum Topic {
     ObsMeters,
     #[serde(rename = "leaderboard")]
     Leaderboard,
+    #[serde(rename = "mic-avatar")]
+    MicAvatar,
 }
 
 /// An `obs.meters` message exactly as `/ws/admin` sends it to a socket that subscribed (at most 10 a second, only
@@ -562,7 +587,7 @@ pub(crate) async fn admin_ws(ws: WebSocketUpgrade, State(s): State<AdminSocketSt
 }
 
 /// The snapshot, then live events, both limited to the types `wanted` accepts. With `admin` (admin sockets only),
-/// the socket may also subscribe to `obs.meters` and `leaderboard`; overlay sockets ignore everything they are sent.
+/// the socket may also subscribe to `obs.meters`, `leaderboard` and `mic-avatar`; overlay sockets ignore everything they are sent.
 async fn serve(
     mut socket: WebSocket,
     bus: Arc<EventBus>,
@@ -576,6 +601,7 @@ async fn serve(
     // The subscription lives with this socket: it ends with it, however it ends.
     let mut subscribed = false;
     let mut _showing_leaderboard: Option<Open> = None;
+    let mut _showing_mic_avatar: Option<Open> = None;
     let mut last_sent: Option<Vec<toolkit_core::streaming::InputMeter>> = None;
     let mut tick = tokio::time::interval(METERS_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -610,6 +636,10 @@ async fn serve(
                     (Some(admin), Ok(AdminRequest::Subscribe(Topic::Leaderboard))) => {
                         _showing_leaderboard
                             .get_or_insert_with(|| admin.connections.open(Slot::LeaderboardPage));
+                    }
+                    (Some(admin), Ok(AdminRequest::Subscribe(Topic::MicAvatar))) => {
+                        _showing_mic_avatar
+                            .get_or_insert_with(|| admin.connections.open(Slot::MicAvatarPage));
                     }
                     _ => {}
                 },
@@ -722,6 +752,9 @@ struct SnapshotPayload {
     /// At most one: VTuber Plus's health, for the health overlay.
     #[serde(rename = "avatar.health", default)]
     avatar_health: Vec<crate::vtuber_plus::AvatarHealthEvent>,
+    /// At most one: 跳跳's state, published once at start.
+    #[serde(rename = "mic-avatar.state", default)]
+    mic_avatar_state: Vec<crate::mic_avatar::MicStateEvent>,
 }
 
 #[cfg(test)]
@@ -747,6 +780,7 @@ mod tests {
             Credits,
             Songs,
             Health,
+            MicAvatar,
             ChatWindow,
         ];
         for kind in kinds {
@@ -788,6 +822,9 @@ mod tests {
         assert!(!sends(Some(Polls), "songs.queue"));
         assert!(sends(Some(Health), "avatar.health") && sends(Some(Health), APPEARANCE));
         assert!(!sends(Some(Health), "avatar.status") && !sends(Some(Songs), "avatar.health"));
+        assert!(
+            sends(Some(MicAvatar), "mic-avatar.state") && !sends(Some(Health), "mic-avatar.state")
+        );
         // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
         for kept in [
             "alert",
@@ -852,6 +889,24 @@ mod tests {
     }
 
     #[test]
+    fn the_mic_avatar_is_watched_by_its_overlay_or_the_admin_page() {
+        let connections = Arc::new(OverlayConnections::default());
+        let _other = connections.open(Slot::Overlay(None));
+        assert!(!connections.mic_avatar_watched());
+        for slot in [
+            Slot::Overlay(Some(OverlayKind::MicAvatar)),
+            Slot::MicAvatarPage,
+        ] {
+            let open = connections.open(slot);
+            assert!(connections.mic_avatar_watched());
+            drop(open);
+            assert!(!connections.mic_avatar_watched());
+        }
+        let _page = connections.open(Slot::MicAvatarPage);
+        assert_eq!(connections.counts().mic_avatar, 0, "the page is no overlay");
+    }
+
+    #[test]
     fn sockets_count_per_kind_until_they_close() {
         let connections = Arc::new(OverlayConnections::default());
         let chat = connections.open(Slot::Overlay(OverlayKind::parse(Some("chat"))));
@@ -879,6 +934,7 @@ mod tests {
                 credits: 0,
                 songs: 0,
                 health: 0,
+                mic_avatar: 0,
                 other: 2
             }
         );
@@ -907,6 +963,7 @@ mod tests {
                 credits: 0,
                 songs: 0,
                 health: 0,
+                mic_avatar: 0,
                 other: 0
             }
         );
@@ -1022,6 +1079,15 @@ mod tests {
             occurred_at: "2026-12-10T10:00:00.000Z".into(),
             source: Source::System,
             payload: serde_json::json!({ "hp": 72 }),
+        });
+        bus.retain(crate::mic_avatar::STATE_EVENT, 1);
+        bus.publish(toolkit_core::bus::Event {
+            id: "ma".into(),
+            event_type: crate::mic_avatar::STATE_EVENT,
+            version: 1,
+            occurred_at: "2026-12-13T10:00:00.000Z".into(),
+            source: Source::System,
+            payload: serde_json::json!({ "state": "talking" }),
         });
         bus.retain("rehearsal.state", 1);
         bus.publish(toolkit_core::bus::Event {

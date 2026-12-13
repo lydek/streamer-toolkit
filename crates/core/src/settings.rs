@@ -42,6 +42,8 @@ pub struct Settings {
     pub singing_booth: SingingBoothSettings,
     /// 虛擬形象: where VTuber Plus's WebSocket server listens (this machine only).
     pub vtuber_plus: VtuberPlusSettings,
+    /// 跳跳: which OBS input is its mic and how talking, idle and AFK are told apart.
+    pub mic_avatar: MicAvatarSettings,
     /// Where obs-websocket listens; its password lives in the Windows Credential Manager.
     pub obs: ObsSettings,
     /// "Don't show again" on the close hint: ✕ hides the admin window without asking.
@@ -676,6 +678,32 @@ impl Default for VtuberPlusSettings {
     }
 }
 
+/// 跳跳's mic and what counts as talking; the mic avatar module checks the ranges.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MicAvatarSettings {
+    /// An OBS input's name; `None`: not chosen (it is never guessed, and is not the mixer's mic).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
+    /// Speaking threshold, 0-100 % of the meter's scale.
+    pub threshold: u8,
+    /// 0-100: how long a level must hold above or below the threshold before the state changes.
+    pub smoothing: u8,
+    /// Minutes without talking before AFK; 0 never switches.
+    pub afk_minutes: u8,
+}
+
+impl Default for MicAvatarSettings {
+    fn default() -> Self {
+        Self {
+            input: None,
+            threshold: 30,
+            smoothing: 60,
+            afk_minutes: 3,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ObsSettings {
@@ -709,6 +737,7 @@ impl Default for Settings {
             songs: SongSettings::default(),
             singing_booth: SingingBoothSettings::default(),
             vtuber_plus: VtuberPlusSettings::default(),
+            mic_avatar: MicAvatarSettings::default(),
             obs: ObsSettings::default(),
             skip_close_hint: false,
             setup_done: false,

@@ -44,6 +44,8 @@ export interface LiveState {
   avatar?: Schemas['AvatarStatus']
   /** VTuber Plus's health, 0–100; `null` without a number to show. */
   hp?: number | null
+  /** 跳跳's state; only while the page (or its overlay) shows, otherwise `idle`. */
+  micAvatar?: Schemas['MicState']
 }
 
 export function applyLive(state: LiveState, msg: Incoming): LiveState {
@@ -70,6 +72,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       rehearsal: msg.payload['rehearsal.state']?.at(-1)?.payload.running,
       avatar: msg.payload['avatar.status']?.at(-1)?.payload,
       hp: msg.payload['avatar.health']?.at(-1)?.payload.hp,
+      micAvatar: msg.payload['mic-avatar.state']?.at(-1)?.payload,
     }
   }
   // Events before the snapshot, or replays, are already covered by it.
@@ -96,6 +99,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'rehearsal.state') next.rehearsal = msg.payload.running
   if (msg.type === 'avatar.status') next.avatar = msg.payload
   if (msg.type === 'avatar.health') next.hp = msg.payload.hp
+  if (msg.type === 'mic-avatar.state') next.micAvatar = msg.payload
   return next
 }
 
