@@ -20,6 +20,7 @@
           input-id="marathon-sub"
           :min="0"
           :max="1440"
+          :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
           :aria-label="t('counter.marathon.subMinutes')"
@@ -38,6 +39,7 @@
           input-id="marathon-bits"
           :min="0"
           :max="1440"
+          :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
           :aria-label="t('counter.marathon.bitsMinutes')"
@@ -55,6 +57,7 @@
           input-id="marathon-hours"
           :min="1"
           :max="168"
+          :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
           :aria-label="t('counter.marathon.maxHours')"
@@ -81,6 +84,7 @@
           input-id="marathon-add-minutes"
           :min="-1440"
           :max="1440"
+          :max-fraction-digits="0"
           :use-grouping="false"
         />
         <span class="unit-text">{{ t('counter.marathon.minutesUnit') }}</span>

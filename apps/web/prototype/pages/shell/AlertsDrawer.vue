@@ -23,6 +23,7 @@
             input-id="sim-amount"
             :min="1"
             :max="AMOUNT_MAX[simAlert.kind]"
+            :max-fraction-digits="0"
             :use-grouping="false"
             required
           />

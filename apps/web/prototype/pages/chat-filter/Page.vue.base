@@ -17,6 +17,7 @@
                   <InputNumber
                     v-model="rules[r].duration"
                     :min="1"
+                    :max-fraction-digits="0"
                     :use-grouping="false"
                     input-class="num-input"
                     :aria-label="t('chatFilter.duration', { name: t(`chatFilter.rule.${r}.name`) })"
@@ -37,6 +38,7 @@
                   <InputNumber
                     v-model="rules[r].limits[k]"
                     :min="1"
+                    :max-fraction-digits="0"
                     :use-grouping="false"
                     input-class="num-input"
                     :aria-label="t(`chatFilter.limits.${r}.${k}`)"

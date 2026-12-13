@@ -34,6 +34,7 @@
           input-id="sim-checkin-stamps"
           :min="1"
           :max="100"
+          :max-fraction-digits="0"
           :use-grouping="false"
           required
         />

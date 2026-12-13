@@ -92,6 +92,7 @@
                     :model-value="ruleOf(row.id)!.volume"
                     :min="0"
                     :max="100"
+                    :max-fraction-digits="0"
                     suffix="%"
                     :aria-label="t('screenTools.rules.volumeFor', { reward: row.title })"
                     @update:model-value="(v: number | null) => v !== null && saveRule(row.id, { volume: v })"

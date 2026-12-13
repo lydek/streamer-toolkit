@@ -129,7 +129,7 @@
           <FormPanel v-if="loaded" :heading="t('shoutouts.settings')">
             <FormRow :label="t('shoutouts.buffer')" input-id="so-buffer" end>
               <span class="unit-field">
-                <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
+                <InputNumber v-model="buffer" input-id="so-buffer" :min="0" :max="30" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitBuffer" />
                 <span>{{ t('shoutouts.seconds') }}</span>
               </span>
             </FormRow>
@@ -146,6 +146,7 @@
                   input-id="so-max-secs"
                   :min="5"
                   :max="60"
+                  :max-fraction-digits="0"
                   :allow-empty="false"
                   :use-grouping="false"
                   @update:model-value="commitMaxClipSecs"
@@ -155,7 +156,7 @@
             </FormRow>
             <FormRow :label="t('shoutouts.clipDays')" input-id="so-days" end>
               <span class="unit-field">
-                <InputNumber v-model="clipDays" input-id="so-days" :min="1" :max="365" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
+                <InputNumber v-model="clipDays" input-id="so-days" :min="1" :max="365" :max-fraction-digits="0" :allow-empty="false" :use-grouping="false" @update:model-value="commitClipDays" />
                 <span>{{ t('shoutouts.days') }}</span>
               </span>
             </FormRow>

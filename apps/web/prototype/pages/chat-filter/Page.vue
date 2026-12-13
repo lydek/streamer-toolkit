@@ -16,6 +16,7 @@
                 <template v-for="(_, k) in rules[r].limits" :key="k" #[k]>
                   <InputNumber
                     v-model="rules[r].limits[k]"
+                    :max-fraction-digits="0"
                     :use-grouping="false"
                     :allow-empty="false"
                     input-class="num-input"
@@ -31,6 +32,7 @@
                 <InputNumber
                   v-model="rules[r].duration"
                   :min="1"
+                  :max-fraction-digits="0"
                   :use-grouping="false"
                   :allow-empty="false"
                   input-class="num-input"

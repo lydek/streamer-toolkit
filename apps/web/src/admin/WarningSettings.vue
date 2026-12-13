@@ -13,6 +13,7 @@
             v-model="seconds.value.value"
             :min="1"
             :max="3600"
+            :max-fraction-digits="0"
             :allow-empty="false"
             :use-grouping="false"
             :aria-label="t('screenTools.warnings.seconds')"

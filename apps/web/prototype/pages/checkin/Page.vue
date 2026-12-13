@@ -142,6 +142,7 @@
           input-id="deduct-amount"
           :min="1"
           :max="deducting.available"
+          :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
         />

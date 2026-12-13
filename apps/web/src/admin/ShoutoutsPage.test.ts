@@ -344,6 +344,17 @@ describe('ShoutoutsPage', () => {
     expect(client.PUT).toHaveBeenCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 7, autoOnRaid: false } })
   })
 
+  it('keeps a pasted number of days whole', async () => {
+    const wrapper = await page()
+    const days = wrapper.get('#so-days')
+    ;(days.element as HTMLInputElement).select()
+    await days.trigger('paste', { clipboardData: { getData: () => '7.5' } })
+    await days.trigger('blur')
+    await flushPromises()
+    // Rounded, not sent as 7.5 to a whole-number field.
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/shoutouts/settings', { body: { maxClipSecs: 60, clipDays: 8, autoOnRaid: false } })
+  })
+
   it('saves the raid switch and marks raid shoutouts, reloading them on clip.state', async () => {
     const wrapper = await page()
     await wrapper.get('input[aria-labelledby="so-auto-raid"]').setValue(true)

@@ -16,7 +16,7 @@
         </div>
         <div class="field">
           <label for="rwd-cost">{{ t('rewards.cost') }}</label>
-          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :use-grouping="false" />
+          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" />
         </div>
         <div class="field">
           <label for="rwd-color">{{ t('rewards.dialog.color') }}</label>
@@ -33,11 +33,11 @@
         </div>
         <div class="field">
           <label for="rwd-max">{{ t('rewards.dialog.maxPerStream') }}</label>
-          <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="COUNT_MAX" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
+          <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
         </div>
         <div class="field">
           <label for="rwd-maxu">{{ t('rewards.dialog.maxPerUser') }}</label>
-          <InputNumber v-model="form.maxPerUser" input-id="rwd-maxu" :min="1" :max="COUNT_MAX" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
+          <InputNumber v-model="form.maxPerUser" input-id="rwd-maxu" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
         </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
