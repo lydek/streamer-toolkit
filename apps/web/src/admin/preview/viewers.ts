@@ -1,13 +1,6 @@
 // Example data for the viewer pages drawn ahead of their backend, as the prototype shows them. Each page imports this
 // under a literal `if (import.meta.env.DEV)`, so a release build leaves it out.
 
-/** 自訂身分組: name, colour, how many viewers, shown in chat. */
-export const groups = [
-  { name: '繪師', color: '#f472b6', count: 2, inChat: true },
-  { name: '老觀眾', color: '#facc15', count: 18, inChat: true },
-  { name: '剪輯師', color: '#60a5fa', count: 1, inChat: false },
-]
-
 /** 揪團: followed channels live now. */
 export const liveChannels = [
   { login: 'pianocat', category: '唱歌', viewers: 32 },

@@ -11,7 +11,15 @@
       </div>
       <div class="roles">
         <RoleChip v-for="r in twitchRoles" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
+        <RoleChip v-for="g in mine" :key="g.id" :name="g.name" :color="g.color">
+          <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" :disabled="busy" @click="member(g.id, false)">×</button>
+        </RoleChip>
         <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
+        <Button v-if="viewer.groups" ref="addGroup" :label="t('viewers.addRole')" icon="pi pi-plus" text size="small" aria-controls="vd-pick" :aria-expanded="picking" @click="picking = !picking" />
+      </div>
+      <div v-if="viewer.groups" v-show="picking" id="vd-pick" class="roles">
+        <Button v-for="g in rest" :key="g.id" :label="g.name" severity="secondary" size="small" rounded :disabled="busy" @click="member(g.id, true)" />
+        <span v-if="!rest.length" class="muted">{{ t(viewer.groups.length ? 'viewers.inAll' : 'viewers.noGroups') }}</span>
       </div>
       <dl v-if="viewer.checkin || viewer.counters.length" class="stats">
         <template v-if="viewer.checkin">
@@ -83,10 +91,14 @@ const date = ref('')
 const amount = ref<number | null>(1)
 const reason = ref('')
 const busy = ref(false)
+const picking = ref(false)
+const addGroup = ref<{ $el: HTMLElement }>()
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const fail = (e: unknown) => toast.add(errorToast(message(e)))
 const twitchRoles = computed(() => (['moderator', 'vip', 'subscriber'] as const).filter((r) => viewer.value?.[r]))
+const mine = computed(() => viewer.value?.groups?.filter((g) => g.member) ?? [])
+const rest = computed(() => viewer.value?.groups?.filter((g) => !g.member) ?? [])
 // The button names the day: a wrong check-in cannot be removed.
 const dateLabel = computed(() => {
   if (date.value && date.value === viewer.value?.checkin?.business_day) return t('viewers.addToday')
@@ -109,6 +121,7 @@ async function open(id: string) {
   date.value = viewer.value.checkin?.business_day ?? ''
   amount.value = 1
   reason.value = ''
+  picking.value = false
   await nextTick()
   dialog.value?.open()
   title.value?.focus()
@@ -162,6 +175,18 @@ const checkIn = () =>
       result === 'checked_in' ? successToast(t('checkin.page.registered', shown)) : { severity: 'info', summary: t('checkin.page.already', shown), life: 4000 },
     )
   })
+
+async function member(groupId: string, on: boolean) {
+  await change(async (v) => {
+    const params = { path: { twitch_user_id: v.twitch_user_id, group_id: groupId } }
+    const route = '/api/admin/viewers/{twitch_user_id}/groups/{group_id}'
+    await api(on ? client.PUT(route, { params }) : client.DELETE(route, { params }))
+    picking.value = false
+  })
+  await nextTick()
+  // The button pressed is gone.
+  addGroup.value?.$el.focus()
+}
 
 const markTest = (test: boolean) =>
   change(async (v) => {
@@ -235,6 +260,18 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
+}
+
+.x {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+  margin: -0.25rem -0.5rem -0.25rem -0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .stats {

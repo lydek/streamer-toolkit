@@ -25,6 +25,8 @@ function text(e: Entry) {
   if (e.kind === 'deduction') return t('viewers.deducted', { n: e.amount ?? 0 })
   if (e.kind === 'marked_test') return t('viewers.markedTest')
   if (e.kind === 'unmarked_test') return t('viewers.unmarkedTest')
+  if (e.kind === 'joined') return t('viewers.joined', { name: e.group ?? '' })
+  if (e.kind === 'left') return t('viewers.left', { name: e.group ?? '' })
   // A check-in for the day it was recorded on was 登記今天, not a back-fill.
   const day = e.business_day ?? ''
   if (day === new Date(e.at).toLocaleDateString('sv')) return t('viewers.registered')

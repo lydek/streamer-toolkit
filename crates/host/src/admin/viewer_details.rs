@@ -1,9 +1,11 @@
 //! 觀眾詳細: one viewer's roles, check-ins, counters and the changes made by hand. Each part comes from its module's
 //! public query; nothing here keeps a second copy.
 
+use super::viewer_groups::ViewerGroupTag;
 use super::*;
 
-/// Published when someone is marked as a test account, unmarked or deleted; the leaderboard is worked out again.
+/// Published when the viewer list is changed by hand (a test flag, a deletion, a group or a membership); what is
+/// worked out from it (the leaderboard, chat's group tags) is read again.
 pub(crate) const CHANGED: &str = "viewers.changed";
 
 /// How many changes a history lists.
@@ -27,10 +29,20 @@ pub(crate) struct ViewerDetails {
     /// `null` with check-ins off.
     #[schema(nullable)]
     checkin: Option<ViewerCheckin>,
+    /// Every custom group, with whether this viewer is in it; `null` with custom groups off.
+    #[schema(nullable)]
+    groups: Option<Vec<ViewerGroupChoice>>,
     /// Every per-viewer counter; empty with counters off.
     counters: Vec<ViewerCounterCount>,
     /// This viewer's latest changes, newest first.
     history: Vec<ViewerHistoryEntry>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ViewerGroupChoice {
+    #[serde(flatten)]
+    group: ViewerGroupTag,
+    member: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -65,6 +77,10 @@ pub(crate) enum ViewerChangeKind {
     /// Marked as a test account.
     MarkedTest,
     UnmarkedTest,
+    /// Added to the custom group `group`.
+    Joined,
+    /// Taken out of it.
+    Left,
 }
 
 /// One change made by hand. `user_name` and `reason` are raw text: escape them when rendering.
@@ -81,6 +97,9 @@ pub(crate) struct ViewerHistoryEntry {
     amount: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<String>,
+    /// The group's name when it was joined or left.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<String>,
 }
 
 /// The check-in module's viewer ID.
@@ -116,6 +135,7 @@ async fn history_of(
                 business_day,
                 amount,
                 reason,
+                group: None,
             }
         })
         .collect();
@@ -124,6 +144,8 @@ async fn history_of(
         kind: match c.kind {
             viewers::ChangeKind::MarkedTest => ViewerChangeKind::MarkedTest,
             viewers::ChangeKind::UnmarkedTest => ViewerChangeKind::UnmarkedTest,
+            viewers::ChangeKind::Joined => ViewerChangeKind::Joined,
+            viewers::ChangeKind::Left => ViewerChangeKind::Left,
         },
         at: c.at,
         twitch_user_id: c.twitch_user_id,
@@ -131,6 +153,7 @@ async fn history_of(
         business_day: None,
         amount: None,
         reason: None,
+        group: c.group_name,
     }));
     // Both times are RFC 3339 UTC to the millisecond, so text order is time order.
     history.sort_by(|a, b| b.at.cmp(&a.at));
@@ -203,6 +226,23 @@ async fn details(s: &AdminState, id: &str) -> Result<Option<ViewerDetails>, sqlx
         true => counter::viewer_counters(&s.db, id).await?,
         false => Vec::new(),
     };
+    let groups = match s.modules.is_enabled(modules::ROLES) {
+        true => {
+            let of = viewers::memberships(&s.db, std::slice::from_ref(&v.twitch_user_id)).await?;
+            let mine = of.get(&v.twitch_user_id);
+            Some(
+                viewers::groups(&s.db)
+                    .await?
+                    .into_iter()
+                    .map(|g| ViewerGroupChoice {
+                        member: mine.is_some_and(|m| m.contains(&g.id)),
+                        group: g.into(),
+                    })
+                    .collect(),
+            )
+        }
+        false => None,
+    };
     Ok(Some(ViewerDetails {
         twitch_user_id: v.twitch_user_id,
         login: v.login,
@@ -214,6 +254,7 @@ async fn details(s: &AdminState, id: &str) -> Result<Option<ViewerDetails>, sqlx
         test: v.is_test,
         first_seen_at: v.first_seen_at,
         checkin,
+        groups,
         counters: counters
             .into_iter()
             .map(|(name, count)| ViewerCounterCount { name, count })
@@ -255,15 +296,15 @@ pub(crate) struct ViewerTestBody {
     test: bool,
 }
 
-/// What the routes that change the directory need.
+/// What the routes that change the directory and its groups need.
 #[derive(Clone)]
-struct Changing {
-    db: sqlx::SqlitePool,
-    bus: Arc<toolkit_core::bus::EventBus>,
+pub(super) struct Changing {
+    pub(super) db: sqlx::SqlitePool,
+    pub(super) bus: Arc<toolkit_core::bus::EventBus>,
 }
 
 impl Changing {
-    fn announce(&self) {
+    pub(super) fn announce(&self) {
         self.bus.publish(toolkit_core::bus::Event {
             id: uuid::Uuid::now_v7().to_string(),
             event_type: CHANGED,

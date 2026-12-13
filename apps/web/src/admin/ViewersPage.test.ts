@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
+import Select from 'openvue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
@@ -22,6 +23,7 @@ const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Sche
   vip: false,
   subscriber: false,
   test: false,
+  group_ids: [],
   checkins: 3,
   count: 2,
   last_seen_at: new Date().toISOString(),
@@ -39,7 +41,7 @@ const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll
 const query = () => get.mock.lastCall![1].params.query
 
 beforeEach(() => {
-  answer = { items: [viewer('1', { moderator: true, subscriber: true }), viewer('2', { last_seen_at: '2020-03-02T12:00:00.000Z' })], matching: 120, total: 120, show_checkins: true, counter_name: '猜中' }
+  answer = { items: [viewer('1', { moderator: true, subscriber: true }), viewer('2', { last_seen_at: '2020-03-02T12:00:00.000Z' })], matching: 120, total: 120, groups: null, show_checkins: true, counter_name: '猜中' }
   get = vi.fn(() => ok(structuredClone(answer)))
   post = vi.fn(() => ok({ viewers: 120 }))
   vi.spyOn(client, 'GET').mockImplementation(get as never)
@@ -127,6 +129,7 @@ describe('觀眾詳細', () => {
     subscriber: false,
     test: false,
     first_seen_at: '2025-03-02T12:00:00.000Z',
+    groups: null,
     checkin: { viewer_id: null, total: 0, available: 0, stamps: 0, card_slots: 10, business_day: '2026-11-15' },
     counters: [{ name: '猜中', count: 2 }],
     history: [],
@@ -213,6 +216,31 @@ describe('觀眾詳細', () => {
     await flushPromises()
     expect(del).toHaveBeenCalledOnce()
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('viewers.deletedDone', { name: '名字 1' }) }))
+  })
+
+  it('adds to a custom group and takes out again, and the list shows and filters by groups', async () => {
+    const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+    const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+    answer.groups = [{ id: 'g1', name: '繪師', color: '#f472b6' }]
+    answer.items[0].group_ids = ['g1']
+    shown = details({ groups: [{ id: 'g1', name: '繪師', color: '#f472b6', member: false }] })
+    const w = await open()
+    expect(w.text()).toContain(t('viewers.summaryGroups', { n: 120, groups: 1 }))
+    expect(w.find('tbody tr .roles').text()).toContain('繪師')
+
+    await button(w, t('viewers.addRole')).trigger('click')
+    shown = details({ groups: [{ id: 'g1', name: '繪師', color: '#f472b6', member: true }] })
+    await button(w, '繪師').trigger('click')
+    await flushPromises()
+    expect(put).toHaveBeenCalledOnce()
+    await w.find(`button[aria-label="${t('viewers.removeRole', { name: '繪師' })}"]`).trigger('click')
+    await flushPromises()
+    expect(del.mock.calls[0]).toEqual(['/api/admin/viewers/{twitch_user_id}/groups/{group_id}', { params: { path: { twitch_user_id: '1', group_id: 'g1' } } }])
+
+    w.findComponent(Select).vm.$emit('update:modelValue', 'group:g1')
+    await button(w, t('viewers.searchButton')).trigger('submit')
+    await flushPromises()
+    expect(query()).toMatchObject({ group: 'g1', role: undefined })
   })
 
   it('lists everyone’s changes from the header', async () => {

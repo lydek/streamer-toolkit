@@ -1,7 +1,7 @@
 <template>
   <!-- 觀眾清單: every viewer the toolkit has seen, with their Twitch roles and totals. It lists local data, so it
        works with Twitch down; only 同步 needs it. -->
-  <FullPage without-twitch :status="list ? t('viewers.summary', { n: list.total }) : undefined">
+  <FullPage without-twitch :status="status">
     <template #actions>
       <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" @click="openHistory" />
       <Button :label="t('viewers.sync')" icon="pi pi-refresh" severity="secondary" :loading="syncing" @click="sync" />
@@ -47,6 +47,7 @@
               <td :data-label="t('viewers.role')">
                 <span class="roles">
                   <RoleChip v-for="r in twitchRoles(v)" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
+                  <RoleChip v-for="g in groupsOf(v)" :key="g.id" :name="g.name" :color="g.color" />
                   <RoleChip v-if="v.test" kind="test" :name="t('viewers.roles.test')" />
                 </span>
               </td>
@@ -104,6 +105,8 @@ import ViewerHistory from './ViewerHistory.vue'
 const PAGE_SIZE = 50
 type Item = Schemas['ViewerListItem']
 type Role = 'moderator' | 'vip' | 'subscriber' | 'test'
+/** The filter's value: a Twitch role or test accounts, or a custom group as `group:<id>`. */
+type Filter = Role | `group:${string}` | ''
 
 const { t } = useI18n()
 const toast = useToast()
@@ -112,7 +115,17 @@ const feature = FEATURES.find((f) => f.id === 'viewers')!
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
-const roles = computed(() => (['', 'subscriber', 'moderator', 'vip', 'test'] as const).map((value) => ({ value, label: t(`viewers.roles.${value || 'all'}`) })))
+const roles = computed(() => {
+  const named = (value: Role | '') => ({ value: value as Filter, label: t(`viewers.roles.${value || 'all'}`) })
+  const groups = (list.value?.groups ?? []).map((g) => ({ value: `group:${g.id}` as Filter, label: g.name }))
+  return [...(['', 'subscriber', 'moderator', 'vip'] as const).map(named), ...groups, named('test')]
+})
+const groupsOf = (v: Item) => list.value?.groups?.filter((g) => v.group_ids.includes(g.id)) ?? []
+const status = computed(() => {
+  const read = list.value
+  if (!read) return undefined
+  return read.groups ? t('viewers.summaryGroups', { n: read.total, groups: read.groups.length }) : t('viewers.summary', { n: read.total })
+})
 const twitchRoles = (v: Item) => (['moderator', 'vip', 'subscriber'] as const).filter((r) => v[r])
 
 /** 今天, `11/16` this year, `2025/11/16` before that. */
@@ -124,9 +137,9 @@ function seenText(at: string) {
 }
 
 const name = ref('')
-const role = ref<Role | ''>('')
+const role = ref<Filter>('')
 // The list follows 搜尋, not each keystroke.
-const applied = ref<{ search: string; role: Role | '' }>({ search: '', role: '' })
+const applied = ref<{ search: string; role: Filter }>({ search: '', role: '' })
 const page = ref(1)
 const list = shallowRef<Schemas['ViewerList']>()
 const failed = ref('')
@@ -139,7 +152,16 @@ async function load() {
   const { search, role } = applied.value
   try {
     const read = await api(
-      client.GET('/api/admin/viewers', { params: { query: { search: search || undefined, role: role || undefined, offset: (page.value - 1) * PAGE_SIZE } } }),
+      client.GET('/api/admin/viewers', {
+        params: {
+          query: {
+            search: search || undefined,
+            role: role && !role.startsWith('group:') ? (role as Role) : undefined,
+            group: role.startsWith('group:') ? role.slice('group:'.length) : undefined,
+            offset: (page.value - 1) * PAGE_SIZE,
+          },
+        },
+      }),
     )
     if (mine !== reads) return
     list.value = read

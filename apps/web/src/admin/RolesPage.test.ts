@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import OpenVue from 'openvue/config'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '../i18n'
+import { type Schemas, client } from './api'
+import RolesPage from './RolesPage.vue'
+import { testRouter } from './testRouter'
+
+const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+
+const t = i18n.global.t
+const answer = (status: number, data?: unknown) =>
+  Promise.resolve(status < 400 ? { data, response: new Response(null, { status }) } : { error: data, response: new Response(null, { status }) })
+const artist: Schemas['ViewerGroup'] = { id: 'g1', name: '繪師', color: '#f472b6', show_in_chat: true, members: 2 }
+let groups: Schemas['ViewerGroup'][]
+let post: ReturnType<typeof vi.fn>, put: ReturnType<typeof vi.fn>, del: ReturnType<typeof vi.fn>
+
+async function page() {
+  const w = mount(RolesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  return w
+}
+const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
+const body = (call: ReturnType<typeof vi.fn>) => (call.mock.lastCall as unknown as [string, { body: unknown }])[1].body
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (value?: string) {
+    if (value !== undefined) this.returnValue = value
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  groups = [artist]
+  post = vi.fn(() => answer(201, artist))
+  put = vi.fn(() => answer(204))
+  del = vi.fn(() => answer(204))
+  vi.spyOn(client, 'GET').mockImplementation((() => answer(200, structuredClone(groups))) as never)
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  vi.spyOn(client, 'DELETE').mockImplementation(del as never)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  toastAdd.mockReset()
+})
+enableAutoUnmount(afterEach)
+afterEach(() => vi.restoreAllMocks())
+
+describe('自訂身分組', () => {
+  it('lists each group with its members and chat switch', async () => {
+    const w = await page()
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    expect(w.get('tbody tr').text()).toContain('繪師')
+    expect(w.get('tbody td.num').text()).toBe('2')
+    await w.get('tbody input').setValue(false)
+    await flushPromises()
+    expect(body(put)).toEqual({ name: '繪師', color: '#f472b6', show_in_chat: false })
+  })
+
+  it('says there are none yet', async () => {
+    groups = []
+    const w = await page()
+    expect(w.get('.empty').text()).toBe(t('viewers.groups.empty'))
+  })
+
+  it('keeps the dialog open with the Host’s reason when a name is refused', async () => {
+    post.mockImplementation(() => answer(409, { code: 'viewers.group_name_taken' }))
+    const w = await page()
+    await button(w, t('viewers.groups.add')).trigger('click')
+    await w.get('#gr-name').setValue(' 繪師 ')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(body(post)).toEqual({ name: '繪師', color: '#a78bfa' })
+    expect(w.get('.group-dialog [role=alert]').text()).toBe(t('errors.viewers.group_name_taken'))
+    expect((w.get('.group-dialog').element as HTMLDialogElement).open).toBe(true)
+  })
+
+  it('deletes only once confirmed, saying how many are in it', async () => {
+    const w = await page()
+    await w.get('tbody button[data-edit]').trigger('click')
+    await button(w, t('viewers.groups.delete')).trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain(t('viewers.groups.deleteText', { n: 2 }))
+    expect(del).not.toHaveBeenCalled()
+    const ok = w.findAll('.confirm button').find((b) => b.text() === t('viewers.groups.delete'))!
+    await ok.trigger('click')
+    await flushPromises()
+    expect(del).toHaveBeenCalledOnce()
+  })
+})
