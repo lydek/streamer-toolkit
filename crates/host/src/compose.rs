@@ -260,13 +260,21 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     // 點歌: the song list and requests.
     let song_list = songs::start(config.db.clone());
-    // 聊天機器人: posts as the streamer through Helix, through one rate-limited queue.
+    // 聊天機器人: posts as the bot account (else the streamer) through Helix, through one rate-limited queue.
+    let bot_account = admin::BotAccountPorts::new(
+        &config.data_dir,
+        &config.twitch.oauth,
+        http.clone(),
+        config.bot_secrets,
+    );
     let chat_bot = bot::BotService::start(
         config.data_dir.clone(),
         commands.clone(),
         modules.clone(),
         Arc::new(bot_ports::HelixChatSender {
             twitch: twitch.clone(),
+            bot: bot_account.auth.clone(),
+            refused: bot_account.refused.clone(),
             helix: config.twitch.helix.clone(),
             http: http.clone(),
         }),
@@ -286,6 +294,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         Arc::new(chat_filter_ports::HelixModeration {
             db: config.db.clone(),
             twitch: twitch.clone(),
+            bot: bot_account.user.clone(),
             helix: config.twitch.helix.clone(),
             http: http.clone(),
         }),
@@ -420,7 +429,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let chat_routes = chat::routes(config.db.clone(), chat.clone(), chat_roles.lookup())
         .merge(chat_log::routes(config.db.clone()));
     let launched_at = Timestamp::now();
-    let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
+    let stream_summary =
+        stream_summary::routes(config.db.clone(), config.data_dir.clone(), launched_at);
     let broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync> = {
         let twitch = twitch.clone();
         // Never waits: a sign-in being written leaves the broadcaster in this once.
@@ -433,6 +443,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bus: bus.clone(),
         data_dir: config.data_dir.clone(),
         broadcaster: broadcaster.clone(),
+        bot: bot_account.user.clone(),
     });
     let credits_files = credits::file_routes(config.data_dir.clone());
     let mic_config =
@@ -444,6 +455,11 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         checkin: checkin.clone(),
         launched_at,
         broadcaster,
+        bot_login: {
+            let dir = config.data_dir.clone();
+            Arc::new(move || settings::load(&dir).bot_account.map(|b| b.login))
+        },
+        bot: bot_account.user.clone(),
     };
     leaderboard::start(ranks.clone(), bus.clone(), overlays.clone());
     let leaderboard_routes = leaderboard::routes(ranks);
@@ -552,6 +568,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let mode_chat = Arc::new(bot_ports::ModeChatSender {
         sender: bot_ports::HelixChatSender {
             twitch: twitch.clone(),
+            bot: bot_account.auth.clone(),
+            refused: bot_account.refused.clone(),
             helix: config.twitch.helix.clone(),
             http: http.clone(),
         },
@@ -586,7 +604,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.db.clone(),
         chat_window_items,
         interactions.clone(),
-        config.bot_secrets,
+        bot_account,
         config.hotkeys_changed.clone(),
     ));
     let song_rewards: modes::SongRewards = {

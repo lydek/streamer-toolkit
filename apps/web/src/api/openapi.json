@@ -1834,7 +1834,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The chat bots the leaderboard leaves out and the chat log can hide (lowercase logins).",
+        "summary": "The chat bots the chat log can hide (lowercase logins): the common ones and the bot account.",
         "operationId": "bots",
         "responses": {
           "200": {
@@ -15822,6 +15822,17 @@
               "login": {
                 "type": "string"
               },
+              "refusal": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/BotRefusal",
+                    "description": "Why Twitch refused the last message the account tried to send; gone at the next one that goes out."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "state": {
                 "type": "string",
                 "enum": [
@@ -16047,6 +16058,23 @@
               "null"
             ],
             "description": "The sample viewer; absent for a timer, which has none. Up to 500 characters."
+          }
+        }
+      },
+      "BotRefusal": {
+        "type": "object",
+        "description": "Why Twitch refused a message from the bot account.",
+        "required": [
+          "reason",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Twitch's own words, shown when the reason is not one the toolkit knows."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RefusalReason"
           }
         }
       },
@@ -24437,6 +24465,20 @@
             "type": "string"
           }
         }
+      },
+      "RefusalReason": {
+        "type": "string",
+        "enum": [
+          "followers_only",
+          "subscribers_only",
+          "emote_only",
+          "slow_mode",
+          "verification",
+          "not_permitted",
+          "banned",
+          "timed_out",
+          "other"
+        ]
       },
       "Refused": {
         "type": "object",

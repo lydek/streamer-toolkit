@@ -43,10 +43,14 @@ pub type OnReturning = Arc<dyn Fn(String, u64) + Send + Sync>;
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
-/// Posting as the streamer; the Host implements it with Helix Send Chat Message.
+/// Posting chat; the Host implements it with Helix Send Chat Message, as the bot account or the streamer.
 pub trait ChatSender: Send + Sync + 'static {
-    /// Signed in with `user:write:chat`; without it nothing is queued.
+    /// Some account can post (`user:write:chat`); without one nothing is queued.
     fn can_send(&self) -> bool;
+    /// Posts as the broadcaster, so chat brings the message back as theirs.
+    fn as_broadcaster(&self) -> bool {
+        true
+    }
     /// Posts `text`; Twitch's message ID, or why not (for the log, never with the text).
     fn send(&self, text: String) -> BoxFuture<Result<String, String>>;
 }
@@ -530,7 +534,8 @@ async fn post(
         let Some(text) = text else {
             continue;
         };
-        state.lock().unwrap().in_flight = Some(text.clone());
+        // The bot account's own echo never reaches here (the Host drops it), so only a broadcaster's is matched.
+        state.lock().unwrap().in_flight = sender.as_broadcaster().then(|| text.clone());
         let result = sender.send(text).await;
         let mut s = state.lock().unwrap();
         let now = Instant::now().into_std();

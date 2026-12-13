@@ -315,6 +315,15 @@ impl ChatService {
 
     /// Dropped while the chat module is disabled. Simulated messages are shown but never stored.
     pub fn receive(&self, message: ChatMessage, source: Source) {
+        self.take(message, source, false);
+    }
+
+    /// Like `receive`, for the bot account's messages: shown and logged, never a first chat.
+    pub fn receive_from_bot(&self, message: ChatMessage, source: Source) {
+        self.take(message, source, true);
+    }
+
+    fn take(&self, message: ChatMessage, source: Source, bot: bool) {
         if !self.modules.is_enabled(modules::CHAT) {
             return;
         }
@@ -326,21 +335,22 @@ impl ChatService {
             }
             return;
         }
-        // A partner channel's Shared Chat message is never a first chat here: it counts as already marked.
-        let shared = message.shared_from.is_some();
+        // A partner channel's Shared Chat message is never a first chat here, nor is the bot's: both count as
+        // already marked.
+        let unmarked = bot || message.shared_from.is_some();
         let early = firsts
             .early
             .iter()
             .position(|id| *id == message.id)
             .and_then(|i| firsts.early.remove(i))
-            .filter(|_| !shared);
+            .filter(|_| !unmarked);
         let first = early.is_some();
         if firsts.shown.len() == RECENT_IDS {
             firsts.shown.pop_front();
         }
         firsts
             .shown
-            .push_back((message.id.clone(), first || shared));
+            .push_back((message.id.clone(), first || unmarked));
         if source == Source::Twitch
             && let Some((tx, ask)) = &self.storage
         {

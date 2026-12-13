@@ -24,7 +24,7 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
-use crate::admin::{ErrorBody, error};
+use crate::admin::{BotUser, ErrorBody, bot_id, error};
 use crate::leaderboard::BOTS;
 use toolkit_core::time::{self, Timestamp};
 
@@ -42,6 +42,8 @@ pub(crate) struct CreditsState {
     pub(crate) data_dir: PathBuf,
     /// The signed-in broadcaster's Twitch user ID, left out of the chatters: nobody thanks themselves.
     pub(crate) broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The bot account, thanked for nothing.
+    pub(crate) bot: BotUser,
 }
 
 pub(crate) fn routes(state: CreditsState) -> Router {
@@ -131,9 +133,13 @@ impl CreditsState {
     /// to roll before raiding. An emergency stop while the list or background is read drops the play.
     pub(crate) async fn play(&self, mode: CreditsMode) -> Result<Credits, PlayError> {
         let stops = self.presenter.stops();
-        let credits = credits(&self.pool, (self.broadcaster)().as_deref())
-            .await?
-            .ok_or(PlayError::NoStream)?;
+        let credits = credits(
+            &self.pool,
+            (self.broadcaster)().as_deref(),
+            bot_id(&self.bot).as_deref(),
+        )
+        .await?
+        .ok_or(PlayError::NoStream)?;
         let data_dir = self.data_dir.clone();
         let background = tokio::task::spawn_blocking(move || backgrounds::pick(&data_dir))
             .await
@@ -210,16 +216,20 @@ fn add(list: &mut Vec<CreditName>, name: String, value: Option<u64>) {
 
 /// Who to thank for the latest stream session; `None` before the first stream.
 /// `broadcaster`: the streamer's Twitch user ID, never among the chatters thanked under any login it went by.
+/// `bot`: the bot account's, thanked for nothing.
 pub(crate) async fn credits(
     pool: &SqlitePool,
     broadcaster: Option<&str>,
+    bot: Option<&str>,
 ) -> Result<Option<Credits>, sqlx::Error> {
     let Some(session) = stream::latest_session(pool).await? else {
         return Ok(None);
     };
     let (from, until) = (session.started_at, session.ended_at);
-    // Test accounts are thanked for nothing.
+    // Test accounts and the bot account are thanked for nothing.
     let mut left_out = viewers::test_ids(pool).await?;
+    // An old backup can mark the broadcaster as the bot; that mark is ignored.
+    left_out.extend(bot.filter(|b| Some(*b) != broadcaster).map(str::to_owned));
     let test = |id: Option<&str>| id.is_some_and(|id| left_out.iter().any(|t| t == id));
     let (mut raids, mut subs, mut bits, mut follows) = (vec![], vec![], vec![], vec![]);
     for e in activity::session_supporters(pool, &session.id).await? {
@@ -297,7 +307,8 @@ pub(crate) async fn credits(
     )
 )]
 pub(crate) async fn get_credits(State(s): State<CreditsState>) -> Response {
-    match credits(&s.pool, (s.broadcaster)().as_deref()).await {
+    let bot = bot_id(&s.bot);
+    match credits(&s.pool, (s.broadcaster)().as_deref(), bot.as_deref()).await {
         Ok(c) => Json(c).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "credits not read");

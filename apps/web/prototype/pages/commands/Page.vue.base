@@ -3,6 +3,12 @@
   <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <p v-if="account?.state === 'expired'" class="banner warn" role="status" data-bot-expired>
+        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+        <span>{{ t('bot.account.expired') }}</span>
+        <RouterLink to="/settings/connections#bot-account">{{ t('bot.account.connect') }}</RouterLink>
+      </p>
+      <BotRefusal v-else-if="account?.state === 'signed_in' && account.refusal" :refusal="account.refusal" :login="account.login" />
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
         <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
@@ -135,11 +141,13 @@ import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import BotRefusal from './BotRefusal.vue'
 import BotReplyCheck from './BotReplyCheck.vue'
 import BotTryIt from './BotTryIt.vue'
 import BotVarBar from './BotVarBar.vue'
 import { COMMAND_VARS } from './botVars'
 import FullPage from './FullPage.vue'
+import { twitchOverview } from './status'
 import { errorToast } from './toasts'
 import { vFilled } from './validity'
 
@@ -159,6 +167,7 @@ const commands = ref<Command[]>([])
 const others = ref<Schemas['OtherCommandView'][]>([])
 const dropped = ref(0)
 const loadFailed = ref('')
+const account = computed(() => twitchOverview.value?.bot_account)
 const busy = ref(false)
 const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()

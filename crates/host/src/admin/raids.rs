@@ -124,12 +124,12 @@ async fn announce(s: &AdminState, helix: &Helix, id: &str, display_name: &str) -
         return Some("twitch.scope_required".into());
     }
     let text = announcement(&settings::load(&s.data_dir).raids.message, display_name);
-    let result = post_chat(helix, id, &text).await;
+    let result = post_chat(helix, id, id, &text).await;
     // Counts toward the chat bot's 30 seconds, whatever Twitch did with it.
     s.bot.note_manual_send();
     match result {
         Ok(Posted::Sent(_)) => None,
-        Ok(Posted::Dropped) => Some("chat.send_dropped".into()),
+        Ok(Posted::Dropped(_)) => Some("chat.send_dropped".into()),
         Err(HelixError::Refused(400)) => Some("chat.send_refused".into()),
         Err(e) => Some(e.to_string()),
     }

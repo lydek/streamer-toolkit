@@ -32,7 +32,7 @@ pub(super) async fn twitch_overview(State(s): State<Arc<AdminState>>) -> Json<Ov
 async fn overview(s: &AdminState) -> Overview {
     let twitch = s.twitch.read().await;
     // Awaited first: the struct below holds locks no await may cross.
-    let bot_account = bot_account::status(&*s.bot_auth.read().await, &s.data_dir);
+    let bot_account = bot_account::status(&*s.bot_auth.read().await, &s.data_dir, &s.bot_refused);
     Overview {
         client_id: twitch.client_id().to_owned(),
         status: twitch.status(),
@@ -80,6 +80,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
     tokio::spawn(async move {
         let mut chat = s.chat.write_changes();
         let mut status = s.status_changes();
+        let mut refused = s.bot_refused.subscribe();
         let mut last: Option<Overview> = None;
         loop {
             // Subscribed (or marked seen) before reading, so a change while reading is not missed.
@@ -87,6 +88,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
             let mut bot = s.bot_auth.read().await.changes();
             status.borrow_and_update();
             chat.borrow_and_update();
+            refused.borrow_and_update();
             let now = overview(&s).await;
             if last.as_ref() != Some(&now) {
                 bus.publish(toolkit_core::bus::Event {
@@ -105,6 +107,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
                 _ = bot.changed() => {}
                 _ = chat.changed() => {}
                 _ = status.changed() => {}
+                _ = refused.changed() => {}
             }
             tokio::time::sleep(STATUS_SETTLE).await;
         }
@@ -170,8 +173,7 @@ pub(super) async fn set_client_id(
     // The bot's tokens belong to it too; who the bot is stays, so it reads as 需重新登入.
     let mut bot = s.bot_auth.write().await;
     let _ = bot.logout();
-    *bot = TwitchAuth::requiring(
-        bot_account::BOT_SCOPES,
+    *bot = bot_account::bot_auth(
         twitch.client_id().to_owned(),
         &s.endpoints.oauth,
         s.http.clone(),

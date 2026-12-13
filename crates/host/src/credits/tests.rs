@@ -133,9 +133,13 @@ fn names(list: &[CreditName]) -> Vec<(&str, Option<u64>)> {
 #[tokio::test]
 async fn the_latest_stream_lists_each_kind_from_its_own_module() {
     let pool = crate::db::memory_migrated().await;
-    assert_eq!(credits(&pool, None).await.unwrap(), None, "no stream yet");
+    assert_eq!(
+        credits(&pool, None, None).await.unwrap(),
+        None,
+        "no stream yet"
+    );
     seed(&pool, false).await;
-    let c = credits(&pool, None).await.unwrap().unwrap();
+    let c = credits(&pool, None, None).await.unwrap().unwrap();
     assert_eq!(
         (c.started_at.as_str(), c.ended_at.as_deref()),
         ("2026-11-21T10:00:00.000Z", Some("2026-11-21T12:00:00.000Z"))
@@ -171,11 +175,17 @@ async fn the_latest_stream_lists_each_kind_from_its_own_module() {
 async fn the_broadcaster_is_not_thanked_for_chatting() {
     let pool = crate::db::memory_migrated().await;
     seed(&pool, false).await;
-    let c = credits(&pool, Some("1")).await.unwrap().unwrap();
+    let c = credits(&pool, Some("1"), None).await.unwrap().unwrap();
     assert_eq!(
         names(&c.chatters),
         [("阿凱", Some(3)), ("莓莓", Some(2)), ("橘子", Some(1))],
         "the most active, after the streamer's own user ID is left out"
+    );
+    let c = credits(&pool, Some("1"), Some("2")).await.unwrap().unwrap();
+    assert_eq!(
+        names(&c.chatters),
+        [("莓莓", Some(2)), ("橘子", Some(1))],
+        "the bot account is not thanked either"
     );
 }
 
@@ -198,7 +208,7 @@ async fn test_accounts_are_thanked_for_nothing() {
         .await
         .unwrap();
     }
-    let c = credits(&pool, None).await.unwrap().unwrap();
+    let c = credits(&pool, None, None).await.unwrap().unwrap();
     assert_eq!(names(&c.subs), [("莓莓", None), ("橘子", None)]);
     assert_eq!(names(&c.bits), [("莓莓", Some(100))]);
     assert_eq!(names(&c.redemptions), []);
@@ -210,7 +220,7 @@ async fn test_accounts_are_thanked_for_nothing() {
 async fn a_live_stream_counts_until_now() {
     let pool = crate::db::memory_migrated().await;
     seed(&pool, true).await;
-    let c = credits(&pool, None).await.unwrap().unwrap();
+    let c = credits(&pool, None, None).await.unwrap().unwrap();
     assert_eq!(c.ended_at, None);
     assert_eq!(names(&c.redemptions).last(), Some(&("下播後", None)));
     assert_eq!(names(&c.songs).last(), Some(&("下播後", None)));
@@ -231,6 +241,7 @@ async fn playing_sends_the_list_to_the_overlay_once_and_needs_a_stream() {
         bus: bus.clone(),
         data_dir: tmp.path().to_path_buf(),
         broadcaster: Arc::new(|| None),
+        bot: Default::default(),
     });
     let play = |body: &str| {
         Request::post("/api/admin/credits/play")
@@ -309,6 +320,7 @@ async fn backgrounds_are_pictures_under_the_limit_and_each_play_picks_one() {
         bus: bus.clone(),
         data_dir: dir.clone(),
         broadcaster: Arc::new(|| None),
+        bot: Default::default(),
     };
     let app = routes(state.clone()).merge(file_routes(dir.clone()));
     let send = |method: &str, uri: &str, body: Vec<u8>| {

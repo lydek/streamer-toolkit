@@ -22,6 +22,8 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
+use crate::admin::{BotUser, bot_id};
+
 const DELETE_SCOPE: &str = "moderator:manage:chat_messages";
 const BAN_SCOPE: &str = "moderator:manage:banned_users";
 /// The admin page reads the record again when it hears this; it carries nothing.
@@ -64,6 +66,7 @@ pub(crate) fn announce_change(bus: Arc<EventBus>) -> impl Fn() + Send + Sync + '
 pub(crate) struct HelixModeration {
     pub(crate) db: SqlitePool,
     pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
+    pub(crate) bot: BotUser,
     pub(crate) helix: String,
     pub(crate) http: HttpsClient,
 }
@@ -130,7 +133,11 @@ impl Moderation for HelixModeration {
     fn exempt_ids(&self) -> Vec<String> {
         // Busy only while a Client ID change holds the lock; the channel's own messages are exempt either way.
         let token = self.twitch.try_read().ok().and_then(|t| t.token());
-        token.map(|t| t.user_id).into_iter().collect()
+        token
+            .map(|t| t.user_id)
+            .into_iter()
+            .chain(bot_id(&self.bot))
+            .collect()
     }
 
     fn can_delete(&self) -> bool {

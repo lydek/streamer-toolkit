@@ -131,6 +131,26 @@
     "copyFailed": "無法複製到剪貼簿。"
   },
   "bot": {
+    "account": {
+      "expired": "機器人帳號需重新登入，目前用你的帳號發言。",
+      "connect": "前往連線",
+      "commands": "查看聊天指令",
+      "refused": "上一則沒送出：{reason}。",
+      "makeMod": "把機器人設成管理員就能發言。",
+      "copyMod": "複製 /mod 指令",
+      "copied": "已複製指令，貼到聊天室送出。",
+      "reasons": {
+        "followers_only": "聊天室僅限追隨者",
+        "subscribers_only": "聊天室僅限訂閱者",
+        "emote_only": "聊天室僅限表情符號",
+        "slow_mode": "聊天室開了慢速模式",
+        "verification": "聊天室要求驗證過的電子郵件或手機號碼",
+        "not_permitted": "Twitch 不允許這個帳號在聊天室發言",
+        "banned": "機器人帳號在聊天室被封鎖",
+        "timed_out": "機器人帳號在聊天室被禁言",
+        "other": "Twitch 拒絕了訊息"
+      }
+    },
     "commandsCount": "{n} 個指令",
     "timersOn": "{n} 個定時訊息啟用中",
     "tile": "聊天指令、定時訊息、自動感謝",
@@ -304,6 +324,7 @@
     },
     "exempt": "不受影響的人",
     "broadcaster": "實況主",
+    "bot": "機器人帳號 {name}",
     "mods": "管理員",
     "vip": "VIP",
     "subscriber": "訂閱者",

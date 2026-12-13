@@ -1,4 +1,5 @@
-//! Sending a chat message as the streamer (Helix Send Chat Message, `user:write:chat`).
+//! Sending a chat message (Helix Send Chat Message, `user:write:chat`): as the streamer from the send box, as
+//! the bot account when the chat bot has one.
 
 use super::*;
 
@@ -25,27 +26,45 @@ struct SendList {
 struct SendResult {
     message_id: String,
     is_sent: bool,
+    #[serde(default)]
+    drop_reason: Option<DropReason>,
+}
+
+/// Twitch's reason for not sending a message it took.
+#[derive(Deserialize)]
+pub(crate) struct DropReason {
+    pub(crate) code: String,
+    pub(crate) message: String,
 }
 
 /// What Twitch did with a message.
 pub(crate) enum Posted {
     /// Sent, with its message ID (as chat events carry it).
     Sent(String),
-    /// Taken but not sent (e.g. a duplicate or AutoMod).
-    Dropped,
+    /// Taken but not sent (e.g. a duplicate or AutoMod), with Twitch's reason when it gave one.
+    Dropped(Option<DropReason>),
 }
 
-/// Posts `text` to broadcaster `id`'s chat as them (Helix Send Chat Message); the admin send box and the chat bot
-/// both go through here.
-pub(crate) async fn post_chat(helix: &Helix, id: &str, text: &str) -> Result<Posted, HelixError> {
-    let request = serde_json::json!({ "broadcaster_id": id, "sender_id": id, "message": text });
+/// Posts `text` to `broadcaster`'s chat as `sender`, whose token `helix` holds (Helix Send Chat Message); the admin
+/// send box and the chat bot both go through here.
+pub(crate) async fn post_chat(
+    helix: &Helix,
+    broadcaster: &str,
+    sender: &str,
+    text: &str,
+) -> Result<Posted, HelixError> {
+    let request = serde_json::json!({
+        "broadcaster_id": broadcaster,
+        "sender_id": sender,
+        "message": text,
+    });
     let body = helix.post_json_read("/chat/messages", &request).await?;
     match serde_json::from_value::<SendList>(body)
         .ok()
         .and_then(|l| l.data.into_iter().next())
     {
         Some(r) if r.is_sent => Ok(Posted::Sent(r.message_id)),
-        Some(_) => Ok(Posted::Dropped),
+        Some(r) => Ok(Posted::Dropped(r.drop_reason)),
         None => Err(HelixError::Auth(AuthError::InvalidResponse)),
     }
 }
@@ -80,12 +99,12 @@ pub(super) async fn chat_send(
         return auth_error(AuthError::SignInRequired);
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
-    let result = post_chat(&helix, &id, text).await;
+    let result = post_chat(&helix, &id, &id, text).await;
     // Counts toward the chat bot's 30 seconds, whatever Twitch did with it.
     s.bot.note_manual_send();
     match result {
         Ok(Posted::Sent(message_id)) => Json(ChatSent { message_id }).into_response(),
-        Ok(Posted::Dropped) => error(StatusCode::UNPROCESSABLE_ENTITY, "chat.send_dropped"),
+        Ok(Posted::Dropped(_)) => error(StatusCode::UNPROCESSABLE_ENTITY, "chat.send_dropped"),
         Err(HelixError::Auth(e)) => auth_error(e),
         Err(HelixError::Refused(401 | 403)) => {
             error(StatusCode::FORBIDDEN, "twitch.scope_required")
