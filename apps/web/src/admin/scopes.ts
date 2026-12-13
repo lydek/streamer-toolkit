@@ -22,7 +22,7 @@ export const missingScopes = (f: Feature) => {
 
 /** The permission list while it is open: the scopes to tick on top of the usual, and how it ends (undefined:
  *  cancelled; otherwise the ticked scopes and the modules of features ticked while off). */
-const pick = shallowRef<{ pre: string[]; done: (picked: { scopes: string[]; enable: string[] } | undefined) => void }>()
+const pick = shallowRef<{ pre: string[]; changes: Change[]; done: (picked: { scopes: string[]; enable: string[] } | undefined) => void }>()
 export const picking = computed(() => pick.value)
 /** Closes the list (the picker calls `done` itself). */
 export const clearPicking = () => {
@@ -45,7 +45,7 @@ const showsCode = (status: Schemas['Overview']['status'] | undefined, code: stri
 /** Opens the permission list with `pre` ticked; once confirmed, signs in for exactly what is ticked, and the features
  *  ticked while off (with `changes`) turn on once Twitch grants it. False: the list was cancelled. */
 export async function signIn(pre: string[] = [], changes: Change[] = []): Promise<boolean> {
-  const picked = await new Promise<{ scopes: string[]; enable: string[] } | undefined>((done) => (pick.value = { pre, done }))
+  const picked = await new Promise<{ scopes: string[]; enable: string[] } | undefined>((done) => (pick.value = { pre, changes, done }))
   if (!picked) return false
   const { user_code: code } = await api(client.POST('/api/admin/twitch/login', { body: { scopes: picked.scopes } }))
   // The opener's changes (a feature and what it requires) hold only while that feature stays ticked.

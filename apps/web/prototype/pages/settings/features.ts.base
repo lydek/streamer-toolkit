@@ -38,7 +38,7 @@ export const FEATURES: Feature[] = [
   { id: 'songs', group: 'song', icon: 'pi pi-microphone', pages: ['/songs', '/song-list', '/song-rules'], module: 'songs' },
   { id: 'singingBooth', group: 'song', icon: 'pi pi-headphones', pages: ['/singing-booth'], module: 'singing-booth', needs: 'program', requires: ['songs'] },
   { id: 'chat', group: 'chat', icon: 'pi pi-comments', pages: ['/chat-log', '/chat', '/chat-window'], module: 'chat' },
-  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter'], scopes: ['moderator:manage:chat_messages'] },
+  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter'], module: 'chat-filter', scopes: ['moderator:manage:chat_messages'] },
   { id: 'bot', group: 'chat', icon: 'pi pi-reply', pages: ['/commands', '/timers', '/greetings'], module: 'bot', scopes: ['user:write:chat'] },
   { id: 'alerts', group: 'interact', icon: 'pi pi-bell', pages: ['/alerts', '/alert-events', '/alert-log'], module: 'alerts' },
   { id: 'polls', group: 'interact', icon: 'pi pi-chart-bar', pages: ['/polls'], module: 'polls', scopes: ['channel:manage:polls', 'channel:manage:predictions'] },
@@ -90,8 +90,13 @@ export const SCOPE_ROWS: ScopeRow[] = [
   ...FEATURES.flatMap((f) => (f.scopes?.length ? [{ ...f, scopes: f.scopes }] : [])),
 ]
 
-/** A feature not built yet whose permissions are already picked on their own: it adds nothing until it is built. */
+/** A feature not built yet whose permissions are already picked on their own. The app has none left; the prototype's
+ *  copies of the permission pages still ask. */
 export const pickedElsewhere = (r: ScopeRow) => !r.module && !r.optional && r.scopes.every((s) => CHAT_PIN.scopes.includes(s))
+
+/** A feature that asks for 置頂's permission too: holding that one says nothing about wanting the feature, so only its
+ *  being on, or its own switch, ticks its row. */
+export const sharesPinScope = (r: ScopeRow) => !r.optional && r.scopes.some((s) => CHAT_PIN.scopes.includes(s))
 
 export function isOn(f: Pick<Feature, 'fixed' | 'module'>, modules: Schemas['ModuleState'][]): boolean {
   return !!f.fixed || (!!f.module && !!modules.find((m) => m.id === f.module)?.enabled)

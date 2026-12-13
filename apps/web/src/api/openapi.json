@@ -1537,6 +1537,73 @@
         }
       }
     },
+    "/api/admin/chat-filter": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "chat_filter_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_chat_filter_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatFilterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings as kept: lists trimmed, addresses as domains",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`chat_filter.invalid_limit`, `chat_filter.invalid_term` (empty, only `*`, or over 100 characters) or `chat_filter.invalid_url`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat-window": {
       "get": {
         "tags": [
@@ -15857,6 +15924,160 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "ChatFilterCaps": {
+        "type": "object",
+        "description": "At least `count` English letters, all upper case.",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "default": 10,
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ChatFilterChars": {
+        "type": "object",
+        "description": "One character `count` times in a row.",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "default": 12,
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ChatFilterEmotes": {
+        "type": "object",
+        "description": "More than `count` Twitch emotes.",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "default": 15,
+            "minimum": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "ChatFilterError": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatFilterRepeats": {
+        "type": "object",
+        "description": "The same sentence `times` times within `seconds`.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32",
+            "default": 30,
+            "minimum": 0
+          },
+          "times": {
+            "type": "integer",
+            "format": "int32",
+            "default": 3,
+            "minimum": 0
+          }
+        }
+      },
+      "ChatFilterSettings": {
+        "type": "object",
+        "description": "聊天過濾 (docs/modules/chat-filter.md): which rules are on, their limits and lists. Every rule starts off.",
+        "properties": {
+          "allowed_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Domains links may point to, with everything under them.",
+            "default": []
+          },
+          "blocked_terms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Blocked words and phrases; `*` stands for the rest of a word.",
+            "default": []
+          },
+          "caps": {
+            "$ref": "#/components/schemas/ChatFilterCaps",
+            "default": {
+              "count": 10,
+              "enabled": false
+            }
+          },
+          "chars": {
+            "$ref": "#/components/schemas/ChatFilterChars",
+            "default": {
+              "count": 12,
+              "enabled": false
+            }
+          },
+          "emotes": {
+            "$ref": "#/components/schemas/ChatFilterEmotes",
+            "default": {
+              "count": 15,
+              "enabled": false
+            }
+          },
+          "links": {
+            "$ref": "#/components/schemas/ChatFilterSwitch",
+            "default": {
+              "enabled": false
+            }
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/ChatFilterRepeats",
+            "default": {
+              "enabled": false,
+              "seconds": 30,
+              "times": 3
+            }
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ChatFilterSwitch",
+            "default": {
+              "enabled": false
+            }
+          }
+        }
+      },
+      "ChatFilterSwitch": {
+        "type": "object",
+        "description": "A rule with nothing to set but its switch.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

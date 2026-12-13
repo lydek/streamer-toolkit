@@ -51,6 +51,8 @@ pub const RAIDS: &str = "raids";
 pub const VIEWERS: &str = "viewers";
 /// 自訂身分組: only shows or hides the groups; they and their members are kept either way.
 pub const ROLES: &str = "roles";
+/// 聊天過濾: takes down messages that break its rules (docs/modules/chat-filter.md).
+pub const CHAT_FILTER: &str = "chat-filter";
 /// 練唱台: accompaniments from the 雷虎練唱台 program for the song queue (docs/modules/songs.md); needs 點歌.
 pub const SINGING_BOOTH: &str = "singing-booth";
 /// 虛擬形象: the VTuber Plus connection.
@@ -80,13 +82,15 @@ pub const ALL: &[&str] = &[
     RAIDS,
     VIEWERS,
     ROLES,
+    CHAT_FILTER,
     SINGING_BOOTH,
     AVATAR,
     MIC_AVATAR,
 ];
 
 /// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first, or
-/// (練唱台, 虛擬形象) a program not everyone has, or (自訂身分組) the viewer list, which starts off.
+/// (練唱台, 虛擬形象) a program not everyone has, or (自訂身分組) the viewer list, which starts off. 聊天過濾 acts on viewers,
+/// so it waits to be asked.
 pub const OFF_BY_DEFAULT: &[&str] = &[
     STREAM_INFO,
     REWARDS,
@@ -95,6 +99,7 @@ pub const OFF_BY_DEFAULT: &[&str] = &[
     RAIDS,
     VIEWERS,
     ROLES,
+    CHAT_FILTER,
     SINGING_BOOTH,
     AVATAR,
 ];

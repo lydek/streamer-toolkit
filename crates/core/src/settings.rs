@@ -36,6 +36,8 @@ pub struct Settings {
     pub poll_templates: Vec<PollTemplate>,
     /// 聊天機器人 (docs/modules/chat-bot.md); command names and who may use them are in `chat_commands`.
     pub bot: BotSettings,
+    /// 聊天過濾 (docs/modules/chat-filter.md).
+    pub chat_filter: ChatFilterSettings,
     /// 點歌 (docs/modules/songs.md); the command's name and who may use it are in `chat_commands`.
     pub songs: SongSettings,
     /// 練唱台: where the 雷虎練唱台 program listens (this machine only).
@@ -749,6 +751,7 @@ impl Default for Settings {
             modules_defaulted: Vec::new(),
             poll_templates: Vec::new(),
             bot: BotSettings::default(),
+            chat_filter: ChatFilterSettings::default(),
             songs: SongSettings::default(),
             singing_booth: SingingBoothSettings::default(),
             vtuber_plus: VtuberPlusSettings::default(),
@@ -1088,6 +1091,85 @@ impl Default for SongReplies {
         }
     }
 }
+
+/// 聊天過濾 (docs/modules/chat-filter.md): which rules are on, their limits and lists. Every rule starts off.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct ChatFilterSettings {
+    pub terms: ChatFilterSwitch,
+    pub links: ChatFilterSwitch,
+    pub repeats: ChatFilterRepeats,
+    pub emotes: ChatFilterEmotes,
+    pub caps: ChatFilterCaps,
+    pub chars: ChatFilterChars,
+    /// Blocked words and phrases; `*` stands for the rest of a word.
+    pub blocked_terms: Vec<String>,
+    /// Domains links may point to, with everything under them.
+    pub allowed_urls: Vec<String>,
+}
+
+/// A rule with nothing to set but its switch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct ChatFilterSwitch {
+    pub enabled: bool,
+}
+
+/// The same sentence `times` times within `seconds`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct ChatFilterRepeats {
+    pub enabled: bool,
+    pub seconds: u32,
+    pub times: u32,
+}
+
+impl Default for ChatFilterRepeats {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            seconds: 30,
+            times: 3,
+        }
+    }
+}
+
+macro_rules! chat_filter_count {
+    ($(#[$doc:meta])* $name:ident, $default:literal) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+        #[serde(default)]
+        pub struct $name {
+            pub enabled: bool,
+            pub count: u32,
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self {
+                    enabled: false,
+                    count: $default,
+                }
+            }
+        }
+    };
+}
+
+chat_filter_count!(
+    /// More than `count` Twitch emotes.
+    ChatFilterEmotes,
+    15
+);
+chat_filter_count!(
+    /// At least `count` English letters, all upper case.
+    ChatFilterCaps,
+    10
+);
+chat_filter_count!(
+    /// One character `count` times in a row.
+    ChatFilterChars,
+    12
+);
 
 /// What the chat bot says (docs/modules/chat-bot.md).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

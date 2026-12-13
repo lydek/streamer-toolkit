@@ -131,3 +131,21 @@ pub(super) async fn unpin(
     world.pinned = None;
     StatusCode::NO_CONTENT.into_response()
 }
+
+/// `DELETE /helix/moderation/chat?message_id=`: the message leaves the chat.
+pub(super) async fn delete(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let id = query.get("message_id").cloned().unwrap_or_default();
+    let mut world = fake.0.world.lock().unwrap();
+    let before = world.chat.len();
+    world.chat.retain(|l| l.id != id);
+    if world.chat.len() == before {
+        return rejected(StatusCode::NOT_FOUND, "The message was not found.");
+    }
+    StatusCode::NO_CONTENT.into_response()
+}

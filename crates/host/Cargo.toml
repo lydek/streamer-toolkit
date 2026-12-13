@@ -13,6 +13,7 @@ checkin = { version = "0.1.0", path = "../modules/checkin" }
 avatar = { version = "0.1.0", path = "../modules/avatar" }
 counter = { version = "0.1.0", path = "../modules/counter" }
 bot = { version = "0.1.0", path = "../modules/bot" }
+chat_filter = { version = "0.1.0", path = "../modules/chat_filter" }
 songs = { version = "0.1.0", path = "../modules/songs" }
 overlays = { version = "0.1.0", path = "../modules/overlays" }
 integrations = { version = "0.1.0", path = "../integrations" }

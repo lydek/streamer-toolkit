@@ -133,6 +133,7 @@ pub(crate) struct AdminState {
     clips: Arc<ClipsService>,
     /// SO: raids get a shoutout by itself when switched on.
     shoutouts: Arc<clips::Shoutouts>,
+    chat_filter: Arc<chat_filter::ChatFilter>,
     /// 揪團: the started raids (the raids module's table).
     db: sqlx::SqlitePool,
     /// 桌面置頂聊天室: shows new redemptions among the chat.
@@ -171,6 +172,7 @@ impl AdminState {
         songs: Arc<songs::Requests>,
         clips: Arc<ClipsService>,
         shoutouts: Arc<clips::Shoutouts>,
+        chat_filter: Arc<chat_filter::ChatFilter>,
         db: sqlx::SqlitePool,
         chat_window: crate::chat_window::ChatWindowItems,
         avatar: Arc<avatar::Interactions>,
@@ -206,6 +208,7 @@ impl AdminState {
             pins: Default::default(),
             clips,
             shoutouts,
+            chat_filter,
             db,
             chat_window,
             rewards: Default::default(),
@@ -241,10 +244,13 @@ impl AdminState {
         let chat_bot = self.bot.clone();
         let song_requests = self.songs.clone();
         let so_commands = self.shoutouts.clone();
+        let chat_filter = self.chat_filter.clone();
         // While Twitch's first-chat mark cannot be read, a viewer the toolkit never saw before counts instead.
         let irc_up = self.irc_connected.clone();
         Arc::new(move |m| {
             if m.shared_from.is_none() {
+                // Whatever the chat switch says; only the filter's own stops it.
+                chat_filter.receive_chat(&m, Source::Twitch);
                 let seen = chat_viewers.receive_chat_seen(&m, Source::Twitch);
                 let irc = irc_up.lock().unwrap().1;
                 let (firsts, returns, message) = (chat.clone(), chat_bot.clone(), m.clone());

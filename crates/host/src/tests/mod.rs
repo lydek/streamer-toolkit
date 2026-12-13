@@ -3,6 +3,7 @@ use integrations::secrets::SecretStoreError;
 use tower::ServiceExt;
 
 mod backup_routes;
+mod chat_filter_routes;
 mod chat_pin;
 mod chat_routes;
 mod console;

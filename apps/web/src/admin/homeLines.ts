@@ -154,6 +154,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     raids: { state: 'ready', text: t('raids.tile') },
     credits: creditsLine(d.credits, t),
     viewers: { state: 'ready', text: t('viewers.tile') },
+    'chat-filter': { state: 'ready', text: t('chatFilter.tile') },
     shoutouts:
       status === 'open' && d.live.clip
         ? { state: 'ready', text: t(`shoutouts.state.${d.live.clip.state}`) }

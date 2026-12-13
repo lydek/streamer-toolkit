@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import { setAfterNumbers } from './afterNumbers'
@@ -9,7 +9,7 @@ import { setDocked } from './dock'
 import { shareModules } from './features'
 import { onDrawerSubmit, useDrawer } from './drawer'
 import { type Stage } from './preStream'
-import { UNBUILT_TILES } from './tiles'
+import { TILES, type Tile } from './tiles'
 import HomeView from './HomeView.vue'
 import { testRouter } from './testRouter'
 
@@ -736,8 +736,12 @@ describe('HomeView skip link', () => {
   })
 
   it('leaves the open drawer alone when a grey tile is clicked', async () => {
+    // Every tile page is built at present, so a grey one is added for this test.
+    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } }
+    TILES.push(grey)
+    onTestFinished(() => void TILES.splice(TILES.indexOf(grey), 1))
     vi.mocked(client.GET).mockImplementation(((path: string) =>
-      ok(path === '/api/admin/home-tiles' ? ['chat', UNBUILT_TILES[0]!.id] : responses[path])) as never)
+      ok(path === '/api/admin/home-tiles' ? ['chat', grey.id] : responses[path])) as never)
     await home()
     await drawer.open('chat')
     ;(document.querySelector('.tile.off') as HTMLElement).click()

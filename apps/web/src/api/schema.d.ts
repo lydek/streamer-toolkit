@@ -437,6 +437,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat-filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chat_filter_settings"];
+        put: operations["set_chat_filter_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat-window": {
         parameters: {
             query?: never;
@@ -4851,6 +4867,113 @@ export interface components {
             side?: components["schemas"]["DockSide"];
             /** Format: int32 */
             width: number;
+        };
+        /** @description At least `count` English letters, all upper case. */
+        ChatFilterCaps: {
+            /**
+             * Format: int32
+             * @default 10
+             */
+            count: number;
+            /** @default false */
+            enabled: boolean;
+        };
+        /** @description One character `count` times in a row. */
+        ChatFilterChars: {
+            /**
+             * Format: int32
+             * @default 12
+             */
+            count: number;
+            /** @default false */
+            enabled: boolean;
+        };
+        /** @description More than `count` Twitch emotes. */
+        ChatFilterEmotes: {
+            /**
+             * Format: int32
+             * @default 15
+             */
+            count: number;
+            /** @default false */
+            enabled: boolean;
+        };
+        ChatFilterError: {
+            code: string;
+        };
+        /** @description The same sentence `times` times within `seconds`. */
+        ChatFilterRepeats: {
+            /** @default false */
+            enabled: boolean;
+            /**
+             * Format: int32
+             * @default 30
+             */
+            seconds: number;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            times: number;
+        };
+        /** @description 聊天過濾 (docs/modules/chat-filter.md): which rules are on, their limits and lists. Every rule starts off. */
+        ChatFilterSettings: {
+            /**
+             * @description Domains links may point to, with everything under them.
+             * @default []
+             */
+            allowed_urls: string[];
+            /**
+             * @description Blocked words and phrases; `*` stands for the rest of a word.
+             * @default []
+             */
+            blocked_terms: string[];
+            /**
+             * @default {
+             *       "count": 10,
+             *       "enabled": false
+             *     }
+             */
+            caps: components["schemas"]["ChatFilterCaps"];
+            /**
+             * @default {
+             *       "count": 12,
+             *       "enabled": false
+             *     }
+             */
+            chars: components["schemas"]["ChatFilterChars"];
+            /**
+             * @default {
+             *       "count": 15,
+             *       "enabled": false
+             *     }
+             */
+            emotes: components["schemas"]["ChatFilterEmotes"];
+            /**
+             * @default {
+             *       "enabled": false
+             *     }
+             */
+            links: components["schemas"]["ChatFilterSwitch"];
+            /**
+             * @default {
+             *       "enabled": false,
+             *       "seconds": 30,
+             *       "times": 3
+             *     }
+             */
+            repeats: components["schemas"]["ChatFilterRepeats"];
+            /**
+             * @default {
+             *       "enabled": false
+             *     }
+             */
+            terms: components["schemas"]["ChatFilterSwitch"];
+        };
+        /** @description A rule with nothing to set but its switch. */
+        ChatFilterSwitch: {
+            /** @default false */
+            enabled: boolean;
         };
         /**
          * @description A `chat.first` event exactly as `/ws/overlay` sends it: the admin window marks that message 第一次聊天. Not kept
@@ -9993,6 +10116,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    chat_filter_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterSettings"];
+                };
+            };
+        };
+    };
+    set_chat_filter_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatFilterSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings as kept: lists trimmed, addresses as domains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterSettings"];
+                };
+            };
+            /** @description `chat_filter.invalid_limit`, `chat_filter.invalid_term` (empty, only `*`, or over 100 characters) or `chat_filter.invalid_url` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `settings.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
                 };
             };
         };

@@ -240,6 +240,11 @@
         <p>{{ t('viewers.tile') }}</p>
       </template>
     </AppDrawer>
+    <AppDrawer id="chat-filter" :title="moduleName('chat-filter')" full-page="/chat-filter">
+      <template #now>
+        <p>{{ t('chatFilter.tile') }}</p>
+      </template>
+    </AppDrawer>
     <AppDrawer id="raids" :title="moduleName('raids')" full-page="/raids">
       <template #now>
         <p>{{ t('raids.tile') }}</p>

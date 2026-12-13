@@ -817,6 +817,12 @@ fn a_mention_is_kept_apart_from_plain_text() {
 }
 
 #[test]
+fn a_lead_moderator_badge_is_a_moderator() {
+    let message = chat_event(json!({"badges":[{"set_id":"lead_moderator","id":"1","info":""}]}));
+    assert_eq!(message.badges, vec![ChatBadge::Moderator]);
+}
+
+#[test]
 fn chat_carries_roles_highlight_bits_and_reply() {
     let plain = chat_event(json!({"message_type":"text","badges":[],"cheer":null,"reply":null}));
     assert_eq!(

@@ -606,6 +606,21 @@ async fn a_chat_message_is_pinned_replaced_and_unpinned_until_the_stream_ends() 
 }
 
 #[tokio::test]
+async fn a_chat_message_is_deleted_once() {
+    let fake = FakeTwitch::default();
+    let helix = helix(&fake).await;
+    let body =
+        json!({"broadcaster_id": BROADCASTER_ID, "sender_id": BROADCASTER_ID, "message": "x"});
+    let sent = helix.post_json_read("/chat/messages", &body).await.unwrap();
+    let path = format!(
+        "/moderation/chat?broadcaster_id={BROADCASTER_ID}&moderator_id={BROADCASTER_ID}&message_id={}",
+        sent["data"][0]["message_id"].as_str().unwrap()
+    );
+    helix.delete(&path).await.unwrap();
+    assert_eq!(refused(helix.delete(&path).await), 404);
+}
+
+#[tokio::test]
 async fn one_raid_counts_down_until_canceled() {
     let fake = FakeTwitch::default();
     let helix = helix(&fake).await;
