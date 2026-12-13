@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { client } from './api'
 import BotCommandsPage from './BotCommandsPage.vue'
+import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -40,6 +41,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   toastAdd.mockReset()
+  setTwitchOverview(undefined)
 })
 
 async function open() {
@@ -180,4 +182,21 @@ it('lists other features’ commands read-only, and will not save a name one of 
   await w.get('#cmd-name').setValue('!new')
   expect(said()).toBe('')
   expect(refused()).toBe(false)
+})
+
+it('says the bot account needs signing in again, or why Twitch refused it', async () => {
+  const account = (bot_account: unknown) => setTwitchOverview({ status: { state: 'signed_in' }, scopes: [], bot_account } as never)
+  account({ state: 'expired', login: 'mybot' })
+  const w = await open()
+  expect(w.get('[data-bot-expired]').text()).toContain(t('bot.account.expired'))
+  expect(w.get('[data-bot-expired] a').attributes('href')).toContain('/settings/connections')
+
+  account({ state: 'signed_in', login: 'mybot', refusal: { reason: 'slow_mode', message: '' } })
+  await flushPromises()
+  expect(w.find('[data-bot-expired]').exists()).toBe(false)
+  expect(w.get('[data-bot-refused]').text()).toContain(t('bot.account.reasons.slow_mode'))
+
+  account({ state: 'signed_in', login: 'mybot' })
+  await flushPromises()
+  expect(w.find('[data-bot-refused]').exists()).toBe(false)
 })

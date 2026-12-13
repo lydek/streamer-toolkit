@@ -205,6 +205,38 @@ async fn a_rejected_bot_token_is_found_at_startup() {
 }
 
 #[tokio::test]
+async fn a_slow_token_check_does_not_hold_up_who_the_bot_is() {
+    let rig = rig().await;
+    let slow = fakes::metrics::Fault {
+        status: None,
+        close: false,
+        delay: std::time::Duration::from_secs(60),
+        until: std::time::Instant::now() + std::time::Duration::from_secs(60),
+    };
+    let recorder = rig.fake.recorder();
+    recorder.set_fault("GET /oauth2/validate", slow);
+    let stale = json!({
+        "client_id": "fake-client", "access_token": "gone", "refresh_token": "old",
+        "user_id": "1999", "login": "old_bot", "scopes": ["user:write:chat"],
+    });
+    let slot = Arc::new(MemSecrets(std::sync::Mutex::new(Some(stale.to_string()))));
+    let app = app_on(&rig.dir, &rig.endpoints, rig.streamer.clone(), slot);
+    // Long enough for the startup check to reach Twitch and sit there.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    recorder.clear_faults();
+
+    streamer_signs_in(&app).await;
+    assert_eq!(post(&app, "logout").await.0, StatusCode::NO_CONTENT);
+    assert_eq!(post(&app, "login").await.0, StatusCode::OK);
+    until(&app, |o| o["bot_account"]["state"] == "signed_in").await;
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+    while marker(&rig.dir).as_deref() != Some(fakes::twitch::BOT_LOGIN) {
+        assert!(tokio::time::Instant::now() < deadline, "still the old bot");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+}
+
+#[tokio::test]
 async fn the_streamer_signing_in_as_the_saved_bot_account_signs_the_bot_out() {
     // The bot's slot holds the token of the account the streamer signs in as later: the fake hands its
     // broadcaster to every such sign-in, so another data folder's sign-in gives that token.

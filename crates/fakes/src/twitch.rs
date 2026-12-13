@@ -144,6 +144,7 @@ struct World {
     devices: std::collections::HashMap<String, (DeviceMode, Instant)>,
     /// Device codes and tokens of the bot account.
     bot: HashSet<String>,
+    bot_refusal: Option<(String, String)>,
     /// The next bot sign-in is approved by the broadcaster's account instead.
     bot_as_streamer: bool,
 }
@@ -215,6 +216,7 @@ impl FakeTwitch {
                 next_device: DeviceMode::Approve(Duration::ZERO),
                 devices: Default::default(),
                 bot: Default::default(),
+                bot_refusal: None,
                 bot_as_streamer: false,
             }),
             eventsub: broadcast::channel(1024).0,
@@ -234,6 +236,12 @@ impl FakeTwitch {
     /// The next bot sign-in is approved by the broadcaster's account, as with the wrong browser.
     pub fn approve_bot_as_streamer(&self) {
         self.0.world.lock().unwrap().bot_as_streamer = true;
+    }
+
+    /// Twitch takes the bot account's messages but does not send them, giving this reason; `None` sends again.
+    pub fn refuse_bot_chat(&self, reason: Option<(&str, &str)>) {
+        self.0.world.lock().unwrap().bot_refusal =
+            reason.map(|(code, message)| (code.into(), message.into()));
     }
 
     pub fn recorder(&self) -> &Recorder {

@@ -2,6 +2,8 @@
 //! next starts) with what the activity, redemption and chat modules recorded during it. Each module answers for its own
 //! table; nothing joins across them. Admin routes; the caller adds the token check.
 
+use std::path::PathBuf;
+
 use axum::{
     Json, Router,
     extract::State,
@@ -14,20 +16,28 @@ use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
 use crate::admin::{ErrorBody, error};
-use toolkit_core::time::{self, Timestamp};
+use toolkit_core::{
+    settings,
+    time::{self, Timestamp},
+};
 
 #[derive(Clone)]
 pub(crate) struct SummaryState {
     pool: SqlitePool,
+    data_dir: PathBuf,
     /// When this Host started: a stream that ended after it ended "just now" (home shows 下播後).
     launched_at: Timestamp,
 }
 
-pub(crate) fn routes(pool: SqlitePool, launched_at: Timestamp) -> Router {
+pub(crate) fn routes(pool: SqlitePool, data_dir: PathBuf, launched_at: Timestamp) -> Router {
     Router::new()
         .route("/api/admin/stream/summary", get(stream_summary))
         .route("/api/admin/stream/record", get(stream_record))
-        .with_state(SummaryState { pool, launched_at })
+        .with_state(SummaryState {
+            pool,
+            data_dir,
+            launched_at,
+        })
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -71,7 +81,8 @@ fn time_text(t: Timestamp) -> String {
     )
 )]
 pub(crate) async fn stream_summary(State(s): State<SummaryState>) -> Response {
-    match summary(&s.pool, s.launched_at).await {
+    let bot = settings::load(&s.data_dir).bot_account.map(|b| b.user_id);
+    match summary(&s.pool, s.launched_at, bot.as_deref()).await {
         Ok(summary) => Json(summary).into_response(),
         Err(e) => {
             tracing::error!(error = %e, "stream summary not read");
@@ -222,13 +233,14 @@ async fn record(pool: &SqlitePool) -> Result<Option<StreamRecord>, sqlx::Error> 
 async fn summary(
     pool: &SqlitePool,
     launched_at: Timestamp,
+    bot: Option<&str>,
 ) -> Result<Option<StreamSummary>, sqlx::Error> {
     let Some(session) = stream::latest_session(pool).await? else {
         return Ok(None);
     };
     let counts = activity::session_counts(pool, &session.id).await?;
     let redemptions = redemption::count_between(pool, session.started_at, session.ended_at).await?;
-    let (chat_messages, first_chats) = chat::session_chat_counts(pool, &session.id).await?;
+    let (chat_messages, first_chats) = chat::session_chat_counts(pool, &session.id, bot).await?;
     Ok(Some(StreamSummary {
         started_at: time_text(session.started_at),
         ended_at: session.ended_at.map(time_text),
@@ -465,7 +477,10 @@ mod tests {
         assert_eq!(record(&pool).await.unwrap(), None, "no stream yet");
         seed(&pool).await;
         let record = record(&pool).await.unwrap().unwrap();
-        let stats = summary(&pool, Timestamp::now()).await.unwrap().unwrap();
+        let stats = summary(&pool, Timestamp::now(), None)
+            .await
+            .unwrap()
+            .unwrap();
         let count = |kinds: &[RecordKind]| {
             record
                 .rows

@@ -77,7 +77,12 @@ async fn stores_once_counts_per_session_and_reads_back_oldest_first() {
     ])
     .await
     .unwrap();
-    assert_eq!(session_chat_counts(&pool, "s1").await.unwrap().0, 2);
+    assert_eq!(session_chat_counts(&pool, "s1", None).await.unwrap().0, 2);
+    // The bot account's are not counted.
+    assert_eq!(
+        session_chat_counts(&pool, "s1", Some("8")).await.unwrap().0,
+        1
+    );
     let recent = recent_messages(&pool, 2).await.unwrap();
     let ids: Vec<&str> = recent.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, ["m2", "m3"], "the latest two, oldest first");
@@ -440,7 +445,7 @@ async fn a_partner_channels_shared_messages_are_stored_but_never_ranked_or_count
         top_chatters(&pool, None, None, &[], &[], 10).await.unwrap(),
         [("U7".to_owned(), 1)]
     );
-    assert_eq!(session_chat_counts(&pool, "s1").await.unwrap().0, 1);
+    assert_eq!(session_chat_counts(&pool, "s1", None).await.unwrap().0, 1);
     assert_eq!(count_between(&pool, None, None).await.unwrap().0, 1);
 }
 

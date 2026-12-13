@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -20,7 +20,7 @@ const overview = (bot?: Schemas['BotAccountStatus'], state = 'signed_in') =>
 const card = (value: Schemas['Overview']) =>
   mount(BotAccountCard, {
     props: { overview: value, busy: false, run: (action: () => Promise<unknown>) => action().then(() => {}) },
-    global: { plugins: [i18n, OpenVue, ToastService] },
+    global: { plugins: [i18n, OpenVue, ToastService], stubs: { RouterLink: RouterLinkStub } },
     attachTo: document.body,
   })
 const button = (w: ReturnType<typeof card>, label: string) => w.findAll('button').find((b) => b.text() === label)
@@ -60,5 +60,26 @@ describe('機器人帳號', () => {
     expect(expired.get('[role="alert"]').text()).toBe(t('errors.twitch.bot_same_account'))
     expect(button(expired, t('settings.bot.relogin'))).toBeDefined()
     expect(button(expired, t('settings.bot.logout'))).toBeDefined()
+  })
+
+  it('says why Twitch refused the last message, with the /mod command when a moderator would get through', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const refused = (reason: Schemas['RefusalReason'], message = '') =>
+      card(overview({ state: 'signed_in', login: 'mybot', refusal: { reason, message } }))
+
+    const followers = refused('followers_only')
+    const line = followers.get('[data-bot-refused]')
+    expect(line.text()).toContain(t('bot.account.refused', { reason: t('bot.account.reasons.followers_only') }) + t('bot.account.makeMod'))
+    expect(followers.getComponent(RouterLinkStub).props('to')).toBe('/commands')
+    await button(followers, t('bot.account.copyMod'))!.trigger('click')
+    expect(writeText).toHaveBeenCalledWith('/mod mybot')
+
+    // A ban is not lifted by /mod; an unknown reason keeps Twitch's words, as text.
+    expect(button(refused('banned'), t('bot.account.copyMod'))).toBeUndefined()
+    expect(refused('other', 'Your message is <b>identical</b>.').get('[data-bot-refused] span').text()).toBe(
+      t('bot.account.refused', { reason: 'Your message is <b>identical</b>.' }),
+    )
+    vi.unstubAllGlobals()
   })
 })

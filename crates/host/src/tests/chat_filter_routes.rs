@@ -92,6 +92,10 @@ async fn a_message_that_breaks_a_rule_is_deleted_on_twitch_even_with_chat_off() 
         s.twitch_client_id = "cid".into();
         s.chat_filter.links.enabled = true;
         s.chat_filter.exempt.groups = vec![friends.id.clone()];
+        s.bot_account = Some(toolkit_core::settings::BotAccount {
+            login: "my_bot".into(),
+            user_id: "2000".into(),
+        });
     })
     .unwrap();
     config.twitch_secrets = Arc::new(SignedIn);
@@ -113,6 +117,9 @@ async fn a_message_that_breaks_a_rule_is_deleted_on_twitch_even_with_chat_off() 
     let mut friend = message("friend", "abc.com");
     friend.user_id = "9".into();
     deliver(friend);
+    let mut bot = message("bot", "abc.com");
+    bot.user_id = "2000".into();
+    deliver(bot);
     deliver(message("link", "abc.com"));
     for _ in 0..500 {
         if !deleted.lock().unwrap().is_empty() {

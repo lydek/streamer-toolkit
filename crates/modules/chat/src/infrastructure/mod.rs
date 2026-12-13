@@ -600,7 +600,10 @@ mod tests {
             stored.iter().all(|m| m.payload.custom_roles.is_empty()),
             "groups are not stored with a message"
         );
-        assert_eq!(db::session_chat_counts(&pool, "s1").await.unwrap().0, 2);
+        assert_eq!(
+            db::session_chat_counts(&pool, "s1", None).await.unwrap().0,
+            2
+        );
     }
 
     #[tokio::test]
@@ -653,7 +656,7 @@ mod tests {
         assert!(rx.try_recv().is_err());
 
         let count = loop {
-            let n = db::session_chat_counts(&pool, "s1").await.unwrap().1;
+            let n = db::session_chat_counts(&pool, "s1", None).await.unwrap().1;
             if n == 2 {
                 break n;
             }

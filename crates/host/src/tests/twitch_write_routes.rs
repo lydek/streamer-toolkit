@@ -38,6 +38,8 @@ struct Fake {
     is_sent: Arc<Mutex<bool>>,
     /// Status a sent message is refused with; 0: accepted.
     send_refused: Arc<Mutex<u16>>,
+    /// The reason given with a message that did not go out.
+    drop_reason: Arc<Mutex<serde_json::Value>>,
     /// Reward requests: method, query, body.
     rewards: Arc<Mutex<Vec<(String, String, serde_json::Value)>>>,
     /// Status reward changes answer with; 0: done.
@@ -185,7 +187,8 @@ async fn fake_helix(fake: Fake) -> String {
                     return StatusCode::from_u16(refused).unwrap().into_response();
                 }
                 let is_sent = *f.is_sent.lock().unwrap();
-                Json(serde_json::json!({ "data": [{ "message_id": "m1", "is_sent": is_sent, "drop_reason": null }] }))
+                let why = f.drop_reason.lock().unwrap().clone();
+                Json(serde_json::json!({ "data": [{ "message_id": "m1", "is_sent": is_sent, "drop_reason": why }] }))
                     .into_response()
             }),
         )
@@ -343,6 +346,15 @@ async fn signed_in_prepared(
     scopes: &'static [&'static str],
     prepare: impl FnOnce(&mut settings::Settings),
 ) -> Router {
+    signed_in_slots(fake, scopes, Arc::new(NoSecrets), prepare).await
+}
+
+async fn signed_in_slots(
+    fake: &Fake,
+    scopes: &'static [&'static str],
+    bot: Arc<dyn SecretStore>,
+    prepare: impl FnOnce(&mut settings::Settings),
+) -> Router {
     let tmp = db_tempdir();
     let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| {
@@ -356,6 +368,7 @@ async fn signed_in_prepared(
     config.data_dir = dir;
     keep_alive(&mut config, tmp);
     config.twitch_secrets = Arc::new(SignedIn(scopes));
+    config.bot_secrets = bot;
     config.twitch.helix = fake_helix(fake.clone()).await;
     host_app(config)
 }
@@ -1784,7 +1797,8 @@ async fn a_partner_channels_shared_chat_is_logged_and_reaches_nothing_else() {
     assert_eq!(sql(logged).await, ["7", "8"], "chat log");
 }
 
-/// 模式 posts its chat message with the broadcaster's sign-in, and says which feature to authorize without it.
+/// 模式 posts its chat message as the bot account, else with the broadcaster's sign-in, and says which feature to
+/// authorize without either.
 #[tokio::test]
 async fn a_mode_posts_its_message_or_names_the_missing_permission() {
     let obs = fakes::obs::FakeObs::new(None);
@@ -1792,15 +1806,30 @@ async fn a_mode_posts_its_message_or_names_the_missing_permission() {
     let port = listener.local_addr().unwrap().port();
     let scene = obs.snapshot().program;
     tokio::spawn(obs.clone().serve(listener));
-    for (scopes, code) in [
-        (&["user:write:chat"] as &'static [_], None),
-        (&[], Some("modes.chat_scope")),
+    for (scopes, bot, code, sender) in [
+        (
+            &["user:write:chat"] as &'static [_],
+            false,
+            None,
+            Some("42"),
+        ),
+        (&[], false, Some("modes.chat_scope"), None),
+        (&[], true, None, Some("2000")),
     ] {
         let fake = Fake::default();
         *fake.is_sent.lock().unwrap() = true;
         let scene = scene.clone();
-        let app = signed_in_prepared("mode-chat", &fake, scopes, move |s| {
+        let slot: Arc<dyn SecretStore> = if bot {
+            Arc::new(BotSignedIn)
+        } else {
+            Arc::new(NoSecrets)
+        };
+        let app = signed_in_slots(&fake, scopes, slot, move |s| {
             s.obs.port = port;
+            s.bot_account = bot.then(|| settings::BotAccount {
+                login: "My_Bot".into(),
+                user_id: "2000".into(),
+            });
             s.modes = vec![
                 serde_json::from_value(serde_json::json!({
                     "id": "a", "name": "A", "icon": "star", "scene": scene, "chat": "hi"
@@ -1827,6 +1856,11 @@ async fn a_mode_posts_its_message_or_names_the_missing_permission() {
             "{applied}"
         );
         let sent = fake.sent.lock().unwrap().clone();
+        assert_eq!(
+            sent.first().and_then(|b| b["sender_id"].as_str()),
+            sender,
+            "{sent:?}"
+        );
         assert_eq!(sent.len(), usize::from(code.is_none()), "{sent:?}");
     }
 }
@@ -1893,4 +1927,187 @@ async fn a_mode_pauses_the_song_rewards_or_says_why_not() {
             "{sent:?}"
         );
     }
+}
+
+/// A stored sign-in of a bot account (user 2000) for client ID `cid`.
+struct BotSignedIn;
+impl SecretStore for BotSignedIn {
+    fn read(&self) -> Result<Option<String>, SecretStoreError> {
+        Ok(Some(
+            serde_json::json!({
+                "client_id": "cid", "access_token": "b", "refresh_token": "rb",
+                "user_id": "2000", "login": "My_Bot", "scopes": ["user:write:chat"]
+            })
+            .to_string(),
+        ))
+    }
+    fn write(&self, _: &str) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+    fn delete(&self) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+}
+
+/// A Host signed in as user 42 with a bot account set up (its slot `slot`) and a `!hi` command.
+async fn with_bot_account(
+    fake: &Fake,
+    slot: Arc<dyn SecretStore>,
+) -> (Router, Arc<crate::admin::AdminState>, sqlx::SqlitePool) {
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
+    settings::update(&dir, |s| {
+        s.twitch_client_id = "cid".into();
+        s.bot_account = Some(settings::BotAccount {
+            login: "My_Bot".into(),
+            user_id: "2000".into(),
+        });
+    })
+    .unwrap();
+    toolkit_core::modules::Modules::load(dir.clone())
+        .set_enabled(toolkit_core::modules::BOT, true)
+        .unwrap();
+    let mut config = test_config();
+    config.db = db::open(&dir).await.unwrap();
+    config.data_dir = dir;
+    keep_alive(&mut config, tmp);
+    config.twitch_secrets = Arc::new(SignedIn(&["user:write:chat"]));
+    config.bot_secrets = slot;
+    config.twitch.helix = fake_helix(fake.clone()).await;
+    let pool = config.db.clone();
+    let composed = compose::compose(config).unwrap();
+    let admin = composed.admin.clone();
+    let app = router::router(composed);
+    let body = serde_json::json!({ "name": "hi", "allowed": "everyone", "reply": "嗨 {觀眾}",
+        "cooldown_seconds": 0, "viewer_cooldown_seconds": 0, "enabled": true });
+    let res = app
+        .clone()
+        .oneshot(req(Method::POST, "/api/admin/bot/commands", Some(body)))
+        .await
+        .unwrap();
+    assert!(res.status().is_success(), "{}", res.status());
+    (app, admin, pool)
+}
+
+fn chat_from(id: &str, user: &str, name: &str, text: &str) -> toolkit_core::events::ChatMessage {
+    toolkit_core::events::ChatMessage {
+        id: id.into(),
+        broadcaster_id: "42".into(),
+        user_id: user.into(),
+        user_login: format!("u{user}"),
+        user_name: name.into(),
+        color: None,
+        text: text.into(),
+        fragments: Vec::new(),
+        badges: Vec::new(),
+        highlighted: false,
+        bits: 0,
+        reply: None,
+        twitch_badges: Vec::new(),
+        shared_from: None,
+        sent_at: toolkit_core::time::Timestamp::now().to_string(),
+    }
+}
+
+async fn read_json(app: &Router, uri: &str) -> serde_json::Value {
+    let res = app
+        .clone()
+        .oneshot(req(Method::GET, uri, None))
+        .await
+        .unwrap();
+    let body = axum::body::to_bytes(res.into_body(), 65536).await.unwrap();
+    serde_json::from_slice(&body).unwrap()
+}
+
+async fn eventually(what: &str, mut done: impl AsyncFnMut() -> bool) {
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while !done().await {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("never: {what}"));
+}
+
+/// The sender of each message posted to Twitch.
+fn senders(fake: &Fake) -> Vec<String> {
+    let sent = fake.sent.lock().unwrap();
+    sent.iter()
+        .map(|b| b["sender_id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn the_bot_account_speaks_its_refusals_are_shown_and_its_messages_reach_nothing_else() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let (app, admin, pool) = with_bot_account(&fake, Arc::new(BotSignedIn)).await;
+    let deliver = admin.chat_delivery();
+
+    deliver(chat_from("v1", "7", "小魚", "!hi"));
+    eventually("the reply", async || senders(&fake) == ["2000"]).await;
+    assert_eq!(fake.sent.lock().unwrap()[0]["broadcaster_id"], "42");
+
+    // Its own messages are logged, and nothing else acts on them.
+    for (id, text) in [("b1", "!hi"), ("b2", "!打卡")] {
+        deliver(chat_from(id, "2000", "My_Bot", text));
+    }
+    eventually("the log", async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM chat_messages")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            == 3
+    })
+    .await;
+    let seen: Vec<String> = sqlx::query_scalar("SELECT twitch_user_id FROM viewers")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(seen, ["7"]);
+    assert_eq!(senders(&fake), ["2000"]);
+    let boards = read_json(&app, "/api/admin/leaderboard").await.to_string();
+    assert!(
+        boards.contains("小魚") && !boards.contains("My_Bot"),
+        "{boards}"
+    );
+    let bots = read_json(&app, "/api/admin/chat/bots").await;
+    assert!(
+        bots.as_array().unwrap().contains(&"my_bot".into()),
+        "{bots}"
+    );
+
+    // Refused: shown, not sent again as the broadcaster, and gone once a message goes out.
+    *fake.is_sent.lock().unwrap() = false;
+    *fake.drop_reason.lock().unwrap() =
+        serde_json::json!({ "code": "followers_only_mode", "message": "Followers only." });
+    deliver(chat_from("v2", "7", "小魚", "!hi"));
+    eventually("the refusal", async || {
+        read_json(&app, "/api/admin/twitch").await["bot_account"]["refusal"]["reason"]
+            == "followers_only"
+    })
+    .await;
+    assert_eq!(senders(&fake), ["2000", "2000"]);
+    *fake.is_sent.lock().unwrap() = true;
+    deliver(chat_from("v3", "7", "小魚", "!hi"));
+    eventually("the refusal cleared", async || {
+        read_json(&app, "/api/admin/twitch").await["bot_account"]["refusal"].is_null()
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn the_broadcaster_speaks_while_the_bot_account_needs_signing_in_again() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let (app, admin, _pool) = with_bot_account(&fake, Arc::new(NoSecrets)).await;
+
+    admin.chat_delivery()(chat_from("v1", "7", "小魚", "!hi"));
+    eventually("the reply", async || senders(&fake) == ["42"]).await;
+    let overview = read_json(&app, "/api/admin/twitch").await;
+    assert_eq!(overview["bot_account"]["state"], "expired", "{overview}");
 }

@@ -483,6 +483,9 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
     ...(overview.value?.bot_account?.state === 'expired' && !services.unused.includes('twitch')
       ? [{ id: 'bot:relogin', icon: 'pi pi-reply', text: t('home.pendingBot'), to: '/settings/connections#bot-account' }]
       : []),
+    ...(overview.value?.bot_account?.state === 'signed_in' && overview.value.bot_account.refusal && !services.unused.includes('twitch')
+      ? [{ id: 'bot:refused', icon: 'pi pi-reply', text: t('home.pendingBotRefused'), to: '/commands' }]
+      : []),
     ...obsProblems(obsSources.value, sceneRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
   ]
 })

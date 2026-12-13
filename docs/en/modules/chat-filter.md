@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: 7c4668fd333d7ca45cbd8b7f3d37e32d85ddf38005539a0aaceacb86ffe8dded -->
+<!-- source: docs/modules/chat-filter.md source-sha256: 58f8ae84770c375553fa7b4afb25d0b3d82906db058fb328ed1bc7fb753086ac -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
@@ -39,7 +39,7 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - "Never affected › Edit" ticks VIPs, subscribers (founders included) and each custom viewer group; VIPs and subscribers are ticked by default. Kept in `chat_filter.exempt`.
 - VIPs and subscribers are judged by **the badges of that message**, never by the roles synced into the viewer list (they may be out of date).
 - Groups are looked up only when a message breaks a rule and a group is ticked (through the viewers module's public query, uncached). "Show in chat" and the "custom groups" and "viewer list" switches don't matter; a deleted group exempts nobody. If the query fails, the message is left alone.
-- Account IDs the Host lists (only the broadcaster for now; the chat bot account joins in phase 9, and only then is its row listed).
+- Account IDs the Host lists (the streamer and the chat bot account) are never affected. While the bot account is signed in or needs signing in again, the list shows it like the streamer, and it cannot be unticked; with none set up, or after signing out, it is not listed.
 - Single accounts can't be exempted; use a group.
 - The Twitch AutoMod row only opens the settings page of the Twitch dashboard (in the browser, the address built from the signed-in login); this tool neither reads nor changes AutoMod.
 

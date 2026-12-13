@@ -29,7 +29,7 @@ use toolkit_core::{
 use utoipa::ToSchema;
 
 use crate::{
-    admin::{ErrorBody, error},
+    admin::{BotUser, ErrorBody, bot_id, error},
     overlay::OverlayConnections,
 };
 use toolkit_core::time::{self, Timestamp};
@@ -136,6 +136,10 @@ pub(crate) struct LeaderboardState {
     pub(crate) launched_at: Timestamp,
     /// The signed-in broadcaster's Twitch user ID, left out of every board under any login it went by.
     pub(crate) broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The bot account's login while it is set up, for the chat log's 隱藏機器人.
+    pub(crate) bot_login: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The bot account, left out of every board like the broadcaster.
+    pub(crate) bot: BotUser,
 }
 
 /// Works out every board now.
@@ -149,9 +153,10 @@ pub(crate) async fn boards(
         .map_or((s.launched_at, None), |session| {
             (session.started_at, session.ended_at)
         });
-    // The broadcaster and the test accounts.
+    // The broadcaster, the bot account and the test accounts.
     let mut left_out = viewers::test_ids(&s.pool).await?;
     left_out.extend((s.broadcaster)());
+    left_out.extend(bot_id(&s.bot));
     let me = left_out.as_slice();
     let mut boards = Vec::new();
     for (period, from, until) in [
@@ -338,15 +343,16 @@ pub(crate) async fn leaderboard(State(s): State<LeaderboardState>) -> Response {
     }
 }
 
-/// The chat bots the leaderboard leaves out and the chat log can hide (lowercase logins).
+/// The chat bots the chat log can hide (lowercase logins): the common ones and the bot account.
 #[utoipa::path(
     get,
     path = "/api/admin/chat/bots",
     tag = "admin",
     responses((status = 200, body = Vec<String>))
 )]
-pub(crate) async fn bots() -> Json<Vec<String>> {
-    Json(BOTS.iter().map(|b| (*b).to_owned()).collect())
+pub(crate) async fn bots(State(s): State<LeaderboardState>) -> Json<Vec<String>> {
+    let own = (s.bot_login)().map(|login| login.to_lowercase());
+    Json(BOTS.iter().map(|b| (*b).to_owned()).chain(own).collect())
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
+import type { Schemas } from './api'
 import ChatFilterPage from './ChatFilterPage.vue'
 import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
@@ -216,6 +217,17 @@ describe('聊天過濾', () => {
     await open().trigger('click')
     expect(invoke).toHaveBeenCalledWith('open_twitch_automod', { login: 'streamer' })
     setTwitchOverview(undefined)
+    w.unmount()
+  })
+
+  it('lists the bot account as always exempt while it is set up', async () => {
+    setTwitchOverview({ status: { state: 'signed_out' }, bot_account: { state: 'signed_in', login: 'my_bot' } } as unknown as Schemas['Overview'])
+    const w = await page()
+    const fixed = [t('chatFilter.broadcaster'), t('chatFilter.mods'), t('chatFilter.bot', { name: 'my_bot' })].join('、')
+    expect(w.text()).toContain(fixed)
+    setTwitchOverview(undefined)
+    await flushPromises()
+    expect(w.text()).not.toContain('my_bot')
     w.unmount()
   })
 })

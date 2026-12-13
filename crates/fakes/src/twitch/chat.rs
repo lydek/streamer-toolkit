@@ -3,16 +3,35 @@
 
 use super::*;
 use crate::events::{self, Params};
+use axum::http::HeaderMap;
 use std::collections::HashMap;
 
 /// Twitch's limit on a chat message.
 const MESSAGE_MAX_CHARS: usize = 500;
 
-pub(super) async fn send(State(fake): State<FakeTwitch>, Json(body): Json<Value>) -> Response {
-    if body["broadcaster_id"] != BROADCASTER_ID || body["sender_id"] != BROADCASTER_ID {
+pub(super) async fn send(
+    State(fake): State<FakeTwitch>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    let token = headers
+        .get("Authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "));
+    let (by_bot, refusal) = {
+        let w = fake.0.world.lock().unwrap();
+        let by_bot = token.is_some_and(|t| w.bot.contains(t));
+        (by_bot, w.bot_refusal.clone())
+    };
+    let (sender, login) = if by_bot {
+        (BOT_ID, BOT_LOGIN)
+    } else {
+        (BROADCASTER_ID, BROADCASTER_LOGIN)
+    };
+    if body["broadcaster_id"] != BROADCASTER_ID || body["sender_id"] != sender {
         return rejected(
             StatusCode::FORBIDDEN,
-            "The sender must be the signed-in broadcaster.",
+            "The sender must be the signed-in account.",
         );
     }
     let text = body["message"].as_str().unwrap_or_default();
@@ -22,14 +41,24 @@ pub(super) async fn send(State(fake): State<FakeTwitch>, Json(body): Json<Value>
             "The message must be 1 to 500 characters.",
         );
     }
+    if by_bot && let Some((code, message)) = refusal {
+        return Json(json!({"data": [{"message_id": "", "is_sent": false,
+                                     "drop_reason": {"code": code, "message": message}}]}))
+        .into_response();
+    }
     let id = fake.id("fake-message");
     let said = Params {
-        user: BROADCASTER_LOGIN.into(),
+        user: login.into(),
         message: text.into(),
         ..Params::default()
     };
     let mut event = events::event("channel.chat.message", &said, &id).expect("chat event");
-    event["badges"] = json!([{"set_id": "broadcaster", "id": "1", "info": ""}]);
+    if by_bot {
+        // The bot's login is not one of the made-up viewers', so its ID is set here.
+        event["chatter_user_id"] = json!(BOT_ID);
+    } else {
+        event["badges"] = json!([{"set_id": "broadcaster", "id": "1", "info": ""}]);
+    }
     fake.notify("channel.chat.message", event, Some(&id));
     Json(json!({"data": [{"message_id": id, "is_sent": true, "drop_reason": null}]}))
         .into_response()

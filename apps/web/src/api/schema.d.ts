@@ -531,7 +531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The chat bots the leaderboard leaves out and the chat log can hide (lowercase logins). */
+        /** The chat bots the chat log can hide (lowercase logins): the common ones and the bot account. */
         get: operations["bots"];
         put?: never;
         post?: never;
@@ -4701,6 +4701,7 @@ export interface components {
         } | {
             error?: string | null;
             login: string;
+            refusal?: components["schemas"]["BotRefusal"] | null;
             /** @enum {string} */
             state: "signed_in";
         } | {
@@ -4818,6 +4819,12 @@ export interface components {
             template: string;
             /** @description The sample viewer; absent for a timer, which has none. Up to 500 characters. */
             viewer?: string | null;
+        };
+        /** @description Why Twitch refused a message from the bot account. */
+        BotRefusal: {
+            /** @description Twitch's own words, shown when the reason is not one the toolkit knows. */
+            message: string;
+            reason: components["schemas"]["RefusalReason"];
         };
         /**
          * @description A `bot.returning` event exactly as `/ws/overlay` sends it (only 只提示我): the chat log and the docked chat tag
@@ -7865,6 +7872,8 @@ export interface components {
         RefreshBody: {
             input: string;
         };
+        /** @enum {string} */
+        RefusalReason: "followers_only" | "subscribers_only" | "emote_only" | "slow_mode" | "verification" | "not_permitted" | "banned" | "timed_out" | "other";
         Refused: {
             /** @description The song request's ID. */
             id: string;

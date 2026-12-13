@@ -41,6 +41,10 @@
 
     <p v-if="error" role="alert" class="banner error"><i class="pi pi-times-circle" aria-hidden="true"></i><span>{{ errorMessage(error) }}</span></p>
 
+    <BotRefusal v-if="bot?.state === 'signed_in' && bot.refusal" :refusal="bot.refusal" :login="bot.login">
+      <RouterLink to="/commands">{{ t('bot.account.commands') }}</RouterLink>
+    </BotRefusal>
+
     <p class="help">{{ t('settings.bot.help') }}</p>
   </section>
 </template>
@@ -50,8 +54,10 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { type Schemas, api, client } from './api'
+import BotRefusal from './BotRefusal.vue'
 import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
 

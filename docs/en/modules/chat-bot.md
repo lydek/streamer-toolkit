@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-bot.md source-sha256: c51fe750347e29c0b8d3ae1723109497268ad3403840c68a1c405496d97f0b39 -->
+<!-- source: docs/modules/chat-bot.md source-sha256: 2349642d74f0f50788d89c08b22d14b2a920d3321f145b0fa887af8801c5b04c -->
 [繁體中文](../../modules/chat-bot.md) | **English**
 
 # Chat bot
@@ -8,12 +8,14 @@ A complex module (see [architecture.md](../architecture.md) §3): the bot must n
 Module `bot` (the feature list's chat bot: the commands, timed messages, and thanks and greetings pages), off by default; turning it on first asks for `user:write:chat`.
 
 ## Posting
-- Posts as the streamer through Helix Send Chat Message (`user:write:chat`); a separate bot account comes in phase 9. The Host implements the sending port; the module knows nothing of Helix.
+- Posts through Helix Send Chat Message (`user:write:chat`). With a bot account signed in, it speaks (`broadcaster_id` is the streamer, `sender_id` the bot, signed with the bot's token); with none set up, or while the bot needs signing in again, the streamer's own account does. Nothing is sent while the streamer is signed out. A mode's chat message takes the same path as the bot's own. Messages typed into the send box and the raid message always use the streamer's account. The Host implements the sending port; the module knows nothing of Helix.
+- A message Twitch refuses from the bot account (`is_sent=false`, or 403 or 400) is not sent again as the streamer: the reason is logged and shown on the connections page, the chat commands page and among home's pending items, until a message goes out or the bot account is signed out. Chat restrictions (followers, subscribers, emotes, slow mode, account verification) and 403 come with "copy the /mod command". The reason is told apart by words in Twitch's code and message; one not recognised shows Twitch's own message.
+- The bot account's chat messages (known by its Twitch user ID, also while it needs signing in again) are shown and logged as usual, and every other feature ignores them: they count for no command, song request, greeting, clip suggestion, check-in, counter, viewer list, first chat, timed message line or session message total, and it is on no leaderboard or credits list. The chat filter never deletes, times out or bans it. The chat log's "hide bots" covers it too. An ID that is the streamer's own is never left out.
 - Command replies, timed messages, thanks and greetings, and song request replies all go into one local queue and are sent in order, rate-limited with the conservative value: at most 20 messages in any 30 seconds. Messages the streamer sends by hand from the send box are not queued or delayed, but count toward the same 30 seconds.
 - The queue holds at most 20 messages; once it is full, new automatic messages are dropped. A message still waiting after 2 minutes is dropped too (e.g. a flood of follows during a raid), so no stale thanks go out. The number dropped goes to the log and shows in the running total since launch.
 - Variables are replaced first, then leading and trailing blanks trimmed; a blank message is not sent, and one over 500 characters is cut to 500. Song request replies come filled in by the song requests module, and the bot sends them as they are without replacing variables again (a viewer's words are never read as variables).
 - A failed send (Twitch refused it, did not send it with `is_sent=false`, or the rate limit is in effect) is not retried and goes to the log (without the message text). Signed out or without `user:write:chat`, nothing is sent or queued.
-- Twitch's `message_id` of every message sent is kept for 5 minutes (at most 200). When chat brings a message with one of these IDs, the bot ignores it: it triggers no command (song requests included), does not count toward a timed message's chat lines, and triggers no greeting. The chat message may arrive before Twitch's answer: while a send still waits for its answer, a message from the streamer's account with the same text as the one being sent is ignored too. Messages the streamer types are handled as usual.
+- Twitch's `message_id` of every message sent is kept for 5 minutes (at most 200). When chat brings a message with one of these IDs, the bot ignores it: it triggers no command (song requests included), does not count toward a timed message's chat lines, and triggers no greeting. The chat message may arrive before Twitch's answer: while a send from the streamer's account still waits for its answer, a message from that account with the same text as the one being sent is ignored too; a send from the bot account needs no such match (its messages are already left out by user ID). Messages the streamer types are handled as usual.
 - Simulated events (`source=simulation`) and rehearsals never trigger a message and never reach the queue.
 - With the module off, nothing is sent; messages still in the queue are dropped.
 
@@ -90,7 +92,9 @@ Fixed replacements only, with no conditions or scripts. A variable it does not k
 - Commands, variables, who may use them and cooldowns work as set; a disabled command does not reply; a command name never clashes with another feature's; every other feature's command is listed and cannot be edited there, and a clash cannot be saved.
 - A viewer's words are never read as variables, and cannot make the streamer's account post a message starting with `!`, `/` or `.`.
 - Messages the bot sends never trigger a command, count toward a timed message's chat lines or trigger a greeting (even with a trigger word in them), also when the chat message arrives before Twitch's answer; commands the streamer types get replies as usual.
-- Simulated events and rehearsals send nothing; nothing is sent with the module off, signed out, or without the scope.
+- Simulated events and rehearsals send nothing; nothing is sent with the module off, with the streamer signed out, or when no account has the scope.
+- With a bot account it speaks; while it needs signing in again the streamer's account does. A refused message is not sent again from another account, and the reason shows until one goes out.
+- The bot account's messages are only shown and logged: they trigger no feature and count in no statistic.
 - At most 20 messages go out in any 30 seconds (messages sent by hand included); messages dropped because the queue was full or they waited too long go to the log.
 - Timed messages are sent only while live, at the set interval and chat-line minimum, skipped when chat was too quiet; none after the stream ends.
 - Each kind of thanks and greeting is sent as set; the same event only once; bits pick the message by tier; sub events from gifts are not thanked; the streamer triggers neither first chat nor return visits.

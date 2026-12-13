@@ -412,16 +412,19 @@ fn stored(
 }
 
 /// How many messages and first chats are stored for the session, from the same read; a partner channel's messages in
-/// Shared Chat are not counted.
+/// Shared Chat are not counted, nor are the bot account's (`bot`, its user ID).
 pub async fn session_chat_counts(
     pool: &SqlitePool,
     session_id: &str,
+    bot: Option<&str>,
 ) -> Result<(u32, u32), sqlx::Error> {
     let (messages, first): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*), COUNT(*) FILTER (WHERE first_chat = 1) FROM chat_messages \
-         WHERE session_id = ? AND json_extract(payload, '$.sharedFrom') IS NULL",
+         WHERE session_id = ? AND json_extract(payload, '$.sharedFrom') IS NULL \
+         AND (user_id IS NOT ? OR user_id = broadcaster_id)",
     )
     .bind(session_id)
+    .bind(bot.unwrap_or_default())
     .fetch_one(pool)
     .await?;
     Ok((

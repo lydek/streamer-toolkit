@@ -280,9 +280,13 @@ function setUnit(r: Rule, unit: Unit) {
   void save()
 }
 
-// 不受影響的人: the broadcaster and mods always; the others, custom groups included, as ticked.
+// 不受影響的人: the broadcaster, mods and the bot account always; the others, custom groups included, as ticked.
 const groups = ref<Schemas['ViewerGroup'][]>()
-const fixedWho = computed(() => [t('chatFilter.broadcaster'), t('chatFilter.mods')])
+const fixedWho = computed(() => {
+  // Known while the bot account is signed in or waits to be signed in again.
+  const bot = twitchOverview.value?.bot_account
+  return [t('chatFilter.broadcaster'), t('chatFilter.mods'), ...(bot && 'login' in bot && bot.login ? [t('chatFilter.bot', { name: bot.login })] : [])]
+})
 /** What can be ticked, with what is saved. */
 const choices = computed(() => {
   const exempt = s.value!.exempt

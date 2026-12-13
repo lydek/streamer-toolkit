@@ -86,7 +86,9 @@ use singing_booth::{
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
-pub(crate) use bot_account::{BotAccountStatus, watch_bot_account};
+pub(crate) use bot_account::{
+    BotAccountPorts, BotAccountStatus, BotRefusal, BotRefusals, BotUser, bot_id, watch_bot_account,
+};
 pub(crate) use chat_pin::{ChatPinnedEvent, publish_chat_pin};
 pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use clip_lookup::TwitchClips;
@@ -102,6 +104,9 @@ pub(crate) struct AdminState {
     /// The bot account's own sign-in and secret slot, replaced with the Client ID like `twitch`.
     bot_auth: Arc<RwLock<TwitchAuth>>,
     bot_secrets: Arc<dyn SecretStore>,
+    bot_refused: bot_account::BotRefusals,
+    /// The bot account's user ID, or empty: its chat messages are only shown and logged.
+    bot_user: Arc<Mutex<String>>,
     endpoints: TwitchEndpoints,
     http: HttpsClient,
     tls: Arc<ClientConfig>,
@@ -186,23 +191,18 @@ impl AdminState {
         db: sqlx::SqlitePool,
         chat_window: crate::chat_window::ChatWindowItems,
         avatar: Arc<avatar::Interactions>,
-        bot_secrets: Arc<dyn SecretStore>,
+        bot_account: BotAccountPorts,
         hotkeys_changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Self {
-        let bot_auth = Arc::new(RwLock::new(TwitchAuth::requiring(
-            bot_account::BOT_SCOPES,
-            settings::load(&data_dir).twitch_client_id,
-            &endpoints.oauth,
-            http.clone(),
-            bot_secrets.clone(),
-        )));
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
             token,
             data_dir,
             secrets,
-            bot_auth,
-            bot_secrets,
+            bot_auth: bot_account.auth,
+            bot_secrets: bot_account.secrets,
+            bot_refused: bot_account.refused,
+            bot_user: bot_account.user,
             endpoints,
             http,
             tls,
@@ -270,7 +270,13 @@ impl AdminState {
         let chat_filter = self.chat_filter.clone();
         // While Twitch's first-chat mark cannot be read, a viewer the toolkit never saw before counts instead.
         let irc_up = self.irc_connected.clone();
+        let bot_user = self.bot_user.clone();
         Arc::new(move |m| {
+            // The bot account is the toolkit talking: shown and logged, and nothing else acts on it. Never the
+            // broadcaster, whatever an old backup's marker says.
+            if m.user_id != m.broadcaster_id && m.user_id == *bot_user.lock().unwrap() {
+                return chat.receive_from_bot(m, Source::Twitch);
+            }
             if m.shared_from.is_none() {
                 // Whatever the chat switch says; only the filter's own stops it.
                 chat_filter.receive_chat(&m, Source::Twitch);
