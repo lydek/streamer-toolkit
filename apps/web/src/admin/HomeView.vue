@@ -288,6 +288,7 @@ import { contentKeys } from './viewHelpers'
 import { errorToast, successToast } from './toasts'
 import { type Stage } from './preStream'
 import { twitchOverview } from './status'
+import { useServices } from './services'
 import { reloadModules, useModules } from './features'
 import { useLiveEvents } from './liveState'
 import { isMasked, reveal, saveAfterNumbers, useAfterNumbers } from './afterNumbers'
@@ -335,6 +336,7 @@ const skipLinks = !!document.getElementById('skip-links')
 
 // Kept on the latest `twitch.status` by the app bar.
 const overview = twitchOverview
+const services = useServices()
 const modules = ref<Schemas['ModuleState'][]>()
 // The app's one list: features turned on elsewhere (the sign-in's permission list, another window) show at once.
 const shared = useModules().modules
@@ -478,6 +480,9 @@ const pending = computed<{ id: string; icon: string; text: string; to?: string; 
   return [
     ...(dead ? [{ id: 'checkin:dead', icon: 'pi pi-exclamation-triangle', text: t('home.pendingCheckin', { n: dead }), drawer: 'checkin' }] : []),
     ...(songReviews.value ? [{ id: 'songs:review', icon: 'pi pi-inbox', text: t('home.pendingSongs', { n: songReviews.value }), to: '/songs' }] : []),
+    ...(overview.value?.bot_account?.state === 'expired' && !services.unused.includes('twitch')
+      ? [{ id: 'bot:relogin', icon: 'pi pi-reply', text: t('home.pendingBot'), to: '/settings/connections#bot-account' }]
+      : []),
     ...obsProblems(obsSources.value, sceneRules.value, off, t).map((p) => ({ ...p, icon: p.id === 'bgm:scene' ? 'pi pi-headphones' : 'pi pi-clone' })),
   ]
 })

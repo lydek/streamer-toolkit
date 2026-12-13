@@ -22,12 +22,10 @@
     </div>
     <div ref="twitchBody" class="card-body">
       <TwitchSignIn :overview="overview" :busy="busy" :run="run" place="settings" />
-      <!-- Not built yet: grey. -->
-      <p class="off">
-        {{ t('settings.twitch.bot') }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
-      </p>
     </div>
   </section>
+
+  <BotAccountCard v-show="shown" :overview="overview" :busy="busy" :run="run" />
 
   <!-- What each feature's Twitch scopes are and whether this sign-in granted them; the button opens the
        permission list (docs/decisions.md Twitch scope). -->
@@ -214,6 +212,7 @@ import { twitchOverview } from './status'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 import { useSingingBooth } from './singingBooth'
+import BotAccountCard from './BotAccountCard.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
 
 // Settings › connections: Twitch, its permissions, OBS, 練唱台 and VTuber Plus. `run` is the page's action runner (it sets `busy`,
@@ -435,10 +434,6 @@ defineExpose({
 
 .obs-form {
   border-top: 1px solid var(--p-surface-800);
-}
-
-.off {
-  color: var(--p-text-muted-color);
 }
 
 .perm-table .scopes {

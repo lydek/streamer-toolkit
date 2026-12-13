@@ -34,6 +34,9 @@ pub use rewards::RewardView;
 
 pub const BROADCASTER_ID: &str = "1000";
 pub const BROADCASTER_LOGIN: &str = "fake_streamer";
+/// The account that approves a sign-in asking only to speak in chat.
+pub const BOT_ID: &str = "2000";
+pub const BOT_LOGIN: &str = "fake_bot";
 /// The access token of `integrations::twitch::auth::fake_stored_token` (a fakes test checks they match).
 pub const PRELOADED_TOKEN: &str = "fake-access";
 /// The scopes of that stored token: every scope the app asks for, so the dev build can use every feature without
@@ -139,6 +142,10 @@ struct World {
     /// How the next device code behaves (`device` command); each code keeps its mode and when it was asked for.
     next_device: DeviceMode,
     devices: std::collections::HashMap<String, (DeviceMode, Instant)>,
+    /// Device codes and tokens of the bot account.
+    bot: HashSet<String>,
+    /// The next bot sign-in is approved by the broadcaster's account instead.
+    bot_as_streamer: bool,
 }
 
 /// How a device code is answered at the token endpoint.
@@ -207,6 +214,8 @@ impl FakeTwitch {
                 tokens: HashSet::from([PRELOADED_TOKEN.to_owned()]),
                 next_device: DeviceMode::Approve(Duration::ZERO),
                 devices: Default::default(),
+                bot: Default::default(),
+                bot_as_streamer: false,
             }),
             eventsub: broadcast::channel(1024).0,
             close: broadcast::channel(1).0,
@@ -220,6 +229,11 @@ impl FakeTwitch {
     /// Sets how the next device code is answered; the ones after it are approved at once again.
     pub fn set_next_device(&self, mode: DeviceMode) {
         self.0.world.lock().unwrap().next_device = mode;
+    }
+
+    /// The next bot sign-in is approved by the broadcaster's account, as with the wrong browser.
+    pub fn approve_bot_as_streamer(&self) {
+        self.0.world.lock().unwrap().bot_as_streamer = true;
     }
 
     pub fn recorder(&self) -> &Recorder {
@@ -493,12 +507,16 @@ async fn device(
     let scopes = form
         .iter()
         .find(|(k, _)| k == "scopes")
-        .map(|(_, v)| v.split_whitespace().map(str::to_owned).collect())
+        .map(|(_, v)| v.split_whitespace().map(str::to_owned).collect::<Vec<_>>())
         .unwrap_or_default();
     let device_code = fake.id("device");
     {
         let mut w = fake.0.world.lock().unwrap();
-        w.scopes = scopes;
+        if scopes != ["user:write:chat"] {
+            w.scopes = scopes;
+        } else if !std::mem::take(&mut w.bot_as_streamer) {
+            w.bot.insert(device_code.clone());
+        }
         // The mode set by `device` is for this one code; the next ones are approved at once again.
         let mode = std::mem::replace(&mut w.next_device, DeviceMode::Approve(Duration::ZERO));
         w.devices
@@ -530,13 +548,20 @@ async fn token(
             return rejected(StatusCode::BAD_REQUEST, error);
         }
     }
-    let scopes = fake.0.world.lock().unwrap().scopes.clone();
     let access = fake.id("access");
-    fake.0.world.lock().unwrap().tokens.insert(access.clone());
-    Json(
-        json!({"access_token": access, "refresh_token": fake.id("refresh"),
-                "expires_in": 14400, "scope": scopes, "token_type": "bearer"}),
-    )
+    let refresh = fake.id("refresh");
+    let mut w = fake.0.world.lock().unwrap();
+    let for_bot = ["device_code", "refresh_token"]
+        .iter()
+        .any(|k| field(k).is_some_and(|v| w.bot.contains(v)));
+    if for_bot {
+        w.bot.extend([access.clone(), refresh.clone()]);
+    }
+    w.tokens.insert(access.clone());
+    let scopes = w.scopes.clone();
+    drop(w);
+    Json(json!({"access_token": access, "refresh_token": refresh,
+                "expires_in": 14400, "scope": scopes, "token_type": "bearer"}))
     .into_response()
 }
 
@@ -553,11 +578,15 @@ async fn validate(State(fake): State<FakeTwitch>, headers: HeaderMap) -> Respons
         )
             .into_response();
     }
-    let scopes = fake.0.world.lock().unwrap().scopes.clone();
-    Json(
-        json!({"client_id": "", "login": BROADCASTER_LOGIN, "scopes": scopes,
-                "user_id": BROADCASTER_ID, "expires_in": 14400}),
-    )
+    let w = fake.0.world.lock().unwrap();
+    let (user_id, login, scopes) = if token.is_some_and(|t| w.bot.contains(t)) {
+        (BOT_ID, BOT_LOGIN, vec!["user:write:chat".to_owned()])
+    } else {
+        let scopes = w.scopes.clone();
+        (BROADCASTER_ID, BROADCASTER_LOGIN, scopes)
+    };
+    Json(json!({"client_id": "", "login": login, "scopes": scopes,
+                "user_id": user_id, "expires_in": 14400}))
     .into_response()
 }
 

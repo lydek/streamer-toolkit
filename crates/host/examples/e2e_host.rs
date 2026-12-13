@@ -55,6 +55,7 @@ async fn main() {
             irc: format!("ws://{unreachable}"),
         }),
         obs_secrets: Arc::new(InMemory::default()),
+        bot_secrets: Arc::new(InMemory::default()),
         // Short enough for a queue of alerts to play within a test, long enough to see each one.
         alert_timing: AlertTiming {
             show: Duration::from_millis(1500),

@@ -48,6 +48,7 @@ use utoipa::ToSchema;
 
 use crate::TwitchEndpoints;
 
+pub(super) mod bot_account;
 pub(super) mod chat_pin;
 pub(super) mod chat_send;
 pub(super) mod checkin_admin;
@@ -65,6 +66,7 @@ pub(super) mod viewer_groups;
 pub(super) mod viewer_list;
 
 use self::raids::{cancel_raid, live_channels, raid_settings, set_raid_settings, start_raid};
+use bot_account::{bot_cancel, bot_login, bot_logout};
 use chat_pin::{pin_chat, unpin_chat};
 use chat_send::chat_send;
 use checkin_admin::{checkin_outbox, checkin_rewards, retry_dead_letter, skip_dead_letter};
@@ -84,6 +86,7 @@ use singing_booth::{
 use stream_info::{search_categories, set_stream_info, stream_info};
 use twitch_account::{login, logout, set_client_id, twitch_overview};
 
+pub(crate) use bot_account::{BotAccountStatus, watch_bot_account};
 pub(crate) use chat_pin::{ChatPinnedEvent, publish_chat_pin};
 pub(crate) use checkin_admin::{CheckinOutboxEvent, publish_checkin_outbox};
 pub(crate) use clip_lookup::TwitchClips;
@@ -96,6 +99,9 @@ pub(crate) struct AdminState {
     token: SecretString,
     data_dir: PathBuf,
     secrets: Arc<dyn SecretStore>,
+    /// The bot account's own sign-in and secret slot, replaced with the Client ID like `twitch`.
+    bot_auth: Arc<RwLock<TwitchAuth>>,
+    bot_secrets: Arc<dyn SecretStore>,
     endpoints: TwitchEndpoints,
     http: HttpsClient,
     tls: Arc<ClientConfig>,
@@ -180,13 +186,23 @@ impl AdminState {
         db: sqlx::SqlitePool,
         chat_window: crate::chat_window::ChatWindowItems,
         avatar: Arc<avatar::Interactions>,
+        bot_secrets: Arc<dyn SecretStore>,
         hotkeys_changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Self {
+        let bot_auth = Arc::new(RwLock::new(TwitchAuth::requiring(
+            bot_account::BOT_SCOPES,
+            settings::load(&data_dir).twitch_client_id,
+            &endpoints.oauth,
+            http.clone(),
+            bot_secrets.clone(),
+        )));
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
             token,
             data_dir,
             secrets,
+            bot_auth,
+            bot_secrets,
             endpoints,
             http,
             tls,
@@ -451,6 +467,9 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
         .route("/api/admin/twitch/client-id", put(set_client_id))
         .route("/api/admin/twitch/login", post(login))
         .route("/api/admin/twitch/logout", post(logout))
+        .route("/api/admin/twitch/bot/login", post(bot_login))
+        .route("/api/admin/twitch/bot/cancel", post(bot_cancel))
+        .route("/api/admin/twitch/bot/logout", post(bot_logout))
         .route("/api/admin/general", get(general).put(set_general))
         .route("/api/admin/first-run", get(first_run).put(set_first_run))
         .route("/api/admin/modules", get(list_modules))

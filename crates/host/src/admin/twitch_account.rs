@@ -18,6 +18,10 @@ pub(crate) struct Overview {
     /// Storage operations refused since launch after the bounded chat queue filled.
     #[serde(skip_serializing_if = "Option::is_none")]
     chat_missed_writes: Option<u64>,
+    /// 機器人帳號; absent while never set up and no sign-in failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    bot_account: Option<BotAccountStatus>,
 }
 
 #[utoipa::path(get, path = "/api/admin/twitch", tag = "admin", responses((status = 200, body = Overview)))]
@@ -27,6 +31,8 @@ pub(super) async fn twitch_overview(State(s): State<Arc<AdminState>>) -> Json<Ov
 
 async fn overview(s: &AdminState) -> Overview {
     let twitch = s.twitch.read().await;
+    // Awaited first: the struct below holds locks no await may cross.
+    let bot_account = bot_account::status(&*s.bot_auth.read().await, &s.data_dir);
     Overview {
         client_id: twitch.client_id().to_owned(),
         status: twitch.status(),
@@ -35,6 +41,7 @@ async fn overview(s: &AdminState) -> Overview {
         scopes: twitch.token().map(|t| t.scopes).unwrap_or_default(),
         chat_write_delayed: s.chat.write_delayed().then_some(true),
         chat_missed_writes: Some(s.chat.missed_writes()).filter(|n| *n > 0),
+        bot_account,
     }
 }
 
@@ -77,6 +84,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
         loop {
             // Subscribed (or marked seen) before reading, so a change while reading is not missed.
             let mut auth = s.twitch.read().await.changes();
+            let mut bot = s.bot_auth.read().await.changes();
             status.borrow_and_update();
             chat.borrow_and_update();
             let now = overview(&s).await;
@@ -94,6 +102,7 @@ pub(crate) fn publish_twitch_status(s: Arc<AdminState>, bus: Arc<toolkit_core::b
             // A replaced sign-in ends its signal at once; the next turn follows the new one.
             tokio::select! {
                 _ = auth.changed() => {}
+                _ = bot.changed() => {}
                 _ = chat.changed() => {}
                 _ = status.changed() => {}
             }
@@ -158,6 +167,17 @@ pub(super) async fn set_client_id(
         s.http.clone(),
         s.secrets.clone(),
     );
+    // The bot's tokens belong to it too; who the bot is stays, so it reads as 需重新登入.
+    let mut bot = s.bot_auth.write().await;
+    let _ = bot.logout();
+    *bot = TwitchAuth::requiring(
+        bot_account::BOT_SCOPES,
+        twitch.client_id().to_owned(),
+        &s.endpoints.oauth,
+        s.http.clone(),
+        s.bot_secrets.clone(),
+    );
+    drop(bot);
     // The rewards the toolkit manages belong to the app registration, so the same account's list is read again.
     s.forget_rewards();
     s.start_eventsub(twitch.clone());

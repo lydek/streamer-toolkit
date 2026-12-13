@@ -65,6 +65,7 @@ struct AppState {
     data_dir: PathBuf,
     twitch_secrets: Arc<dyn SecretStore>,
     obs_secrets: Arc<dyn SecretStore>,
+    bot_secrets: Arc<dyn SecretStore>,
     /// Twitch's own addresses, or the fake Twitch's in a dev build with `TOOLKIT_FAKE_SERVICES`.
     twitch: TwitchEndpoints,
     /// Set once the Host listens; lets the tray open the admin window later (e.g. after WebView2 is installed).
@@ -180,24 +181,27 @@ fn main() {
                 tracing::warn!(code = "dev.fake_services_ignored", "{FAKE_SERVICES} must be 127.0.0.1:<port> or localhost:<port>");
             }
             // The fake Twitch's tokens and the fake OBS password stay in memory, never in the Credential Manager.
-            let (twitch_secrets, obs_secrets): (Arc<dyn SecretStore>, Arc<dyn SecretStore>) =
-                if twitch.is_some() {
-                    tracing::warn!(code = "dev.fake_services", "using the fake Twitch; secrets stay in memory");
-                    (
-                        Arc::new(InMemory::with(fake_stored_token())),
-                        Arc::new(InMemory::default()),
-                    )
-                } else {
-                    (
-                        CredentialManager::new(&format!("{instance}/twitch"))?,
-                        CredentialManager::new(&format!("{instance}/obs"))?,
-                    )
-                };
+            type Slots = (Arc<dyn SecretStore>, Arc<dyn SecretStore>, Arc<dyn SecretStore>);
+            let (twitch_secrets, obs_secrets, bot_secrets): Slots = if twitch.is_some() {
+                tracing::warn!(code = "dev.fake_services", "using the fake Twitch; secrets stay in memory");
+                (
+                    Arc::new(InMemory::with(fake_stored_token())),
+                    Arc::new(InMemory::default()),
+                    Arc::new(InMemory::default()),
+                )
+            } else {
+                (
+                    CredentialManager::new(&format!("{instance}/twitch"))?,
+                    CredentialManager::new(&format!("{instance}/obs"))?,
+                    CredentialManager::new(&format!("{instance}/twitch-bot"))?,
+                )
+            };
             app.manage(AppState {
                 admin_token: random_token()?,
                 data_dir: data_dir.clone(),
                 twitch_secrets,
                 obs_secrets,
+                bot_secrets,
                 twitch: twitch.unwrap_or_default(),
                 host_port: Mutex::new(None),
                 chat: Mutex::default(),
@@ -712,6 +716,7 @@ fn host_config(app: &AppHandle, port: u16) -> HostConfig {
         twitch_secrets: state.twitch_secrets.clone(),
         twitch: state.twitch.clone(),
         obs_secrets: state.obs_secrets.clone(),
+        bot_secrets: state.bot_secrets.clone(),
         alert_timing: AlertTiming::default(),
         checkin_timing: CheckinTiming::default(),
         presentation_gap: PRESENTATION_GAP,

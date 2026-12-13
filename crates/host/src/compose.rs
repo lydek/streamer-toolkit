@@ -586,6 +586,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.db.clone(),
         chat_window_items,
         interactions.clone(),
+        config.bot_secrets,
         config.hotkeys_changed.clone(),
     ));
     let song_rewards: modes::SongRewards = {
@@ -607,6 +608,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bus.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
+    admin::watch_bot_account(admin.clone());
     admin::publish_twitch_status(admin.clone(), bus.clone());
     admin::publish_checkin_outbox(admin.clone(), bus.clone());
     admin::publish_chat_pin(admin.clone(), bus.clone());

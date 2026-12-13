@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import OpenVue from 'openvue/config'
+import ToastService from 'openvue/toastservice'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '../i18n'
+import type { Schemas } from './api'
+import BotAccountCard from './BotAccountCard.vue'
+
+const t = i18n.global.t
+
+const client = vi.hoisted(() => ({ POST: vi.fn(async () => ({ data: undefined, response: new Response(null, { status: 204 }) })) }))
+vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
+
+enableAutoUnmount(afterEach)
+
+const overview = (bot?: Schemas['BotAccountStatus'], state = 'signed_in') =>
+  ({ client_id: 'id', status: state === 'signed_in' ? { state, user_id: '1', login: 'me' } : { state }, bot_account: bot, scopes: [], eventsub_connected: true, irc_connected: true }) as Schemas['Overview']
+
+const card = (value: Schemas['Overview']) =>
+  mount(BotAccountCard, {
+    props: { overview: value, busy: false, run: (action: () => Promise<unknown>) => action().then(() => {}) },
+    global: { plugins: [i18n, OpenVue, ToastService] },
+    attachTo: document.body,
+  })
+const button = (w: ReturnType<typeof card>, label: string) => w.findAll('button').find((b) => b.text() === label)
+
+describe('機器人帳號', () => {
+  it('offers signing in only while the broadcaster is signed in', async () => {
+    const out = card(overview(undefined, 'signed_out'))
+    expect(out.text()).toContain(t('settings.bot.out'))
+    expect(button(out, t('settings.bot.login'))!.attributes('disabled')).toBeDefined()
+
+    const ready = card(overview())
+    await button(ready, t('settings.bot.login'))!.trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenLastCalledWith('/api/admin/twitch/bot/login')
+  })
+
+  it('counts the code down and hides it and its copy buttons once it lapsed', async () => {
+    vi.useFakeTimers()
+    const w = card(overview({ state: 'pending', user_code: 'ABCD', verification_uri: 'https://www.twitch.tv/activate', expires_at_ms: Date.now() + 61_000 }))
+    expect(w.text()).toContain(t('settings.bot.left', { time: '1:01' }))
+    expect(w.get('.code').text()).toBe('ABCD')
+    expect(w.get('b.copyable').text()).toBe('https://www.twitch.tv/activate')
+    await vi.advanceTimersByTimeAsync(62_000)
+    expect(w.find('.code').exists()).toBe(false)
+    expect(button(w, t('settings.bot.copyCode'))).toBeUndefined()
+    expect(button(w, t('settings.bot.again'))).toBeDefined()
+    vi.useRealTimers()
+  })
+
+  it('says who it is, or that it needs signing in again, and offers 登出 for both', () => {
+    const signedIn = card(overview({ state: 'signed_in', login: 'mybot' }))
+    expect(signedIn.text()).toContain(t('settings.bot.in', { login: 'mybot' }))
+    expect(button(signedIn, t('settings.bot.logout'))).toBeDefined()
+
+    const expired = card(overview({ state: 'expired', login: 'mybot', error: 'twitch.bot_same_account' }))
+    expect(expired.text()).toContain(t('settings.bot.expired'))
+    expect(expired.get('[role="alert"]').text()).toBe(t('errors.twitch.bot_same_account'))
+    expect(button(expired, t('settings.bot.relogin'))).toBeDefined()
+    expect(button(expired, t('settings.bot.logout'))).toBeDefined()
+  })
+})

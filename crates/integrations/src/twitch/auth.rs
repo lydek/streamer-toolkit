@@ -46,6 +46,9 @@ pub enum AuthError {
     InvalidResponse,
     #[error("twitch.storage_failed")]
     StorageFailed,
+    /// The sign-in was for an account that may not use this slot.
+    #[error("twitch.bot_same_account")]
+    SameAccount,
 }
 
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
@@ -159,6 +162,8 @@ struct State {
 
 struct Inner {
     client_id: String,
+    /// A sign-in without all of these counts as `twitch.scopes_missing`.
+    required: &'static [&'static str],
     oauth_base: String,
     http: HttpsClient,
     store: Arc<dyn SecretStore>,
@@ -183,6 +188,17 @@ impl TwitchAuth {
         http: HttpsClient,
         store: Arc<dyn SecretStore>,
     ) -> Self {
+        Self::requiring(super::MVP_SCOPES, client_id, oauth_base, http, store)
+    }
+
+    /// Like [`Self::new`], for a second account that needs other scopes than the broadcaster's.
+    pub fn requiring(
+        required: &'static [&'static str],
+        client_id: String,
+        oauth_base: &str,
+        http: HttpsClient,
+        store: Arc<dyn SecretStore>,
+    ) -> Self {
         let token = store
             .read()
             .ok()
@@ -195,6 +211,7 @@ impl TwitchAuth {
         let account = tokio::sync::watch::Sender::new(token.as_ref().map(|t| t.user_id.clone()));
         Self(Arc::new(Inner {
             client_id,
+            required,
             oauth_base: oauth_base.trim_end_matches('/').into(),
             http,
             store,
@@ -253,7 +270,9 @@ impl TwitchAuth {
         match &state.token {
             // Still signed in (chat keeps working), but the newer scopes need one more sign-in.
             Some(t)
-                if !super::MVP_SCOPES
+                if !self
+                    .0
+                    .required
                     .iter()
                     .all(|s| t.scopes.iter().any(|g| g == s)) =>
             {
@@ -287,6 +306,16 @@ impl TwitchAuth {
 
     /// Starts the Device Code Flow and polls in the background until the user approves or the code expires.
     pub async fn start_login(&self, scopes: &[&str]) -> Result<DeviceLogin, AuthError> {
+        self.start_login_refusing(scopes, None).await
+    }
+
+    /// Like [`Self::start_login`], but an approval by the account `refused` fails as [`AuthError::SameAccount`]
+    /// without storing anything.
+    pub async fn start_login_refusing(
+        &self,
+        scopes: &[&str],
+        refused: Option<String>,
+    ) -> Result<DeviceLogin, AuthError> {
         if self.0.client_id.is_empty() {
             return Err(AuthError::ClientIdRequired);
         }
@@ -341,6 +370,7 @@ impl TwitchAuth {
                     device.interval,
                     device.expires_in,
                     generation,
+                    refused,
                 )
                 .await;
             let mut state = auth.0.state.lock().unwrap();
@@ -362,6 +392,7 @@ impl TwitchAuth {
         interval_secs: u64,
         expires_in_secs: u64,
         generation: u64,
+        refused: Option<String>,
     ) -> Result<(), AuthError> {
         let deadline = tokio::time::Instant::now() + code_lifetime(expires_in_secs);
         // Never faster than once a second, whatever Twitch sends.
@@ -394,6 +425,9 @@ impl TwitchAuth {
             if (200..300).contains(&status) {
                 let tokens: TokenResponse = parse(&body)?;
                 let identity = self.identify(&tokens.access_token, interval).await?;
+                if refused.as_ref() == Some(&identity.user_id) {
+                    return Err(AuthError::SameAccount);
+                }
                 let token = Token {
                     access: tokens.access_token.into(),
                     refresh: tokens.refresh_token.into(),
@@ -508,6 +542,28 @@ impl TwitchAuth {
             && let Err(e) = self.0.store.delete()
         {
             tracing::error!(code = "twitch.storage_failed", error = %e, "signed-out token left stored");
+        }
+    }
+
+    /// Gives up the sign-in that is waiting for approval; a token already held stays.
+    pub fn cancel_login(&self) {
+        let mut state = self.0.state.lock().unwrap();
+        state.generation += 1;
+        state.status_override = None;
+        drop(state);
+        self.changed();
+    }
+
+    /// Asks Twitch whether the token still works, so a revoked grant shows before the token is next needed: a rejected
+    /// one goes through [`Self::refresh`], which signs out when the refresh is refused too.
+    pub async fn revalidate(&self) -> Result<(), AuthError> {
+        let Some(token) = self.token() else {
+            return Ok(());
+        };
+        let access = token.access.expose_secret();
+        match self.validate(access).await? {
+            Some(_) => Ok(()),
+            None => self.refresh(access).await,
         }
     }
 

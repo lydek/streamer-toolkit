@@ -12877,6 +12877,85 @@
         }
       }
     },
+    "/api/admin/twitch/bot/cancel": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Gives up the waiting sign-in; who the bot is stays.",
+        "operationId": "bot_cancel",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/admin/twitch/bot/login": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "bot_login",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceLogin"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`twitch.sign_in_required`: the broadcaster signs in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/twitch/bot/logout": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "bot_logout",
+        "responses": {
+          "204": {},
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/twitch/client-id": {
       "put": {
         "tags": [
@@ -15673,6 +15752,109 @@
           "failed",
           "missing",
           "no_link"
+        ]
+      },
+      "BotAccountStatus": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Never set up, or signed out by hand; `error`: why the last sign-in failed.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "signed_out"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "user_code",
+              "verification_uri",
+              "expires_at_ms",
+              "state"
+            ],
+            "properties": {
+              "expires_at_ms": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Unix time, ms.",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pending"
+                ]
+              },
+              "user_code": {
+                "type": "string"
+              },
+              "verification_uri": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "login",
+              "state"
+            ],
+            "properties": {
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "login": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "signed_in"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "需重新登入: set up, but without a working token.",
+            "required": [
+              "login",
+              "state"
+            ],
+            "properties": {
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "login": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "expired"
+                ]
+              }
+            }
+          }
         ]
       },
       "BotCommandBody": {
@@ -22724,6 +22906,10 @@
           "scopes"
         ],
         "properties": {
+          "bot_account": {
+            "$ref": "#/components/schemas/BotAccountStatus",
+            "description": "機器人帳號; absent while never set up and no sign-in failed."
+          },
           "chat_missed_writes": {
             "type": [
               "integer",
