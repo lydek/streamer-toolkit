@@ -24,20 +24,20 @@
       <span>{{ t('scene.position') }}</span>
       <span class="fields">
         <InputNumber
-          :model-value="placements.get(item.id)!.x"
+          :model-value="round(placements.get(item.id)!.x, 1)"
           :max-fraction-digits="1"
           :disabled="busy || item.locked"
           :aria-label="t('scene.x', { item: item.source })"
           class="coord"
-          @update:model-value="(x: number | null) => x !== null && place(item, { x })"
+          @update:model-value="(x: number | null) => edited(x, round(placements.get(item.id)!.x, 1)) && place(item, { x })"
         />
         <InputNumber
-          :model-value="placements.get(item.id)!.y"
+          :model-value="round(placements.get(item.id)!.y, 1)"
           :max-fraction-digits="1"
           :disabled="busy || item.locked"
           :aria-label="t('scene.y', { item: item.source })"
           class="coord"
-          @update:model-value="(y: number | null) => y !== null && place(item, { y })"
+          @update:model-value="(y: number | null) => edited(y, round(placements.get(item.id)!.y, 1)) && place(item, { y })"
         />
         <span v-if="canvas" class="unit-note">{{ t('scene.canvasSize', { width: canvas.width, height: canvas.height }) }}</span>
       </span>
@@ -46,12 +46,12 @@
       <span class="fields">
         <InputNumber
           :model-value="Math.round(placements.get(item.id)!.width)"
-          :min="1"
+          v-bind="within(Math.round(placements.get(item.id)!.width), 1)"
           :use-grouping="false"
           :disabled="busy || item.locked || !placements.get(item.id)!.width"
           :aria-label="t('scene.width', { item: item.source })"
           class="coord"
-          @update:model-value="(v: number | null) => v !== null && resize(item, 'width', v)"
+          @update:model-value="(v: number | null) => edited(v, Math.round(placements.get(item.id)!.width)) && resize(item, 'width', v)"
         />
         <Button
           :label="t('scene.ratio')"
@@ -64,12 +64,12 @@
         />
         <InputNumber
           :model-value="Math.round(placements.get(item.id)!.height)"
-          :min="1"
+          v-bind="within(Math.round(placements.get(item.id)!.height), 1)"
           :use-grouping="false"
           :disabled="busy || item.locked || !placements.get(item.id)!.height"
           :aria-label="t('scene.height', { item: item.source })"
           class="coord"
-          @update:model-value="(v: number | null) => v !== null && resize(item, 'height', v)"
+          @update:model-value="(v: number | null) => edited(v, Math.round(placements.get(item.id)!.height)) && resize(item, 'height', v)"
         />
       </span>
       <span>{{ t('scene.align') }}</span>
@@ -152,7 +152,7 @@
         :use-grouping="false"
         :disabled="busy"
         class="index"
-        @update:model-value="(n: number | null) => n !== null && $emit('move', n - 1)"
+        @update:model-value="(n: number | null) => edited(n, at + 1) && $emit('move', n - 1)"
       />
       <span>{{ t('scene.indexAfter') }}</span>
       <Select
@@ -182,15 +182,14 @@
       <span>{{ t('scene.rotation') }}</span>
       <span class="fields">
         <InputNumber
-          :model-value="transforms.get(item.id)!.rotation"
-            :max-fraction-digits="1"
-          :min="-360"
-          :max="360"
+          :model-value="round(transforms.get(item.id)!.rotation, 1)"
+          :max-fraction-digits="1"
+          v-bind="within(round(transforms.get(item.id)!.rotation, 1), -360, 360)"
           :use-grouping="false"
           :aria-label="t('scene.rotationOf', { item: item.source })"
           :disabled="busy || item.locked"
           class="index"
-          @update:model-value="(v: number | null) => v !== null && transform(item, { rotation: v })"
+          @update:model-value="(v: number | null) => edited(v, round(transforms.get(item.id)!.rotation, 1)) && transform(item, { rotation: v })"
         />
         <Button
           v-for="d in [0, 90, 180, 270]"
@@ -228,7 +227,7 @@
             :aria-label="t('scene.cropOf', { item: item.source, side: t(`scene.cropSides.${side}`) })"
             :disabled="busy || item.locked"
             class="index"
-            @update:model-value="(v: number | null) => v !== null && transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
+            @update:model-value="(v: number | null) => edited(v, transforms.get(item.id)!.crop[side]) && transform(item, { crop: { ...transforms.get(item.id)!.crop, [side]: Math.max(0, v) } })"
           />
         </template>
       </span>
@@ -288,13 +287,12 @@
             v-for="k in (['width', 'height'] as const)"
             :key="k"
             :model-value="Number(field(item, k) ?? 0)"
-            :min="1"
-            :max="16384"
+            v-bind="within(Number(field(item, k) ?? 0), 1, 16384)"
             :max-fraction-digits="0"
             :use-grouping="false"
             :aria-label="t(`scene.src.${k}`)"
             class="coord"
-            @update:model-value="(v: number | null) => v !== null && setField(item, k, v)"
+            @update:model-value="(v: number | null) => edited(v, Number(field(item, k) ?? 0)) && setField(item, k, v)"
           />
           <span class="hint">{{ t('scene.src.pageSizeHint') }}</span>
         </span>
@@ -338,13 +336,12 @@
           />
           <InputNumber
             :model-value="Number(fontOf(item).size ?? 36)"
-            :min="1"
-            :max="1000"
+            v-bind="within(Number(fontOf(item).size ?? 36), 1, 1000)"
             :max-fraction-digits="0"
             :use-grouping="false"
             :aria-label="t('scene.src.fontSize')"
             class="index"
-            @update:model-value="(v: number | null) => v !== null && setField(item, 'font', { ...fontOf(item), size: v })"
+            @update:model-value="(v: number | null) => edited(v, Number(fontOf(item).size ?? 36)) && setField(item, 'font', { ...fontOf(item), size: v })"
           />
           <input
             type="color"
@@ -450,6 +447,12 @@ const {
   refreshSource,
 } = editor
 const at = computed(() => siblings.findIndex((r) => r.id === item.id))
+// OpenVue's InputNumber writes its shown text back on every blur and Enter, edited or not: only another value is a
+// change. A field showing fewer digits than OBS has is given the rounded number, and one already outside its limits
+// is widened to it, or the write back would be kept within them and count as a change.
+const edited = (v: number | null, shown: number): v is number => v !== null && v !== shown
+const within = (shown: number, min: number, max = Infinity) => ({ min: Math.min(min, shown), max: Math.max(max, shown) })
+const round = (v: number, digits: number) => Number(v.toFixed(digits))
 </script>
 
 <style scoped>
