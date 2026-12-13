@@ -157,6 +157,7 @@ import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import { beforeSwitch } from './profiles'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
@@ -228,6 +229,7 @@ function save() {
       if (pendingSaves === 0) busy.value = false
     }
   })
+  beforeSwitch(saveQueue)
   return saveQueue
 }
 

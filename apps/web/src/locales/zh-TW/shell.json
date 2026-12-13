@@ -636,6 +636,8 @@
     "tilesCount": "{n} 塊",
     "keys": "快速鍵",
     "keysCount": "{n} 個",
+    "music": "背景音樂",
+    "musicNone": "不指定",
     "add": "新增設定檔",
     "rename": "重新命名",
     "renameTitle": "重新命名設定檔",
@@ -661,7 +663,8 @@
     "alsoChanged": "{what}也換了",
     "sameContent": "內容相同",
     "switched": "已切換到「{name}」：{what}。",
-    "held": "{names}還有排著的事件，改為暫停。"
+    "held": "{names}還有排著的事件，改為暫停。",
+    "unlinked": "場景對應「{names}」的播放清單已刪除，已停用。"
   },
   "hotkeys": {
     "global": "快速鍵",

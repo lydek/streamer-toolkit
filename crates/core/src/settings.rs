@@ -177,6 +177,9 @@ pub struct Profile {
     pub home_tiles_version: u8,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hotkeys: Vec<Hotkey>,
+    /// `bgm.scene_rules`: what plays on which OBS scene.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bgm_scene_rules: Vec<SceneRule>,
 }
 
 /// One global shortcut.
@@ -542,7 +545,7 @@ impl Default for BgmSettings {
 }
 
 /// A playlist that plays on some OBS scenes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct SceneRule {
     /// UUID v7.
     pub id: String,

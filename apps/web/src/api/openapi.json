@@ -23679,6 +23679,7 @@
         "required": [
           "previous",
           "held",
+          "unlinked",
           "profiles"
         ],
         "properties": {
@@ -23698,6 +23699,13 @@
             "items": {
               "$ref": "#/components/schemas/ProfileView"
             }
+          },
+          "unlinked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the profile's scene rules disabled because their playlist was deleted."
           }
         }
       },
@@ -23707,11 +23715,19 @@
           "name",
           "active",
           "disabled_modules",
-          "hotkeys"
+          "hotkeys",
+          "bgm_scene_rules"
         ],
         "properties": {
           "active": {
             "type": "boolean"
+          },
+          "bgm_scene_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneRule"
+            },
+            "description": "The background music's scene rules, in priority order."
           },
           "disabled_modules": {
             "type": "array",
@@ -24841,6 +24857,63 @@
             "items": {
               "$ref": "#/components/schemas/ItemPlacement"
             }
+          }
+        }
+      },
+      "SceneRule": {
+        "type": "object",
+        "description": "A playlist that plays on some OBS scenes.",
+        "required": [
+          "id",
+          "name",
+          "scenes",
+          "shuffle",
+          "volume",
+          "autoplay",
+          "stop_on_leave",
+          "enabled"
+        ],
+        "properties": {
+          "autoplay": {
+            "type": "boolean",
+            "description": "Switching to one of its scenes starts its playlist."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "description": "UUID v7."
+          },
+          "name": {
+            "type": "string"
+          },
+          "playlist": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` once its playlist was deleted; the rule is then disabled."
+          },
+          "scenes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Scene names, compared without regard to case."
+          },
+          "shuffle": {
+            "type": "boolean"
+          },
+          "stop_on_leave": {
+            "type": "boolean",
+            "description": "Switching away to a scene whose rule does not autoplay stops the music."
+          },
+          "volume": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0–100 (%).",
+            "minimum": 0
           }
         }
       },

@@ -113,7 +113,7 @@ const rows = computed(() => [
   ...PARTS.map((part) => ({
     key: part.key,
     label: t(`profiles.${part.key}`),
-    value: (p: Profile) => t(`profiles.${part.key}Count`, { n: part.count(p) }),
+    value: (p: Profile) => part.value(p, t),
     content: part.content,
   })),
 ])

@@ -18,10 +18,24 @@ export const tileIds = (p: Profile) =>
     arrangedTiles(saved ?? null, TILES, stageDefaults(stage)).map((t) => t.id),
   )
 
-/** What a profile holds besides the switches, compared by content, not by count. */
+/** What a profile holds besides the switches, compared by content, not by what the table shows. */
 export const PARTS = [
-  { key: 'tiles', count: (p: Profile) => tileIds(p).flat().length, content: (p: Profile) => JSON.stringify(tileIds(p)) },
-  { key: 'keys', count: (p: Profile) => p.hotkeys.length, content: (p: Profile) => JSON.stringify(p.hotkeys.map((h) => [h.combo, h.action]).sort()) },
+  {
+    key: 'tiles',
+    value: (p: Profile, t: Translate) => t('profiles.tilesCount', { n: tileIds(p).flat().length }),
+    content: (p: Profile) => JSON.stringify(tileIds(p)),
+  },
+  {
+    key: 'keys',
+    value: (p: Profile, t: Translate) => t('profiles.keysCount', { n: p.hotkeys.length }),
+    content: (p: Profile) => JSON.stringify(p.hotkeys.map((h) => [h.combo, h.action]).sort()),
+  },
+  {
+    key: 'music',
+    value: (p: Profile, t: Translate) => p.bgm_scene_rules.map((r) => r.name).join('、') || t('profiles.musicNone'),
+    // Rule order is their priority, so it counts; their IDs do not.
+    content: (p: Profile) => JSON.stringify(p.bgm_scene_rules.map((r) => ({ ...r, id: '' }))),
+  },
 ] as const
 
 interface Done {
@@ -30,6 +44,8 @@ interface Done {
   off: Feature[]
   parts: (typeof PARTS)[number]['key'][]
   held: Feature[]
+  /** Scene rules disabled because their playlist was deleted. */
+  unlinked: string[]
 }
 
 const state = reactive({
@@ -120,6 +136,7 @@ export async function switchProfile(name: string) {
         off: usable.filter((f) => isEnabled(from, f) && !isEnabled(to, f)),
         parts: PARTS.filter((part) => part.content(from) !== part.content(to)).map((part) => part.key),
         held: SWITCHED.filter((f) => done.held.includes(f.module!)),
+        unlinked: done.unlinked,
       }
     }
     // Naming the profile already in use changes nothing, 復原's target included.
@@ -150,5 +167,6 @@ export function summary(done: Done, t: Translate) {
   const rest = parts ? t(features ? 'profiles.alsoChanged' : 'profiles.changed', { what: parts }) : ''
   const what = [features, rest].filter(Boolean).join('；') || t('profiles.sameContent')
   const held = done.held.length ? t('profiles.held', { names: names(done.held).join('、') }) : ''
-  return t('profiles.switched', { name: done.name, what }) + held
+  const unlinked = done.unlinked.length ? t('profiles.unlinked', { names: done.unlinked.join('、') }) : ''
+  return t('profiles.switched', { name: done.name, what }) + held + unlinked
 }

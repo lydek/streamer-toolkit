@@ -16,7 +16,7 @@ use toolkit_core::{
     modules::{self, Modules},
     outbox::Outbox,
     profiles::{self, ProfileError},
-    settings::{self, Hotkey, ParkedModule, Profile, Settings},
+    settings::{self, Hotkey, ParkedModule, Profile, SceneRule, Settings},
 };
 use utoipa::ToSchema;
 
@@ -59,6 +59,8 @@ pub(crate) struct ProfileView {
     home_tiles_before: Option<Vec<String>>,
     home_tiles_after: Option<Vec<String>>,
     hotkeys: Vec<Hotkey>,
+    /// The background music's scene rules, in priority order.
+    bgm_scene_rules: Vec<SceneRule>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -80,6 +82,8 @@ pub(crate) struct ProfileSwitched {
     previous: String,
     /// Modules the profile has closed that were paused instead, because events still wait for them.
     held: Vec<String>,
+    /// Names of the profile's scene rules disabled because their playlist was deleted.
+    unlinked: Vec<String>,
     profiles: Vec<ProfileView>,
 }
 
@@ -96,6 +100,7 @@ fn views(s: &Settings) -> Vec<ProfileView> {
             home_tiles_before: p.home_tiles_before,
             home_tiles_after: p.home_tiles_after,
             hotkeys: p.hotkeys,
+            bgm_scene_rules: p.bgm_scene_rules,
         })
         .collect()
 }
@@ -250,6 +255,7 @@ pub(crate) async fn switch_profile(
         return Json(ProfileSwitched {
             previous,
             held: Vec::new(),
+            unlinked: Vec::new(),
             profiles: views(&now),
         })
         .into_response();
@@ -271,6 +277,12 @@ pub(crate) async fn switch_profile(
         }
     };
 
+    let unlinked = target
+        .bgm_scene_rules
+        .iter()
+        .filter(|r| profiles::lost_playlist(r, &now.bgm.playlists))
+        .map(|r| r.name.clone())
+        .collect();
     let clips_were_on = state.modules.is_enabled(modules::CLIPS);
     let switched = state.modules.apply(|s| {
         let held = profiles::activate(s, &body.name, &body.blocked, |m| {
@@ -294,6 +306,7 @@ pub(crate) async fn switch_profile(
     Json(ProfileSwitched {
         previous,
         held,
+        unlinked,
         profiles,
     })
     .into_response()

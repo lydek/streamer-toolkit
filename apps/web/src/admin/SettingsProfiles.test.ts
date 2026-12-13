@@ -21,6 +21,7 @@ const profile = (name: string, active: boolean, more: Partial<Profile> = {}): Pr
   home_tiles_before: null,
   home_tiles_after: null,
   hotkeys: [],
+  bgm_scene_rules: [],
   ...more,
 })
 const answer = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
@@ -86,8 +87,8 @@ describe('設定 › 設定檔', () => {
     const switched = () => [{ ...list[0], active: false }, { ...list[1], active: true }]
     client.POST.mockImplementation(async (_path: string, { body }: { body: { name: string } }) =>
       body.name === '唱歌台'
-        ? answer({ previous: '預設', held: ['songs'], profiles: switched() })
-        : answer({ previous: '唱歌台', held: [], profiles: list }),
+        ? answer({ previous: '預設', held: ['songs'], unlinked: ['聊天時段'], profiles: switched() })
+        : answer({ previous: '唱歌台', held: [], unlinked: [], profiles: list }),
     )
     const w = await page()
     await button(w, t('profiles.switch')).trigger('click')
@@ -101,7 +102,7 @@ describe('設定 › 設定檔', () => {
       t('profiles.switched', {
         name: '唱歌台',
         what: `${t('profiles.turnedOff', { name: songs })}；${t('profiles.alsoChanged', { what: t('profiles.keys') })}`,
-      }) + t('profiles.held', { names: songs }),
+      }) + t('profiles.held', { names: songs }) + t('profiles.unlinked', { names: '聊天時段' }),
     )
 
     await button(w, t('profiles.undo')).trigger('click')

@@ -1,9 +1,9 @@
-//! 設定檔: named sets of the module switches, home tiles and shortcuts. The settings in use are the live fields of
+//! 設定檔: named sets of the module switches, home tiles, shortcuts and background music scene rules. The settings in use are the live fields of
 //! `settings.json`; the others are stored whole, and switching swaps them in one write.
 
 use std::collections::HashSet;
 
-use crate::settings::{ParkedModule, Profile, Settings};
+use crate::settings::{ParkedModule, Playlist, Profile, SceneRule, Settings};
 
 /// The name of a profile that was never given one.
 pub const DEFAULT_NAME: &str = "預設";
@@ -66,6 +66,7 @@ pub fn snapshot(s: &Settings) -> Profile {
         home_tiles_after: s.home_tiles_after.clone(),
         home_tiles_version: s.home_tiles_version,
         hotkeys: s.hotkeys.clone(),
+        bgm_scene_rules: s.bgm.scene_rules.clone(),
     }
 }
 
@@ -136,6 +137,13 @@ pub fn delete(s: &mut Settings, name: &str) -> Result<(), ProfileError> {
     Ok(())
 }
 
+/// A scene rule whose playlist was deleted.
+pub fn lost_playlist(rule: &SceneRule, playlists: &[Playlist]) -> bool {
+    rule.playlist
+        .as_ref()
+        .is_some_and(|id| !playlists.iter().any(|p| p.id == *id))
+}
+
 /// Makes the stored profile `name` the one in use, storing the one leaving. `blocked` are the modules of unused
 /// services: those the profile has on stay off and are parked for their service. A module the profile has closed
 /// stays paused instead when `keep_paused` says it has events waiting; returns those.
@@ -185,6 +193,15 @@ pub fn activate(
     s.home_tiles_after = target.home_tiles_after;
     s.home_tiles_version = target.home_tiles_version;
     s.hotkeys = target.hotkeys;
+    s.bgm.scene_rules = target.bgm_scene_rules;
+    // `delete_playlist` only reaches the rules in use: one stored here may have lost its playlist since.
+    let playlists = &s.bgm.playlists;
+    for r in &mut s.bgm.scene_rules {
+        if lost_playlist(r, playlists) {
+            r.playlist = None;
+            r.enabled = false;
+        }
+    }
     s.held_closed = held.clone();
     Ok(held)
 }
@@ -292,5 +309,35 @@ mod tests {
         .unwrap();
         assert_eq!(s.disabled_modules, ["chat", "songs"]);
         assert_eq!(s.services.as_ref().unwrap().parked, [parked("chat")]);
+    }
+
+    #[test]
+    fn scene_rules_switch_with_the_profile_and_lose_a_deleted_playlist() {
+        let rule = |playlist: &str| SceneRule {
+            id: "r".into(),
+            name: "chatting".into(),
+            scenes: vec!["Chat".into()],
+            playlist: Some(playlist.into()),
+            shuffle: false,
+            volume: 40,
+            autoplay: true,
+            stop_on_leave: false,
+            enabled: true,
+        };
+        let mut s = Settings::default();
+        s.bgm.playlists = vec![Playlist {
+            id: "kept".into(),
+            name: "kept".into(),
+            tracks: Vec::new(),
+        }];
+        s.bgm.scene_rules = vec![rule("kept")];
+        create(&mut s, "other").unwrap();
+        s.profiles[0].bgm_scene_rules = vec![rule("deleted")];
+
+        activate(&mut s, "other", &[], |_| false).unwrap();
+        assert_eq!(s.bgm.scene_rules[0].playlist, None);
+        assert!(!s.bgm.scene_rules[0].enabled);
+        activate(&mut s, "預設", &[], |_| false).unwrap();
+        assert_eq!(s.bgm.scene_rules, [rule("kept")]);
     }
 }
