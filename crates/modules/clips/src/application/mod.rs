@@ -140,6 +140,12 @@ enum Command {
     Stop,
     Play,
     Replay(String),
+    /// The hold was set.
+    Hold,
+    /// The hold was released by 模式.
+    Resume,
+    /// The feature was turned off: the player stops and a hold stays.
+    Off,
     /// The lookup made when a clip starts; dropped when its session is over.
     Looked {
         session: String,
@@ -153,6 +159,8 @@ struct Shared {
     session_id: Option<String>,
     /// The current clip, or the last one played; replay plays it again.
     clip: Option<Clip>,
+    /// A release the player task has not handled yet: its stopped state is not a stop by the user.
+    resuming: bool,
     phase_started: Instant,
 }
 
@@ -192,6 +200,15 @@ impl Inner {
             .min(BUFFER_MAX)
     }
 
+    fn held(&self) -> bool {
+        settings::load(&self.data_dir).clips.held
+    }
+
+    fn set_held(&self, held: bool) -> Result<(), ClipError> {
+        settings::update(&self.data_dir, |s| s.clips.held = held)?;
+        Ok(())
+    }
+
     fn send(&self, command: Command) {
         // The player task holds the receiver as long as the runtime runs, so sending cannot fail.
         let _ = self.commands.send(command);
@@ -219,6 +236,7 @@ impl ClipsService {
                 state: State::Idle,
                 session_id: None,
                 clip: None,
+                resuming: false,
                 phase_started: Instant::now(),
             }),
             commands,
@@ -285,11 +303,45 @@ impl ClipsService {
         self.0.send(Command::Skip(session_id.into()));
     }
 
+    /// A manual stop (button, chat command, emergency stop); ends a hold.
     pub fn stop(&self) {
         self.0.send(Command::Stop);
     }
 
-    /// Plays the next queued clip after a stop, or when idle.
+    /// The stop for turning the feature off; a hold stays.
+    pub fn turned_off(&self) {
+        self.0.send(Command::Off);
+    }
+
+    /// 模式 paused the clips and nothing has released them.
+    pub fn held(&self) -> bool {
+        self.0.held()
+    }
+
+    /// Pauses the clips for 模式: the current clip stops and nothing starts until `resume`, or a manual play, replay
+    /// or stop; queueing still works. A player the user had stopped is left as it is. Survives a restart.
+    pub fn hold(&self) -> Result<(), ClipError> {
+        if !self.0.held() {
+            let shared = self.0.shared();
+            if shared.state == State::Stopped && !shared.resuming {
+                return Ok(());
+            }
+            drop(shared);
+            self.0.set_held(true)?;
+        }
+        self.0.send(Command::Hold);
+        Ok(())
+    }
+
+    /// 模式's 恢復: releases the hold, and takes a stopped player back to playing the queue.
+    pub fn resume(&self) -> Result<(), ClipError> {
+        self.0.set_held(false)?;
+        self.0.shared().resuming = true;
+        self.0.send(Command::Resume);
+        Ok(())
+    }
+
+    /// Plays the next queued clip after a stop, or when idle; ends a hold.
     pub fn play(&self) {
         self.0.send(Command::Play);
     }
@@ -374,16 +426,37 @@ impl Player {
     fn command(&mut self, command: Command) {
         let state = self.state();
         match command {
+            // Nothing starts while held, but the pages re-read the queue on a state.
+            Command::Added if self.inner.held() => (self.inner.publish)(&self.inner.playback()),
             Command::Added if state == State::Idle => self.next(),
             Command::Skip(id) if state.active() && self.current_session(&id) => self.next(),
+            Command::Off => self.halt(),
+            Command::Stop if self.release() => {
+                self.deadline = None;
+                self.set(State::Stopped, None, false);
+            }
             Command::Stop => self.halt(),
+            // Even with nothing queued, a play ends the hold.
+            Command::Play if self.release() && !state.active() => self.next(),
             Command::Play
                 if matches!(state, State::Idle | State::Stopped)
                     && !self.inner.shared().queue.is_empty() =>
             {
                 self.next()
             }
+            // A release handled since the hold was sent (a manual replay) makes it stale.
+            Command::Hold if state.active() && self.inner.held() => self.halt(),
+            Command::Resume if !state.active() => {
+                self.next();
+                self.inner.shared().resuming = false;
+            }
+            // The pages re-read on a state, so a hold or release always sends one.
+            Command::Hold | Command::Resume => {
+                self.inner.shared().resuming = false;
+                (self.inner.publish)(&self.inner.playback())
+            }
             Command::Replay(id) if self.current_session(&id) => {
+                self.release();
                 let last = self.inner.shared().clip.clone();
                 if let Some(clip) = last {
                     self.start(clip);
@@ -444,9 +517,18 @@ impl Player {
         self.inner.modules.is_enabled(modules::CLIPS)
     }
 
-    /// Starts the next queued clip, or goes idle when there is none. A disabled module starts nothing.
+    /// Ends a hold on a manual command; true when there was one.
+    fn release(&self) -> bool {
+        let held = self.inner.held();
+        if held && let Err(e) = self.inner.set_held(false) {
+            tracing::error!(code = "settings.save_failed", error = %e, "clip hold not released");
+        }
+        held
+    }
+
+    /// Starts the next queued clip, or goes idle when there is none. A disabled module or a hold starts nothing.
     fn next(&mut self) {
-        if !self.enabled() {
+        if !self.enabled() || self.inner.held() {
             return self.halt();
         }
         let next = self.inner.shared().queue.pop_front();

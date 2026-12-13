@@ -61,6 +61,7 @@ const mode = (over: Partial<Schemas['Mode']> = {}): Schemas['Mode'] => ({
   music: null,
   break_card: null,
   chat: null,
+  clips: null,
   ...over,
 })
 
@@ -157,6 +158,7 @@ describe('模式', () => {
           music: { action: 'play', playlist: 'p1', name: 'Chill' },
           break_card: null,
           chat: null,
+          clips: null,
         },
       ],
     })
@@ -183,6 +185,18 @@ describe('模式', () => {
     await w.get('#mode-chat').setValue(false)
     await submit(w)
     expect(saved[0]).toMatchObject({ break_card: { action: 'hide' }, chat: null })
+  })
+
+  it('saves what it pauses, and says so on its card', async () => {
+    saved = [mode({ clips: 'resume' })]
+    const w = await page()
+    expect(w.get('.grid').text()).toContain(t('modes.line.clips.resume'))
+    await w.get('button.edit').trigger('click')
+    await flushPromises()
+    expect(select(w, t('modes.clips')).props('modelValue')).toBe('on')
+    select(w, t('modes.clips')).vm.$emit('update:modelValue', 'off')
+    await submit(w)
+    expect(saved[0]!.clips).toBe('pause')
   })
 
   it('greys the break card while 畫面工具 is off, keeping the saved choice', async () => {

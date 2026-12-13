@@ -35,6 +35,10 @@ pub struct Mode {
     #[serde(default)]
     #[schema(required)]
     pub chat: Option<String>,
+    /// 推薦頻道's clips; `null`: left as they are.
+    #[serde(default)]
+    #[schema(required)]
+    pub clips: Option<ModePause>,
 }
 
 // Volumes are checked finite before saving (and JSON has no NaN), so equality is total.
@@ -90,4 +94,12 @@ pub enum ModeBreakCard {
         minutes: u32,
     },
     Hide,
+}
+
+/// Whether a mode pauses or resumes something.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ModePause {
+    Pause,
+    Resume,
 }

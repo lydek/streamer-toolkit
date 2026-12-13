@@ -142,6 +142,8 @@ pub struct ClipQueue {
     /// Estimated: counted from the start of `estimated_playing`, the clip's length in `transitioning`, else `null`.
     #[schema(required)]
     pub elapsed_ms: Option<u64>,
+    /// 模式 paused the clips: queued ones wait until released.
+    pub held: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -282,6 +284,7 @@ pub(crate) async fn list_clips(State(s): State<Arc<ClipsService>>) -> Json<ClipQ
         session_id: p.session_id,
         current: p.clip.map(Into::into),
         elapsed_ms: p.elapsed_ms,
+        held: s.held(),
     })
 }
 
@@ -397,7 +400,7 @@ pub(crate) async fn stop_clip(State(s): State<Arc<ClipsService>>) -> StatusCode 
     StatusCode::NO_CONTENT
 }
 
-/// Plays the next queued clip when stopped or idle; otherwise does nothing.
+/// Plays the next queued clip when stopped or idle; a paused (held) player is released, even with nothing queued.
 #[utoipa::path(
     post,
     path = "/api/admin/clips/play",

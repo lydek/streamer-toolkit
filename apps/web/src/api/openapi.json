@@ -3365,7 +3365,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Plays the next queued clip when stopped or idle; otherwise does nothing.",
+        "summary": "Plays the next queued clip when stopped or idle; a paused (held) player is released, even with nothing queued.",
         "operationId": "play_clip",
         "responses": {
           "204": {}
@@ -18131,7 +18131,8 @@
           "state",
           "sessionId",
           "current",
-          "elapsedMs"
+          "elapsedMs",
+          "held"
         ],
         "properties": {
           "current": {
@@ -18153,6 +18154,10 @@
             "format": "int64",
             "description": "Estimated: counted from the start of `estimated_playing`, the clip's length in `transitioning`, else `null`.",
             "minimum": 0
+          },
+          "held": {
+            "type": "boolean",
+            "description": "模式 paused the clips: queued ones wait until released."
           },
           "queue": {
             "type": "array",
@@ -21173,7 +21178,8 @@
           "audio",
           "music",
           "break_card",
-          "chat"
+          "chat",
+          "clips"
         ],
         "properties": {
           "audio": {
@@ -21200,6 +21206,17 @@
               "null"
             ],
             "description": "A chat message sent when the mode starts being used; `null`: none."
+          },
+          "clips": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModePause",
+                "description": "推薦頻道's clips; `null`: left as they are."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "icon": {
             "$ref": "#/components/schemas/ModeIcon"
@@ -21344,6 +21361,14 @@
               }
             }
           }
+        ]
+      },
+      "ModePause": {
+        "type": "string",
+        "description": "Whether a mode pauses or resumes something.",
+        "enum": [
+          "pause",
+          "resume"
         ]
       },
       "ModeSource": {
@@ -25860,6 +25885,7 @@
           "source",
           "audio",
           "music",
+          "clips",
           "break_card",
           "chat"
         ]

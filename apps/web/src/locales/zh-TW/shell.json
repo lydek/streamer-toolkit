@@ -566,6 +566,12 @@
     "minutes": "分鐘",
     "chat": "聊天室發訊息",
     "chatText": "聊天訊息",
+    "clips": "Clip 播放",
+    "pause": {
+      "keep": "不改",
+      "on": "恢復",
+      "off": "暫停"
+    },
     "stop": "停止",
     "save": "儲存",
     "delete": "刪除",
@@ -581,6 +587,7 @@
       "source": "來源「{name}」",
       "audio": "音訊「{name}」",
       "music": "背景音樂「{name}」",
+      "clips": "Clip 播放",
       "break_card": "休息卡片",
       "chat": "聊天訊息"
     },
@@ -593,6 +600,10 @@
       "volume": "{input} {db} dB",
       "musicStop": "背景音樂 停止",
       "musicPlay": "背景音樂「{name}」",
+      "clips": {
+        "pause": "暫停 Clip 播放",
+        "resume": "恢復 Clip 播放"
+      },
       "cardShow": "顯示休息卡片（倒數 {n} 分鐘）",
       "cardHide": "休息卡片 收起",
       "chat": "聊天室發「{text}」"

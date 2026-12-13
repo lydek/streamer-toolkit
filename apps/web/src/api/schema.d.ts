@@ -1032,7 +1032,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Plays the next queued clip when stopped or idle; otherwise does nothing. */
+        /** Plays the next queued clip when stopped or idle; a paused (held) player is released, even with nothing queued. */
         post: operations["play_clip"];
         delete?: never;
         options?: never;
@@ -5784,6 +5784,8 @@ export interface components {
              * @description Estimated: counted from the start of `estimated_playing`, the clip's length in `transitioning`, else `null`.
              */
             elapsedMs: number | null;
+            /** @description 模式 paused the clips: queued ones wait until released. */
+            held: boolean;
             /** @description Waiting clips in play order, at most 50; the current clip is not among them. */
             queue: components["schemas"]["QueueEntry"][];
             /** @description New for every play; kept in `idle` and `stopped`; `null` only before the first clip. */
@@ -6836,6 +6838,7 @@ export interface components {
             break_card: components["schemas"]["ModeBreakCard"] | null;
             /** @description A chat message sent when the mode starts being used; `null`: none. */
             chat: string | null;
+            clips: components["schemas"]["ModePause"] | null;
             icon: components["schemas"]["ModeIcon"];
             /** @description UUID v7, assigned by the Host; empty for a new one. */
             id: string;
@@ -6876,6 +6879,11 @@ export interface components {
             /** @description A playlist's ID. */
             playlist: string;
         };
+        /**
+         * @description Whether a mode pauses or resumes something.
+         * @enum {string}
+         */
+        ModePause: "pause" | "resume";
         /** @description A source by name, not by item ID: every item of that name in the scene (or the group) gets the choice. */
         ModeSource: {
             /** @description The group it is in; `null` for the scene's own items. */
@@ -8483,7 +8491,7 @@ export interface components {
          * @description What a step of applying a mode works on.
          * @enum {string}
          */
-        Step: "scene" | "source" | "audio" | "music" | "break_card" | "chat";
+        Step: "scene" | "source" | "audio" | "music" | "clips" | "break_card" | "chat";
         Stopped: {
             /** @description Waiting items that will not play. */
             cancelled: number;

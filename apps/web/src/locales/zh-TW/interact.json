@@ -497,6 +497,7 @@
     "labeledHint": "可能需要在 OBS 按開始觀看",
     "seconds": "秒",
     "loadFailed": "無法載入 Clip 佇列。",
+    "modePaused": "模式暫停中",
     "state": {
       "idle": "待機",
       "loading": "載入中",

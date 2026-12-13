@@ -49,8 +49,8 @@
           <div class="playing">
             <b v-if="clips.current">{{ clips.current.title }}</b>
             <span class="muted" data-clip-state>{{ stateLine }}</span>
-            <Tag v-if="modePaused" :value="t('shoutouts.modePaused')" severity="secondary" class="hint" />
             <Tag v-if="clips.current?.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" class="hint" />
+            <Tag v-if="clips.held" :value="t('shoutouts.modePaused')" severity="secondary" class="hint" />
           </div>
           <div class="controls">
             <Button v-for="c in controls" :key="c.command" :icon="c.icon" text severity="secondary" :aria-label="c.label" :title="c.label" :disabled="c.disabled" @click="command(c.command)" />
@@ -223,7 +223,9 @@ const seconds = (ms: number) => Math.round(ms / 1000)
 const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(seconds(ms) % 60).padStart(2, '0')}`
 const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
-const canPlay = computed(() => !!clips.value && !active.value && clips.value.queue.length > 0)
+// 模式 paused the clips: play and stop both end that, whatever is queued.
+const held = computed(() => !!clips.value?.held)
+const canPlay = computed(() => held.value || (!!clips.value && !active.value && clips.value.queue.length > 0))
 // The player's four icon buttons; the label is their accessible name and tooltip.
 const controls = computed(() => {
   const session = !!clips.value?.sessionId
@@ -232,7 +234,7 @@ const controls = computed(() => {
       ['play', 'pi pi-play', !canPlay.value],
       ['replay', 'pi pi-replay', !session],
       ['skip', 'pi pi-step-forward', !active.value || !session],
-      ['stop', 'pi pi-stop', !active.value],
+      ['stop', 'pi pi-stop', !active.value && !held.value],
     ] as const
   ).map(([command, icon, disabled]) => ({ command, icon, disabled, label: t(`shoutouts.${command}`) }))
 })
@@ -241,13 +243,11 @@ const remaining = computed(() => {
   if (!c?.current || c.elapsedMs == null) return null
   return Math.max(0, Math.ceil((c.current.durationMs - c.elapsedMs - Math.max(0, now.value - loadedAt.value)) / 1000))
 })
-// The old prototype's 「模式暫停中」: a stage mode that pauses alerts holds the player. Not in the contract yet.
-const modePaused = computed(() => !!(clips.value as { modePaused?: boolean } | undefined)?.modePaused)
 const stateLine = computed(() => {
   const c = clips.value!
   return [
     c.current?.broadcasterName,
-    modePaused.value ? undefined : t(`shoutouts.state.${c.state}`),
+    c.held ? undefined : t(`shoutouts.state.${c.state}`),
     remaining.value === null ? undefined : t('shoutouts.remaining', { s: remaining.value }),
   ]
     .filter(Boolean)
