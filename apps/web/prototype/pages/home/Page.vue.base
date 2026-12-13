@@ -46,6 +46,13 @@
       </header>
       <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
       <UpdateNotice @read="updateRead = true" @dismissed="keepFocus(firstTile)" />
+      <!-- 今天播: which settings profile to stream with (開播前), and what the last switch did. -->
+      <div v-if="shownStage === 'before' && (profiles.list?.length ?? 0) > 1" class="pf-pick" role="group" :aria-label="t('profiles.pickToday')">
+        <b>{{ t('profiles.today') }}</b>
+        <Button v-for="p in profiles.list" :key="p.name" :label="p.name" size="small" :severity="p.active ? undefined : 'secondary'" :aria-pressed="p.active" @click="pickProfile(p.name)" />
+        <RouterLink to="/settings/profiles">{{ t('profiles.manage') }}</RouterLink>
+      </div>
+      <ProfileDone @closed="focusAfterSwitch" />
 
       <section id="tiles" ref="tilesEl" tabindex="-1" :aria-label="t('home.tiles')">
         <!-- The tiles wait for the update notice too, so its arrival moves nothing. -->
@@ -299,6 +306,8 @@ import { useHomeData } from './homeData'
 import { tileLines, tileName } from './homeLines'
 import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
+import ProfileDone from './ProfileDone.vue'
+import { profileWrite, switchProfile, useProfiles } from './profiles'
 
 // Each drawer's code loads when it first opens (`seen`); it stays mounted from then on, keeping its state.
 const AlertsDrawer = defineAsyncComponent(() => import('./AlertsDrawer.vue'))
@@ -569,16 +578,43 @@ function statsLine(): Line {
 
 const moduleName = (id: string) => tileName(id, t, te)
 
+const profiles = useProfiles()
+async function pickProfile(name: string) {
+  try {
+    await switchProfile(name)
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+  }
+}
+const focusAfterSwitch = () => (document.querySelector<HTMLElement>('.pf-pick [aria-pressed="true"]') ?? firstTile())?.focus()
+// A profile holds the tiles and switches: read them again after a switch, from here or the app bar.
+watch(
+  () => profiles.switches,
+  () => {
+    arranging.value = false
+    tilesRead = false
+    refresh().catch(() => {})
+  },
+)
+
 // Whether the saved tile order has been read; the modules can arrive first, from another page's read.
 let tilesRead = false
+// Only the latest read of the tiles counts, and only if no switch came after it; `readAt` is the profile shown.
+let tileReads = 0
+let readAt = -1
 
 async function refresh() {
   if (!tilesRead) {
+    const mine = ++tileReads
+    const at = profiles.switches
     const [before, live, after] = await Promise.all(
       STAGES.map((stage) => api(client.GET('/api/admin/home-tiles', { params: { query: { stage } } }))),
     )
-    savedTiles.value = { before, live, after }
-    tilesRead = true
+    if (mine === tileReads && at === profiles.switches) {
+      savedTiles.value = { before, live, after }
+      tilesRead = true
+      readAt = at
+    }
   }
   // Read into the shared list, so an older answer never replaces a newer one, here or on the tabs.
   await reloadModules()
@@ -637,12 +673,18 @@ async function leaveArrange() {
  */
 function saveTiles(next: string[] | null): Promise<boolean> | undefined {
   if (savingTiles) return
+  // The tiles shown may still be the profile's being left.
+  if (readAt !== profiles.switches) {
+    notify(errorMessage('profiles.switching'), true)
+    refresh().catch(() => {})
+    return
+  }
   savingTiles = true
   // The stage being edited now; a failure puts back that stage's order even if another is shown by then.
   const stage = shownStage.value
   const previous = savedTiles.value[stage]
   savedTiles.value = { ...savedTiles.value, [stage]: next }
-  return api(client.PUT('/api/admin/home-tiles', { params: { query: { stage } }, body: next }))
+  return profileWrite(() => api(client.PUT('/api/admin/home-tiles', { params: { query: { stage } }, body: next })))
     .then(
       () => true,
       (e) => {
@@ -748,6 +790,14 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
   padding: 0.5rem 0 0.75rem;
   background: var(--p-surface-950);
+}
+
+.pf-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
 }
 
 .stage-switch {

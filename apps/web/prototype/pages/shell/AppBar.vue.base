@@ -2,7 +2,26 @@
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
   <header ref="bar" class="app-bar" :class="{ scrolled }">
     <div class="bar-top">
-      <span class="brand"><span class="logo" aria-hidden="true"><i class="pi pi-video"></i></span><span class="brand-name">{{ t('app.name') }}</span></span>
+      <span class="brand">
+        <span class="logo" aria-hidden="true"><i class="pi pi-video"></i></span>
+        <span class="brand-text">
+          <span class="brand-name">{{ t('app.name') }}</span>
+          <!-- Which settings profile is in use, with the others behind it; nothing to switch with fewer than two. -->
+          <button
+            v-if="(profiles.list?.length ?? 0) > 1"
+            ref="profileEl"
+            type="button"
+            class="profile"
+            aria-haspopup="menu"
+            aria-controls="profile-menu"
+            :aria-expanded="profileOpen"
+            @click="profileMenu?.toggle($event)"
+          >
+            <span>{{ t('profiles.bar', { name: activeName() }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
+          </button>
+          <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
+        </span>
+      </span>
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
       <div class="bar-status">
@@ -193,8 +212,9 @@ import { ApiError, api, client } from './api'
 import { useAppEventsState } from './appEvents'
 import { drawerId, useDrawer } from './drawer'
 import { clockText } from '../clock'
-import { errorToast } from './toasts'
+import { errorToast, successToast } from './toasts'
 import PendingCount from './PendingCount.vue'
+import { activeName, loadProfiles, summary, switchProfile, useProfiles } from './profiles'
 import StatusLight from './StatusLight.vue'
 import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
 import { useModules } from './features'
@@ -435,7 +455,39 @@ const onScroll = () => (scrolled.value = window.scrollY > 0)
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 
+const profiles = useProfiles()
+const profileEl = ref<HTMLElement>()
+const profileMenu = ref<InstanceType<typeof Menu>>()
+const profileOpen = ref(false)
+// The one in use carries a check; the others keep its room so the names line up.
+const profileItems = computed<MenuItem[]>(() => [
+  ...(profiles.list ?? []).map((p) => ({ label: p.name, icon: p.active ? 'pi pi-check' : 'pi pi-fw', command: () => void pickProfile(p.name) })),
+  { separator: true },
+  { label: t('profiles.manageAll'), icon: 'pi pi-cog', command: () => void router.push('/settings/profiles') },
+])
+async function pickProfile(name: string) {
+  const changed = name !== activeName()
+  profileEl.value?.focus()
+  try {
+    await switchProfile(name)
+  } catch (e) {
+    toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
+    return
+  }
+  await nextTick()
+  // Home and 設定 › 設定檔 show the note with 復原; where it is not on screen, a toast says it.
+  const onScreen = [...document.querySelectorAll('.pf-done')].some((b) => {
+    const r = b.getBoundingClientRect()
+    return r.height > 0 && r.bottom > 60 && r.top < innerHeight
+  })
+  if (changed && !onScreen && profiles.done) toast.add(successToast(summary(profiles.done, t)))
+}
+
 onMounted(() => {
+  // The menu shows only once the profiles are read, so a failed first read is tried once more.
+  void loadProfiles()
+    .catch(() => loadProfiles())
+    .catch(() => {})
   window.addEventListener('scroll', onScroll, { passive: true })
   onScroll()
   // The bar at the bottom (App.vue) too: --bottom-tabs-h, 0 while the tabs are at the top.
@@ -544,6 +596,39 @@ onBeforeUnmount(() => {
   /* Narrow enough that the warning and simulate stay on this line. */
   .modes button {
     padding: 0.375rem;
+  }
+}
+
+.brand-text {
+  display: grid;
+  justify-items: start;
+  gap: 0.125rem;
+}
+
+.profile {
+  display: inline-flex;
+  min-block-size: 1.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 999px;
+  background: var(--p-surface-900);
+  color: var(--p-surface-300);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.profile:hover {
+  border-color: var(--p-primary-color);
+}
+
+/* A phone has no room for it; 首頁's 今天播 and 設定 › 設定檔 switch there. */
+@media (max-width: 599.98px) {
+  .profile {
+    display: none;
   }
 }
 

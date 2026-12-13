@@ -55,6 +55,8 @@ const state = reactive({
   done: undefined as Done | undefined,
   previous: '',
   busy: false,
+  /** Counts the switches; a page that cached something a profile holds reads it again. */
+  switches: 0,
 })
 
 export const useProfiles = () => shallowReadonly(state)
@@ -140,7 +142,10 @@ export async function switchProfile(name: string) {
       }
     }
     // Naming the profile already in use changes nothing, 復原's target included.
-    if (done.previous !== name) state.previous = done.previous
+    if (done.previous !== name) {
+      state.previous = done.previous
+      state.switches++
+    }
     // The switch is done; these only bring the app bar and the feature list up to date.
     await Promise.all([
       reloadModules(),

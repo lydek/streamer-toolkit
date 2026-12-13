@@ -664,7 +664,12 @@
     "sameContent": "內容相同",
     "switched": "已切換到「{name}」：{what}。",
     "held": "{names}還有排著的事件，改為暫停。",
-    "unlinked": "場景對應「{names}」的播放清單已刪除，已停用。"
+    "unlinked": "場景對應「{names}」的播放清單已刪除，已停用。",
+    "bar": "設定檔：{name}",
+    "manageAll": "管理設定檔",
+    "pickToday": "今天播哪一組設定檔",
+    "today": "今天播",
+    "manage": "管理"
   },
   "hotkeys": {
     "global": "快速鍵",
