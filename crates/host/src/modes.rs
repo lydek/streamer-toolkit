@@ -17,11 +17,13 @@ use axum::{
     routing::{get, post},
 };
 use bgm::{BgmPlayer, Command};
+use bot::ChatSender;
+use overlays::{Countdown, Overlays};
 use serde::{Deserialize, Serialize};
 use toolkit_core::{
     bus::{Event, EventBus},
     events::Source,
-    modes::{Mode, ModeMusic, ModeSource},
+    modes::{Mode, ModeBreakCard, ModeMusic, ModeSource},
     modules::{self, Modules},
     settings,
     streaming::{SceneItem, StreamingError, StreamingSoftware},
@@ -36,6 +38,10 @@ use crate::{
 
 const MAX_MODES: usize = 5;
 const NAME_MAX: usize = 20;
+/// Twitch's limit for one chat message.
+const CHAT_MAX_CHARS: usize = 500;
+/// A day, the longest the break card counts down.
+const MINUTES: std::ops::RangeInclusive<u32> = 1..=1440;
 /// The range `set_input_volume` takes.
 const VOLUME_DB: std::ops::RangeInclusive<f32> = -100.0..=26.0;
 /// How long an apply waits for OBS to report the scene it switched to.
@@ -49,6 +55,8 @@ pub(crate) struct ModesState {
     obs: Arc<ObsLink>,
     player: Arc<BgmPlayer>,
     modules: Arc<Modules>,
+    screen_tools: Arc<Overlays>,
+    chat: Arc<dyn ChatSender>,
     bus: Arc<EventBus>,
     in_use: Arc<Mutex<InUse>>,
     /// One apply at a time, so two never interleave.
@@ -62,6 +70,8 @@ impl ModesState {
         obs: Arc<ObsLink>,
         player: Arc<BgmPlayer>,
         modules: Arc<Modules>,
+        screen_tools: Arc<Overlays>,
+        chat: Arc<dyn ChatSender>,
         bus: Arc<EventBus>,
     ) -> Self {
         let in_use: Arc<Mutex<InUse>> = Arc::default();
@@ -86,6 +96,8 @@ impl ModesState {
             obs,
             player,
             modules,
+            screen_tools,
+            chat,
             bus,
             in_use,
             applying: Arc::default(),
@@ -99,7 +111,7 @@ impl ModesState {
             .unwrap()
             .mode
             .as_ref()
-            .map(|m| m.0.clone());
+            .map(|m| m.id.clone());
         Modes { modes, active }
     }
 }
@@ -112,10 +124,17 @@ pub(crate) fn routes(state: ModesState) -> Router {
 }
 
 /// The mode in use, kept in memory only so a restart clears it.
+#[derive(Clone)]
+struct Mark {
+    id: String,
+    scene: String,
+    /// Applying it showed the break card, so applying it again does not restart a card that is still up.
+    showed_card: bool,
+}
+
 #[derive(Default)]
 struct InUse {
-    /// Its ID and scene.
-    mode: Option<(String, String)>,
+    mode: Option<Mark>,
     /// The scene on air as last seen; `None` while OBS is not connected.
     on_air: Option<String>,
 }
@@ -130,7 +149,7 @@ impl InUse {
             && self
                 .mode
                 .as_ref()
-                .is_some_and(|m| Some(m.1.as_str()) != scene);
+                .is_some_and(|m| Some(m.scene.as_str()) != scene);
         if left {
             self.mode = None;
         }
@@ -142,7 +161,7 @@ impl InUse {
         self.mode = self
             .mode
             .take()
-            .filter(|(id, scene)| saved.iter().any(|m| m.id == *id && m.scene == *scene));
+            .filter(|u| saved.iter().any(|m| m.id == u.id && m.scene == u.scene));
     }
 }
 
@@ -200,6 +219,8 @@ pub(crate) enum Step {
     Source,
     Audio,
     Music,
+    BreakCard,
+    Chat,
 }
 
 /// A step an apply could not do; the others were done.
@@ -250,7 +271,8 @@ fn targets<'a>(
 
 impl ModesState {
     /// Does what the mode says, in order: sources (first, so switching never shows the wrong ones), scene, sound,
-    /// music. A step that fails is reported and the rest still run.
+    /// music, break card, chat message. A step that fails is reported and the rest still run. Applying the mode in
+    /// use again never sends its message again.
     async fn apply(&self, mode: &Mode) -> Vec<FailedStep> {
         let mut failed = Vec::new();
         let mut fail = |step, name: &str, code: &str| {
@@ -261,6 +283,15 @@ impl ModesState {
             });
         };
         let before = self.obs.state();
+        // Whether this is the mode in use again, and if so whether it had shown the break card.
+        let again = self
+            .in_use
+            .lock()
+            .unwrap()
+            .mode
+            .as_ref()
+            .filter(|u| u.id == mode.id)
+            .map(|u| u.showed_card);
         // A scene that is gone is reported once, by the switch.
         if let Some(scene) = before.scenes.iter().find(|s| s.name == mode.scene) {
             for source in &mode.sources {
@@ -284,9 +315,11 @@ impl ModesState {
         let switched = self.obs.switch_scene(&mode.scene).await;
         {
             let mut mark = self.in_use.lock().unwrap();
-            mark.mode = switched
-                .is_ok()
-                .then(|| (mode.id.clone(), mode.scene.clone()));
+            mark.mode = switched.is_ok().then(|| Mark {
+                id: mode.id.clone(),
+                scene: mode.scene.clone(),
+                showed_card: false,
+            });
             mark.on_air = self.obs.state().scene;
         }
         changed(&self.bus);
@@ -335,6 +368,40 @@ impl ModesState {
             if let Err(e) = self.player.mode_music(on_air, command) {
                 fail(Step::Music, name, &e.to_string());
             }
+        }
+        // Skipped while 畫面工具 is off: that is not a failure.
+        if let Some(card) = mode.break_card
+            && self.modules.is_enabled(modules::SCREEN_TOOLS)
+        {
+            let done = match card {
+                ModeBreakCard::Hide => self.screen_tools.hide_break().await.map(|_| false),
+                ModeBreakCard::Show { minutes } => {
+                    let up = again == Some(true)
+                        && self.screen_tools.break_card().await.is_ok_and(|c| c.shown);
+                    match up {
+                        true => Ok(true),
+                        false => self
+                            .screen_tools
+                            .show_break(Countdown::Minutes(minutes), Timestamp::now())
+                            .await
+                            .map(|_| true),
+                    }
+                }
+            };
+            match done {
+                Ok(showed) => {
+                    if let Some(used) = self.in_use.lock().unwrap().mode.as_mut() {
+                        used.showed_card = showed;
+                    }
+                }
+                Err(_) => fail(Step::BreakCard, "", "overlays.storage_failed"),
+            }
+        }
+        if again.is_none()
+            && let Some(text) = &mode.chat
+            && let Err(code) = self.chat.send(text.clone()).await
+        {
+            fail(Step::Chat, "", &code);
         }
         failed
     }
@@ -388,7 +455,7 @@ pub(crate) async fn modes(State(state): State<ModesState>) -> Json<Modes> {
     request_body = Vec<Mode>,
     responses(
         (status = 200, body = Modes),
-        (status = 400, description = "`modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB) or `modes.invalid` (not a list of modes, or a source or input listed twice)", body = ErrorBody),
+        (status = 400, description = "`modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB), `modes.invalid_minutes` (outside 1 to 1440), `modes.invalid_message` (empty or over 500 characters) or `modes.invalid` (not a list of modes, or a source or input listed twice)", body = ErrorBody),
         (status = 500, description = "`settings.save_failed`", body = ErrorBody),
     )
 )]
@@ -458,6 +525,17 @@ fn prepare(
         {
             return Err("modes.invalid_volume");
         }
+        if let Some(ModeBreakCard::Show { minutes }) = mode.break_card
+            && !MINUTES.contains(&minutes)
+        {
+            return Err("modes.invalid_minutes");
+        }
+        if let Some(text) = &mut mode.chat {
+            *text = text.trim().to_owned();
+            if text.is_empty() || text.chars().count() > CHAT_MAX_CHARS {
+                return Err("modes.invalid_message");
+            }
+        }
         if !saved.iter().any(|s| s.id == mode.id) || !ids.insert(mode.id.clone()) {
             mode.id = new_id();
         }
@@ -485,6 +563,16 @@ mod tests {
             sources: Vec::new(),
             audio: Vec::new(),
             music: None,
+            break_card: None,
+            chat: None,
+        }
+    }
+
+    fn mark(id: &str, scene: &str) -> Mark {
+        Mark {
+            id: id.into(),
+            scene: scene.into(),
+            showed_card: false,
         }
     }
 
@@ -583,7 +671,7 @@ mod tests {
     #[test]
     fn the_mark_goes_when_the_scene_changes_away_and_not_when_the_connection_drops() {
         let mut in_use = InUse {
-            mode: Some(("m".into(), "Sing".into())),
+            mode: Some(mark("m", "Sing")),
             on_air: Some("Talk".into()),
         };
         // An old report while the switch is on its way, then the mode's scene.
@@ -601,7 +689,7 @@ mod tests {
         assert!(!in_use.report(Some("Sing")));
 
         let mut in_use = InUse {
-            mode: Some(("m".into(), "Sing".into())),
+            mode: Some(mark("m", "Sing")),
             on_air: None,
         };
         let mut saved = mode("m", "A");
@@ -631,7 +719,27 @@ mod tests {
     const OF_THE_MODE: &str = "0199f000-0000-7000-8000-00000000000c";
     const TARGET: &str = "Just Chatting";
 
+    /// Stands in for Twitch chat: keeps what was sent, and fails with `refuse` when set.
+    #[derive(Default)]
+    struct Chat {
+        sent: Mutex<Vec<String>>,
+        refuse: Mutex<Option<&'static str>>,
+    }
+
+    impl ChatSender for Chat {
+        fn can_send(&self) -> bool {
+            true
+        }
+
+        fn send(&self, text: String) -> bot::BoxFuture<Result<String, String>> {
+            self.sent.lock().unwrap().push(text);
+            let refused = *self.refuse.lock().unwrap();
+            Box::pin(async move { refused.map_or(Ok("m1".into()), |code| Err(code.into())) })
+        }
+    }
+
     struct Rig {
+        chat: Arc<Chat>,
         state: ModesState,
         fake: FakeObs,
         dir: tempfile::TempDir,
@@ -705,8 +813,27 @@ mod tests {
                 }
             });
             obs.states().wait_for(|s| s.scene.is_some()).await.unwrap();
-            let state = ModesState::new(data, obs, player, modules, bus);
-            Self { state, fake, dir }
+            let screen_tools = overlays::start(
+                crate::db::open(&data).await.unwrap(),
+                bus.clone(),
+                overlays::Deps {
+                    data_dir: data.clone(),
+                    presenter: toolkit_core::presentation::Presenter::start(Duration::ZERO, |_| {
+                        false
+                    }),
+                    modules: modules.clone(),
+                    master_volume: Box::new(|| 100),
+                },
+            );
+            let chat: Arc<Chat> = Arc::default();
+            let state =
+                ModesState::new(data, obs, player, modules, screen_tools, chat.clone(), bus);
+            Self {
+                chat,
+                state,
+                fake,
+                dir,
+            }
         }
 
         async fn save(&self, modes: Vec<Mode>) -> Vec<Mode> {
@@ -921,5 +1048,82 @@ mod tests {
         assert_eq!(response.status(), StatusCode::CONFLICT);
         let response = apply_mode(State(rig.state.clone()), Path("unknown".into())).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn the_mode_in_use_again_restarts_no_card_and_sends_nothing() {
+        let rig = Rig::new().await;
+        let card = async || rig.state.screen_tools.break_card().await.unwrap();
+        let mut rest = mode("", "Break");
+        rest.scene = TARGET.into();
+        let mut talk = mode("", "Talk");
+        talk.scene = TARGET.into();
+        talk.break_card = Some(ModeBreakCard::Hide);
+        let saved = rig.save(vec![rest.clone(), talk]).await;
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert!(!card().await.shown);
+
+        // A card and a message added to the mode in use: the card is shown, the message waits for the next use.
+        rest = saved[0].clone();
+        rest.break_card = Some(ModeBreakCard::Show { minutes: 10 });
+        rest.chat = Some(" brb ".into());
+        let saved = rig.save(vec![rest, saved[1].clone()]).await;
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        let ends = card().await.ends_at.unwrap();
+        assert!(card().await.shown);
+        assert!(rig.chat.sent.lock().unwrap().is_empty());
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert_eq!(card().await.ends_at, Some(ends));
+
+        // Another mode hides it; coming back is a new use.
+        assert_eq!(rig.apply(&saved[1].id).await, serde_json::json!([]));
+        assert!(!card().await.shown);
+        // The broadcaster's own card gets the mode's countdown.
+        let own = Countdown::Minutes(1);
+        let screen = &rig.state.screen_tools;
+        let own = screen
+            .show_break(own, Timestamp::now())
+            .await
+            .unwrap()
+            .ends_at;
+        *rig.chat.refuse.lock().unwrap() = Some("chat.send_dropped");
+        assert_eq!(
+            rig.apply(&saved[0].id).await,
+            serde_json::json!([{"step": "chat", "name": "", "code": "chat.send_dropped"}])
+        );
+        assert!(card().await.ends_at > own);
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert_eq!(*rig.chat.sent.lock().unwrap(), ["brb"]);
+
+        // Skipped while 畫面工具 is off.
+        rig.apply(&saved[1].id).await;
+        rig.state
+            .modules
+            .set_enabled(modules::SCREEN_TOOLS, false)
+            .unwrap();
+        assert_eq!(
+            rig.apply(&saved[0].id).await,
+            serde_json::json!([{"step": "chat", "name": "", "code": "chat.send_dropped"}])
+        );
+        assert!(!card().await.shown);
+    }
+
+    #[test]
+    fn a_countdown_or_message_out_of_range_is_refused() {
+        for minutes in [0, 1441] {
+            let mut bad = mode("", "A");
+            bad.break_card = Some(ModeBreakCard::Show { minutes });
+            assert_eq!(check(vec![bad], &[]), Err("modes.invalid_minutes"));
+        }
+        for text in ["  ".to_owned(), "a".repeat(501)] {
+            let mut bad = mode("", "A");
+            bad.chat = Some(text);
+            assert_eq!(check(vec![bad], &[]), Err("modes.invalid_message"));
+        }
+        let mut fine = mode("", "A");
+        fine.chat = Some(format!(" {} ", "字".repeat(500)));
+        fine.break_card = Some(ModeBreakCard::Show { minutes: 1440 });
+        let got = check(vec![fine], &[]).unwrap();
+        assert_eq!(got[0].chat, Some("字".repeat(500)));
     }
 }

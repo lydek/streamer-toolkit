@@ -19,6 +19,8 @@ let modes: S['Mode'][] = [
       { input: '桌面音訊', volume_db: -12 },
     ],
     music: { action: 'stop' },
+    break_card: null,
+    chat: '開始唱歌囉！可以點歌了',
   },
   {
     id: 'chat',
@@ -29,8 +31,10 @@ let modes: S['Mode'][] = [
     sources: [{ group: null, name: '角色貼紙', shown: true }],
     audio: [],
     music: { action: 'play', playlist: 'lofi', name: '聊天時段' },
+    break_card: { action: 'hide' },
+    chat: null,
   },
-  { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null },
+  { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null, break_card: { action: 'show', minutes: 10 }, chat: '休息一下，馬上回來' },
 ]
 let next = 0
 let active: string | null = 'sing'

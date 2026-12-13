@@ -1783,3 +1783,50 @@ async fn a_partner_channels_shared_chat_is_logged_and_reaches_nothing_else() {
     );
     assert_eq!(sql(logged).await, ["7", "8"], "chat log");
 }
+
+/// 模式 posts its chat message with the broadcaster's sign-in, and says which feature to authorize without it.
+#[tokio::test]
+async fn a_mode_posts_its_message_or_names_the_missing_permission() {
+    let obs = fakes::obs::FakeObs::new(None);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let scene = obs.snapshot().program;
+    tokio::spawn(obs.clone().serve(listener));
+    for (scopes, code) in [
+        (&["user:write:chat"] as &'static [_], None),
+        (&[], Some("modes.chat_scope")),
+    ] {
+        let fake = Fake::default();
+        *fake.is_sent.lock().unwrap() = true;
+        let scene = scene.clone();
+        let app = signed_in_prepared("mode-chat", &fake, scopes, move |s| {
+            s.obs.port = port;
+            s.modes = vec![
+                serde_json::from_value(serde_json::json!({
+                    "id": "a", "name": "A", "icon": "star", "scene": scene, "chat": "hi"
+                }))
+                .unwrap(),
+            ];
+        })
+        .await;
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+        let applied = loop {
+            let apply = req(Method::POST, "/api/admin/modes/a/apply", None);
+            let res = app.clone().oneshot(apply).await.unwrap();
+            // Until the Host has connected to OBS.
+            if res.status() != StatusCode::CONFLICT {
+                break json(res).await;
+            }
+            assert!(tokio::time::Instant::now() < deadline);
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
+        let failed = code.map(|c| serde_json::json!({"step": "chat", "name": "", "code": c}));
+        assert_eq!(
+            applied["failed"],
+            serde_json::Value::from_iter(failed),
+            "{applied}"
+        );
+        let sent = fake.sent.lock().unwrap().clone();
+        assert_eq!(sent.len(), usize::from(code.is_none()), "{sent:?}");
+    }
+}

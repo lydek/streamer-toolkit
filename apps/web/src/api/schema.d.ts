@@ -6833,6 +6833,9 @@ export interface components {
         Mode: {
             /** @description The inputs it mutes or sets. */
             audio: components["schemas"]["ModeAudio"][];
+            break_card: components["schemas"]["ModeBreakCard"] | null;
+            /** @description A chat message sent when the mode starts being used; `null`: none. */
+            chat: string | null;
             icon: components["schemas"]["ModeIcon"];
             /** @description UUID v7, assigned by the Host; empty for a new one. */
             id: string;
@@ -6850,6 +6853,15 @@ export interface components {
              * @description `null`: muted. Otherwise unmuted at this volume in dB.
              */
             volume_db: number | null;
+        };
+        ModeBreakCard: {
+            /** @enum {string} */
+            action: "show";
+            /** Format: int32 */
+            minutes: number;
+        } | {
+            /** @enum {string} */
+            action: "hide";
         };
         /** @enum {string} */
         ModeIcon: "microphone" | "comments" | "moon" | "desktop" | "star";
@@ -8471,7 +8483,7 @@ export interface components {
          * @description What a step of applying a mode works on.
          * @enum {string}
          */
-        Step: "scene" | "source" | "audio" | "music";
+        Step: "scene" | "source" | "audio" | "music" | "break_card" | "chat";
         Stopped: {
             /** @description Waiting items that will not play. */
             cancelled: number;
@@ -14031,7 +14043,7 @@ export interface operations {
                     "application/json": components["schemas"]["Modes"];
                 };
             };
-            /** @description `modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB) or `modes.invalid` (not a list of modes, or a source or input listed twice) */
+            /** @description `modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB), `modes.invalid_minutes` (outside 1 to 1440), `modes.invalid_message` (empty or over 500 characters) or `modes.invalid` (not a list of modes, or a source or input listed twice) */
             400: {
                 headers: {
                     [name: string]: unknown;

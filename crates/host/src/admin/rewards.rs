@@ -123,7 +123,7 @@ fn list_error(e: HelixError) -> Response {
 }
 
 /// Why a reward cannot be changed before anything is sent to Twitch.
-pub(super) enum Denied {
+pub(crate) enum Denied {
     SignedOut,
     NoScope,
 }
@@ -143,7 +143,7 @@ pub(super) fn manager(twitch: &TwitchAuth) -> Result<String, Denied> {
 }
 
 /// The signed-in broadcaster, when the sign-in has `scope`; checked before anything is sent to Twitch.
-pub(super) fn broadcaster_with(twitch: &TwitchAuth, scope: &str) -> Result<String, Denied> {
+pub(crate) fn broadcaster_with(twitch: &TwitchAuth, scope: &str) -> Result<String, Denied> {
     let token = twitch.token().ok_or(Denied::SignedOut)?;
     if token.user_id.is_empty() || !token.user_id.bytes().all(|b| b.is_ascii_digit()) {
         return Err(Denied::SignedOut);
