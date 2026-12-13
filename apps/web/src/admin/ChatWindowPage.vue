@@ -30,10 +30,12 @@
         </FormRow>
         <FormRow :label="t('chatWindow.unlock')" label-id="cw-unlock">
           <span class="keys">
-            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
-            <Button :label="t('chatWindow.rebind')" text size="small" disabled />
+            <KeyCombo v-if="hotkeys" :combo="hotkeys.unlock.combo" />
+            <Button :label="t('chatWindow.rebind')" text size="small" :disabled="!hotkeys || saving" @click="rebind" />
           </span>
-          <template v-if="hotkeyTaken" #hint><span class="taken" role="status">{{ t('chatWindow.hotkeyTaken') }}</span></template>
+          <template v-if="hotkeyTaken && hotkeys" #hint>
+            <span class="taken" role="status">{{ t('chatWindow.hotkeyTaken', { keys: keyNames(hotkeys.unlock.combo).join('+') }) }}</span>
+          </template>
         </FormRow>
         <FormRow :label="t('chatWindow.show')" label-id="cw-show" top>
           <div class="checks" role="group" aria-labelledby="cw-show">
@@ -75,6 +77,7 @@
         </div>
       </section>
     </div>
+    <HotkeyDialog ref="dialog" :used="hotkeys ? usedKeys(t, hotkeys) : []" @save="saveUnlock" />
   </FullPage>
 </template>
 
@@ -92,7 +95,11 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
-import { errorToast } from './toasts'
+import HotkeyDialog from './HotkeyDialog.vue'
+import { unlockKeys, usedKeys, useHotkeys } from './hotkeys'
+import KeyCombo from './KeyCombo.vue'
+import { keyNames } from './keyNames'
+import { errorToast, successToast } from './toasts'
 import { firstChar } from './viewerAvatar'
 
 type Show = Schemas['ChatWindowShow']
@@ -110,6 +117,8 @@ const look = ref<Schemas['ChatWindowLook']>({
 })
 const loaded = ref(false)
 const hotkeyTaken = ref(false)
+const { view: hotkeys, saving, load: loadHotkeys, save: saveHotkeys } = useHotkeys()
+const dialog = ref<InstanceType<typeof HotkeyDialog>>()
 type Look = Schemas['ChatWindowLook']
 const copy = (l: Look): Look => ({ ...l, show: { ...l.show } })
 /** The last look the Host saved; a failed save goes back to it. */
@@ -155,6 +164,16 @@ api(client.GET('/api/admin/chat-window'))
   })
   .catch(failed)
 void checkHotkey()
+void loadHotkeys().catch(failed)
+
+function rebind() {
+  if (hotkeys.value) dialog.value?.open(unlockKeys(t, hotkeys.value))
+}
+
+async function saveUnlock(_id: string | undefined, combo: string) {
+  if (await saveHotkeys({ unlock: combo })) toast.add(successToast(t('hotkeys.saved')))
+  await checkHotkey()
+}
 
 /** Whether another program holds the unlock hotkey; the desktop app knows once the window clicks through. */
 async function checkHotkey() {
@@ -224,14 +243,6 @@ async function openWindow() {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.25rem;
-}
-
-kbd {
-  padding: 0.125rem 0.375rem;
-  border: 1px solid var(--p-surface-600);
-  border-radius: 4px;
-  font: inherit;
-  font-size: 0.8125rem;
 }
 
 .card-title {

@@ -5480,7 +5480,7 @@ export interface components {
         ChatWindowItemType: "chat_window.item";
         /** @description The window's look as the admin UI edits it. */
         ChatWindowLook: {
-            /** @description Clicks go through the window; Ctrl+Shift+L unlocks it for a moment. */
+            /** @description Clicks go through the window; the unlock hotkey (Ctrl+Shift+L by default) unlocks it for a moment. */
             clickThrough: boolean;
             /**
              * Format: int32
@@ -6306,13 +6306,17 @@ export interface components {
         };
         HotkeysBody: {
             /** @description The whole list; a binding without a known `id` is a new one. */
-            bindings: components["schemas"]["Hotkey"][];
-            enabled: boolean;
+            bindings?: components["schemas"]["Hotkey"][];
+            /** @description Left out: unchanged, as for the other two. */
+            enabled?: boolean;
+            /** @description The chat window's unlock keys; left out: unchanged. */
+            unlock?: string;
         };
         HotkeysView: {
             bindings: components["schemas"]["HotkeyView"][];
             /** @description The master switch. */
             enabled: boolean;
+            unlock: components["schemas"]["UnlockView"];
         };
         /** @enum {string} */
         ImageKind: "badge" | "points";
@@ -8881,6 +8885,12 @@ export interface components {
         };
         /** @enum {string} */
         TwitchStatusType: "twitch.status";
+        /** @description The pinned chat window's unlock keys. */
+        UnlockView: {
+            combo: string;
+            /** @description Another program holds them. */
+            taken: boolean;
+        };
         UpdateState: {
             /** @description The newer release to tell the broadcaster about; `null`: no notice. */
             available?: string | null;

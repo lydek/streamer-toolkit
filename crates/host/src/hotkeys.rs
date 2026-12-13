@@ -33,8 +33,8 @@ const MAX_SCENE_LEN: usize = 256;
 /// Windows' own: registering one would take it away from every window.
 const WINDOWS_KEYS: [&str; 2] = ["Alt+F4", "Ctrl+Alt+Delete"];
 const SYSTEM_RESERVED: (StatusCode, &str) = (StatusCode::CONFLICT, "hotkeys.system_reserved");
-/// Unlocks the click-through chat window; never a binding's.
-const UNLOCK_COMBO: &str = "Ctrl+Shift+KeyL";
+/// Unlocks the click-through chat window unless the broadcaster changed it.
+const DEFAULT_UNLOCK: &str = "Ctrl+Shift+KeyL";
 /// Modifier names in the order a combination lists them.
 const MODIFIERS: [&str; 4] = ["Ctrl", "Alt", "Shift", "Super"];
 /// Keys Windows can register besides letters, digits, the number pad's digits and F1–F24.
@@ -114,6 +114,10 @@ fn valid_combo(combo: &str) -> bool {
         && (macro_key(key) || parts.contains(&"Ctrl") || parts.contains(&"Alt"))
 }
 
+fn unlock_of(s: &Settings) -> &str {
+    s.unlock_hotkey.as_deref().unwrap_or(DEFAULT_UNLOCK)
+}
+
 /// The module whose switch turns an action off.
 fn module_of(action: &HotkeyAction) -> &'static str {
     match action {
@@ -132,6 +136,7 @@ fn valid_action(action: &HotkeyAction) -> bool {
 struct Runtime {
     /// Combinations another program holds.
     taken: HashSet<String>,
+    unlock_taken: bool,
     /// Why each binding's last press failed, by its ID.
     failed: HashMap<String, &'static str>,
 }
@@ -175,6 +180,16 @@ impl Hotkeys {
             .collect()
     }
 
+    /// The keys that unlock the chat window: not a binding, and not subject to the master switch.
+    pub fn unlock_combo(&self) -> String {
+        unlock_of(&settings::load(&self.data_dir)).to_owned()
+    }
+
+    /// Whether Windows refused the unlock keys; known only while the chat window clicks through.
+    pub fn report_unlock_taken(&self, taken: bool) {
+        self.runtime.lock().unwrap().unlock_taken = taken;
+    }
+
     /// The combinations Windows refused at the last registration.
     pub fn report_taken(&self, taken: Vec<String>) {
         self.runtime.lock().unwrap().taken = taken.into_iter().collect();
@@ -210,6 +225,10 @@ impl Hotkeys {
         let runtime = self.runtime.lock().unwrap();
         HotkeysView {
             enabled: !s.hotkeys_off,
+            unlock: UnlockView {
+                combo: unlock_of(&s).to_owned(),
+                taken: runtime.unlock_taken,
+            },
             bindings: s
                 .hotkeys
                 .into_iter()
@@ -227,21 +246,33 @@ impl Hotkeys {
     /// Checks and saves the whole list. A new or changed action needs its feature on; one kept as it was does not.
     fn save(&self, body: HotkeysBody) -> Result<Settings, (StatusCode, &'static str)> {
         const INVALID: (StatusCode, &str) = (StatusCode::BAD_REQUEST, "hotkeys.invalid");
-        if body.bindings.len() > MAX_BINDINGS {
+        let now = settings::load(&self.data_dir);
+        let off = body.enabled.map(|on| !on);
+        let listed = body.bindings.is_some();
+        let sent = body.bindings.unwrap_or_else(|| now.hotkeys.clone());
+        if sent.len() > MAX_BINDINGS {
             return Err(INVALID);
         }
-        let before = settings::load(&self.data_dir).hotkeys;
+        let new_unlock = body.unlock.is_some();
+        let unlock = body.unlock.unwrap_or_else(|| unlock_of(&now).to_owned());
+        if !valid_combo(&unlock) {
+            return Err(INVALID);
+        }
+        if WINDOWS_KEYS.contains(&unlock.as_str()) {
+            return Err(SYSTEM_RESERVED);
+        }
+        let before = now.hotkeys;
         let mut combos = HashSet::new();
         let mut ids = HashSet::new();
-        let mut bindings: Vec<Hotkey> = Vec::with_capacity(body.bindings.len());
-        for mut h in body.bindings {
+        let mut bindings: Vec<Hotkey> = Vec::with_capacity(sent.len());
+        for mut h in sent {
             if !valid_combo(&h.combo) || !valid_action(&h.action) {
                 return Err(INVALID);
             }
             if WINDOWS_KEYS.contains(&h.combo.as_str()) {
                 return Err(SYSTEM_RESERVED);
             }
-            if h.combo == UNLOCK_COMBO {
+            if h.combo == unlock {
                 return Err((StatusCode::CONFLICT, "hotkeys.reserved"));
             }
             if !combos.insert(h.combo.clone()) {
@@ -262,8 +293,16 @@ impl Hotkeys {
             bindings.push(h);
         }
         let saved = settings::update(&self.data_dir, |s| {
-            s.hotkeys = bindings;
-            s.hotkeys_off = !body.enabled;
+            // Only what was sent: the rest may have changed since `now` was read.
+            if listed {
+                s.hotkeys = bindings;
+            }
+            if let Some(off) = off {
+                s.hotkeys_off = off;
+            }
+            if new_unlock {
+                s.unlock_hotkey = (unlock != DEFAULT_UNLOCK).then_some(unlock);
+            }
         })
         .map_err(|e| {
             tracing::error!(code = "settings.save_failed", error = %e, "shortcuts not saved");
@@ -287,6 +326,15 @@ pub(crate) struct HotkeysView {
     /// The master switch.
     enabled: bool,
     bindings: Vec<HotkeyView>,
+    unlock: UnlockView,
+}
+
+/// The pinned chat window's unlock keys.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct UnlockView {
+    combo: String,
+    /// Another program holds them.
+    taken: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -304,9 +352,15 @@ pub(crate) struct HotkeyView {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub(crate) struct HotkeysBody {
-    enabled: bool,
+    /// Left out: unchanged, as for the other two.
+    #[schema(nullable = false)]
+    enabled: Option<bool>,
     /// The whole list; a binding without a known `id` is a new one.
-    bindings: Vec<Hotkey>,
+    #[schema(nullable = false)]
+    bindings: Option<Vec<Hotkey>>,
+    /// The chat window's unlock keys; left out: unchanged.
+    #[schema(nullable = false)]
+    unlock: Option<String>,
 }
 
 pub(crate) fn routes(hotkeys: Arc<Hotkeys>) -> Router {

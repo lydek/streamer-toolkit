@@ -21,6 +21,7 @@ const scene = { id: 'a', combo: 'Ctrl+Alt+Digit1', action: { kind: 'scene', scen
 let modules = [{ id: 'scene', enabled: true, closed: false }]
 let bindings: object[] = []
 
+const unlock = { combo: 'Ctrl+Shift+KeyL', taken: false }
 const answer = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) })
 
 beforeAll(() => {
@@ -40,9 +41,12 @@ beforeEach(() => {
   invoke.mockClear()
   modules = [{ id: 'scene', enabled: true, closed: false }]
   bindings = [scene]
-  client.GET.mockImplementation(async (path: string) => answer(path === '/api/admin/modules' ? modules : { enabled: true, bindings }))
+  client.GET.mockImplementation(async (path: string) => answer(path === '/api/admin/modules' ? modules : { enabled: true, bindings, unlock }))
   client.PUT.mockReset()
-  client.PUT.mockImplementation(async (_path: string, { body }: { body: { enabled: boolean; bindings: object[] } }) => answer(body))
+  // What the body leaves out is unchanged.
+  client.PUT.mockImplementation(async (_path: string, { body }: { body: { enabled?: boolean; bindings?: object[]; unlock?: string } }) =>
+    answer({ enabled: body.enabled ?? true, bindings: body.bindings ?? bindings, unlock: body.unlock ? { combo: body.unlock, taken: false } : unlock }),
+  )
 })
 
 async function page() {
@@ -93,7 +97,7 @@ describe('設定 › 快速鍵', () => {
     await press(w, { code: 'Enter', key: 'Enter' })
     await flushPromises()
     expect(client.PUT).toHaveBeenCalledWith('/api/admin/hotkeys', {
-      body: { enabled: true, bindings: [{ id: 'a', combo: scene.combo, action: scene.action }, { id: '', combo: 'Ctrl+Alt+Digit2', action: { kind: 'scene', scene: '開場' } }] },
+      body: { bindings: [{ id: 'a', combo: scene.combo, action: scene.action }, { id: '', combo: 'Ctrl+Alt+Digit2', action: { kind: 'scene', scene: '開場' } }] },
     })
     expect(invoke).toHaveBeenLastCalledWith('capture_hotkeys', { on: false })
   })
@@ -104,12 +108,28 @@ describe('設定 › 快速鍵', () => {
     await press(w, { code: 'F13', key: 'F13' })
     await button(w, t('hotkeys.save')).trigger('click')
     await flushPromises()
-    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { enabled: true, bindings: [{ id: 'a', combo: 'F13', action: scene.action }] } })
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { bindings: [{ id: 'a', combo: 'F13', action: scene.action }] } })
     const name = t('hotkeys.withTarget', { action: t('hotkeys.actions.scene'), target: '休息中' })
     await w.get(`[aria-label="${t('hotkeys.deleteLabel', { name })}"]`).trigger('click')
     await flushPromises()
-    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { enabled: true, bindings: [] } })
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { bindings: [] } })
     expect(document.body.textContent).toContain(t('hotkeys.deleted', { name }))
+  })
+
+  it('keeps the unlock keys as a last row that can be changed but not deleted', async () => {
+    const w = await page()
+    const last = () => w.findAll('.keys li').at(-1)!
+    expect(last().text()).toContain(t('hotkeys.actions.unlock'))
+    expect(last().find('.gone').attributes('disabled')).toBeDefined()
+    await last().get(`[aria-label="${t('hotkeys.changeLabel', { name: t('hotkeys.actions.unlock') })}"]`).trigger('click')
+    // Another row's keys are refused.
+    await press(w, { code: 'Digit1', key: '1', ctrlKey: true, altKey: true })
+    expect(w.get('#hk-error').text()).toBe(t('hotkeys.usedBy', { name: t('hotkeys.withTarget', { action: t('hotkeys.actions.scene'), target: '休息中' }) }))
+    await press(w, { code: 'F14', key: 'F14' })
+    await press(w, { code: 'Enter', key: 'Enter' })
+    await flushPromises()
+    expect(client.PUT).toHaveBeenLastCalledWith('/api/admin/hotkeys', { body: { unlock: 'F14' } })
+    expect(last().findAll('kbd').map((k) => k.text())).toEqual(['F14'])
   })
 
   it('marks a row whose feature is off, and adds none then', async () => {

@@ -6,6 +6,7 @@
 
 use std::{
     sync::{
+        Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, RecvTimeoutError},
     },
@@ -13,10 +14,8 @@ use std::{
 };
 
 use host::settings::{self, WindowBounds};
-use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder,
-};
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 use crate::{AppState, hotkeys, text};
 
@@ -180,19 +179,34 @@ pub struct ClickThrough {
     on: AtomicBool,
     unlocked: AtomicBool,
     taken: AtomicBool,
+    /// The unlock hotkey registered now. Read by the handler, so never held across (un)registering.
+    registered: Mutex<Option<Shortcut>>,
     /// Bumped on each unlock, so only the newest unlock's watcher may lock again.
     unlocks: AtomicU64,
 }
 
-/// Ctrl+Shift+L unlocks the window for a moment; rebinding it belongs to the hotkeys page (phase 9).
-pub fn unlock_hotkey() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyL)
+/// Whether `shortcut` is the registered unlock hotkey.
+pub fn is_unlock(app: &AppHandle, shortcut: &Shortcut) -> bool {
+    let state = &app.state::<AppState>().click_through;
+    *state.registered.lock().unwrap() == Some(*shortcut)
 }
 
-/// Applies the state again, e.g. after a capture of a combination started or ended. Any thread.
-pub fn refresh(app: &AppHandle) {
-    let handle = app.clone();
-    let _ = app.run_on_main_thread(move || apply(&handle));
+/// Releases the registered unlock hotkey unless it is still `keep`, before anything else may take its keys.
+pub fn release(app: &AppHandle, keep: Option<Shortcut>) {
+    let state = &app.state::<AppState>().click_through;
+    let registered = *state.registered.lock().unwrap();
+    if let Some(shortcut) = registered.filter(|s| Some(*s) != keep) {
+        let _ = app.global_shortcut().unregister(shortcut);
+        *state.registered.lock().unwrap() = None;
+    }
+}
+
+/// The unlock hotkey to register now: none while the admin window takes a combination, so it reaches the page.
+pub fn wanted(app: &AppHandle) -> Option<Shortcut> {
+    if hotkeys::capturing(app) {
+        return None;
+    }
+    hotkeys::host(app)?.unlock_combo().parse().ok()
 }
 
 /// The Host saved click-through: applies it to an open window.
@@ -201,17 +215,16 @@ pub fn set_click_through(app: &AppHandle, on: bool) {
         .click_through
         .on
         .store(on, Ordering::Relaxed);
-    apply(app);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || apply(&handle));
 }
 
 /// Clicks go through the window while click-through is on and it is not unlocked. The unlock hotkey is registered
-/// only then, so it never takes Ctrl+Shift+L from other programs otherwise.
-fn apply(app: &AppHandle) {
+/// only then, so it never takes its keys from other programs otherwise. Main thread only.
+pub fn apply(app: &AppHandle) {
     let state = &app.state::<AppState>().click_through;
     let window = app.get_webview_window(LABEL);
     let on = window.is_some() && state.on.load(Ordering::Relaxed);
-    // While the admin window takes a combination, this one must reach the page too.
-    let listening = on && !hotkeys::capturing(app);
     if !on {
         state.unlocked.store(false, Ordering::Relaxed);
     }
@@ -219,22 +232,26 @@ fn apply(app: &AppHandle) {
         show_unlocked(w, state.unlocked.load(Ordering::Relaxed));
         let _ = w.set_ignore_cursor_events(on && !state.unlocked.load(Ordering::Relaxed));
     }
-    let shortcuts = app.global_shortcut();
-    let registered = shortcuts.is_registered(unlock_hotkey());
-    if listening && !registered {
-        let taken = shortcuts.register(unlock_hotkey()).is_err();
+    let want = if on { wanted(app) } else { None };
+    release(app, want);
+    let missing = state.registered.lock().unwrap().is_none();
+    if let Some(shortcut) = want.filter(|_| missing) {
+        let taken = app.global_shortcut().register(shortcut).is_err();
         if taken {
             tracing::warn!(
                 code = "chat_window.hotkey_taken",
                 "the unlock hotkey is taken by another program"
             );
+        } else {
+            *state.registered.lock().unwrap() = Some(shortcut);
         }
         state.taken.store(taken, Ordering::Relaxed);
-    } else if !listening && registered {
-        let _ = shortcuts.unregister(unlock_hotkey());
     }
     if !on {
         state.taken.store(false, Ordering::Relaxed);
+    }
+    if let Some(host) = hotkeys::host(app) {
+        host.report_unlock_taken(state.taken.load(Ordering::Relaxed));
     }
 }
 
@@ -243,7 +260,10 @@ pub fn closed(app: &AppHandle) {
     let state = &app.state::<AppState>().click_through;
     state.unlocked.store(false, Ordering::Relaxed);
     state.taken.store(false, Ordering::Relaxed);
-    let _ = app.global_shortcut().unregister(unlock_hotkey());
+    release(app, None);
+    if let Some(host) = hotkeys::host(app) {
+        host.report_unlock_taken(false);
+    }
 }
 
 /// The unlock hotkey: unlocks the window, or locks it again when pressed while unlocked.
@@ -297,7 +317,8 @@ fn watch_unlocked(app: &AppHandle, unlock: u64) {
             last_inside = Instant::now();
         } else if last_inside.elapsed() >= RELOCK_AFTER {
             state.unlocked.store(false, Ordering::Relaxed);
-            apply(app);
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || apply(&handle));
             return;
         }
     }
@@ -321,8 +342,15 @@ fn inside(cursor: (f64, f64), position: (i32, i32), size: (u32, u32)) -> bool {
 /// Whether another program holds the unlock hotkey, so the admin page can say so; known once the window is open
 /// with click-through on.
 #[tauri::command]
-pub fn chat_window_hotkey_taken(state: State<'_, AppState>) -> bool {
-    state.click_through.taken.load(Ordering::Relaxed)
+pub async fn chat_window_hotkey_taken(app: AppHandle) -> bool {
+    // A save answers before the main thread has registered the keys: read there, after what is queued.
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let taken = &handle.state::<AppState>().click_through.taken;
+        let _ = tx.try_send(taken.load(Ordering::Relaxed));
+    });
+    rx.recv().await.unwrap_or(false)
 }
 
 #[cfg(test)]

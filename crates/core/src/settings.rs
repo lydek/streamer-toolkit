@@ -139,6 +139,9 @@ pub struct Settings {
     /// The master switch of the shortcuts, turned off; on by default.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hotkeys_off: bool,
+    /// The pinned chat window's unlock keys, when changed from Ctrl+Shift+L; spelled like [`Hotkey::combo`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unlock_hotkey: Option<String>,
 }
 
 /// One global shortcut.
@@ -820,6 +823,7 @@ impl Default for Settings {
             dismissed_version: None,
             hotkeys: Vec::new(),
             hotkeys_off: false,
+            unlock_hotkey: None,
         }
     }
 }
