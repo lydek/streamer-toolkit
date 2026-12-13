@@ -16,6 +16,7 @@ mod singing_booth_routes;
 mod sockets;
 mod template_routes;
 mod twitch_write_routes;
+mod viewer_routes;
 mod vtuber_plus_routes;
 
 #[test]

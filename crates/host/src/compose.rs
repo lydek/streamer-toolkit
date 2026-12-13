@@ -599,6 +599,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         checkin::routes(config.db.clone(), checkin.clone()),
         sound::routes(sounds.clone()),
         clips::routes(clips),
+        admin::viewer_list::routes(admin.clone()),
         shoutout_suggestions::routes(shoutout_suggestions::SuggestionsState {
             pool: config.db.clone(),
             shoutouts: shoutouts.clone(),

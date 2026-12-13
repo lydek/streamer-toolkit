@@ -361,12 +361,24 @@
       "vip": "VIP"
     },
     "searchButton": "搜尋",
-    "empty": "還沒有觀眾資料；從 Twitch 同步後會列在這裡。",
-    "checkins": "累計打卡",
+    "empty": "還沒有觀眾資料；觀眾聊天、追隨或兌換後會列在這裡。",
     "guessed": "死亡次數猜中",
+    "noMatch": "找不到符合的觀眾",
+    "summary": "{n} 位觀眾",
+    "tile": "觀眾的身分與紀錄",
+    "today": "今天",
+    "detailsLabel": "詳細：{name}",
+    "connect": "前往連線",
+    "synced": "已從 Twitch 同步 {n} 位觀眾的身分。",
+    "syncFailed": {
+      "offline": "同步失敗：Twitch 沒有連上。清單沒有改變。",
+      "scopes": "同步身分需要新的 Twitch 權限。",
+      "failed": "同步失敗，清單沒有改變：{reason}"
+    },
+    "checkins": "累計打卡",
     "lastSeen": "最後出現",
     "details": "詳細",
-    "page": "第 1 / {n} 頁 · 測試帳號不計入統計與抽樣",
+    "page": "第 {page} / {n} 頁",
     "previous": "上一頁",
     "next": "下一頁",
     "groups": {

@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import ModesPage from './ModesPage.vue'
-import ViewersPage from './ViewersPage.vue'
 import RolesPage from './RolesPage.vue'
 import ChatFilterPage from './ChatFilterPage.vue'
 import AvatarPage from './AvatarPage.vue'
@@ -41,15 +40,7 @@ describe('模式', () => {
   })
 })
 
-describe('觀眾清單', () => {
-  it('shows the search with no viewers yet, with syncing and searching disabled', async () => {
-    const w = await page(ViewersPage, '/viewers')
-    expect(w.get('h1').text()).toBe(t('pages.viewers.name'))
-    expect(w.get('.empty').text()).toBe(t('viewers.empty'))
-    for (const label of [t('viewers.sync'), t('viewers.history'), t('viewers.searchButton')])
-      expect(button(w, label).attributes('disabled')).toBeDefined()
-  })
-
+describe('自訂身分組', () => {
   it('shows no custom roles, with adding one disabled', async () => {
     const w = await page(RolesPage, '/roles')
     expect(w.get('h1').text()).toBe(t('pages.roles.name'))

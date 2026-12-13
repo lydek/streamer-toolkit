@@ -148,6 +148,7 @@
     },
     "viewers": {
       "invalid_ids": "觀眾 ID 格式不正確。",
+      "invalid_query": "搜尋條件不正確。",
       "storage_failed": "讀不到觀眾資料。"
     },
     "update": {

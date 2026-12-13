@@ -164,19 +164,45 @@ pub async fn top_checkins(
         .collect())
 }
 
+/// A viewer's lifetime total, as the check-in list counts it.
+macro_rules! lifetime_total {
+    () => {
+        "v.baseline_total + (SELECT COUNT(*) FROM checkin_records x WHERE x.viewer_id = v.id)"
+    };
+}
+
+/// The lifetime totals of these Twitch users, as the check-in list counts them; users who never checked in are left
+/// out.
+pub async fn totals_of(
+    pool: &SqlitePool,
+    twitch_user_ids: &[String],
+) -> Result<std::collections::HashMap<String, u64>, sqlx::Error> {
+    if twitch_user_ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(concat!(
+        "SELECT v.twitch_user_id, ",
+        lifetime_total!(),
+        " FROM checkin_viewers v WHERE v.twitch_user_id IN ("
+    ));
+    let mut list = q.separated(", ");
+    for id in twitch_user_ids {
+        list.push_bind(id);
+    }
+    q.push(")");
+    let rows: Vec<(String, i64)> = q.build_query_as().fetch_all(pool).await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, total)| (id, u64::try_from(total).unwrap_or(0)))
+        .collect())
+}
+
 /// One business day's check-ins: how many, the latest `recent` (viewer, name, time, lifetime total) and every
 /// lifetime total of the viewers who checked in that day (imported baselines included), for the cards they fill.
 pub(crate) struct DaySummary {
     pub(crate) count: u64,
     pub(crate) recent: Vec<(String, String, String, u64)>,
     pub(crate) totals: Vec<u64>,
-}
-
-/// A viewer's lifetime total, as the check-in list counts it.
-macro_rules! lifetime_total {
-    () => {
-        "v.baseline_total + (SELECT COUNT(*) FROM checkin_records x WHERE x.viewer_id = v.id)"
-    };
 }
 
 pub(crate) async fn day_summary(

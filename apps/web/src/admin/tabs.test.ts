@@ -131,7 +131,8 @@ describe('categories', () => {
   })
 
   it('has nowhere to go for a category with no built page', () => {
-    expect(categoryTarget(categoryOf('/viewers')!)).toBeUndefined()
+    const soonOnly = { id: 'x', icon: '', pages: [{ path: '/a', label: '', soon: { id: 'a', icon: '' } }] }
+    expect(categoryTarget(soonOnly)).toBeUndefined()
   })
 })
 

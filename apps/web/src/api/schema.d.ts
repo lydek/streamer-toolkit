@@ -3719,6 +3719,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_viewer_directory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/viewers/avatars": {
         parameters: {
             query?: never;
@@ -3730,6 +3746,23 @@ export interface paths {
         get: operations["avatars"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 從 Twitch 同步: the listed viewers' roles become what the channel's lists say now. */
+        post: operations["sync_viewer_roles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8291,6 +8324,45 @@ export interface components {
             /** @description 1–100 characters after trimming. */
             name: string;
         };
+        ViewerList: {
+            /** @description The first per-viewer counter's name; `null` without one (or with counters off). */
+            counter_name?: string | null;
+            /** @description Most recently seen first. */
+            items: components["schemas"]["ViewerListItem"][];
+            /**
+             * Format: int64
+             * @description How many match the search and filter, over all pages.
+             */
+            matching: number;
+            /** @description Whether check-ins are on, so their totals are worth a column. */
+            show_checkins: boolean;
+            /**
+             * Format: int64
+             * @description How many viewers there are at all.
+             */
+            total: number;
+        };
+        /** @description One viewer of the list. Names are viewer text: render them as text. */
+        ViewerListItem: {
+            avatar_url?: string | null;
+            /**
+             * Format: int64
+             * @description Lifetime check-ins; 0 while check-ins are off.
+             */
+            checkins: number;
+            /**
+             * Format: int64
+             * @description The count in the first per-viewer counter; 0 without one.
+             */
+            count: number;
+            display_name: string;
+            last_seen_at: string;
+            login: string;
+            moderator: boolean;
+            subscriber: boolean;
+            twitch_user_id: string;
+            vip: boolean;
+        };
         ViewerStep: {
             /**
              * Format: int64
@@ -8299,6 +8371,13 @@ export interface components {
             delta: number;
             /** @description A viewer from the viewer directory. */
             twitch_user_id: string;
+        };
+        ViewersSynced: {
+            /**
+             * Format: int64
+             * @description How many viewers the list holds.
+             */
+            viewers: number;
         };
         VtuberPlusAddress: {
             /** @description `127.0.0.1:<port>` or `localhost:<port>`. */
@@ -18991,6 +19070,50 @@ export interface operations {
             };
         };
     };
+    list_viewer_directory: {
+        parameters: {
+            query?: {
+                /** @description Part of the login or display name. */
+                search?: string;
+                role?: "moderator" | "vip" | "subscriber";
+                offset?: number;
+                /** @description Page size, 1 to 200; 50 without one. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerList"];
+                };
+            };
+            /** @description `viewers.invalid_query`: a bad role or page size */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     avatars: {
         parameters: {
             query: {
@@ -19022,6 +19145,61 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    sync_viewer_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewersSynced"];
+                };
+            };
+            /** @description Not signed in */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.scope_required`: a scope for one of the lists is missing */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Twitch could not be read; nothing changed */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

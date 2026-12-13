@@ -12448,6 +12448,90 @@
         }
       }
     },
+    "/api/admin/viewers": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "list_viewer_directory",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of the login or display name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "moderator",
+                "vip",
+                "subscriber"
+              ]
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 200; 50 without one.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`viewers.invalid_query`: a bad role or page size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/viewers/avatars": {
       "get": {
         "tags": [
@@ -12492,6 +12576,66 @@
             }
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/sync": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "從 Twitch 同步: the listed viewers' roles become what the channel's lists say now.",
+        "operationId": "sync_viewer_roles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewersSynced"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`: a scope for one of the lists is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Twitch could not be read; nothing changed",
             "content": {
               "application/json": {
                 "schema": {
@@ -25236,6 +25380,102 @@
           }
         }
       },
+      "ViewerList": {
+        "type": "object",
+        "required": [
+          "items",
+          "matching",
+          "total",
+          "show_checkins"
+        ],
+        "properties": {
+          "counter_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first per-viewer counter's name; `null` without one (or with counters off)."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerListItem"
+            },
+            "description": "Most recently seen first."
+          },
+          "matching": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many match the search and filter, over all pages.",
+            "minimum": 0
+          },
+          "show_checkins": {
+            "type": "boolean",
+            "description": "Whether check-ins are on, so their totals are worth a column."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many viewers there are at all.",
+            "minimum": 0
+          }
+        }
+      },
+      "ViewerListItem": {
+        "type": "object",
+        "description": "One viewer of the list. Names are viewer text: render them as text.",
+        "required": [
+          "twitch_user_id",
+          "login",
+          "display_name",
+          "moderator",
+          "vip",
+          "subscriber",
+          "checkins",
+          "count",
+          "last_seen_at"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkins": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lifetime check-ins; 0 while check-ins are off.",
+            "minimum": 0
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The count in the first per-viewer counter; 0 without one."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "last_seen_at": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string"
+          },
+          "moderator": {
+            "type": "boolean"
+          },
+          "subscriber": {
+            "type": "boolean"
+          },
+          "twitch_user_id": {
+            "type": "string"
+          },
+          "vip": {
+            "type": "boolean"
+          }
+        }
+      },
       "ViewerStep": {
         "type": "object",
         "required": [
@@ -25251,6 +25491,20 @@
           "twitch_user_id": {
             "type": "string",
             "description": "A viewer from the viewer directory."
+          }
+        }
+      },
+      "ViewersSynced": {
+        "type": "object",
+        "required": [
+          "viewers"
+        ],
+        "properties": {
+          "viewers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many viewers the list holds.",
+            "minimum": 0
           }
         }
       },

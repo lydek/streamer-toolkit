@@ -1,0 +1,240 @@
+//! 觀眾清單 routes: search, filter and paging over the viewer directory, and the role sync against a fake Helix.
+use super::*;
+use axum::{Json, extract::Query, routing::get};
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicU16, Ordering},
+    },
+};
+
+/// A stored sign-in for client ID `cid`, user 42, with these scopes.
+struct SignedIn(&'static [&'static str]);
+impl SecretStore for SignedIn {
+    fn read(&self) -> Result<Option<String>, SecretStoreError> {
+        Ok(Some(
+            serde_json::json!({
+                "client_id": "cid", "access_token": "a", "refresh_token": "r",
+                "user_id": "42", "login": "me", "scopes": self.0
+            })
+            .to_string(),
+        ))
+    }
+    fn write(&self, _: &str) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+    fn delete(&self) -> Result<(), SecretStoreError> {
+        Ok(())
+    }
+}
+
+const SCOPES: &[&str] = &[
+    "moderation:read",
+    "channel:read:vips",
+    "channel:read:subscriptions",
+];
+
+#[derive(Clone, Default)]
+struct Channel {
+    /// Status the subscriber list answers with; 0: the list.
+    subscriptions_status: Arc<AtomicU16>,
+    broadcaster_type: Arc<Mutex<String>>,
+}
+
+async fn fake_helix(channel: Channel) -> String {
+    let kind = channel.broadcaster_type.clone();
+    let status = channel.subscriptions_status.clone();
+    let list = |ids: &[&str]| {
+        serde_json::json!({ "data": ids.iter().map(|id| serde_json::json!({ "user_id": id })).collect::<Vec<_>>(),
+                            "pagination": {} })
+    };
+    let app = axum::Router::new()
+        .route(
+            "/users",
+            get(move || {
+                let kind = kind.lock().unwrap().clone();
+                async move { Json(serde_json::json!({ "data": [{ "id": "42", "broadcaster_type": kind }] })) }
+            }),
+        )
+        // Two pages, to follow the cursor.
+        .route(
+            "/moderation/moderators",
+            get(move |Query(q): Query<HashMap<String, String>>| async move {
+                assert_eq!(q["broadcaster_id"], "42");
+                Json(match q.get("after").map(String::as_str) {
+                    None => serde_json::json!({ "data": [{ "user_id": "1" }], "pagination": { "cursor": "a+b=" } }),
+                    Some(after) => {
+                        assert_eq!(after, "a+b=", "the cursor arrives as it was given");
+                        list(&["2", "999"])
+                    }
+                })
+            }),
+        )
+        .route(
+            "/channels/vips",
+            get(move || async move { Json(list(&["3"])) }),
+        )
+        .route(
+            "/subscriptions",
+            get(move || {
+                let status = status.load(Ordering::SeqCst);
+                async move {
+                    match status {
+                        0 => Ok(Json(list(&["1", "4"]))),
+                        code => Err(StatusCode::from_u16(code).unwrap()),
+                    }
+                }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+/// A signed-in Host whose directory holds viewers 1–5 (1 seen longest ago), viewer 5 an old VIP.
+async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) -> Router {
+    let tmp = db_tempdir();
+    let dir = tmp.path().to_path_buf();
+    toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
+    let mut config = test_config();
+    config.db = db::open(&dir).await.unwrap();
+    for (id, login, name, vip) in [
+        ("1", "mod_one", "阿凱", false),
+        ("2", "mod_two", "Berry", false),
+        ("3", "vip_one", "小魚", false),
+        ("4", "sub_one", "橘子", false),
+        ("5", "old_vip", "old_vip", true),
+    ] {
+        sqlx::query(
+            "INSERT INTO viewers (twitch_user_id, login, display_name, vip, first_seen_at, last_seen_at) \
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(login)
+        .bind(name)
+        .bind(vip)
+        .bind(format!("2026-11-0{id}T10:00:00.000000Z"))
+        .bind(format!("2026-11-0{id}T10:00:00.000000Z"))
+        .execute(&config.db)
+        .await
+        .unwrap();
+    }
+    config.data_dir = dir;
+    keep_alive(&mut config, tmp);
+    config.twitch_secrets = Arc::new(SignedIn(scopes));
+    config.twitch.helix = fake_helix(channel.clone()).await;
+    host_app(config)
+}
+
+async fn call(app: &Router, method: Method, uri: &str) -> (StatusCode, serde_json::Value) {
+    let req = get_req(uri, "127.0.0.1:47810")
+        .method(method)
+        .header(header::ORIGIN, "http://127.0.0.1:47810")
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let res = app.clone().oneshot(req).await.unwrap();
+    let status = res.status();
+    let body = axum::body::to_bytes(res.into_body(), 65536).await.unwrap();
+    (status, serde_json::from_slice(&body).unwrap_or_default())
+}
+
+fn ids(list: &serde_json::Value) -> Vec<&str> {
+    list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v["twitch_user_id"].as_str().unwrap())
+        .collect()
+}
+
+/// The roles of viewer `id` as the list gives them: moderator, VIP, subscriber.
+fn roles(list: &serde_json::Value, id: &str) -> [bool; 3] {
+    let v = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["twitch_user_id"] == id)
+        .unwrap();
+    ["moderator", "vip", "subscriber"].map(|k| v[k].as_bool().unwrap())
+}
+
+#[tokio::test]
+async fn the_list_searches_filters_and_pages_together_most_recently_seen_first() {
+    let app = app_with_viewers(&Channel::default(), SCOPES).await;
+    let get_list = async |query: &str| {
+        let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{query}")).await;
+        assert_eq!(status, StatusCode::OK, "{query}");
+        body
+    };
+    let all = get_list("").await;
+    assert_eq!(ids(&all), ["5", "4", "3", "2", "1"]);
+    assert_eq!((&all["matching"], &all["total"]), (&5.into(), &5.into()));
+    assert_eq!(all["show_checkins"], true);
+    assert_eq!(all["counter_name"], serde_json::Value::Null);
+
+    let second = get_list("?limit=2&offset=2").await;
+    assert_eq!(ids(&second), ["3", "2"]);
+    assert_eq!(second["matching"], 5);
+
+    // By login or name, ASCII letters ignoring case; `_` is not a wildcard.
+    let mods = get_list("?search=MOD_&limit=1&offset=1").await;
+    assert_eq!(ids(&mods), ["1"]);
+    assert_eq!((&mods["matching"], &mods["total"]), (&2.into(), &5.into()));
+    assert_eq!(ids(&get_list("?search=%E5%B0%8F").await), ["3"]);
+    assert_eq!(ids(&get_list("?search=d%25").await), Vec::<&str>::new());
+
+    assert_eq!(ids(&get_list("?role=vip").await), ["5"]);
+    assert_eq!(
+        ids(&get_list("?role=vip&search=mod").await),
+        Vec::<&str>::new()
+    );
+
+    for bad in ["?role=broadcaster", "?limit=0", "?limit=201", "?offset=-1"] {
+        let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{bad}")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
+        assert_eq!(body["code"], "viewers.invalid_query", "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn a_sync_sets_the_roles_the_lists_give_and_a_failed_one_changes_nothing() {
+    let channel = Channel::default();
+    *channel.broadcaster_type.lock().unwrap() = "affiliate".into();
+    let app = app_with_viewers(&channel, SCOPES).await;
+
+    channel.subscriptions_status.store(500, Ordering::SeqCst);
+    let (status, body) = call(&app, Method::POST, "/api/admin/viewers/sync").await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(body["code"], "twitch.request_refused");
+    let (_, list) = call(&app, Method::GET, "/api/admin/viewers").await;
+    assert_eq!(roles(&list, "5"), [false, true, false], "as before");
+    assert_eq!(roles(&list, "1"), [false, false, false]);
+
+    channel.subscriptions_status.store(0, Ordering::SeqCst);
+    let (status, body) = call(&app, Method::POST, "/api/admin/viewers/sync").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    // 999 is on a list but was never seen: not added.
+    assert_eq!(body["viewers"], 5);
+    let (_, list) = call(&app, Method::GET, "/api/admin/viewers").await;
+    assert_eq!(roles(&list, "1"), [true, false, true]);
+    assert_eq!(roles(&list, "2"), [true, false, false]);
+    assert_eq!(roles(&list, "3"), [false, true, false]);
+    assert_eq!(roles(&list, "4"), [false, false, true]);
+    assert_eq!(roles(&list, "5"), [false, false, false], "no longer a VIP");
+
+    // Neither affiliate nor partner: no subscriber list to read, so a refusing one does not matter.
+    channel.broadcaster_type.lock().unwrap().clear();
+    channel.subscriptions_status.store(400, Ordering::SeqCst);
+    let (status, _) = call(&app, Method::POST, "/api/admin/viewers/sync").await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, list) = call(&app, Method::GET, "/api/admin/viewers").await;
+    assert_eq!(roles(&list, "4"), [false, false, false]);
+
+    let app = app_with_viewers(&channel, &["moderation:read", "channel:read:subscriptions"]).await;
+    let (status, body) = call(&app, Method::POST, "/api/admin/viewers/sync").await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "twitch.scope_required");
+}

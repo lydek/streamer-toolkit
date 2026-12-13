@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import OpenVue from 'openvue/config'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '../i18n'
+import { type Schemas, client } from './api'
+import { setServicesDown, setTwitchOverview } from './status'
+import { testRouter } from './testRouter'
+import ViewersPage from './ViewersPage.vue'
+
+const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
+vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+
+const t = i18n.global.t
+const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
+const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Schemas['ViewerListItem'] => ({
+  twitch_user_id: id,
+  login: `login_${id}`,
+  display_name: `名字 ${id}`,
+  avatar_url: null,
+  moderator: false,
+  vip: false,
+  subscriber: false,
+  checkins: 3,
+  count: 2,
+  last_seen_at: new Date().toISOString(),
+  ...more,
+})
+let answer: Schemas['ViewerList']
+let get: ReturnType<typeof vi.fn>, post: ReturnType<typeof vi.fn>
+
+async function page() {
+  const w = mount(ViewersPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  return w
+}
+const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
+const query = () => get.mock.lastCall![1].params.query
+
+beforeEach(() => {
+  answer = { items: [viewer('1', { moderator: true, subscriber: true }), viewer('2', { last_seen_at: '2020-03-02T12:00:00.000Z' })], matching: 120, total: 120, show_checkins: true, counter_name: '猜中' }
+  get = vi.fn(() => ok(structuredClone(answer)))
+  post = vi.fn(() => ok({ viewers: 120 }))
+  vi.spyOn(client, 'GET').mockImplementation(get as never)
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  setTwitchOverview({ status: { state: 'signed_in' }, scopes: ['moderation:read', 'channel:read:vips'] } as never)
+  setServicesDown({ twitch: false, obs: false })
+  toastAdd.mockReset()
+})
+enableAutoUnmount(afterEach)
+afterEach(() => vi.restoreAllMocks())
+
+describe('觀眾清單', () => {
+  it('lists viewers with their roles, check-ins, the first counter and when last seen', async () => {
+    const w = await page()
+    expect(w.text()).toContain(t('viewers.summary', { n: 120 }))
+    expect(w.findAll('thead th').map((th) => th.text())).toEqual([t('viewers.viewer'), t('viewers.role'), t('viewers.checkins'), '猜中', t('viewers.lastSeen'), t('viewers.details')])
+    const [first, second] = w.findAll('tbody tr')
+    expect(first.findAll('.role').map((r) => r.text())).toEqual([t('viewers.roles.moderator'), t('viewers.roles.subscriber')])
+    expect(first.text()).toContain(t('viewers.today'))
+    expect(second.text()).toContain('2020/3/2')
+  })
+
+  it('leaves out the check-in and counter columns when there is nothing for them', async () => {
+    answer = { ...answer, show_checkins: false, counter_name: null }
+    const w = await page()
+    expect(w.findAll('thead th')).toHaveLength(4)
+  })
+
+  it('searches and filters on 搜尋 only, going back to the first page', async () => {
+    const w = await page()
+    await button(w, t('viewers.next')).trigger('click')
+    await flushPromises()
+    expect(query()).toMatchObject({ offset: 50 })
+    expect(w.text()).toContain(t('viewers.page', { page: 2, n: 3 }))
+
+    await w.get('#vw-name').setValue(' fish ')
+    expect(query()).toMatchObject({ offset: 50 })
+    answer = { ...answer, items: [], matching: 0 }
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(query()).toEqual({ search: 'fish', role: undefined, offset: 0 })
+    expect(w.get('.none').text()).toBe(t('viewers.noMatch'))
+  })
+
+  it('says why it cannot sync while Twitch is down or a permission is missing, asking Twitch nothing', async () => {
+    setServicesDown({ twitch: true, obs: false })
+    const w = await page()
+    await button(w, t('viewers.sync')).trigger('click')
+    expect(w.get('.banner').text()).toContain(t('viewers.syncFailed.offline'))
+    expect(w.get('.banner a').text()).toBe(t('viewers.connect'))
+
+    setServicesDown({ twitch: false, obs: false })
+    setTwitchOverview({ status: { state: 'signed_in' }, scopes: [] } as never)
+    await button(w, t('viewers.sync')).trigger('click')
+    expect(w.get('.banner').text()).toContain(t('viewers.syncFailed.scopes'))
+    expect(w.get('.banner button').text()).toBe(t('features.scopes.choose'))
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('syncs and reads the list again, or says the list did not change', async () => {
+    const w = await page()
+    await button(w, t('viewers.sync')).trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/api/admin/viewers/sync')
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('viewers.synced', { n: 120 }) }))
+    expect(get).toHaveBeenCalledTimes(2)
+
+    post.mockImplementationOnce(() => Promise.resolve({ error: { code: 'twitch.request_refused' }, response: new Response(null, { status: 502 }) }))
+    await button(w, t('viewers.sync')).trigger('click')
+    await flushPromises()
+    expect(w.get('.banner').text()).toContain(t('viewers.syncFailed.failed', { reason: t('errors.twitch.request_refused') }))
+  })
+})
