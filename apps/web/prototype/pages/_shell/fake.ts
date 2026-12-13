@@ -94,7 +94,7 @@ export function snapshot() {
     'presentation.queue': [{ payload: queue }],
     'overlay.connections': [{
       payload: {
-        alerts: 1, bgm: 1, break: 1, chat: 1, checkin: 1, clip: 1, counter: 1, credits: 1, health: 1, leaderboard: 1,
+        alerts: 1, bgm: 1, break: 1, chat: 1, checkin: 1, clip: 1, counter: 1, credits: 1, health: 1, leaderboard: 1, 'mic-avatar': 1,
         marathon: 1, other: 0, polls: 1, songs: 1, sound: 1, warnings: 1,
       } satisfies Schemas['OverlayCounts'],
     }],

@@ -536,11 +536,17 @@
       "device": "麥克風",
       "noDevice": "還沒有麥克風",
       "level": "即時音量",
-      "levelNone": "即時音量：還沒有麥克風",
+      "meter": "麥克風音量",
+      "obsDown": "OBS 沒有連上",
+      "connect": "前往連線",
+      "state": {
+        "talk": "講話",
+        "idle": "待機",
+        "afk": "AFK"
+      },
       "threshold": "講話門檻",
       "smoothing": "平滑（不讓敲鍵盤觸發）",
-      "highPass": "擋低頻雜音（高通濾波）",
-      "afk": "多久沒聲音算 AFK",
+      "afk": "多久沒講話算 AFK",
       "afkUnit": "分鐘（0 = 不切換）",
       "animation": "切換動畫",
       "animations": {

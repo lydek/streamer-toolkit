@@ -2,7 +2,7 @@
 //! one falls back to the idle picture). Thin module, no database: `sets.json` and the pictures live together in the
 //! data folder's `mic-avatar/`, and the pictures are read from `GET /media/mic-avatar/{name}` (read-only, no token).
 //! The first set created is in use; the set in use cannot be deleted while another set exists. Admin routes; the
-//! caller adds the token check.
+//! caller adds the token check. `detect` reads the mic and says whether 跳跳 is talking, idle or AFK.
 
 use std::{
     collections::HashSet,
@@ -28,6 +28,9 @@ use toolkit_core::image::ImageFormat;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::admin::{ErrorBody, error};
+
+pub(crate) mod detect;
+pub(crate) use detect::{MicStateEvent, STATE_EVENT};
 
 /// The largest picture accepted.
 const MAX_BYTES: usize = 5 * 1024 * 1024;

@@ -5085,6 +5085,65 @@
         }
       }
     },
+    "/api/admin/mic-avatar/detect": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The mic and tuning in use.",
+        "operationId": "get_detect",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicDetect"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Saves the mic and tuning; they take effect at once. The input is not checked against OBS, which may be closed.",
+        "operationId": "put_detect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicDetect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`mic_avatar.invalid_detect`: a value out of range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/mic-avatar/pictures": {
       "post": {
         "tags": [
@@ -19262,6 +19321,43 @@
           }
         }
       },
+      "MicDetect": {
+        "type": "object",
+        "description": "跳跳's mic and tuning.",
+        "required": [
+          "input",
+          "threshold",
+          "smoothing",
+          "afkMinutes"
+        ],
+        "properties": {
+          "afkMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 to 60 minutes without talking before AFK; 0 never switches.",
+            "minimum": 0
+          },
+          "input": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An OBS input's name (1 to 256 characters); `null`: not chosen. Not the mixer's mic."
+          },
+          "smoothing": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 to 100: how long the level must hold above (talking) or below (idle) the threshold before the state changes.",
+            "minimum": 0
+          },
+          "threshold": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Speaking threshold, 0 to 100 % of the mixer meter's scale (-60 to 0 dB).",
+            "minimum": 0
+          }
+        }
+      },
       "MicPicture": {
         "type": "object",
         "description": "A stored picture.",
@@ -19373,6 +19469,64 @@
           }
         }
       },
+      "MicState": {
+        "type": "object",
+        "description": "The `payload` of a `mic-avatar.state` event.",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/Mood"
+          }
+        }
+      },
+      "MicStateEvent": {
+        "type": "object",
+        "description": "A `mic-avatar.state` event exactly as `/ws/overlay` and `/ws/admin` send it; the snapshot keeps only the latest\none, published once with `idle` at start.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/MicState"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MicStateType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "MicStateType": {
+        "type": "string",
+        "enum": [
+          "mic-avatar.state"
+        ]
+      },
       "MixerMic": {
         "type": "object",
         "properties": {
@@ -19427,6 +19581,15 @@
           "off",
           "monitor_only",
           "monitor_and_output"
+        ]
+      },
+      "Mood": {
+        "type": "string",
+        "description": "What 跳跳 shows.",
+        "enum": [
+          "idle",
+          "talking",
+          "afk"
         ]
       },
       "MusicLibrary": {
@@ -19998,6 +20161,7 @@
           "credits",
           "songs",
           "health",
+          "mic-avatar",
           "other"
         ],
         "properties": {
@@ -20042,6 +20206,10 @@
             "minimum": 0
           },
           "marathon": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mic-avatar": {
             "type": "integer",
             "minimum": 0
           },
@@ -22879,6 +23047,13 @@
               "$ref": "#/components/schemas/LeaderboardEvent"
             },
             "description": "At most one: the latest leaderboard."
+          },
+          "mic-avatar.state": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MicStateEvent"
+            },
+            "description": "At most one: 跳跳's state, published once at start."
           },
           "obs.state": {
             "type": "array",

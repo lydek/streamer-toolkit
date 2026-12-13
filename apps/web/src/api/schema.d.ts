@@ -1611,6 +1611,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mic-avatar/detect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mic and tuning in use. */
+        get: operations["get_detect"];
+        /** Saves the mic and tuning; they take effect at once. The input is not checked against OBS, which may be closed. */
+        put: operations["put_detect"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/mic-avatar/pictures": {
         parameters: {
             query?: never;
@@ -6196,6 +6214,26 @@ export interface components {
             /** @description 1–100 characters after trimming. */
             title: string;
         };
+        /** @description 跳跳's mic and tuning. */
+        MicDetect: {
+            /**
+             * Format: int32
+             * @description 0 to 60 minutes without talking before AFK; 0 never switches.
+             */
+            afkMinutes: number;
+            /** @description An OBS input's name (1 to 256 characters); `null`: not chosen. Not the mixer's mic. */
+            input: string | null;
+            /**
+             * Format: int32
+             * @description 0 to 100: how long the level must hold above (talking) or below (idle) the threshold before the state changes.
+             */
+            smoothing: number;
+            /**
+             * Format: int32
+             * @description Speaking threshold, 0 to 100 % of the mixer meter's scale (-60 to 0 dB).
+             */
+            threshold: number;
+        };
         /** @description A stored picture. */
         MicPicture: {
             name: string;
@@ -6222,6 +6260,27 @@ export interface components {
             active: string | null;
             sets: components["schemas"]["MicSet"][];
         };
+        /** @description The `payload` of a `mic-avatar.state` event. */
+        MicState: {
+            state: components["schemas"]["Mood"];
+        };
+        /**
+         * @description A `mic-avatar.state` event exactly as `/ws/overlay` and `/ws/admin` send it; the snapshot keeps only the latest
+         *     one, published once with `idle` at start.
+         */
+        MicStateEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["MicState"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["MicStateType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        MicStateType: "mic-avatar.state";
         MixerMic: {
             /** @description An OBS input's name; `null`: not chosen. */
             input?: string | null;
@@ -6248,6 +6307,11 @@ export interface components {
          * @enum {string}
          */
         Monitor: "off" | "monitor_only" | "monitor_and_output";
+        /**
+         * @description What 跳跳 shows.
+         * @enum {string}
+         */
+        Mood: "idle" | "talking" | "afk";
         MusicLibrary: {
             playlists: components["schemas"]["MusicPlaylist"][];
             scene_rules: components["schemas"]["SceneRuleBody"][];
@@ -6457,6 +6521,7 @@ export interface components {
             health: number;
             leaderboard: number;
             marathon: number;
+            "mic-avatar": number;
             other: number;
             polls: number;
             songs: number;
@@ -7412,6 +7477,8 @@ export interface components {
             "counter.values": components["schemas"]["CounterValuesEvent"][];
             /** @description At most one: the latest leaderboard. */
             "leaderboard.update": components["schemas"]["LeaderboardEvent"][];
+            /** @description At most one: 跳跳's state, published once at start. */
+            "mic-avatar.state"?: components["schemas"]["MicStateEvent"][];
             /** @description At most one: the latest streaming-software state. */
             "obs.state": components["schemas"]["ObsStateEvent"][];
             /** @description At most one: the latest status. */
@@ -12528,6 +12595,63 @@ export interface operations {
                 };
             };
             /** @description `leaderboard.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_detect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicDetect"];
+                };
+            };
+        };
+    };
+    put_detect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicDetect"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mic_avatar.invalid_detect`: a value out of range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;

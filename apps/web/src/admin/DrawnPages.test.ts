@@ -87,15 +87,15 @@ describe('虛擬形象', () => {
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
   })
 
-  it('跳跳: shows the mic settings with the filter switch disabled and no image sets yet', async () => {
-    const get = vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({ data: path === '/api/admin/mic-avatar/sets' ? { sets: [], active: null } : [], response: new Response(null, { status: 200 }) })) as never)
+  it('跳跳: shows the mic settings and no image sets yet', async () => {
+    vi.stubGlobal('WebSocket', class { close() {} })
+    const get = vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({ data: path === '/api/admin/mic-avatar/sets' ? { sets: [], active: null } : path === '/api/admin/mic-avatar/detect' ? { input: null, threshold: 30, smoothing: 60, afkMinutes: 3 } : [], response: new Response(null, { status: 200 }) })) as never)
     const w = await page(MicAvatarPage, '/mic-avatar')
     await flushPromises()
     expect(w.get('h1').text()).toBe(t('pages.micAvatar.name'))
     expect(w.get('.none').text()).toBe(t('avatar.mic.noSets'))
     expect(button(w, t('avatar.addSet')).attributes('disabled')).toBeUndefined()
     get.mockRestore()
-    expect(w.get('[role="switch"]').attributes('disabled')).toBeDefined()
   })
 
   it('換裝: shows no outfits and no reward to pick', async () => {

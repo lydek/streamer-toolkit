@@ -437,6 +437,19 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.obs_secrets,
         bus.clone(),
     );
+    // 跳跳 reads its mic from OBS's volume meters.
+    let mic_detection = mic_avatar::detect::start(
+        config.data_dir.clone(),
+        bus.clone(),
+        modules.clone(),
+        overlays.clone(),
+        obs.states(),
+        {
+            use toolkit_core::streaming::StreamingSoftware as _;
+            let obs = obs.clone();
+            Arc::new(move || obs.input_meters())
+        },
+    );
     // Background music follows the scene on air: applied when OBS connects, stopped when it goes away.
     let (mut states, music_player) = (obs.states(), player.clone());
     tokio::spawn(async move {
@@ -591,6 +604,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clips::shoutout_routes(shoutouts),
         credits_routes,
         mic_avatar_routes,
+        mic_avatar::detect::routes(mic_detection),
         bgm::routes(music.clone(), player, bus.clone()),
         counter::routes(counters),
         bot::routes(chat_bot),

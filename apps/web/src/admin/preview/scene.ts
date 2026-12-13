@@ -12,9 +12,6 @@ export const modes = [
   { name: '休息', active: false, lines: ['場景「休息中」· 麥克風靜音', '顯示休息中卡片（倒數 10 分鐘）', '聊天室發「休息一下，馬上回來」'] },
 ]
 
-/** 跳跳: the microphone. */
-export const mic = '麥克風（USB Audio）'
-
 /** 換裝: veadotube mini's outfits and the reward that picks one. */
 export const outfits = ['制服', '睡衣', '泳裝', '貓咪裝']
 export const outfitReward = '換衣服（500 點）'
