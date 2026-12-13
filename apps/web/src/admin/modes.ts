@@ -1,0 +1,66 @@
+// 模式: what a saved mode says it does, and what it names that is no longer there.
+import type { Schemas } from './api'
+
+export type Mode = Schemas['Mode']
+export type ModeSource = Schemas['ModeSource']
+export type Playlist = { id: string; name: string }
+
+export const MAX_MODES = 5
+
+/** OBS's volume as a mode keeps it: to 0.1 dB and within what can be set. */
+export const modeDb = (volumeDb: number) => Math.min(26, Math.max(-100, Math.round(volumeDb * 10) / 10))
+
+/** A source's place in its scene: its group (`''` for none) and name. */
+export const sourceKey = (group: string | null | undefined, name: string) => JSON.stringify([group ?? '', name])
+
+/** Every source key a scene's items have, group children included. */
+export const sceneSources = (items: Schemas['SceneItem'][]) =>
+  new Set(items.flatMap((i) => [sourceKey(null, i.source), ...(i.children ?? []).map((c) => sourceKey(i.source, c.source))]))
+
+export interface Missing {
+  kind: 'scene' | 'source' | 'input' | 'playlist'
+  name: string
+}
+
+/** `obs` is judged only while connected (it reports a scene), `playlists` once they were read. */
+export function missingIn(mode: Mode, obs: Schemas['StreamingState'] | undefined, playlists: Playlist[] | undefined): Missing[] {
+  const missing: Missing[] = []
+  if (obs?.scene != null) {
+    const scene = obs.scenes.find((s) => s.name === mode.scene)
+    if (!scene) missing.push({ kind: 'scene', name: mode.scene })
+    else {
+      const there = sceneSources(scene.items)
+      for (const s of mode.sources) if (!there.has(sourceKey(s.group, s.name))) missing.push({ kind: 'source', name: s.name })
+    }
+    for (const a of mode.audio) if (!obs.inputs.some((i) => i.name === a.input)) missing.push({ kind: 'input', name: a.input })
+  }
+  const music = mode.music
+  if (playlists && music?.action === 'play' && !playlists.some((p) => p.id === music.playlist))
+    missing.push({ kind: 'playlist', name: music.name })
+  return missing
+}
+
+type T = (key: string, named?: Record<string, unknown>) => string
+
+/** The card's lines: the scene and its sources, then sound and music. */
+export function summaryOf(mode: Mode, playlists: Playlist[] | undefined, t: T): string[] {
+  const shown = mode.sources.filter((s) => s.shown).length
+  const hidden = mode.sources.length - shown
+  const counts = [shown && t('modes.line.show', { n: shown }), hidden && t('modes.line.hide', { n: hidden })].filter(Boolean)
+  const scene = t('modes.line.scene', { scene: mode.scene })
+  const lines = [counts.length ? `${scene} · ${t('modes.line.sources', { list: counts.join('、') })}` : scene]
+
+  const sound = mode.audio.map((a) =>
+    a.volume_db === null
+      ? t('modes.line.mute', { input: a.input })
+      : t('modes.line.volume', { input: a.input, db: String(a.volume_db).replace('-', '−') }),
+  )
+  const music = mode.music
+  if (music?.action === 'stop') sound.push(t('modes.line.musicStop'))
+  if (music?.action === 'play') {
+    const name = playlists?.find((p) => p.id === music.playlist)?.name ?? music.name
+    sound.push(t('modes.line.musicPlay', { name }))
+  }
+  if (sound.length) lines.push(sound.join(' · '))
+  return lines
+}

@@ -8,7 +8,6 @@ import { SOON_PAGES, showUnbuilt } from './tabs'
 
 // Unbuilt pages drawn ahead of their backend (UI-G), opened in dev mode only; lazy, so release never loads them.
 export const DRAWN: Record<string, () => Promise<unknown>> = {
-  '/modes': () => import('./ModesPage.vue'),
   '/outfits': () => import('./OutfitsPage.vue'),
   '/captions': () => import('./CaptionsPage.vue'),
   '/goals': () => import('./GoalsPage.vue'),
@@ -37,6 +36,7 @@ export const router = createRouter({
     { path: '/checkin-rules', component: () => import('./CheckinRulesPage.vue') },
     { path: '/sounds', component: () => import('./SoundsPage.vue') },
     { path: '/scenes', component: () => import('./ScenesPage.vue') },
+    { path: '/modes', component: () => import('./ModesPage.vue') },
     { path: '/mixer', component: () => import('./MixerPage.vue') },
     { path: '/obs-sources', component: () => import('./ObsSourcesPage.vue') },
     { path: '/music', component: () => import('./MusicPage.vue'), props: { part: 'player' } },

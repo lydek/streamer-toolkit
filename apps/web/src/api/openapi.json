@@ -5784,6 +5784,77 @@
         }
       }
     },
+    "/api/admin/modes": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The saved modes.",
+        "operationId": "modes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Modes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replaces every mode; a mode without a saved one's ID gets a new one. Nothing is checked against OBS or the\nplaylists, which may be closed or gone; the admin UI flags what is missing.",
+        "operationId": "set_modes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Mode"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Modes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB) or `modes.invalid` (not a list of modes, or a source or input listed twice)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/modules": {
       "get": {
         "tags": [
@@ -21001,6 +21072,171 @@
               "null"
             ],
             "description": "An OBS input's name; `null`: not chosen."
+          }
+        }
+      },
+      "Mode": {
+        "type": "object",
+        "description": "One button's worth of settings.",
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "scene",
+          "sources",
+          "audio",
+          "music"
+        ],
+        "properties": {
+          "audio": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModeAudio"
+            },
+            "description": "The inputs it mutes or sets."
+          },
+          "icon": {
+            "$ref": "#/components/schemas/ModeIcon"
+          },
+          "id": {
+            "type": "string",
+            "description": "UUID v7, assigned by the Host; empty for a new one."
+          },
+          "music": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModeMusic",
+                "description": "The background music; `null`: left as it is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string",
+            "description": "The scene it switches to."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModeSource"
+            },
+            "description": "The scene's sources it shows or hides."
+          }
+        }
+      },
+      "ModeAudio": {
+        "type": "object",
+        "required": [
+          "input",
+          "volume_db"
+        ],
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "volume_db": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "`null`: muted. Otherwise unmuted at this volume in dB."
+          }
+        }
+      },
+      "ModeIcon": {
+        "type": "string",
+        "enum": [
+          "microphone",
+          "comments",
+          "moon",
+          "desktop",
+          "star"
+        ]
+      },
+      "ModeMusic": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "stop"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "playlist",
+              "name",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "play"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name when chosen, shown once the playlist is gone."
+              },
+              "playlist": {
+                "type": "string",
+                "description": "A playlist's ID."
+              }
+            }
+          }
+        ]
+      },
+      "ModeSource": {
+        "type": "object",
+        "description": "A source by name, not by item ID: every item of that name in the scene (or the group) gets the choice.",
+        "required": [
+          "group",
+          "name",
+          "shown"
+        ],
+        "properties": {
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The group it is in; `null` for the scene's own items."
+          },
+          "name": {
+            "type": "string"
+          },
+          "shown": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Modes": {
+        "type": "object",
+        "required": [
+          "modes"
+        ],
+        "properties": {
+          "modes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mode"
+            },
+            "description": "In the broadcaster's order."
           }
         }
       },

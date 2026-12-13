@@ -137,7 +137,7 @@ export const GROUPS: TabGroup[] = [
       icon: 'pi pi-clone',
       pages: [
         { path: '/scenes', label: 'modules.names.scene', icon: 'pi pi-images', tint: 'blue' },
-        { ...soon('/modes', 'modes', 'pi pi-sliders-v'), tint: 'blue' },
+        { path: '/modes', label: 'pages.modes.name', icon: 'pi pi-sliders-v', tint: 'blue' },
         { path: '/mixer', label: 'pages.mixer.name', icon: 'pi pi-sliders-v', tint: 'blue' },
         { path: '/obs-sources', label: 'pages.obsSources.name', icon: 'pi pi-clone', tint: 'blue' },
       ],

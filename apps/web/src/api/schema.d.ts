@@ -1789,6 +1789,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The saved modes. */
+        get: operations["modes"];
+        /**
+         * Replaces every mode; a mode without a saved one's ID gets a new one. Nothing is checked against OBS or the
+         *     playlists, which may be closed or gone; the admin UI flags what is missing.
+         */
+        put: operations["set_modes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/modules": {
         parameters: {
             query?: never;
@@ -6779,6 +6800,52 @@ export interface components {
         MixerMic: {
             /** @description An OBS input's name; `null`: not chosen. */
             input?: string | null;
+        };
+        /** @description One button's worth of settings. */
+        Mode: {
+            /** @description The inputs it mutes or sets. */
+            audio: components["schemas"]["ModeAudio"][];
+            icon: components["schemas"]["ModeIcon"];
+            /** @description UUID v7, assigned by the Host; empty for a new one. */
+            id: string;
+            music: components["schemas"]["ModeMusic"] | null;
+            name: string;
+            /** @description The scene it switches to. */
+            scene: string;
+            /** @description The scene's sources it shows or hides. */
+            sources: components["schemas"]["ModeSource"][];
+        };
+        ModeAudio: {
+            input: string;
+            /**
+             * Format: float
+             * @description `null`: muted. Otherwise unmuted at this volume in dB.
+             */
+            volume_db: number | null;
+        };
+        /** @enum {string} */
+        ModeIcon: "microphone" | "comments" | "moon" | "desktop" | "star";
+        ModeMusic: {
+            /** @enum {string} */
+            action: "stop";
+        } | {
+            /** @enum {string} */
+            action: "play";
+            /** @description Its name when chosen, shown once the playlist is gone. */
+            name: string;
+            /** @description A playlist's ID. */
+            playlist: string;
+        };
+        /** @description A source by name, not by item ID: every item of that name in the scene (or the group) gets the choice. */
+        ModeSource: {
+            /** @description The group it is in; `null` for the scene's own items. */
+            group: string | null;
+            name: string;
+            shown: boolean;
+        };
+        Modes: {
+            /** @description In the broadcaster's order. */
+            modes: components["schemas"]["Mode"][];
         };
         ModuleBody: {
             /**
@@ -13860,6 +13927,66 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    modes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modes"];
+                };
+            };
+        };
+    };
+    set_modes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mode"][];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modes"];
+                };
+            };
+            /** @description `modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB) or `modes.invalid` (not a list of modes, or a source or input listed twice) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `settings.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

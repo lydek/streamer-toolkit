@@ -79,6 +79,9 @@ pub struct Settings {
     /// The OBS input the mixer treats as the mic (its tile mutes it). `None`: not chosen; it is never guessed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mixer_mic: Option<String>,
+    /// 模式, in the broadcaster's order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub modes: Vec<crate::modes::Mode>,
     /// Services the broadcaster chose not to use, and the modules turned off for that. `None`: both in use.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub services: Option<ServiceUse>,
@@ -768,6 +771,7 @@ impl Default for Settings {
             chat_display: None,
             after_numbers: None,
             mixer_mic: None,
+            modes: Vec::new(),
             services: None,
             tab_bar: None,
             text_size: None,

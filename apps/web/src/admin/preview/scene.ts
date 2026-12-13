@@ -1,17 +1,6 @@
 // Example data for the scene and avatar pages drawn ahead of their backend, as the prototype shows them. Each page
 // imports this under a literal `if (import.meta.env.DEV)`, so a release build leaves it out.
 
-/** 模式: what each mode switches, as the prototype's summary lines. */
-export const modes = [
-  {
-    name: '唱歌',
-    active: true,
-    lines: ['場景「唱歌」· 顯示 6 個、隱藏 2 個來源', '麥克風 開 · 桌面音效 −12 dB · 背景音樂 停止', '暫停 Clip 播放', '聊天室發「開始唱歌囉！可以點歌了」'],
-  },
-  { name: '聊天', active: false, lines: ['場景「聊天」', '背景音樂「聊天時段」', '點歌獎勵暫停'] },
-  { name: '休息', active: false, lines: ['場景「休息中」· 麥克風靜音', '顯示休息中卡片（倒數 10 分鐘）', '聊天室發「休息一下，馬上回來」'] },
-]
-
 /** 換裝: veadotube mini's outfits and the reward that picks one. */
 export const outfits = ['制服', '睡衣', '泳裝', '貓咪裝']
 export const outfitReward = '換衣服（500 點）'

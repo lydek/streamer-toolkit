@@ -6,6 +6,7 @@ use std::sync::Arc;
 use axum::{Router, routing::get};
 use toolkit_core::time::Timestamp;
 
+use crate::modes;
 use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_filter_ports, chat_log, chat_roles, chat_window,
@@ -499,6 +500,9 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     let after_numbers = after_numbers::routes(config.data_dir.clone());
     let mixer = mixer::routes(config.data_dir.clone());
+    let modes = modes::routes(modes::ModesState {
+        data_dir: config.data_dir.clone(),
+    });
     let services_dir = config.data_dir.clone();
     let tab_bar = tab_bar::routes(config.data_dir.clone());
     let text_size = text_size::routes(config.data_dir.clone());
@@ -645,6 +649,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         chat_window,
         after_numbers,
         mixer,
+        modes,
         services,
         tab_bar,
         text_size,
