@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: 5b25af2b39e522ad5285fb6502f72119b1b9488010a641dba603e06ddadc3b93 -->
+<!-- source: docs/dev.md source-sha256: f6df746ab1e09ba48247a16e7d1015053c5782fc745d8923e351888da8c0a3f7 -->
 [繁體中文](../dev.md) | **English**
 
 # Development
@@ -87,7 +87,7 @@ Only the portable zip is released. Pushing a `v*` tag makes `.github/workflows/r
 Steps: bump the version in all three places through a PR and merge it, then tag `v<version>` on `main` and push the tag; when the workflow is done, download the draft's zip from GitHub Releases, verify the checksum, extract and start it on a Windows machine without developer tools, and only then publish.
 
 ## Prototype app
-`apps/web/prototype/` is a UI prototype made of the app's own code and a fake Host: pages that did not change are the app's source, and a page is copied only when it changes. It lives next to the single file `prototype/ui-v2.html`, and only one of them counts for a given screen: all of the single file's screens have been moved into the prototype app, and design changes go to the prototype app first; a screen is marked "moved to the prototype app" in the single file only once both are confirmed to match, and is changed only in the prototype app afterwards.
+`apps/web/prototype/` is a UI prototype made of the app's own code and a fake Host: pages that did not change are the app's source, and a page is copied only when it changes. All of the single file `prototype/ui-v2.html`'s screens have been moved into the prototype app and compared one by one; the single file is frozen (marked at its top) and is no longer changed, and design changes go only to the prototype app.
 
 - Start: `pnpm proto:dev`, then open `http://127.0.0.1:5191/admin/` (when the port is taken, Vite takes the next one and prints it, so several worktrees can run at once). It needs no Host, OBS or Twitch; unbuilt pages and example data are always on.
 - One folder per page, `pages/<name>/`. Adding a page only adds files; there is no shared list:
@@ -196,7 +196,7 @@ A soft limit, not checked in CI. Whether to split a file depends on how many rea
 - Scope changes go into `scope.md`; layer or module rule changes go into `architecture.md`; tech choice changes get one line in the change log of `decisions.md`.
 - To-dos and ideas become GitHub Issues, not documents.
 - No ADRs, research documents or quality checklists. `docs/archive/` holds early drafts, is listed in `.gitignore`, exists only locally, and is reference only, not instructions.
-- The UI target is the clickable prototype `prototype/ui-v2.html` (for screens already moved, the prototype app is authoritative; see "Prototype app"): it is tracked in git, so every branch has the same copy, and it holds only fake data. Change a screen there first and split issues only after it is agreed; its changes go through commits and PRs like any other file. To view it, run `python -m http.server 5180 --bind 127.0.0.1` in the repo root and open `http://localhost:5180/prototype/ui-v2.html`; opening the file directly cannot read `localStorage`, so the page stops at an old layout. Its icons load from `apps/web/node_modules/@openvue/openicons`, so install the dependencies first. GitHub Pages (`https://lydek.github.io/streamer-toolkit/`) publishes the prototype app, not this single file (see "Publishing" under the prototype app).
+- The UI target is the prototype app (see "Prototype app"): change a screen there first and split issues only after it is agreed; its changes go through commits and PRs like any other file. The earlier target, the single file `prototype/ui-v2.html`, is frozen and kept for reference only: it is tracked in git and holds only fake data. To view the single file, run `python -m http.server 5180 --bind 127.0.0.1` in the repo root and open `http://localhost:5180/prototype/ui-v2.html`; opening the file directly cannot read `localStorage`, so the page stops at an old layout. Its icons load from `apps/web/node_modules/@openvue/openicons`, so install the dependencies first. GitHub Pages (`https://lydek.github.io/streamer-toolkit/`) publishes the prototype app, not this single file (see "Publishing" under the prototype app).
 
 ## Language
 - `README.md` and `docs/` (including `docs/modules/`) are bilingual: Traditional Chinese is the only authoritative version, and the English version lives under `docs/en/` at the matching path (`docs/<path>` maps to `docs/en/<path>`, `README.md` to `docs/en/README.md`). `docs/archive/` is not translated. `AGENTS.md` is English only.

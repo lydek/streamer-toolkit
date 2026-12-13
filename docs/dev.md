@@ -86,7 +86,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 步驟：用 PR 把三處版本改成新版本並合併，在 `main` 上打 `v<版本>` tag 並推上去；workflow 完成後到 GitHub Releases 下載草稿的 zip，核對檢查碼，在沒裝開發工具的 Windows 上解壓縮並啟動，確認後才按發布。
 
 ## 原型 app
-`apps/web/prototype/` 是用 app 自己的程式加上假 Host 的介面原型：沒改的頁面就是 app 的原始碼，改到哪頁才複製哪頁。它和單檔 `prototype/ui-v2.html` 並存，同一個畫面只有一邊算數：單檔的畫面已全部搬進原型 app，設計先改原型 app；確認兩邊一致後才在單檔標明「已移到原型 app」，標明後只改原型 app。
+`apps/web/prototype/` 是用 app 自己的程式加上假 Host 的介面原型：沒改的頁面就是 app 的原始碼，改到哪頁才複製哪頁。單檔 `prototype/ui-v2.html` 的畫面已全部搬進原型 app 並逐一對照過，單檔已凍結（開頭有標示），不再修改；設計只改原型 app。
 
 - 啟動：`pnpm proto:dev`，開 `http://127.0.0.1:5191/admin/`（port 被佔用時 Vite 換下一個並印出來，多個 worktree 可以同時開）。不需要 Host、OBS 或 Twitch；還沒做的頁面和範例資料一律開著。
 - 一頁一個資料夾 `pages/<名稱>/`，加一頁只新增檔案，沒有共用清單：
@@ -195,7 +195,7 @@ CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`
 - 功能範圍改了就改 `scope.md`；分層或模組規則改了就改 `architecture.md`；技術選型改了就在 `decisions.md` 的變更紀錄寫一行。
 - 待辦與想法開 GitHub Issue，不寫進文件。
 - 不寫 ADR、研究文件、品質清單。`docs/archive/` 是早期草稿，已列入 `.gitignore`，只存在本機，僅供參考，不是指令。
-- 介面的目標是可點的 prototype `prototype/ui-v2.html`（已搬走的畫面以原型 app 為準，見「原型 app」）：進 git，每個分支都是同一份，裡面只放假資料。畫面要改先改它，確認後才拆 issue，改動和其他檔案一樣走 commit 與 PR。檢視時在 repo 根目錄執行 `python -m http.server 5180 --bind 127.0.0.1`，再開 `http://localhost:5180/prototype/ui-v2.html`；直接開檔案讀不到 `localStorage`，畫面會停在舊版面。圖示讀 `apps/web/node_modules/@openvue/openicons`，要先裝好相依套件。GitHub Pages `https://lydek.github.io/streamer-toolkit/` 發佈的是原型 app，不是這個單檔（見「原型 app」的「發佈」）。
+- 介面的目標是原型 app（見「原型 app」）：畫面要改先改它，確認後才拆 issue，改動和其他檔案一樣走 commit 與 PR。之前的目標單檔 `prototype/ui-v2.html` 已凍結，只留作參考：進 git，裡面只放假資料。檢視單檔時在 repo 根目錄執行 `python -m http.server 5180 --bind 127.0.0.1`，再開 `http://localhost:5180/prototype/ui-v2.html`；直接開檔案讀不到 `localStorage`，畫面會停在舊版面。圖示讀 `apps/web/node_modules/@openvue/openicons`，要先裝好相依套件。GitHub Pages `https://lydek.github.io/streamer-toolkit/` 發佈的是原型 app，不是這個單檔（見「原型 app」的「發佈」）。
 
 ## 語言
 - `README.md` 與 `docs/`（含 `docs/modules/`）都雙語：繁體中文為唯一權威版本，英文版放在 `docs/en/`，路徑與中文版對應（`docs/<路徑>` 對應 `docs/en/<路徑>`，`README.md` 對應 `docs/en/README.md`）。`docs/archive/` 不翻譯。`AGENTS.md` 只有英文。
