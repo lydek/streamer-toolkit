@@ -8,7 +8,8 @@
             <h3 id="av-vtuberPlus" class="tbl-head">{{ t('avatar.apps.vtuberPlus') }}</h3>
             <RouterLink to="/settings/connections#vtuber-plus" class="p-button p-button-sm p-button-secondary">{{ t('avatar.setup') }}</RouterLink>
           </div>
-          <p class="empty-cell">
+          <!-- The address is copied when setting VTuber Plus up, so the line can be highlighted. -->
+          <p class="empty-cell copyable">
             {{ status?.connected ? t('avatar.connected', { url: `ws://${status.address}/vtplus` }) : t('avatar.notConnected') }}
           </p>
           <dl class="health">
