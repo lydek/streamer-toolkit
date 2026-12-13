@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// Published when someone is marked as a test account, unmarked or deleted; the leaderboard is worked out again.
+pub(crate) const CHANGED: &str = "viewers.changed";
+
 /// How many changes a history lists.
 const HISTORY_LISTED: u32 = 100;
 
@@ -17,6 +20,8 @@ pub(crate) struct ViewerDetails {
     moderator: bool,
     vip: bool,
     subscriber: bool,
+    /// A test account: left out of the leaderboard and the credits.
+    test: bool,
     /// RFC 3339.
     first_seen_at: String,
     /// `null` with check-ins off.
@@ -57,6 +62,9 @@ pub(crate) enum ViewerChangeKind {
     CheckIn,
     /// `amount` stamps deducted, with `reason`.
     Deduction,
+    /// Marked as a test account.
+    MarkedTest,
+    UnmarkedTest,
 }
 
 /// One change made by hand. `user_name` and `reason` are raw text: escape them when rendering.
@@ -86,7 +94,7 @@ async fn history_of(
     twitch_user_id: Option<&str>,
 ) -> Result<Vec<ViewerHistoryEntry>, sqlx::Error> {
     let records = checkin::hand_records(db, twitch_user_id, HISTORY_LISTED).await?;
-    Ok(records
+    let mut history: Vec<ViewerHistoryEntry> = records
         .into_iter()
         .map(|r| {
             let (kind, business_day, amount, reason) = match r.change {
@@ -110,7 +118,24 @@ async fn history_of(
                 reason,
             }
         })
-        .collect())
+        .collect();
+    let listed = viewers::changes(db, twitch_user_id, HISTORY_LISTED).await?;
+    history.extend(listed.into_iter().map(|c| ViewerHistoryEntry {
+        kind: match c.kind {
+            viewers::ChangeKind::MarkedTest => ViewerChangeKind::MarkedTest,
+            viewers::ChangeKind::UnmarkedTest => ViewerChangeKind::UnmarkedTest,
+        },
+        at: c.at,
+        twitch_user_id: c.twitch_user_id,
+        user_name: c.display_name,
+        business_day: None,
+        amount: None,
+        reason: None,
+    }));
+    // Both times are RFC 3339 UTC to the millisecond, so text order is time order.
+    history.sort_by(|a, b| b.at.cmp(&a.at));
+    history.truncate(HISTORY_LISTED as usize);
+    Ok(history)
 }
 
 fn not_found() -> Response {
@@ -186,6 +211,7 @@ async fn details(s: &AdminState, id: &str) -> Result<Option<ViewerDetails>, sqlx
         moderator: v.moderator,
         vip: v.vip,
         subscriber: v.subscriber,
+        test: v.is_test,
         first_seen_at: v.first_seen_at,
         checkin,
         counters: counters
@@ -222,4 +248,89 @@ pub(super) async fn viewer_checkin_id(
         Ok(id) => Json(ViewerCheckinId { id }).into_response(),
         Err(e) => viewer_list::storage_error(e),
     }
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub(crate) struct ViewerTestBody {
+    test: bool,
+}
+
+/// What the routes that change the directory need.
+#[derive(Clone)]
+struct Changing {
+    db: sqlx::SqlitePool,
+    bus: Arc<toolkit_core::bus::EventBus>,
+}
+
+impl Changing {
+    fn announce(&self) {
+        self.bus.publish(toolkit_core::bus::Event {
+            id: uuid::Uuid::now_v7().to_string(),
+            event_type: CHANGED,
+            version: 1,
+            occurred_at: toolkit_core::time::millis(toolkit_core::time::Timestamp::now()),
+            source: Source::System,
+            payload: serde_json::json!({}),
+        });
+    }
+
+    /// The answer to a change of one viewer; `found` is `false` for someone not in the directory.
+    fn done(&self, found: Result<bool, sqlx::Error>) -> Response {
+        match found {
+            Ok(true) => {
+                self.announce();
+                StatusCode::NO_CONTENT.into_response()
+            }
+            Ok(false) => not_found(),
+            Err(e) => viewer_list::storage_error(e),
+        }
+    }
+}
+
+/// The routes that change who is in the directory, or how they count. Admin only: the console listener has none.
+pub(crate) fn change_routes(db: sqlx::SqlitePool, bus: Arc<toolkit_core::bus::EventBus>) -> Router {
+    Router::new()
+        .route("/api/admin/viewers/{twitch_user_id}", delete(delete_viewer))
+        .route(
+            "/api/admin/viewers/{twitch_user_id}/test",
+            put(set_viewer_test),
+        )
+        .with_state(Changing { db, bus })
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/admin/viewers/{twitch_user_id}/test",
+    tag = "admin",
+    params(("twitch_user_id" = String, Path)),
+    request_body = ViewerTestBody,
+    responses(
+        (status = 204),
+        (status = 404, description = "`viewers.not_found`", body = ErrorBody),
+        (status = 500, description = "`viewers.storage_failed`", body = ErrorBody),
+    )
+)]
+async fn set_viewer_test(
+    State(s): State<Changing>,
+    Path(id): Path<String>,
+    Json(body): Json<ViewerTestBody>,
+) -> Response {
+    s.done(viewers::set_test(&s.db, &id, body.test).await)
+}
+
+/// Takes a viewer out of the directory, with their test flag and history here. Check-ins, deductions, counters and
+/// chat logs stay.
+#[utoipa::path(
+    delete,
+    path = "/api/admin/viewers/{twitch_user_id}",
+    tag = "admin",
+    params(("twitch_user_id" = String, Path)),
+    responses(
+        (status = 204),
+        (status = 404, description = "`viewers.not_found`", body = ErrorBody),
+        (status = 500, description = "`viewers.storage_failed`", body = ErrorBody),
+    )
+)]
+async fn delete_viewer(State(s): State<Changing>, Path(id): Path<String>) -> Response {
+    s.done(viewers::delete(&s.db, &id).await)
 }

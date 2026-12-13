@@ -80,6 +80,8 @@ pub struct SessionCounts {
 pub struct ActivityEntry {
     /// The alert's ID (Twitch's message ID), as the alerts module knows it.
     pub alert_id: String,
+    /// Twitch's user ID; `None` for an anonymous gift or cheer.
+    pub user_id: Option<String>,
     /// `follow`, `subscribe`, `resubscribe`, `gift`, `cheer` or `raid`.
     pub kind: String,
     /// `None` for an anonymous gift or cheer.
@@ -104,7 +106,7 @@ pub async fn activity_between(
     limit: u32,
 ) -> Result<Vec<ActivityEntry>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT twitch_message_id AS alert_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
+        "SELECT twitch_message_id AS alert_id, user_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
          message, occurred_at FROM \
          (SELECT * FROM activity_events WHERE gifted = 0 AND (?1 IS NULL OR occurred_at >= ?1) \
           AND (?2 IS NULL OR occurred_at < ?2) ORDER BY occurred_at DESC, id DESC LIMIT ?3) ORDER BY occurred_at, id",
@@ -126,8 +128,8 @@ pub enum Ranking {
 }
 
 /// The top `limit` viewers from `from` until `until` (open ends when `None`), most first: name and amount. Logins in
-/// `exclude` (lowercase), the Twitch user `exclude_id` under any login it ever had, and anonymous gifts or cheers are
-/// left out; simulated events are never stored. A viewer goes by the login and name of their latest entry counted, so
+/// `exclude` (lowercase), the Twitch users `exclude_ids` under any login they ever had, and anonymous gifts or cheers
+/// are left out; simulated events are never stored. A viewer goes by the login and name of their latest entry counted, so
 /// a rename shows.
 pub async fn ranking(
     pool: &SqlitePool,
@@ -135,7 +137,7 @@ pub async fn ranking(
     from: Option<Timestamp>,
     until: Option<Timestamp>,
     exclude: &[&str],
-    exclude_id: Option<&str>,
+    exclude_ids: &[String],
     limit: u32,
 ) -> Result<Vec<(String, u64)>, sqlx::Error> {
     // Static queries: one per ranking.
@@ -145,7 +147,7 @@ pub async fn ranking(
              ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY occurred_at DESC, id DESC) AS latest \
              FROM activity_events WHERE kind = 'cheer' AND user_id IS NOT NULL \
              AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2) \
-             AND (?3 IS NULL OR user_id <> ?3)) \
+             AND user_id NOT IN (SELECT value FROM json_each(?3))) \
              SELECT LOWER(COALESCE(MAX(CASE WHEN latest = 1 THEN user_login END), '')), \
              COALESCE(MAX(CASE WHEN latest = 1 THEN user_name END), ''), SUM(COALESCE(amount, 0)) AS total \
              FROM ranked GROUP BY user_id ORDER BY total DESC, MIN(occurred_at)"
@@ -155,7 +157,7 @@ pub async fn ranking(
              ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY occurred_at DESC, id DESC) AS latest \
              FROM activity_events WHERE kind = 'gift' AND user_id IS NOT NULL \
              AND (?1 IS NULL OR occurred_at >= ?1) AND (?2 IS NULL OR occurred_at < ?2) \
-             AND (?3 IS NULL OR user_id <> ?3)) \
+             AND user_id NOT IN (SELECT value FROM json_each(?3))) \
              SELECT LOWER(COALESCE(MAX(CASE WHEN latest = 1 THEN user_login END), '')), \
              COALESCE(MAX(CASE WHEN latest = 1 THEN user_name END), ''), SUM(COALESCE(amount, 0)) AS total \
              FROM ranked GROUP BY user_id ORDER BY total DESC, MIN(occurred_at)"
@@ -164,7 +166,7 @@ pub async fn ranking(
     let rows: Vec<(String, String, i64)> = sqlx::query_as(sql)
         .bind(from.map(time_text))
         .bind(until.map(time_text))
-        .bind(exclude_id)
+        .bind(serde_json::json!(exclude_ids).to_string())
         .fetch_all(pool)
         .await?;
     Ok(rows
@@ -182,7 +184,7 @@ pub async fn session_entries(
     session_id: &str,
 ) -> Result<Vec<ActivityEntry>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT twitch_message_id AS alert_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
+        "SELECT twitch_message_id AS alert_id, user_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
          message, occurred_at FROM activity_events WHERE session_id = ? AND kind <> 'gift' ORDER BY occurred_at, id",
     )
     .bind(session_id)
@@ -197,7 +199,7 @@ pub async fn session_supporters(
     session_id: &str,
 ) -> Result<Vec<ActivityEntry>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT twitch_message_id AS alert_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
+        "SELECT twitch_message_id AS alert_id, user_id, kind, user_name, tier, months, count, bits, viewers, gifted, \
          message, occurred_at FROM activity_events WHERE session_id = ? AND NOT gifted ORDER BY occurred_at, id",
     )
     .bind(session_id)
@@ -836,14 +838,12 @@ pub(crate) mod tests {
         );
         for by in [Ranking::Bits, Ranking::Gifts] {
             assert_eq!(
-                ranking(&pool, by, from, until, &[], None, 10)
-                    .await
-                    .unwrap(),
+                ranking(&pool, by, from, until, &[], &[], 10).await.unwrap(),
                 [("Kai".to_owned(), 500), ("Ann".to_owned(), 160)],
                 "{by:?}"
             );
             assert_eq!(
-                ranking(&pool, by, from, until, &["ann"], None, 10)
+                ranking(&pool, by, from, until, &["ann"], &[], 10)
                     .await
                     .unwrap(),
                 [("Kai".to_owned(), 500)],
@@ -851,7 +851,7 @@ pub(crate) mod tests {
             );
             // The user ID leaves out every login it went by, the ones before a rename too.
             assert_eq!(
-                ranking(&pool, by, None, None, &[], Some("u1"), 10)
+                ranking(&pool, by, None, None, &[], &["u1".to_owned()], 10)
                     .await
                     .unwrap(),
                 [("Kai".to_owned(), 500)],

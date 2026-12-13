@@ -180,6 +180,33 @@ async fn the_broadcaster_is_not_thanked_for_chatting() {
 }
 
 #[tokio::test]
+async fn test_accounts_are_thanked_for_nothing() {
+    let pool = crate::db::memory_migrated().await;
+    seed(&pool, false).await;
+    sqlx::query("UPDATE activity_events SET user_id = '2' WHERE user_name = '阿凱'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Redemptions and 小魚's chat are user '1', 阿凱 is '2', and the song request is by user 'v0'.
+    for id in ["1", "2", "v0"] {
+        sqlx::query(
+            "INSERT INTO viewers (twitch_user_id, login, display_name, is_test, first_seen_at, last_seen_at) \
+             VALUES (?, 'x', 'x', 1, '2026-11-01T00:00:00.000000Z', '2026-11-01T00:00:00.000000Z')",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let c = credits(&pool, None).await.unwrap().unwrap();
+    assert_eq!(names(&c.subs), [("莓莓", None), ("橘子", None)]);
+    assert_eq!(names(&c.bits), [("莓莓", Some(100))]);
+    assert_eq!(names(&c.redemptions), []);
+    assert_eq!(names(&c.songs), []);
+    assert_eq!(names(&c.chatters), [("莓莓", Some(2)), ("橘子", Some(1))]);
+}
+
+#[tokio::test]
 async fn a_live_stream_counts_until_now() {
     let pool = crate::db::memory_migrated().await;
     seed(&pool, true).await;

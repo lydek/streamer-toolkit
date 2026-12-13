@@ -394,20 +394,20 @@ async fn chatters_go_by_their_latest_login_and_name_in_the_time_asked() {
         Some(at("2026-11-19T10:30:00Z")),
     );
     assert_eq!(
-        top_chatters(&pool, from, until, &[], None, 10)
+        top_chatters(&pool, from, until, &[], &[], 10)
             .await
             .unwrap(),
         [("Kai".to_owned(), 4), ("Ann".to_owned(), 3)]
     );
     assert_eq!(
-        top_chatters(&pool, from, until, &["ann"], None, 10)
+        top_chatters(&pool, from, until, &["ann"], &[], 10)
             .await
             .unwrap(),
         [("Kai".to_owned(), 4)]
     );
     // The user ID leaves out every login it went by, the ones before a rename too.
     assert_eq!(
-        top_chatters(&pool, None, None, &[], Some("u1"), 10)
+        top_chatters(&pool, None, None, &[], &["u1".to_owned()], 10)
             .await
             .unwrap(),
         [("Kai".to_owned(), 4)]
@@ -437,9 +437,7 @@ async fn a_partner_channels_shared_messages_are_stored_but_never_ranked_or_count
 
     assert_eq!(recent_messages(&pool, 10).await.unwrap().len(), 3);
     assert_eq!(
-        top_chatters(&pool, None, None, &[], None, 10)
-            .await
-            .unwrap(),
+        top_chatters(&pool, None, None, &[], &[], 10).await.unwrap(),
         [("U7".to_owned(), 1)]
     );
     assert_eq!(session_chat_counts(&pool, "s1").await.unwrap().0, 1);
@@ -513,7 +511,7 @@ async fn counting_per_viewer_first_ranks_like_the_window_did() {
         (at(650), at(2400)),
     ] {
         for (exclude, limit) in [(&[][..], 10), (&bots[..], 10), (&bots[..], 3)] {
-            let ranked = top_chatters(&pool, from, until, exclude, None, limit)
+            let ranked = top_chatters(&pool, from, until, exclude, &[], limit)
                 .await
                 .unwrap();
             assert_eq!(ranked.len(), limit as usize);

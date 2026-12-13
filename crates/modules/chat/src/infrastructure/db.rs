@@ -337,15 +337,15 @@ fn push_time_range(
 }
 
 /// The top `limit` chatters from `from` until `until` (open ends when `None`), most messages first, the earlier first
-/// message first on a tie: name and count. Logins in `exclude` (lowercase) and the Twitch user `exclude_id` under any
-/// login it ever had are left out, as are messages from a partner channel in Shared Chat; simulated messages are never
+/// message first on a tie: name and count. Logins in `exclude` (lowercase) and the Twitch users `exclude_ids` under
+/// any login they ever had are left out, as are messages from a partner channel in Shared Chat; simulated messages are never
 /// stored. A viewer goes by the login and name of their latest message in that time, so a rename shows.
 pub async fn top_chatters(
     pool: &SqlitePool,
     from: Option<Timestamp>,
     until: Option<Timestamp>,
     exclude: &[&str],
-    exclude_id: Option<&str>,
+    exclude_ids: &[String],
     limit: u32,
 ) -> Result<Vec<(String, u64)>, sqlx::Error> {
     // Counted per viewer on the `chat_messages_own_user` index alone (the `sharedFrom` term must match it exactly); only
@@ -355,7 +355,7 @@ pub async fn top_chatters(
     let rows: Vec<(String, String, i64)> = sqlx::query_as(
         "WITH counted AS (SELECT user_id, COUNT(*) AS n, MIN(sent_at) AS first FROM chat_messages \
          WHERE (?1 IS NULL OR sent_at >= ?1) AND (?2 IS NULL OR sent_at < ?2) \
-         AND json_extract(payload, '$.sharedFrom') IS NULL AND (?4 IS NULL OR user_id <> ?4) \
+         AND json_extract(payload, '$.sharedFrom') IS NULL AND user_id NOT IN (SELECT value FROM json_each(?4)) \
          GROUP BY user_id ORDER BY n DESC, first LIMIT ?3) \
          SELECT LOWER(COALESCE(json_extract(m.payload, '$.userLogin'), '')), \
          COALESCE(json_extract(m.payload, '$.userName'), ''), c.n \
@@ -367,7 +367,7 @@ pub async fn top_chatters(
     .bind(from.map(time_text))
     .bind(until.map(time_text))
     .bind(ranked)
-    .bind(exclude_id)
+    .bind(serde_json::json!(exclude_ids).to_string())
     .fetch_all(pool)
     .await?;
     Ok(rows

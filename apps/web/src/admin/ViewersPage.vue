@@ -25,7 +25,7 @@
       <RouterLink v-if="note.kind === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('viewers.connect') }}</RouterLink>
       <Button v-else-if="note.kind === 'scopes'" :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
-    <div class="tbl-wrap">
+    <div ref="box" class="tbl-wrap" tabindex="-1">
       <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
       <template v-else-if="list?.matching">
         <table class="table">
@@ -47,6 +47,7 @@
               <td :data-label="t('viewers.role')">
                 <span class="roles">
                   <RoleChip v-for="r in twitchRoles(v)" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
+                  <RoleChip v-if="v.test" kind="test" :name="t('viewers.roles.test')" />
                 </span>
               </td>
               <td v-if="list.show_checkins" :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
@@ -67,7 +68,7 @@
       <div v-else-if="list && !list.total" class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
       <p v-else-if="list" class="none muted">{{ t('viewers.noMatch') }}</p>
     </div>
-    <ViewerDialog ref="dialog" @changed="load" />
+    <ViewerDialog ref="dialog" @changed="load" @removed="afterRemoved" />
     <AppDialog ref="historyEl" class="sheet history" aria-labelledby="vw-history">
       <h2 id="vw-history">{{ t('viewers.history') }}</h2>
       <ViewerHistory :entries="history" named />
@@ -102,7 +103,7 @@ import ViewerHistory from './ViewerHistory.vue'
 
 const PAGE_SIZE = 50
 type Item = Schemas['ViewerListItem']
-type Role = 'moderator' | 'vip' | 'subscriber'
+type Role = 'moderator' | 'vip' | 'subscriber' | 'test'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -111,7 +112,7 @@ const feature = FEATURES.find((f) => f.id === 'viewers')!
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
-const roles = computed(() => (['', 'subscriber', 'moderator', 'vip'] as const).map((value) => ({ value, label: t(`viewers.roles.${value || 'all'}`) })))
+const roles = computed(() => (['', 'subscriber', 'moderator', 'vip', 'test'] as const).map((value) => ({ value, label: t(`viewers.roles.${value || 'all'}`) })))
 const twitchRoles = (v: Item) => (['moderator', 'vip', 'subscriber'] as const).filter((r) => v[r])
 
 /** 今天, `11/16` this year, `2025/11/16` before that. */
@@ -193,6 +194,13 @@ const grant = () => requestScopes(feature.scopes!, router).catch((e) => toast.ad
 
 const dialog = ref<InstanceType<typeof ViewerDialog>>()
 const historyEl = ref<InstanceType<typeof AppDialog>>()
+const box = ref<HTMLElement>()
+// The row whose 詳細 had the focus is gone.
+async function afterRemoved() {
+  await load()
+  await nextTick()
+  ;(box.value?.querySelector<HTMLElement>('tbody button') ?? box.value)?.focus()
+}
 const history = shallowRef<Schemas['ViewerHistoryEntry'][]>([])
 async function openHistory() {
   try {

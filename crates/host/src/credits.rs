@@ -218,11 +218,17 @@ pub(crate) async fn credits(
         return Ok(None);
     };
     let (from, until) = (session.started_at, session.ended_at);
+    // Test accounts are thanked for nothing.
+    let mut left_out = viewers::test_ids(pool).await?;
+    let test = |id: Option<&str>| id.is_some_and(|id| left_out.iter().any(|t| t == id));
     let (mut raids, mut subs, mut bits, mut follows) = (vec![], vec![], vec![], vec![]);
     for e in activity::session_supporters(pool, &session.id).await? {
         let Some(name) = e.user_name.filter(|n| !n.is_empty()) else {
             continue;
         };
+        if test(e.user_id.as_deref()) {
+            continue;
+        }
         match e.kind.as_str() {
             "raid" => add(&mut raids, name, Some(e.viewers.unwrap_or(0).into())),
             "subscribe" | "resubscribe" | "gift" => add(&mut subs, name, None),
@@ -233,13 +239,18 @@ pub(crate) async fn credits(
     }
     let mut redemptions = vec![];
     for r in redemption::redeemed_between(pool, Some(from), until, u32::MAX).await? {
-        add(&mut redemptions, r.user_name, None);
+        if !test(Some(&r.user_id)) {
+            add(&mut redemptions, r.user_name, None);
+        }
     }
     let mut requesters = vec![];
-    for name in songs::requesters_between(pool, from, until).await? {
-        add(&mut requesters, name, None);
+    for (id, name) in songs::requesters_between(pool, from, until).await? {
+        if !test(Some(&id)) {
+            add(&mut requesters, name, None);
+        }
     }
-    let chatters = chat::top_chatters(pool, Some(from), until, &BOTS, broadcaster, TOP_CHATTERS)
+    left_out.extend(broadcaster.map(str::to_owned));
+    let chatters = chat::top_chatters(pool, Some(from), until, &BOTS, &left_out, TOP_CHATTERS)
         .await?
         .into_iter()
         .map(|(name, n)| CreditName {
