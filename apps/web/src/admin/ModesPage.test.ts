@@ -202,6 +202,7 @@ describe('模式', () => {
     const w = await page()
     expect(w.get('.banner').text()).toContain(t('modes.obsDown'))
     expect(button(w, t('modes.add')).attributes('disabled')).toBeDefined()
+    expect(button(w, t('modes.fromObs')).attributes('disabled')).toBeDefined()
     expect(w.get('.grid').text()).not.toContain(t('modes.gone'))
     await button(w, t('modes.edit')).trigger('click')
     await flushPromises()
@@ -229,6 +230,7 @@ describe('模式', () => {
     const add = button(full, t('modes.add'))
     expect(add.attributes('disabled')).toBeDefined()
     expect(add.element.parentElement!.title).toBe(t('modes.full'))
+    expect(button(full, t('modes.fromObs')).attributes('disabled')).toBeDefined()
   })
 
   it('forgets a taken name when the dialog opens again', async () => {
@@ -352,5 +354,67 @@ describe('模式', () => {
     expect(button(w, t('modes.apply')).attributes('disabled')).toBeDefined()
     modules = []
     await reloadModules()
+  })
+
+  it('starts from what was on air at the click, also when OBS drops while the mic is read', async () => {
+    const w = await page()
+    let answer!: (v: unknown) => void
+    client.GET.mockReturnValueOnce(new Promise((done) => (answer = done)))
+    await button(w, t('modes.fromObs')).trigger('click')
+    ;(live.state as { value: unknown }).value = { status: 'open', lastSeq: 0 }
+    answer(ok({ input: null }))
+    await flushPromises()
+    await w.get('#mode-name').setValue('Now')
+    await submit(w)
+    expect(saved[0]!.scene).toBe('Sing')
+    expect(saved[0]!.audio.map((a) => a.input)).toEqual(['Mic', 'Desktop'])
+  })
+
+  it('starts from what is on air: each source, and the devices and mixer mic as they are', async () => {
+    const now = obs()
+    now.scenes[0]!.items = [item('Chat'), item('Chat', false), item('Logo', false), item('Cameras', true, [item('Face', false)])]
+    now.inputs = [
+      { ...input('Mic', false), muted: false, volumeDb: -6.04 },
+      { ...input('Desktop', true), muted: true },
+      input('Game', false),
+    ]
+    live.state = shallowRef({ status: 'open', lastSeq: 0, obsState: now })
+    client.GET.mockImplementation(async (path: string) =>
+      ok(
+        {
+          '/api/admin/modes': { modes: saved, active: null },
+          '/api/admin/music': { playlists: [] },
+          '/api/admin/mixer/mic': { input: 'Mic' },
+          '/api/admin/modules': [],
+        }[path] ?? null,
+      ),
+    )
+    const w = await page()
+    await button(w, t('modes.fromObs')).trigger('click')
+    await flushPromises()
+    // Groups are open, and two items of one name that differ leave it alone.
+    expect(shown(w, 'Cameras／Face').props('modelValue')).toBe('off')
+    expect(shown(w, 'Chat').props('modelValue')).toBe('keep')
+    await button(w, t('features.cancel')).trigger('click')
+    expect(client.PUT).not.toHaveBeenCalled()
+
+    await button(w, t('modes.fromObs')).trigger('click')
+    await flushPromises()
+    await w.get('#mode-name').setValue('Now')
+    await submit(w)
+    expect(client.PUT.mock.calls[0]![1].body[0]).toMatchObject({
+      scene: 'Sing',
+      sources: [
+        { group: null, name: 'Logo', shown: false },
+        { group: null, name: 'Cameras', shown: true },
+        { group: 'Cameras', name: 'Face', shown: false },
+      ],
+      // OBS's devices first, then the mixer's mic.
+      audio: [
+        { input: 'Desktop', volume_db: null },
+        { input: 'Mic', volume_db: -6 },
+      ],
+      music: null,
+    })
   })
 })

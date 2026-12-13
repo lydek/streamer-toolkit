@@ -133,7 +133,7 @@ import { errorMessage } from '../i18n'
 import { api, ApiError, client, type Schemas } from './api'
 import AppDialog from './AppDialog.vue'
 import { useModules } from './features'
-import { modeDb, type Mode, type ModeSource, type Playlist, sceneSources, sourceKey } from './modes'
+import { capturedMode, modeDb, type Mode, type ModeSource, type Playlist, sceneSources, sourceKey } from './modes'
 import { successToast } from './toasts'
 
 type Choice = 'keep' | 'on' | 'off'
@@ -262,30 +262,36 @@ const musicOptions = computed(() => {
 
 const nameInput = () => document.getElementById('mode-name') as HTMLInputElement | null
 
-/** Opens on a saved mode, or on a new one (every choice 不改, the scene on air picked). */
-function start(from?: Mode) {
-  editing.value = from
-  name.value = from?.name ?? ''
-  icon.value = from?.icon ?? 'microphone'
-  scene.value = from?.scene ?? props.obs?.scene ?? ''
-  music.value = from?.music?.action === 'play' ? from.music.playlist : (from?.music?.action ?? 'keep')
+/** Opens on a saved mode, on what is on air now (`obs`), or on a new one (every choice 不改, that scene picked). */
+async function start(from?: Mode | 'obs') {
+  // As on air at the click: OBS may drop while the mic is read.
+  const onAir = props.obs
+  const gotMic = api(client.GET('/api/admin/mixer/mic'))
+    .then((m) => (mic.value = m.input ?? null))
+    .catch(() => {})
+  // What is on air includes the mixer's mic, so it is read first.
+  if (from === 'obs') await gotMic
+  const filled = from === 'obs' ? capturedMode(onAir!, mic.value) : from
+  editing.value = from === 'obs' ? undefined : from
+  name.value = filled?.name ?? ''
+  icon.value = filled?.icon ?? 'microphone'
+  scene.value = filled?.scene ?? props.obs?.scene ?? ''
+  music.value = filled?.music?.action === 'play' ? filled.music.playlist : (filled?.music?.action ?? 'keep')
   chosen.value = {
     [scene.value]: Object.fromEntries(
-      (from?.sources ?? []).map((s) => [sourceKey(s.group, s.name), { source: s, choice: s.shown ? 'on' : 'off' }]),
+      (filled?.sources ?? []).map((s) => [sourceKey(s.group, s.name), { source: s, choice: s.shown ? 'on' : 'off' }]),
     ),
   }
   audio.value = Object.fromEntries(
-    (from?.audio ?? []).map((a) => [a.input, { state: a.volume_db === null ? 'mute' : 'on', db: a.volume_db === null ? undefined : String(a.volume_db) }]),
+    (filled?.audio ?? []).map((a) => [a.input, { state: a.volume_db === null ? 'mute' : 'on', db: a.volume_db === null ? undefined : String(a.volume_db) }]),
   )
-  open.value = {}
+  // Every group open when what is on air was read, to look it over.
+  open.value = from === 'obs' ? Object.fromEntries(items.value.filter((i) => i.kind === 'group').map((i) => [i.source, true])) : {}
   deleting.value = false
   failed.value = ''
   // The name box outlives the dialog closing, and so would its last complaint.
   nameInput()?.setCustomValidity('')
   dialog.value?.open()
-  void api(client.GET('/api/admin/mixer/mic'))
-    .then((m) => (mic.value = m.input ?? null))
-    .catch(() => {})
 }
 defineExpose({ open: start })
 

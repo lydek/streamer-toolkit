@@ -1,4 +1,4 @@
-<!-- source: docs/architecture.md source-sha256: a149d0cc5ba794551120c3289bb335f2909680b241b0c08a2e772001b15e9081 -->
+<!-- source: docs/architecture.md source-sha256: 3a27e6bd8e4d872cbc27604d869372181847f26fe91fa367b3f169219e26b370 -->
 [繁體中文](../architecture.md) | **English**
 
 # Architecture
@@ -320,6 +320,7 @@ Twitch's official documentation is the source for these numbers; update this sec
 - A mode uses several modules at once (OBS, background music and more), so it lives in the Host (`crates/host/src/modes.rs`) instead of a module crate. The list is stored in `settings.json` under `modes` and travels with backups.
 - Admin API `GET /api/admin/modes` and `PUT /api/admin/modes` (replaces the whole list and returns what was saved): at most 5; the name is 1 to 20 characters after trimming and unique; a scene is required; volume is -100 to 26 dB; the Host assigns `id` and keeps a saved one. Saving does not check that the scene, sources, audio inputs or playlist exist: the admin UI flags the missing ones (scene, sources and audio are judged only while OBS is connected).
 - Sources are stored by name (plus the group name for group children), not by scene item id; same-named sources in one scene all get the choice. Choosing 開啟 for a sound prefills OBS's current volume (left empty, and required, when OBS does not list the device).
+- "Create from the current OBS screen" has the admin UI build a draft from the current OBS state (the scene on air, whether each source is shown, mute or volume of OBS's audio devices and the mixer mic, volume rounded to 0.1 dB; same-named sources that differ are left alone). It is created only on save.
 - The modes page belongs to the "scenes and modes" feature and has no switch of its own.
 - `POST /api/admin/modes/{id}/apply` shows/hides sources (first, so the wrong ones never flash on air), switches the scene, sets the audio and then the background music. A step that fails does not stop the others; the response lists them in `failed` (`step`, `name`, `code`). Without OBS it answers 409 `obs.not_connected` and does nothing. One apply runs at a time (a `PUT` waits for it too), and before releasing it waits at most 2 seconds for OBS to report the new scene. In studio mode it still switches the program scene directly. With background music turned off the music is skipped, which is not a failure.
 - When a mode sets the background music, after the switch the scene rules act once (`BgmPlayer::scene_changed`) and then the mode's music plays or stops: the mode wins, and later reports of the same scene change nothing; losing OBS does not stop it, and reconnecting to the same scene does not rerun the scene rules. With the mode's music left alone, the scene rules work as usual.
