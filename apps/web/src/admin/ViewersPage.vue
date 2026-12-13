@@ -1,56 +1,71 @@
 <template>
-  <!-- 觀眾清單: every viewer with their roles and totals. Drawn ahead of its backend (dev mode only). -->
-  <FullPage>
+  <!-- 觀眾清單: every viewer the toolkit has seen, with their Twitch roles and totals. It lists local data, so it
+       works with Twitch down; only 同步 needs it. -->
+  <FullPage without-twitch :status="list ? t('viewers.summary', { n: list.total }) : undefined">
     <template #actions>
       <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" disabled />
-      <Button :label="t('viewers.sync')" icon="pi pi-refresh" disabled />
+      <Button :label="t('viewers.sync')" icon="pi pi-refresh" severity="secondary" :loading="syncing" @click="sync" />
     </template>
-    <form class="filters" :aria-label="t('viewers.search')" @submit.prevent>
+    <form class="filters" :aria-label="t('viewers.search')" @submit.prevent="search">
       <div class="field grow">
         <label for="vw-name">{{ t('viewers.viewer') }}</label>
-        <InputText id="vw-name" :placeholder="t('viewers.viewerHint')" autocomplete="off" />
+        <InputText id="vw-name" v-model="name" :placeholder="t('viewers.viewerHint')" autocomplete="off" />
       </div>
       <div class="field">
         <label for="vw-role">{{ t('viewers.role') }}</label>
-        <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="ROLES" :option-label="(r: string) => t(`viewers.roles.${r}`)" />
+        <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="roles" option-label="label" option-value="value" />
       </div>
       <div class="buttons">
-        <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" disabled />
+        <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />
       </div>
     </form>
+    <p v-if="note" role="status" class="banner perm page">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>{{ note.text }}</span>
+      <RouterLink v-if="note.kind === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('viewers.connect') }}</RouterLink>
+      <Button v-else-if="note.kind === 'scopes'" :label="t('features.scopes.choose')" size="small" @click="grant" />
+    </p>
     <div class="tbl-wrap">
-      <table v-if="preview" class="table">
-        <thead>
-          <tr>
-            <th scope="col">{{ t('viewers.viewer') }}</th>
-            <th scope="col">{{ t('viewers.role') }}</th>
-            <th scope="col" class="num">{{ t('viewers.checkins') }}</th>
-            <th scope="col" class="num">{{ t('viewers.guessed') }}</th>
-            <th scope="col">{{ t('viewers.lastSeen') }}</th>
-            <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="v in preview.viewers" :key="v.login">
-            <td :data-label="t('viewers.viewer')">
-              <b>{{ v.name }}</b> <span v-if="v.login !== v.name" class="muted">{{ v.login }}</span>
-            </td>
-            <td :data-label="t('viewers.role')"><Tag v-for="r in v.roles" :key="r" :value="r" severity="secondary" class="role" /></td>
-            <td :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
-            <td :data-label="t('viewers.guessed')" class="num">{{ v.guessed }}</td>
-            <td :data-label="t('viewers.lastSeen')" class="muted">{{ v.lastSeen }}</td>
-            <td class="end"><Button :label="t('viewers.details')" text size="small" disabled /></td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-else class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
-      <div v-if="preview" class="tbl-foot">
-        <span class="note">{{ t('viewers.page', { n: preview.viewerPages }) }}</span>
-        <span>
-          <Button :label="t('viewers.previous')" text size="small" disabled />
-          <Button :label="t('viewers.next')" text size="small" disabled />
-        </span>
-      </div>
+      <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
+      <template v-else-if="list?.matching">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('viewers.viewer') }}</th>
+              <th scope="col">{{ t('viewers.role') }}</th>
+              <th v-if="list.show_checkins" scope="col" class="num">{{ t('viewers.checkins') }}</th>
+              <th v-if="list.counter_name != null" scope="col" class="num">{{ list.counter_name }}</th>
+              <th scope="col">{{ t('viewers.lastSeen') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="v in list.items" :key="v.twitch_user_id">
+              <td :data-label="t('viewers.viewer')">
+                <span class="who"><ViewerAvatar :name="v.display_name" :url="v.avatar_url ?? undefined" />{{ v.display_name }} <small class="muted">{{ v.login }}</small></span>
+              </td>
+              <td :data-label="t('viewers.role')">
+                <span class="roles">
+                  <RoleChip v-for="r in twitchRoles(v)" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
+                </span>
+              </td>
+              <td v-if="list.show_checkins" :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
+              <td v-if="list.counter_name != null" :data-label="list.counter_name" class="num">{{ v.count }}</td>
+              <td :data-label="t('viewers.lastSeen')" class="muted">{{ seenText(v.last_seen_at) }}</td>
+              <td class="end"><Button :label="t('viewers.details')" text size="small" :aria-label="t('viewers.detailsLabel', { name: v.display_name })" disabled /></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="tbl-foot">
+          <span class="muted">{{ t('viewers.page', { page, n: pages }) }}</span>
+          <span>
+            <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
+            <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
+          </span>
+        </div>
+      </template>
+      <div v-else-if="list && !list.total" class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
+      <p v-else-if="list" class="none muted">{{ t('viewers.noMatch') }}</p>
     </div>
   </FullPage>
 </template>
@@ -59,18 +74,113 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
-import Tag from 'openvue/tag'
-import { ref, shallowRef } from 'vue'
+import { useToast } from 'openvue/usetoast'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
+import { errorMessage } from '../i18n'
+import { ApiError, type Schemas, api, client } from './api'
+import { dayText } from './chatLogView'
+import { FEATURES } from './features'
 import FullPage from './FullPage.vue'
+import RoleChip from './RoleChip.vue'
+import { missingScopes, requestScopes } from './scopes'
+import { servicesDown } from './status'
+import { errorToast, successToast } from './toasts'
+import ViewerAvatar from './ViewerAvatar.vue'
 
-const ROLES = ['all', 'subscriber', 'moderator', 'vip']
+const PAGE_SIZE = 50
+type Item = Schemas['ViewerListItem']
+type Role = 'moderator' | 'vip' | 'subscriber'
 
 const { t } = useI18n()
-const role = ref('all')
-const preview = shallowRef<typeof import('./preview/viewers')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
+const toast = useToast()
+const router = useRouter()
+const feature = FEATURES.find((f) => f.id === 'viewers')!
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+const roles = computed(() => (['', 'subscriber', 'moderator', 'vip'] as const).map((value) => ({ value, label: t(`viewers.roles.${value || 'all'}`) })))
+const twitchRoles = (v: Item) => (['moderator', 'vip', 'subscriber'] as const).filter((r) => v[r])
+
+/** 今天, `11/16` this year, `2025/11/16` before that. */
+function seenText(at: string) {
+  const d = new Date(at)
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) return t('viewers.today')
+  return d.getFullYear() === now.getFullYear() ? dayText(at) : `${d.getFullYear()}/${dayText(at)}`
+}
+
+const name = ref('')
+const role = ref<Role | ''>('')
+// The list follows 搜尋, not each keystroke.
+const applied = ref<{ search: string; role: Role | '' }>({ search: '', role: '' })
+const page = ref(1)
+const list = shallowRef<Schemas['ViewerList']>()
+const failed = ref('')
+const pages = computed(() => Math.max(1, Math.ceil((list.value?.matching ?? 0) / PAGE_SIZE)))
+
+// Only the latest read counts: a slow one must not replace what a newer search shows.
+let reads = 0
+async function load() {
+  const mine = ++reads
+  const { search, role } = applied.value
+  try {
+    const read = await api(
+      client.GET('/api/admin/viewers', { params: { query: { search: search || undefined, role: role || undefined, offset: (page.value - 1) * PAGE_SIZE } } }),
+    )
+    if (mine !== reads) return
+    list.value = read
+    failed.value = ''
+    // The viewers on the page are gone (deleted, or their role changed): back to the last page that has any.
+    if (!read.items.length && read.matching && page.value > pages.value) {
+      page.value = pages.value
+      await load()
+    }
+  } catch (e) {
+    if (mine === reads) failed.value = message(e)
+  }
+}
+
+function search() {
+  applied.value = { search: name.value.trim(), role: role.value }
+  page.value = 1
+  void load()
+}
+
+async function go(by: number) {
+  page.value += by
+  await load()
+  await nextTick()
+  // The button pressed is disabled at the first or last page: the other one takes the focus.
+  const a = document.activeElement as HTMLButtonElement | null
+  if (!a || a === document.body || a.disabled) document.querySelector<HTMLElement>(`[data-page="${-by}"]`)?.focus()
+}
+
+const note = ref<{ kind: 'offline' | 'scopes' | 'failed'; text: string }>()
+const syncing = ref(false)
+const scopesNote = () => ({ kind: 'scopes' as const, text: t('viewers.syncFailed.scopes') })
+
+async function sync() {
+  if (syncing.value) return
+  if (servicesDown.twitch) return void (note.value = { kind: 'offline', text: t('viewers.syncFailed.offline') })
+  if (missingScopes(feature).length) return void (note.value = scopesNote())
+  note.value = undefined
+  syncing.value = true
+  try {
+    const { viewers } = await api(client.POST('/api/admin/viewers/sync'))
+    toast.add(successToast(t('viewers.synced', { n: viewers })))
+    await load()
+  } catch (e) {
+    note.value = e instanceof ApiError && e.code === 'twitch.scope_required' ? scopesNote() : { kind: 'failed', text: t('viewers.syncFailed.failed', { reason: message(e) }) }
+  } finally {
+    syncing.value = false
+  }
+}
+
+const grant = () => requestScopes(feature.scopes!, router).catch((e) => toast.add(errorToast(message(e))))
+
+void load()
 </script>
 
 <style scoped>
@@ -82,7 +192,77 @@ if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.v
   color: var(--p-text-muted-color);
 }
 
-.role + .role {
-  margin-inline-start: 0.25rem;
+.who {
+  --avatar-size: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.roles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.none {
+  margin: 0;
+  padding: 1rem;
+}
+
+/* A narrow page: name and roles on one line, the labelled numbers on the next; the filters one under another. */
+@container view (max-width: 45rem) {
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filters .field {
+    flex: none;
+    max-width: none;
+  }
+
+  .table.table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .table.table tbody tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .table.table tbody tr > td {
+    display: flex;
+    flex-basis: auto;
+    align-items: baseline;
+    gap: 0.25rem;
+    order: 2;
+    text-align: start;
+  }
+
+  .table.table tbody tr > td:nth-child(-n + 2) {
+    align-items: center;
+    order: 0;
+  }
+
+  .table.table tbody tr > td:nth-child(-n + 2)::before {
+    content: none;
+  }
+
+  .table.table tbody tr > td:last-child {
+    margin-left: auto;
+  }
+}
+
+/* A phone: 詳細 on its own line in every row, not only where the numbers leave no room. */
+@container view (max-width: 28rem) {
+  .table.table tbody tr > td:last-child {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
 }
 </style>

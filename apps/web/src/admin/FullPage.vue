@@ -91,6 +91,8 @@ const props = defineProps<{
   intro?: string
   /** A part of its feature that works without OBS (background music's playlists and library): no OBS notice. */
   withoutObs?: boolean
+  /** A page of local data (觀眾清單, 自訂身分組): no Twitch or permission notice; what needs Twitch says so itself. */
+  withoutTwitch?: boolean
 }>()
 
 const { t } = useI18n()
@@ -113,12 +115,12 @@ const pageTabs = computed(() => category.value?.pages.filter((p) => !hidden.valu
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
   const f = featureOfPage(route.path)
-  return f ? servicesOf(f.id).filter((s) => servicesDown[s] && !(s === 'obs' && props.withoutObs)) : []
+  return f ? servicesOf(f.id).filter((s) => servicesDown[s] && !(s === 'obs' && props.withoutObs) && !(s === 'twitch' && props.withoutTwitch)) : []
 })
 // Only while signed in: signed out, the Twitch notice above already covers it.
 const missing = computed(() => {
   const f = featureOfPage(route.path)
-  return f && twitchOverview.value?.status.state === 'signed_in' ? missingScopes(f) : []
+  return f && !props.withoutTwitch && twitchOverview.value?.status.state === 'signed_in' ? missingScopes(f) : []
 })
 const router = useRouter()
 const grantFailed = ref('')

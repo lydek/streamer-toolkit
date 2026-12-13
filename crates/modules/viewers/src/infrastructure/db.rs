@@ -163,6 +163,140 @@ pub struct ViewerName {
     pub display_name: String,
 }
 
+/// A LIKE pattern finding `query` anywhere, matched literally: `%`, `_` and the escape character `!` lose their
+/// LIKE meaning.
+fn like_pattern(query: &str) -> String {
+    format!(
+        "%{}%",
+        query
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_")
+    )
+}
+
+/// A Twitch role the viewer list can be narrowed to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoleFilter {
+    Moderator,
+    Vip,
+    Subscriber,
+}
+
+/// Which page of the viewer list to read.
+#[derive(Debug, Clone, Default)]
+pub struct Listing<'a> {
+    /// Part of the login or display name (ASCII letters ignoring case); blank lists everyone.
+    pub search: &'a str,
+    pub role: Option<RoleFilter>,
+    pub offset: u32,
+    pub limit: u32,
+}
+
+/// One viewer of the list. Names are raw viewer text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct ViewerRow {
+    pub twitch_user_id: String,
+    pub login: String,
+    pub display_name: String,
+    pub avatar_url: Option<String>,
+    pub moderator: bool,
+    pub vip: bool,
+    pub subscriber: bool,
+    /// UTC, RFC 3339.
+    pub first_seen_at: String,
+    pub last_seen_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ViewerPage {
+    /// Most recently seen first.
+    pub items: Vec<ViewerRow>,
+    /// How many match the search and filter, over all pages.
+    pub matching: u64,
+    /// How many viewers there are at all.
+    pub all: u64,
+}
+
+pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage, sqlx::Error> {
+    fn narrow(q: &mut sqlx::QueryBuilder<sqlx::Sqlite>, listing: &Listing<'_>) {
+        q.push(" WHERE 1");
+        let search = listing.search.trim();
+        if !search.is_empty() {
+            let pattern = like_pattern(search);
+            q.push(" AND (login LIKE ");
+            q.push_bind(pattern.clone());
+            q.push(" ESCAPE '!' OR display_name LIKE ");
+            q.push_bind(pattern);
+            q.push(" ESCAPE '!')");
+        }
+        match listing.role {
+            Some(RoleFilter::Moderator) => q.push(" AND moderator"),
+            Some(RoleFilter::Vip) => q.push(" AND vip"),
+            Some(RoleFilter::Subscriber) => q.push(" AND subscriber"),
+            None => q,
+        };
+    }
+    let mut count = sqlx::QueryBuilder::new("SELECT COUNT(*) FROM viewers");
+    narrow(&mut count, listing);
+    let matching: i64 = count.build_query_scalar().fetch_one(pool).await?;
+    let mut q = sqlx::QueryBuilder::new(
+        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, first_seen_at, \
+         last_seen_at FROM viewers",
+    );
+    narrow(&mut q, listing);
+    q.push(" ORDER BY last_seen_at DESC, twitch_user_id LIMIT ");
+    q.push_bind(listing.limit);
+    q.push(" OFFSET ");
+    q.push_bind(listing.offset);
+    let mut items: Vec<ViewerRow> = q.build_query_as().fetch_all(pool).await?;
+    for row in &mut items {
+        for at in [&mut row.first_seen_at, &mut row.last_seen_at] {
+            if let Ok(parsed) = at.parse::<Timestamp>() {
+                *at = time::millis(parsed);
+            }
+        }
+    }
+    let all: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM viewers")
+        .fetch_one(pool)
+        .await?;
+    Ok(ViewerPage {
+        items,
+        matching: u64::try_from(matching).unwrap_or(0),
+        all: u64::try_from(all).unwrap_or(0),
+    })
+}
+
+/// Sets every viewer's Twitch roles to what these lists (Twitch user IDs) say, all or nothing; an ID not in the
+/// directory adds nobody.
+pub async fn replace_roles(
+    pool: &SqlitePool,
+    moderators: &[String],
+    vips: &[String],
+    subscribers: &[String],
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE viewers SET moderator = 0, vip = 0, subscriber = 0")
+        .execute(&mut *tx)
+        .await?;
+    for (sql, ids) in [
+        (
+            "UPDATE viewers SET moderator = 1 WHERE twitch_user_id = ?",
+            moderators,
+        ),
+        ("UPDATE viewers SET vip = 1 WHERE twitch_user_id = ?", vips),
+        (
+            "UPDATE viewers SET subscriber = 1 WHERE twitch_user_id = ?",
+            subscribers,
+        ),
+    ] {
+        for id in ids {
+            sqlx::query(sql).bind(id).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await
+}
+
 /// At most `limit` viewers whose login or display name contains `query` (ASCII letters ignoring case), most
 /// recently seen first; nothing for a blank query.
 pub async fn search(
@@ -174,14 +308,7 @@ pub async fn search(
     if query.is_empty() {
         return Ok(Vec::new());
     }
-    // The query is matched literally: `%`, `_` and the escape character `!` lose their LIKE meaning.
-    let pattern = format!(
-        "%{}%",
-        query
-            .replace('!', "!!")
-            .replace('%', "!%")
-            .replace('_', "!_")
-    );
+    let pattern = like_pattern(query);
     let rows: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT twitch_user_id, login, display_name FROM viewers \
          WHERE login LIKE ?1 ESCAPE '!' OR display_name LIKE ?1 ESCAPE '!' \

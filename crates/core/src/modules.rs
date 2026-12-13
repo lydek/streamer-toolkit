@@ -47,6 +47,8 @@ pub const SONGS: &str = "songs";
 pub const CLIPS: &str = "clips";
 /// 揪團: starting and canceling a raid on Twitch; the switch only shows or hides its page.
 pub const RAIDS: &str = "raids";
+/// 觀眾清單: the switch only shows or hides its page; viewers are recorded either way.
+pub const VIEWERS: &str = "viewers";
 /// 練唱台: accompaniments from the 雷虎練唱台 program for the song queue (docs/modules/songs.md); needs 點歌.
 pub const SINGING_BOOTH: &str = "singing-booth";
 /// 虛擬形象: the VTuber Plus connection.
@@ -74,6 +76,7 @@ pub const ALL: &[&str] = &[
     SONGS,
     CLIPS,
     RAIDS,
+    VIEWERS,
     SINGING_BOOTH,
     AVATAR,
     MIC_AVATAR,
@@ -87,6 +90,7 @@ pub const OFF_BY_DEFAULT: &[&str] = &[
     POLLS,
     BOT,
     RAIDS,
+    VIEWERS,
     SINGING_BOOTH,
     AVATAR,
 ];

@@ -64,7 +64,7 @@ export const FEATURES: Feature[] = [
   { id: 'outfits', group: 'media', icon: 'pi pi-user', pages: ['/outfits'], needs: 'program' },
   { id: 'overlayLook', group: 'media', icon: 'pi pi-palette', pages: ['/overlay-look'], fixed: true },
   { id: 'imageSizes', group: 'media', icon: 'pi pi-image', pages: ['/image-sizes'], fixed: true },
-  { id: 'viewers', group: 'viewers', icon: 'pi pi-users', pages: ['/viewers'], scopes: ['moderation:read', 'channel:read:vips'] },
+  { id: 'viewers', group: 'viewers', icon: 'pi pi-users', pages: ['/viewers'], module: 'viewers', scopes: ['moderation:read', 'channel:read:vips'] },
   { id: 'roles', group: 'viewers', icon: 'pi pi-tags', pages: ['/roles'], requires: ['viewers'] },
   { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
   { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips', scopes: ['moderator:manage:shoutouts'] },

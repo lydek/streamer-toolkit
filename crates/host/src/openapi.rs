@@ -56,6 +56,8 @@ use crate::{
         admin::raids::live_channels,
         admin::raids::raid_settings,
         admin::raids::set_raid_settings,
+        admin::viewer_list::list_viewer_directory,
+        admin::viewer_list::sync_viewer_roles,
         admin::singing_booth::booth_overview,
         admin::singing_booth::set_booth_address,
         admin::singing_booth::prepare,

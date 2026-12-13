@@ -55,6 +55,7 @@ const BUILT_TILES: Tile[] = [
   { id: 'commands', module: 'bot', icon: 'pi pi-reply', tint: 'green' },
   { id: 'songs', icon: 'pi pi-microphone', tint: 'primary' },
   { id: 'credits', icon: 'pi pi-list', tint: 'primary', always: true },
+  { id: 'viewers', icon: 'pi pi-users', tint: 'blue' },
   { id: 'shoutouts', module: 'clips', icon: 'pi pi-video', tint: 'blue' },
   { id: 'raids', icon: 'pi pi-send', tint: 'blue' },
 ]

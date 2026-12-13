@@ -177,6 +177,34 @@ fn decode(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// The list viewers wearing `badge`, as the channel's role lists answer them: one page.
+fn holders(query: &Option<String>, badge: &str) -> Response {
+    if param(query, "broadcaster_id") != Some(BROADCASTER_ID) {
+        return rejected(
+            StatusCode::UNAUTHORIZED,
+            "The ID in broadcaster_id must match the user ID in the token.",
+        );
+    }
+    let data: Vec<Value> = crate::viewers::VIEWERS
+        .iter()
+        .filter(|v| v.badge.is_some_and(|(set, _)| set == badge))
+        .map(|v| json!({"user_id": id_for(v.login), "user_login": v.login, "user_name": v.name}))
+        .collect();
+    Json(json!({"data": data, "pagination": {}})).into_response()
+}
+
+pub(super) async fn moderators(RawQuery(query): RawQuery) -> Response {
+    holders(&query, "moderator")
+}
+
+pub(super) async fn vips(RawQuery(query): RawQuery) -> Response {
+    holders(&query, "vip")
+}
+
+pub(super) async fn subscribers(RawQuery(query): RawQuery) -> Response {
+    holders(&query, "subscriber")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
