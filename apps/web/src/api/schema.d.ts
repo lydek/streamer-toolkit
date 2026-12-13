@@ -7600,9 +7600,13 @@ export interface components {
             /** @description The profile that was in use; switching to it again undoes the switch. */
             previous: string;
             profiles: components["schemas"]["ProfileView"][];
+            /** @description Names of the profile's scene rules disabled because their playlist was deleted. */
+            unlinked: string[];
         };
         ProfileView: {
             active: boolean;
+            /** @description The background music's scene rules, in priority order. */
+            bgm_scene_rules: components["schemas"]["SceneRule"][];
             disabled_modules: string[];
             /** @description The three homes' saved tiles; `null`: never arranged. */
             home_tiles?: string[] | null;
@@ -7997,6 +8001,27 @@ export interface components {
         ScenePlacements: {
             canvas: components["schemas"]["Canvas"];
             items: components["schemas"]["ItemPlacement"][];
+        };
+        /** @description A playlist that plays on some OBS scenes. */
+        SceneRule: {
+            /** @description Switching to one of its scenes starts its playlist. */
+            autoplay: boolean;
+            enabled: boolean;
+            /** @description UUID v7. */
+            id: string;
+            name: string;
+            /** @description `None` once its playlist was deleted; the rule is then disabled. */
+            playlist?: string | null;
+            /** @description Scene names, compared without regard to case. */
+            scenes: string[];
+            shuffle: boolean;
+            /** @description Switching away to a scene whose rule does not autoplay stops the music. */
+            stop_on_leave: boolean;
+            /**
+             * Format: int32
+             * @description 0–100 (%).
+             */
+            volume: number;
         };
         /** @description A playlist that plays on some OBS scenes. `name` and `scenes` are broadcaster text: render them as text. */
         SceneRuleBody: {
