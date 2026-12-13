@@ -25,6 +25,7 @@ pub const FEATURE_SCOPES: &[&str] = &[
     "channel:manage:predictions",
     "user:write:chat",
     "moderator:manage:chat_messages",
+    "moderator:manage:banned_users",
     "moderation:read",
     "channel:read:vips",
     "moderator:manage:shoutouts",

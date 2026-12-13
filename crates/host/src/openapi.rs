@@ -206,6 +206,7 @@ use crate::{
         crate::console::Device,
         crate::console::DevicesPayload,
         crate::console::ConsoleDevicesEvent,
+        crate::chat_filter_ports::ChatFilterChangedEvent,
         crate::rehearsal::RehearsalPayload,
         crate::rehearsal::RehearsalEvent,
         obs::ObsStatusEvent,

@@ -1,11 +1,11 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: 980799ebbca4ee61d23fbcb31c6fc984802c1a307a78d3e2cc64b17bf3a0ca27 -->
+<!-- source: docs/modules/chat-filter.md source-sha256: 218a473670bde6b633cf0808d4309027e5ab05836ab52191cfb8982453361e47 -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
 
 A complex module (see [architecture.md](../architecture.md) §3). This document covers only rules and acceptance.
 
-Module ID `chat-filter`, off by default; turning it on asks for `moderator:manage:chat_messages`. Settings live in `chat_filter` in `settings.json`, read and written whole through `GET`/`PUT /api/admin/chat-filter`. Each of the six rules has its own switch, all off by default. For now the only action is deleting the message.
+Module ID `chat-filter`, off by default; turning it on asks for `moderator:manage:chat_messages` and `moderator:manage:banned_users`. Settings live in `chat_filter` in `settings.json`, read and written whole through `GET`/`PUT /api/admin/chat-filter`. Each of the six rules has its own switch, all off by default.
 
 ## Rules
 | Rule | Broken when | Default / minimum |
@@ -38,8 +38,21 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - The broadcaster, moderators (including the lead moderator badge), VIPs and subscribers (founders included), judged by **the badges of that message**, never by the roles synced into the viewer list (they may be out of date).
 - Account IDs the Host lists (only the broadcaster for now; the chat bot account joins in phase 9).
 
+## What is done
+- Each rule picks delete message, timeout or ban. Repeats default to a 1-minute timeout and same character to a 30-second one; the others delete.
+- A timeout is 1 second to 14 days (Twitch's limit): the page changes a longer one to 14 days and says so, and the Host takes only 1 to 1209600 seconds.
+- A message that breaks several rules gets only the heaviest: ban over timeout over delete, the longer of two timeouts; the record names that rule.
+
 ## Actions
 - Only Twitch messages of your own channel: simulated and rehearsal messages and other channels' Shared Chat messages are left alone. It filters even while the chat feature is off.
-- One worker queue calls Helix `DELETE moderation/chat`, one at a time and at most about 300 a minute, leaving the rest of the rate limit to redemptions, songs and the chat bot. The queue holds 200; when full, new ones are dropped and counted in the log.
+- One worker calls Helix (`DELETE moderation/chat` to delete, `POST moderation/bans` to time out or ban), one at a time and at most about 300 a minute, leaving the rest of the rate limit to redemptions, songs and the chat bot. Timeouts and bans have a queue of their own, served before deletes; each holds 200, and when full, new ones are dropped and counted in the log.
+- Queuing a timeout or ban drops that viewer's waiting deletes (Twitch clears them with it). While one is queued or in flight, and for 10 seconds after it succeeds (or until a shorter timeout ends), nothing more is done about that viewer's later messages.
 - On 429 the same message is sent again after the reset; other refusals are not retried. Nothing is called without the permission, and nothing is sent if the feature was switched off while queued.
 - A message may show briefly before it goes and may still trigger a chat command. Nothing is processed while the program is closed or not connected to Twitch, and nothing is caught up later.
+
+## Record and lifting
+- Every action (failed ones too: no permission, or refused by Twitch) is a row in `chat_filter_actions`: time, viewer, message, rule, action. Only real chat is recorded; rows are kept as long as chat records.
+- `GET /api/admin/chat-filter/actions?since=` answers the latest 100 and how many succeeded from `since` on (the admin window sends the start of its local day). When the record changes, `chat_filter.changed` is published to the admin window only.
+- A timeout or ban row can be lifted (`POST /api/admin/chat-filter/actions/{id}/undo`); deletes and failed rows can't. Only what that row placed is lifted: Get Banned Users is read first, and Unban is called only when the creation and end times match (to the second); a later timeout or ban (also one made on Twitch) answers 409; nothing in place (expired, or lifted on Twitch) counts as done.
+- Known limit: Twitch's Unban User can't say which one to lift, so a timeout or ban placed between the read and the unban is lifted too.
+- The remote console has no routes for lifting or for the filter's settings.

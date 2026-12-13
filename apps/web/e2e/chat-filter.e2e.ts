@@ -48,3 +48,19 @@ test('on a phone each rule has its switch beside its name and the action under i
   }
   await expect(page.getByRole('heading', { name: zh.chatFilter.rules })).toBeVisible()
 })
+
+test('at the default window size the jump to the record shows under the title and works', async ({ page }) => {
+  // The admin window's own size; FullPage drops its status line at this height.
+  await page.setViewportSize({ width: 1100, height: 720 })
+  await mockAdmin(page)
+  await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: settings }))
+  const at = '2026-12-13T10:00:00Z'
+  const items = [{ id: '1', at, user_name: 'Viewer', message: 'abc.com', rule: 'links', action: 'ban', timeout_seconds: null, failed: false, undone: false }]
+  await page.route('**/api/admin/chat-filter/actions?*', (r) => r.fulfill({ json: { items, today: 1 } }))
+  await page.goto('/admin/chat-filter')
+  const jump = page.getByRole('button', { name: zh.chatFilter.handledToday.replace('{n}', '1') })
+  await expect(jump).toBeInViewport()
+  await jump.click()
+  await expect(page.getByRole('heading', { name: zh.chatFilter.recent })).toBeFocused()
+  await expect(page.locator('tbody tr').first()).toBeInViewport()
+})

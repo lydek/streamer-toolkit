@@ -1,7 +1,10 @@
 <template>
-  <!-- 聊天過濾: rules that delete messages (docs/modules/chat-filter.md). Timeouts, bans, the record of what was done,
-       who is exempt and the AutoMod link are drawn but not built yet. -->
+  <!-- 聊天過濾: rules that delete, time out or ban, and the record of what was done (docs/modules/chat-filter.md).
+       Who is exempt and the AutoMod link are drawn but not built yet. -->
   <FullPage>
+    <template #under-title>
+      <button v-if="record" type="button" class="title-link" @click="jump">{{ t('chatFilter.handledToday', { n: record.today }) }} <i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+    </template>
     <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
     <div v-else-if="s" class="chat-filter">
       <div class="split">
@@ -29,7 +32,24 @@
               </i18n-t>
             </div>
             <span class="action">
-              <Select model-value="delete" :options="ACTIONS" :option-label="(a: string) => t(`chatFilter.actions.${a}`)" :aria-label="t('chatFilter.actionFor', { name: t(`chatFilter.rule.${r}.name`) })" disabled />
+              <Select v-model="s[r].action" :input-id="`cf-action-${r}`" :options="ACTIONS" :option-label="(a: string) => t(`chatFilter.actions.${a}`)" :aria-label="t('chatFilter.actionFor', { name: t(`chatFilter.rule.${r}.name`) })" @update:model-value="save" />
+              <span v-if="s[r].action === 'timeout'" class="dur">
+                <InputNumber
+                  :key="redrawn[r] ?? 0"
+                  :model-value="durationOf(r)"
+                  :input-id="`cf-length-${r}`"
+                  :min="1"
+                  :max-fraction-digits="0"
+                  :use-grouping="false"
+                  :allow-empty="false"
+                  input-class="num-input"
+                  :aria-label="t('chatFilter.duration', { name: t(`chatFilter.rule.${r}.name`) })"
+                  @update:model-value="setDuration(r, $event)"
+                  @blur="save"
+                  @keydown.enter="save"
+                />
+                <Select :model-value="units[r]" :options="UNITS" :option-label="(u: string) => t(`chatFilter.units.${u}`)" :aria-label="t('chatFilter.unit', { name: t(`chatFilter.rule.${r}.name`) })" @update:model-value="setUnit(r, $event)" />
+              </span>
             </span>
             <ToggleSwitch v-model="s[r].enabled" :input-id="`cf-${r}`" :aria-label="t('chatFilter.enabled', { name: t(`chatFilter.rule.${r}.name`) })" @update:model-value="save" />
           </div>
@@ -68,9 +88,47 @@
         </div>
       </div>
 
-      <section class="tbl-wrap unbuilt" aria-labelledby="cf-recent" aria-disabled="true">
-        <h3 id="cf-recent" class="tbl-head">{{ t('chatFilter.recent') }}</h3>
-        <div class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
+      <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
+      <section class="tbl-wrap" aria-labelledby="cf-recent">
+        <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
+        <table v-else-if="record?.items.length" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('chatFilter.time') }}</th>
+              <th scope="col">{{ t('chatFilter.viewer') }}</th>
+              <th scope="col">{{ t('chatFilter.message') }}</th>
+              <th scope="col">{{ t('chatFilter.ruleColumn') }}</th>
+              <th scope="col">{{ t('chatFilter.actionColumn') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('chatFilter.revoke') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in record.items" :key="row.id">
+              <td :data-label="t('chatFilter.time')" class="muted">{{ when(row.at) }}</td>
+              <td :data-label="t('chatFilter.viewer')">{{ row.user_name }}</td>
+              <td class="msg" :data-label="t('chatFilter.message')">{{ row.message }}</td>
+              <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${row.rule}.name`) }}</td>
+              <td :data-label="t('chatFilter.actionColumn')">
+                {{ actionText(row) }} <span v-if="row.failed" class="failed">{{ t('chatFilter.failed') }}</span>
+              </td>
+              <td class="end" tabindex="-1">
+                <span v-if="row.undone" class="muted">{{ t('chatFilter.undone') }}</span>
+                <span v-else-if="newer.has(row.id)" class="muted">{{ t('chatFilter.newer') }}</span>
+                <Button
+                  v-else-if="row.action !== 'delete' && !row.failed"
+                  :label="t('chatFilter.revoke')"
+                  :aria-label="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
+                  :title="t('chatFilter.revokeLabel', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })"
+                  :loading="undoing.has(row.id)"
+                  text
+                  size="small"
+                  @click="undo(row, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else-if="record" class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
       </section>
     </div>
   </FullPage>
@@ -89,6 +147,7 @@ import { api, ApiError, client, type Schemas } from './api'
 import { errorMessage } from '../i18n'
 import FormPanel from './FormPanel.vue'
 import FullPage from './FullPage.vue'
+import { useLiveEvents } from './liveState'
 import { errorToast, infoToast, successToast } from './toasts'
 
 type Settings = Schemas['ChatFilterSettings']
@@ -96,6 +155,12 @@ type Settings = Schemas['ChatFilterSettings']
 const RULES = ['terms', 'links', 'repeats', 'emotes', 'caps', 'chars'] as const
 type Rule = (typeof RULES)[number]
 const ACTIONS = ['delete', 'timeout', 'ban']
+type Unit = 's' | 'm' | 'h' | 'd'
+const UNITS: Unit[] = ['s', 'm', 'h', 'd']
+const SECONDS: Record<Unit, number> = { s: 1, m: 60, h: 3600, d: 86400 }
+// Twitch's longest timeout.
+const MAX_TIMEOUT_DAYS = 14
+const MAX_TIMEOUT = MAX_TIMEOUT_DAYS * SECONDS.d
 // The Host's own bounds (modules/chat_filter `check`).
 const LIMITS: Record<Rule, { key: string; min: number; max: number }[]> = {
   terms: [],
@@ -118,7 +183,15 @@ let kept = ''
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
+/** The largest unit that says `seconds` exactly. */
+const unitOf = (seconds: number): Unit => (['d', 'h', 'm'] as const).find((u) => seconds % SECONDS[u] === 0) ?? 's'
+// The unit each duration is shown in: the one picked, while it still says the length exactly.
+const units = reactive({} as Record<Rule, Unit>)
 function keep(next: Settings) {
+  for (const r of RULES) {
+    const seconds = next[r].timeout_seconds
+    if (!units[r] || seconds % SECONDS[units[r]]) units[r] = unitOf(seconds)
+  }
   s.value = next
   kept = JSON.stringify(next)
 }
@@ -163,6 +236,89 @@ const valueOf = (r: Rule, key: string) => (s.value![r] as unknown as Record<stri
 function setValue(r: Rule, key: string, value: number | null) {
   if (value !== null) (s.value![r] as unknown as Record<string, number>)[key] = value
 }
+
+const durationOf = (r: Rule) => s.value![r].timeout_seconds / SECONDS[units[r]]
+// A new key draws the number field afresh: at the limit already, its value would not change and it would go on showing
+// what was typed.
+const redrawn = reactive({} as Partial<Record<Rule, number>>)
+async function setTimeoutSeconds(r: Rule, seconds: number) {
+  s.value![r].timeout_seconds = Math.min(seconds, MAX_TIMEOUT)
+  if (seconds <= MAX_TIMEOUT) return
+  toast.add(infoToast(t('chatFilter.longest', { n: MAX_TIMEOUT_DAYS })))
+  const id = `cf-length-${r}`
+  const typing = document.activeElement?.id === id
+  redrawn[r] = (redrawn[r] ?? 0) + 1
+  await nextTick()
+  if (typing) document.getElementById(id)?.focus()
+}
+function setDuration(r: Rule, n: number | null) {
+  if (n !== null) void setTimeoutSeconds(r, n * SECONDS[units[r]])
+}
+// The number stays and the unit changes what it means.
+function setUnit(r: Rule, unit: Unit) {
+  const n = durationOf(r)
+  units[r] = unit
+  void setTimeoutSeconds(r, n * SECONDS[unit])
+  void save()
+}
+
+// 最近處理紀錄
+type Row = Schemas['ChatFilterActionView']
+const record = ref<Schemas['ChatFilterActions']>()
+const recordFailed = ref('')
+const undoing = reactive(new Set<string>())
+/** Rows Twitch holds a later timeout or ban for. */
+const newer = reactive(new Set<string>())
+let reads = 0
+
+async function loadRecord() {
+  const read = ++reads
+  const since = new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
+  try {
+    const next = await api(client.GET('/api/admin/chat-filter/actions', { params: { query: { since } } }))
+    if (read !== reads) return
+    record.value = next
+    recordFailed.value = ''
+  } catch (e) {
+    if (read === reads) recordFailed.value = message(e)
+  }
+}
+
+const when = (at: string) => new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+function actionText(row: Row) {
+  if (row.action !== 'timeout' || !row.timeout_seconds) return t(`chatFilter.short.${row.action}`)
+  const unit = unitOf(row.timeout_seconds)
+  return t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: row.timeout_seconds / SECONDS[unit], unit: t(`chatFilter.units.${unit}`) })
+}
+
+async function undo(row: Row, event: Event) {
+  if (undoing.has(row.id)) return
+  const cell = (event.target as HTMLElement).closest('td')!
+  undoing.add(row.id)
+  try {
+    await api(client.POST('/api/admin/chat-filter/actions/{id}/undo', { params: { path: { id: row.id } } }))
+    toast.add(successToast(t('chatFilter.unblocked', { name: row.user_name, action: t(`chatFilter.short.${row.action}`) })))
+    await loadRecord()
+    cell.focus()
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'chat_filter.newer_action') newer.add(row.id)
+    toast.add(errorToast(message(e)))
+  } finally {
+    undoing.delete(row.id)
+  }
+}
+
+const logHead = ref<HTMLElement>()
+function jump() {
+  logHead.value?.scrollIntoView({ block: 'start' })
+  logHead.value?.focus({ preventScroll: true })
+}
+
+// The snapshot covers what changed while the socket was down.
+useLiveEvents(2000, (msg) => {
+  if (msg.type === 'chat_filter.changed' || msg.type === 'snapshot') void loadRecord()
+})
+void loadRecord()
 
 // 封鎖字詞 and 允許的網址: removable tags with a box under them.
 const lists = reactive([
@@ -215,8 +371,44 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
   margin-top: 0;
 }
 
-.unbuilt {
-  opacity: 0.55;
+h2#cf-recent {
+  margin: 0;
+  font-size: 1.125rem;
+  scroll-margin-top: 10rem;
+}
+
+.title-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--p-primary-color);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.failed {
+  color: var(--p-red-400);
+}
+
+td.msg {
+  overflow-wrap: anywhere;
+}
+
+td.end {
+  text-align: end;
+}
+
+@container view (max-width: 45rem) {
+  td.msg {
+    grid-column: 1 / -1;
+  }
 }
 
 .split {
@@ -265,13 +457,29 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
   align-self: end;
 }
 
+/* The duration's room is kept on every row, so the action pickers line up. */
+.action {
+  display: grid;
+  grid-template-columns: 11rem 10.25rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .action > .p-select {
   width: 11rem;
+}
+
+.dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 /* Narrow: the switch stays beside the name, the action goes under both. */
 @container view (max-width: 45rem) {
   .cf-row > .action {
+    display: flex;
+    flex-wrap: wrap;
     grid-row: 2;
     grid-column: 1 / -1;
   }

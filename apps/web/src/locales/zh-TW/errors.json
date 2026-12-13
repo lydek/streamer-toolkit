@@ -149,7 +149,13 @@
     "chat_filter": {
       "invalid_limit": "數字超出可設定的範圍。",
       "invalid_term": "請輸入字詞，不能只有 *，最多 100 個字。",
-      "invalid_url": "請輸入網域，例如 instagram.com。"
+      "invalid_url": "請輸入網域，例如 instagram.com。",
+      "invalid_since": "讀不到處理紀錄，請重新整理。",
+      "records_failed": "讀不到處理紀錄，請重試。",
+      "action_not_found": "這筆紀錄已經不在了。",
+      "not_undoable": "這筆紀錄沒有可以解除的禁言或封鎖。",
+      "newer_action": "之後又被處理過，不能解除",
+      "undo_failed": "Twitch 沒有解除成功，請重試。"
     },
     "viewers": {
       "not_found": "找不到這位觀眾。",

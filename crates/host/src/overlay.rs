@@ -164,6 +164,7 @@ fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
 /// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), what became of recent alerts and
 /// overlay connection counts. Overlays with a kind never list them; this keeps them from pages without one too.
 const ADMIN_ONLY: &[&str] = &[
+    "chat_filter.changed",
     "twitch.status",
     "alert.outcome",
     "overlay.connections",
@@ -866,6 +867,7 @@ mod tests {
             "chat_window.changed",
             "chat_window.item",
             "avatar.status",
+            "chat_filter.changed",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }

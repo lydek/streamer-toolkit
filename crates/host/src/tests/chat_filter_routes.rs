@@ -1,6 +1,11 @@
-//! 聊天過濾 through the whole Host: saving rules, and a message that breaks one being deleted on a fake Helix.
+//! 聊天過濾 through the whole Host: saving rules, and messages that break one being deleted or timed out on a
+//! fake Helix, with the record and lifting the timeout.
 use super::*;
-use axum::{extract::RawQuery, routing::delete};
+use axum::{
+    Json,
+    extract::RawQuery,
+    routing::{delete, get, post},
+};
 use std::{sync::Mutex, time::Duration};
 use toolkit_core::events::{ChatBadge, ChatMessage, Fragment};
 use toolkit_core::modules;
@@ -11,7 +16,8 @@ impl SecretStore for SignedIn {
         Ok(Some(
             serde_json::json!({
                 "client_id": "cid", "access_token": "a", "refresh_token": "r",
-                "user_id": "42", "login": "me", "scopes": ["moderator:manage:chat_messages"]
+                "user_id": "42", "login": "me",
+                "scopes": ["moderator:manage:chat_messages", "moderator:manage:banned_users"]
             })
             .to_string(),
         ))
@@ -133,4 +139,116 @@ async fn rules_are_saved_tidied_and_refused_below_their_minimum() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["allowed_urls"], serde_json::json!(["youtube.com"]));
     assert_eq!(send(Method::GET, None).await.1["repeats"]["times"], 2);
+}
+
+#[tokio::test]
+async fn a_timeout_is_recorded_and_lifted_from_the_record() {
+    let calls: Arc<Mutex<Vec<String>>> = Default::default();
+    let saw = |what: &'static str| {
+        let calls = calls.clone();
+        move |query: String| calls.lock().unwrap().push(format!("{what} {query}"))
+    };
+    let (placed, listed, lifted) = (saw("POST"), saw("GET"), saw("DELETE"));
+    const CREATED: &str = "2026-12-13T10:00:00Z";
+    const ENDS: &str = "2026-12-13T10:01:00Z";
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let helix = format!("http://{}", listener.local_addr().unwrap());
+    let fake = Router::new()
+        .route(
+            "/moderation/bans",
+            post(
+                move |RawQuery(query): RawQuery, Json(body): Json<serde_json::Value>| {
+                    placed(format!("{} {body}", query.unwrap_or_default()));
+                    async {
+                        Json(serde_json::json!({ "data": [{ "created_at": CREATED, "end_time": ENDS }] }))
+                    }
+                },
+            )
+            .merge(delete(move |RawQuery(query): RawQuery| {
+                lifted(query.unwrap_or_default());
+                async { StatusCode::NO_CONTENT }
+            })),
+        )
+        .route(
+            "/moderation/banned",
+            get(move |RawQuery(query): RawQuery| {
+                listed(query.unwrap_or_default());
+                async {
+                    Json(serde_json::json!({ "data": [{ "created_at": CREATED, "expires_at": ENDS }] }))
+                }
+            }),
+        );
+    tokio::spawn(async move { axum::serve(listener, fake).await.unwrap() });
+
+    let mut config = test_config();
+    let dir = config.data_dir.clone();
+    let modules = toolkit_core::modules::Modules::load(dir.clone());
+    modules.set_enabled(modules::CHAT_FILTER, true).unwrap();
+    toolkit_core::settings::update(&dir, |s| {
+        s.twitch_client_id = "cid".into();
+        s.chat_filter.repeats.enabled = true;
+        s.chat_filter.repeats.times = 2;
+    })
+    .unwrap();
+    config.twitch_secrets = Arc::new(SignedIn);
+    config.twitch.helix = helix;
+    config.db = crate::db::memory_migrated().await;
+    let composed = crate::compose::compose(config).unwrap();
+    let deliver = composed.admin.chat_delivery();
+    let app = crate::router::router(composed);
+    let send = async |method: Method, uri: &str| {
+        let req = get_req(uri, "127.0.0.1:47810")
+            .method(method)
+            .header(header::ORIGIN, "http://127.0.0.1:47810")
+            .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
+            .body(Body::empty())
+            .unwrap();
+        let res = app.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), 65536).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        (status, body)
+    };
+    let list = "/api/admin/chat-filter/actions?since=2000-01-01T00:00:00Z";
+
+    deliver(message("a", "hello"));
+    deliver(message("b", "hello"));
+    let mut record = serde_json::Value::Null;
+    for _ in 0..500 {
+        record = send(Method::GET, list).await.1;
+        if record["today"] == 1 && !record["items"][0].is_null() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let row = &record["items"][0];
+    assert_eq!(
+        (
+            &row["action"],
+            &row["rule"],
+            &row["timeout_seconds"],
+            &row["failed"]
+        ),
+        (
+            &"timeout".into(),
+            &"repeats".into(),
+            &60.into(),
+            &false.into()
+        ),
+        "{record}"
+    );
+    let undo = format!(
+        "/api/admin/chat-filter/actions/{}/undo",
+        row["id"].as_str().unwrap()
+    );
+    assert_eq!(send(Method::POST, &undo).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(send(Method::GET, list).await.1["items"][0]["undone"], true);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [
+            r#"POST broadcaster_id=42&moderator_id=42 {"data":{"duration":60,"user_id":"7"}}"#,
+            "GET broadcaster_id=42&user_id=7",
+            "DELETE broadcaster_id=42&moderator_id=42&user_id=7",
+        ]
+    );
 }

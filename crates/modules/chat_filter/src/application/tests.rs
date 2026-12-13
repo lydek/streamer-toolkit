@@ -1,15 +1,45 @@
 use std::collections::VecDeque;
 
-use toolkit_core::events::{ChatBadge, Fragment};
+use toolkit_core::{
+    events::{ChatBadge, Fragment},
+    settings::ChatFilterAction,
+};
 
 use super::*;
 
 #[derive(Default)]
 struct Twitch {
     deleted: Mutex<Vec<String>>,
+    /// Every call in order: deletes by message ID, the rest by viewer.
+    calls: Mutex<Vec<String>>,
     /// Errors to answer with first.
     fail: Mutex<VecDeque<ModerationError>>,
     no_scope: bool,
+    /// What `banned` answers.
+    current: Mutex<Option<Ban>>,
+}
+
+fn placed(created_at: &str, ends_at: Option<&str>) -> Ban {
+    Ban {
+        created_at: created_at.into(),
+        ends_at: ends_at.map(Into::into),
+    }
+}
+
+impl Twitch {
+    fn call<T: Send + 'static>(
+        &self,
+        call: String,
+        ok: T,
+    ) -> BoxFuture<Result<T, ModerationError>> {
+        self.calls.lock().unwrap().push(call);
+        let answer = self.fail.lock().unwrap().pop_front().map_or(Ok(ok), Err);
+        Box::pin(async move { answer })
+    }
+
+    fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
 }
 
 impl Moderation for Arc<Twitch> {
@@ -19,10 +49,80 @@ impl Moderation for Arc<Twitch> {
     fn can_delete(&self) -> bool {
         !self.no_scope
     }
+    fn can_ban(&self) -> bool {
+        !self.no_scope
+    }
     fn delete(&self, message_id: String) -> BoxFuture<Result<(), ModerationError>> {
-        self.deleted.lock().unwrap().push(message_id);
-        let answer = self.fail.lock().unwrap().pop_front().map_or(Ok(()), Err);
-        Box::pin(async move { answer })
+        self.deleted.lock().unwrap().push(message_id.clone());
+        self.call(format!("delete {message_id}"), ())
+    }
+    fn ban(
+        &self,
+        user_id: String,
+        seconds: Option<u32>,
+    ) -> BoxFuture<Result<Ban, ModerationError>> {
+        let call = match seconds {
+            Some(seconds) => format!("timeout {user_id} {seconds}"),
+            None => format!("ban {user_id}"),
+        };
+        self.call(call, placed("2026-12-13T10:00:00Z", None))
+    }
+    fn banned(&self, user_id: String) -> BoxFuture<Result<Option<Ban>, ModerationError>> {
+        let current = self.current.lock().unwrap().clone();
+        self.call(format!("banned {user_id}"), current)
+    }
+    fn unban(&self, user_id: String) -> BoxFuture<Result<(), ModerationError>> {
+        self.call(format!("unban {user_id}"), ())
+    }
+}
+
+#[derive(Default)]
+struct Kept(Mutex<Vec<Action>>);
+
+impl Kept {
+    /// `action message outcome`, oldest first.
+    fn lines(&self) -> Vec<String> {
+        let line = |a: &Action| {
+            let outcome = if a.failed { "failed" } else { "done" };
+            format!("{} {} {outcome}", a.action, a.message)
+        };
+        self.0.lock().unwrap().iter().map(line).collect()
+    }
+}
+
+impl Records for Arc<Kept> {
+    fn add(&self, mut action: Action) -> BoxFuture<Result<(), StorageError>> {
+        let mut kept = self.0.lock().unwrap();
+        action.id = kept.len().to_string();
+        kept.push(action);
+        Box::pin(async { Ok(()) })
+    }
+    fn get(&self, id: String) -> BoxFuture<Result<Option<Action>, StorageError>> {
+        let found = self.0.lock().unwrap().iter().find(|a| a.id == id).cloned();
+        Box::pin(async move { Ok(found) })
+    }
+    fn latest(&self, limit: u32) -> BoxFuture<Result<Vec<Action>, StorageError>> {
+        let latest = self
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .take(limit as usize)
+            .cloned()
+            .collect();
+        Box::pin(async move { Ok(latest) })
+    }
+    fn done_since(&self, since: Timestamp) -> BoxFuture<Result<u32, StorageError>> {
+        let kept = self.0.lock().unwrap();
+        let count = kept.iter().filter(|a| !a.failed && a.at >= since).count() as u32;
+        Box::pin(async move { Ok(count) })
+    }
+    fn set_undone(&self, id: String) -> BoxFuture<Result<(), StorageError>> {
+        for action in self.0.lock().unwrap().iter_mut().filter(|a| a.id == id) {
+            action.undone = true;
+        }
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -46,11 +146,21 @@ fn message(id: &str, user_id: &str, text: &str) -> ChatMessage {
     }
 }
 
-/// A filter with the link rule on and the module switched on.
 fn filter(dir: &tempfile::TempDir, twitch: Arc<Twitch>) -> Arc<ChatFilter> {
+    keeping(dir, twitch, Arc::default())
+}
+
+/// A filter with the link rule on and the module switched on.
+fn keeping(dir: &tempfile::TempDir, twitch: Arc<Twitch>, kept: Arc<Kept>) -> Arc<ChatFilter> {
     let modules = Arc::new(Modules::load(dir.path().to_path_buf()));
     modules.set_enabled(modules::CHAT_FILTER, true).unwrap();
-    let filter = ChatFilter::start(dir.path().to_path_buf(), modules, Arc::new(twitch));
+    let filter = ChatFilter::start(
+        dir.path().to_path_buf(),
+        modules,
+        Arc::new(twitch),
+        Arc::new(kept),
+        Box::new(|| {}),
+    );
     let mut settings = filter.settings();
     settings.links.enabled = true;
     filter.set_settings(settings).unwrap();
@@ -123,4 +233,122 @@ async fn nothing_is_sent_without_the_permission() {
     filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
     settle().await;
     assert!(twitch.deleted.lock().unwrap().is_empty());
+}
+
+fn set(filter: &ChatFilter, change: impl FnOnce(&mut ChatFilterSettings)) {
+    let mut settings = filter.settings();
+    change(&mut settings);
+    filter.set_settings(settings).unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn timeouts_and_bans_go_first_and_clear_the_viewers_waiting_deletes() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    let kept = Arc::new(Kept::default());
+    let filter = keeping(&dir, twitch.clone(), kept.clone());
+    set(&filter, |s| {
+        s.terms.enabled = true;
+        s.terms.action = ChatFilterAction::Ban;
+        s.blocked_terms = vec!["banme".into()];
+        s.chars.enabled = true;
+    });
+    // All queued before the worker gets to run.
+    filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
+    filter.receive_chat(&message("b", "8", "abc.com"), Source::Twitch);
+    filter.receive_chat(&message("c", "7", "aaaaaaaaaaaaaaaa"), Source::Twitch);
+    // Delete and ban at once: only the ban.
+    filter.receive_chat(&message("d", "9", "banme abc.com"), Source::Twitch);
+    // Already on the way: nothing more.
+    filter.receive_chat(&message("e", "9", "banme"), Source::Twitch);
+    settle().await;
+    assert_eq!(twitch.calls(), ["timeout 7 30", "ban 9", "delete b"]);
+    assert_eq!(
+        kept.lines(),
+        [
+            "timeout aaaaaaaaaaaaaaaa done",
+            "ban banme abc.com done",
+            "delete abc.com done"
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_viewer_just_timed_out_is_left_alone_until_it_settles() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    let filter = filter(&dir, twitch.clone());
+    set(&filter, |s| s.links.action = ChatFilterAction::Timeout);
+    filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    filter.receive_chat(&message("b", "7", "abc.com"), Source::Twitch);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    filter.receive_chat(&message("c", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(twitch.calls(), ["timeout 7 600", "timeout 7 600"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_fails_is_recorded_as_failed_and_can_be_tried_on_the_next_message() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    twitch
+        .fail
+        .lock()
+        .unwrap()
+        .push_back(ModerationError::Refused("400".into()));
+    let kept = Arc::new(Kept::default());
+    let filter = keeping(&dir, twitch.clone(), kept.clone());
+    set(&filter, |s| s.links.action = ChatFilterAction::Ban);
+    filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    filter.receive_chat(&message("b", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(kept.lines(), ["ban abc.com failed", "ban abc.com done"]);
+    assert_eq!(filter.actions(Timestamp::UNIX_EPOCH).await.unwrap().1, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_timeout_or_ban_the_row_placed_is_lifted() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    let kept = Arc::new(Kept::default());
+    let filter = keeping(&dir, twitch.clone(), kept.clone());
+    filter.receive_chat(&message("a", "8", "abc.com"), Source::Twitch);
+    set(&filter, |s| s.links.action = ChatFilterAction::Ban);
+    filter.receive_chat(&message("b", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    let id = |action: &str| {
+        let kept = kept.0.lock().unwrap();
+        kept.iter().find(|a| a.action == action).unwrap().id.clone()
+    };
+    assert_eq!(filter.undo("none".into()).await, Err(UndoError::NotFound));
+    assert_eq!(filter.undo(id("delete")).await, Err(UndoError::NotUndoable));
+
+    // Banned again since, by hand or by the filter.
+    *twitch.current.lock().unwrap() = Some(placed("2026-12-13T11:00:00Z", None));
+    assert_eq!(filter.undo(id("ban")).await, Err(UndoError::Newer));
+    twitch.calls.lock().unwrap().clear();
+
+    // The list writes the same moment differently.
+    *twitch.current.lock().unwrap() = Some(placed("2026-12-13T10:00:00.000Z", None));
+    assert_eq!(filter.undo(id("ban")).await, Ok(()));
+    assert_eq!(twitch.calls(), ["banned 7", "unban 7"]);
+    assert_eq!(filter.undo(id("ban")).await, Ok(()), "already undone");
+    assert_eq!(twitch.calls().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_timeout_that_is_gone_counts_as_lifted() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    let kept = Arc::new(Kept::default());
+    let filter = keeping(&dir, twitch.clone(), kept.clone());
+    set(&filter, |s| s.links.action = ChatFilterAction::Timeout);
+    filter.receive_chat(&message("a", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    let id = kept.0.lock().unwrap()[0].id.clone();
+    assert_eq!(filter.undo(id).await, Ok(()));
+    assert_eq!(twitch.calls(), ["timeout 7 600", "banned 7"]);
+    assert!(kept.0.lock().unwrap()[0].undone);
 }

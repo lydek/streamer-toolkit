@@ -64,6 +64,66 @@ pub(super) fn remember(world: &mut World, kind: &str, event: &Value) {
     });
 }
 
+/// `POST /helix/moderation/bans`: a ban, or a timeout when a duration is given; it replaces one already there.
+pub(super) async fn ban(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let data = &body["data"];
+    let Some(user) = data["user_id"].as_str() else {
+        return rejected(StatusCode::BAD_REQUEST, "data.user_id is required.");
+    };
+    let created = contests::now_secs();
+    // Listed with an empty end for a ban, answered with `null`, as Twitch does.
+    let end = data["duration"].as_u64().map(|s| rfc3339(created + s));
+    let mut world = fake.0.world.lock().unwrap();
+    world.bans.insert(
+        user.into(),
+        json!({
+            "user_id": user,
+            "created_at": rfc3339(created),
+            "expires_at": end.clone().unwrap_or_default(),
+        }),
+    );
+    Json(json!({ "data": [{
+        "broadcaster_id": BROADCASTER_ID,
+        "moderator_id": BROADCASTER_ID,
+        "user_id": user,
+        "created_at": rfc3339(created),
+        "end_time": end,
+    }] }))
+    .into_response()
+}
+
+/// `GET /helix/moderation/banned?user_id=`.
+pub(super) async fn banned(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let world = fake.0.world.lock().unwrap();
+    let entry = query.get("user_id").and_then(|id| world.bans.get(id));
+    Json(json!({ "data": entry.into_iter().collect::<Vec<_>>() })).into_response()
+}
+
+/// `DELETE /helix/moderation/bans?user_id=`: 400 when the user is not banned.
+pub(super) async fn unban(
+    State(fake): State<FakeTwitch>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    if let Some(refused) = broadcaster_only(&query) {
+        return refused;
+    }
+    let user = query.get("user_id").cloned().unwrap_or_default();
+    match fake.0.world.lock().unwrap().bans.remove(&user) {
+        Some(_) => StatusCode::NO_CONTENT.into_response(),
+        None => rejected(StatusCode::BAD_REQUEST, "The user is not banned."),
+    }
+}
+
 fn broadcaster_only(query: &HashMap<String, String>) -> Option<Response> {
     let is_broadcaster = |name| query.get(name).map(String::as_str) == Some(BROADCASTER_ID);
     (!is_broadcaster("broadcaster_id") || !is_broadcaster("moderator_id")).then(|| {

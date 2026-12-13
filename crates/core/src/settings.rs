@@ -1108,67 +1108,77 @@ pub struct ChatFilterSettings {
     pub allowed_urls: Vec<String>,
 }
 
-/// A rule with nothing to set but its switch.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(default)]
-pub struct ChatFilterSwitch {
-    pub enabled: bool,
+/// What is done about a message that breaks a rule.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatFilterAction {
+    #[default]
+    Delete,
+    Timeout,
+    Ban,
 }
 
-/// The same sentence `times` times within `seconds`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
-#[serde(default)]
-pub struct ChatFilterRepeats {
-    pub enabled: bool,
-    pub seconds: u32,
-    pub times: u32,
-}
-
-impl Default for ChatFilterRepeats {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            seconds: 30,
-            times: 3,
-        }
-    }
-}
-
-macro_rules! chat_filter_count {
-    ($(#[$doc:meta])* $name:ident, $default:literal) => {
+/// Each rule's switch, what it does, and how long its timeout lasts (kept while another action is chosen).
+macro_rules! chat_filter_rule {
+    ($(#[$doc:meta])* $name:ident, $action:ident, $timeout:literal $(, $limit:ident = $value:literal)*) => {
         $(#[$doc])*
         #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
         #[serde(default)]
         pub struct $name {
             pub enabled: bool,
-            pub count: u32,
+            pub action: ChatFilterAction,
+            /// 1 to 1209600 (14 days).
+            pub timeout_seconds: u32,
+            $(pub $limit: u32,)*
         }
 
         impl Default for $name {
             fn default() -> Self {
                 Self {
                     enabled: false,
-                    count: $default,
+                    action: ChatFilterAction::$action,
+                    timeout_seconds: $timeout,
+                    $($limit: $value,)*
                 }
             }
         }
     };
 }
 
-chat_filter_count!(
+chat_filter_rule!(
+    /// A rule with no limit to set.
+    ChatFilterSwitch,
+    Delete,
+    600
+);
+chat_filter_rule!(
+    /// The same sentence `times` times within `seconds`.
+    ChatFilterRepeats,
+    Timeout,
+    60,
+    seconds = 30,
+    times = 3
+);
+chat_filter_rule!(
     /// More than `count` Twitch emotes.
     ChatFilterEmotes,
-    15
+    Delete,
+    600,
+    count = 15
 );
-chat_filter_count!(
+chat_filter_rule!(
     /// At least `count` English letters, all upper case.
     ChatFilterCaps,
-    10
+    Delete,
+    600,
+    count = 10
 );
-chat_filter_count!(
+chat_filter_rule!(
     /// One character `count` times in a row.
     ChatFilterChars,
-    12
+    Timeout,
+    30,
+    count = 12
 );
 
 /// What the chat bot says (docs/modules/chat-bot.md).

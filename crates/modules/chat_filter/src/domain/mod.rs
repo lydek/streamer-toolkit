@@ -7,7 +7,7 @@ use std::{
 
 use toolkit_core::{
     events::{ChatBadge, ChatMessage, Fragment},
-    settings::ChatFilterSettings,
+    settings::{ChatFilterAction, ChatFilterSettings},
 };
 
 #[cfg(test)]
@@ -34,6 +34,65 @@ pub enum Rule {
     Emotes,
     Caps,
     Chars,
+}
+
+impl Rule {
+    /// As records and the API name it (the settings' own keys).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Terms => "terms",
+            Self::Links => "links",
+            Self::Repeats => "repeats",
+            Self::Emotes => "emotes",
+            Self::Caps => "caps",
+            Self::Chars => "chars",
+        }
+    }
+}
+
+/// Twitch's longest timeout: 14 days.
+pub const TIMEOUT_MAX_SECONDS: u32 = 14 * 24 * 60 * 60;
+
+/// What is done, lightest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Penalty {
+    Delete,
+    Timeout(u32),
+    Ban,
+}
+
+impl Penalty {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Delete => "delete",
+            Self::Timeout(_) => "timeout",
+            Self::Ban => "ban",
+        }
+    }
+}
+
+fn penalty(rule: Rule, s: &ChatFilterSettings) -> Penalty {
+    let (action, seconds) = match rule {
+        Rule::Terms => (s.terms.action, s.terms.timeout_seconds),
+        Rule::Links => (s.links.action, s.links.timeout_seconds),
+        Rule::Repeats => (s.repeats.action, s.repeats.timeout_seconds),
+        Rule::Emotes => (s.emotes.action, s.emotes.timeout_seconds),
+        Rule::Caps => (s.caps.action, s.caps.timeout_seconds),
+        Rule::Chars => (s.chars.action, s.chars.timeout_seconds),
+    };
+    match action {
+        ChatFilterAction::Delete => Penalty::Delete,
+        ChatFilterAction::Timeout => Penalty::Timeout(seconds),
+        ChatFilterAction::Ban => Penalty::Ban,
+    }
+}
+
+/// The one thing to do about a message: the heaviest of its broken rules (the first of equals), and that rule.
+pub fn verdict(rules: &[Rule], settings: &ChatFilterSettings) -> Option<(Rule, Penalty)> {
+    rules
+        .iter()
+        .map(|&rule| (rule, penalty(rule, settings)))
+        .reduce(|worst, next| if next.1 > worst.1 { next } else { worst })
 }
 
 /// A value the settings can't be saved with.
@@ -356,6 +415,12 @@ pub fn check(s: &mut ChatFilterSettings) -> Result<(), Invalid> {
         (s.emotes.count, 1, 500),
         (s.caps.count, 5, 500),
         (s.chars.count, 3, 500),
+        (s.terms.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.links.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.repeats.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.emotes.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.caps.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.chars.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
     ];
     if limits
         .iter()
