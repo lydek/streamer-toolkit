@@ -803,6 +803,20 @@ fn chat_event(extra: Value) -> ChatMessage {
 }
 
 #[test]
+fn a_mention_is_kept_apart_from_plain_text() {
+    let message = chat_event(json!({"message":{"text":"@Kai hi","fragments":[
+        {"type":"mention","text":"@Kai","emote":null},
+        {"type":"text","text":" hi","emote":null}]}}));
+    assert_eq!(
+        message.fragments,
+        vec![
+            Fragment::Mention("@Kai".into()),
+            Fragment::Text(" hi".into())
+        ]
+    );
+}
+
+#[test]
 fn chat_carries_roles_highlight_bits_and_reply() {
     let plain = chat_event(json!({"message_type":"text","badges":[],"cheer":null,"reply":null}));
     assert_eq!(

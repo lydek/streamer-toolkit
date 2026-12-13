@@ -80,7 +80,12 @@ pub struct ChatReply {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fragment {
     Text(String),
-    Emote { id: String, text: String },
+    Emote {
+        id: String,
+        text: String,
+    },
+    /// An @mention, as written; shown like text, but apart so rules on the words can leave it out.
+    Mention(String),
 }
 
 /// A follow, subscription, cheer or raid; Twitch's field names stop at the integration layer.

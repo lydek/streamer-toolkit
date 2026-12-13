@@ -547,7 +547,7 @@ impl ChatEvent {
         let valid_color = self.color.len() == 7
             && self.color.starts_with('#')
             && self.color[1..].bytes().all(|b| b.is_ascii_hexdigit());
-        // Mentions, cheermotes and unknown types render as plain text.
+        // Cheermotes and unknown types are plain text.
         let fragments = self
             .message
             .fragments
@@ -557,6 +557,7 @@ impl ChatEvent {
                     id: e.id,
                     text: f.text,
                 },
+                ("mention", _) => Fragment::Mention(f.text),
                 _ => Fragment::Text(f.text),
             })
             .collect();
