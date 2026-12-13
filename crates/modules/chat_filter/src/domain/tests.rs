@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use toolkit_core::{
     events::{ChatBadge, ChatMessage, Fragment},
-    settings::ChatFilterSettings,
+    settings::{ChatFilterAction, ChatFilterSettings},
 };
 
 use super::*;
@@ -185,6 +185,35 @@ fn each_count_rule_triggers_at_its_limit_and_not_below() {
         hits(&s, &message(emotes(12))).is_empty(),
         "spaces between emotes"
     );
+}
+
+#[test]
+fn only_the_heaviest_action_of_the_broken_rules_is_taken() {
+    let mut s = ChatFilterSettings::default();
+    assert_eq!(verdict(&[], &s), None);
+    assert_eq!(
+        verdict(&[Rule::Terms, Rule::Repeats, Rule::Chars], &s),
+        Some((Rule::Repeats, Penalty::Timeout(60))),
+        "the defaults: the longer of the two timeouts"
+    );
+    s.links.action = ChatFilterAction::Ban;
+    assert_eq!(
+        verdict(&[Rule::Terms, Rule::Links, Rule::Repeats], &s),
+        Some((Rule::Links, Penalty::Ban))
+    );
+    assert_eq!(
+        verdict(&[Rule::Terms, Rule::Emotes], &s),
+        Some((Rule::Terms, Penalty::Delete))
+    );
+}
+
+#[test]
+fn a_timeout_is_from_one_second_to_fourteen_days() {
+    for (seconds, fine) in [(0, false), (1, true), (1_209_600, true), (1_209_601, false)] {
+        let mut s = ChatFilterSettings::default();
+        s.caps.timeout_seconds = seconds;
+        assert_eq!(check(&mut s).is_ok(), fine, "{seconds}");
+    }
 }
 
 #[test]

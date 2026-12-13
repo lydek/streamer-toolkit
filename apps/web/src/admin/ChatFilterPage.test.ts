@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// 聊天過濾: rules and lists read from and saved to the Host; what is not built yet stays grey.
+// 聊天過濾: rules and lists read from and saved to the Host, the record and lifting from it; what is not built yet
+// stays grey.
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
@@ -8,26 +9,38 @@ import { i18n } from '../i18n'
 import ChatFilterPage from './ChatFilterPage.vue'
 import { testRouter } from './testRouter'
 
-const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), PUT: vi.fn() } }))
+const { client, live } = vi.hoisted(() => ({
+  client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() },
+  live: { listener: undefined as unknown as (msg: { type: string }) => void },
+}))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
+vi.mock('./liveState', async (original) => ({
+  ...(await original<typeof import('./liveState')>()),
+  useLiveEvents: (_ms: number, onMessage: (msg: { type: string }) => void) => (live.listener = onMessage),
+}))
 
 const t = i18n.global.t
 const ok = (data: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
-const off = { enabled: false }
+const off = { enabled: false, action: 'delete', timeout_seconds: 600 }
 const saved = () => ({
   terms: { ...off },
   links: { ...off },
-  repeats: { ...off, seconds: 30, times: 3 },
+  repeats: { ...off, action: 'timeout', timeout_seconds: 60, seconds: 30, times: 3 },
   emotes: { ...off, count: 15 },
   caps: { ...off, count: 10 },
-  chars: { ...off, count: 12 },
+  chars: { ...off, action: 'timeout', timeout_seconds: 30, count: 12 },
   blocked_terms: ['買粉'],
   allowed_urls: [] as string[],
 })
 
+const row = (id: string, action: string, more: object = {}) => ({ id, at: '2026-12-13T10:00:00Z', user_name: `觀眾${id}`, message: '<b>abc.com</b>', rule: 'links', action, timeout_seconds: action === 'timeout' ? 60 : null, failed: false, undone: false, ...more })
+let record = { items: [] as ReturnType<typeof row>[], today: 0 }
+
 beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })))
 beforeEach(() => {
-  client.GET.mockReset().mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? saved() : []))
+  record = { items: [], today: 0 }
+  client.GET.mockReset().mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? saved() : path === '/api/admin/chat-filter/actions' ? record : []))
+  client.POST.mockReset().mockImplementation(() => Promise.resolve({ response: new Response(null, { status: 204 }) }))
   client.PUT.mockReset().mockImplementation((_: string, { body }: { body: unknown }) => ok(JSON.parse(JSON.stringify(body))))
 })
 
@@ -41,15 +54,17 @@ async function page() {
 const sent = () => client.PUT.mock.calls.at(-1)![1].body
 
 describe('聊天過濾', () => {
-  it('shows every rule off, deleting only, with the rest greyed', async () => {
+  it('shows every rule off with its default action, and the unbuilt rows greyed', async () => {
     const w = await page()
     const switches = w.findAll('[role="switch"]')
     expect(switches).toHaveLength(6)
     expect(switches.map((s) => (s.element as HTMLInputElement).checked)).toEqual(Array(6).fill(false))
-    expect(w.findAll('.p-select.p-disabled')).toHaveLength(6)
+    expect(w.findAll('.p-select.p-disabled')).toHaveLength(0)
+    // 重複訊息 and 同一字元洗版 time out, so only they have a length.
+    expect(w.findAll('[data-rule]').filter((r) => r.find('.dur').exists()).map((r) => r.attributes('data-rule'))).toEqual(['repeats', 'chars'])
     expect(w.text()).toContain(t('chatFilter.termsCount', { n: 1 }))
     for (const label of [t('chatFilter.change'), t('chatFilter.open')]) expect(w.findAll('button').find((b) => b.text() === label)!.attributes('disabled')).toBeDefined()
-    expect(w.get('.unbuilt').attributes('aria-disabled')).toBe('true')
+    expect(w.text()).toContain(t('chatFilter.noRecent'))
     w.unmount()
   })
 
@@ -57,7 +72,7 @@ describe('聊天過濾', () => {
     const w = await page()
     await w.get('[data-rule="links"] [role="switch"]').trigger('change')
     await flushPromises()
-    expect(sent().links).toEqual({ enabled: true })
+    expect(sent().links).toEqual({ ...off, enabled: true })
 
     const [terms, urls] = w.findAll('.cf-add')
     await urls!.get('input').setValue('instagram.com')
@@ -105,6 +120,60 @@ describe('聊天過濾', () => {
     await flushPromises()
     expect((terms.get('input').element as HTMLInputElement).value).toBe('**')
     expect(w.findAll('.chip').map((c) => c.text())).toEqual(['買粉 ×'])
+    w.unmount()
+  })
+
+  it('a unit keeps the number, and a timeout stops at 14 days', async () => {
+    const w = await page()
+    const unit = w.get('[data-rule="repeats"] .dur').findComponent({ name: 'Select' })
+    unit.vm.$emit('update:modelValue', 'h')
+    await flushPromises()
+    expect(sent().repeats.timeout_seconds).toBe(3600)
+
+    const field = () => w.get('#cf-length-repeats')
+    // Twice: the second time the length is at the limit already.
+    for (let i = 0; i < 2; i++) {
+      await field().setValue('999')
+      await field().trigger('blur')
+      await flushPromises()
+      expect(sent().repeats.timeout_seconds).toBe(14 * 86400)
+      expect((field().element as HTMLInputElement).value).toBe('336')
+    }
+    w.unmount()
+  })
+
+  it('lists what was done as text, offering to lift only a timeout or ban that went through', async () => {
+    record = { items: [row('1', 'timeout'), row('2', 'delete'), row('3', 'ban', { failed: true }), row('4', 'ban', { undone: true })], today: 3 }
+    const w = await page()
+    expect(w.get('.title-link').text()).toContain(t('chatFilter.handledToday', { n: 3 }))
+    const rows = w.findAll('tbody tr')
+    expect(rows[0]!.get('.msg').text()).toBe('<b>abc.com</b>')
+    expect(rows.map((r) => r.findAll('button').length)).toEqual([1, 0, 0, 0])
+    expect(rows[0]!.text()).toContain(`${t('chatFilter.actions.timeout')} 1 ${t('chatFilter.units.m')}`)
+    expect(rows[2]!.text()).toContain(t('chatFilter.failed'))
+    expect(rows[3]!.text()).toContain(t('chatFilter.undone'))
+
+    record = { items: [row('1', 'timeout', { undone: true })], today: 3 }
+    await w.get(`[aria-label="${t('chatFilter.revokeLabel', { name: '觀眾1', action: t('chatFilter.short.timeout') })}"]`).trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/chat-filter/actions/{id}/undo', { params: { path: { id: '1' } } })
+    expect(w.get('tbody tr').text()).toContain(t('chatFilter.undone'))
+    w.unmount()
+  })
+
+  it('a later timeout or ban is said on the row, and the record follows the Host', async () => {
+    record = { items: [row('1', 'ban')], today: 1 }
+    const w = await page()
+    client.POST.mockResolvedValue({ error: { code: 'chat_filter.newer_action' }, response: new Response(null, { status: 409 }) })
+    await w.get('tbody button').trigger('click')
+    await flushPromises()
+    expect(w.get('tbody tr').text()).toContain(t('chatFilter.newer'))
+    expect(w.find('tbody button').exists()).toBe(false)
+
+    record = { items: [row('2', 'delete'), row('1', 'ban')], today: 2 }
+    live.listener({ type: 'chat_filter.changed' })
+    await flushPromises()
+    expect(w.findAll('tbody tr')).toHaveLength(2)
     w.unmount()
   })
 })

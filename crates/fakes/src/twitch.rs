@@ -50,6 +50,7 @@ pub const PRELOADED_SCOPES: &[&str] = &[
     "channel:manage:predictions",
     "user:write:chat",
     "moderator:manage:chat_messages",
+    "moderator:manage:banned_users",
     "moderation:read",
     "channel:read:vips",
     "moderator:manage:shoutouts",
@@ -128,6 +129,8 @@ struct World {
     chat: std::collections::VecDeque<chat::Line>,
     /// The pinned one; it lasts until unpinned, replaced or the stream ends.
     pinned: Option<chat::Line>,
+    /// Timeouts and bans by user ID, as `GET /helix/moderation/banned` lists them.
+    bans: std::collections::HashMap<String, Value>,
     /// When the raid counting down now started.
     raid: Option<Instant>,
     next_id: u64,
@@ -198,6 +201,7 @@ impl FakeTwitch {
                 last_chat: None,
                 chat: Default::default(),
                 pinned: None,
+                bans: Default::default(),
                 raid: None,
                 next_id: 0,
                 tokens: HashSet::from([PRELOADED_TOKEN.to_owned()]),
@@ -252,6 +256,11 @@ impl FakeTwitch {
             )
             .route("/helix/chat/messages", post(chat::send))
             .route("/helix/moderation/chat", delete(chat::delete))
+            .route(
+                "/helix/moderation/bans",
+                post(chat::ban).delete(chat::unban),
+            )
+            .route("/helix/moderation/banned", get(chat::banned))
             .route(
                 "/helix/chat/pins",
                 get(chat::pinned).put(chat::pin).delete(chat::unpin),

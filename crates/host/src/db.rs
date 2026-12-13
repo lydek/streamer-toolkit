@@ -47,6 +47,7 @@ fn modules() -> Vec<&'static Migrator> {
         &clips::MIGRATOR,
         &raids::MIGRATOR,
         &avatar::MIGRATOR,
+        &chat_filter::MIGRATOR,
     ]
 }
 

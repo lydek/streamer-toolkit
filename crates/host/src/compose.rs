@@ -277,14 +277,16 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bot_ports::announce_returning(bus.clone()),
     );
     // 聊天過濾: takes down the channel's own messages that break its rules.
-    let filter = chat_filter::ChatFilter::start(
+    let filter = chat_filter::start(
         config.data_dir.clone(),
         modules.clone(),
+        config.db.clone(),
         Arc::new(chat_filter_ports::HelixModeration {
             twitch: twitch.clone(),
             helix: config.twitch.helix.clone(),
             http: http.clone(),
         }),
+        chat_filter_ports::announce_change(bus.clone()),
     );
     // Redemptions are settled on Twitch with the broadcaster's sign-in, like the admin page's buttons.
     let settle = admin::rewards::settler(config.twitch.helix.clone(), http.clone(), twitch.clone());
@@ -399,7 +401,12 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     ));
     let sessions = stream.clone();
     // Chat records share the activity module's record retention.
-    let records = || -> activity::OtherRecords { vec![Arc::new(chat::ChatRecords)] };
+    let records = || -> activity::OtherRecords {
+        vec![
+            Arc::new(chat::ChatRecords),
+            Arc::new(chat_filter::ChatFilterRecords),
+        ]
+    };
     let activity = Arc::new(activity::start(
         config.db.clone(),
         config.data_dir.clone(),

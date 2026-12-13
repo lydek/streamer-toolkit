@@ -1604,6 +1604,150 @@
         }
       }
     },
+    "/api/admin/chat-filter/actions": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "chat_filter_actions",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "RFC 3339: the start of the caller's day.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterActions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`chat_filter.invalid_since`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`chat_filter.records_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/chat-filter/actions/{id}/undo": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "undo_chat_filter_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The action's ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Lifted, or nothing was in place any more"
+          },
+          "400": {
+            "description": "`chat_filter.not_undoable`: a delete or a failed action",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`twitch.scope_required`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`chat_filter.action_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`chat_filter.newer_action`: the viewer has another timeout or ban by now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`twitch.rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`chat_filter.records_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`chat_filter.undo_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatFilterError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/chat-window": {
       "get": {
         "tags": [
@@ -15927,10 +16071,96 @@
           }
         }
       },
+      "ChatFilterAction": {
+        "type": "string",
+        "description": "What is done about a message that breaks a rule.",
+        "enum": [
+          "delete",
+          "timeout",
+          "ban"
+        ]
+      },
+      "ChatFilterActionView": {
+        "type": "object",
+        "description": "One thing the filter did.",
+        "required": [
+          "id",
+          "at",
+          "user_name",
+          "message",
+          "rule",
+          "action",
+          "failed",
+          "undone"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`delete`, `timeout` or `ban`."
+          },
+          "at": {
+            "type": "string",
+            "description": "UTC, RFC 3339."
+          },
+          "failed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "`terms`, `links`, `repeats`, `emotes`, `caps` or `chars`."
+          },
+          "timeout_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "undone": {
+            "type": "boolean"
+          },
+          "user_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatFilterActions": {
+        "type": "object",
+        "required": [
+          "items",
+          "today"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatFilterActionView"
+            },
+            "description": "The latest 100, newest first."
+          },
+          "today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many succeeded from `since` on.",
+            "minimum": 0
+          }
+        }
+      },
       "ChatFilterCaps": {
         "type": "object",
         "description": "At least `count` English letters, all upper case.",
         "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatFilterAction",
+            "default": "delete"
+          },
           "count": {
             "type": "integer",
             "format": "int32",
@@ -15940,13 +16170,66 @@
           "enabled": {
             "type": "boolean",
             "default": false
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1209600 (14 days).",
+            "default": 600,
+            "minimum": 0
           }
         }
+      },
+      "ChatFilterChangedEvent": {
+        "type": "object",
+        "description": "A `chat_filter.changed` event exactly as `/ws/admin` sends it: the filter's record changed; read it again. Admin\nonly.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChatFilterChangedType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ChatFilterChangedType": {
+        "type": "string",
+        "enum": [
+          "chat_filter.changed"
+        ]
       },
       "ChatFilterChars": {
         "type": "object",
         "description": "One character `count` times in a row.",
         "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatFilterAction",
+            "default": "timeout"
+          },
           "count": {
             "type": "integer",
             "format": "int32",
@@ -15956,6 +16239,13 @@
           "enabled": {
             "type": "boolean",
             "default": false
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1209600 (14 days).",
+            "default": 30,
+            "minimum": 0
           }
         }
       },
@@ -15963,6 +16253,10 @@
         "type": "object",
         "description": "More than `count` Twitch emotes.",
         "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatFilterAction",
+            "default": "delete"
+          },
           "count": {
             "type": "integer",
             "format": "int32",
@@ -15972,6 +16266,13 @@
           "enabled": {
             "type": "boolean",
             "default": false
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1209600 (14 days).",
+            "default": 600,
+            "minimum": 0
           }
         }
       },
@@ -15990,6 +16291,10 @@
         "type": "object",
         "description": "The same sentence `times` times within `seconds`.",
         "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatFilterAction",
+            "default": "timeout"
+          },
           "enabled": {
             "type": "boolean",
             "default": false
@@ -15998,6 +16303,13 @@
             "type": "integer",
             "format": "int32",
             "default": 30,
+            "minimum": 0
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1209600 (14 days).",
+            "default": 60,
             "minimum": 0
           },
           "times": {
@@ -16031,53 +16343,76 @@
           "caps": {
             "$ref": "#/components/schemas/ChatFilterCaps",
             "default": {
+              "action": "delete",
               "count": 10,
-              "enabled": false
+              "enabled": false,
+              "timeout_seconds": 600
             }
           },
           "chars": {
             "$ref": "#/components/schemas/ChatFilterChars",
             "default": {
+              "action": "timeout",
               "count": 12,
-              "enabled": false
+              "enabled": false,
+              "timeout_seconds": 30
             }
           },
           "emotes": {
             "$ref": "#/components/schemas/ChatFilterEmotes",
             "default": {
+              "action": "delete",
               "count": 15,
-              "enabled": false
+              "enabled": false,
+              "timeout_seconds": 600
             }
           },
           "links": {
             "$ref": "#/components/schemas/ChatFilterSwitch",
             "default": {
-              "enabled": false
+              "action": "delete",
+              "enabled": false,
+              "timeout_seconds": 600
             }
           },
           "repeats": {
             "$ref": "#/components/schemas/ChatFilterRepeats",
             "default": {
+              "action": "timeout",
               "enabled": false,
               "seconds": 30,
+              "timeout_seconds": 60,
               "times": 3
             }
           },
           "terms": {
             "$ref": "#/components/schemas/ChatFilterSwitch",
             "default": {
-              "enabled": false
+              "action": "delete",
+              "enabled": false,
+              "timeout_seconds": 600
             }
           }
         }
       },
       "ChatFilterSwitch": {
         "type": "object",
-        "description": "A rule with nothing to set but its switch.",
+        "description": "A rule with no limit to set.",
         "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ChatFilterAction",
+            "default": "delete"
+          },
           "enabled": {
             "type": "boolean",
             "default": false
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1209600 (14 days).",
+            "default": 600,
+            "minimum": 0
           }
         }
       },

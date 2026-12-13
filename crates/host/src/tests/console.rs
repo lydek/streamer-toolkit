@@ -1116,7 +1116,7 @@ async fn the_main_listener_does_not_serve_the_console_page() {
 }
 
 #[tokio::test]
-async fn a_paired_device_cannot_delete_or_mark_viewers() {
+async fn a_paired_device_cannot_delete_viewers_or_touch_the_chat_filter() {
     let (console, port, _dir) = console_on(None).await;
     let cookie = paired(&console, port, "手機").await;
     let (h, origin) = (host(port), format!("http://{}", host(port)));
@@ -1129,6 +1129,8 @@ async fn a_paired_device_cannot_delete_or_mark_viewers() {
     for (method, path) in [
         ("DELETE", "/api/admin/viewers/1"),
         ("PUT", "/api/admin/viewers/1/test"),
+        ("PUT", "/api/admin/chat-filter"),
+        ("POST", "/api/admin/chat-filter/actions/1/undo"),
     ] {
         assert_eq!(send(port, method, path, &headers).await.0, 404, "{path}");
     }

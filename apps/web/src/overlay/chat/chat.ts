@@ -29,6 +29,7 @@ export type Incoming =
   | components['schemas']['StreamStatusEvent']
   | components['schemas']['TemplateChangedEvent']
   | components['schemas']['RedemptionChangedEvent']
+  | components['schemas']['ChatFilterChangedEvent']
   | components['schemas']['CheckinChangedEvent']
   | components['schemas']['CheckinStampedEvent']
   | components['schemas']['CheckinHiddenEvent']

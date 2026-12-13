@@ -12,6 +12,8 @@
           <h1 ref="titleEl" tabindex="-1">{{ heading }}</h1>
           <!-- One line on what the page holds now (e.g. the scene on air); no line on pages without one. -->
           <span v-if="status" class="status">{{ status }}</span>
+          <!-- A control under the title (a jump link); it stays on short windows. -->
+          <slot name="under-title" />
         </div>
       </div>
       <!-- The page's main buttons, then where its overlay is in OBS, at the right end. -->
@@ -270,7 +272,8 @@ onMounted(() => {
 }
 
 /* With a status line, as tall as the title block: h1 1.3125rem × 1.3 + status 0.875rem × 1.25 = 2.8rem. */
-.title:has(.status) .badge {
+.title:has(.status) .badge,
+.title:has(.title-link) .badge {
   width: 2.8rem;
   height: 2.8rem;
 }

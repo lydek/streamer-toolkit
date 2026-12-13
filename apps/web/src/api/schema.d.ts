@@ -453,6 +453,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/chat-filter/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["chat_filter_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/chat-filter/actions/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undo_chat_filter_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/chat-window": {
         parameters: {
             query?: never;
@@ -4868,8 +4900,40 @@ export interface components {
             /** Format: int32 */
             width: number;
         };
+        /**
+         * @description What is done about a message that breaks a rule.
+         * @enum {string}
+         */
+        ChatFilterAction: "delete" | "timeout" | "ban";
+        /** @description One thing the filter did. */
+        ChatFilterActionView: {
+            /** @description `delete`, `timeout` or `ban`. */
+            action: string;
+            /** @description UTC, RFC 3339. */
+            at: string;
+            failed: boolean;
+            id: string;
+            message: string;
+            /** @description `terms`, `links`, `repeats`, `emotes`, `caps` or `chars`. */
+            rule: string;
+            /** Format: int32 */
+            timeout_seconds?: number | null;
+            undone: boolean;
+            user_name: string;
+        };
+        ChatFilterActions: {
+            /** @description The latest 100, newest first. */
+            items: components["schemas"]["ChatFilterActionView"][];
+            /**
+             * Format: int32
+             * @description How many succeeded from `since` on.
+             */
+            today: number;
+        };
         /** @description At least `count` English letters, all upper case. */
         ChatFilterCaps: {
+            /** @default delete */
+            action: components["schemas"]["ChatFilterAction"];
             /**
              * Format: int32
              * @default 10
@@ -4877,9 +4941,33 @@ export interface components {
             count: number;
             /** @default false */
             enabled: boolean;
+            /**
+             * Format: int32
+             * @description 1 to 1209600 (14 days).
+             * @default 600
+             */
+            timeout_seconds: number;
         };
+        /**
+         * @description A `chat_filter.changed` event exactly as `/ws/admin` sends it: the filter's record changed; read it again. Admin
+         *     only.
+         */
+        ChatFilterChangedEvent: {
+            id: string;
+            occurredAt: string;
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ChatFilterChangedType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        ChatFilterChangedType: "chat_filter.changed";
         /** @description One character `count` times in a row. */
         ChatFilterChars: {
+            /** @default timeout */
+            action: components["schemas"]["ChatFilterAction"];
             /**
              * Format: int32
              * @default 12
@@ -4887,9 +4975,17 @@ export interface components {
             count: number;
             /** @default false */
             enabled: boolean;
+            /**
+             * Format: int32
+             * @description 1 to 1209600 (14 days).
+             * @default 30
+             */
+            timeout_seconds: number;
         };
         /** @description More than `count` Twitch emotes. */
         ChatFilterEmotes: {
+            /** @default delete */
+            action: components["schemas"]["ChatFilterAction"];
             /**
              * Format: int32
              * @default 15
@@ -4897,12 +4993,20 @@ export interface components {
             count: number;
             /** @default false */
             enabled: boolean;
+            /**
+             * Format: int32
+             * @description 1 to 1209600 (14 days).
+             * @default 600
+             */
+            timeout_seconds: number;
         };
         ChatFilterError: {
             code: string;
         };
         /** @description The same sentence `times` times within `seconds`. */
         ChatFilterRepeats: {
+            /** @default timeout */
+            action: components["schemas"]["ChatFilterAction"];
             /** @default false */
             enabled: boolean;
             /**
@@ -4910,6 +5014,12 @@ export interface components {
              * @default 30
              */
             seconds: number;
+            /**
+             * Format: int32
+             * @description 1 to 1209600 (14 days).
+             * @default 60
+             */
+            timeout_seconds: number;
             /**
              * Format: int32
              * @default 3
@@ -4930,50 +5040,70 @@ export interface components {
             blocked_terms: string[];
             /**
              * @default {
+             *       "action": "delete",
              *       "count": 10,
-             *       "enabled": false
+             *       "enabled": false,
+             *       "timeout_seconds": 600
              *     }
              */
             caps: components["schemas"]["ChatFilterCaps"];
             /**
              * @default {
+             *       "action": "timeout",
              *       "count": 12,
-             *       "enabled": false
+             *       "enabled": false,
+             *       "timeout_seconds": 30
              *     }
              */
             chars: components["schemas"]["ChatFilterChars"];
             /**
              * @default {
+             *       "action": "delete",
              *       "count": 15,
-             *       "enabled": false
+             *       "enabled": false,
+             *       "timeout_seconds": 600
              *     }
              */
             emotes: components["schemas"]["ChatFilterEmotes"];
             /**
              * @default {
-             *       "enabled": false
+             *       "action": "delete",
+             *       "enabled": false,
+             *       "timeout_seconds": 600
              *     }
              */
             links: components["schemas"]["ChatFilterSwitch"];
             /**
              * @default {
+             *       "action": "timeout",
              *       "enabled": false,
              *       "seconds": 30,
+             *       "timeout_seconds": 60,
              *       "times": 3
              *     }
              */
             repeats: components["schemas"]["ChatFilterRepeats"];
             /**
              * @default {
-             *       "enabled": false
+             *       "action": "delete",
+             *       "enabled": false,
+             *       "timeout_seconds": 600
              *     }
              */
             terms: components["schemas"]["ChatFilterSwitch"];
         };
-        /** @description A rule with nothing to set but its switch. */
+        /** @description A rule with no limit to set. */
         ChatFilterSwitch: {
+            /** @default delete */
+            action: components["schemas"]["ChatFilterAction"];
             /** @default false */
             enabled: boolean;
+            /**
+             * Format: int32
+             * @description 1 to 1209600 (14 days).
+             * @default 600
+             */
+            timeout_seconds: number;
         };
         /**
          * @description A `chat.first` event exactly as `/ws/overlay` sends it: the admin window marks that message 第一次聊天. Not kept
@@ -10172,6 +10302,130 @@ export interface operations {
             };
             /** @description `settings.save_failed` */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+        };
+    };
+    chat_filter_actions: {
+        parameters: {
+            query: {
+                /** @description RFC 3339: the start of the caller's day. */
+                since: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterActions"];
+                };
+            };
+            /** @description `chat_filter.invalid_since` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `chat_filter.records_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+        };
+    };
+    undo_chat_filter_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The action's ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lifted, or nothing was in place any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chat_filter.not_undoable`: a delete or a failed action */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `twitch.scope_required` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `chat_filter.action_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `chat_filter.newer_action`: the viewer has another timeout or ban by now */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `twitch.rate_limited` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `chat_filter.records_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFilterError"];
+                };
+            };
+            /** @description `chat_filter.undo_failed` */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
