@@ -68,6 +68,7 @@ export function capturedMode(obs: Schemas['StreamingState'], mic: string | null)
     music: null,
     break_card: null,
     chat: null,
+    clips: null,
   }
 }
 
@@ -93,6 +94,7 @@ export function summaryOf(mode: Mode, playlists: Playlist[] | undefined, t: T): 
     sound.push(t('modes.line.musicPlay', { name }))
   }
   if (sound.length) lines.push(sound.join(' · '))
+  if (mode.clips) lines.push(t(`modes.line.clips.${mode.clips}`))
   const card = mode.break_card
   if (card?.action === 'show') lines.push(t('modes.line.cardShow', { n: card.minutes }))
   if (card?.action === 'hide') lines.push(t('modes.line.cardHide'))

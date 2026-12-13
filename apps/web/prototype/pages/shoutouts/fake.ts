@@ -8,9 +8,8 @@ const clip = (id: string, title: string, broadcasterName: string, seconds: numbe
   ({ id, title, broadcasterName, durationMs: seconds * 1000, labels })
 const at = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString()
 
-// modePaused: the contract has no such state yet; Page.vue reads it for the 「模式暫停中」 tag.
-let player: S['ClipQueue'] & { modePaused?: boolean } = {
-  state: 'stopped', sessionId: 's1', elapsedMs: null, modePaused: true,
+let player: S['ClipQueue'] = {
+  state: 'stopped', sessionId: 's1', elapsedMs: null, held: true,
   current: clip('k1', '神操作', 'nightowl_tw', 30),
   queue: [
     { entry: 'q1', ...clip('k2', '差一格血翻盤', 'pianocat', 28) },
@@ -27,7 +26,7 @@ let settings: S['ShoutoutSettings'] = { autoOnRaid: true, clipDays: 90, maxClipS
 let next = 3
 
 const change = (patch: Partial<typeof player>) => {
-  player = { ...player, modePaused: false, ...patch }
+  player = { ...player, held: false, ...patch }
   publish('clip.state', snapshot()['clip.state'][0]!.payload)
 }
 /** The list the admin socket's first message carries, read from the player at call time (a reconnect agrees with GET /clips). */

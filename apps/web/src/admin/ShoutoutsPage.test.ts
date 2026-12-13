@@ -32,6 +32,7 @@ const queue = (over: Partial<Schemas['ClipQueue']> = {}): Schemas['ClipQueue'] =
   sessionId: 's1',
   current: clip(1),
   elapsedMs: 12_400,
+  held: false,
   ...over,
 })
 const t = i18n.global.t
@@ -251,6 +252,15 @@ describe('ShoutoutsPage', () => {
       expect(control(wrapper, t(label)).attributes('disabled'), label).toBeDefined()
     }
     expect(wrapper.text()).toContain(t('shoutouts.emptyQueue'))
+  })
+
+  it('marks a player a mode paused, and keeps play and stop to end it', async () => {
+    current = queue({ state: 'idle', sessionId: null, current: null, elapsedMs: null, queue: [], held: true })
+    const wrapper = await page()
+    expect(wrapper.text()).toContain(t('shoutouts.modePaused'))
+    for (const label of ['shoutouts.play', 'shoutouts.stop']) {
+      expect(control(wrapper, t(label)).attributes('disabled'), label).toBeUndefined()
+    }
   })
 
   it('removes one clip and clears the queue', async () => {

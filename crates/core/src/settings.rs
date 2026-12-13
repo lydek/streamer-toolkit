@@ -533,6 +533,8 @@ pub struct ClipsSettings {
     pub so_days: u32,
     /// A raid from Twitch gets a shoutout (and its clip) by itself.
     pub so_on_raid: bool,
+    /// 模式 paused the clips: nothing plays until released.
+    pub held: bool,
 }
 
 /// 揪團.
@@ -562,6 +564,7 @@ impl Default for ClipsSettings {
             so_max_secs: 60,
             so_days: 90,
             so_on_raid: false,
+            held: false,
         }
     }
 }

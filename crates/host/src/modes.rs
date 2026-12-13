@@ -18,12 +18,13 @@ use axum::{
 };
 use bgm::{BgmPlayer, Command};
 use bot::ChatSender;
+use clips::ClipsService;
 use overlays::{Countdown, Overlays};
 use serde::{Deserialize, Serialize};
 use toolkit_core::{
     bus::{Event, EventBus},
     events::Source,
-    modes::{Mode, ModeBreakCard, ModeMusic, ModeSource},
+    modes::{Mode, ModeBreakCard, ModeMusic, ModePause, ModeSource},
     modules::{self, Modules},
     settings,
     streaming::{SceneItem, StreamingError, StreamingSoftware},
@@ -57,6 +58,7 @@ pub(crate) struct ModesState {
     modules: Arc<Modules>,
     screen_tools: Arc<Overlays>,
     chat: Arc<dyn ChatSender>,
+    clips: Arc<ClipsService>,
     bus: Arc<EventBus>,
     in_use: Arc<Mutex<InUse>>,
     /// One apply at a time, so two never interleave.
@@ -65,6 +67,7 @@ pub(crate) struct ModesState {
 
 impl ModesState {
     /// Also follows OBS's scene on air, which takes the 使用中 mark away when it changes.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         data_dir: PathBuf,
         obs: Arc<ObsLink>,
@@ -72,6 +75,7 @@ impl ModesState {
         modules: Arc<Modules>,
         screen_tools: Arc<Overlays>,
         chat: Arc<dyn ChatSender>,
+        clips: Arc<ClipsService>,
         bus: Arc<EventBus>,
     ) -> Self {
         let in_use: Arc<Mutex<InUse>> = Arc::default();
@@ -98,6 +102,7 @@ impl ModesState {
             modules,
             screen_tools,
             chat,
+            clips,
             bus,
             in_use,
             applying: Arc::default(),
@@ -219,6 +224,7 @@ pub(crate) enum Step {
     Source,
     Audio,
     Music,
+    Clips,
     BreakCard,
     Chat,
 }
@@ -271,7 +277,7 @@ fn targets<'a>(
 
 impl ModesState {
     /// Does what the mode says, in order: sources (first, so switching never shows the wrong ones), scene, sound,
-    /// music, break card, chat message. A step that fails is reported and the rest still run. Applying the mode in
+    /// music, clips, break card, chat message. A step that fails is reported and the rest still run. Applying the mode in
     /// use again never sends its message again.
     async fn apply(&self, mode: &Mode) -> Vec<FailedStep> {
         let mut failed = Vec::new();
@@ -367,6 +373,18 @@ impl ModesState {
             };
             if let Err(e) = self.player.mode_music(on_air, command) {
                 fail(Step::Music, name, &e.to_string());
+            }
+        }
+        // Skipped while 推薦頻道 is off: that is not a failure.
+        if let Some(clips) = mode.clips
+            && self.modules.is_enabled(modules::CLIPS)
+        {
+            let done = match clips {
+                ModePause::Pause => self.clips.hold(),
+                ModePause::Resume => self.clips.resume(),
+            };
+            if let Err(e) = done {
+                fail(Step::Clips, "", &e.to_string());
             }
         }
         // Skipped while 畫面工具 is off: that is not a failure.
@@ -545,6 +563,8 @@ fn prepare(
 
 #[cfg(test)]
 mod tests {
+    use std::pin::Pin;
+
     use fakes::obs::FakeObs;
     use integrations::secrets::{SecretStore, SecretStoreError};
     use toolkit_core::{
@@ -565,6 +585,7 @@ mod tests {
             music: None,
             break_card: None,
             chat: None,
+            clips: None,
         }
     }
 
@@ -738,6 +759,27 @@ mod tests {
         }
     }
 
+    /// No clip is ever looked up here.
+    struct NoClips;
+
+    impl clips::ClipLookup for NoClips {
+        fn clip<'a>(
+            &'a self,
+            _: &'a clips::ClipId,
+        ) -> Pin<Box<dyn Future<Output = Result<clips::Clip, clips::LookupError>> + Send + 'a>>
+        {
+            Box::pin(async { Err(clips::LookupError::NotFound) })
+        }
+
+        fn labels<'a>(
+            &'a self,
+            _: &'a str,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<String>, clips::LookupError>> + Send + 'a>>
+        {
+            Box::pin(async { Ok(Vec::new()) })
+        }
+    }
+
     struct Rig {
         chat: Arc<Chat>,
         state: ModesState,
@@ -826,8 +868,22 @@ mod tests {
                 },
             );
             let chat: Arc<Chat> = Arc::default();
-            let state =
-                ModesState::new(data, obs, player, modules, screen_tools, chat.clone(), bus);
+            let clips = Arc::new(ClipsService::new(
+                bus.clone(),
+                modules.clone(),
+                data.clone(),
+                Arc::new(NoClips),
+            ));
+            let state = ModesState::new(
+                data,
+                obs,
+                player,
+                modules,
+                screen_tools,
+                chat.clone(),
+                clips,
+                bus,
+            );
             Self {
                 chat,
                 state,
@@ -1125,5 +1181,27 @@ mod tests {
         fine.break_card = Some(ModeBreakCard::Show { minutes: 1440 });
         let got = check(vec![fine], &[]).unwrap();
         assert_eq!(got[0].chat, Some("字".repeat(500)));
+    }
+
+    #[tokio::test]
+    async fn clips_are_held_and_released_unless_the_feature_is_off() {
+        let rig = Rig::new().await;
+        let mut pause = mode("", "Sing");
+        pause.scene = TARGET.into();
+        pause.clips = Some(ModePause::Pause);
+        let mut resume = mode("", "Talk");
+        resume.scene = TARGET.into();
+        resume.clips = Some(ModePause::Resume);
+        let saved = rig.save(vec![pause, resume]).await;
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert!(rig.state.clips.held());
+        assert_eq!(rig.apply(&saved[1].id).await, serde_json::json!([]));
+        assert!(!rig.state.clips.held());
+        rig.state
+            .modules
+            .set_enabled(modules::CLIPS, false)
+            .unwrap();
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert!(!rig.state.clips.held());
     }
 }

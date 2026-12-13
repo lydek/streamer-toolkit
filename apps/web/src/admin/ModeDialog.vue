@@ -127,6 +127,18 @@
             </span>
             <InputText v-model="chat" class="text" maxlength="500" pattern=".*\S.*" :disabled="!sends" :required="sends" :aria-label="t('modes.chatText')" />
           </div>
+          <div v-for="[key, module] in PAUSED" :key="key" class="act">
+            <label :for="`mode-${key}`">{{ t(`modes.${key}`) }}</label>
+            <Select
+              v-model="pauses[key]"
+              :input-id="`mode-${key}`"
+              :aria-label="t(`modes.${key}`)"
+              :options="PAUSE_CHOICES"
+              :option-label="(v: Choice) => t(`modes.pause.${v}`)"
+              :disabled="off(module)"
+              append-to="self"
+            />
+          </div>
         </fieldset>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -177,6 +189,11 @@ interface Row {
 
 const SHOWN: Choice[] = ['keep', 'on', 'off']
 const AUDIO: AudioState[] = ['keep', 'mute', 'on']
+/** What a mode can pause, each with the feature it belongs to; `off` pauses, `on` resumes. */
+const PAUSED = [['clips', 'clips']] as const
+const PAUSE_CHOICES: Choice[] = ['keep', 'off', 'on']
+const choiceFrom = (pause?: Schemas['ModePause'] | null): Choice => (!pause ? 'keep' : pause === 'pause' ? 'off' : 'on')
+const pauseFrom = (choice: Choice) => (choice === 'keep' ? null : choice === 'off' ? 'pause' : 'resume')
 const ICONS: Schemas['ModeIcon'][] = ['microphone', 'comments', 'moon', 'desktop', 'star']
 
 const props = defineProps<{ modes: Mode[]; obs?: Schemas['StreamingState']; playlists?: Playlist[] }>()
@@ -200,6 +217,7 @@ const card = ref<Choice>('keep')
 const minutes = ref('10')
 const sends = ref(false)
 const chat = ref('')
+const pauses = ref<Record<(typeof PAUSED)[number][0], Choice>>({ clips: 'keep' })
 // Each scene's choices are kept while the dialog is open: looking at another scene and coming back loses nothing.
 const chosen = ref<Record<string, Record<string, { source: ModeSource; choice: Choice }>>>({})
 // The volume stays text, so an empty or out-of-range value is left for the browser to point at.
@@ -314,6 +332,7 @@ async function start(from?: Mode | 'obs') {
   minutes.value = String(filled?.break_card?.action === 'show' ? filled.break_card.minutes : 10)
   sends.value = !!filled?.chat
   chat.value = filled?.chat ?? ''
+  pauses.value = { clips: choiceFrom(filled?.clips) }
   chosen.value = {
     [scene.value]: Object.fromEntries(
       (filled?.sources ?? []).map((s) => [sourceKey(s.group, s.name), { source: s, choice: s.shown ? 'on' : 'off' }]),
@@ -354,6 +373,7 @@ function built(): Mode {
           : { action: 'play', playlist: music.value, name: playlist?.name ?? (saved?.action === 'play' ? saved.name : '') },
     break_card: card.value === 'keep' ? null : card.value === 'off' ? { action: 'hide' } : { action: 'show', minutes: Number(minutes.value) },
     chat: sends.value ? chat.value.trim() : null,
+    clips: pauseFrom(pauses.value.clips),
   }
 }
 

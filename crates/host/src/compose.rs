@@ -580,6 +580,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         modules.clone(),
         screen_tools.clone(),
         mode_chat,
+        clips.clone(),
         bus.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);

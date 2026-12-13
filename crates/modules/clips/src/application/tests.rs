@@ -454,3 +454,132 @@ async fn a_disabled_module_stops_and_starts_nothing() {
         "enabling starts nothing"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_hold_stops_the_clip_and_queues_until_released() {
+    let (service, published, tmp) = service(FakeLookup::new(None));
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    service.hold().unwrap();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Stopped);
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    assert_eq!(service.list().len(), 1, "queued, not played");
+    assert!(settings::load(tmp.path()).clips.held, "a restart keeps it");
+
+    // Released: the queued one plays.
+    service.resume().unwrap();
+    after(1).await;
+    assert!(!service.held() && service.list().is_empty());
+    assert_eq!(service.playback().state, State::Loading);
+
+    // With nothing queued, releasing goes back to idle and later clips start by themselves.
+    service.hold().unwrap();
+    after(1).await;
+    service.resume().unwrap();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Idle);
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Loading);
+
+    // Holding and releasing always publish a state, the pages re-read on it.
+    service.skip(&session(&service));
+    after(1).await;
+    let states = published.lock().unwrap().len();
+    service.hold().unwrap();
+    after(1).await;
+    service.play();
+    after(1).await;
+    assert_eq!(published.lock().unwrap().len(), states + 2);
+    assert!(
+        !service.held(),
+        "a play releases it, even with nothing queued"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_manual_replay_or_stop_ends_the_hold_and_a_user_stop_is_never_held() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    service.hold().unwrap();
+    after(1).await;
+    service.replay(&session(&service));
+    after(1).await;
+    assert!(!service.held());
+    assert_eq!(service.playback().state, State::Loading);
+
+    // A stop turns the hold into a plain stop, which holding again leaves alone; 恢復 resumes it.
+    service.hold().unwrap();
+    after(1).await;
+    service.stop();
+    after(1).await;
+    assert!(!service.held());
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    service.hold().unwrap();
+    after(1).await;
+    assert!(!service.held());
+    assert_eq!(service.playback().state, State::Stopped);
+    service.resume().unwrap();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Loading);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_stop_sent_when_the_feature_is_turned_off_keeps_the_hold() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    service.hold().unwrap();
+    after(1).await;
+    service
+        .0
+        .modules
+        .set_enabled(modules::CLIPS, false)
+        .unwrap();
+    service.turned_off();
+    after(1).await;
+    assert!(service.held());
+    // An emergency stop while it is off is still a stop.
+    service.stop();
+    after(1).await;
+    assert!(!service.held());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hold_right_after_a_release_holds() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    service.stop();
+    after(1).await;
+    // Both before the player task runs: its stopped state is not yet the released one.
+    service.resume().unwrap();
+    service.hold().unwrap();
+    after(1).await;
+    assert!(service.held());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hold_released_before_the_player_got_it_stops_nothing() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    let playing = service.playback().state;
+    // A manual replay handled between `hold` writing the flag and sending its command.
+    service.0.send(Command::Hold);
+    after(1).await;
+    assert_eq!(service.playback().state, playing);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_clip_queued_during_a_hold_is_published() {
+    let (service, published, _tmp) = service(FakeLookup::new(None));
+    service.hold().unwrap();
+    after(1).await;
+    let before = published.lock().unwrap().len();
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    assert_eq!(published.lock().unwrap().len(), before + 1);
+}
