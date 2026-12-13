@@ -72,6 +72,18 @@
       "save_failed": "無法儲存或刪除背景圖。",
       "background_not_found": "找不到這張背景圖。"
     },
+    "mic_avatar": {
+      "unreadable": "讀不到圖片組合的資料；檔案沒有被改動。",
+      "save_failed": "無法儲存圖片組合。",
+      "invalid": "圖片組合的內容不正確。",
+      "invalid_name": "名稱不能空白，最多 40 個字。",
+      "idle_required": "待機圖一定要放。",
+      "picture_not_found": "找不到這張圖片，請重新選擇。",
+      "set_not_found": "找不到這個圖片組合。",
+      "set_in_use": "使用中的組合要先換成別組才能刪。",
+      "unsupported_image": "只能用 PNG、JPEG、GIF 或 WebP 圖片，而且副檔名要和檔案內容一致。",
+      "image_too_large": "圖片超過 5 MB。"
+    },
     "leaderboard": {
       "storage_failed": "讀不到排行榜的資料。"
     },

@@ -1611,6 +1611,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/mic-avatar/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stores a PNG, JPG, GIF or WebP picture (at most 5 MB, no SVG) under a new name for a set to use. The body is the
+         *     file itself. A picture no set names stays until one does.
+         */
+        post: operations["upload_picture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mic-avatar/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The image sets and the one in use. */
+        get: operations["list_sets"];
+        put?: never;
+        /** Adds a set. The first one is in use. */
+        post: operations["create_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mic-avatar/sets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces a set's name and pictures; pictures it no longer names are removed. */
+        put: operations["update_set"];
+        post?: never;
+        /** Removes a set and its pictures. The set in use stays while another set exists. */
+        delete: operations["delete_set"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/mic-avatar/sets/{id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a set the one in use. */
+        post: operations["use_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/mixer/mic": {
         parameters: {
             query?: never;
@@ -6122,6 +6195,32 @@ export interface components {
             duration_ms?: number | null;
             /** @description 1–100 characters after trimming. */
             title: string;
+        };
+        /** @description A stored picture. */
+        MicPicture: {
+            name: string;
+            /** @description Where the page and the overlay read it. */
+            url: string;
+        };
+        MicSet: {
+            afk: components["schemas"]["MicPicture"] | null;
+            id: string;
+            idle: components["schemas"]["MicPicture"];
+            name: string;
+            talk: components["schemas"]["MicPicture"] | null;
+        };
+        /** @description A set to keep; the pictures are stored names from the upload. */
+        MicSetBody: {
+            afk?: string | null;
+            idle: string;
+            /** @description 1 to 40 characters. */
+            name: string;
+            talk?: string | null;
+        };
+        MicSets: {
+            /** @description The ID of the set in use; `null` only while there is no set. */
+            active: string | null;
+            sets: components["schemas"]["MicSet"][];
         };
         MixerMic: {
             /** @description An OBS input's name; `null`: not chosen. */
@@ -12429,6 +12528,264 @@ export interface operations {
                 };
             };
             /** @description `leaderboard.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload_picture: {
+        parameters: {
+            query: {
+                /** @description The original file name: its extension must match the content. */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The image file */
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicPicture"];
+                };
+            };
+            /** @description `mic_avatar.unsupported_image`: not a PNG, JPG, GIF or WebP file (by extension and content) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.image_too_large`: larger than 5 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_sets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicSets"];
+                };
+            };
+            /** @description `mic_avatar.unreadable`: `sets.json` cannot be read; it is left as it is */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicSetBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicSet"];
+                };
+            };
+            /** @description `mic_avatar.invalid`, `mic_avatar.invalid_name` (empty or over 40 characters), `mic_avatar.idle_required` or `mic_avatar.picture_not_found` (not uploaded) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.unreadable` or `mic_avatar.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MicSetBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicSet"];
+                };
+            };
+            /** @description As adding a set */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.set_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.unreadable` or `mic_avatar.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mic_avatar.set_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.set_in_use`: use another set first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.unreadable` or `mic_avatar.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    use_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `mic_avatar.set_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `mic_avatar.unreadable` or `mic_avatar.save_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;

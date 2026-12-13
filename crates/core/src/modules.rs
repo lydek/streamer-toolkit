@@ -51,6 +51,8 @@ pub const RAIDS: &str = "raids";
 pub const SINGING_BOOTH: &str = "singing-booth";
 /// 虛擬形象: the VTuber Plus connection.
 pub const AVATAR: &str = "avatar";
+/// 跳跳: the mic avatar that swaps images for talking, idle and AFK.
+pub const MIC_AVATAR: &str = "mic-avatar";
 pub const ALL: &[&str] = &[
     CHAT,
     ALERTS,
@@ -74,6 +76,7 @@ pub const ALL: &[&str] = &[
     RAIDS,
     SINGING_BOOTH,
     AVATAR,
+    MIC_AVATAR,
 ];
 
 /// Modules that start off: each needs a Twitch scope the base sign-in lacks, so turning it on asks for that first, or

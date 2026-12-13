@@ -20,6 +20,7 @@ mod file_name;
 mod home_tiles;
 mod image_sizes;
 mod leaderboard;
+mod mic_avatar;
 mod mixer;
 mod obs;
 mod openapi;

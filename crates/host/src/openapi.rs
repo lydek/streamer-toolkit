@@ -5,9 +5,9 @@ use utoipa::OpenApi;
 
 use crate::{
     admin, after_numbers, backup, card_packs, chat_display, chat_dock, chat_log, chat_window,
-    credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
-    overlay_test, performance, queue, rehearsal, services, shoutout_suggestions, source_settings,
-    stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
+    credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mic_avatar, mixer, obs,
+    overlay, overlay_test, performance, queue, rehearsal, services, shoutout_suggestions,
+    source_settings, stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
 };
 
 #[derive(OpenApi)]
@@ -126,6 +126,12 @@ use crate::{
         credits::backgrounds::list_backgrounds,
         credits::backgrounds::import_background,
         credits::backgrounds::delete_background,
+        mic_avatar::list_sets,
+        mic_avatar::create_set,
+        mic_avatar::update_set,
+        mic_avatar::delete_set,
+        mic_avatar::use_set,
+        mic_avatar::upload_picture,
         leaderboard::bots,
         rehearsal::run_script,
         rehearsal::stop_script,

@@ -9,7 +9,7 @@ use toolkit_core::time::Timestamp;
 use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_log, chat_window, console, contests, credits,
-    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mixer, obs, overlay,
+    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mic_avatar, mixer, obs, overlay,
     overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
     song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
     theme, update, vtuber_plus,
@@ -413,6 +413,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         broadcaster: broadcaster.clone(),
     });
     let credits_files = credits::file_routes(config.data_dir.clone());
+    let mic_avatar_routes = mic_avatar::routes(&config.data_dir);
+    let mic_avatar_files = mic_avatar::file_routes(&config.data_dir);
     let ranks = leaderboard::LeaderboardState {
         pool: config.db.clone(),
         checkin: checkin.clone(),
@@ -588,6 +590,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         }),
         clips::shoutout_routes(shoutouts),
         credits_routes,
+        mic_avatar_routes,
         bgm::routes(music.clone(), player, bus.clone()),
         counter::routes(counters),
         bot::routes(chat_bot),
@@ -652,6 +655,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bgm::file_routes(music),
         overlays::media_file_routes(screen_tools),
         credits_files,
+        mic_avatar_files,
         card_pack_files,
         chat_badges,
         Router::new()
