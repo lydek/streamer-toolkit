@@ -3796,7 +3796,11 @@ export interface paths {
         get: operations["viewer_details"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Takes a viewer out of the directory, with their test flag and history here. Check-ins, deductions, counters and
+         *     chat logs stay.
+         */
+        delete: operations["delete_viewer"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3816,6 +3820,22 @@ export interface paths {
          *     deduction go by that ID.
          */
         post: operations["viewer_checkin_id"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/{twitch_user_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_viewer_test"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8354,7 +8374,7 @@ export interface components {
         /** @enum {string} */
         Via: "group" | "nested";
         /** @enum {string} */
-        ViewerChangeKind: "check_in" | "deduction";
+        ViewerChangeKind: "check_in" | "deduction" | "marked_test" | "unmarked_test";
         ViewerCheckin: {
             /**
              * Format: int64
@@ -8425,6 +8445,8 @@ export interface components {
             login: string;
             moderator: boolean;
             subscriber: boolean;
+            /** @description A test account: left out of the leaderboard and the credits. */
+            test: boolean;
             twitch_user_id: string;
             vip: boolean;
         };
@@ -8476,6 +8498,8 @@ export interface components {
             login: string;
             moderator: boolean;
             subscriber: boolean;
+            /** @description A test account. */
+            test: boolean;
             twitch_user_id: string;
             vip: boolean;
         };
@@ -8487,6 +8511,9 @@ export interface components {
             delta: number;
             /** @description A viewer from the viewer directory. */
             twitch_user_id: string;
+        };
+        ViewerTestBody: {
+            test: boolean;
         };
         ViewersSynced: {
             /**
@@ -19191,7 +19218,7 @@ export interface operations {
             query?: {
                 /** @description Part of the login or display name. */
                 search?: string;
-                role?: "moderator" | "vip" | "subscriber";
+                role?: "moderator" | "vip" | "subscriber" | "test";
                 offset?: number;
                 /** @description Page size, 1 to 200; 50 without one. */
                 limit?: number;
@@ -19392,6 +19419,43 @@ export interface operations {
             };
         };
     };
+    delete_viewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `viewers.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     viewer_checkin_id: {
         parameters: {
             query?: never;
@@ -19410,6 +19474,47 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ViewerCheckinId"];
                 };
+            };
+            /** @description `viewers.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_viewer_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewerTestBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description `viewers.not_found` */
             404: {

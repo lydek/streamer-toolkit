@@ -61,6 +61,8 @@ use crate::{
         admin::viewer_details::viewer_history,
         admin::viewer_details::viewer_details,
         admin::viewer_details::viewer_checkin_id,
+        admin::viewer_details::set_viewer_test,
+        admin::viewer_details::delete_viewer,
         admin::singing_booth::booth_overview,
         admin::singing_booth::set_booth_address,
         admin::singing_booth::prepare,

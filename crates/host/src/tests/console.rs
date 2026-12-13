@@ -1114,3 +1114,22 @@ async fn the_main_listener_does_not_serve_the_console_page() {
         assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
     }
 }
+
+#[tokio::test]
+async fn a_paired_device_cannot_delete_or_mark_viewers() {
+    let (console, port, _dir) = console_on(None).await;
+    let cookie = paired(&console, port, "手機").await;
+    let (h, origin) = (host(port), format!("http://{}", host(port)));
+    let headers = [
+        ("Host", h.as_str()),
+        ("Origin", origin.as_str()),
+        ("Cookie", cookie.as_str()),
+        ("X-Toolkit-Console", "1"),
+    ];
+    for (method, path) in [
+        ("DELETE", "/api/admin/viewers/1"),
+        ("PUT", "/api/admin/viewers/1/test"),
+    ] {
+        assert_eq!(send(port, method, path, &headers).await.0, 404, "{path}");
+    }
+}

@@ -21,6 +21,7 @@ const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Sche
   moderator: false,
   vip: false,
   subscriber: false,
+  test: false,
   checkins: 3,
   count: 2,
   last_seen_at: new Date().toISOString(),
@@ -124,6 +125,7 @@ describe('觀眾詳細', () => {
     moderator: false,
     vip: true,
     subscriber: false,
+    test: false,
     first_seen_at: '2025-03-02T12:00:00.000Z',
     checkin: { viewer_id: null, total: 0, available: 0, stamps: 0, card_slots: 10, business_day: '2026-11-15' },
     counters: [{ name: '猜中', count: 2 }],
@@ -136,7 +138,8 @@ describe('觀眾詳細', () => {
     HTMLDialogElement.prototype.showModal = function () {
       this.open = true
     }
-    HTMLDialogElement.prototype.close = function () {
+    HTMLDialogElement.prototype.close = function (value?: string) {
+      if (value !== undefined) this.returnValue = value
       this.open = false
       this.dispatchEvent(new Event('close'))
     }
@@ -190,6 +193,26 @@ describe('觀眾詳細', () => {
     const dialog = w.find('.viewer-dialog')
     expect(dialog.findAll('.stats dd').map((d) => d.text())).toEqual(['2'])
     expect(dialog.findAll('form')).toHaveLength(0)
+  })
+
+  it('marks a test account, and deletes only once confirmed', async () => {
+    const put = vi.spyOn(client, 'PUT').mockImplementation((() => ok()) as never)
+    const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+    const w = await open()
+    shown = details({ test: true })
+    await w.find('.viewer-dialog input[type=checkbox]').setValue(true)
+    await flushPromises()
+    expect((put.mock.calls as unknown as [string, { body: unknown }][]).map(([path, init]) => [path, init.body])).toEqual([['/api/admin/viewers/{twitch_user_id}/test', { test: true }]])
+    expect(w.find('.viewer-dialog .roles').text()).toContain(t('viewers.roles.test'))
+
+    await button(w, t('viewers.delete')).trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain(t('viewers.deleteKept'))
+    expect(del).not.toHaveBeenCalled()
+    await button(w, t('viewers.deleteOk')).trigger('click')
+    await flushPromises()
+    expect(del).toHaveBeenCalledOnce()
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: t('viewers.deletedDone', { name: '名字 1' }) }))
   })
 
   it('lists everyone’s changes from the header', async () => {

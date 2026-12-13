@@ -13,6 +13,7 @@ fn stored(min: i64) -> String {
 fn activity(id: &str, kind: &str, min: i64, gifted: bool) -> ActivityEntry {
     ActivityEntry {
         alert_id: id.into(),
+        user_id: Some("7".into()),
         kind: kind.into(),
         user_name: Some("阿凱".into()),
         tier: Some(1),
@@ -29,6 +30,7 @@ fn activity(id: &str, kind: &str, min: i64, gifted: bool) -> ActivityEntry {
 fn redemption(id: &str, min: i64) -> RedeemedEntry {
     RedeemedEntry {
         twitch_redemption_id: id.into(),
+        user_id: "7".into(),
         user_name: "橘子".into(),
         reward_title: "喝水".into(),
         reward_cost: 100,

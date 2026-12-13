@@ -40,6 +40,8 @@ pub(crate) enum ViewerRole {
     Moderator,
     Vip,
     Subscriber,
+    /// Test accounts.
+    Test,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -65,6 +67,8 @@ pub(crate) struct ViewerListItem {
     moderator: bool,
     vip: bool,
     subscriber: bool,
+    /// A test account.
+    test: bool,
     /// Lifetime check-ins; 0 while check-ins are off.
     checkins: u64,
     /// The count in the first per-viewer counter; 0 without one.
@@ -121,6 +125,7 @@ pub(super) async fn list_viewer_directory(
             ViewerRole::Moderator => viewers::RoleFilter::Moderator,
             ViewerRole::Vip => viewers::RoleFilter::Vip,
             ViewerRole::Subscriber => viewers::RoleFilter::Subscriber,
+            ViewerRole::Test => viewers::RoleFilter::Test,
         }),
         offset: q.offset.unwrap_or(0),
         limit,
@@ -166,6 +171,7 @@ pub(super) async fn list_viewer_directory(
             moderator: v.moderator,
             vip: v.vip,
             subscriber: v.subscriber,
+            test: v.is_test,
             last_seen_at: v.last_seen_at,
         })
         .collect();

@@ -11,6 +11,7 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 toolkit-core = { version = "0.1.0", path = "../../core" }
 tracing = "0.1.44"
+uuid = { version = "1.29.2", features = ["v7"] }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }

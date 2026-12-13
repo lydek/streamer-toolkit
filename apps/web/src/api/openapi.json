@@ -12473,7 +12473,8 @@
               "enum": [
                 "moderator",
                 "vip",
-                "subscriber"
+                "subscriber",
+                "test"
               ]
             }
           },
@@ -12727,6 +12728,46 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Takes a viewer out of the directory, with their test flag and history here. Check-ins, deductions, counters and\nchat logs stay.",
+        "operationId": "delete_viewer",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`viewers.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/admin/viewers/{twitch_user_id}/checkin-viewer": {
@@ -12756,6 +12797,57 @@
               }
             }
           },
+          "404": {
+            "description": "`viewers.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/{twitch_user_id}/test": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_viewer_test",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewerTestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "404": {
             "description": "`viewers.not_found`",
             "content": {
@@ -25449,7 +25541,9 @@
         "type": "string",
         "enum": [
           "check_in",
-          "deduction"
+          "deduction",
+          "marked_test",
+          "unmarked_test"
         ]
       },
       "ViewerCheckin": {
@@ -25602,6 +25696,7 @@
           "moderator",
           "vip",
           "subscriber",
+          "test",
           "first_seen_at",
           "counters",
           "history"
@@ -25653,6 +25748,10 @@
           },
           "subscriber": {
             "type": "boolean"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "A test account: left out of the leaderboard and the credits."
           },
           "twitch_user_id": {
             "type": "string"
@@ -25758,6 +25857,7 @@
           "moderator",
           "vip",
           "subscriber",
+          "test",
           "checkins",
           "count",
           "last_seen_at"
@@ -25795,6 +25895,10 @@
           "subscriber": {
             "type": "boolean"
           },
+          "test": {
+            "type": "boolean",
+            "description": "A test account."
+          },
           "twitch_user_id": {
             "type": "string"
           },
@@ -25818,6 +25922,17 @@
           "twitch_user_id": {
             "type": "string",
             "description": "A viewer from the viewer directory."
+          }
+        }
+      },
+      "ViewerTestBody": {
+        "type": "object",
+        "required": [
+          "test"
+        ],
+        "properties": {
+          "test": {
+            "type": "boolean"
           }
         }
       },

@@ -181,6 +181,8 @@ pub enum RoleFilter {
     Moderator,
     Vip,
     Subscriber,
+    /// Marked as a test account.
+    Test,
 }
 
 /// Which page of the viewer list to read.
@@ -199,7 +201,7 @@ pub async fn find(
     twitch_user_id: &str,
 ) -> Result<Option<ViewerRow>, sqlx::Error> {
     let mut row: Option<ViewerRow> = sqlx::query_as(
-        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, first_seen_at, \
+        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, is_test, first_seen_at, \
          last_seen_at FROM viewers WHERE twitch_user_id = ?",
     )
     .bind(twitch_user_id)
@@ -207,6 +209,128 @@ pub async fn find(
     .await?;
     row.iter_mut().for_each(millis_times);
     Ok(row)
+}
+
+/// The Twitch user IDs of the test accounts.
+pub async fn test_ids(pool: &SqlitePool) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT twitch_user_id FROM viewers WHERE is_test")
+        .fetch_all(pool)
+        .await
+}
+
+/// Marks or unmarks a test account, noting it in the history when that changes anything; `false` for someone not
+/// in the directory.
+pub async fn set_test(
+    pool: &SqlitePool,
+    twitch_user_id: &str,
+    test: bool,
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let changed =
+        sqlx::query("UPDATE viewers SET is_test = ?1 WHERE twitch_user_id = ?2 AND is_test <> ?1")
+            .bind(test)
+            .bind(twitch_user_id)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected()
+            == 1;
+    if changed {
+        let kind = if test {
+            ChangeKind::MarkedTest
+        } else {
+            ChangeKind::UnmarkedTest
+        };
+        sqlx::query(
+            "INSERT INTO viewer_changes (id, twitch_user_id, kind, changed_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(uuid::Uuid::now_v7().to_string())
+        .bind(twitch_user_id)
+        .bind(kind.as_str())
+        .bind(time::micros(Timestamp::now()))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        return Ok(true);
+    }
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM viewers WHERE twitch_user_id = ?)")
+        .bind(twitch_user_id)
+        .fetch_one(&mut *tx)
+        .await
+}
+
+/// Takes someone out of the directory, with their test flag and history here; `false` when they are not in it. Seen
+/// again, they come back as a new viewer. Other modules' records of them stay.
+pub async fn delete(pool: &SqlitePool, twitch_user_id: &str) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM viewer_changes WHERE twitch_user_id = ?")
+        .bind(twitch_user_id)
+        .execute(&mut *tx)
+        .await?;
+    let found = sqlx::query("DELETE FROM viewers WHERE twitch_user_id = ?")
+        .bind(twitch_user_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        == 1;
+    tx.commit().await?;
+    Ok(found)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangeKind {
+    MarkedTest,
+    UnmarkedTest,
+}
+
+impl ChangeKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::MarkedTest => "marked_test",
+            Self::UnmarkedTest => "unmarked_test",
+        }
+    }
+}
+
+/// One change made in the viewer list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    pub twitch_user_id: String,
+    /// Raw viewer text.
+    pub display_name: String,
+    pub kind: ChangeKind,
+    /// UTC, RFC 3339.
+    pub at: String,
+}
+
+/// The latest `limit` changes, newest first; only this viewer's when given.
+pub async fn changes(
+    pool: &SqlitePool,
+    twitch_user_id: Option<&str>,
+    limit: u32,
+) -> Result<Vec<Change>, sqlx::Error> {
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT c.twitch_user_id, v.display_name, c.kind, c.changed_at FROM viewer_changes c \
+         JOIN viewers v ON v.twitch_user_id = c.twitch_user_id WHERE ?1 IS NULL OR c.twitch_user_id = ?1 \
+         ORDER BY c.changed_at DESC, c.id DESC LIMIT ?2",
+    )
+    .bind(twitch_user_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(twitch_user_id, display_name, kind, at)| {
+            let kind = [ChangeKind::MarkedTest, ChangeKind::UnmarkedTest]
+                .into_iter()
+                .find(|k| k.as_str() == kind)?;
+            Some(Change {
+                twitch_user_id,
+                display_name,
+                kind,
+                at: at.parse::<Timestamp>().map(time::millis).unwrap_or(at),
+            })
+        })
+        .collect())
 }
 
 /// The stored times as the API gives them: to the millisecond.
@@ -228,6 +352,8 @@ pub struct ViewerRow {
     pub moderator: bool,
     pub vip: bool,
     pub subscriber: bool,
+    /// A test account: left out of the leaderboard and the credits.
+    pub is_test: bool,
     /// UTC, RFC 3339.
     pub first_seen_at: String,
     pub last_seen_at: String,
@@ -259,6 +385,7 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
             Some(RoleFilter::Moderator) => q.push(" AND moderator"),
             Some(RoleFilter::Vip) => q.push(" AND vip"),
             Some(RoleFilter::Subscriber) => q.push(" AND subscriber"),
+            Some(RoleFilter::Test) => q.push(" AND is_test"),
             None => q,
         };
     }
@@ -266,7 +393,7 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
     narrow(&mut count, listing);
     let matching: i64 = count.build_query_scalar().fetch_one(pool).await?;
     let mut q = sqlx::QueryBuilder::new(
-        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, first_seen_at, \
+        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, is_test, first_seen_at, \
          last_seen_at FROM viewers",
     );
     narrow(&mut q, listing);

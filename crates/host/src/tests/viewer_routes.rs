@@ -347,3 +347,86 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
         assert_eq!(body["code"], "viewers.not_found", "{uri}");
     }
 }
+
+#[tokio::test]
+async fn a_test_account_leaves_the_rankings_and_deleting_keeps_the_check_ins() {
+    let app = app_with_viewers(&Channel::default(), SCOPES).await;
+    let get_json = async |uri: &str| {
+        let (status, body) = call(&app, Method::GET, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {body}");
+        body
+    };
+    let (_, made) = call(&app, Method::POST, "/api/admin/viewers/1/checkin-viewer").await;
+    let check_ins = format!(
+        "/api/admin/checkin/viewers/{}/check-ins",
+        made["id"].as_str().unwrap()
+    );
+    send(
+        &app,
+        Method::POST,
+        &check_ins,
+        Some(serde_json::json!({ "date": "2026-11-02" })),
+    )
+    .await;
+    let ranked = async || {
+        let board = get_json("/api/admin/leaderboard").await;
+        board["boards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["board"] == "checkins" && b["period"] == "all")
+            .unwrap()["entries"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(ranked().await, 1);
+
+    let mark = async |id: &str, test: bool| {
+        let uri = format!("/api/admin/viewers/{id}/test");
+        send(
+            &app,
+            Method::PUT,
+            &uri,
+            Some(serde_json::json!({ "test": test })),
+        )
+        .await
+        .0
+    };
+    assert_eq!(mark("1", true).await, StatusCode::NO_CONTENT);
+    assert_eq!(
+        mark("1", true).await,
+        StatusCode::NO_CONTENT,
+        "again: no change"
+    );
+    assert_eq!(ranked().await, 0);
+    assert_eq!(ids(&get_json("/api/admin/viewers?role=test").await), ["1"]);
+    assert_eq!(get_json("/api/admin/viewers/1").await["test"], true);
+    assert_eq!(mark("1", false).await, StatusCode::NO_CONTENT);
+    assert_eq!(ranked().await, 1);
+    let history = get_json("/api/admin/viewers/history").await;
+    let kinds: Vec<_> = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["unmarked_test", "marked_test", "check_in"]);
+
+    assert_eq!(mark("1", true).await, StatusCode::NO_CONTENT);
+    let (status, _) = call(&app, Method::DELETE, "/api/admin/viewers/1").await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(get_json("/api/admin/viewers").await["total"], 4);
+    // The check-in stays, counted again now that nothing marks them; the list's history of them is gone.
+    let checkins = get_json("/api/admin/checkin/viewers").await;
+    assert_eq!(checkins["items"][0]["total"], 1);
+    assert_eq!(ranked().await, 1);
+    let history = get_json("/api/admin/viewers/history").await;
+    assert_eq!(history.as_array().unwrap().len(), 1);
+    assert_eq!(history[0]["kind"], "check_in");
+
+    let (status, body) = call(&app, Method::DELETE, "/api/admin/viewers/1").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["code"], "viewers.not_found");
+    assert_eq!(mark("1", true).await, StatusCode::NOT_FOUND);
+}

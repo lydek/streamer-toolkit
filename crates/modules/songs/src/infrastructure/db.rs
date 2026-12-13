@@ -670,17 +670,17 @@ async fn insert_request(
     Ok(())
 }
 
-/// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once by the name of
-/// their first request, first request first. The streamer's own picks (`by_hand`) and removed requests are left out;
+/// The viewers who requested songs from chat from `from` until `until` (open end when `None`), each once as Twitch user
+/// ID and the name of their first request, first request first. The streamer's own picks (`by_hand`) and removed requests are left out;
 /// simulated chat never queues.
 pub async fn requesters_between(
     pool: &SqlitePool,
     from: Timestamp,
     until: Option<Timestamp>,
-) -> Result<Vec<String>, sqlx::Error> {
+) -> Result<Vec<(String, String)>, sqlx::Error> {
     // SQLite takes the bare `viewer_name` from the row `MIN` picks.
-    let rows: Vec<(String, String)> = sqlx::query_as(
-        "SELECT viewer_name, MIN(requested_at) FROM songs_requests WHERE NOT by_hand AND state <> 'removed' \
+    let rows: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT viewer_id, viewer_name, MIN(requested_at) FROM songs_requests WHERE NOT by_hand AND state <> 'removed' \
          AND viewer_id IS NOT NULL AND viewer_name IS NOT NULL \
          AND requested_at >= ?1 AND (?2 IS NULL OR requested_at < ?2) \
          GROUP BY viewer_id ORDER BY MIN(requested_at)",
@@ -689,7 +689,7 @@ pub async fn requesters_between(
     .bind(until.map(time))
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(|(name, _)| name).collect())
+    Ok(rows.into_iter().map(|(id, name, _)| (id, name)).collect())
 }
 
 #[cfg(test)]
@@ -735,14 +735,19 @@ pub(crate) mod tests {
                 .parse::<Timestamp>()
                 .unwrap()
         };
+        let names = |found: Vec<(String, String)>| {
+            found.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
+        };
         assert_eq!(
-            requesters_between(&pool, at(1), Some(at(20)))
-                .await
-                .unwrap(),
+            names(
+                requesters_between(&pool, at(1), Some(at(20)))
+                    .await
+                    .unwrap()
+            ),
             ["橘子", "小魚"]
         );
         assert_eq!(
-            requesters_between(&pool, at(1), None).await.unwrap(),
+            names(requesters_between(&pool, at(1), None).await.unwrap()),
             ["橘子", "小魚", "太晚"],
             "a live stream has no end yet"
         );

@@ -47,13 +47,15 @@ pub(crate) const BOTS: [&str; 6] = [
 /// How many viewers each board lists.
 const TOP: u32 = 10;
 /// The events that change a board: a chat message, an alert (bits, gifted subs), a check-in, the stream starting or
-/// ending, and a Twitch sign-in or logout (the broadcaster left out changes).
-const TRIGGERS: [&str; 5] = [
+/// ending, a Twitch sign-in or logout (the broadcaster left out changes) and a viewer marked as a test account,
+/// unmarked or deleted.
+const TRIGGERS: [&str; 6] = [
     "chat.message",
     "alert.received",
     "checkin.changed",
     "stream.status",
     "twitch.status",
+    crate::admin::viewer_details::CHANGED,
 ];
 /// After a trigger, the boards wait until no other came for this long (records are written in batches, a burst of
 /// chat becomes one update)...
@@ -147,8 +149,10 @@ pub(crate) async fn boards(
         .map_or((s.launched_at, None), |session| {
             (session.started_at, session.ended_at)
         });
-    let broadcaster = (s.broadcaster)();
-    let me = broadcaster.as_deref();
+    // The broadcaster and the test accounts.
+    let mut left_out = viewers::test_ids(&s.pool).await?;
+    left_out.extend((s.broadcaster)());
+    let me = left_out.as_slice();
     let mut boards = Vec::new();
     for (period, from, until) in [
         (Period::Stream, Some(stream_from), stream_until),

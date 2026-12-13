@@ -11,6 +11,7 @@
       </div>
       <div class="roles">
         <RoleChip v-for="r in twitchRoles" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
+        <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
       </div>
       <dl v-if="viewer.checkin || viewer.counters.length" class="stats">
         <template v-if="viewer.checkin">
@@ -43,14 +44,19 @@
         <ViewerHistory :entries="viewer.history" />
       </div>
       <div class="sheet-actions buttons">
+        <label class="test"><Checkbox :model-value="viewer.test" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
+        <Button :label="t('viewers.delete')" severity="danger" text :disabled="busy" @click="askRemove" />
         <Button :label="t('viewers.close')" severity="secondary" @click="dialog?.close()" />
       </div>
+      <!-- Inside the dialog, so it opens over it. -->
+      <FeatureConfirm ref="confirm" />
     </template>
   </AppDialog>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
@@ -59,16 +65,18 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import FeatureConfirm from './FeatureConfirm.vue'
 import RoleChip from './RoleChip.vue'
 import { errorToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
 
-/** `changed`: something the viewer list shows may differ now. */
-const emit = defineEmits<{ changed: [] }>()
+/** `changed`: something the viewer list shows may differ now; `removed`: the viewer left the list. */
+const emit = defineEmits<{ changed: []; removed: [] }>()
 const { t, locale } = useI18n()
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
+const confirm = ref<InstanceType<typeof FeatureConfirm>>()
 const title = ref<HTMLElement>()
 const viewer = shallowRef<Schemas['ViewerDetails']>()
 const date = ref('')
@@ -154,6 +162,36 @@ const checkIn = () =>
       result === 'checked_in' ? successToast(t('checkin.page.registered', shown)) : { severity: 'info', summary: t('checkin.page.already', shown), life: 4000 },
     )
   })
+
+const markTest = (test: boolean) =>
+  change(async (v) => {
+    await api(client.PUT('/api/admin/viewers/{twitch_user_id}/test', { params: { path: { twitch_user_id: v.twitch_user_id } }, body: { test } }))
+  })
+
+function askRemove() {
+  const v = viewer.value!
+  confirm.value?.ask({
+    title: t('viewers.deleteTitle', { name: v.display_name }),
+    text: t('viewers.deleteText'),
+    lines: [t('viewers.deleteGone'), t('viewers.deleteKept')],
+    ok: t('viewers.deleteOk'),
+    then: () => void remove(v),
+  })
+}
+
+async function remove(v: Schemas['ViewerDetails']) {
+  busy.value = true
+  try {
+    await api(client.DELETE('/api/admin/viewers/{twitch_user_id}', { params: { path: { twitch_user_id: v.twitch_user_id } } }))
+    dialog.value?.close()
+    toast.add(successToast(t('viewers.deletedDone', { name: v.display_name })))
+    emit('removed')
+  } catch (e) {
+    fail(e)
+  } finally {
+    busy.value = false
+  }
+}
 
 const deduct = () =>
   change(async (v) => {
@@ -255,8 +293,17 @@ h3 {
 
 .buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.test {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-end: auto;
 }
 
 .muted {
