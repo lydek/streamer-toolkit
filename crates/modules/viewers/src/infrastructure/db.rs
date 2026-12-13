@@ -193,6 +193,31 @@ pub struct Listing<'a> {
     pub limit: u32,
 }
 
+/// One viewer of the directory; `None` for someone never seen.
+pub async fn find(
+    pool: &SqlitePool,
+    twitch_user_id: &str,
+) -> Result<Option<ViewerRow>, sqlx::Error> {
+    let mut row: Option<ViewerRow> = sqlx::query_as(
+        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, first_seen_at, \
+         last_seen_at FROM viewers WHERE twitch_user_id = ?",
+    )
+    .bind(twitch_user_id)
+    .fetch_optional(pool)
+    .await?;
+    row.iter_mut().for_each(millis_times);
+    Ok(row)
+}
+
+/// The stored times as the API gives them: to the millisecond.
+fn millis_times(row: &mut ViewerRow) {
+    for at in [&mut row.first_seen_at, &mut row.last_seen_at] {
+        if let Ok(parsed) = at.parse::<Timestamp>() {
+            *at = time::millis(parsed);
+        }
+    }
+}
+
 /// One viewer of the list. Names are raw viewer text.
 #[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
 pub struct ViewerRow {
@@ -250,13 +275,7 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
     q.push(" OFFSET ");
     q.push_bind(listing.offset);
     let mut items: Vec<ViewerRow> = q.build_query_as().fetch_all(pool).await?;
-    for row in &mut items {
-        for at in [&mut row.first_seen_at, &mut row.last_seen_at] {
-            if let Ok(parsed) = at.parse::<Timestamp>() {
-                *at = time::millis(parsed);
-            }
-        }
-    }
+    items.iter_mut().for_each(millis_times);
     let all: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM viewers")
         .fetch_one(pool)
         .await?;

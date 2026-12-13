@@ -8,8 +8,8 @@ mod infrastructure;
 pub use application::{ChatSeen, ViewerService};
 pub use infrastructure::{
     db::{
-        Listing, MIGRATOR, RoleFilter, ViewerName, ViewerPage, ViewerRow, avatars, list, names,
-        replace_roles, search,
+        Listing, MIGRATOR, RoleFilter, ViewerName, ViewerPage, ViewerRow, avatars, find, list,
+        names, replace_roles, search,
     },
     start,
 };

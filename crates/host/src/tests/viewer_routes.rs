@@ -129,11 +129,24 @@ async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) ->
 }
 
 async fn call(app: &Router, method: Method, uri: &str) -> (StatusCode, serde_json::Value) {
-    let req = get_req(uri, "127.0.0.1:47810")
+    send(app, method, uri, None).await
+}
+
+async fn send(
+    app: &Router,
+    method: Method,
+    uri: &str,
+    body: Option<serde_json::Value>,
+) -> (StatusCode, serde_json::Value) {
+    let mut req = get_req(uri, "127.0.0.1:47810")
         .method(method)
         .header(header::ORIGIN, "http://127.0.0.1:47810")
-        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
-        .body(Body::empty())
+        .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"));
+    if body.is_some() {
+        req = req.header(header::CONTENT_TYPE, "application/json");
+    }
+    let req = req
+        .body(body.map_or_else(Body::empty, |b| Body::from(b.to_string())))
         .unwrap();
     let res = app.clone().oneshot(req).await.unwrap();
     let status = res.status();
@@ -237,4 +250,100 @@ async fn a_sync_sets_the_roles_the_lists_give_and_a_failed_one_changes_nothing()
     let (status, body) = call(&app, Method::POST, "/api/admin/viewers/sync").await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "twitch.scope_required");
+}
+
+#[tokio::test]
+async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
+    let app = app_with_viewers(&Channel::default(), SCOPES).await;
+    let details = async |id: &str| {
+        let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers/{id}")).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        body
+    };
+    let before = details("1").await;
+    assert_eq!(before["first_seen_at"], "2026-11-01T10:00:00.000Z");
+    assert_eq!(before["checkin"]["viewer_id"], serde_json::Value::Null);
+    assert_eq!(before["checkin"]["total"], 0);
+    assert_eq!(before["history"], serde_json::json!([]));
+
+    // Never checked in: the check-in module's viewer is made on the way to the first back-fill, once.
+    let ensure = "/api/admin/viewers/1/checkin-viewer";
+    let (status, made) = call(&app, Method::POST, ensure).await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    assert_eq!(call(&app, Method::POST, ensure).await.1, made);
+    let checkin = format!(
+        "/api/admin/checkin/viewers/{}",
+        made["id"].as_str().unwrap()
+    );
+    let day = serde_json::json!({ "date": "2026-11-02" });
+    for result in ["checked_in", "already_checked_in"] {
+        let (_, body) = send(
+            &app,
+            Method::POST,
+            &format!("{checkin}/check-ins"),
+            Some(day.clone()),
+        )
+        .await;
+        assert_eq!(body["result"], result);
+    }
+    let (status, _) = send(
+        &app,
+        Method::POST,
+        &format!("{checkin}/deductions"),
+        Some(serde_json::json!({ "amount": 1, "reason": "換獎品" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let after = details("1").await;
+    assert_eq!(after["checkin"]["viewer_id"], made["id"]);
+    assert_eq!(
+        (
+            &after["checkin"]["total"],
+            &after["checkin"]["available"],
+            &after["checkin"]["stamps"]
+        ),
+        (&1.into(), &0.into(), &1.into())
+    );
+    let history = &after["history"];
+    assert_eq!(history.as_array().unwrap().len(), 2);
+    assert_eq!(
+        (
+            &history[0]["kind"],
+            &history[0]["amount"],
+            &history[0]["reason"]
+        ),
+        (&"deduction".into(), &1.into(), &"換獎品".into())
+    );
+    assert_eq!(
+        (&history[1]["kind"], &history[1]["business_day"]),
+        (&"check_in".into(), &"2026-11-02".into())
+    );
+    assert_eq!(
+        &call(&app, Method::GET, "/api/admin/viewers/history")
+            .await
+            .1,
+        history
+    );
+    assert_eq!(
+        details("2").await["history"],
+        serde_json::json!([]),
+        "only their own"
+    );
+    let (_, list) = call(&app, Method::GET, "/api/admin/viewers").await;
+    assert_eq!(list["items"][4]["checkins"], 1);
+
+    let close = serde_json::json!({ "enabled": false, "close": true });
+    let (status, _) = send(&app, Method::PUT, "/api/admin/modules/checkin", Some(close)).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(details("1").await["checkin"], serde_json::Value::Null);
+
+    for (method, uri) in [
+        (Method::GET, "/api/admin/viewers/404404"),
+        (Method::POST, "/api/admin/viewers/404404/checkin-viewer"),
+    ] {
+        let (status, body) = call(&app, method, uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert_eq!(body["code"], "viewers.not_found", "{uri}");
+    }
 }
