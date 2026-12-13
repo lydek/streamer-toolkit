@@ -247,6 +247,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     doc.merge(counter::openapi());
     doc.merge(avatar::openapi());
     doc.merge(bot::openapi());
+    doc.merge(chat_filter::openapi());
     doc.merge(songs::openapi());
     doc.merge(overlays::openapi());
     doc.merge(sound::openapi());

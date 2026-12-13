@@ -56,17 +56,46 @@ describe('ScopePicker', () => {
     await press(w, t('twitch.cancel'))
     await done
 
-    // Granted: ticked; the filter, not built yet, is not listed, so it does not hold on to the permission.
+    // Granted: ticked; the filter shares the permission but is off, so it does not hold on to it (nor turn on).
     setTwitchOverview({ ...twitchOverview.value!, scopes: ['user:read:chat', PIN] })
     done = signIn()
     await flushPromises()
     expect(box(w, 'chatPin').checked).toBe(true)
-    expect(w.find('[data-feature="chatFilter"]').exists()).toBe(false)
+    expect(box(w, 'chatFilter').checked).toBe(false)
     await w.get('[data-feature="chatPin"] input').trigger('click')
     await press(w, t('features.scopes.grant'))
     await done
     expect(client.POST.mock.calls.at(-1)![1].body.scopes).not.toContain(PIN)
     w.unmount()
+  })
+
+  it('ticks the chat filter only when it is on or its own switch asked, never for 置頂 alone', async () => {
+    const PIN = 'moderator:manage:chat_messages'
+    Element.prototype.scrollIntoView = vi.fn()
+    const filterOn = async (pre: string[], changes: { id: string; enabled: boolean }[]) => {
+      const w = open()
+      const done = signIn(pre, changes)
+      await flushPromises()
+      const checked = box(w, 'chatFilter').checked
+      await press(w, t('features.scopes.grant'))
+      await done
+      w.unmount()
+      return checked
+    }
+    setTwitchOverview({ ...twitchOverview.value!, scopes: ['user:read:chat', PIN] })
+    // 置頂 asking, and signing in again: the filter stays off.
+    expect(await filterOn([PIN], [])).toBe(false)
+    expect(pendingGrant.value).toBeUndefined()
+    expect(await filterOn([], [])).toBe(false)
+    expect(pendingGrant.value).toBeUndefined()
+    // Its own switch.
+    setTwitchOverview({ ...twitchOverview.value!, scopes: ['user:read:chat'] })
+    expect(await filterOn([PIN], [{ id: 'chat-filter', enabled: true }])).toBe(true)
+    expect(pendingGrant.value!.changes).toEqual([{ id: 'chat-filter', enabled: true }])
+    clearGrant()
+    // Already on, and waiting for the permission.
+    shareModules([{ id: 'chat-filter', enabled: true, closed: false }])
+    expect(await filterOn([], [])).toBe(true)
   })
 
   it('ticks what is granted, what was asked for and what is on, brings the asked row into view, and leaves features not built yet out', async () => {
@@ -80,7 +109,7 @@ describe('ScopePicker', () => {
     expect(box(w, 'polls').checked).toBe(true)
     expect(box(w, 'streamInfo').checked).toBe(true)
     expect(box(w, 'rewards').checked).toBe(false)
-    expect(w.find('[data-feature="chatFilter"]').exists()).toBe(false)
+    expect(box(w, 'chatFilter').checked).toBe(false)
     expect(scroll.mock.contexts).toEqual([w.get('[data-feature="streamInfo"]').element])
     expect(client.POST).not.toHaveBeenCalled()
 

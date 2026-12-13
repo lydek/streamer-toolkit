@@ -7,6 +7,7 @@ mod bot_ports;
 mod card_packs;
 mod chat_display;
 mod chat_dock;
+mod chat_filter_ports;
 mod chat_log;
 mod chat_roles;
 mod chat_window;

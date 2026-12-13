@@ -1,12 +1,25 @@
-// 聊天過濾 layout in a real browser. The page is unbuilt (grey in Vite mode `e2e`), so it is opened on the harness
-// page (e2e/harness/), API mocked.
+// 聊天過濾 layout in a real browser, API mocked.
 import { expect, test } from '@playwright/test'
 import { mockAdmin, zh } from './fixtures'
 
+const rule = { enabled: false, action: 'delete', timeout_seconds: 600 }
+const settings = {
+  terms: rule,
+  links: rule,
+  repeats: { ...rule, action: 'timeout', timeout_seconds: 60, seconds: 30, times: 3 },
+  emotes: { ...rule, count: 15 },
+  caps: { ...rule, count: 10 },
+  chars: { ...rule, action: 'timeout', timeout_seconds: 30, count: 12 },
+  blocked_terms: [],
+  allowed_urls: [],
+  exempt: { vips: true, subscribers: true, groups: [] },
+}
+
 test('on a phone each rule has its switch beside its name and the action under it; wider, it stays as it was', async ({ page }) => {
   await mockAdmin(page)
-  await page.goto('/e2e/harness/index.html#/chat-filter')
-  const rows = page.locator('.rule-row')
+  await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: settings }))
+  await page.goto('/admin/chat-filter')
+  const rows = page.locator('.cf-row[data-rule]')
   await expect(rows).toHaveCount(6)
   // Per rule: where the name, the switch and the action picker sit.
   const boxes = () =>
@@ -16,7 +29,7 @@ test('on a phone each rule has its switch beside its name and the action under i
           const b = row.querySelector(sel)!.getBoundingClientRect()
           return { mid: b.top + b.height / 2, top: b.top, bottom: b.bottom, left: b.left, right: b.right }
         }
-        return { name: box('.label'), toggle: box('.p-toggleswitch'), action: box('.action') }
+        return { name: box('.cf-name'), toggle: box('.p-toggleswitch'), action: box('.action') }
       }),
     )
   for (const width of [390, 360]) {

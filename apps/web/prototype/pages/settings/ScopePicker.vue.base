@@ -32,7 +32,7 @@ import Checkbox from 'openvue/checkbox'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'
-import { SCOPE_ROWS, isOn, pickedElsewhere, useModules } from './features'
+import { SCOPE_ROWS, isOn, sharesPinScope, useModules } from './features'
 import { twitchOverview } from './status'
 import { clearPicking, picking } from './scopes'
 import { showUnbuilt } from './tabs'
@@ -58,14 +58,16 @@ function checkListEnd() {
 window.addEventListener('resize', checkListEnd)
 onBeforeUnmount(() => window.removeEventListener('resize', checkListEnd))
 
-// Ticked: what is granted, what the opener asks for, and features already on that still wait for their scope.
+// Ticked: what is granted, what the opener asks for, and features already on that still wait for their scope. A feature
+// sharing 置頂's permission is ticked only when on or switched on by the opener.
 watch(picking, (p) => {
   if (!p) return
   const granted = new Set(twitchOverview.value?.scopes ?? [])
   ticked.value = rows.filter(
     (f) =>
-      !pickedElsewhere(f) &&
-      (f.scopes.every((s) => granted.has(s)) || f.scopes.some((s) => p.pre.includes(s)) || isOn(f, modules.value ?? [])),
+      isOn(f, modules.value ?? []) ||
+      p.changes.some((c) => c.id === f.module) ||
+      (!sharesPinScope(f) && (f.scopes.every((s) => granted.has(s)) || f.scopes.some((s) => p.pre.includes(s)))),
   ).map((f) => f.id)
   confirmed = false
   open.value = true

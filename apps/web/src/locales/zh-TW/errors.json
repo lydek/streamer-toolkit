@@ -146,6 +146,11 @@
     "theme": {
       "invalid": "主題名稱不正確。"
     },
+    "chat_filter": {
+      "invalid_limit": "數字超出可設定的範圍。",
+      "invalid_term": "請輸入字詞，不能只有 *，最多 100 個字。",
+      "invalid_url": "請輸入網域，例如 instagram.com。"
+    },
     "viewers": {
       "not_found": "找不到這位觀眾。",
       "group_not_found": "找不到這個身分組。",

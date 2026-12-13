@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import ModesPage from './ModesPage.vue'
-import ChatFilterPage from './ChatFilterPage.vue'
 import AvatarPage from './AvatarPage.vue'
 import CaptionsPage from './CaptionsPage.vue'
 import GoalsPage from './GoalsPage.vue'
@@ -36,22 +35,6 @@ describe('模式', () => {
     expect(w.get('h1').text()).toBe(t('pages.modes.name'))
     expect(w.get('.empty').text()).toBe(t('modes.empty'))
     expect(button(w, t('modes.fromObs')).attributes('disabled')).toBeDefined()
-  })
-})
-
-describe('聊天過濾', () => {
-  it('shows one row per rule with its switch disabled, and nothing caught yet', async () => {
-    const w = await page(ChatFilterPage, '/chat-filter')
-    expect(w.get('h1').text()).toBe(t('pages.chatFilter.name'))
-    const switches = w.findAll('[role="switch"]')
-    expect(switches).toHaveLength(6)
-    expect(switches.every((s) => s.attributes('disabled') !== undefined)).toBe(true)
-    expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('chatFilter.noTerms'), t('chatFilter.noUrls')])
-    expect(w.get('.empty').text()).toBe(t('chatFilter.noRecent'))
-    expect(button(w, t('chatFilter.addUrlButton')).attributes('disabled')).toBeDefined()
-    // The prototype's thresholds, and a timeout length only on the rules that time out (repeats, characters).
-    expect(w.find(`[aria-label="${t('chatFilter.limits.repeats.seconds')}"]`).exists()).toBe(true)
-    expect(w.findAll(`[aria-label$="${t('chatFilter.duration', { name: '' })}"]`)).toHaveLength(2)
   })
 })
 

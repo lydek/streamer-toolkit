@@ -589,7 +589,7 @@ impl ChatEvent {
         for badge in self.badges {
             let role = match badge.set_id.as_str() {
                 "broadcaster" => ChatBadge::Broadcaster,
-                "moderator" => ChatBadge::Moderator,
+                "moderator" | "lead_moderator" => ChatBadge::Moderator,
                 "vip" => ChatBadge::Vip,
                 "subscriber" | "founder" => ChatBadge::Subscriber,
                 _ => continue,

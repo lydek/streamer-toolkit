@@ -8,11 +8,11 @@ use toolkit_core::time::Timestamp;
 
 use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
-    card_packs, chat_display, chat_dock, chat_log, chat_roles, chat_window, console, contests,
-    credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mic_avatar, mixer, obs,
-    overlay, overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
-    song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
-    theme, update, vtuber_plus,
+    card_packs, chat_display, chat_dock, chat_filter_ports, chat_log, chat_roles, chat_window,
+    console, contests, credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard,
+    mic_avatar, mixer, obs, overlay, overlay_test, performance, queue, rehearsal, services,
+    settings, shoutout_suggestions, song_events, source_settings, stream_events, stream_summary,
+    tab_bar, templates, text_size, theme, update, vtuber_plus,
 };
 
 /// What the router is built from.
@@ -275,6 +275,16 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
             http: http.clone(),
         }),
         bot_ports::announce_returning(bus.clone()),
+    );
+    // 聊天過濾: takes down the channel's own messages that break its rules.
+    let filter = chat_filter::ChatFilter::start(
+        config.data_dir.clone(),
+        modules.clone(),
+        Arc::new(chat_filter_ports::HelixModeration {
+            twitch: twitch.clone(),
+            helix: config.twitch.helix.clone(),
+            http: http.clone(),
+        }),
     );
     // Redemptions are settled on Twitch with the broadcaster's sign-in, like the admin page's buttons.
     let settle = admin::rewards::settler(config.twitch.helix.clone(), http.clone(), twitch.clone());
@@ -541,6 +551,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         song_requests.clone(),
         clips.clone(),
         shoutouts.clone(),
+        filter.clone(),
         config.db.clone(),
         chat_window_items,
         interactions.clone(),
@@ -616,6 +627,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         bgm::routes(music.clone(), player, bus.clone()),
         counter::routes(counters),
         bot::routes(chat_bot),
+        chat_filter::routes(filter),
         songs::routes(song_list),
         songs::request_routes(song_requests),
         overlays::routes(screen_tools.clone()),

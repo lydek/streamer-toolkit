@@ -208,7 +208,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
-import { SCOPE_ROWS, isOn, pickedElsewhere } from './features'
+import { SCOPE_ROWS, isOn } from './features'
 import FormRow from './FormRow.vue'
 import { twitchOverview } from './status'
 import { keepFocus } from './page'
@@ -397,9 +397,8 @@ async function loadObs() {
 const STATE_LOOK = { granted: 'success', waiting: 'warn', off: 'secondary' } as const
 const scopeRows = computed(() => {
   const granted = new Set(overview.value?.scopes ?? [])
-  const scoped = SCOPE_ROWS.filter((f) => !pickedElsewhere(f))
-  const featureScopes = new Set(scoped.flatMap((f) => f.scopes))
-  const rows = scoped.map((f) => ({
+  const featureScopes = new Set(SCOPE_ROWS.flatMap((f) => f.scopes))
+  const rows = SCOPE_ROWS.map((f) => ({
     id: f.id,
     name: t(`features.${f.id}.name`),
     scopes: f.scopes,

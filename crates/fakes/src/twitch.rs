@@ -16,7 +16,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{any, get, patch, post},
+    routing::{any, delete, get, patch, post},
 };
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::broadcast};
@@ -251,6 +251,7 @@ impl FakeTwitch {
                 patch(rewards::mark),
             )
             .route("/helix/chat/messages", post(chat::send))
+            .route("/helix/moderation/chat", delete(chat::delete))
             .route(
                 "/helix/chat/pins",
                 get(chat::pinned).put(chat::pin).delete(chat::unpin),

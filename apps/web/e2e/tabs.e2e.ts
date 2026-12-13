@@ -13,6 +13,13 @@ const more = (page: Page) => tabs(page).getByRole('button', { name: zh.nav.more 
 const greyTab = (page: Page, group: string) => tabs(page).locator('[data-group-tab][aria-disabled="true"]', { hasText: zh.nav.groups[group] })
 /** 聊天室 and 聊天機器人 turned off: the chat group's only page left is not built yet, so its group tab is grey. */
 const chatOff = { modules: [{ id: 'chat', enabled: false, closed: false }, { id: 'bot', enabled: false, closed: false }] }
+/** Every page of the design is built by now, so pages are marked unbuilt as the app loads, to show the grey tabs. */
+const unbuild = (page: Page, ...paths: string[]) =>
+  page.route('**/src/admin/tabs.ts*', async (r) => {
+    const res = await r.fetch()
+    const mark = `\nfor (const p of GROUPS.flatMap((g) => g.pages)) if (${JSON.stringify(paths)}.includes(p.path)) p.soon = { id: 'goals', icon: 'pi pi-flag' }`
+    await r.fulfill({ response: res, body: (await res.text()) + mark })
+  })
 
 test('every group, category and page is one click away, and the current one is marked', async ({ page }) => {
   await openAdmin(page)
@@ -76,6 +83,7 @@ test('the app bar stays in view while the page scrolls', async ({ page }) => {
 
 test('"More" shows only when the groups do not fit, and holds the ones that do not', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 640 })
+  await unbuild(page, '/chat-filter')
   await openAdmin(page, chatOff)
   // 聊天, turned off so it has no page to open, saved last in the bar, so it is the one that moves to "More".
   await page.route('**/api/admin/tab-bar', (r) =>
@@ -193,6 +201,7 @@ const light = (page: Page, name: string) => page.getByRole('button', { name: new
 
 test('below 600px the tabs are a bottom bar, and a warning replaces the status lights', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 })
+  await unbuild(page, '/chat-filter')
   await openAdmin(page, chatOff)
   const box = await tabs(page).boundingBox()
   expect(Math.round(box!.y + box!.height)).toBe(700)
@@ -261,6 +270,7 @@ test('sub-tabs stay one row, faded at the edge while more are off to the right',
 })
 
 test('a group with no page to open has a grey tab that goes nowhere, and an unbuilt URL leads home', async ({ page }) => {
+  await unbuild(page, '/chat-filter', '/viewers', '/roles')
   await openAdmin(page, chatOff)
   const chat = greyTab(page, 'chat')
   await expect(chat).toHaveAttribute('title', zh.home.unbuilt)
@@ -270,17 +280,23 @@ test('a group with no page to open has a grey tab that goes nowhere, and an unbu
   const sub = page.getByRole('navigation', { name: zh.nav.sub })
   await expect(sub.locator('[aria-disabled="true"]', { hasText: zh.nav.categories.viewers })).toBeVisible()
   await expect(sub.getByRole('link', { name: zh.nav.categories.viewers })).toHaveCount(0)
-  await page.goto('/admin/roles')
+  await page.goto('/admin/modes')
   await expect(page).toHaveURL(/\/admin\/$/)
 })
 
 test('a grey tile for a feature not built yet is no link or button, and the skip link passes it', async ({ page }) => {
-  await openAdmin(page, { homeTiles: ['chat-filter', 'feed'] })
+  // Every tile of the design is built by now, so a made-up unbuilt one is added as the app loads its tile list.
+  await page.route('**/src/admin/tiles.ts*', async (r) => {
+    const res = await r.fetch()
+    const tile = "\nTILES.push({ id: 'made-up', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } })"
+    await r.fulfill({ response: res, body: (await res.text()) + tile })
+  })
+  await openAdmin(page, { homeTiles: ['made-up', 'feed'] })
   const grey = page.locator('#tiles .tile.off')
-  await expect(grey).toContainText(zh.pages.chatFilter.name)
+  await expect(grey).toContainText(zh.pages.goals.name)
   await expect(grey).toContainText(zh.home.unbuilt)
   await expect(grey.getByRole('link')).toHaveCount(0)
-  await expect(page.locator('#tiles').getByRole('button', { name: new RegExp(zh.pages.chatFilter.name) })).toHaveCount(0)
+  await expect(page.locator('#tiles').getByRole('button', { name: new RegExp(zh.pages.goals.name) })).toHaveCount(0)
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('[data-expand="feed"]')).toBeFocused()
@@ -303,6 +319,7 @@ async function openWithTabBar(page: Page, saved: unknown = null, state: Paramete
 
 test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are saved and shown', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
+  await unbuild(page, '/chat-filter')
   const puts = await openWithTabBar(page, null, chatOff)
   await expect(more(page)).toBeHidden()
   await tabs(page).getByRole('button', { name: zh.nav.editDirect, exact: true }).click()

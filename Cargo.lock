@@ -792,6 +792,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "chat_filter"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "serde",
+ "tempfile",
+ "tokio",
+ "toolkit-core",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
 name = "checkin"
 version = "0.1.0"
 dependencies = [
@@ -2339,6 +2352,7 @@ dependencies = [
  "bgm",
  "bot",
  "chat",
+ "chat_filter",
  "checkin",
  "clips",
  "color_quant 2.0.0",

@@ -5,7 +5,7 @@ import { i18n } from '../i18n'
 import { drawerId } from './drawer'
 import HomeTile from './HomeTile.vue'
 import { testRouter } from './testRouter'
-import { type Line, STAGE_DEFAULTS, TILES, UNBUILT_TILES, arrangedTiles, availableTiles, dropTile, homeTiles, moveTile, stageDefaults, tilePosition } from './tiles'
+import { type Line, type Tile, STAGE_DEFAULTS, TILES, UNBUILT_TILES, arrangedTiles, availableTiles, dropTile, homeTiles, moveTile, stageDefaults, tilePosition } from './tiles'
 
 const t = i18n.global.t
 
@@ -13,11 +13,10 @@ describe('unbuilt tiles', () => {
   it('come from the tile pages, with IDs the Host accepts and no clash with built tiles', () => {
     const built = TILES.filter((t) => !t.unbuilt).map((t) => t.id)
     const ids = UNBUILT_TILES.map((t) => t.id)
-    expect(ids.length).toBeGreaterThan(0)
     for (const id of ids) expect(id).toMatch(/^[a-z0-9-]{1,32}$/)
     expect(new Set([...ids, ...built]).size).toBe(ids.length + built.length)
-    expect(ids).toContain('chat-filter')
     // A feature keeps its tile ID once built.
+    expect(built).toContain('chat-filter')
     expect(built).toContain('stream-info')
     expect(built).toContain('polls')
     expect(built).toContain('songs')
@@ -26,8 +25,11 @@ describe('unbuilt tiles', () => {
   })
 
   it('stay on home whatever modules are on, and list after the built ones when hidden', () => {
-    expect(homeTiles([], UNBUILT_TILES).map((t) => t.id)).toEqual(UNBUILT_TILES.map((t) => t.id))
-    const hidden = availableTiles(arrangedTiles(['chat']))
+    // Every tile page is built at present, so the behaviour is shown with one made up here.
+    const grey: Tile = { id: 'grey-example', icon: 'pi pi-flag', tint: 'muted', unbuilt: { label: 'pages.goals.name' } }
+    const all = [...TILES, grey]
+    expect(homeTiles([], [grey])).toEqual([grey])
+    const hidden = availableTiles(arrangedTiles(['chat'], all), all)
     expect(hidden.findIndex((t) => t.unbuilt)).toBeGreaterThan(hidden.findIndex((t) => t.id === 'alerts'))
     expect(hidden.slice(hidden.findIndex((t) => t.unbuilt)).every((t) => t.unbuilt)).toBe(true)
   })
