@@ -1092,6 +1092,26 @@ impl Default for SongReplies {
     }
 }
 
+/// Who the chat filter leaves alone besides the broadcaster and moderators, who always are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(default)]
+pub struct ChatFilterExempt {
+    pub vips: bool,
+    pub subscribers: bool,
+    /// IDs of custom viewer groups.
+    pub groups: Vec<String>,
+}
+
+impl Default for ChatFilterExempt {
+    fn default() -> Self {
+        Self {
+            vips: true,
+            subscribers: true,
+            groups: Vec::new(),
+        }
+    }
+}
+
 /// 聊天過濾 (docs/modules/chat-filter.md): which rules are on, their limits and lists. Every rule starts off.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(default)]
@@ -1106,6 +1126,7 @@ pub struct ChatFilterSettings {
     pub blocked_terms: Vec<String>,
     /// Domains links may point to, with everything under them.
     pub allowed_urls: Vec<String>,
+    pub exempt: ChatFilterExempt,
 }
 
 /// What is done about a message that breaks a rule.

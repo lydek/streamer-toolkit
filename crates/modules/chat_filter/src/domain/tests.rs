@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use toolkit_core::{
     events::{ChatBadge, ChatMessage, Fragment},
-    settings::{ChatFilterAction, ChatFilterSettings},
+    settings::{ChatFilterAction, ChatFilterExempt, ChatFilterSettings},
 };
 
 use super::*;
@@ -227,19 +227,37 @@ fn nothing_is_on_by_default() {
 
 #[test]
 fn the_broadcaster_listed_ids_and_badged_roles_are_exempt() {
-    assert!(!exempt(&said("x"), &[]));
-    assert!(exempt(&said("x"), &["7".into()]));
+    let ticked = ChatFilterExempt::default();
+    assert!(!exempt(&said("x"), &[], &ticked));
+    assert!(exempt(&said("x"), &["7".into()], &ticked));
     let own = ChatMessage {
         user_id: "42".into(),
         ..said("x")
     };
-    assert!(exempt(&own, &[]));
+    assert!(exempt(&own, &[], &ticked));
     for badge in [ChatBadge::Moderator, ChatBadge::Vip, ChatBadge::Subscriber] {
         let m = ChatMessage {
             badges: vec![badge],
             ..said("x")
         };
-        assert!(exempt(&m, &[]), "{badge:?}");
+        assert!(exempt(&m, &[], &ticked), "{badge:?}");
+    }
+    let nobody = ChatFilterExempt {
+        vips: false,
+        subscribers: false,
+        ..ticked
+    };
+    for (badge, left_alone) in [
+        (ChatBadge::Broadcaster, true),
+        (ChatBadge::Moderator, true),
+        (ChatBadge::Vip, false),
+        (ChatBadge::Subscriber, false),
+    ] {
+        let m = ChatMessage {
+            badges: vec![badge],
+            ..said("x")
+        };
+        assert_eq!(exempt(&m, &[], &nobody), left_alone, "{badge:?}");
     }
 }
 

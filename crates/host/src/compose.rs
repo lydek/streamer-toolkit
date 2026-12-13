@@ -282,6 +282,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         modules.clone(),
         config.db.clone(),
         Arc::new(chat_filter_ports::HelixModeration {
+            db: config.db.clone(),
             twitch: twitch.clone(),
             helix: config.twitch.helix.clone(),
             http: http.clone(),

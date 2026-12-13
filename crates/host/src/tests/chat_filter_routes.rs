@@ -66,13 +66,32 @@ async fn a_message_that_breaks_a_rule_is_deleted_on_twitch_even_with_chat_off() 
     tokio::spawn(async move { axum::serve(listener, fake).await.unwrap() });
 
     let mut config = test_config();
+    config.db = crate::db::memory_migrated().await;
+    // Viewer 9 is in a ticked group, with the viewer features switched off.
+    sqlx::query(
+        "INSERT INTO viewers (twitch_user_id, login, display_name, first_seen_at, last_seen_at) \
+         VALUES ('9', 'friend', 'Friend', '2026-12-01T00:00:00.000000Z', '2026-12-01T00:00:00.000000Z')",
+    )
+    .execute(&config.db)
+    .await
+    .unwrap();
+    let friends = viewers::create_group(&config.db, "老朋友", "#ff0000")
+        .await
+        .unwrap();
+    assert!(
+        viewers::set_member(&config.db, &friends.id, "9", true)
+            .await
+            .unwrap()
+    );
     let dir = config.data_dir.clone();
     let modules = toolkit_core::modules::Modules::load(dir.clone());
     modules.set_enabled(modules::CHAT_FILTER, true).unwrap();
     modules.set_enabled(modules::CHAT, false).unwrap();
+    modules.set_enabled(modules::VIEWERS, false).unwrap();
     toolkit_core::settings::update(&dir, |s| {
         s.twitch_client_id = "cid".into();
         s.chat_filter.links.enabled = true;
+        s.chat_filter.exempt.groups = vec![friends.id.clone()];
     })
     .unwrap();
     config.twitch_secrets = Arc::new(SignedIn);
@@ -91,6 +110,9 @@ async fn a_message_that_breaks_a_rule_is_deleted_on_twitch_even_with_chat_off() 
         name: "Other".into(),
     });
     deliver(shared);
+    let mut friend = message("friend", "abc.com");
+    friend.user_id = "9".into();
+    deliver(friend);
     deliver(message("link", "abc.com"));
     for _ in 0..500 {
         if !deleted.lock().unwrap().is_empty() {

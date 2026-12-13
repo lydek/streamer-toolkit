@@ -13,6 +13,7 @@ use integrations::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use sqlx::SqlitePool;
 use tokio::sync::RwLock;
 use toolkit_core::{
     bus::{Event, EventBus},
@@ -61,6 +62,7 @@ pub(crate) fn announce_change(bus: Arc<EventBus>) -> impl Fn() + Send + Sync + '
 }
 
 pub(crate) struct HelixModeration {
+    pub(crate) db: SqlitePool,
     pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
     pub(crate) helix: String,
     pub(crate) http: HttpsClient,
@@ -137,6 +139,16 @@ impl Moderation for HelixModeration {
 
     fn can_ban(&self) -> bool {
         self.can(BAN_SCOPE)
+    }
+
+    fn group_ids(&self, user_id: String) -> BoxFuture<Result<Vec<String>, String>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            viewers::memberships(&db, std::slice::from_ref(&user_id))
+                .await
+                .map(|mut of| of.remove(&user_id).unwrap_or_default())
+                .map_err(|e| e.to_string())
+        })
     }
 
     fn delete(&self, message_id: String) -> BoxFuture<Result<(), ModerationError>> {

@@ -1,4 +1,4 @@
-<!-- source: docs/modules/chat-filter.md source-sha256: 218a473670bde6b633cf0808d4309027e5ab05836ab52191cfb8982453361e47 -->
+<!-- source: docs/modules/chat-filter.md source-sha256: 7c4668fd333d7ca45cbd8b7f3d37e32d85ddf38005539a0aaceacb86ffe8dded -->
 [繁體中文](../../modules/chat-filter.md) | **English**
 
 # Chat filter
@@ -35,8 +35,13 @@ Module ID `chat-filter`, off by default; turning it on asks for `moderator:manag
 - Kept in memory only, at most 1000 messages; in a very fast chat a long window forgets its oldest ones.
 
 ## Who is never affected
-- The broadcaster, moderators (including the lead moderator badge), VIPs and subscribers (founders included), judged by **the badges of that message**, never by the roles synced into the viewer list (they may be out of date).
-- Account IDs the Host lists (only the broadcaster for now; the chat bot account joins in phase 9).
+- The broadcaster and moderators (including the lead moderator badge) are never affected.
+- "Never affected › Edit" ticks VIPs, subscribers (founders included) and each custom viewer group; VIPs and subscribers are ticked by default. Kept in `chat_filter.exempt`.
+- VIPs and subscribers are judged by **the badges of that message**, never by the roles synced into the viewer list (they may be out of date).
+- Groups are looked up only when a message breaks a rule and a group is ticked (through the viewers module's public query, uncached). "Show in chat" and the "custom groups" and "viewer list" switches don't matter; a deleted group exempts nobody. If the query fails, the message is left alone.
+- Account IDs the Host lists (only the broadcaster for now; the chat bot account joins in phase 9, and only then is its row listed).
+- Single accounts can't be exempted; use a group.
+- The Twitch AutoMod row only opens the settings page of the Twitch dashboard (in the browser, the address built from the signed-in login); this tool neither reads nor changes AutoMod.
 
 ## What is done
 - Each rule picks delete message, timeout or ban. Repeats default to a 1-minute timeout and same character to a 30-second one; the others delete.

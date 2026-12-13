@@ -5003,6 +5003,18 @@ export interface components {
         ChatFilterError: {
             code: string;
         };
+        /** @description Who the chat filter leaves alone besides the broadcaster and moderators, who always are. */
+        ChatFilterExempt: {
+            /**
+             * @description IDs of custom viewer groups.
+             * @default []
+             */
+            groups: string[];
+            /** @default true */
+            subscribers: boolean;
+            /** @default true */
+            vips: boolean;
+        };
         /** @description The same sentence `times` times within `seconds`. */
         ChatFilterRepeats: {
             /** @default timeout */
@@ -5065,6 +5077,14 @@ export interface components {
              *     }
              */
             emotes: components["schemas"]["ChatFilterEmotes"];
+            /**
+             * @default {
+             *       "groups": [],
+             *       "subscribers": true,
+             *       "vips": true
+             *     }
+             */
+            exempt: components["schemas"]["ChatFilterExempt"];
             /**
              * @default {
              *       "action": "delete",

@@ -8,6 +8,7 @@
     "allow-open-twitch-activate",
     "allow-open-twitch-page",
     "allow-open-twitch-chat",
+    "allow-open-twitch-automod",
     "allow-open-logs-folder",
     "allow-close-hint",
     "allow-open-chat-window",

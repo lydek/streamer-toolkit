@@ -237,6 +237,7 @@ fn main() {
             open_twitch_page,
             open_download_page,
             open_twitch_chat,
+            open_twitch_automod,
             open_logs_folder,
             close_hint,
             chat_window::open_chat_window,
@@ -578,14 +579,33 @@ fn open_twitch_page(app: AppHandle, page: String) -> Result<(), &'static str> {
         .map_err(|_| "admin.open_failed")
 }
 
-/// Twitch's pop-out chat of `login`; `None` unless `login` is a Twitch login (letters, digits, `_`, up to 25), so
-/// the URL never leaves this fixed form.
-fn twitch_chat_url(login: &str) -> Option<String> {
-    let valid = (1..=25).contains(&login.len())
+/// Whether `login` is a Twitch login: lowercase letters, digits and `_`, up to 25.
+fn is_twitch_login(login: &str) -> bool {
+    (1..=25).contains(&login.len())
         && login
             .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-    valid.then(|| format!("https://www.twitch.tv/popout/{login}/chat"))
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// Twitch's pop-out chat of `login`; `None` unless `login` is a Twitch login, so the URL never leaves this fixed form.
+fn twitch_chat_url(login: &str) -> Option<String> {
+    is_twitch_login(login).then(|| format!("https://www.twitch.tv/popout/{login}/chat"))
+}
+
+/// The moderation settings in `login`'s Twitch dashboard, where AutoMod is; in the same fixed form.
+fn twitch_automod_url(login: &str) -> Option<String> {
+    is_twitch_login(login)
+        .then(|| format!("https://dashboard.twitch.tv/u/{login}/settings/moderation"))
+}
+
+/// Opens the broadcaster's AutoMod settings in the system browser (the chat filter page); takes only a login, never a
+/// URL.
+#[tauri::command]
+fn open_twitch_automod(app: AppHandle, login: String) -> Result<(), &'static str> {
+    let url = twitch_automod_url(&login).ok_or("admin.invalid_login")?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| "admin.open_failed")
 }
 
 /// Opens the broadcaster's Twitch chat in the system browser (the chat log page's 在 Twitch 開啟); takes only a
@@ -991,6 +1011,17 @@ mod tests {
             "../admin",
         ] {
             assert_eq!(super::twitch_chat_url(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_automod_url_takes_only_a_login() {
+        assert_eq!(
+            super::twitch_automod_url("streamer_tw01").as_deref(),
+            Some("https://dashboard.twitch.tv/u/streamer_tw01/settings/moderation")
+        );
+        for bad in ["", "Streamer", "a/b", "a?b=c", "evil.com", "../admin"] {
+            assert_eq!(super::twitch_automod_url(bad), None, "{bad}");
         }
     }
 

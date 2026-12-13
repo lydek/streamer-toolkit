@@ -54,7 +54,7 @@ pub struct Ban {
     pub ends_at: Option<String>,
 }
 
-/// What the Host does for the filter on Twitch.
+/// What the Host does for the filter: the calls to Twitch, and who is in which group.
 pub trait Moderation: Send + Sync + 'static {
     /// Accounts nothing is ever done about, by Twitch user ID, besides the channel's own.
     fn exempt_ids(&self) -> Vec<String>;
@@ -62,6 +62,8 @@ pub trait Moderation: Send + Sync + 'static {
     fn can_delete(&self) -> bool;
     /// Likewise for timing out, banning and lifting either.
     fn can_ban(&self) -> bool;
+    /// The IDs of the custom groups a viewer is in, shown in chat or not, whatever features are switched off.
+    fn group_ids(&self, user_id: String) -> BoxFuture<Result<Vec<String>, String>>;
     fn delete(&self, message_id: String) -> BoxFuture<Result<(), ModerationError>>;
     /// A timeout of `seconds`, or a ban with none.
     fn ban(&self, user_id: String, seconds: Option<u32>)
@@ -229,7 +231,11 @@ impl ChatFilter {
     pub fn receive_chat(&self, message: &ChatMessage, source: Source) {
         if !self.on()
             || source != Source::Twitch
-            || domain::exempt(message, &self.moderation.exempt_ids())
+            || domain::exempt(
+                message,
+                &self.moderation.exempt_ids(),
+                &self.settings.read().unwrap().exempt,
+            )
             || self.is_held(&message.user_id)
         {
             return;
@@ -278,6 +284,23 @@ impl ChatFilter {
             .or_else(|| lanes.deletes.pop_front())
     }
 
+    /// Whether a ticked group leaves this viewer alone; an error when that can't be told.
+    async fn in_exempt_group(&self, user_id: &str) -> Result<bool, String> {
+        let ticked = self.settings.read().unwrap().exempt.groups.clone();
+        if ticked.is_empty() {
+            return Ok(false);
+        }
+        let groups = self.moderation.group_ids(user_id.into()).await?;
+        Ok(groups.iter().any(|group| ticked.contains(group)))
+    }
+
+    /// Lets go of a viewer whose timeout or ban is not going to happen. A delete holds nobody.
+    fn release(&self, job: &Job) {
+        if job.penalty != Penalty::Delete {
+            self.held.lock().unwrap().remove(&job.user_id);
+        }
+    }
+
     async fn act(&self, job: &Job) -> Result<Option<Ban>, ModerationError> {
         let seconds = match job.penalty {
             Penalty::Delete => {
@@ -307,8 +330,19 @@ impl ChatFilter {
             };
             // Switched off since it was queued.
             if !self.on() {
-                self.held.lock().unwrap().remove(&job.user_id);
+                self.release(&job);
                 continue;
+            }
+            match self.in_exempt_group(&job.user_id).await {
+                Ok(false) => {}
+                // Exempt, or it can't be told: nothing is done.
+                answer => {
+                    if let Err(error) = answer {
+                        tracing::warn!(%error, "viewer groups not read; message left alone");
+                    }
+                    self.release(&job);
+                    continue;
+                }
             }
             let done = self.act(&job).await;
             tokio::time::sleep(BETWEEN_CALLS).await;

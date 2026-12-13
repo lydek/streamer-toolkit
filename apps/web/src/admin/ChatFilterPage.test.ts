@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
-// 聊天過濾: rules and lists read from and saved to the Host, the record and lifting from it; what is not built yet
-// stays grey.
+// 聊天過濾: rules, lists and who is exempt, read from and saved to the Host; the record and lifting from it; the
+// AutoMod link.
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import ChatFilterPage from './ChatFilterPage.vue'
+import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
 
-const { client, live } = vi.hoisted(() => ({
+const { client, live, invoke } = vi.hoisted(() => ({
+  invoke: vi.fn(() => Promise.resolve()),
   client: { GET: vi.fn(), PUT: vi.fn(), POST: vi.fn() },
   live: { listener: undefined as unknown as (msg: { type: string }) => void },
 }))
+vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
 vi.mock('./liveState', async (original) => ({
   ...(await original<typeof import('./liveState')>()),
@@ -31,7 +34,12 @@ const saved = () => ({
   chars: { ...off, action: 'timeout', timeout_seconds: 30, count: 12 },
   blocked_terms: ['買粉'],
   allowed_urls: [] as string[],
+  exempt: { vips: true, subscribers: true, groups: ['g1', 'deleted'] },
 })
+const groups = [
+  { id: 'g1', name: '老朋友', color: '#ff0000', show_in_chat: false, members: 2 },
+  { id: 'g2', name: '贊助者', color: '#00ff00', show_in_chat: true, members: 0 },
+]
 
 const row = (id: string, action: string, more: object = {}) => ({ id, at: '2026-12-13T10:00:00Z', user_name: `觀眾${id}`, message: '<b>abc.com</b>', rule: 'links', action, timeout_seconds: action === 'timeout' ? 60 : null, failed: false, undone: false, ...more })
 let record = { items: [] as ReturnType<typeof row>[], today: 0 }
@@ -39,7 +47,7 @@ let record = { items: [] as ReturnType<typeof row>[], today: 0 }
 beforeAll(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })))
 beforeEach(() => {
   record = { items: [], today: 0 }
-  client.GET.mockReset().mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? saved() : path === '/api/admin/chat-filter/actions' ? record : []))
+  client.GET.mockReset().mockImplementation((path: string) => ok(path === '/api/admin/chat-filter' ? saved() : path === '/api/admin/chat-filter/actions' ? record : path === '/api/admin/viewers/groups' ? groups : []))
   client.POST.mockReset().mockImplementation(() => Promise.resolve({ response: new Response(null, { status: 204 }) }))
   client.PUT.mockReset().mockImplementation((_: string, { body }: { body: unknown }) => ok(JSON.parse(JSON.stringify(body))))
 })
@@ -54,7 +62,7 @@ async function page() {
 const sent = () => client.PUT.mock.calls.at(-1)![1].body
 
 describe('聊天過濾', () => {
-  it('shows every rule off with its default action, and the unbuilt rows greyed', async () => {
+  it('shows every rule off with its default action', async () => {
     const w = await page()
     const switches = w.findAll('[role="switch"]')
     expect(switches).toHaveLength(6)
@@ -63,7 +71,6 @@ describe('聊天過濾', () => {
     // 重複訊息 and 同一字元洗版 time out, so only they have a length.
     expect(w.findAll('[data-rule]').filter((r) => r.find('.dur').exists()).map((r) => r.attributes('data-rule'))).toEqual(['repeats', 'chars'])
     expect(w.text()).toContain(t('chatFilter.termsCount', { n: 1 }))
-    for (const label of [t('chatFilter.change'), t('chatFilter.open')]) expect(w.findAll('button').find((b) => b.text() === label)!.attributes('disabled')).toBeDefined()
     expect(w.text()).toContain(t('chatFilter.noRecent'))
     w.unmount()
   })
@@ -174,6 +181,41 @@ describe('聊天過濾', () => {
     live.listener({ type: 'chat_filter.changed' })
     await flushPromises()
     expect(w.findAll('tbody tr')).toHaveLength(2)
+    w.unmount()
+  })
+
+  it('ticks VIPs, subscribers and groups as exempt; the broadcaster and mods always are', async () => {
+    const w = await page()
+    const button = (label: string) => w.findAll('button').find((b) => b.text() === label)!
+    const fixed = `${t('chatFilter.broadcaster')}、${t('chatFilter.mods')}`
+    expect(w.text()).toContain(`${fixed}、${t('chatFilter.vip')}、${t('chatFilter.subscriber')}、老朋友`)
+    HTMLDialogElement.prototype.showModal ??= function () {}
+    HTMLDialogElement.prototype.close ??= function () {}
+    await button(t('chatFilter.change')).trigger('click')
+    const boxes = w.findAll('dialog input[type="checkbox"]').map((b) => b.element as HTMLInputElement)
+    expect(boxes.map((b) => [b.checked, b.disabled])).toEqual([[true, true], [true, false], [true, false], [true, false], [false, false]])
+
+    await w.get('#cf-pick-1').trigger('change')
+    await w.get('#cf-pick-4').trigger('change')
+    await button(t('chatFilter.save')).trigger('click')
+    await flushPromises()
+    // The deleted group's ID goes with the save.
+    expect(sent().exempt).toEqual({ vips: false, subscribers: true, groups: ['g1', 'g2'] })
+    w.unmount()
+  })
+
+  it('opens AutoMod by the signed-in login, and not before a sign-in', async () => {
+    setTwitchOverview(undefined)
+    let w = await page()
+    const open = () => w.findAll('button').find((b) => b.text() === t('chatFilter.open'))!
+    expect(open().attributes('disabled')).toBeDefined()
+    w.unmount()
+
+    setTwitchOverview({ status: { state: 'signed_in', login: 'streamer', user_id: '42' } } as never)
+    w = await page()
+    await open().trigger('click')
+    expect(invoke).toHaveBeenCalledWith('open_twitch_automod', { login: 'streamer' })
+    setTwitchOverview(undefined)
     w.unmount()
   })
 })
