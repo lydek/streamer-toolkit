@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import ChatWindowPage from './ChatWindowPage.vue'
+import { switchProfile } from './profiles'
 import { testRouter } from './testRouter'
 
 const t = i18n.global.t
@@ -133,6 +134,32 @@ it('saves click-through, and says when another program holds the unlock hotkey',
   await flushPromises()
   expect(put).toHaveBeenLastCalledWith('/api/admin/chat-window', { body: { opacity: 40, zoom: 120, show: SHOWN, clickThrough: true } })
   expect(w.get('[role="status"]').text()).toBe(taken)
+})
+
+it('reads the unlock keys again from 變更 when both reads after a profile switch failed', async () => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+  vi.mocked(invoke).mockResolvedValue(false)
+  vi.spyOn(client, 'POST').mockImplementation((() => ok({ previous: 'A', held: [], unlinked: [], profiles: [] })) as never)
+  const w = await open()
+  // The page has read its look already: the switch and the clicks read only lists from here.
+  let failures = 2
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    path !== '/api/admin/hotkeys' ? ok([]) : failures-- > 0 ? refused('settings.save_failed') : ok(HOTKEYS)) as never)
+  await switchProfile('B')
+  await flushPromises()
+  expect(w.findAll('.keys kbd')).toHaveLength(0)
+  await button(w, t('chatWindow.rebind')).trigger('click')
+  await flushPromises()
+  expect(w.findAll('.keys kbd').map((k) => k.text())).toEqual(['Ctrl', 'Shift', 'L'])
+  expect(w.find('#hk-capture').exists()).toBe(true)
+  // Closed while invoke still answers: the capture it started ends with it.
+  w.findAll('dialog').forEach((d) => (d.element as HTMLDialogElement).close())
 })
 
 it('changes the unlock keys in place', async () => {

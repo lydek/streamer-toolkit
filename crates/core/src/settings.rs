@@ -142,6 +142,41 @@ pub struct Settings {
     /// The pinned chat window's unlock keys, when changed from Ctrl+Shift+L; spelled like [`Hotkey::combo`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unlock_hotkey: Option<String>,
+    /// The profiles not in use, in their order; the one in use is the fields above ([`Profile`] names which).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<Profile>,
+    /// The name of the profile in use; `None`: never named, 「預設」.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile_name: Option<String>,
+    /// Where the profile in use stands among all of them, so switching does not reorder the list.
+    #[serde(skip_serializing_if = "is_first")]
+    pub profile_position: usize,
+    /// Modules the profile in use has closed, kept paused since a switch because they had events waiting.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub held_closed: Vec<String>,
+}
+
+fn is_first(position: &usize) -> bool {
+    *position == 0
+}
+
+/// One set of the settings a profile covers: module switches, home tiles and shortcuts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Profile {
+    pub name: String,
+    pub disabled_modules: Vec<String>,
+    pub closed_modules: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home_tiles: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home_tiles_before: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home_tiles_after: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub home_tiles_version: u8,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hotkeys: Vec<Hotkey>,
 }
 
 /// One global shortcut.
@@ -824,6 +859,10 @@ impl Default for Settings {
             hotkeys: Vec::new(),
             hotkeys_off: false,
             unlock_hotkey: None,
+            profiles: Vec::new(),
+            profile_name: None,
+            profile_position: 0,
+            held_closed: Vec::new(),
         }
     }
 }

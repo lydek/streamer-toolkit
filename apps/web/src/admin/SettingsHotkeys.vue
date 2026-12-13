@@ -56,7 +56,7 @@ import FormRow from './FormRow.vue'
 import HotkeyDialog from './HotkeyDialog.vue'
 import { ACTION_MODULE, type Hotkey, type HotkeyAction, type Keys, UNLOCK, hotkeyLabel, storedHotkey, unlockKeys, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
-import { infoToast, successToast } from './toasts'
+import { errorToast, infoToast, successToast } from './toasts'
 
 const props = defineProps<{ shown: boolean; loadText: string; scenes?: string[] }>()
 
@@ -110,7 +110,11 @@ async function saved(id: string | undefined, combo: string, action: HotkeyAction
   const list = view.value?.bindings.map(storedHotkey) ?? []
   const at = list.findIndex((k) => k.id === id)
   if (id === undefined) list.push({ id: '', combo, action })
-  else if (at >= 0) list[at] = { ...list[at], combo }
+  else if (id !== UNLOCK) {
+    // A switch may have read another list since the dialog was opened; with none at all, save() says why.
+    if (at < 0 && view.value) return void toast.add(errorToast(t('hotkeys.gone')))
+    if (at >= 0) list[at] = { ...list[at], combo }
+  }
   if (!(await save(id === UNLOCK ? { unlock: combo } : { bindings: list }))) return
   toast.add(successToast(t('hotkeys.saved')))
   await nextTick()

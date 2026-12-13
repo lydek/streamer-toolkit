@@ -7,6 +7,7 @@ import { client } from './api'
 import FeatureOffPage from './FeatureOffPage.vue'
 import { FEATURES, shareModules, useModules } from './features'
 import { turnedOn } from './page'
+import { switchProfile } from './profiles'
 import { clearGrant, clearPicking, pendingGrant, picking } from './scopes'
 import { setServices } from './services'
 import { setTwitchOverview } from './status'
@@ -131,6 +132,29 @@ it('opens the permission list with the scopes it still needs ticked, then the si
   // Turned on once Twitch grants it (useGrant), not from here.
   expect(pendingGrant.value?.changes).toEqual([{ id: 'bot', enabled: true }])
   expect(put).not.toHaveBeenCalled()
+})
+
+it('holds a profile switch back until everything it turns on is saved', async () => {
+  shareModules([
+    { id: 'songs', enabled: false, closed: false },
+    { id: 'singing-booth', enabled: false, closed: false },
+  ])
+  const releases: (() => void)[] = []
+  vi.spyOn(client, 'PUT').mockImplementation((() => new Promise((done) => releases.push(() => done(ok())))) as never)
+  vi.spyOn(client, 'GET').mockImplementation((() => ok([])) as never)
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok({ previous: '預設', held: [], unlinked: [], profiles: [] })) as never)
+  const { wrapper } = await offPage('singingBooth', '/singing-booth')
+  await button(wrapper, t('features.turnOn')).trigger('click')
+  await button(wrapper, t('features.confirm.onOk')).trigger('click')
+  await flushPromises()
+  const switching = switchProfile('唱歌台')
+  for (let i = 0; i < 2; i++) {
+    await vi.waitFor(() => expect(releases).toHaveLength(i + 1))
+    expect(post).not.toHaveBeenCalled()
+    releases[i]()
+  }
+  await switching
+  expect(post).toHaveBeenCalledWith('/api/admin/profile-switch', expect.anything())
 })
 
 it('only leads to settings for a feature locked by an unused service', async () => {

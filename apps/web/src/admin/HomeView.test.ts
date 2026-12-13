@@ -8,6 +8,7 @@ import { setAfterNumbers } from './afterNumbers'
 import { setDocked } from './dock'
 import { shareModules } from './features'
 import { onDrawerSubmit, useDrawer } from './drawer'
+import { switchProfile } from './profiles'
 import { type Stage } from './preStream'
 import { TILES, type Tile } from './tiles'
 import HomeView from './HomeView.vue'
@@ -867,4 +868,42 @@ describe('HomeView arrange mode', () => {
     expect(document.querySelector('[data-drawer-tile="chat"]')).not.toBeNull()
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.settings.save_failed') }))
   })
+})
+
+describe('HomeView and a profile switch', () => {
+  const switched = () => ok({ previous: '預設', held: [], unlinked: [], profiles: [] })
+  const removeChat = async () => {
+    pencil()!.click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('[data-tile="chat"] [data-action="remove"]')!.click()
+    await flushPromises()
+  }
+
+  it('sends the switch only after the tile order being saved is answered', async () => {
+    let release!: () => void
+    put.mockImplementation(() => new Promise((done) => (release = () => done(ok(undefined)))))
+    const post = vi.spyOn(client, 'POST').mockImplementation((() => switched()) as never)
+    await home()
+    await removeChat()
+    const switching = switchProfile('唱歌台')
+    await flushPromises()
+    expect(post).not.toHaveBeenCalled()
+    release()
+    await switching
+    expect(post).toHaveBeenCalled()
+  })
+
+  it('saves no tile order while the switch is under way', async () => {
+    let release!: () => void
+    vi.spyOn(client, 'POST').mockImplementation((() => new Promise((done) => (release = () => done(switched())))) as never)
+    await home()
+    const switching = switchProfile('唱歌台')
+    await flushPromises()
+    await removeChat()
+    expect(put).not.toHaveBeenCalled()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.profiles.switching') }))
+    release()
+    await switching
+  })
+
 })

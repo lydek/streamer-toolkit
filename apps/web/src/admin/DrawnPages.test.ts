@@ -10,7 +10,6 @@ import AvatarPage from './AvatarPage.vue'
 import CaptionsPage from './CaptionsPage.vue'
 import GoalsPage from './GoalsPage.vue'
 import MusicRequestsPage from './MusicRequestsPage.vue'
-import SettingsProfiles from './SettingsProfiles.vue'
 import OutfitsPage from './OutfitsPage.vue'
 import { testRouter } from './testRouter'
 
@@ -69,13 +68,5 @@ describe('YouTube 點播', () => {
     expect(w.get('.empty').text()).toBe(t('musicRequests.empty'))
     expect(w.get('#mr-open').attributes('disabled')).toBeDefined()
     expect(button(w, t('musicRequests.settings')).attributes('disabled')).toBeDefined()
-  })
-})
-
-describe('設定 › 設定檔', () => {
-  it('shows no other profiles, with adding one disabled', async () => {
-    const profiles = await page(SettingsProfiles, '/settings/profiles')
-    expect(profiles.get('.empty').text()).toBe(t('profiles.empty'))
-    expect(button(profiles, t('profiles.add')).attributes('disabled')).toBeDefined()
   })
 })

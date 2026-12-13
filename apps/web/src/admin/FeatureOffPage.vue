@@ -29,6 +29,7 @@ import { ApiError, api, client } from './api'
 import FeatureConfirm from './FeatureConfirm.vue'
 import { FEATURES, type Feature, isOn, reloadModules, unusedBy, useModules } from './features'
 import { turnedOn } from './page'
+import { profileWrite } from './profiles'
 import { requestScopes } from './scopes'
 import { useServices } from './services'
 import { tabPage } from './tabs'
@@ -78,8 +79,10 @@ async function enable(changes: { id: string; enabled: boolean }[]) {
   // The page shows in place of this notice once the switches are read again, and focuses its title (FullPage.vue).
   turnedOn.path = route.path
   try {
-    for (const c of changes)
-      await api(client.PUT('/api/admin/modules/{id}', { params: { path: { id: c.id } }, body: { enabled: true, close: false } }))
+    await profileWrite(async () => {
+      for (const c of changes)
+        await api(client.PUT('/api/admin/modules/{id}', { params: { path: { id: c.id } }, body: { enabled: true, close: false } }))
+    })
     await reloadModules()
   } catch (e) {
     turnedOn.path = ''

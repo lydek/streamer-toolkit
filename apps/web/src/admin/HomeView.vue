@@ -299,6 +299,7 @@ import { useHomeData } from './homeData'
 import { tileLines, tileName } from './homeLines'
 import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
+import { profileWrite } from './profiles'
 
 // Each drawer's code loads when it first opens (`seen`); it stays mounted from then on, keeping its state.
 const AlertsDrawer = defineAsyncComponent(() => import('./AlertsDrawer.vue'))
@@ -642,7 +643,7 @@ function saveTiles(next: string[] | null): Promise<boolean> | undefined {
   const stage = shownStage.value
   const previous = savedTiles.value[stage]
   savedTiles.value = { ...savedTiles.value, [stage]: next }
-  return api(client.PUT('/api/admin/home-tiles', { params: { query: { stage } }, body: next }))
+  return profileWrite(() => api(client.PUT('/api/admin/home-tiles', { params: { query: { stage } }, body: next })))
     .then(
       () => true,
       (e) => {

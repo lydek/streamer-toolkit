@@ -11,9 +11,9 @@ use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_filter_ports, chat_log, chat_roles, chat_window,
     console, contests, credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes,
-    leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, queue, rehearsal,
-    services, settings, shoutout_suggestions, song_events, source_settings, stream_events,
-    stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
+    leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, profiles, queue,
+    rehearsal, services, settings, shoutout_suggestions, song_events, source_settings,
+    stream_events, stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
 };
 
 /// What the router is built from.
@@ -491,6 +491,13 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         obs.clone(),
         config.hotkeys_changed.clone(),
     ));
+    let profiles = profiles::routes(profiles::ProfilesState {
+        data_dir: config.data_dir.clone(),
+        modules: modules.clone(),
+        outbox: outbox.clone(),
+        clips: clips.clone(),
+        hotkeys: hotkeys.clone(),
+    });
     let templates = templates::Templates::start(&config.data_dir, bus.clone());
     // Once: the chat overlay's own text size (px, settings.json) becomes the overlays' text size (percent).
     tokio::spawn(merge_chat_text_size(
@@ -677,6 +684,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlay_test_routes,
         home_tiles,
         hotkeys::routes(hotkeys.clone()),
+        profiles,
         chat_dock,
         chat_window,
         after_numbers,

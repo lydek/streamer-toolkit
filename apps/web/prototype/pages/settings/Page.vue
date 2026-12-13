@@ -60,11 +60,9 @@
           <SettingsHotkeys :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
         </section>
 
-        <section v-for="s in SOON" v-show="section === s" :key="s" :aria-labelledby="`soon-${s}`">
-          <h2 :id="`soon-${s}`" tabindex="-1">{{ t(`settings.menu.${s}`) }}</h2>
-          <!-- Dev mode shows the screen drawn ahead of its backend (tabs.ts showUnbuilt). -->
-          <SettingsProfiles v-if="showUnbuilt()" />
-          <p v-else class="soon"><i class="pi pi-hourglass" aria-hidden="true"></i>{{ t('pages.soon') }}</p>
+        <section v-show="section === 'profiles'" aria-labelledby="profiles">
+          <h2 id="profiles" tabindex="-1">{{ t('settings.menu.profiles') }}</h2>
+          <SettingsProfiles :shown="section === 'profiles'" :load-text="loadText" />
         </section>
 
         <SettingsDebug :shown="section === 'debug'" />
@@ -93,8 +91,8 @@ import SettingsDebug from '../../../src/admin/SettingsDebug.vue'
 import SettingsFeatures from '../../../src/admin/SettingsFeatures.vue'
 import SettingsGeneral from '../../../src/admin/SettingsGeneral.vue'
 import SettingsHotkeys from '../../../src/admin/SettingsHotkeys.vue'
-import SettingsProfiles from '../../../src/admin/SettingsProfiles.vue'
-import { GROUPS, showUnbuilt } from '../../../src/admin/tabs'
+import SettingsProfiles from './SettingsProfiles.vue'
+import { GROUPS } from '../../../src/admin/tabs'
 import { errorToast } from '../../../src/admin/toasts'
 import { profiles } from '../shell/profiles'
 import { isDown, obsLight, servicesDown, setTwitchOverview, twitchLight, twitchOverview } from '../../../src/admin/status'
@@ -117,19 +115,17 @@ const SECTION_ICONS: Record<(typeof SECTIONS)[number], string> = {
   backup: 'pi pi-database',
   about: 'pi pi-info-circle',
 }
-/** Sections of later phases: they say so and call nothing. */
-const SOON = ['profiles'] as const
 const section = computed(() => (route.params.section as string | undefined) ?? 'general')
 const router = useRouter()
 // Switching sections moves focus to the new section's heading, like entering a page; a hash naming a heading in the
 // shown section (a status light's #obs) wins, also when only the hash changes.
-const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', hotkeys: 'hotkeys', backup: 'backup', about: 'about' }
+const HEADINGS: Record<string, string> = { general: 'general', connections: 'twitch', console: 'console', features: 'features', profiles: 'profiles', hotkeys: 'hotkeys', backup: 'backup', about: 'about' }
 watch([section, () => route.hash], ([s, hash]) =>
   nextTick(() => {
     const named = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
     // v-show hides the other sections with an inline display: none.
     const shown = named?.closest('section')?.style.display !== 'none' ? named : null
-    ;(shown ?? document.getElementById(HEADINGS[s] ?? `soon-${s}`))?.focus()
+    ;(shown ?? document.getElementById(HEADINGS[s] ?? s))?.focus()
   }),
 )
 
@@ -400,14 +396,9 @@ p + .form-panel {
   margin-top: 1rem;
 }
 
-.soon {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px dashed var(--p-surface-500);
-  border-radius: 6px;
+.of-profile {
   color: var(--p-text-muted-color);
+  font-weight: 400;
 }
 
 .plain {

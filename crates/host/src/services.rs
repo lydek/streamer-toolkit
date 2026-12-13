@@ -11,7 +11,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use toolkit_core::settings::{self, ExternalService, ServiceUse};
+use toolkit_core::settings::{self, ExternalService, ParkedModule, ServiceUse};
 
 use crate::{
     admin::{AdminState, ErrorBody, error},
@@ -28,6 +28,17 @@ pub(crate) struct ServicesState {
 
 const MAX_PARKED: usize = 50;
 const MAX_ID_LEN: usize = 32;
+
+/// At most 50 modules with IDs of 1-32 characters `[a-z0-9-]`.
+pub(crate) fn valid_parked(parked: &[ParkedModule]) -> bool {
+    let valid_id = |id: &str| {
+        (1..=MAX_ID_LEN).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    parked.len() <= MAX_PARKED && parked.iter().all(|p| valid_id(&p.id))
+}
 
 pub(crate) fn routes(state: ServicesState) -> Router {
     Router::new()
@@ -66,21 +77,12 @@ pub(crate) async fn set_services(
     let Ok(Json(choice)) = body else {
         return error(StatusCode::BAD_REQUEST, "services.invalid");
     };
-    let valid_id = |id: &str| {
-        (1..=MAX_ID_LEN).contains(&id.len())
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-    };
     let repeated = choice
         .unused
         .iter()
         .enumerate()
         .any(|(i, s)| choice.unused[..i].contains(s));
-    if repeated
-        || choice.parked.len() > MAX_PARKED
-        || !choice.parked.iter().all(|p| valid_id(&p.id))
-    {
+    if repeated || !valid_parked(&choice.parked) {
         return error(StatusCode::BAD_REQUEST, "services.invalid");
     }
     // One choice at a time, saved and applied together; only a service whose use changes is stopped or started

@@ -34,6 +34,7 @@ import { FEATURES, type Service, unusedBy } from './features'
 import { errorToast } from './toasts'
 import { requestScopes } from './scopes'
 import { saveServices, useServices } from './services'
+import { profileWrite } from './profiles'
 
 // Settings › features. `run` is the page's action runner (it sets `busy`, then refreshes the Twitch overview and the
 // modules and reports failures); `refresh` reads both again.
@@ -61,8 +62,10 @@ watch(
   },
 )
 
+// A profile holds the module switches, so a switch waits for each of these, batches and their rollback included.
+const change = (action: () => Promise<unknown>) => props.run(() => profileWrite(action))
 const putModule = (id: string, enabled: boolean, close = false) =>
-  props.run(async () => {
+  change(async () => {
     await api(client.PUT('/api/admin/modules/{id}', { params: { path: { id } }, body: { enabled, close } }))
     await checkinOutbox.value?.load()
   })
@@ -91,7 +94,7 @@ function switchService(service: Service, use: boolean, off: string[]) {
   return applyService(service, off, false)
 }
 const applyService = (service: Service, off: string[], closeCheckin: boolean) =>
-  props.run(async () => {
+  change(async () => {
     const before = { unused: [...services.unused], parked: [...services.parked] }
     const done: string[] = []
     try {
@@ -116,7 +119,7 @@ const applyService = (service: Service, off: string[], closeCheckin: boolean) =>
     }
   })
 const restoreService = (service: Service) =>
-  props.run(async () => {
+  change(async () => {
     const unused = services.unused.filter((s) => s !== service)
     const stillBlocked = (id: string) => FEATURES.some((f) => f.module === id && unusedBy(f, unused).length)
     const back = services.parked.filter((p) => p.service === service && !stillBlocked(p.id))
@@ -158,7 +161,7 @@ function bulkModules(changes: { id: string; enabled: boolean }[]) {
   disableDialog.value?.open()
 }
 const applyBulk = (changes: { id: string; enabled: boolean }[], closeCheckin: boolean) =>
-  props.run(async () => {
+  change(async () => {
     try {
       for (const c of changes)
         await api(

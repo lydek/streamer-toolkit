@@ -4,10 +4,10 @@
 //! they record the event ID in their own inbox table in the same transaction as their effect.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, HashMap, HashSet},
     future::Future,
     pin::Pin,
-    sync::Arc,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -53,6 +53,8 @@ pub struct Outbox {
     pool: SqlitePool,
     modules: Arc<Modules>,
     subscriptions: Vec<Subscription>,
+    /// Events published per subscribing module since start, for [`Outbox::waiting`].
+    arrivals: Mutex<HashMap<&'static str, u64>>,
     wake: Notify,
     /// Ticks whenever a delivery may have changed state (published, delivered, failed, retried, skipped).
     changes: watch::Sender<()>,
@@ -86,6 +88,13 @@ struct DeadRow {
     updated_at: String,
 }
 
+/// What [`Outbox::check_pending`] found.
+pub struct PendingCheck {
+    /// How many events each module had been published then.
+    arrivals: HashMap<&'static str, u64>,
+    pending: HashSet<String>,
+}
+
 /// Fixed width, so text order is time order.
 fn time_text(t: Timestamp) -> String {
     time::micros(t)
@@ -103,9 +112,31 @@ impl Outbox {
             pool,
             modules,
             subscriptions,
+            arrivals: Mutex::default(),
             wake: Notify::new(),
             changes: watch::Sender::new(()),
         })
+    }
+
+    /// Which modules have events waiting now, to be asked again with [`Outbox::waiting`] while switching.
+    pub async fn check_pending(&self) -> sqlx::Result<PendingCheck> {
+        let arrivals = self.arrivals.lock().unwrap().clone();
+        let modules: Vec<(String,)> = sqlx::query_as(
+            "SELECT DISTINCT subscriber FROM outbox_deliveries WHERE state = 'pending'",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(PendingCheck {
+            arrivals,
+            pending: modules.into_iter().map(|(m,)| m).collect(),
+        })
+    }
+
+    /// Whether `module` had events waiting at `check`, or was published one since. Call it inside
+    /// [`Modules::apply`], where no publish can slip in after the answer.
+    pub fn waiting(&self, check: &PendingCheck, module: &str) -> bool {
+        let since = self.arrivals.lock().unwrap();
+        check.pending.contains(module) || since.get(module) != check.arrivals.get(module)
     }
 
     /// Ticks whenever a delivery may have changed state, so a backlog or the dead letters can be read again.
@@ -123,6 +154,15 @@ impl Outbox {
         conn: &mut SqliteConnection,
         event: &OutboxEvent,
     ) -> sqlx::Result<()> {
+        // Before anything waits: a profile switch that looked for waiting events must still see this one.
+        self.modules.between_switches(|| {
+            let mut arrivals = self.arrivals.lock().unwrap();
+            for s in &self.subscriptions {
+                if s.event_type == event.event_type {
+                    *arrivals.entry(s.module).or_insert(0) += 1;
+                }
+            }
+        });
         let now = time_text(Timestamp::now());
         sqlx::query(
             "INSERT INTO outbox_events (id, event_type, payload, occurred_at, published_at) VALUES (?, ?, ?, ?, ?)",
@@ -791,5 +831,35 @@ pub(crate) mod tests {
             states(&pool).await.iter().all(|s| s.1 == "a"),
             "the removed module's deliveries are gone"
         );
+    }
+
+    #[tokio::test]
+    async fn an_event_published_after_the_check_of_a_profile_switch_keeps_the_module_paused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let switches = Arc::new(Modules::load(tmp.path().to_path_buf()));
+        switches
+            .apply(|s| {
+                crate::profiles::create(s, "off").unwrap();
+                s.profiles[0].disabled_modules = vec!["checkin".into()];
+                s.profiles[0].closed_modules = vec!["checkin".into()];
+            })
+            .unwrap();
+        let pool = pool().await;
+        let subscriptions = vec![sub("checkin", recorder(&pool))];
+        let outbox = Outbox::new(pool.clone(), switches.clone(), subscriptions);
+
+        let check = outbox.check_pending().await.unwrap();
+        assert!(!outbox.waiting(&check, "checkin"));
+        publish(&outbox, &pool, "e1").await;
+        let held = switches
+            .apply(|s| {
+                crate::profiles::activate(s, "off", &[], |m| outbox.waiting(&check, m)).unwrap()
+            })
+            .unwrap();
+
+        assert_eq!(held, ["checkin"]);
+        assert!(!switches.is_enabled("checkin") && !switches.is_closed("checkin"));
+        // Still waiting, not skipped.
+        assert_eq!(outbox.skip_pending("checkin").await.unwrap(), 1);
     }
 }

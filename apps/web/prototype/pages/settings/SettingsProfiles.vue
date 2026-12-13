@@ -73,10 +73,12 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
+import { errorMessage } from '../../../src/i18n'
 import { successToast } from '../../../src/admin/toasts'
 import ProfileDone from '../shell/ProfileDone.vue'
 import { PROFILE_ROWS, type Profile, profiles, useProfile } from '../shell/profiles'
 
+defineProps<{ shown?: boolean; loadText?: string }>()
 const { t } = useI18n()
 const toast = useToast()
 const menu = ref<InstanceType<typeof Menu>>()
@@ -95,6 +97,8 @@ const rows = computed(() => (differing.value.length ? differing.value : PROFILE_
 const error = computed(() => {
   const value = name.value.trim()
   if (!value) return t('profiles.needName')
+  // The name is a segment of the profile's URL, where these two are read as folders.
+  if (value === '.' || value === '..') return errorMessage('profiles.invalid_name')
   return profiles.list.some((p) => p !== target.value && p.name === value) ? t('profiles.sameName') : ''
 })
 // An empty new name is not an error yet.

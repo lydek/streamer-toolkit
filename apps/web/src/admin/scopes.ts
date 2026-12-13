@@ -4,6 +4,7 @@ import type { Router } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, type Feature, reloadModules } from './features'
+import { profileWrite } from './profiles'
 import { twitchOverview } from './status'
 import { errorToast } from './toasts'
 
@@ -64,8 +65,10 @@ export function useGrant() {
   const toast = useToast()
   async function turnOn(changes: Change[]) {
     try {
-      for (const c of changes)
-        await api(client.PUT('/api/admin/modules/{id}', { params: { path: { id: c.id } }, body: { enabled: c.enabled, close: false } }))
+      await profileWrite(async () => {
+        for (const c of changes)
+          await api(client.PUT('/api/admin/modules/{id}', { params: { path: { id: c.id } }, body: { enabled: c.enabled, close: false } }))
+      })
     } catch (e) {
       toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
     }
