@@ -113,3 +113,104 @@ describe('觀眾清單', () => {
     expect(w.get('.banner').text()).toContain(t('viewers.syncFailed.failed', { reason: t('errors.twitch.request_refused') }))
   })
 })
+
+describe('觀眾詳細', () => {
+  type Details = Schemas['ViewerDetails']
+  const details = (more: Partial<Details> = {}): Details => ({
+    twitch_user_id: '1',
+    login: 'login_1',
+    display_name: '名字 1',
+    avatar_url: null,
+    moderator: false,
+    vip: true,
+    subscriber: false,
+    first_seen_at: '2025-03-02T12:00:00.000Z',
+    checkin: { viewer_id: null, total: 0, available: 0, stamps: 0, card_slots: 10, business_day: '2026-11-15' },
+    counters: [{ name: '猜中', count: 2 }],
+    history: [],
+    ...more,
+  })
+  let shown: Details
+
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true
+    }
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false
+      this.dispatchEvent(new Event('close'))
+    }
+    shown = details()
+    get.mockImplementation((path: string) =>
+      ok(path === '/api/admin/viewers' ? structuredClone(answer) : path === '/api/admin/viewers/history' ? [] : structuredClone(shown)),
+    )
+    post.mockImplementation((path: string) =>
+      ok(path.endsWith('checkin-viewer') ? { id: 'c1' } : path.endsWith('check-ins') ? { result: 'checked_in' } : { available: 2 }),
+    )
+  })
+
+  async function open() {
+    const w = await page()
+    await w.find('tbody button').trigger('click')
+    await flushPromises()
+    return w
+  }
+  const posted = () => post.mock.calls.map(([path, init]) => [path, init.params.path, init.body])
+
+  it('shows the totals and counters, and makes the check-in viewer before a first back-fill', async () => {
+    const w = await open()
+    const dialog = w.find('.viewer-dialog')
+    expect(dialog.findAll('.stats dd').map((d) => d.text())).toEqual(['0', '0', '0 / 10', '2'])
+    expect(button(w, t('viewers.addToday')).exists()).toBe(true)
+    await dialog.find('input[type=date]').setValue('2026-11-10')
+    await button(w, t('viewers.addDay', { day: '11/10' })).trigger('submit')
+    await flushPromises()
+    expect(posted()).toEqual([
+      ['/api/admin/viewers/{twitch_user_id}/checkin-viewer', { twitch_user_id: '1' }, undefined],
+      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c1' }, { date: '2026-11-10' }],
+    ])
+  })
+
+  it('registers today with no date, and deducts from a known check-in viewer', async () => {
+    shown = details({ checkin: { viewer_id: 'c9', total: 3, available: 3, stamps: 3, card_slots: 10, business_day: '2026-11-15' } })
+    const w = await open()
+    await button(w, t('viewers.addToday')).trigger('submit')
+    await flushPromises()
+    await button(w, t('checkin.deduct.confirm')).trigger('submit')
+    await flushPromises()
+    expect(posted()).toEqual([
+      ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c9' }, { date: null }],
+      ['/api/admin/checkin/viewers/{id}/deductions', { id: 'c9' }, { amount: 1, reason: '' }],
+    ])
+  })
+
+  it('leaves out every check-in block with check-ins off', async () => {
+    shown = details({ checkin: null })
+    const w = await open()
+    const dialog = w.find('.viewer-dialog')
+    expect(dialog.findAll('.stats dd').map((d) => d.text())).toEqual(['2'])
+    expect(dialog.findAll('form')).toHaveLength(0)
+  })
+
+  it('lists everyone’s changes from the header', async () => {
+    get.mockImplementation((path: string) =>
+      ok(
+        path === '/api/admin/viewers/history'
+          ? [
+              { kind: 'deduction', at: '2026-11-15T13:00:00.000Z', twitch_user_id: '1', user_name: '阿凱', amount: 2, reason: '換獎品' },
+              { kind: 'check_in', at: '2026-11-15T12:00:00.000Z', twitch_user_id: '2', user_name: '莓莓', business_day: '2026-11-10' },
+            ]
+          : structuredClone(answer),
+      ),
+    )
+    const w = await page()
+    await button(w, t('viewers.history')).trigger('click')
+    await flushPromises()
+    const lines = w.findAll('.history li').map((li) => li.text())
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain(`阿凱 ${t('viewers.deducted', { n: 2 })}`)
+    expect(lines[0]).toContain('換獎品')
+    expect(lines[1]).toContain(`莓莓 ${t('viewers.backfilled', { day: '11/10' })}`)
+    expect(w.find('.history ol').classes()).toContain('copyable')
+  })
+})

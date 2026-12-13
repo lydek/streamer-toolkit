@@ -19,6 +19,18 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
     Router::new()
         .route("/api/admin/viewers", get(list_viewer_directory))
         .route("/api/admin/viewers/sync", post(sync_viewer_roles))
+        .route(
+            "/api/admin/viewers/history",
+            get(super::viewer_details::viewer_history),
+        )
+        .route(
+            "/api/admin/viewers/{twitch_user_id}",
+            get(super::viewer_details::viewer_details),
+        )
+        .route(
+            "/api/admin/viewers/{twitch_user_id}/checkin-viewer",
+            post(super::viewer_details::viewer_checkin_id),
+        )
         .with_state(state)
 }
 
@@ -75,7 +87,7 @@ pub(crate) struct ViewerList {
     counter_name: Option<String>,
 }
 
-fn storage_error(e: impl std::fmt::Display) -> Response {
+pub(super) fn storage_error(e: impl std::fmt::Display) -> Response {
     tracing::error!(error = %e, "viewers: storage failed");
     error(StatusCode::INTERNAL_SERVER_ERROR, "viewers.storage_failed")
 }

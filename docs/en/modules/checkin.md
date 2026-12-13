@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: fd5ec1f78e06d3d55e58e1a6237be819fa128e515a008c4529d43574e8535333 -->
+<!-- source: docs/modules/checkin.md source-sha256: a2796af21814e82b319ca3864d6e08bf1797176df2ead6a96f6a11a077b8487e -->
 [繁體中文](../../modules/checkin.md) | **English**
 
 # Daily check-in
@@ -25,7 +25,7 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 ## Admin UI
 - The home "check-in" tile and drawer show how many viewers checked in today (the current business day) and the latest few; the drawer also shows how many of them have a full card now, each recent viewer's "stamps / slots", and the redemptions that kept failing (retry or skip, as in settings). The full-card count and the progress come from the lifetime total, so later back-fills and slot changes count again. The full page lists each viewer's total, stamp card and last check-in day, searchable by login or display name; the card shows a dot per slot up to 20 slots and a bar above, both with "stamps / slots".
 - While some redemptions keep failing, the home "pending" list says how many and opens the check-in drawer; the item goes once they are handled (retried successfully or skipped). Home shows them without the drawer open, sharing one copy with the drawer and the settings page: whenever the waiting or failed redemptions change, the Host publishes `checkin.outbox` on the admin window's event connection (only the latest kept, admin only), with no polling; home does not show them while the check-in module is off.
-- The broadcaster can register a known viewer for today or back-fill a past business day (recorded at the start of that day); future business days are refused. Manual check-ins and back-fills follow the same once-per-business-day rule, and a repeat returns "already checked in" with a notice, not an error.
+- The broadcaster can register a known viewer for today or back-fill a past business day (recorded at the start of that day); future business days are refused. Manual check-ins and back-fills follow the same once-per-business-day rule, and a repeat returns "already checked in" with a notice, not an error. The viewer list's details dialog can register, back-fill and deduct too, with the same routes and rules; for a viewer who never checked in the Host adds them first (`checkin::ensure_viewer`, total 0).
 - Viewer names are shown as text only. Deleting or editing single records and exporting are not offered; the lifetime total cannot be edited.
 - The full page also shows each viewer's available stamps, which can be spent (e.g. one press when a full card buys a song request), with an optional reason; the change log opens in a dialog from a button at the top right of the full page and lists the latest 100 deductions (time, viewer, stamps, reason). See "Stamps" below.
 

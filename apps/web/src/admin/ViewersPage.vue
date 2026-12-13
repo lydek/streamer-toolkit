@@ -3,7 +3,7 @@
        works with Twitch down; only 同步 needs it. -->
   <FullPage without-twitch :status="list ? t('viewers.summary', { n: list.total }) : undefined">
     <template #actions>
-      <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" disabled />
+      <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" @click="openHistory" />
       <Button :label="t('viewers.sync')" icon="pi pi-refresh" severity="secondary" :loading="syncing" @click="sync" />
     </template>
     <form class="filters" :aria-label="t('viewers.search')" @submit.prevent="search">
@@ -52,7 +52,7 @@
               <td v-if="list.show_checkins" :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
               <td v-if="list.counter_name != null" :data-label="list.counter_name" class="num">{{ v.count }}</td>
               <td :data-label="t('viewers.lastSeen')" class="muted">{{ seenText(v.last_seen_at) }}</td>
-              <td class="end"><Button :label="t('viewers.details')" text size="small" :aria-label="t('viewers.detailsLabel', { name: v.display_name })" disabled /></td>
+              <td class="end"><Button :label="t('viewers.details')" text size="small" :aria-label="t('viewers.detailsLabel', { name: v.display_name })" @click="dialog?.open(v.twitch_user_id)" /></td>
             </tr>
           </tbody>
         </table>
@@ -67,6 +67,14 @@
       <div v-else-if="list && !list.total" class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
       <p v-else-if="list" class="none muted">{{ t('viewers.noMatch') }}</p>
     </div>
+    <ViewerDialog ref="dialog" @changed="load" />
+    <AppDialog ref="historyEl" class="sheet history" aria-labelledby="vw-history">
+      <h2 id="vw-history">{{ t('viewers.history') }}</h2>
+      <ViewerHistory :entries="history" named />
+      <div class="sheet-actions history-actions">
+        <Button :label="t('viewers.close')" severity="secondary" autofocus @click="historyEl?.close()" />
+      </div>
+    </AppDialog>
   </FullPage>
 </template>
 
@@ -79,6 +87,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { dayText } from './chatLogView'
 import { FEATURES } from './features'
@@ -88,6 +97,8 @@ import { missingScopes, requestScopes } from './scopes'
 import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
+import ViewerDialog from './ViewerDialog.vue'
+import ViewerHistory from './ViewerHistory.vue'
 
 const PAGE_SIZE = 50
 type Item = Schemas['ViewerListItem']
@@ -180,6 +191,18 @@ async function sync() {
 
 const grant = () => requestScopes(feature.scopes!, router).catch((e) => toast.add(errorToast(message(e))))
 
+const dialog = ref<InstanceType<typeof ViewerDialog>>()
+const historyEl = ref<InstanceType<typeof AppDialog>>()
+const history = shallowRef<Schemas['ViewerHistoryEntry'][]>([])
+async function openHistory() {
+  try {
+    history.value = await api(client.GET('/api/admin/viewers/history'))
+    historyEl.value?.open()
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+}
+
 void load()
 </script>
 
@@ -203,6 +226,16 @@ void load()
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+}
+
+.history {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.history-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
 }
 
 .none {

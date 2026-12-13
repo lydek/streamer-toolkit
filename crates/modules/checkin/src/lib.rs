@@ -10,7 +10,10 @@ pub use infrastructure::{
     COMMANDS, CheckinChangedEvent, CheckinChangedPayload, CheckinStampedEvent,
     CheckinStampedPayload,
     card_style::image_routes,
-    db::{CheckedInEntry, MIGRATOR, checked_in_between, record_count, top_checkins, totals_of},
+    db::{
+        CheckedInEntry, HandChange, HandRecord, MIGRATOR, Standing, checked_in_between,
+        ensure_viewer, hand_records, record_count, standing, top_checkins, totals_of,
+    },
     http::{CheckinSettingsBody, routes},
     openapi, start, subscriptions,
 };

@@ -12587,6 +12587,39 @@
         }
       }
     },
+    "/api/admin/viewers/history": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The latest changes made by hand, everyone's.",
+        "operationId": "viewer_history",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViewerHistoryEntry"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/viewers/sync": {
       "post": {
         "tags": [
@@ -12636,6 +12669,105 @@
           },
           "502": {
             "description": "Twitch could not be read; nothing changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/{twitch_user_id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "viewer_details",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`viewers.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/{twitch_user_id}/checkin-viewer": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The check-in module's ID for this viewer, adding them there first if they never checked in: a back-fill and a\ndeduction go by that ID.",
+        "operationId": "viewer_checkin_id",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerCheckinId"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`viewers.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
             "content": {
               "application/json": {
                 "schema": {
@@ -25313,6 +25445,70 @@
           "nested"
         ]
       },
+      "ViewerChangeKind": {
+        "type": "string",
+        "enum": [
+          "check_in",
+          "deduction"
+        ]
+      },
+      "ViewerCheckin": {
+        "type": "object",
+        "required": [
+          "total",
+          "available",
+          "stamps",
+          "card_slots",
+          "business_day"
+        ],
+        "properties": {
+          "available": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stamps that can be spent.",
+            "minimum": 0
+          },
+          "business_day": {
+            "type": "string",
+            "description": "The business day in force now, `YYYY-MM-DD`."
+          },
+          "card_slots": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "stamps": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stamps on the current card, out of `card_slots`.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "viewer_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The check-in module's viewer ID, for a back-fill or a deduction; `null` before their first check-in (get one\nfrom `POST /api/admin/viewers/{twitch_user_id}/checkin-viewer`)."
+          }
+        }
+      },
+      "ViewerCheckinId": {
+        "type": "object",
+        "description": "The check-in module's viewer ID.",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      },
       "ViewerCountBody": {
         "type": "object",
         "description": "One viewer's count. `login` and `display_name` are viewer text: render them as text.",
@@ -25368,6 +25564,22 @@
           }
         }
       },
+      "ViewerCounterCount": {
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ViewerCounterName": {
         "type": "object",
         "required": [
@@ -25377,6 +25589,121 @@
           "name": {
             "type": "string",
             "description": "1–100 characters after trimming."
+          }
+        }
+      },
+      "ViewerDetails": {
+        "type": "object",
+        "description": "Names are raw viewer text: escape them when rendering.",
+        "required": [
+          "twitch_user_id",
+          "login",
+          "display_name",
+          "moderator",
+          "vip",
+          "subscriber",
+          "first_seen_at",
+          "counters",
+          "history"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checkin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ViewerCheckin",
+                "description": "`null` with check-ins off."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerCounterCount"
+            },
+            "description": "Every per-viewer counter; empty with counters off."
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViewerHistoryEntry"
+            },
+            "description": "This viewer's latest changes, newest first."
+          },
+          "login": {
+            "type": "string"
+          },
+          "moderator": {
+            "type": "boolean"
+          },
+          "subscriber": {
+            "type": "boolean"
+          },
+          "twitch_user_id": {
+            "type": "string"
+          },
+          "vip": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ViewerHistoryEntry": {
+        "type": "object",
+        "description": "One change made by hand. `user_name` and `reason` are raw text: escape them when rendering.",
+        "required": [
+          "kind",
+          "at",
+          "twitch_user_id",
+          "user_name"
+        ],
+        "properties": {
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "at": {
+            "type": "string",
+            "description": "RFC 3339."
+          },
+          "business_day": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ViewerChangeKind"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "twitch_user_id": {
+            "type": "string"
+          },
+          "user_name": {
+            "type": "string"
           }
         }
       },

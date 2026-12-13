@@ -3752,6 +3752,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/viewers/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest changes made by hand, everyone's. */
+        get: operations["viewer_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/viewers/sync": {
         parameters: {
             query?: never;
@@ -3763,6 +3780,42 @@ export interface paths {
         put?: never;
         /** 從 Twitch 同步: the listed viewers' roles become what the channel's lists say now. */
         post: operations["sync_viewer_roles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/{twitch_user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["viewer_details"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/{twitch_user_id}/checkin-viewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The check-in module's ID for this viewer, adding them there first if they never checked in: a back-fill and a
+         *     deduction go by that ID.
+         */
+        post: operations["viewer_checkin_id"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8300,6 +8353,35 @@ export interface components {
         };
         /** @enum {string} */
         Via: "group" | "nested";
+        /** @enum {string} */
+        ViewerChangeKind: "check_in" | "deduction";
+        ViewerCheckin: {
+            /**
+             * Format: int64
+             * @description Stamps that can be spent.
+             */
+            available: number;
+            /** @description The business day in force now, `YYYY-MM-DD`. */
+            business_day: string;
+            /** Format: int32 */
+            card_slots: number;
+            /**
+             * Format: int32
+             * @description Stamps on the current card, out of `card_slots`.
+             */
+            stamps: number;
+            /** Format: int64 */
+            total: number;
+            /**
+             * @description The check-in module's viewer ID, for a back-fill or a deduction; `null` before their first check-in (get one
+             *     from `POST /api/admin/viewers/{twitch_user_id}/checkin-viewer`).
+             */
+            viewer_id?: string | null;
+        };
+        /** @description The check-in module's viewer ID. */
+        ViewerCheckinId: {
+            id: string;
+        };
         /** @description One viewer's count. `login` and `display_name` are viewer text: render them as text. */
         ViewerCountBody: {
             display_name: string;
@@ -8320,9 +8402,43 @@ export interface components {
              */
             total: number;
         };
+        ViewerCounterCount: {
+            /** Format: int64 */
+            count: number;
+            name: string;
+        };
         ViewerCounterName: {
             /** @description 1–100 characters after trimming. */
             name: string;
+        };
+        /** @description Names are raw viewer text: escape them when rendering. */
+        ViewerDetails: {
+            avatar_url?: string | null;
+            checkin?: components["schemas"]["ViewerCheckin"] | null;
+            /** @description Every per-viewer counter; empty with counters off. */
+            counters: components["schemas"]["ViewerCounterCount"][];
+            display_name: string;
+            /** @description RFC 3339. */
+            first_seen_at: string;
+            /** @description This viewer's latest changes, newest first. */
+            history: components["schemas"]["ViewerHistoryEntry"][];
+            login: string;
+            moderator: boolean;
+            subscriber: boolean;
+            twitch_user_id: string;
+            vip: boolean;
+        };
+        /** @description One change made by hand. `user_name` and `reason` are raw text: escape them when rendering. */
+        ViewerHistoryEntry: {
+            /** Format: int32 */
+            amount?: number | null;
+            /** @description RFC 3339. */
+            at: string;
+            business_day?: string | null;
+            kind: components["schemas"]["ViewerChangeKind"];
+            reason?: string | null;
+            twitch_user_id: string;
+            user_name: string;
         };
         ViewerList: {
             /** @description The first per-viewer counter's name; `null` without one (or with counters off). */
@@ -19154,6 +19270,34 @@ export interface operations {
             };
         };
     };
+    viewer_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerHistoryEntry"][];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     sync_viewer_roles: {
         parameters: {
             query?: never;
@@ -19200,6 +19344,84 @@ export interface operations {
             };
             /** @description Twitch could not be read; nothing changed */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    viewer_details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerDetails"];
+                };
+            };
+            /** @description `viewers.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    viewer_checkin_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerCheckinId"];
+                };
+            };
+            /** @description `viewers.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

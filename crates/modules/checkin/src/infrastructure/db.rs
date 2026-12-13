@@ -4,7 +4,7 @@ use sqlx::{SqliteConnection, SqlitePool, migrate::Migrator};
 use uuid::Uuid;
 
 use crate::{
-    application::{CheckinRepository, Deducted, Outcome, RepositoryError},
+    application::{CheckinRepository, CheckinService, Deducted, Outcome, RepositoryError},
     domain::{CheckIn, Deduction, ImportedViewer, Trigger, TwitchUserId, Viewer, available},
 };
 use toolkit_core::time::{self, Timestamp};
@@ -194,6 +194,146 @@ pub async fn totals_of(
     Ok(rows
         .into_iter()
         .map(|(id, total)| (id, u64::try_from(total).unwrap_or(0)))
+        .collect())
+}
+
+/// What a viewer's details show of their check-ins.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// This module's viewer ID, for a back-fill or a deduction; `None` before their first check-in.
+    pub viewer_id: Option<String>,
+    /// Lifetime check-ins.
+    pub total: u64,
+    /// Stamps that can be spent.
+    pub available: u64,
+    /// Stamps on the current card, out of `card_slots`.
+    pub stamps: u32,
+    pub card_slots: u32,
+    /// The business day in force now, `YYYY-MM-DD`.
+    pub business_day: String,
+}
+
+/// This Twitch user's check-ins under the rules in force.
+pub async fn standing(
+    pool: &SqlitePool,
+    service: &CheckinService,
+    twitch_user_id: &str,
+) -> Result<Standing, sqlx::Error> {
+    let row: Option<(String, i64, i64)> = sqlx::query_as(concat!(
+        "SELECT v.id, ",
+        lifetime_total!(),
+        ", (SELECT COALESCE(SUM(d.amount), 0) FROM checkin_deductions d WHERE d.viewer_id = v.id) \
+         FROM checkin_viewers v WHERE v.twitch_user_id = ?"
+    ))
+    .bind(twitch_user_id)
+    .fetch_optional(pool)
+    .await?;
+    let (viewer_id, total, deducted) = row.map_or((None, 0, 0), |(id, total, deducted)| {
+        (
+            Some(id),
+            u64::try_from(total).unwrap_or(0),
+            u64::try_from(deducted).unwrap_or(0),
+        )
+    });
+    let rules = service.config().rules();
+    Ok(Standing {
+        viewer_id,
+        total,
+        available: available(total, deducted),
+        stamps: rules.slots.stamps(total),
+        card_slots: rules.slots.get(),
+        business_day: rules.day.day_of(Timestamp::now()).to_string(),
+    })
+}
+
+/// The check-in viewer ID of this Twitch user, adding them with no check-ins when new (to back-fill their first one).
+pub async fn ensure_viewer(
+    pool: &SqlitePool,
+    twitch_user_id: &str,
+    login: &str,
+    name: &str,
+) -> Result<String, sqlx::Error> {
+    let now = time_text(Timestamp::now());
+    sqlx::query(
+        "INSERT INTO checkin_viewers (id, twitch_user_id, user_login, user_name, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (twitch_user_id) DO NOTHING",
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(twitch_user_id)
+    .bind(login)
+    .bind(name)
+    .bind(&now)
+    .bind(&now)
+    .execute(pool)
+    .await?;
+    sqlx::query_scalar("SELECT id FROM checkin_viewers WHERE twitch_user_id = ?")
+        .bind(twitch_user_id)
+        .fetch_one(pool)
+        .await
+}
+
+/// A change made by hand to someone's check-ins.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandChange {
+    /// A check-in added by hand for this business day (`YYYY-MM-DD`).
+    CheckIn { business_day: String },
+    /// Stamps deducted; `reason` is raw text, empty when none was given.
+    Deduction { amount: u32, reason: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HandRecord {
+    pub twitch_user_id: String,
+    /// Latest name seen; raw viewer text.
+    pub user_name: String,
+    /// When it was done, RFC 3339.
+    pub at: String,
+    pub change: HandChange,
+}
+
+/// The latest `limit` changes made by hand (manual check-ins by when they were recorded, and deductions), newest
+/// first; only this Twitch user's when given.
+pub async fn hand_records(
+    pool: &SqlitePool,
+    twitch_user_id: Option<&str>,
+    limit: u32,
+) -> Result<Vec<HandRecord>, sqlx::Error> {
+    type Row = (
+        String,
+        String,
+        String,
+        Option<String>,
+        Option<i64>,
+        String,
+    );
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT twitch_user_id, user_name, at, business_day, amount, reason FROM ( \
+         SELECT v.twitch_user_id, v.user_name, r.recorded_at AS at, r.business_day, NULL AS amount, '' AS reason, r.id \
+         FROM checkin_records r JOIN checkin_viewers v ON v.id = r.viewer_id WHERE r.trigger_kind = 'manual' \
+         UNION ALL SELECT v.twitch_user_id, v.user_name, d.deducted_at, NULL, d.amount, d.reason, d.id \
+         FROM checkin_deductions d JOIN checkin_viewers v ON v.id = d.viewer_id) \
+         WHERE ?1 IS NULL OR twitch_user_id = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
+    )
+    .bind(twitch_user_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(twitch_user_id, user_name, at, business_day, amount, reason)| HandRecord {
+                twitch_user_id,
+                user_name,
+                at: at.parse::<Timestamp>().map(time::millis).unwrap_or(at),
+                change: match business_day {
+                    Some(business_day) => HandChange::CheckIn { business_day },
+                    None => HandChange::Deduction {
+                        amount: amount.and_then(|a| u32::try_from(a).ok()).unwrap_or(0),
+                        reason,
+                    },
+                },
+            },
+        )
         .collect())
 }
 

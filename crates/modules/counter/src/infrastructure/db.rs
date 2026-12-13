@@ -45,6 +45,20 @@ pub async fn first_viewer_counter(
     Ok(Some((name, rows.into_iter().collect())))
 }
 
+/// Every per-viewer counter (oldest first) with what this Twitch user has in it, 0 when nothing.
+pub async fn viewer_counters(
+    pool: &SqlitePool,
+    twitch_user_id: &str,
+) -> Result<Vec<(String, i64)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT c.name, COALESCE(n.value, 0) FROM counter_viewer_counters c \
+         LEFT JOIN counter_viewer_counts n ON n.counter_id = c.id AND n.twitch_user_id = ? ORDER BY c.id",
+    )
+    .bind(twitch_user_id)
+    .fetch_all(pool)
+    .await
+}
+
 pub struct SqliteCounters {
     pool: SqlitePool,
 }
