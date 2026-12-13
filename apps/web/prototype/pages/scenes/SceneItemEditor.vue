@@ -129,6 +129,7 @@
             <small>{{ t('scene.offset') }}</small>
             <InputNumber
               v-model="rel.ox"
+              :max-fraction-digits="1"
               :use-grouping="false"
               :aria-label="t('scene.offsetX')"
               class="coord"
@@ -136,6 +137,7 @@
             />
             <InputNumber
               v-model="rel.oy"
+              :max-fraction-digits="1"
               :use-grouping="false"
               :aria-label="t('scene.offsetY')"
               class="coord"
@@ -193,6 +195,7 @@
       <span class="fields">
         <InputNumber
           :model-value="transforms.get(item.id)!.rotation"
+            :max-fraction-digits="1"
           :min="-360"
           :max="360"
           :use-grouping="false"
