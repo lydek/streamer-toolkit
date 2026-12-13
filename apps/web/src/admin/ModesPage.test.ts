@@ -388,13 +388,22 @@ describe('模式', () => {
   it('keeps the apply button focusable while applying, and ignores a second press', async () => {
     saved = [mode()]
     const w = await page()
-    client.POST.mockReturnValue(new Promise(() => {}))
+    let done!: (v: unknown) => void
+    client.POST.mockReturnValue(new Promise((r) => (done = r)))
     const apply = button(w, t('modes.apply'))
     await apply.trigger('click')
     await apply.trigger('click')
     expect(apply.attributes('disabled')).toBeUndefined()
     expect(apply.attributes('aria-disabled')).toBe('true')
     expect(client.POST).toHaveBeenCalledTimes(1)
+    // Another user of the same state, as the top bar is.
+    w.unmount()
+    const other = button(await page(), t('modes.apply'))
+    await other.trigger('click')
+    expect(other.attributes('aria-disabled')).toBe('true')
+    expect(client.POST).toHaveBeenCalledTimes(1)
+    done(ok({ failed: [] }))
+    await flushPromises()
   })
 
   it('without OBS cannot apply, and with background music off keeps the saved choice', async () => {

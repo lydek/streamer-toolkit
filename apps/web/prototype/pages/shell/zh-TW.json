@@ -1,8 +1,6 @@
 {
   "appBar": {
     "home": "回首頁",
-    "modes": "模式",
-    "modeSwitched": "已切換到「{name}」模式。",
     "toast": {
       "success": "完成",
       "info": "提示",
