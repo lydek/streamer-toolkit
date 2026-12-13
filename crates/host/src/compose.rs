@@ -10,10 +10,10 @@ use crate::modes;
 use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
     card_packs, chat_display, chat_dock, chat_filter_ports, chat_log, chat_roles, chat_window,
-    console, contests, credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard,
-    mic_avatar, mixer, obs, overlay, overlay_test, performance, queue, rehearsal, services,
-    settings, shoutout_suggestions, song_events, source_settings, stream_events, stream_summary,
-    tab_bar, templates, text_size, theme, update, vtuber_plus,
+    console, contests, credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes,
+    leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, queue, rehearsal,
+    services, settings, shoutout_suggestions, song_events, source_settings, stream_events,
+    stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
 };
 
 /// What the router is built from.
@@ -26,6 +26,7 @@ pub(crate) struct Composed {
     /// Routes without the token: health, the sockets, files and templates.
     pub(crate) public: Vec<Router>,
     pub(crate) chat: Arc<ChatService>,
+    pub(crate) hotkeys: Arc<hotkeys::Hotkeys>,
 }
 
 /// Feeds the on-stream warnings what the host sees: whether a chat overlay is open, Twitch's event connection and
@@ -484,6 +485,12 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
             }
         }
     });
+    let hotkeys = Arc::new(hotkeys::Hotkeys::new(
+        config.data_dir.clone(),
+        modules.clone(),
+        obs.clone(),
+        config.hotkeys_changed.clone(),
+    ));
     let templates = templates::Templates::start(&config.data_dir, bus.clone());
     // Once: the chat overlay's own text size (px, settings.json) becomes the overlays' text size (percent).
     tokio::spawn(merge_chat_text_size(
@@ -572,6 +579,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.db.clone(),
         chat_window_items,
         interactions.clone(),
+        config.hotkeys_changed.clone(),
     ));
     let song_rewards: modes::SongRewards = {
         let admin = admin.clone();
@@ -668,6 +676,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         overlays::routes(screen_tools.clone()),
         overlay_test_routes,
         home_tiles,
+        hotkeys::routes(hotkeys.clone()),
         chat_dock,
         chat_window,
         after_numbers,
@@ -748,5 +757,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         protected,
         public,
         chat,
+        hotkeys,
     })
 }

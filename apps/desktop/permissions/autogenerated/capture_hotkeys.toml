@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-capture-hotkeys"
+description = "Enables the capture_hotkeys command without any pre-configured scope."
+commands.allow = ["capture_hotkeys"]
+
+[[permission]]
+identifier = "deny-capture-hotkeys"
+description = "Denies the capture_hotkeys command without any pre-configured scope."
+commands.deny = ["capture_hotkeys"]

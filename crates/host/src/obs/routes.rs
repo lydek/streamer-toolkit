@@ -62,11 +62,18 @@ pub(crate) fn routes(link: Arc<ObsLink>) -> Router {
 }
 
 pub(crate) fn command_response(result: Result<(), StreamingError>) -> Response {
-    match result {
+    match result.map_err(error_code) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(StreamingError::NotConnected) => error(StatusCode::CONFLICT, "obs.not_connected"),
-        Err(StreamingError::NotFound) => error(StatusCode::NOT_FOUND, "obs.not_found"),
-        Err(StreamingError::Failed) => error(StatusCode::BAD_GATEWAY, "obs.request_failed"),
+        Err((status, code)) => error(status, code),
+    }
+}
+
+/// The status and code of a command OBS did not run.
+pub(crate) fn error_code(e: StreamingError) -> (StatusCode, &'static str) {
+    match e {
+        StreamingError::NotConnected => (StatusCode::CONFLICT, "obs.not_connected"),
+        StreamingError::NotFound => (StatusCode::NOT_FOUND, "obs.not_found"),
+        StreamingError::Failed => (StatusCode::BAD_GATEWAY, "obs.request_failed"),
     }
 }
 

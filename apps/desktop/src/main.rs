@@ -4,6 +4,7 @@
 mod chat_window;
 mod close_hint;
 mod data_folder;
+mod hotkeys;
 mod text;
 
 use std::{
@@ -75,6 +76,7 @@ struct AppState {
     /// Tells the chat window's saver it moved; started with the first move.
     chat_window_moves: OnceLock<mpsc::Sender<()>>,
     click_through: chat_window::ClickThrough,
+    hotkeys: hotkeys::State,
 }
 
 fn main() {
@@ -121,14 +123,18 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         // Used from Rust only, behind pick_vtuber_plus_folder; no window is granted the plugin's own commands.
         .plugin(tauri_plugin_dialog::init())
-        // Registered from Rust only, while the chat window clicks through; no window is granted its commands.
+        // Registered from Rust only (hotkeys.rs, and the chat window's unlock key); no window is granted its
+        // commands.
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if event.state() == ShortcutState::Pressed
-                        && *shortcut == chat_window::unlock_hotkey()
-                    {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if *shortcut == chat_window::unlock_hotkey() {
                         chat_window::on_unlock_hotkey(app);
+                    } else {
+                        hotkeys::pressed(app, shortcut);
                     }
                 })
                 .build(),
@@ -200,6 +206,7 @@ fn main() {
                 close_hint: Mutex::default(),
                 chat_window_moves: OnceLock::new(),
                 click_through: chat_window::ClickThrough::default(),
+                hotkeys: hotkeys::State::default(),
             });
             create_tray(app.handle())?;
             let handle = app.handle().clone();
@@ -242,6 +249,7 @@ fn main() {
             close_hint,
             chat_window::open_chat_window,
             chat_window::chat_window_hotkey_taken,
+            hotkeys::capture_hotkeys,
             pick_vtuber_plus_folder
         ])
         .build(context)
@@ -254,8 +262,14 @@ fn main() {
             ..
         } if label == ADMIN => {
             api.prevent_close();
+            hotkeys::end_capture(app);
             admin_close_requested(app);
         }
+        RunEvent::WindowEvent {
+            label,
+            event: WindowEvent::Focused(false),
+            ..
+        } if label == ADMIN => hotkeys::end_capture(app),
         // Before it goes, so a move made just before closing is kept.
         RunEvent::WindowEvent {
             label,
@@ -713,6 +727,10 @@ fn host_config(app: &AppHandle, port: u16) -> HostConfig {
             let app = app.clone();
             move |on| chat_window::set_click_through(&app, on)
         }),
+        hotkeys_changed: Arc::new({
+            let app = app.clone();
+            move || hotkeys::sync(&app)
+        }),
         console_default_port: if cfg!(dev) {
             DEV_CONSOLE_PORT
         } else {
@@ -726,6 +744,7 @@ fn start(app: &AppHandle, bound: BoundHost) -> tauri::Result<()> {
     tracing::info!(port, "host listening");
     *app.state::<AppState>().host_port.lock().unwrap() = Some(port);
     *app.state::<AppState>().chat.lock().unwrap() = Some(bound.chat());
+    hotkeys::start(app, bound.hotkeys());
     tauri::async_runtime::spawn(async move {
         if let Err(e) = bound.serve().await {
             tracing::error!(code = "host.stopped", error = %e, "host stopped");
@@ -794,6 +813,7 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
                 .permission("allow-close-hint")
                 .permission("allow-open-chat-window")
                 .permission("allow-chat-window-hotkey-taken")
+                .permission("allow-capture-hotkeys")
                 .permission("allow-pick-vtuber-plus-folder")
                 // Receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
                 .permission("core:event:allow-listen")

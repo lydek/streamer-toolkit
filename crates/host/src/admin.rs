@@ -144,6 +144,8 @@ pub(crate) struct AdminState {
     reward_pause: tokio::sync::Mutex<()>,
     /// 虛擬形象: Twitch alerts and redemptions, and simulated alerts and check-ins, start interactions.
     avatar: Arc<avatar::Interactions>,
+    /// Told when a feature is switched, which changes the shortcuts to register.
+    hotkeys_changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl AdminState {
@@ -178,6 +180,7 @@ impl AdminState {
         db: sqlx::SqlitePool,
         chat_window: crate::chat_window::ChatWindowItems,
         avatar: Arc<avatar::Interactions>,
+        hotkeys_changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Self {
         let current = twitch.try_read().expect("not locked yet").clone();
         let state = Self {
@@ -216,6 +219,7 @@ impl AdminState {
             rewards: Default::default(),
             reward_pause: Default::default(),
             avatar,
+            hotkeys_changed,
         };
         state.start_eventsub(current);
         state

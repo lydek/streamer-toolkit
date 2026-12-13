@@ -9,6 +9,7 @@ mod chat_routes;
 mod console;
 mod feature_routes;
 mod guard;
+mod hotkeys;
 mod obs_source_routes;
 mod performance_routes;
 mod settings_routes;
@@ -156,6 +157,7 @@ fn test_config() -> HostConfig {
         latest_release_url: None,
         restart: Arc::new(|| {}),
         chat_window_click_through: Arc::new(|_| {}),
+        hotkeys_changed: Arc::new(|| {}),
         console_default_port: 0,
     };
     keep_alive(&mut config, tmp);

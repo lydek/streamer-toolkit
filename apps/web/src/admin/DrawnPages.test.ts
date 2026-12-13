@@ -10,7 +10,6 @@ import AvatarPage from './AvatarPage.vue'
 import CaptionsPage from './CaptionsPage.vue'
 import GoalsPage from './GoalsPage.vue'
 import MusicRequestsPage from './MusicRequestsPage.vue'
-import SettingsHotkeys from './SettingsHotkeys.vue'
 import SettingsProfiles from './SettingsProfiles.vue'
 import OutfitsPage from './OutfitsPage.vue'
 import { testRouter } from './testRouter'
@@ -73,13 +72,10 @@ describe('YouTube 點播', () => {
   })
 })
 
-describe('設定 › 設定檔與快速鍵', () => {
-  it('shows no other profiles and no hotkeys, with adding them and global hotkeys disabled', async () => {
+describe('設定 › 設定檔', () => {
+  it('shows no other profiles, with adding one disabled', async () => {
     const profiles = await page(SettingsProfiles, '/settings/profiles')
     expect(profiles.get('.empty').text()).toBe(t('profiles.empty'))
     expect(button(profiles, t('profiles.add')).attributes('disabled')).toBeDefined()
-    const hotkeys = await page(SettingsHotkeys, '/settings/hotkeys')
-    expect(hotkeys.get('[role="switch"]').attributes('disabled')).toBeDefined()
-    expect(button(hotkeys, t('hotkeys.add')).attributes('disabled')).toBeDefined()
   })
 })

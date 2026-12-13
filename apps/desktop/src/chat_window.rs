@@ -18,7 +18,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
-use crate::{AppState, text};
+use crate::{AppState, hotkeys, text};
 
 pub const LABEL: &str = "chat-window";
 /// The page it shows, relative to the Host (or in dev, the Vite) origin.
@@ -189,6 +189,12 @@ pub fn unlock_hotkey() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyL)
 }
 
+/// Applies the state again, e.g. after a capture of a combination started or ended. Any thread.
+pub fn refresh(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || apply(&handle));
+}
+
 /// The Host saved click-through: applies it to an open window.
 pub fn set_click_through(app: &AppHandle, on: bool) {
     app.state::<AppState>()
@@ -204,6 +210,8 @@ fn apply(app: &AppHandle) {
     let state = &app.state::<AppState>().click_through;
     let window = app.get_webview_window(LABEL);
     let on = window.is_some() && state.on.load(Ordering::Relaxed);
+    // While the admin window takes a combination, this one must reach the page too.
+    let listening = on && !hotkeys::capturing(app);
     if !on {
         state.unlocked.store(false, Ordering::Relaxed);
     }
@@ -213,7 +221,7 @@ fn apply(app: &AppHandle) {
     }
     let shortcuts = app.global_shortcut();
     let registered = shortcuts.is_registered(unlock_hotkey());
-    if on && !registered {
+    if listening && !registered {
         let taken = shortcuts.register(unlock_hotkey()).is_err();
         if taken {
             tracing::warn!(
@@ -222,10 +230,10 @@ fn apply(app: &AppHandle) {
             );
         }
         state.taken.store(taken, Ordering::Relaxed);
-    } else if !on {
-        if registered {
-            let _ = shortcuts.unregister(unlock_hotkey());
-        }
+    } else if !listening && registered {
+        let _ = shortcuts.unregister(unlock_hotkey());
+    }
+    if !on {
         state.taken.store(false, Ordering::Relaxed);
     }
 }
