@@ -102,6 +102,8 @@ struct Inner {
     on_air: bool,
     /// The OBS scene on air last time it changed; `None` while OBS is not connected.
     scene: Option<String>,
+    /// 模式 chose the music on `scene`: OBS going away and coming back to it changes nothing.
+    kept: bool,
     /// ID of the scene rule that started the music.
     rule: Option<String>,
 }
@@ -143,6 +145,8 @@ pub struct BgmPlayer {
     service: Arc<BgmService>,
     modules: Arc<Modules>,
     inner: Mutex<Inner>,
+    /// Held over `scene_changed`, which reads settings outside `inner`'s lock.
+    scenes: Mutex<()>,
     wake: Notify,
     publish: Publish,
 }
@@ -160,6 +164,7 @@ impl BgmPlayer {
         let player = Arc::new(Self {
             service,
             modules,
+            scenes: Mutex::default(),
             inner: Mutex::new(Inner {
                 state: PlayState::Stopped,
                 playlist: None,
@@ -170,6 +175,7 @@ impl BgmPlayer {
                 since: None,
                 on_air: on_air(),
                 scene: None,
+                kept: false,
                 rule: None,
             }),
             wake: Notify::new(),
@@ -339,10 +345,38 @@ impl BgmPlayer {
         self.start_at(inner, 0, true, now)
     }
 
+    /// 模式's choice: `scene`, when just switched to, and the music are set in one turn, so no report of OBS comes
+    /// between them. Until another scene is on air, losing OBS neither stops it nor lets the scene rules run again.
+    pub fn mode_music(&self, scene: Option<String>, command: Command) -> Result<(), BgmError> {
+        let _turn = self.scenes.lock().unwrap_or_else(|e| e.into_inner());
+        if scene.is_some() {
+            self.follow(scene);
+        }
+        self.command(command)?;
+        self.lock().kept = true;
+        Ok(())
+    }
+
     /// Follows the OBS scene on air (`None`: OBS not connected) by the scene rules. With no rules at all the
     /// player is left alone, so it can still be used by hand.
     pub fn scene_changed(&self, scene: Option<String>) {
-        let from = std::mem::replace(&mut self.lock().scene, scene.clone());
+        // One report at a time: the rules of one still running must be done before 模式 plays its own music.
+        let _turn = self.scenes.lock().unwrap_or_else(|e| e.into_inner());
+        self.follow(scene);
+    }
+
+    /// `scene_changed`, for a caller that holds `scenes`.
+    fn follow(&self, scene: Option<String>) {
+        let from = {
+            let mut inner = self.lock();
+            // A kept scene is not forgotten while OBS is away, so the same one coming back is no change.
+            if inner.kept && scene.is_none() {
+                return;
+            }
+            let from = std::mem::replace(&mut inner.scene, scene.clone());
+            inner.kept &= domain::same_scene(from.as_deref(), scene.as_deref());
+            from
+        };
         if domain::same_scene(from.as_deref(), scene.as_deref())
             || !self.modules.is_enabled(modules::BGM)
         {

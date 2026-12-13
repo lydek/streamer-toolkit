@@ -2,44 +2,373 @@
 //! lives in the Host; the saved list is in `settings.json`. The decisions are pure functions. Admin routes; the
 //! caller adds the token check.
 
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{
     Json, Router,
-    extract::{State, rejection::JsonRejection},
+    extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
+use bgm::{BgmPlayer, Command};
 use serde::{Deserialize, Serialize};
-use toolkit_core::{modes::Mode, settings};
+use toolkit_core::{
+    bus::{Event, EventBus},
+    events::Source,
+    modes::{Mode, ModeMusic, ModeSource},
+    modules::{self, Modules},
+    settings,
+    streaming::{SceneItem, StreamingError, StreamingSoftware},
+    time::{self, Timestamp},
+};
 use utoipa::ToSchema;
 
-use crate::admin::{ErrorBody, error};
+use crate::{
+    admin::{ErrorBody, error},
+    obs::ObsLink,
+};
 
 const MAX_MODES: usize = 5;
 const NAME_MAX: usize = 20;
 /// The range `set_input_volume` takes.
 const VOLUME_DB: std::ops::RangeInclusive<f32> = -100.0..=26.0;
+/// How long an apply waits for OBS to report the scene it switched to.
+const SCENE_WAIT: Duration = Duration::from_secs(2);
+const CHANGED: &str = "modes.changed";
 
+/// What the modes routes share.
 #[derive(Clone)]
 pub(crate) struct ModesState {
-    pub(crate) data_dir: PathBuf,
+    data_dir: PathBuf,
+    obs: Arc<ObsLink>,
+    player: Arc<BgmPlayer>,
+    modules: Arc<Modules>,
+    bus: Arc<EventBus>,
+    in_use: Arc<Mutex<InUse>>,
+    /// One apply at a time, so two never interleave.
+    applying: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl ModesState {
+    /// Also follows OBS's scene on air, which takes the 使用中 mark away when it changes.
+    pub(crate) fn new(
+        data_dir: PathBuf,
+        obs: Arc<ObsLink>,
+        player: Arc<BgmPlayer>,
+        modules: Arc<Modules>,
+        bus: Arc<EventBus>,
+    ) -> Self {
+        let in_use: Arc<Mutex<InUse>> = Arc::default();
+        let (mut states, mark, events) = (obs.states(), in_use.clone(), bus.clone());
+        tokio::spawn(async move {
+            loop {
+                {
+                    // Read under the lock, so an apply's mark is compared with what it saw.
+                    let mut mark = mark.lock().unwrap();
+                    let scene = states.borrow_and_update().scene.clone();
+                    if mark.report(scene.as_deref()) {
+                        changed(&events);
+                    }
+                }
+                if states.changed().await.is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            data_dir,
+            obs,
+            player,
+            modules,
+            bus,
+            in_use,
+            applying: Arc::default(),
+        }
+    }
+
+    fn list(&self, modes: Vec<Mode>) -> Modes {
+        let active = self
+            .in_use
+            .lock()
+            .unwrap()
+            .mode
+            .as_ref()
+            .map(|m| m.0.clone());
+        Modes { modes, active }
+    }
 }
 
 pub(crate) fn routes(state: ModesState) -> Router {
     Router::new()
         .route("/api/admin/modes", get(modes).put(set_modes))
+        .route("/api/admin/modes/{id}/apply", post(apply_mode))
         .with_state(state)
+}
+
+/// The mode in use, kept in memory only so a restart clears it.
+#[derive(Default)]
+struct InUse {
+    /// Its ID and scene.
+    mode: Option<(String, String)>,
+    /// The scene on air as last seen; `None` while OBS is not connected.
+    on_air: Option<String>,
+}
+
+impl InUse {
+    /// OBS's report of the scene on air. True when it takes the mark away: a change to a scene other than the
+    /// mode's, the first report after a reconnect included. Losing the connection alone takes nothing away.
+    fn report(&mut self, scene: Option<&str>) -> bool {
+        let changed = scene.is_some() && scene != self.on_air.as_deref();
+        self.on_air = scene.map(str::to_owned);
+        let left = changed
+            && self
+                .mode
+                .as_ref()
+                .is_some_and(|m| Some(m.1.as_str()) != scene);
+        if left {
+            self.mode = None;
+        }
+        left
+    }
+
+    /// Drops the mark unless a saved mode still has that ID and scene.
+    fn keep(&mut self, saved: &[Mode]) {
+        self.mode = self
+            .mode
+            .take()
+            .filter(|(id, scene)| saved.iter().any(|m| m.id == *id && m.scene == *scene));
+    }
+}
+
+/// A `modes.changed` event exactly as `/ws/admin` sends it when the modes or the one in use change. Admin only:
+/// overlay sockets never get it, and snapshots do not keep it.
+// The bus serializes its own envelope; a test keeps this type in step with it.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ModesChangedEvent {
+    id: String,
+    #[serde(rename = "type")]
+    event_type: ModesChangedType,
+    version: u32,
+    seq: u64,
+    occurred_at: String,
+    source: Source,
+    payload: ModesChangedPayload,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+enum ModesChangedType {
+    #[serde(rename = "modes.changed")]
+    ModesChanged,
+}
+
+/// Nothing: read `GET /api/admin/modes` again.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub(crate) struct ModesChangedPayload {}
+
+fn changed(bus: &EventBus) {
+    bus.publish(Event {
+        id: uuid::Uuid::now_v7().to_string(),
+        event_type: CHANGED,
+        version: 1,
+        occurred_at: time::millis(Timestamp::now()),
+        source: Source::System,
+        payload: serde_json::json!({}),
+    });
 }
 
 #[derive(Serialize, Deserialize, ToSchema)]
 pub(crate) struct Modes {
     /// In the broadcaster's order.
     modes: Vec<Mode>,
+    /// The ID of the mode in use; `null` when none is.
+    #[schema(required)]
+    active: Option<String>,
 }
 
-/// The saved modes.
+/// What a step of applying a mode works on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Step {
+    Scene,
+    Source,
+    Audio,
+    Music,
+}
+
+/// A step an apply could not do; the others were done.
+#[derive(Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub(crate) struct FailedStep {
+    step: Step,
+    /// The scene, source, input or playlist; empty when the step has none.
+    name: String,
+    /// An error code (`errors.<code>`).
+    code: String,
+}
+
+#[derive(Serialize, ToSchema)]
+pub(crate) struct Applied {
+    failed: Vec<FailedStep>,
+}
+
+fn code(e: StreamingError) -> &'static str {
+    match e {
+        StreamingError::NotConnected => "obs.not_connected",
+        StreamingError::NotFound => "obs.not_found",
+        StreamingError::Failed => "obs.request_failed",
+    }
+}
+
+/// Every item a saved source names, with what commands on it take as the scene: the scene's own items of that
+/// name, or those of that name in its groups of the saved name.
+fn targets<'a>(
+    scene: &'a str,
+    items: &'a [SceneItem],
+    source: &'a ModeSource,
+) -> Vec<(&'a str, i64)> {
+    let named = |items: &'a [SceneItem], container: &'a str| {
+        items
+            .iter()
+            .filter(|i| i.source == source.name)
+            .map(move |i| (container, i.id))
+    };
+    match &source.group {
+        None => named(items, scene).collect(),
+        Some(group) => items
+            .iter()
+            .filter(|i| i.kind == "group" && i.source == *group)
+            .flat_map(|g| named(&g.children, &g.source))
+            .collect(),
+    }
+}
+
+impl ModesState {
+    /// Does what the mode says, in order: sources (first, so switching never shows the wrong ones), scene, sound,
+    /// music. A step that fails is reported and the rest still run.
+    async fn apply(&self, mode: &Mode) -> Vec<FailedStep> {
+        let mut failed = Vec::new();
+        let mut fail = |step, name: &str, code: &str| {
+            failed.push(FailedStep {
+                step,
+                name: name.to_owned(),
+                code: code.to_owned(),
+            });
+        };
+        let before = self.obs.state();
+        // A scene that is gone is reported once, by the switch.
+        if let Some(scene) = before.scenes.iter().find(|s| s.name == mode.scene) {
+            for source in &mode.sources {
+                let items = targets(&scene.name, &scene.items, source);
+                let mut done = match items.is_empty() {
+                    true => Err(StreamingError::NotFound),
+                    false => Ok(()),
+                };
+                for (container, item) in items {
+                    let set = self
+                        .obs
+                        .set_item_enabled(container, item, source.shown)
+                        .await;
+                    done = done.and(set);
+                }
+                if let Err(e) = done {
+                    fail(Step::Source, &source.name, code(e));
+                }
+            }
+        }
+        let switched = self.obs.switch_scene(&mode.scene).await;
+        {
+            let mut mark = self.in_use.lock().unwrap();
+            mark.mode = switched
+                .is_ok()
+                .then(|| (mode.id.clone(), mode.scene.clone()));
+            mark.on_air = self.obs.state().scene;
+        }
+        changed(&self.bus);
+        match switched {
+            Err(e) => fail(Step::Scene, &mode.scene, code(e)),
+            // OBS answers before it reports the switch: the next apply must see it.
+            Ok(()) => {
+                let mut states = self.obs.states();
+                let there = states.wait_for(|s| s.scene.as_deref() == Some(mode.scene.as_str()));
+                // Switched away again before the report: the watcher saw that change before the mark was set.
+                if tokio::time::timeout(SCENE_WAIT, there).await.is_err()
+                    && self.obs.state().scene.is_some_and(|s| s != mode.scene)
+                {
+                    self.in_use.lock().unwrap().mode = None;
+                    changed(&self.bus);
+                }
+            }
+        }
+        for audio in &mode.audio {
+            let done = match audio.volume_db {
+                None => self.obs.set_input_mute(&audio.input, true).await,
+                // The volume first, so unmuting is never loud for a moment.
+                Some(db) => match self.obs.set_input_volume(&audio.input, db).await {
+                    Ok(()) => self.obs.set_input_mute(&audio.input, false).await,
+                    failed => failed,
+                },
+            };
+            if let Err(e) = done {
+                fail(Step::Audio, &audio.input, code(e));
+            }
+        }
+        // Skipped while background music is off: that is not a failure.
+        if let Some(music) = &mode.music
+            && self.modules.is_enabled(modules::BGM)
+        {
+            // The scene rule of the new scene runs first (or already has), so the mode's choice wins and later
+            // reports of this scene change nothing.
+            let on_air = switched.is_ok().then(|| mode.scene.clone());
+            let (command, name) = match music {
+                ModeMusic::Stop => (Command::Stop, ""),
+                ModeMusic::Play { playlist, name } => {
+                    let playlist = Some(playlist.clone());
+                    (Command::Play { playlist }, name.as_str())
+                }
+            };
+            if let Err(e) = self.player.mode_music(on_air, command) {
+                fail(Step::Music, name, &e.to_string());
+            }
+        }
+        failed
+    }
+}
+
+/// Applies a mode; what could not be done is listed.
+#[utoipa::path(
+    post,
+    path = "/api/admin/modes/{id}/apply",
+    tag = "admin",
+    params(("id" = String, Path)),
+    responses(
+        (status = 200, body = Applied),
+        (status = 404, description = "`modes.not_found`", body = ErrorBody),
+        (status = 409, description = "`obs.not_connected`: nothing was done", body = ErrorBody),
+    )
+)]
+pub(crate) async fn apply_mode(
+    State(state): State<ModesState>,
+    Path(id): Path<String>,
+) -> Response {
+    let _one = state.applying.lock().await;
+    let saved = settings::load(&state.data_dir).modes;
+    let Some(mode) = saved.into_iter().find(|m| m.id == id) else {
+        return error(StatusCode::NOT_FOUND, "modes.not_found");
+    };
+    if state.obs.state().scene.is_none() {
+        return error(StatusCode::CONFLICT, "obs.not_connected");
+    }
+    let failed = state.apply(&mode).await;
+    Json(Applied { failed }).into_response()
+}
+
+/// The saved modes and the one in use.
 #[utoipa::path(
     get,
     path = "/api/admin/modes",
@@ -47,9 +376,7 @@ pub(crate) struct Modes {
     responses((status = 200, body = Modes))
 )]
 pub(crate) async fn modes(State(state): State<ModesState>) -> Json<Modes> {
-    Json(Modes {
-        modes: settings::load(&state.data_dir).modes,
-    })
+    Json(state.list(settings::load(&state.data_dir).modes))
 }
 
 /// Replaces every mode; a mode without a saved one's ID gets a new one. Nothing is checked against OBS or the
@@ -72,6 +399,8 @@ pub(crate) async fn set_modes(
     let Ok(Json(list)) = body else {
         return error(StatusCode::BAD_REQUEST, "modes.invalid");
     };
+    // Not during an apply, which would mark a mode this save deletes or moves to another scene.
+    let _one = state.applying.lock().await;
     let mut checked = Err("modes.invalid");
     let saved = settings::update(&state.data_dir, |s| {
         checked = prepare(list, &s.modes, || uuid::Uuid::now_v7().to_string());
@@ -82,7 +411,11 @@ pub(crate) async fn set_modes(
     match (checked, saved) {
         (_, Err(_)) => error(StatusCode::INTERNAL_SERVER_ERROR, "settings.save_failed"),
         (Err(code), _) => error(StatusCode::BAD_REQUEST, code),
-        (Ok(modes), Ok(_)) => Json(Modes { modes }).into_response(),
+        (Ok(modes), Ok(_)) => {
+            state.in_use.lock().unwrap().keep(&modes);
+            changed(&state.bus);
+            Json(state.list(modes)).into_response()
+        }
     }
 }
 
@@ -134,7 +467,12 @@ fn prepare(
 
 #[cfg(test)]
 mod tests {
-    use toolkit_core::modes::{ModeAudio, ModeIcon, ModeSource};
+    use fakes::obs::FakeObs;
+    use integrations::secrets::{SecretStore, SecretStoreError};
+    use toolkit_core::{
+        modes::{ModeAudio, ModeIcon},
+        settings::{MusicEntry, Playlist, SceneRule},
+    };
 
     use super::*;
 
@@ -211,22 +549,377 @@ mod tests {
         assert_eq!(check(vec![twice], &[]), Err("modes.invalid"));
     }
 
+    fn item(id: i64, source: &str, kind: &str, children: Vec<SceneItem>) -> SceneItem {
+        SceneItem {
+            id,
+            source: source.into(),
+            enabled: true,
+            locked: false,
+            kind: kind.into(),
+            children,
+        }
+    }
+
+    #[test]
+    fn a_saved_source_names_every_item_of_that_name_in_its_place() {
+        let items = [
+            item(1, "Cam", "", Vec::new()),
+            item(2, "Cam", "", Vec::new()),
+            item(3, "Box", "group", vec![item(1, "Cam", "", Vec::new())]),
+        ];
+        let source = |group: Option<&str>| ModeSource {
+            group: group.map(str::to_owned),
+            name: "Cam".into(),
+            shown: false,
+        };
+        assert_eq!(
+            targets("Main", &items, &source(None)),
+            [("Main", 1), ("Main", 2)]
+        );
+        assert_eq!(targets("Main", &items, &source(Some("Box"))), [("Box", 1)]);
+        assert!(targets("Main", &items, &source(Some("Gone"))).is_empty());
+    }
+
+    #[test]
+    fn the_mark_goes_when_the_scene_changes_away_and_not_when_the_connection_drops() {
+        let mut in_use = InUse {
+            mode: Some(("m".into(), "Sing".into())),
+            on_air: Some("Talk".into()),
+        };
+        // An old report while the switch is on its way, then the mode's scene.
+        assert!(!in_use.report(Some("Talk")));
+        assert!(!in_use.report(Some("Sing")));
+        assert!(!in_use.report(None));
+        assert!(
+            !in_use.report(Some("Sing")),
+            "reconnected on the same scene"
+        );
+        assert!(!in_use.report(None));
+        assert!(in_use.report(Some("Talk")), "reconnected on another one");
+        assert!(in_use.mode.is_none());
+        // Coming back does not light it again.
+        assert!(!in_use.report(Some("Sing")));
+
+        let mut in_use = InUse {
+            mode: Some(("m".into(), "Sing".into())),
+            on_air: None,
+        };
+        let mut saved = mode("m", "A");
+        saved.scene = "Sing".into();
+        in_use.keep(std::slice::from_ref(&saved));
+        assert!(in_use.mode.is_some());
+        saved.scene = "Talk".into();
+        in_use.keep(&[saved]);
+        assert!(in_use.mode.is_none(), "its scene was edited");
+    }
+
+    struct NoPassword;
+    impl SecretStore for NoPassword {
+        fn read(&self) -> Result<Option<String>, SecretStoreError> {
+            Ok(None)
+        }
+        fn write(&self, _: &str) -> Result<(), SecretStoreError> {
+            Ok(())
+        }
+        fn delete(&self) -> Result<(), SecretStoreError> {
+            Ok(())
+        }
+    }
+
+    const ON_SCENE_A: &str = "0199f000-0000-7000-8000-00000000000a";
+    const ON_SCENE_B: &str = "0199f000-0000-7000-8000-00000000000b";
+    const OF_THE_MODE: &str = "0199f000-0000-7000-8000-00000000000c";
+    const TARGET: &str = "Just Chatting";
+
+    struct Rig {
+        state: ModesState,
+        fake: FakeObs,
+        dir: tempfile::TempDir,
+    }
+
+    impl Rig {
+        /// The Host's parts around a fake OBS, with background music following the scene as `compose` does, and a
+        /// scene rule on the scene on air and on `TARGET`.
+        async fn new() -> Self {
+            let fake = FakeObs::new(None);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = listener.local_addr().unwrap().port();
+            tokio::spawn(fake.clone().serve(listener));
+            let dir = tempfile::tempdir().unwrap();
+            let data = dir.path().to_owned();
+            std::fs::create_dir_all(data.join("music")).unwrap();
+            let start = fake.snapshot().program;
+            settings::update(&data, |s| {
+                s.obs.port = port;
+                for (id, scene) in [
+                    (ON_SCENE_A, start.as_str()),
+                    (ON_SCENE_B, TARGET),
+                    (OF_THE_MODE, "Nowhere"),
+                ] {
+                    std::fs::write(data.join(format!("music/{id}.mp3")), b"x").unwrap();
+                    s.bgm.library.push(MusicEntry {
+                        id: id.into(),
+                        title: id.into(),
+                        format: "mp3".into(),
+                        duration_ms: Some(600_000),
+                    });
+                    s.bgm.playlists.push(Playlist {
+                        id: id.into(),
+                        name: id.into(),
+                        tracks: vec![id.into()],
+                    });
+                    if id != OF_THE_MODE {
+                        s.bgm.scene_rules.push(SceneRule {
+                            id: id.into(),
+                            name: scene.into(),
+                            scenes: vec![scene.into()],
+                            playlist: Some(id.into()),
+                            shuffle: false,
+                            volume: 50,
+                            autoplay: true,
+                            stop_on_leave: false,
+                            enabled: true,
+                        });
+                    }
+                }
+            })
+            .unwrap();
+            let bus = Arc::new(EventBus::default());
+            let obs = ObsLink::start(data.clone(), 0, Arc::new(NoPassword), bus.clone());
+            let modules = Arc::new(Modules::load(data.clone()));
+            let player = bgm::start(
+                Arc::new(bgm::BgmService::new(data.clone())),
+                modules.clone(),
+                bus.clone(),
+                || false,
+                tokio::sync::watch::channel(()).1,
+            );
+            let (mut states, follower) = (obs.states(), player.clone());
+            tokio::spawn(async move {
+                loop {
+                    let scene = states.borrow_and_update().scene.clone();
+                    follower.scene_changed(scene);
+                    if states.changed().await.is_err() {
+                        return;
+                    }
+                }
+            });
+            obs.states().wait_for(|s| s.scene.is_some()).await.unwrap();
+            let state = ModesState::new(data, obs, player, modules, bus);
+            Self { state, fake, dir }
+        }
+
+        async fn save(&self, modes: Vec<Mode>) -> Vec<Mode> {
+            let response = set_modes(State(self.state.clone()), Ok(Json(modes))).await;
+            assert_eq!(response.status(), StatusCode::OK);
+            settings::load(self.dir.path()).modes
+        }
+
+        async fn apply(&self, id: &str) -> serde_json::Value {
+            let response = apply_mode(State(self.state.clone()), Path(id.into())).await;
+            let status = response.status();
+            let body = axum::body::to_bytes(response.into_body(), 65536)
+                .await
+                .unwrap();
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(status, StatusCode::OK, "{body}");
+            body["failed"].clone()
+        }
+
+        async fn active(&self) -> Option<String> {
+            modes(State(self.state.clone())).await.0.active
+        }
+
+        /// Waits until `done`, for what arrives over OBS's events.
+        async fn until(&self, done: impl AsyncFn() -> bool) {
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+            while !done().await {
+                assert!(tokio::time::Instant::now() < deadline);
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+
+        fn playing(&self) -> Option<String> {
+            self.state.player.status().playlist
+        }
+
+        fn audio(&self, input: &str) -> (f64, bool) {
+            let audio = self.fake.snapshot().audio;
+            let input = audio.iter().find(|a| a.name == input).unwrap();
+            (input.volume_db.round(), input.muted)
+        }
+
+        fn shown(&self, scene: &str, source: &str) -> bool {
+            let scenes = self.fake.snapshot().scenes;
+            let scene = scenes.iter().find(|s| s.name == scene).unwrap();
+            scene
+                .items
+                .iter()
+                .find(|i| i.source == source)
+                .unwrap()
+                .enabled
+        }
+    }
+
     #[tokio::test]
     async fn the_list_is_saved_and_read_back() {
-        let dir = tempfile::tempdir().unwrap();
-        let state = ModesState {
-            data_dir: dir.path().to_owned(),
-        };
-        assert!(modes(State(state.clone())).await.0.modes.is_empty());
-        let response = set_modes(State(state.clone()), Ok(Json(vec![mode("", "唱歌")]))).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        let saved = modes(State(state.clone())).await.0.modes;
+        let rig = Rig::new().await;
+        assert!(modes(State(rig.state.clone())).await.0.modes.is_empty());
+        let saved = rig.save(vec![mode("", "唱歌")]).await;
         assert_eq!(saved.len(), 1);
         assert!(!saved[0].id.is_empty());
-        assert_eq!(settings::load(dir.path()).modes, saved);
+        assert_eq!(modes(State(rig.state.clone())).await.0.modes, saved);
         // A refused list changes nothing.
-        let response = set_modes(State(state.clone()), Ok(Json(vec![mode("", " ")]))).await;
+        let response = set_modes(State(rig.state.clone()), Ok(Json(vec![mode("", " ")]))).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert_eq!(modes(State(state)).await.0.modes, saved);
+        assert_eq!(settings::load(rig.dir.path()).modes, saved);
+    }
+
+    #[tokio::test]
+    async fn applying_sets_sources_scene_sound_and_music_and_marks_the_mode() {
+        let rig = Rig::new().await;
+        let start = rig.fake.snapshot().program;
+        rig.until(async || rig.playing().as_deref() == Some(ON_SCENE_A))
+            .await;
+        let mut talk = mode("", "Talk");
+        talk.scene = TARGET.into();
+        talk.sources = ["Camera", "Gone"]
+            .map(|name| ModeSource {
+                group: None,
+                name: name.into(),
+                shown: false,
+            })
+            .into();
+        talk.audio = vec![
+            ModeAudio {
+                input: "Mic".into(),
+                volume_db: None,
+            },
+            ModeAudio {
+                input: "Desktop Audio".into(),
+                volume_db: Some(-12.0),
+            },
+        ];
+        talk.music = Some(ModeMusic::Play {
+            playlist: OF_THE_MODE.into(),
+            name: "c".into(),
+        });
+        let mut keeps = mode("", "Keeps music");
+        keeps.scene = TARGET.into();
+        let saved = rig.save(vec![talk, keeps]).await;
+
+        let failed = rig.apply(&saved[0].id).await;
+        assert_eq!(
+            failed,
+            serde_json::json!([{"step": "source", "name": "Gone", "code": "obs.not_found"}])
+        );
+        assert_eq!(rig.fake.snapshot().program, TARGET);
+        assert!(!rig.shown(TARGET, "Camera"), "the others are still done");
+        assert!(rig.audio("Mic").1);
+        assert_eq!(rig.audio("Desktop Audio"), (-12.0, false));
+        assert_eq!(rig.active().await.as_ref(), Some(&saved[0].id));
+        // The mode's music wins over the scene rule, however late OBS's reports arrive.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(rig.playing().as_deref(), Some(OF_THE_MODE));
+
+        // Changed in OBS: the mark goes, and coming back does not light it.
+        rig.fake.set_program(&start).unwrap();
+        rig.until(async || rig.active().await.is_none()).await;
+        rig.until(async || rig.playing().as_deref() == Some(ON_SCENE_A))
+            .await;
+        rig.fake.set_program(TARGET).unwrap();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(rig.active().await, None);
+
+        // A mode that leaves the music alone leaves the scene rules to it.
+        rig.fake.set_program(&start).unwrap();
+        rig.until(async || rig.playing().as_deref() == Some(ON_SCENE_A))
+            .await;
+        assert_eq!(rig.apply(&saved[1].id).await, serde_json::json!([]));
+        rig.until(async || rig.playing().as_deref() == Some(ON_SCENE_B))
+            .await;
+        assert_eq!(rig.active().await.as_ref(), Some(&saved[1].id));
+
+        // Deleting the mode in use takes the mark with it.
+        rig.save(vec![saved[0].clone()]).await;
+        assert_eq!(rig.active().await, None);
+    }
+
+    #[tokio::test]
+    async fn obs_reconnecting_leaves_the_modes_music_and_mark() {
+        let rig = Rig::new().await;
+        let start = rig.fake.snapshot().program;
+        let mut talk = mode("", "Talk");
+        talk.scene = TARGET.into();
+        talk.music = Some(ModeMusic::Play {
+            playlist: OF_THE_MODE.into(),
+            name: "c".into(),
+        });
+        let saved = rig.save(vec![talk]).await;
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        let scene = || rig.state.obs.state().scene;
+
+        rig.fake.drop_connections();
+        rig.until(async || scene().is_none()).await;
+        rig.until(async || scene().is_some()).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(rig.playing().as_deref(), Some(OF_THE_MODE));
+        assert_eq!(rig.active().await.as_ref(), Some(&saved[0].id));
+
+        // Another scene on air when OBS comes back: the rules again.
+        rig.fake.drop_connections();
+        rig.until(async || scene().is_none()).await;
+        rig.fake.set_program(&start).unwrap();
+        rig.until(async || rig.playing().as_deref() == Some(ON_SCENE_A))
+            .await;
+        assert_eq!(rig.active().await, None);
+    }
+
+    #[tokio::test]
+    async fn a_failed_switch_takes_the_mark_and_a_skipped_bgm_is_no_failure() {
+        let rig = Rig::new().await;
+        let mut talk = mode("", "Talk");
+        talk.scene = TARGET.into();
+        talk.music = Some(ModeMusic::Stop);
+        let mut gone = mode("", "Gone");
+        gone.scene = "No such scene".into();
+        let saved = rig.save(vec![talk, gone]).await;
+        rig.state.modules.set_enabled(modules::BGM, false).unwrap();
+
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert_eq!(rig.active().await.as_ref(), Some(&saved[0].id));
+        assert_eq!(
+            rig.apply(&saved[1].id).await,
+            serde_json::json!([{"step": "scene", "name": "No such scene", "code": "obs.not_found"}])
+        );
+        assert_eq!(rig.active().await, None);
+    }
+
+    #[tokio::test]
+    async fn a_save_waits_for_the_apply_in_progress() {
+        let rig = Rig::new().await;
+        let applying = rig.state.applying.lock().await;
+        let save = set_modes(State(rig.state.clone()), Ok(Json(Vec::new())));
+        tokio::pin!(save);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut save)
+                .await
+                .is_err()
+        );
+        drop(applying);
+        assert_eq!(save.await.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn nothing_is_applied_without_obs() {
+        let rig = Rig::new().await;
+        let saved = rig.save(vec![mode("", "A")]).await;
+        rig.fake.drop_connections();
+        rig.until(async || rig.state.obs.state().scene.is_none())
+            .await;
+        let response = apply_mode(State(rig.state.clone()), Path(saved[0].id.clone())).await;
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let response = apply_mode(State(rig.state.clone()), Path("unknown".into())).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

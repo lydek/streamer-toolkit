@@ -535,6 +535,7 @@
     "empty": "還沒有模式；可以從目前的 OBS 畫面建立一個。",
     "inUse": "使用中",
     "apply": "套用",
+    "applyOf": "套用：{name}",
     "edit": "編輯",
     "summary": "一鍵設好場景、來源、音訊；頁首可以直接切換",
     "obsDown": "OBS 沒有連上，模式暫時不能套用。",
@@ -561,6 +562,14 @@
     "sameName": "已經有同名的模式。",
     "saved": "已儲存模式。",
     "deleted": "已刪除「{name}」。",
+    "applied": "已切換到「{name}」模式。",
+    "appliedPartly": "「{name}」模式有項目沒做成：{list}",
+    "failed": {
+      "scene": "場景「{name}」",
+      "source": "來源「{name}」",
+      "audio": "音訊「{name}」",
+      "music": "背景音樂「{name}」"
+    },
     "line": {
       "scene": "場景「{scene}」",
       "show": "顯示 {n} 個",

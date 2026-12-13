@@ -99,7 +99,7 @@
         </div>
         <div class="field">
           <label for="mode-music">{{ t('modules.names.bgm') }}</label>
-          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" append-to="self" />
+          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="bgmOff" append-to="self" />
         </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -132,6 +132,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { api, ApiError, client, type Schemas } from './api'
 import AppDialog from './AppDialog.vue'
+import { useModules } from './features'
 import { modeDb, type Mode, type ModeSource, type Playlist, sceneSources, sourceKey } from './modes'
 import { successToast } from './toasts'
 
@@ -175,6 +176,9 @@ const open = ref<Record<string, boolean>>({})
 const mic = ref<string | null>(null)
 
 const connected = computed(() => props.obs?.scene != null)
+const { modules } = useModules()
+// Off, the saved choice stays as it is and applying skips it.
+const bgmOff = computed(() => !!modules.value?.some((m) => m.id === 'bgm' && !m.enabled))
 const sceneOptions = computed(() => {
   const names = props.obs?.scenes.map((s) => s.name) ?? []
   // A saved scene that is gone stays selected.

@@ -1,5 +1,6 @@
 // 模式: the old file's three modes, on the fake scenes' names.
 import type { Handlers } from '../../contract'
+import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
 
 type S = components['schemas']
@@ -32,10 +33,24 @@ let modes: S['Mode'][] = [
   { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null },
 ]
 let next = 0
+let active: string | null = 'sing'
+const answer = () => ({ modes, active })
+const changed = () => publish('modes.changed', {})
 
 export default {
   '/api/admin/modes': {
-    get: () => ({ modes }),
-    put: (_id, body) => ({ modes: (modes = body.map((m) => ({ ...m, id: m.id || `mode-${++next}` }))) }),
+    get: answer,
+    put: (_id, body) => {
+      modes = body.map((m) => ({ ...m, id: m.id || `mode-${++next}` }))
+      changed()
+      return answer()
+    },
+  },
+  '/api/admin/modes/{id}/apply': {
+    post: (id) => {
+      active = id
+      changed()
+      return { failed: id === 'chat' ? [{ step: 'source', name: '角色貼紙', code: 'obs.not_found' }] : [] }
+    },
   },
 } satisfies Handlers
