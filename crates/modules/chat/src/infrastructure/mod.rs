@@ -373,7 +373,7 @@ pub(crate) fn chat_payload(m: ChatMessage) -> ChatMessagePayload {
         .fragments
         .into_iter()
         .map(|f| match f {
-            Fragment::Text(text) => ChatFragment::Text { text },
+            Fragment::Text(text) | Fragment::Mention(text) => ChatFragment::Text { text },
             Fragment::Emote { id, text } => ChatFragment::Emote { text, emote_id: id },
         })
         .collect();
@@ -448,6 +448,7 @@ mod tests {
                     id: "25".into(),
                     text: "Kappa".into(),
                 },
+                Fragment::Mention("@Kai".into()),
             ],
             badges: vec![],
             highlighted: false,
@@ -487,6 +488,11 @@ mod tests {
         );
         assert_eq!(recent[0]["source"], "twitch");
         assert_eq!(recent[0]["payload"]["fragments"][1]["emoteId"], "25");
+        assert_eq!(
+            recent[0]["payload"]["fragments"][2],
+            serde_json::json!({"type": "text", "text": "@Kai"}),
+            "a mention reads as plain text"
+        );
         assert_eq!(recent[0]["payload"]["badges"], serde_json::json!([]));
         assert!(
             recent[0]["payload"].get("bits").is_none()
