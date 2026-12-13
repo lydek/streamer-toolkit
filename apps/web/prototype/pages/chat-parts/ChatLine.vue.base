@@ -10,6 +10,7 @@
         <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
         <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
+      <RoleChip v-for="role in p.customRoles" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
@@ -55,6 +56,7 @@ import { useI18n } from 'vue-i18n'
 import { avatars, badgeImages, chatDisplay as display } from './chatDisplay'
 import type { LoggedChat } from './chatLog'
 import { clockText } from './chatLogView'
+import RoleChip from './RoleChip.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { emoteUrl } from '../emote'
 
@@ -164,6 +166,10 @@ time {
 }
 
 .avatar,
+.custom-role {
+  margin-inline-end: 0.25rem;
+}
+
 .badge-img {
   width: 1.125em;
   height: 1.125em;

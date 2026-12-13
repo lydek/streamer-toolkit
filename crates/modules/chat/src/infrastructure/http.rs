@@ -14,21 +14,21 @@ use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
-use super::{ChatMessagePayload, db};
+use super::{ChatMessagePayload, RoleLookup, db};
 use crate::application::{ChatService, Gap};
 use toolkit_core::time;
 
 /// How many messages the admin window loads; the same as its live log keeps.
 const RECENT: u32 = 200;
 
-pub fn routes(pool: SqlitePool, chat: Arc<ChatService>) -> Router {
+pub fn routes(pool: SqlitePool, chat: Arc<ChatService>, roles: RoleLookup) -> Router {
     Router::new()
         .route("/api/admin/chat/gaps", get(gaps))
         .with_state((pool.clone(), chat))
         .merge(
             Router::new()
                 .route("/api/admin/chat/messages", get(messages))
-                .with_state(pool),
+                .with_state((pool, roles)),
         )
 }
 
@@ -68,12 +68,16 @@ pub(crate) struct ErrorBody {
     tag = "admin",
     responses((status = 200, body = Vec<StoredChatMessage>), (status = 500, body = ErrorBody))
 )]
-pub(crate) async fn messages(State(pool): State<SqlitePool>) -> Response {
+pub(crate) async fn messages(State((pool, roles)): State<(SqlitePool, RoleLookup)>) -> Response {
     match db::recent_messages(&pool, RECENT).await {
         Ok(messages) => Json(
             messages
                 .into_iter()
-                .map(StoredChatMessage::from)
+                .map(|m| {
+                    let mut m = StoredChatMessage::from(m);
+                    m.payload.custom_roles = roles(&m.payload.user_id);
+                    m
+                })
                 .collect::<Vec<_>>(),
         )
         .into_response(),

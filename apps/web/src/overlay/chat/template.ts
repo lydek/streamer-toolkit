@@ -111,6 +111,17 @@ function badgeNodes(m: ChatEvent, table: BadgeTable): Node[] {
   })
 }
 
+/** The sender's custom groups. The group's colour only goes on the border, so any colour stays readable. */
+function roleNodes(m: ChatEvent): Node[] {
+  return (m.payload.customRoles ?? []).map((role) => {
+    const chip = document.createElement('span')
+    chip.className = 'chat-role'
+    chip.textContent = role.name
+    chip.style.borderColor = role.color
+    return chip
+  })
+}
+
 /** Resolves once the stylesheets under `root` have loaded or failed, or after `timeoutMs`. */
 export function stylesheetsLoaded(root: ParentNode, timeoutMs = 3000): Promise<void> {
   const pending = [...root.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"]')]
@@ -151,7 +162,7 @@ export function mount(host: Element, { nodes, list, item }: ChatTemplate): (mess
   let shown: Shown[] = []
   let table: BadgeTable = new Map()
   const drop = (s: Shown) => s.nodes.forEach((n) => n.remove())
-  const wear = (s: Shown) => s.slots.forEach((el) => el.replaceChildren(...badgeNodes(s.message, table)))
+  const wear = (s: Shown) => s.slots.forEach((el) => el.replaceChildren(...badgeNodes(s.message, table), ...roleNodes(s.message)))
   return (messages, badges = table) => {
     const keep = new Set(messages.map((m) => m.id))
     for (const s of shown) if (!keep.has(s.message.id)) drop(s)

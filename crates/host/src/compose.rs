@@ -8,9 +8,9 @@ use toolkit_core::time::Timestamp;
 
 use crate::{
     ChatService, Guard, HostConfig, HostError, PageCsp, admin, after_numbers, backup, bot_ports,
-    card_packs, chat_display, chat_dock, chat_log, chat_window, console, contests, credits,
-    diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mic_avatar, mixer, obs, overlay,
-    overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
+    card_packs, chat_display, chat_dock, chat_log, chat_roles, chat_window, console, contests,
+    credits, diagnostics, event_feed, home_tiles, image_sizes, leaderboard, mic_avatar, mixer, obs,
+    overlay, overlay_test, performance, queue, rehearsal, services, settings, shoutout_suggestions,
     song_events, source_settings, stream_events, stream_summary, tab_bar, templates, text_size,
     theme, update, vtuber_plus,
 };
@@ -119,11 +119,13 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     ));
     let stream = Arc::new(stream::start(config.db.clone(), bus.clone()));
     let chat_sessions = stream.clone();
+    let chat_roles = chat_roles::ChatRoles::start(config.db.clone(), modules.clone());
     let chat = Arc::new(chat::start(
         bus.clone(),
         modules.clone(),
         config.db.clone(),
         move || chat_sessions.session_after_pending(),
+        chat_roles.lookup(),
     ));
     let overlays = Arc::new(overlay::OverlayConnections::default());
     overlay::publish_connections(overlays.clone(), bus.clone());
@@ -395,8 +397,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         records(),
     ));
     let activity_routes = activity::routes(config.db.clone(), config.data_dir.clone(), records());
-    let chat_routes =
-        chat::routes(config.db.clone(), chat.clone()).merge(chat_log::routes(config.db.clone()));
+    let chat_routes = chat::routes(config.db.clone(), chat.clone(), chat_roles.lookup())
+        .merge(chat_log::routes(config.db.clone()));
     let launched_at = Timestamp::now();
     let stream_summary = stream_summary::routes(config.db.clone(), launched_at);
     let broadcaster: Arc<dyn Fn() -> Option<String> + Send + Sync> = {
@@ -600,8 +602,8 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         sound::routes(sounds.clone()),
         clips::routes(clips),
         admin::viewer_list::routes(admin.clone()),
-        admin::viewer_details::change_routes(config.db.clone(), bus.clone()),
-        admin::viewer_groups::routes(config.db.clone(), bus.clone()),
+        admin::viewer_details::change_routes(config.db.clone(), bus.clone(), chat_roles.clone()),
+        admin::viewer_groups::routes(config.db.clone(), bus.clone(), chat_roles.clone()),
         shoutout_suggestions::routes(shoutout_suggestions::SuggestionsState {
             pool: config.db.clone(),
             shoutouts: shoutouts.clone(),

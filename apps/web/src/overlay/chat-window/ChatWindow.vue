@@ -19,6 +19,7 @@
               <span v-if="failed.has(badge.url)" class="badge">{{ badge.title }}</span>
               <img v-else class="chat-badge-img" data-tauri-drag-region :src="badge.url" :alt="badge.title" :title="badge.title" @error="failed.add(badge.url)" />
             </template>
+            <span v-for="role in line.event.payload.customRoles" :key="role.id" class="chat-role" data-tauri-drag-region :style="{ borderColor: role.color }">{{ role.name }}</span>
           </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
           <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span class="text">

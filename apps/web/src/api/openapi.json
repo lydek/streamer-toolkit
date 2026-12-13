@@ -15782,6 +15782,27 @@
           "subscriber"
         ]
       },
+      "ChatCustomRole": {
+        "type": "object",
+        "description": "A custom viewer group beside a name. `name` is the streamer's text: render it as text.",
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "description": "`#rrggbb`, for the border only."
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ChatDisplay": {
         "type": "object",
         "description": "How the admin UI shows chat (the chat log page and the docked panel); OBS overlays follow their template.",
@@ -16095,6 +16116,13 @@
               "null"
             ],
             "description": "`#RRGGBB`, or `null` when the user never picked a color."
+          },
+          "customRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatCustomRole"
+            },
+            "description": "The streamer's custom groups the sender is in that chat shows. Never stored: added as the message is\npublished or read back, so it says what holds then."
           },
           "firstChat": {
             "type": "boolean",

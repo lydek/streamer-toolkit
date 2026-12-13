@@ -81,7 +81,11 @@ fn refused(e: viewers::GroupError) -> Response {
     error(status, code)
 }
 
-pub(crate) fn routes(db: sqlx::SqlitePool, bus: Arc<toolkit_core::bus::EventBus>) -> Router {
+pub(crate) fn routes(
+    db: sqlx::SqlitePool,
+    bus: Arc<toolkit_core::bus::EventBus>,
+    chat_roles: crate::chat_roles::ChatRoles,
+) -> Router {
     Router::new()
         .route(
             "/api/admin/viewers/groups",
@@ -95,7 +99,11 @@ pub(crate) fn routes(db: sqlx::SqlitePool, bus: Arc<toolkit_core::bus::EventBus>
             "/api/admin/viewers/{twitch_user_id}/groups/{group_id}",
             put(join_viewer_group).delete(leave_viewer_group),
         )
-        .with_state(Changing { db, bus })
+        .with_state(Changing {
+            db,
+            bus,
+            chat_roles,
+        })
 }
 
 /// Oldest first.
@@ -136,7 +144,7 @@ async fn list_viewer_groups(State(s): State<Changing>) -> Response {
 async fn add_viewer_group(State(s): State<Changing>, Json(body): Json<NewViewerGroup>) -> Response {
     match viewers::create_group(&s.db, &body.name, &body.color).await {
         Ok(group) => {
-            s.announce();
+            s.announce().await;
             (StatusCode::CREATED, Json(ViewerGroup::from(group))).into_response()
         }
         Err(e) => refused(e),
@@ -164,7 +172,7 @@ async fn set_viewer_group(
 ) -> Response {
     match viewers::update_group(&s.db, &id, &body.name, &body.color, body.show_in_chat).await {
         Ok(()) => {
-            s.announce();
+            s.announce().await;
             StatusCode::NO_CONTENT.into_response()
         }
         Err(e) => refused(e),
@@ -186,7 +194,7 @@ async fn set_viewer_group(
 async fn delete_viewer_group(State(s): State<Changing>, Path(id): Path<String>) -> Response {
     match viewers::delete_group(&s.db, &id).await {
         Ok(true) => {
-            s.announce();
+            s.announce().await;
             StatusCode::NO_CONTENT.into_response()
         }
         Ok(false) => refused(viewers::GroupError::NotFound),
@@ -197,7 +205,7 @@ async fn delete_viewer_group(State(s): State<Changing>, Path(id): Path<String>) 
 async fn membership(s: Changing, viewer: &str, group: &str, member: bool) -> Response {
     match viewers::set_member(&s.db, group, viewer, member).await {
         Ok(true) => {
-            s.announce();
+            s.announce().await;
             StatusCode::NO_CONTENT.into_response()
         }
         Ok(false) => error(StatusCode::NOT_FOUND, "viewers.group_not_found"),

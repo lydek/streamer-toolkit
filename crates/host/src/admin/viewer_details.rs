@@ -301,10 +301,13 @@ pub(crate) struct ViewerTestBody {
 pub(super) struct Changing {
     pub(super) db: sqlx::SqlitePool,
     pub(super) bus: Arc<toolkit_core::bus::EventBus>,
+    pub(super) chat_roles: crate::chat_roles::ChatRoles,
 }
 
 impl Changing {
-    pub(super) fn announce(&self) {
+    /// Chat's group tags are read again before the change is answered, so the next message wears the new ones.
+    pub(super) async fn announce(&self) {
+        self.chat_roles.reload().await;
         self.bus.publish(toolkit_core::bus::Event {
             id: uuid::Uuid::now_v7().to_string(),
             event_type: CHANGED,
@@ -316,10 +319,10 @@ impl Changing {
     }
 
     /// The answer to a change of one viewer; `found` is `false` for someone not in the directory.
-    fn done(&self, found: Result<bool, sqlx::Error>) -> Response {
+    async fn done(&self, found: Result<bool, sqlx::Error>) -> Response {
         match found {
             Ok(true) => {
-                self.announce();
+                self.announce().await;
                 StatusCode::NO_CONTENT.into_response()
             }
             Ok(false) => not_found(),
@@ -329,14 +332,22 @@ impl Changing {
 }
 
 /// The routes that change who is in the directory, or how they count. Admin only: the console listener has none.
-pub(crate) fn change_routes(db: sqlx::SqlitePool, bus: Arc<toolkit_core::bus::EventBus>) -> Router {
+pub(crate) fn change_routes(
+    db: sqlx::SqlitePool,
+    bus: Arc<toolkit_core::bus::EventBus>,
+    chat_roles: crate::chat_roles::ChatRoles,
+) -> Router {
     Router::new()
         .route("/api/admin/viewers/{twitch_user_id}", delete(delete_viewer))
         .route(
             "/api/admin/viewers/{twitch_user_id}/test",
             put(set_viewer_test),
         )
-        .with_state(Changing { db, bus })
+        .with_state(Changing {
+            db,
+            bus,
+            chat_roles,
+        })
 }
 
 #[utoipa::path(
@@ -356,7 +367,7 @@ async fn set_viewer_test(
     Path(id): Path<String>,
     Json(body): Json<ViewerTestBody>,
 ) -> Response {
-    s.done(viewers::set_test(&s.db, &id, body.test).await)
+    s.done(viewers::set_test(&s.db, &id, body.test).await).await
 }
 
 /// Takes a viewer out of the directory, with their test flag and history here. Check-ins, deductions, counters and
@@ -373,5 +384,5 @@ async fn set_viewer_test(
     )
 )]
 async fn delete_viewer(State(s): State<Changing>, Path(id): Path<String>) -> Response {
-    s.done(viewers::delete(&s.db, &id).await)
+    s.done(viewers::delete(&s.db, &id).await).await
 }

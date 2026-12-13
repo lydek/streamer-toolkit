@@ -548,6 +548,18 @@ pub async fn set_member(
     Ok(true)
 }
 
+/// Who is in which group shown in chat: Twitch user ID, group ID, name and colour, groups oldest first.
+pub async fn shown_groups(
+    pool: &SqlitePool,
+) -> Result<Vec<(String, String, String, String)>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT m.twitch_user_id, g.id, g.name, g.color FROM viewer_group_members m \
+         JOIN viewer_groups g ON g.id = m.group_id WHERE g.show_in_chat ORDER BY g.id",
+    )
+    .fetch_all(pool)
+    .await
+}
+
 /// The stored times as the API gives them: to the millisecond.
 fn millis_times(row: &mut ViewerRow) {
     for at in [&mut row.first_seen_at, &mut row.last_seen_at] {

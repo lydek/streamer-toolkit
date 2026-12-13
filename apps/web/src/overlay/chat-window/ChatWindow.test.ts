@@ -91,6 +91,20 @@ it('shows Twitch badges before the name, unless switched off', async () => {
   expect(w.get('li').text()).toBe('小魚 hi')
 })
 
+it('tags custom groups beside the badges, as text, under the same switch', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  const customRoles = [{ id: 'g1', name: '<b>常客</b>', color: '#ff8800' }]
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi', { customRoles })], 'chat_window.changed': [look(2, 70, 100)] } })
+  await flushPromises()
+  const tag = w.get<HTMLElement>('li .chat-role')
+  expect(tag.text()).toBe('<b>常客</b>')
+  expect(tag.element.style.borderColor).toBe('rgb(255, 136, 0)')
+  socket.send(look(3, 70, 100, { badges: false }))
+  await flushPromises()
+  expect(w.find('li .chat-role').exists()).toBe(false)
+})
+
 it('draws the style the look names, without a restart', async () => {
   const w = mount(ChatWindow, { global: { plugins: [i18n] } })
   const socket = FakeSocket.last

@@ -47,6 +47,16 @@ describe('ChatLine', () => {
     expect(w.text()).toContain(t('chat.bits', { bits: 100 }))
   })
 
+  it('tags custom groups as text with the colour on the border only, under the badge switch', () => {
+    const customRoles = [{ id: 'g1', name: '<b>常客</b>', color: '#ff8800' }]
+    const tag = line(msg({ customRoles })).get<HTMLElement>('.custom-role')
+    expect(tag.text()).toBe('<b>常客</b>')
+    expect(tag.element.style.getPropertyValue('--rc')).toBe('#ff8800')
+    expect(tag.element.style.color).toBe('var(--p-text-color)')
+    seedChatState({ display: { ...DEFAULT_DISPLAY, badges: false } })
+    expect(line(msg({ customRoles })).find('.custom-role').exists()).toBe(false)
+  })
+
   it('follows the display settings and marks deleted, shared and own lines', () => {
     seedChatState({ avatars: new Map([['7', 'https://static-cdn.jtvnw.net/a.png']]), display: { ...DEFAULT_DISPLAY, avatars: false, time: false, style: 'compact' } })
     const shared = line(msg({ sharedFrom: { userId: '99', userLogin: 'pianocat', userName: 'PianoCat' } }))
