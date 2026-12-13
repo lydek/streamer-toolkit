@@ -1830,3 +1830,67 @@ async fn a_mode_posts_its_message_or_names_the_missing_permission() {
         assert_eq!(sent.len(), usize::from(code.is_none()), "{sent:?}");
     }
 }
+
+/// 模式 pauses both song rewards, and says which feature to authorize or that a reward is not the toolkit's.
+#[tokio::test]
+async fn a_mode_pauses_the_song_rewards_or_says_why_not() {
+    let obs = fakes::obs::FakeObs::new(None);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let scene = obs.snapshot().program;
+    tokio::spawn(obs.clone().serve(listener));
+    for (scopes, status, code) in [
+        (&["channel:manage:redemptions"] as &'static [_], 0, None),
+        (
+            &["channel:manage:redemptions"],
+            403,
+            Some("rewards.not_ours"),
+        ),
+        (&[], 0, Some("modes.rewards_scope")),
+    ] {
+        let fake = Fake::default();
+        *fake.reward_status.lock().unwrap() = status;
+        let scene = scene.clone();
+        let app = signed_in_prepared("mode-rewards", &fake, scopes, move |s| {
+            s.obs.port = port;
+            s.songs.rules.reward_id = Some("r-own".into());
+            s.songs.rules.random_reward_id = Some("r-random".into());
+            s.modes = vec![
+                serde_json::from_value(serde_json::json!({
+                    "id": "a", "name": "A", "icon": "star", "scene": scene, "rewards": "pause"
+                }))
+                .unwrap(),
+            ];
+        })
+        .await;
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+        let applied = loop {
+            let apply = req(Method::POST, "/api/admin/modes/a/apply", None);
+            let res = app.clone().oneshot(apply).await.unwrap();
+            // Until the Host has connected to OBS.
+            if res.status() != StatusCode::CONFLICT {
+                break json(res).await;
+            }
+            assert!(tokio::time::Instant::now() < deadline);
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
+        let failed = code.map(|c| serde_json::json!({"step": "rewards", "name": "", "code": c}));
+        assert_eq!(
+            applied["failed"],
+            serde_json::Value::from_iter(failed),
+            "{applied}"
+        );
+        let sent = fake.rewards.lock().unwrap().clone();
+        // Both rewards are tried, and nothing is sent without the scope.
+        assert_eq!(
+            sent.len(),
+            if scopes.is_empty() { 0 } else { 2 },
+            "{sent:?}"
+        );
+        assert!(
+            sent.iter()
+                .all(|(method, _, body)| method == "PATCH" && body["is_paused"] == true),
+            "{sent:?}"
+        );
+    }
+}

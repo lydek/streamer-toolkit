@@ -39,6 +39,10 @@ pub struct Mode {
     #[serde(default)]
     #[schema(required)]
     pub clips: Option<ModePause>,
+    /// 點歌's channel point rewards; `null`: left as they are.
+    #[serde(default)]
+    #[schema(required)]
+    pub rewards: Option<ModePause>,
 }
 
 // Volumes are checked finite before saving (and JSON has no NaN), so equality is total.

@@ -190,7 +190,10 @@ interface Row {
 const SHOWN: Choice[] = ['keep', 'on', 'off']
 const AUDIO: AudioState[] = ['keep', 'mute', 'on']
 /** What a mode can pause, each with the feature it belongs to; `off` pauses, `on` resumes. */
-const PAUSED = [['clips', 'clips']] as const
+const PAUSED = [
+  ['clips', 'clips'],
+  ['rewards', 'songs'],
+] as const
 const PAUSE_CHOICES: Choice[] = ['keep', 'off', 'on']
 const choiceFrom = (pause?: Schemas['ModePause'] | null): Choice => (!pause ? 'keep' : pause === 'pause' ? 'off' : 'on')
 const pauseFrom = (choice: Choice) => (choice === 'keep' ? null : choice === 'off' ? 'pause' : 'resume')
@@ -217,7 +220,7 @@ const card = ref<Choice>('keep')
 const minutes = ref('10')
 const sends = ref(false)
 const chat = ref('')
-const pauses = ref<Record<(typeof PAUSED)[number][0], Choice>>({ clips: 'keep' })
+const pauses = ref<Record<(typeof PAUSED)[number][0], Choice>>({ clips: 'keep', rewards: 'keep' })
 // Each scene's choices are kept while the dialog is open: looking at another scene and coming back loses nothing.
 const chosen = ref<Record<string, Record<string, { source: ModeSource; choice: Choice }>>>({})
 // The volume stays text, so an empty or out-of-range value is left for the browser to point at.
@@ -332,7 +335,7 @@ async function start(from?: Mode | 'obs') {
   minutes.value = String(filled?.break_card?.action === 'show' ? filled.break_card.minutes : 10)
   sends.value = !!filled?.chat
   chat.value = filled?.chat ?? ''
-  pauses.value = { clips: choiceFrom(filled?.clips) }
+  pauses.value = { clips: choiceFrom(filled?.clips), rewards: choiceFrom(filled?.rewards) }
   chosen.value = {
     [scene.value]: Object.fromEntries(
       (filled?.sources ?? []).map((s) => [sourceKey(s.group, s.name), { source: s, choice: s.shown ? 'on' : 'off' }]),
@@ -374,6 +377,7 @@ function built(): Mode {
     break_card: card.value === 'keep' ? null : card.value === 'off' ? { action: 'hide' } : { action: 'show', minutes: Number(minutes.value) },
     chat: sends.value ? chat.value.trim() : null,
     clips: pauseFrom(pauses.value.clips),
+    rewards: pauseFrom(pauses.value.rewards),
   }
 }
 

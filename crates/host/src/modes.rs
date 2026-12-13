@@ -17,7 +17,7 @@ use axum::{
     routing::{get, post},
 };
 use bgm::{BgmPlayer, Command};
-use bot::ChatSender;
+use bot::{BoxFuture, ChatSender};
 use clips::ClipsService;
 use overlays::{Countdown, Overlays};
 use serde::{Deserialize, Serialize};
@@ -49,6 +49,9 @@ const VOLUME_DB: std::ops::RangeInclusive<f32> = -100.0..=26.0;
 const SCENE_WAIT: Duration = Duration::from_secs(2);
 const CHANGED: &str = "modes.changed";
 
+/// Pauses (`true`) or resumes 點歌's rewards on Twitch; `Err` is the error code.
+pub(crate) type SongRewards = Arc<dyn Fn(bool) -> BoxFuture<Result<(), String>> + Send + Sync>;
+
 /// What the modes routes share.
 #[derive(Clone)]
 pub(crate) struct ModesState {
@@ -59,6 +62,7 @@ pub(crate) struct ModesState {
     screen_tools: Arc<Overlays>,
     chat: Arc<dyn ChatSender>,
     clips: Arc<ClipsService>,
+    song_rewards: SongRewards,
     bus: Arc<EventBus>,
     in_use: Arc<Mutex<InUse>>,
     /// One apply at a time, so two never interleave.
@@ -76,6 +80,7 @@ impl ModesState {
         screen_tools: Arc<Overlays>,
         chat: Arc<dyn ChatSender>,
         clips: Arc<ClipsService>,
+        song_rewards: SongRewards,
         bus: Arc<EventBus>,
     ) -> Self {
         let in_use: Arc<Mutex<InUse>> = Arc::default();
@@ -103,6 +108,7 @@ impl ModesState {
             screen_tools,
             chat,
             clips,
+            song_rewards,
             bus,
             in_use,
             applying: Arc::default(),
@@ -225,6 +231,7 @@ pub(crate) enum Step {
     Audio,
     Music,
     Clips,
+    Rewards,
     BreakCard,
     Chat,
 }
@@ -277,7 +284,7 @@ fn targets<'a>(
 
 impl ModesState {
     /// Does what the mode says, in order: sources (first, so switching never shows the wrong ones), scene, sound,
-    /// music, clips, break card, chat message. A step that fails is reported and the rest still run. Applying the mode in
+    /// music, clips, break card, song rewards, chat message. A step that fails is reported and the rest still run. Applying the mode in
     /// use again never sends its message again.
     async fn apply(&self, mode: &Mode) -> Vec<FailedStep> {
         let mut failed = Vec::new();
@@ -414,6 +421,13 @@ impl ModesState {
                 }
                 Err(_) => fail(Step::BreakCard, "", "overlays.storage_failed"),
             }
+        }
+        // Skipped while 點歌 is off: that is not a failure.
+        if let Some(rewards) = mode.rewards
+            && self.modules.is_enabled(modules::SONGS)
+            && let Err(code) = (self.song_rewards)(rewards == ModePause::Pause).await
+        {
+            fail(Step::Rewards, "", &code);
         }
         if again.is_none()
             && let Some(text) = &mode.chat
@@ -586,6 +600,7 @@ mod tests {
             break_card: None,
             chat: None,
             clips: None,
+            rewards: None,
         }
     }
 
@@ -781,6 +796,8 @@ mod tests {
     }
 
     struct Rig {
+        /// What the mode asked of the song rewards.
+        rewards: Arc<Mutex<Vec<bool>>>,
         chat: Arc<Chat>,
         state: ModesState,
         fake: FakeObs,
@@ -874,6 +891,12 @@ mod tests {
                 data.clone(),
                 Arc::new(NoClips),
             ));
+            let rewards: Arc<Mutex<Vec<bool>>> = Arc::default();
+            let asked = rewards.clone();
+            let song_rewards: SongRewards = Arc::new(move |paused| {
+                asked.lock().unwrap().push(paused);
+                Box::pin(async { Err("rewards.not_ours".into()) })
+            });
             let state = ModesState::new(
                 data,
                 obs,
@@ -882,9 +905,11 @@ mod tests {
                 screen_tools,
                 chat.clone(),
                 clips,
+                song_rewards,
                 bus,
             );
             Self {
+                rewards,
                 chat,
                 state,
                 fake,
@@ -1203,5 +1228,24 @@ mod tests {
             .unwrap();
         assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
         assert!(!rig.state.clips.held());
+    }
+
+    #[tokio::test]
+    async fn song_rewards_are_asked_for_and_a_refusal_is_listed_unless_the_feature_is_off() {
+        let rig = Rig::new().await;
+        let mut sing = mode("", "Sing");
+        sing.scene = TARGET.into();
+        sing.rewards = Some(ModePause::Resume);
+        let saved = rig.save(vec![sing]).await;
+        assert_eq!(
+            rig.apply(&saved[0].id).await,
+            serde_json::json!([{"step": "rewards", "name": "", "code": "rewards.not_ours"}])
+        );
+        rig.state
+            .modules
+            .set_enabled(modules::SONGS, false)
+            .unwrap();
+        assert_eq!(rig.apply(&saved[0].id).await, serde_json::json!([]));
+        assert_eq!(*rig.rewards.lock().unwrap(), [false]);
     }
 }
