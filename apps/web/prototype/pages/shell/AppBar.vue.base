@@ -6,6 +6,22 @@
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
       <div class="bar-status">
+        <!-- 模式, one button each. A narrower bar names only the one in use; a phone shows icons only. -->
+        <div v-if="modes.length && !hidden.has('/modes')" class="modes" role="group" :aria-label="t('pages.modes.name')">
+          <button
+            v-for="m in modes"
+            :key="m.id"
+            type="button"
+            :aria-pressed="activeMode === m.id"
+            :aria-label="m.name"
+            :title="m.name"
+            :disabled="live.obsState?.scene == null"
+            :aria-disabled="!!applying || undefined"
+            @click="apply(m)"
+          >
+            <i :class="`pi pi-${m.icon}`" aria-hidden="true"></i><span>{{ m.name }}</span>
+          </button>
+        </div>
         <!-- One pill. Twitch's view: live since when and for how many viewers, or ended; nothing until Twitch has
              answered. Then what OBS is sending out, which can start before Twitch reports live; nothing while idle. -->
         <button
@@ -186,6 +202,7 @@ import { useTabBar } from './tabbar'
 import TabBarEditor from './TabBarEditor.vue'
 import SimulateDialog from './SimulateDialog.vue'
 import { navOpened } from './page'
+import { useApplyMode, useModes } from './useModes'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
 
 const { t } = useI18n()
@@ -196,6 +213,8 @@ const toast = useToast()
 
 // Started by the app (appEvents.ts), which also feeds the alert list the chat panel shows and the tabs' waiting counts.
 const { live, pending, twitch, obs, unused } = useAppEventsState()
+const { modes, active: activeMode } = useModes()
+const { applying, apply } = useApplyMode()
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
 const now = ref(Date.now())
@@ -469,6 +488,63 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+}
+
+.modes {
+  display: inline-flex;
+  padding: 0.1875rem;
+  border-radius: 999px;
+  background: var(--p-surface-900);
+}
+
+.modes button {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--p-surface-300);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A long name never pushes the bar wider. */
+.modes button > span {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.modes button[aria-pressed='true'] {
+  background: var(--p-surface-700);
+  color: var(--p-text-color);
+}
+
+.modes button:disabled,
+.modes button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@container top (max-width: 70rem) {
+  .modes button[aria-pressed='false'] > span {
+    display: none;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .modes button > span {
+    display: none;
+  }
+
+  /* Narrow enough that the warning and simulate stay on this line. */
+  .modes button {
+    padding: 0.375rem;
+  }
 }
 
 .brand {

@@ -73,3 +73,40 @@ it('removes the listeners it adds when it goes away', async () => {
   wrapper.unmount()
   expect(listening.size).toBe(0)
 })
+
+it('switches modes from the bar: the one in use is lit, and nothing applies without OBS', async () => {
+  const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+  vi.stubGlobal('WebSocket', class {
+    onmessage?: (e: { data: string }) => void
+    close() {}
+    constructor() {
+      sockets.push(this)
+    }
+  })
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  const ok = (data?: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
+  const modes = [
+    { id: 'a', name: '唱歌', icon: 'microphone' },
+    { id: 'b', name: '休息', icon: 'moon' },
+  ]
+  vi.spyOn(client, 'GET').mockImplementation(((path: string) => ok(path === '/api/admin/modes' ? { modes, active: 'a' } : undefined)) as never)
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => ok({ failed: [] })) as never)
+  const App = defineComponent({ components: { AppBar }, setup: () => void useAppEvents(), template: '<AppBar />' })
+  const wrapper = mount(App, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+
+  const buttons = () => wrapper.findAll('.modes button')
+  expect(buttons().map((b) => [b.attributes('aria-label'), b.attributes('aria-pressed')])).toEqual([['唱歌', 'true'], ['休息', 'false']])
+  expect(buttons()[1]!.attributes('disabled')).toBeDefined()
+
+  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size', 'stream.status'].map((k) => [k, []]))
+  const scene = { id: 'o1', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'system', payload: { scene: 'Sing', scenes: [], inputs: [] } }
+  sockets[0].onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { ...empty, 'obs.state': [scene] } }) })
+  await flushPromises()
+  await buttons()[1]!.trigger('click')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/modes/{id}/apply', { params: { path: { id: 'b' } } })
+  wrapper.unmount()
+})
+

@@ -38,11 +38,12 @@ export function useModes() {
   return { modes, active, loaded, failed, live, load }
 }
 
+/** The mode being applied: one at a time, across the top bar and the modes page. */
+const applying = ref<string>()
+
 export function useApplyMode() {
   const { t } = useI18n()
   const toast = useToast()
-  /** The mode being applied: one at a time. */
-  const applying = ref<string>()
   async function apply(mode: Mode) {
     // The buttons stay enabled (disabling one drops keyboard focus), so a second press is ignored here.
     if (applying.value) return
