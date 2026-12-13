@@ -1,4 +1,4 @@
-// 模式 as the single-file prototype drew them. Shared by the modes page and the top bar's mode switcher.
+// 模式 as the single-file prototype drew them: the top bar's mode switcher and the pre-stream check until they read the app's modes.
 import { reactive } from 'vue'
 
 export type Audio = [state: 'keep' | 'mute' | 'on', db?: number]

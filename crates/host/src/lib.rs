@@ -24,6 +24,7 @@ mod image_sizes;
 mod leaderboard;
 mod mic_avatar;
 mod mixer;
+mod modes;
 mod obs;
 mod openapi;
 mod overlay;

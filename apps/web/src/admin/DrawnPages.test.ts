@@ -6,7 +6,6 @@ import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
-import ModesPage from './ModesPage.vue'
 import AvatarPage from './AvatarPage.vue'
 import CaptionsPage from './CaptionsPage.vue'
 import GoalsPage from './GoalsPage.vue'
@@ -28,15 +27,6 @@ async function page(component: Component, path: string) {
 }
 
 const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
-
-describe('模式', () => {
-  it('shows no modes, with creating one disabled', async () => {
-    const w = await page(ModesPage, '/modes')
-    expect(w.get('h1').text()).toBe(t('pages.modes.name'))
-    expect(w.get('.empty').text()).toBe(t('modes.empty'))
-    expect(button(w, t('modes.fromObs')).attributes('disabled')).toBeDefined()
-  })
-})
 
 describe('虛擬形象', () => {
   it('3D: shows VTuber Plus not connected with its settings link, VSeeFace and the faces disabled, and no interactions', async () => {

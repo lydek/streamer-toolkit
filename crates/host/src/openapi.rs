@@ -99,6 +99,8 @@ use crate::{
         after_numbers::set_after_numbers,
         mixer::mic,
         mixer::set_mic,
+        crate::modes::modes,
+        crate::modes::set_modes,
         services::services,
         services::set_services,
         tab_bar::tab_bar,
