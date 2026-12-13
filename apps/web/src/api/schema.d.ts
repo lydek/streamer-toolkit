@@ -3752,6 +3752,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/viewers/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Oldest first. */
+        get: operations["list_viewer_groups"];
+        put?: never;
+        post: operations["add_viewer_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_viewer_group"];
+        post?: never;
+        /** The viewers in it stay. */
+        delete: operations["delete_viewer_group"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/viewers/history": {
         parameters: {
             query?: never;
@@ -3821,6 +3855,22 @@ export interface paths {
          */
         post: operations["viewer_checkin_id"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/viewers/{twitch_user_id}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["join_viewer_group"];
+        post?: never;
+        delete: operations["leave_viewer_group"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6509,6 +6559,12 @@ export interface components {
             /** @description Up to 45 characters. */
             title: string;
         };
+        NewViewerGroup: {
+            /** @description `#rrggbb`. */
+            color: string;
+            /** @description 1 to 20 characters. */
+            name: string;
+        };
         /** @description More than is available; nothing was deducted. */
         NotEnoughStamps: {
             /** Format: int64 */
@@ -8374,7 +8430,7 @@ export interface components {
         /** @enum {string} */
         Via: "group" | "nested";
         /** @enum {string} */
-        ViewerChangeKind: "check_in" | "deduction" | "marked_test" | "unmarked_test";
+        ViewerChangeKind: "check_in" | "deduction" | "marked_test" | "unmarked_test" | "joined" | "left";
         ViewerCheckin: {
             /**
              * Format: int64
@@ -8440,6 +8496,8 @@ export interface components {
             display_name: string;
             /** @description RFC 3339. */
             first_seen_at: string;
+            /** @description Every custom group, with whether this viewer is in it; `null` with custom groups off. */
+            groups?: components["schemas"]["ViewerGroupChoice"][] | null;
             /** @description This viewer's latest changes, newest first. */
             history: components["schemas"]["ViewerHistoryEntry"][];
             login: string;
@@ -8450,6 +8508,31 @@ export interface components {
             twitch_user_id: string;
             vip: boolean;
         };
+        /** @description `name` is the streamer's text: render it as text. */
+        ViewerGroup: {
+            /** @description `#rrggbb`. */
+            color: string;
+            id: string;
+            /** Format: int64 */
+            members: number;
+            name: string;
+            /** @description Whether chat shows its tag. */
+            show_in_chat: boolean;
+        };
+        ViewerGroupBody: {
+            color: string;
+            name: string;
+            show_in_chat: boolean;
+        };
+        ViewerGroupChoice: components["schemas"]["ViewerGroupTag"] & {
+            member: boolean;
+        };
+        /** @description A custom group for a tag or a filter. `name` is the streamer's text: render it as text. `color` is `#rrggbb`. */
+        ViewerGroupTag: {
+            color: string;
+            id: string;
+            name: string;
+        };
         /** @description One change made by hand. `user_name` and `reason` are raw text: escape them when rendering. */
         ViewerHistoryEntry: {
             /** Format: int32 */
@@ -8457,6 +8540,8 @@ export interface components {
             /** @description RFC 3339. */
             at: string;
             business_day?: string | null;
+            /** @description The group's name when it was joined or left. */
+            group?: string | null;
             kind: components["schemas"]["ViewerChangeKind"];
             reason?: string | null;
             twitch_user_id: string;
@@ -8465,6 +8550,8 @@ export interface components {
         ViewerList: {
             /** @description The first per-viewer counter's name; `null` without one (or with counters off). */
             counter_name?: string | null;
+            /** @description Every custom group, for the tags and the filter; `null` with custom groups off. */
+            groups?: components["schemas"]["ViewerGroupTag"][] | null;
             /** @description Most recently seen first. */
             items: components["schemas"]["ViewerListItem"][];
             /**
@@ -8494,6 +8581,8 @@ export interface components {
              */
             count: number;
             display_name: string;
+            /** @description The custom groups they are in; empty with custom groups off. */
+            group_ids: string[];
             last_seen_at: string;
             login: string;
             moderator: boolean;
@@ -19219,6 +19308,8 @@ export interface operations {
                 /** @description Part of the login or display name. */
                 search?: string;
                 role?: "moderator" | "vip" | "subscriber" | "test";
+                /** @description A custom group's ID; ignored with custom groups off. */
+                group?: string;
                 offset?: number;
                 /** @description Page size, 1 to 200; 50 without one. */
                 limit?: number;
@@ -19287,6 +19378,180 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_viewer_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerGroup"][];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_viewer_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewViewerGroup"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewerGroup"];
+                };
+            };
+            /** @description `viewers.invalid_group_name` or `viewers.invalid_color` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.group_name_taken` or `viewers.too_many_groups` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_viewer_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewerGroupBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `viewers.invalid_group_name` or `viewers.invalid_color` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.group_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.group_name_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_viewer_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `viewers.group_not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -19476,6 +19741,82 @@ export interface operations {
                 };
             };
             /** @description `viewers.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    join_viewer_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `viewers.group_not_found`: no such group, or no such viewer */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `viewers.storage_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    leave_viewer_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                twitch_user_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `viewers.group_not_found`: no such group, or no such viewer */
             404: {
                 headers: {
                     [name: string]: unknown;

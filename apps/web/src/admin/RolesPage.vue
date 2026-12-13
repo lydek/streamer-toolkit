@@ -1,58 +1,227 @@
 <template>
-  <!-- 自訂身分組: the streamer's own viewer groups. Drawn ahead of its backend (dev mode only). -->
-  <FullPage>
+  <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
+  <FullPage without-twitch>
     <div class="tbl-wrap roles">
-      <table v-if="preview" class="table">
-        <thead>
-          <tr>
-            <th scope="col">{{ t('viewers.groups.name') }}</th>
-            <th scope="col">{{ t('viewers.groups.color') }}</th>
-            <th scope="col" class="num">{{ t('viewers.groups.count') }}</th>
-            <th scope="col">{{ t('viewers.groups.inChat') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="g in preview.groups" :key="g.name">
-            <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
-            <td :data-label="t('viewers.groups.color')"><span class="swatch" :style="{ background: g.color }" aria-hidden="true"></span>{{ g.color }}</td>
-            <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
-            <td :data-label="t('viewers.groups.inChat')"><ToggleSwitch :model-value="g.inChat" disabled :aria-label="`${t('viewers.groups.inChat')}：${g.name}`" /></td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-else class="empty"><i class="pi pi-tags" aria-hidden="true"></i><b>{{ t('viewers.groups.empty') }}</b></div>
+      <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
+      <template v-else-if="list">
+        <table v-if="list.length" class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t('viewers.groups.name') }}</th>
+              <th scope="col">{{ t('viewers.groups.color') }}</th>
+              <th scope="col" class="num">{{ t('viewers.groups.count') }}</th>
+              <th scope="col">{{ t('viewers.groups.inChat') }}</th>
+              <th scope="col"><span class="sr-only">{{ t('viewers.groups.edit') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="g in list" :key="g.id">
+              <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
+              <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
+              <td :data-label="t('viewers.groups.count')" class="num">{{ g.members }}</td>
+              <td :data-label="t('viewers.groups.inChat')">
+                <ToggleSwitch :model-value="g.show_in_chat" :aria-label="t('viewers.groups.show', { name: g.name })" @update:model-value="(on: boolean) => show(g, on)" />
+              </td>
+              <td class="end"><Button icon="pi pi-pencil" text :data-edit="g.id" :aria-label="t('viewers.groups.editLabel', { name: g.name })" @click="open(g)" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-else class="empty"><i class="pi pi-tags" aria-hidden="true"></i><b>{{ t('viewers.groups.empty') }}</b></div>
+      </template>
       <div class="tbl-foot">
-        <span class="note">{{ t('viewers.groups.note') }}</span>
-        <Button :label="t('viewers.groups.add')" icon="pi pi-plus" text disabled />
+        <span class="muted">{{ t('viewers.groups.note') }}</span>
+        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" text @click="open()" />
       </div>
     </div>
+    <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title">
+      <form @submit.prevent="save">
+        <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
+        <div class="field">
+          <label for="gr-name">{{ t('viewers.groups.field') }}</label>
+          <InputText id="gr-name" v-model="name" maxlength="20" autocomplete="off" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
+        </div>
+        <div class="field">
+          <label for="gr-color">{{ t('viewers.groups.color') }}</label>
+          <input id="gr-color" v-model="color" type="color" />
+        </div>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <div class="buttons sheet-actions">
+          <Button v-if="editing" :label="t('viewers.groups.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="askRemove" />
+          <Button :label="t('viewers.groups.cancel')" severity="secondary" text @click="dialog?.close()" />
+          <Button type="submit" :label="t('viewers.groups.save')" :disabled="busy" />
+        </div>
+      </form>
+      <!-- Inside the dialog, so it opens over it. -->
+      <FeatureConfirm ref="confirm" />
+    </AppDialog>
   </FullPage>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
 import ToggleSwitch from 'openvue/toggleswitch'
-import { shallowRef } from 'vue'
+import { useToast } from 'openvue/usetoast'
+import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
+import { ApiError, type Schemas, api, client } from './api'
+import FeatureConfirm from './FeatureConfirm.vue'
 import FullPage from './FullPage.vue'
+import RoleChip from './RoleChip.vue'
+import { errorToast, successToast } from './toasts'
+
+type Group = Schemas['ViewerGroup']
 
 const { t } = useI18n()
-const preview = shallowRef<typeof import('./preview/viewers')>()
-// Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('./preview/viewers').then((m) => (preview.value = m))
+const toast = useToast()
+const dialog = ref<InstanceType<typeof AppDialog>>()
+const confirm = ref<InstanceType<typeof FeatureConfirm>>()
+const addButton = ref<{ $el: HTMLElement }>()
+const list = shallowRef<Group[]>()
+const failed = ref('')
+const editing = ref<Group>()
+const name = ref('')
+const color = ref('')
+const error = ref('')
+const busy = ref(false)
+
+const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
+
+async function load() {
+  try {
+    list.value = await api(client.GET('/api/admin/viewers/groups'))
+    failed.value = ''
+  } catch (e) {
+    failed.value = message(e)
+  }
+}
+
+const path = (g: Group) => ({ params: { path: { group_id: g.id } } })
+
+async function show(g: Group, on: boolean) {
+  try {
+    await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(g), body: { name: g.name, color: g.color, show_in_chat: on } }))
+  } catch (e) {
+    toast.add(errorToast(message(e)))
+  }
+  // Either way the switch shows what is stored.
+  await load()
+}
+
+function open(group?: Group) {
+  editing.value = group
+  name.value = group?.name ?? ''
+  color.value = group?.color ?? '#a78bfa'
+  error.value = ''
+  dialog.value?.open()
+}
+// An IME confirms a word with Enter; that one must not submit.
+function onEnter(e: KeyboardEvent) {
+  if (e.isComposing) e.preventDefault()
+}
+
+async function save() {
+  if (busy.value) return
+  busy.value = true
+  const edited = editing.value
+  const body = { name: name.value.trim(), color: color.value }
+  try {
+    if (edited) await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(edited), body: { ...body, show_in_chat: edited.show_in_chat } }))
+    else await api(client.POST('/api/admin/viewers/groups', { body }))
+  } catch (e) {
+    // The Host's rules are the only ones: what it refuses is said in the dialog.
+    error.value = message(e)
+    return
+  } finally {
+    busy.value = false
+  }
+  dialog.value?.close()
+  toast.add(successToast(t('viewers.groups.saved', { name: body.name })))
+  await load()
+  await nextTick()
+  // The row was drawn again: the focus goes back to it by ID.
+  if (edited) document.querySelector<HTMLElement>(`[data-edit="${edited.id}"]`)?.focus()
+  else addButton.value?.$el.focus()
+}
+
+function askRemove() {
+  const group = editing.value!
+  confirm.value?.ask({
+    title: t('viewers.groups.deleteTitle', { name: group.name }),
+    text: t('viewers.groups.deleteText', { n: group.members }),
+    lines: [],
+    ok: t('viewers.groups.delete'),
+    then: () => void remove(group),
+  })
+}
+
+async function remove(group: Group) {
+  try {
+    await api(client.DELETE('/api/admin/viewers/groups/{group_id}', path(group)))
+  } catch (e) {
+    return void toast.add(errorToast(message(e)))
+  }
+  dialog.value?.close()
+  toast.add(successToast(t('viewers.groups.deleted', { name: group.name })))
+  await load()
+  await nextTick()
+  addButton.value?.$el.focus()
+}
+
+void load()
 </script>
 
 <style scoped>
-.swatch {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-inline-end: 0.5rem;
-  border-radius: 50%;
-  vertical-align: -0.0625rem;
-}
-
 .roles {
   max-width: 52rem;
+}
+
+.end {
+  text-align: end;
+}
+
+.muted {
+  color: var(--p-text-muted-color);
+}
+
+.none {
+  margin: 0;
+  padding: 1rem;
+}
+
+.group-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.field input[type='color'] {
+  width: 4rem;
+  height: 2.5rem;
+  padding: 0.125rem;
+  border: 1px solid var(--p-surface-600);
+  border-radius: 6px;
+  background: none;
+}
+
+.error {
+  color: var(--p-red-400);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.delete {
+  margin-inline-end: auto;
 }
 </style>

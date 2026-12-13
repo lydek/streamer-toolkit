@@ -12479,6 +12479,15 @@
             }
           },
           {
+            "name": "group",
+            "in": "query",
+            "description": "A custom group's ID; ignored with custom groups off.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "required": false,
@@ -12577,6 +12586,207 @@
             }
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/groups": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Oldest first.",
+        "operationId": "list_viewer_groups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ViewerGroup"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "add_viewer_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewViewerGroup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`viewers.invalid_group_name` or `viewers.invalid_color`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`viewers.group_name_taken` or `viewers.too_many_groups`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/groups/{group_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "set_viewer_group",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewerGroupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "400": {
+            "description": "`viewers.invalid_group_name` or `viewers.invalid_color`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`viewers.group_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`viewers.group_name_taken`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The viewers in it stay.",
+        "operationId": "delete_viewer_group",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`viewers.group_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
             "content": {
               "application/json": {
                 "schema": {
@@ -12799,6 +13009,102 @@
           },
           "404": {
             "description": "`viewers.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/viewers/{twitch_user_id}/groups/{group_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "join_viewer_group",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`viewers.group_not_found`: no such group, or no such viewer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`viewers.storage_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "leave_viewer_group",
+        "parameters": [
+          {
+            "name": "twitch_user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`viewers.group_not_found`: no such group, or no such viewer",
             "content": {
               "application/json": {
                 "schema": {
@@ -20252,6 +20558,23 @@
           }
         }
       },
+      "NewViewerGroup": {
+        "type": "object",
+        "required": [
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 20 characters."
+          }
+        }
+      },
       "NotEnoughStamps": {
         "type": "object",
         "description": "More than is available; nothing was deducted.",
@@ -25543,7 +25866,9 @@
           "check_in",
           "deduction",
           "marked_test",
-          "unmarked_test"
+          "unmarked_test",
+          "joined",
+          "left"
         ]
       },
       "ViewerCheckin": {
@@ -25733,6 +26058,16 @@
             "type": "string",
             "description": "RFC 3339."
           },
+          "groups": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ViewerGroupChoice"
+            },
+            "description": "Every custom group, with whether this viewer is in it; `null` with custom groups off."
+          },
           "history": {
             "type": "array",
             "items": {
@@ -25758,6 +26093,94 @@
           },
           "vip": {
             "type": "boolean"
+          }
+        }
+      },
+      "ViewerGroup": {
+        "type": "object",
+        "description": "`name` is the streamer's text: render it as text.",
+        "required": [
+          "id",
+          "name",
+          "color",
+          "show_in_chat",
+          "members"
+        ],
+        "properties": {
+          "color": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "show_in_chat": {
+            "type": "boolean",
+            "description": "Whether chat shows its tag."
+          }
+        }
+      },
+      "ViewerGroupBody": {
+        "type": "object",
+        "required": [
+          "name",
+          "color",
+          "show_in_chat"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "show_in_chat": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ViewerGroupChoice": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ViewerGroupTag"
+          },
+          {
+            "type": "object",
+            "required": [
+              "member"
+            ],
+            "properties": {
+              "member": {
+                "type": "boolean"
+              }
+            }
+          }
+        ]
+      },
+      "ViewerGroupTag": {
+        "type": "object",
+        "description": "A custom group for a tag or a filter. `name` is the streamer's text: render it as text. `color` is `#rrggbb`.",
+        "required": [
+          "id",
+          "name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -25788,6 +26211,13 @@
               "string",
               "null"
             ]
+          },
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The group's name when it was joined or left."
           },
           "kind": {
             "$ref": "#/components/schemas/ViewerChangeKind"
@@ -25821,6 +26251,16 @@
               "null"
             ],
             "description": "The first per-viewer counter's name; `null` without one (or with counters off)."
+          },
+          "groups": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ViewerGroupTag"
+            },
+            "description": "Every custom group, for the tags and the filter; `null` with custom groups off."
           },
           "items": {
             "type": "array",
@@ -25858,6 +26298,7 @@
           "vip",
           "subscriber",
           "test",
+          "group_ids",
           "checkins",
           "count",
           "last_seen_at"
@@ -25882,6 +26323,13 @@
           },
           "display_name": {
             "type": "string"
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The custom groups they are in; empty with custom groups off."
           },
           "last_seen_at": {
             "type": "string"

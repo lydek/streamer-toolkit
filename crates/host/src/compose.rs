@@ -601,6 +601,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clips::routes(clips),
         admin::viewer_list::routes(admin.clone()),
         admin::viewer_details::change_routes(config.db.clone(), bus.clone()),
+        admin::viewer_groups::routes(config.db.clone(), bus.clone()),
         shoutout_suggestions::routes(shoutout_suggestions::SuggestionsState {
             pool: config.db.clone(),
             shoutouts: shoutouts.clone(),

@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import ModesPage from './ModesPage.vue'
-import RolesPage from './RolesPage.vue'
 import ChatFilterPage from './ChatFilterPage.vue'
 import AvatarPage from './AvatarPage.vue'
 import CaptionsPage from './CaptionsPage.vue'
@@ -37,15 +36,6 @@ describe('模式', () => {
     expect(w.get('h1').text()).toBe(t('pages.modes.name'))
     expect(w.get('.empty').text()).toBe(t('modes.empty'))
     expect(button(w, t('modes.fromObs')).attributes('disabled')).toBeDefined()
-  })
-})
-
-describe('自訂身分組', () => {
-  it('shows no custom roles, with adding one disabled', async () => {
-    const w = await page(RolesPage, '/roles')
-    expect(w.get('h1').text()).toBe(t('pages.roles.name'))
-    expect(w.get('.empty').text()).toBe(t('viewers.groups.empty'))
-    expect(button(w, t('viewers.groups.add')).attributes('disabled')).toBeDefined()
   })
 })
 

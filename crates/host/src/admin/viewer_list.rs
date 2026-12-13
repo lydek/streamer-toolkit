@@ -3,6 +3,7 @@
 
 use super::rewards::broadcaster_with;
 use super::stream_info::urlencode;
+use super::viewer_groups::ViewerGroupTag;
 use super::*;
 use axum::extract::{Query, rejection::QueryRejection};
 use utoipa::IntoParams;
@@ -51,6 +52,8 @@ pub(crate) struct ViewerListQuery {
     search: Option<String>,
     #[param(inline)]
     role: Option<ViewerRole>,
+    /// A custom group's ID; ignored with custom groups off.
+    group: Option<String>,
     offset: Option<u32>,
     /// Page size, 1 to 200; 50 without one.
     limit: Option<u32>,
@@ -69,6 +72,8 @@ pub(crate) struct ViewerListItem {
     subscriber: bool,
     /// A test account.
     test: bool,
+    /// The custom groups they are in; empty with custom groups off.
+    group_ids: Vec<String>,
     /// Lifetime check-ins; 0 while check-ins are off.
     checkins: u64,
     /// The count in the first per-viewer counter; 0 without one.
@@ -84,6 +89,9 @@ pub(crate) struct ViewerList {
     matching: u64,
     /// How many viewers there are at all.
     total: u64,
+    /// Every custom group, for the tags and the filter; `null` with custom groups off.
+    #[schema(nullable)]
+    groups: Option<Vec<ViewerGroupTag>>,
     /// Whether check-ins are on, so their totals are worth a column.
     show_checkins: bool,
     /// The first per-viewer counter's name; `null` without one (or with counters off).
@@ -119,6 +127,7 @@ pub(super) async fn list_viewer_directory(
     if !(1..=PAGE_MAX).contains(&limit) {
         return invalid();
     }
+    let show_groups = s.modules.is_enabled(modules::ROLES);
     let listing = viewers::Listing {
         search: q.search.as_deref().unwrap_or_default(),
         role: q.role.map(|r| match r {
@@ -127,6 +136,7 @@ pub(super) async fn list_viewer_directory(
             ViewerRole::Subscriber => viewers::RoleFilter::Subscriber,
             ViewerRole::Test => viewers::RoleFilter::Test,
         }),
+        group: q.group.as_deref().filter(|_| show_groups),
         offset: q.offset.unwrap_or(0),
         limit,
     };
@@ -139,6 +149,16 @@ pub(super) async fn list_viewer_directory(
         .iter()
         .map(|v| v.twitch_user_id.clone())
         .collect();
+    let (groups, mut memberships) = match show_groups {
+        true => match tokio::try_join!(viewers::groups(&s.db), viewers::memberships(&s.db, &ids)) {
+            Ok((groups, of)) => (
+                Some(groups.into_iter().map(ViewerGroupTag::from).collect()),
+                of,
+            ),
+            Err(e) => return storage_error(e),
+        },
+        false => (None, Default::default()),
+    };
     let show_checkins = s.modules.is_enabled(modules::CHECKIN);
     let totals = match show_checkins {
         true => match checkin::totals_of(&s.db, &ids).await {
@@ -162,6 +182,7 @@ pub(super) async fn list_viewer_directory(
         .items
         .into_iter()
         .map(|v| ViewerListItem {
+            group_ids: memberships.remove(&v.twitch_user_id).unwrap_or_default(),
             checkins: totals.get(&v.twitch_user_id).copied().unwrap_or(0),
             count: counts.get(&v.twitch_user_id).copied().unwrap_or(0),
             twitch_user_id: v.twitch_user_id,
@@ -179,6 +200,7 @@ pub(super) async fn list_viewer_directory(
         items,
         matching: page.matching,
         total: page.all,
+        groups,
         show_checkins,
         counter_name,
     })

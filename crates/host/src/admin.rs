@@ -61,6 +61,7 @@ pub(super) mod singing_booth;
 pub(super) mod stream_info;
 pub(super) mod twitch_account;
 pub(super) mod viewer_details;
+pub(super) mod viewer_groups;
 pub(super) mod viewer_list;
 
 use self::raids::{cancel_raid, live_channels, raid_settings, set_raid_settings, start_raid};

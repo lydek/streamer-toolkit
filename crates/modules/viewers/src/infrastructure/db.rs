@@ -3,6 +3,7 @@
 use sqlx::{SqliteConnection, SqlitePool, migrate::Migrator};
 
 use crate::application::{Pending, Recorded, RepositoryError, ViewerRepository};
+use crate::domain::{self, InvalidGroup};
 use toolkit_core::time::{self, Timestamp};
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
@@ -191,6 +192,8 @@ pub struct Listing<'a> {
     /// Part of the login or display name (ASCII letters ignoring case); blank lists everyone.
     pub search: &'a str,
     pub role: Option<RoleFilter>,
+    /// Only the members of this custom group.
+    pub group: Option<&'a str>,
     pub offset: u32,
     pub limit: u32,
 }
@@ -240,15 +243,7 @@ pub async fn set_test(
         } else {
             ChangeKind::UnmarkedTest
         };
-        sqlx::query(
-            "INSERT INTO viewer_changes (id, twitch_user_id, kind, changed_at) VALUES (?, ?, ?, ?)",
-        )
-        .bind(uuid::Uuid::now_v7().to_string())
-        .bind(twitch_user_id)
-        .bind(kind.as_str())
-        .bind(time::micros(Timestamp::now()))
-        .execute(&mut *tx)
-        .await?;
+        note(&mut tx, twitch_user_id, kind, None).await?;
         tx.commit().await?;
         return Ok(true);
     }
@@ -258,14 +253,39 @@ pub async fn set_test(
         .await
 }
 
-/// Takes someone out of the directory, with their test flag and history here; `false` when they are not in it. Seen
+/// Adds a line to the history of the viewer list.
+async fn note(
+    tx: &mut SqliteConnection,
+    twitch_user_id: &str,
+    kind: ChangeKind,
+    group_name: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO viewer_changes (id, twitch_user_id, kind, group_name, changed_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(uuid::Uuid::now_v7().to_string())
+    .bind(twitch_user_id)
+    .bind(kind.as_str())
+    .bind(group_name)
+    .bind(time::micros(Timestamp::now()))
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+/// Takes someone out of the directory, with their groups, test flag and history here; `false` when they are not in it. Seen
 /// again, they come back as a new viewer. Other modules' records of them stay.
 pub async fn delete(pool: &SqlitePool, twitch_user_id: &str) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM viewer_changes WHERE twitch_user_id = ?")
-        .bind(twitch_user_id)
-        .execute(&mut *tx)
-        .await?;
+    for sql in [
+        "DELETE FROM viewer_changes WHERE twitch_user_id = ?",
+        "DELETE FROM viewer_group_members WHERE twitch_user_id = ?",
+    ] {
+        sqlx::query(sql)
+            .bind(twitch_user_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     let found = sqlx::query("DELETE FROM viewers WHERE twitch_user_id = ?")
         .bind(twitch_user_id)
         .execute(&mut *tx)
@@ -280,6 +300,10 @@ pub async fn delete(pool: &SqlitePool, twitch_user_id: &str) -> Result<bool, sql
 pub enum ChangeKind {
     MarkedTest,
     UnmarkedTest,
+    /// Added to a custom group.
+    Joined,
+    /// Taken out of one.
+    Left,
 }
 
 impl ChangeKind {
@@ -287,6 +311,8 @@ impl ChangeKind {
         match self {
             Self::MarkedTest => "marked_test",
             Self::UnmarkedTest => "unmarked_test",
+            Self::Joined => "joined",
+            Self::Left => "left",
         }
     }
 }
@@ -298,6 +324,8 @@ pub struct Change {
     /// Raw viewer text.
     pub display_name: String,
     pub kind: ChangeKind,
+    /// The group joined or left, as it was called then.
+    pub group_name: Option<String>,
     /// UTC, RFC 3339.
     pub at: String,
 }
@@ -308,8 +336,8 @@ pub async fn changes(
     twitch_user_id: Option<&str>,
     limit: u32,
 ) -> Result<Vec<Change>, sqlx::Error> {
-    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
-        "SELECT c.twitch_user_id, v.display_name, c.kind, c.changed_at FROM viewer_changes c \
+    let rows: Vec<(String, String, String, Option<String>, String)> = sqlx::query_as(
+        "SELECT c.twitch_user_id, v.display_name, c.kind, c.group_name, c.changed_at FROM viewer_changes c \
          JOIN viewers v ON v.twitch_user_id = c.twitch_user_id WHERE ?1 IS NULL OR c.twitch_user_id = ?1 \
          ORDER BY c.changed_at DESC, c.id DESC LIMIT ?2",
     )
@@ -319,18 +347,205 @@ pub async fn changes(
     .await?;
     Ok(rows
         .into_iter()
-        .filter_map(|(twitch_user_id, display_name, kind, at)| {
-            let kind = [ChangeKind::MarkedTest, ChangeKind::UnmarkedTest]
+        .filter_map(|(twitch_user_id, display_name, kind, group_name, at)| {
+            use ChangeKind::{Joined, Left, MarkedTest, UnmarkedTest};
+            let kind = [MarkedTest, UnmarkedTest, Joined, Left]
                 .into_iter()
                 .find(|k| k.as_str() == kind)?;
             Some(Change {
                 twitch_user_id,
                 display_name,
                 kind,
+                group_name,
                 at: at.parse::<Timestamp>().map(time::millis).unwrap_or(at),
             })
         })
         .collect())
+}
+
+/// A custom group. `name` is the streamer's text: render it as text.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    /// `#rrggbb`.
+    pub color: String,
+    pub show_in_chat: bool,
+    pub members: i64,
+}
+
+/// Every custom group with how many viewers are in it, oldest first.
+pub async fn groups(pool: &SqlitePool) -> Result<Vec<Group>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT g.id, g.name, g.color, g.show_in_chat, \
+         (SELECT COUNT(*) FROM viewer_group_members m WHERE m.group_id = g.id) AS members \
+         FROM viewer_groups g ORDER BY g.id",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// The group IDs of each of these viewers who is in one.
+pub async fn memberships(
+    pool: &SqlitePool,
+    twitch_user_ids: &[String],
+) -> Result<std::collections::HashMap<String, Vec<String>>, sqlx::Error> {
+    let mut of = std::collections::HashMap::<String, Vec<String>>::new();
+    if twitch_user_ids.is_empty() {
+        return Ok(of);
+    }
+    let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "SELECT twitch_user_id, group_id FROM viewer_group_members WHERE twitch_user_id IN (",
+    );
+    let mut list = q.separated(", ");
+    for id in twitch_user_ids {
+        list.push_bind(id);
+    }
+    q.push(") ORDER BY group_id");
+    let rows: Vec<(String, String)> = q.build_query_as().fetch_all(pool).await?;
+    for (viewer, group) in rows {
+        of.entry(viewer).or_default().push(group);
+    }
+    Ok(of)
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum GroupError {
+    #[error("group rule broken: {0:?}")]
+    Invalid(InvalidGroup),
+    #[error("no such group")]
+    NotFound,
+    #[error(transparent)]
+    Storage(#[from] sqlx::Error),
+}
+
+impl From<InvalidGroup> for GroupError {
+    fn from(e: InvalidGroup) -> Self {
+        Self::Invalid(e)
+    }
+}
+
+/// Every group's ID and name, inside a write.
+async fn group_names(tx: &mut SqliteConnection) -> Result<Vec<(String, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT id, name FROM viewer_groups")
+        .fetch_all(tx)
+        .await
+}
+
+/// Adds a group, shown in chat.
+pub async fn create_group(pool: &SqlitePool, name: &str, color: &str) -> Result<Group, GroupError> {
+    let mut tx = pool.begin().await?;
+    let taken: Vec<String> = group_names(&mut tx)
+        .await?
+        .into_iter()
+        .map(|g| g.1)
+        .collect();
+    let (name, color) = domain::group(name, color, &taken)?;
+    domain::room_for_group(taken.len())?;
+    let id = uuid::Uuid::now_v7().to_string();
+    sqlx::query("INSERT INTO viewer_groups (id, name, color) VALUES (?, ?, ?)")
+        .bind(&id)
+        .bind(&name)
+        .bind(&color)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Group {
+        id,
+        name,
+        color,
+        show_in_chat: true,
+        members: 0,
+    })
+}
+
+pub async fn update_group(
+    pool: &SqlitePool,
+    id: &str,
+    name: &str,
+    color: &str,
+    show_in_chat: bool,
+) -> Result<(), GroupError> {
+    let mut tx = pool.begin().await?;
+    let groups = group_names(&mut tx).await?;
+    if !groups.iter().any(|g| g.0 == id) {
+        return Err(GroupError::NotFound);
+    }
+    let others: Vec<String> = groups
+        .into_iter()
+        .filter(|g| g.0 != id)
+        .map(|g| g.1)
+        .collect();
+    let (name, color) = domain::group(name, color, &others)?;
+    sqlx::query("UPDATE viewer_groups SET name = ?, color = ?, show_in_chat = ? WHERE id = ?")
+        .bind(name)
+        .bind(color)
+        .bind(show_in_chat)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Removes a group and its memberships; the viewers stay. `false` when there is none.
+pub async fn delete_group(pool: &SqlitePool, id: &str) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM viewer_group_members WHERE group_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    let found = sqlx::query("DELETE FROM viewer_groups WHERE id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        == 1;
+    tx.commit().await?;
+    Ok(found)
+}
+
+/// Puts a viewer of the directory into a group or takes them out, noting it in the history when that changes
+/// anything; `false` when there is no such viewer or group.
+pub async fn set_member(
+    pool: &SqlitePool,
+    group_id: &str,
+    twitch_user_id: &str,
+    member: bool,
+) -> Result<bool, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let name: Option<String> = sqlx::query_scalar(
+        "SELECT g.name FROM viewer_groups g, viewers v WHERE g.id = ? AND v.twitch_user_id = ?",
+    )
+    .bind(group_id)
+    .bind(twitch_user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(name) = name else {
+        return Ok(false);
+    };
+    let sql = if member {
+        "INSERT INTO viewer_group_members (group_id, twitch_user_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM viewer_group_members WHERE group_id = ? AND twitch_user_id = ?"
+    };
+    let changed = sqlx::query(sql)
+        .bind(group_id)
+        .bind(twitch_user_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        == 1;
+    if changed {
+        let kind = if member {
+            ChangeKind::Joined
+        } else {
+            ChangeKind::Left
+        };
+        note(&mut tx, twitch_user_id, kind, Some(&name)).await?;
+        tx.commit().await?;
+    }
+    Ok(true)
 }
 
 /// The stored times as the API gives them: to the millisecond.
@@ -388,6 +603,11 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
             Some(RoleFilter::Test) => q.push(" AND is_test"),
             None => q,
         };
+        if let Some(group) = listing.group {
+            q.push(" AND twitch_user_id IN (SELECT twitch_user_id FROM viewer_group_members WHERE group_id = ");
+            q.push_bind(group.to_owned());
+            q.push(")");
+        }
     }
     let mut count = sqlx::QueryBuilder::new("SELECT COUNT(*) FROM viewers");
     narrow(&mut count, listing);

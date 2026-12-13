@@ -188,7 +188,7 @@ export const GROUPS: TabGroup[] = [
       icon: 'pi pi-users',
       pages: [
         { path: '/viewers', label: 'pages.viewers.name', icon: 'pi pi-users', tint: 'blue' },
-        { ...soon('/roles', 'roles', 'pi pi-tags'), tint: 'blue' },
+        { path: '/roles', label: 'pages.roles.name', icon: 'pi pi-tags', tint: 'blue' },
       ],
     },
     { id: 'leaderboard', icon: 'pi pi-trophy', pages: [{ path: '/leaderboard', label: 'pages.leaderboard.name', icon: 'pi pi-trophy', tint: 'yellow' }] },

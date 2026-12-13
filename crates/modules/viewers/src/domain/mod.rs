@@ -2,6 +2,51 @@
 
 use toolkit_core::events::{Alert, ChannelPointsRedemption, ChatBadge, ChatMessage};
 
+/// Most custom groups there can be.
+const MAX_GROUPS: usize = 20;
+/// Names that would read as a Twitch role or a filter of the viewer list.
+const RESERVED: [&str; 6] = ["全部", "實況主", "管理員", "vip", "訂閱者", "測試帳號"];
+
+/// Why a custom group cannot be saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvalidGroup {
+    /// Not 1 to 20 characters of plain text.
+    Name,
+    /// Another group or a reserved word has this name, ignoring case.
+    NameTaken,
+    /// Not `#rrggbb`.
+    Color,
+    /// There are [`MAX_GROUPS`] already.
+    Full,
+}
+
+/// The name and colour a group is stored with. `others`: the names of the other groups. The colour goes into overlay
+/// CSS, so nothing but `#rrggbb` passes.
+pub(crate) fn group(
+    name: &str,
+    color: &str,
+    others: &[String],
+) -> Result<(String, String), InvalidGroup> {
+    let name = name.trim();
+    if !(1..=20).contains(&name.chars().count()) || name.chars().any(char::is_control) {
+        return Err(InvalidGroup::Name);
+    }
+    let lower = name.to_lowercase();
+    if RESERVED.contains(&lower.as_str()) || others.iter().any(|o| o.to_lowercase() == lower) {
+        return Err(InvalidGroup::NameTaken);
+    }
+    let hex = color.strip_prefix('#').ok_or(InvalidGroup::Color)?;
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(InvalidGroup::Color);
+    }
+    Ok((name.to_owned(), color.to_ascii_lowercase()))
+}
+
+/// Whether one more group fits beside `count`.
+pub(crate) fn room_for_group(count: usize) -> Result<(), InvalidGroup> {
+    (count < MAX_GROUPS).then_some(()).ok_or(InvalidGroup::Full)
+}
+
 /// The roles a chat message's badges show.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Roles {
@@ -97,5 +142,40 @@ mod tests {
             occurred_at: "2026-11-19T10:00:00Z".into(),
         };
         assert_eq!(Sighting::from_alert(&anonymous), None);
+    }
+
+    #[test]
+    fn a_group_needs_a_free_plain_name_and_a_hex_colour() {
+        let others = vec!["繪師".to_owned(), "Artist".to_owned()];
+        let ok = group("  老觀眾 ", "#FAcc15", &others).unwrap();
+        assert_eq!(ok, ("老觀眾".into(), "#facc15".into()));
+        assert!(group(&"字".repeat(20), "#000000", &others).is_ok());
+        for (name, why) in [
+            ("", InvalidGroup::Name),
+            ("   ", InvalidGroup::Name),
+            ("a\nb", InvalidGroup::Name),
+            (&"字".repeat(21), InvalidGroup::Name),
+            ("artist", InvalidGroup::NameTaken),
+            ("繪師", InvalidGroup::NameTaken),
+            ("Vip", InvalidGroup::NameTaken),
+            ("全部", InvalidGroup::NameTaken),
+            ("實況主", InvalidGroup::NameTaken),
+            ("管理員", InvalidGroup::NameTaken),
+            ("訂閱者", InvalidGroup::NameTaken),
+            ("測試帳號", InvalidGroup::NameTaken),
+        ] {
+            assert_eq!(group(name, "#000000", &others), Err(why), "{name:?}");
+        }
+        for color in [
+            "", "000000", "#00000", "#0000000", "#00000g", "red", "#fff;}",
+        ] {
+            assert_eq!(
+                group("新", color, &others),
+                Err(InvalidGroup::Color),
+                "{color}"
+            );
+        }
+        assert!(room_for_group(19).is_ok());
+        assert_eq!(room_for_group(20), Err(InvalidGroup::Full));
     }
 }

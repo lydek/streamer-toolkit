@@ -430,3 +430,150 @@ async fn a_test_account_leaves_the_rankings_and_deleting_keeps_the_check_ins() {
     assert_eq!(body["code"], "viewers.not_found");
     assert_eq!(mark("1", true).await, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn custom_groups_tag_filter_and_are_kept_while_switched_off() {
+    let app = app_with_viewers(&Channel::default(), SCOPES).await;
+    let get_json = async |uri: &str| {
+        let (status, body) = call(&app, Method::GET, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {body}");
+        body
+    };
+    let switch = async |on: bool| {
+        let body = serde_json::json!({ "enabled": on, "close": true });
+        let (status, _) = send(&app, Method::PUT, "/api/admin/modules/roles", Some(body)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    };
+    let add = async |name: &str, color: &str| {
+        let body = serde_json::json!({ "name": name, "color": color });
+        send(&app, Method::POST, "/api/admin/viewers/groups", Some(body)).await
+    };
+    switch(true).await;
+    let (status, artist) = add("繪師", "#F472B6").await;
+    assert_eq!(status, StatusCode::CREATED, "{artist}");
+    assert_eq!(artist["color"], "#f472b6");
+    let id = artist["id"].as_str().unwrap().to_owned();
+    for (name, color, status, code) in [
+        (" ", "#000000", 400, "viewers.invalid_group_name"),
+        ("繪師", "#000000", 409, "viewers.group_name_taken"),
+        ("VIP", "#000000", 409, "viewers.group_name_taken"),
+        ("新", "red", 400, "viewers.invalid_color"),
+    ] {
+        let (got, body) = add(name, color).await;
+        assert_eq!(
+            (got.as_u16(), body["code"].as_str()),
+            (status, Some(code)),
+            "{name}"
+        );
+    }
+    // Twenty at most.
+    for n in 2..=20 {
+        assert_eq!(
+            add(&format!("組{n}"), "#000000").await.0,
+            StatusCode::CREATED,
+            "{n}"
+        );
+    }
+    assert_eq!(
+        add("第21組", "#000000").await.1["code"],
+        "viewers.too_many_groups"
+    );
+
+    let membership = format!("/api/admin/viewers/1/groups/{id}");
+    for _ in 0..2 {
+        assert_eq!(
+            call(&app, Method::PUT, &membership).await.0,
+            StatusCode::NO_CONTENT
+        );
+    }
+    let (status, body) = call(
+        &app,
+        Method::PUT,
+        &format!("/api/admin/viewers/404404/groups/{id}"),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::NOT_FOUND, Some("viewers.group_not_found"))
+    );
+
+    // A new login and name keep the viewer in the group: membership goes by the user ID.
+    let rename = serde_json::json!({ "name": "畫師", "color": "#000001", "show_in_chat": false });
+    let one = format!("/api/admin/viewers/groups/{id}");
+    assert_eq!(
+        send(&app, Method::PUT, &one, Some(rename)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let groups = get_json("/api/admin/viewers/groups").await;
+    assert_eq!(
+        (
+            &groups[0]["name"],
+            &groups[0]["members"],
+            &groups[0]["show_in_chat"]
+        ),
+        (&"畫師".into(), &1.into(), &false.into())
+    );
+    let list = get_json(&format!("/api/admin/viewers?group={id}")).await;
+    assert_eq!(ids(&list), ["1"]);
+    assert_eq!(list["items"][0]["group_ids"], serde_json::json!([id]));
+    assert_eq!(list["groups"].as_array().unwrap().len(), 20);
+    let details = get_json("/api/admin/viewers/1").await;
+    assert_eq!(
+        (
+            &details["groups"][0]["name"],
+            &details["groups"][0]["member"]
+        ),
+        (&"畫師".into(), &true.into())
+    );
+    assert_eq!(
+        (
+            &details["history"][0]["kind"],
+            &details["history"][0]["group"]
+        ),
+        (&"joined".into(), &"繪師".into())
+    );
+
+    switch(false).await;
+    let list = get_json(&format!("/api/admin/viewers?group={id}")).await;
+    assert_eq!(list["groups"], serde_json::Value::Null);
+    assert_eq!(list["matching"], 5, "no group filter while off");
+    assert_eq!(list["items"][4]["group_ids"], serde_json::json!([]));
+    assert_eq!(
+        get_json("/api/admin/viewers/1").await["groups"],
+        serde_json::Value::Null
+    );
+    switch(true).await;
+    assert_eq!(get_json("/api/admin/viewers/groups").await[0]["members"], 1);
+
+    assert_eq!(
+        call(&app, Method::DELETE, &membership).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        get_json("/api/admin/viewers/1").await["history"][0]["kind"],
+        "left"
+    );
+    assert_eq!(
+        call(&app, Method::PUT, &membership).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call(&app, Method::DELETE, &one).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        get_json("/api/admin/viewers/1").await["groups"]
+            .as_array()
+            .unwrap()
+            .len(),
+        19
+    );
+    assert_eq!(
+        get_json(&format!("/api/admin/viewers?group={id}")).await["matching"],
+        0
+    );
+    assert_eq!(
+        call(&app, Method::DELETE, &one).await.1["code"],
+        "viewers.group_not_found"
+    );
+}
