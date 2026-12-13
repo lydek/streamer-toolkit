@@ -5833,7 +5833,7 @@
             }
           },
           "400": {
-            "description": "`modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB) or `modes.invalid` (not a list of modes, or a source or input listed twice)",
+            "description": "`modes.too_many` (over 5), `modes.invalid_name` (empty or over 20 characters), `modes.duplicate_name`, `modes.no_scene`, `modes.invalid_volume` (outside -100 to 26 dB), `modes.invalid_minutes` (outside 1 to 1440), `modes.invalid_message` (empty or over 500 characters) or `modes.invalid` (not a list of modes, or a source or input listed twice)",
             "content": {
               "application/json": {
                 "schema": {
@@ -21171,7 +21171,9 @@
           "scene",
           "sources",
           "audio",
-          "music"
+          "music",
+          "break_card",
+          "chat"
         ],
         "properties": {
           "audio": {
@@ -21180,6 +21182,24 @@
               "$ref": "#/components/schemas/ModeAudio"
             },
             "description": "The inputs it mutes or sets."
+          },
+          "break_card": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModeBreakCard",
+                "description": "休息卡片; `null`: left as it is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A chat message sent when the mode starts being used; `null`: none."
           },
           "icon": {
             "$ref": "#/components/schemas/ModeIcon"
@@ -21234,6 +21254,45 @@
             "description": "`null`: muted. Otherwise unmuted at this volume in dB."
           }
         }
+      },
+      "ModeBreakCard": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Shown, counting down from the apply.",
+            "required": [
+              "minutes",
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "show"
+                ]
+              },
+              "minutes": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "hide"
+                ]
+              }
+            }
+          }
+        ]
       },
       "ModeIcon": {
         "type": "string",
@@ -25800,7 +25859,9 @@
           "scene",
           "source",
           "audio",
-          "music"
+          "music",
+          "break_card",
+          "chat"
         ]
       },
       "Stopped": {

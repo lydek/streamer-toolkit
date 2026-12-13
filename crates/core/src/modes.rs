@@ -27,6 +27,14 @@ pub struct Mode {
     #[serde(default)]
     #[schema(required)]
     pub music: Option<ModeMusic>,
+    /// 休息卡片; `null`: left as it is.
+    #[serde(default)]
+    #[schema(required)]
+    pub break_card: Option<ModeBreakCard>,
+    /// A chat message sent when the mode starts being used; `null`: none.
+    #[serde(default)]
+    #[schema(required)]
+    pub chat: Option<String>,
 }
 
 // Volumes are checked finite before saving (and JSON has no NaN), so equality is total.
@@ -72,4 +80,14 @@ pub enum ModeMusic {
         /// Its name when chosen, shown once the playlist is gone.
         name: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum ModeBreakCard {
+    /// Shown, counting down from the apply.
+    Show {
+        minutes: u32,
+    },
+    Hide,
 }

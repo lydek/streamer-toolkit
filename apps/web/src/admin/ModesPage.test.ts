@@ -59,6 +59,8 @@ const mode = (over: Partial<Schemas['Mode']> = {}): Schemas['Mode'] => ({
   sources: [],
   audio: [],
   music: null,
+  break_card: null,
+  chat: null,
   ...over,
 })
 
@@ -153,11 +155,49 @@ describe('模式', () => {
             { input: 'Desktop', volume_db: null },
           ],
           music: { action: 'play', playlist: 'p1', name: 'Chill' },
+          break_card: null,
+          chat: null,
         },
       ],
     })
     expect(w.get('.grid').text()).toContain('隱藏 1 個來源')
     expect(w.get('.grid').text()).toContain('Mic −12 dB · Desktop 靜音 · 背景音樂「Chill」')
+  })
+
+  it('saves the break card and the message, and greys the card while 畫面工具 is off', async () => {
+    saved = [mode({ break_card: { action: 'show', minutes: 10 }, chat: 'brb' })]
+    const w = await page()
+    expect(w.get('.grid').text()).toContain(t('modes.line.cardShow', { n: 10 }))
+    expect(w.get('.grid').text()).toContain(t('modes.line.chat', { text: 'brb' }))
+    await w.get('button.edit').trigger('click')
+    await flushPromises()
+    const field = (label: string) => w.get(`input[aria-label="${label}"]`)
+    await field(t('modes.minutesLabel')).setValue('5')
+    await field(t('modes.chatText')).setValue(' back soon ')
+    await submit(w)
+    expect(saved[0]).toMatchObject({ break_card: { action: 'show', minutes: 5 }, chat: 'back soon' })
+
+    await w.get('button.edit').trigger('click')
+    await flushPromises()
+    select(w, t('modes.rest')).vm.$emit('update:modelValue', 'off')
+    await w.get('#mode-chat').setValue(false)
+    await submit(w)
+    expect(saved[0]).toMatchObject({ break_card: { action: 'hide' }, chat: null })
+  })
+
+  it('greys the break card while 畫面工具 is off, keeping the saved choice', async () => {
+    saved = [mode({ break_card: { action: 'hide' } })]
+    modules = [{ id: 'screen-tools', enabled: false } as Schemas['ModuleState']]
+    const { reloadModules } = await import('./features')
+    await reloadModules()
+    const w = await page()
+    await w.get('button.edit').trigger('click')
+    await flushPromises()
+    expect(select(w, t('modes.rest')).props()).toMatchObject({ modelValue: 'off', disabled: true })
+    await submit(w)
+    expect(saved[0]!.break_card).toEqual({ action: 'hide' })
+    modules = []
+    await reloadModules()
   })
 
   it('lists a same-named source once and keeps each scene’s choices while open', async () => {

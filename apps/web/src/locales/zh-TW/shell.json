@@ -554,6 +554,18 @@
     "shown": { "keep": "不改", "on": "顯示", "off": "隱藏" },
     "audioState": { "keep": "不改", "mute": "靜音", "on": "開啟" },
     "volumeOf": "{name}音量",
+    "actions": "附帶動作",
+    "rest": "休息卡片",
+    "restState": {
+      "keep": "不改",
+      "on": "顯示",
+      "off": "收起"
+    },
+    "countdown": "倒數",
+    "minutesLabel": "倒數幾分鐘",
+    "minutes": "分鐘",
+    "chat": "聊天室發訊息",
+    "chatText": "聊天訊息",
     "stop": "停止",
     "save": "儲存",
     "delete": "刪除",
@@ -568,7 +580,9 @@
       "scene": "場景「{name}」",
       "source": "來源「{name}」",
       "audio": "音訊「{name}」",
-      "music": "背景音樂「{name}」"
+      "music": "背景音樂「{name}」",
+      "break_card": "休息卡片",
+      "chat": "聊天訊息"
     },
     "line": {
       "scene": "場景「{scene}」",
@@ -578,7 +592,10 @@
       "mute": "{input} 靜音",
       "volume": "{input} {db} dB",
       "musicStop": "背景音樂 停止",
-      "musicPlay": "背景音樂「{name}」"
+      "musicPlay": "背景音樂「{name}」",
+      "cardShow": "顯示休息卡片（倒數 {n} 分鐘）",
+      "cardHide": "休息卡片 收起",
+      "chat": "聊天室發「{text}」"
     },
     "missing": {
       "scene": "場景「{name}」",

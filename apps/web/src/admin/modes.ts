@@ -66,12 +66,14 @@ export function capturedMode(obs: Schemas['StreamingState'], mic: string | null)
       .filter((i) => i.global || i.name === mic)
       .map((i) => ({ input: i.name, volume_db: i.muted ? null : modeDb(i.volumeDb ?? 0) })),
     music: null,
+    break_card: null,
+    chat: null,
   }
 }
 
 type T = (key: string, named?: Record<string, unknown>) => string
 
-/** The card's lines: the scene and its sources, then sound and music. */
+/** The card's lines: the scene and its sources, then sound and music, then what else it does. */
 export function summaryOf(mode: Mode, playlists: Playlist[] | undefined, t: T): string[] {
   const shown = mode.sources.filter((s) => s.shown).length
   const hidden = mode.sources.length - shown
@@ -91,5 +93,9 @@ export function summaryOf(mode: Mode, playlists: Playlist[] | undefined, t: T): 
     sound.push(t('modes.line.musicPlay', { name }))
   }
   if (sound.length) lines.push(sound.join(' · '))
+  const card = mode.break_card
+  if (card?.action === 'show') lines.push(t('modes.line.cardShow', { n: card.minutes }))
+  if (card?.action === 'hide') lines.push(t('modes.line.cardHide'))
+  if (mode.chat) lines.push(t('modes.line.chat', { text: mode.chat }))
   return lines
 }

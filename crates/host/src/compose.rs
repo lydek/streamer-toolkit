@@ -500,13 +500,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     let after_numbers = after_numbers::routes(config.data_dir.clone());
     let mixer = mixer::routes(config.data_dir.clone());
-    let modes = modes::routes(modes::ModesState::new(
-        config.data_dir.clone(),
-        obs.clone(),
-        player.clone(),
-        modules.clone(),
-        bus.clone(),
-    ));
     let services_dir = config.data_dir.clone();
     let tab_bar = tab_bar::routes(config.data_dir.clone());
     let text_size = text_size::routes(config.data_dir.clone());
@@ -542,6 +535,14 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     });
     let console_dir = config.data_dir.clone();
     let chat_window_items = chat_window::ChatWindowItems::start(bus.clone());
+    let mode_chat = Arc::new(bot_ports::ModeChatSender {
+        sender: bot_ports::HelixChatSender {
+            twitch: twitch.clone(),
+            helix: config.twitch.helix.clone(),
+            http: http.clone(),
+        },
+        bot: chat_bot.clone(),
+    });
     let admin = Arc::new(admin::AdminState::new(
         config.admin_token,
         config.data_dir,
@@ -571,6 +572,15 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         config.db.clone(),
         chat_window_items,
         interactions.clone(),
+    ));
+    let modes = modes::routes(modes::ModesState::new(
+        services_dir.clone(),
+        obs.clone(),
+        player.clone(),
+        modules.clone(),
+        screen_tools.clone(),
+        mode_chat,
+        bus.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::publish_twitch_status(admin.clone(), bus.clone());

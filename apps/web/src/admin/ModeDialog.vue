@@ -99,8 +99,35 @@
         </div>
         <div class="field">
           <label for="mode-music">{{ t('modules.names.bgm') }}</label>
-          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="bgmOff" append-to="self" />
+          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="off('bgm')" append-to="self" />
         </div>
+        <fieldset class="span2 acts">
+          <legend class="section-label">{{ t('modes.actions') }}</legend>
+          <div class="act">
+            <label for="mode-card">{{ t('modes.rest') }}</label>
+            <Select
+              v-model="card"
+              input-id="mode-card"
+              :aria-label="t('modes.rest')"
+              :options="SHOWN"
+              :option-label="(v: Choice) => t(`modes.restState.${v}`)"
+              :disabled="off('screen-tools')"
+              append-to="self"
+            />
+            <span v-if="card === 'on'" class="unit-row">
+              {{ t('modes.countdown') }}
+              <InputText v-model="minutes" type="number" min="1" max="1440" step="1" required :disabled="off('screen-tools')" :aria-label="t('modes.minutesLabel')" />
+              {{ t('modes.minutes') }}
+            </span>
+          </div>
+          <div class="act">
+            <span class="unit-row">
+              <Checkbox v-model="sends" binary input-id="mode-chat" />
+              <label for="mode-chat">{{ t('modes.chat') }}</label>
+            </span>
+            <InputText v-model="chat" class="text" maxlength="500" pattern=".*\S.*" :disabled="!sends" :required="sends" :aria-label="t('modes.chatText')" />
+          </div>
+        </fieldset>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
@@ -122,6 +149,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import SelectButton from 'openvue/selectbutton'
@@ -167,6 +195,11 @@ const icon = ref<Schemas['ModeIcon']>('microphone')
 const scene = ref('')
 /** `keep`, `stop` or a playlist's ID. */
 const music = ref('keep')
+/** 休息卡片: `on` shows it for `minutes`, `off` takes it down. */
+const card = ref<Choice>('keep')
+const minutes = ref('10')
+const sends = ref(false)
+const chat = ref('')
 // Each scene's choices are kept while the dialog is open: looking at another scene and coming back loses nothing.
 const chosen = ref<Record<string, Record<string, { source: ModeSource; choice: Choice }>>>({})
 // The volume stays text, so an empty or out-of-range value is left for the browser to point at.
@@ -178,7 +211,7 @@ const mic = ref<string | null>(null)
 const connected = computed(() => props.obs?.scene != null)
 const { modules } = useModules()
 // Off, the saved choice stays as it is and applying skips it.
-const bgmOff = computed(() => !!modules.value?.some((m) => m.id === 'bgm' && !m.enabled))
+const off = (module: string) => !!modules.value?.some((m) => m.id === module && !m.enabled)
 const sceneOptions = computed(() => {
   const names = props.obs?.scenes.map((s) => s.name) ?? []
   // A saved scene that is gone stays selected.
@@ -277,6 +310,10 @@ async function start(from?: Mode | 'obs') {
   icon.value = filled?.icon ?? 'microphone'
   scene.value = filled?.scene ?? props.obs?.scene ?? ''
   music.value = filled?.music?.action === 'play' ? filled.music.playlist : (filled?.music?.action ?? 'keep')
+  card.value = !filled?.break_card ? 'keep' : filled.break_card.action === 'show' ? 'on' : 'off'
+  minutes.value = String(filled?.break_card?.action === 'show' ? filled.break_card.minutes : 10)
+  sends.value = !!filled?.chat
+  chat.value = filled?.chat ?? ''
   chosen.value = {
     [scene.value]: Object.fromEntries(
       (filled?.sources ?? []).map((s) => [sourceKey(s.group, s.name), { source: s, choice: s.shown ? 'on' : 'off' }]),
@@ -315,6 +352,8 @@ function built(): Mode {
         : music.value === 'stop'
           ? { action: 'stop' }
           : { action: 'play', playlist: music.value, name: playlist?.name ?? (saved?.action === 'play' ? saved.name : '') },
+    break_card: card.value === 'keep' ? null : card.value === 'off' ? { action: 'hide' } : { action: 'show', minutes: Number(minutes.value) },
+    chat: sends.value ? chat.value.trim() : null,
   }
 }
 
@@ -425,6 +464,22 @@ async function remove() {
   color: var(--p-text-muted-color);
 }
 
+.acts {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.act {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 10rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+.act .text {
+  grid-column: 2 / -1;
+}
 .unit-row {
   display: flex;
   align-items: center;
@@ -437,6 +492,12 @@ async function remove() {
 
 @media (max-width: 600px) {
   .two {
+    grid-column: auto;
+  }
+  .act {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .act .text {
     grid-column: auto;
   }
 }

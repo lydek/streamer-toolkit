@@ -16,10 +16,41 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
-use crate::admin::chat_send::{Posted, post_chat};
+use crate::admin::{
+    chat_send::{Posted, post_chat},
+    rewards::{Denied, broadcaster_with},
+};
 use toolkit_core::time::{self, Timestamp};
 
 const SCOPE: &str = "user:write:chat";
+
+/// A mode's chat message: like the send box's, it counts toward the chat bot's 30 seconds. Sign-in and scope are
+/// checked before anything is sent, and the error says which feature to authorize.
+pub(crate) struct ModeChatSender {
+    pub(crate) sender: HelixChatSender,
+    pub(crate) bot: Arc<bot::BotService>,
+}
+
+impl ChatSender for ModeChatSender {
+    fn can_send(&self) -> bool {
+        self.sender.can_send()
+    }
+
+    fn send(&self, text: String) -> BoxFuture<Result<String, String>> {
+        let (twitch, bot) = (self.sender.twitch.clone(), self.bot.clone());
+        let send = self.sender.send(text);
+        Box::pin(async move {
+            match broadcaster_with(&*twitch.read().await, SCOPE) {
+                Err(Denied::SignedOut) => return Err("twitch.sign_in_required".into()),
+                Err(Denied::NoScope) => return Err("modes.chat_scope".into()),
+                Ok(_) => {}
+            }
+            let sent = send.await;
+            bot.note_manual_send();
+            sent
+        })
+    }
+}
 
 pub(crate) struct HelixChatSender {
     pub(crate) twitch: Arc<RwLock<TwitchAuth>>,
