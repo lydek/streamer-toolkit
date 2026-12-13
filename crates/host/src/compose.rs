@@ -573,6 +573,13 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         chat_window_items,
         interactions.clone(),
     ));
+    let song_rewards: modes::SongRewards = {
+        let admin = admin.clone();
+        Arc::new(move |paused| {
+            let admin = admin.clone();
+            Box::pin(async move { admin::rewards::pause_song_rewards(&admin, paused).await })
+        })
+    };
     let modes = modes::routes(modes::ModesState::new(
         services_dir.clone(),
         obs.clone(),
@@ -581,6 +588,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         screen_tools.clone(),
         mode_chat,
         clips.clone(),
+        song_rewards,
         bus.clone(),
     ));
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);

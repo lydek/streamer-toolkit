@@ -21179,7 +21179,8 @@
           "music",
           "break_card",
           "chat",
-          "clips"
+          "clips",
+          "rewards"
         ],
         "properties": {
           "audio": {
@@ -21238,6 +21239,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "rewards": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ModePause",
+                "description": "點歌's channel point rewards; `null`: left as they are."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scene": {
             "type": "string",
@@ -25886,6 +25898,7 @@
           "audio",
           "music",
           "clips",
+          "rewards",
           "break_card",
           "chat"
         ]

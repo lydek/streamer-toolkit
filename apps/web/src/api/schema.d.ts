@@ -6844,6 +6844,7 @@ export interface components {
             id: string;
             music: components["schemas"]["ModeMusic"] | null;
             name: string;
+            rewards: components["schemas"]["ModePause"] | null;
             /** @description The scene it switches to. */
             scene: string;
             /** @description The scene's sources it shows or hides. */
@@ -8491,7 +8492,7 @@ export interface components {
          * @description What a step of applying a mode works on.
          * @enum {string}
          */
-        Step: "scene" | "source" | "audio" | "music" | "clips" | "break_card" | "chat";
+        Step: "scene" | "source" | "audio" | "music" | "clips" | "rewards" | "break_card" | "chat";
         Stopped: {
             /** @description Waiting items that will not play. */
             cancelled: number;

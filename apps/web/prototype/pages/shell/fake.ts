@@ -22,6 +22,7 @@ let modes: S['Mode'][] = [
     break_card: null,
     chat: '開始唱歌囉！可以點歌了',
     clips: 'pause',
+    rewards: null,
   },
   {
     id: 'chat',
@@ -35,8 +36,9 @@ let modes: S['Mode'][] = [
     break_card: { action: 'hide' },
     chat: null,
     clips: null,
+    rewards: 'pause',
   },
-  { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null, break_card: { action: 'show', minutes: 10 }, chat: '休息一下，馬上回來', clips: null },
+  { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null, break_card: { action: 'show', minutes: 10 }, chat: '休息一下，馬上回來', clips: null, rewards: null },
 ]
 let next = 0
 let active: string | null = 'sing'

@@ -62,6 +62,7 @@ const mode = (over: Partial<Schemas['Mode']> = {}): Schemas['Mode'] => ({
   break_card: null,
   chat: null,
   clips: null,
+  rewards: null,
   ...over,
 })
 
@@ -159,6 +160,7 @@ describe('模式', () => {
           break_card: null,
           chat: null,
           clips: null,
+          rewards: null,
         },
       ],
     })
@@ -195,8 +197,9 @@ describe('模式', () => {
     await flushPromises()
     expect(select(w, t('modes.clips')).props('modelValue')).toBe('on')
     select(w, t('modes.clips')).vm.$emit('update:modelValue', 'off')
+    select(w, t('modes.rewards')).vm.$emit('update:modelValue', 'on')
     await submit(w)
-    expect(saved[0]!.clips).toBe('pause')
+    expect(saved[0]).toMatchObject({ clips: 'pause', rewards: 'resume' })
   })
 
   it('greys the break card while 畫面工具 is off, keeping the saved choice', async () => {

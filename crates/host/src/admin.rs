@@ -140,6 +140,8 @@ pub(crate) struct AdminState {
     chat_window: crate::chat_window::ChatWindowItems,
     /// What was last read of the channel's rewards (see `managed_rewards` and `list_rewards`).
     rewards: Mutex<rewards::RewardsCache>,
+    /// One change of a reward's pause at a time (the reward page's and 模式's).
+    reward_pause: tokio::sync::Mutex<()>,
     /// 虛擬形象: Twitch alerts and redemptions, and simulated alerts and check-ins, start interactions.
     avatar: Arc<avatar::Interactions>,
 }
@@ -212,6 +214,7 @@ impl AdminState {
             db,
             chat_window,
             rewards: Default::default(),
+            reward_pause: Default::default(),
             avatar,
         };
         state.start_eventsub(current);

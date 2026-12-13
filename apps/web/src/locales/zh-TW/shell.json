@@ -567,6 +567,7 @@
     "chat": "聊天室發訊息",
     "chatText": "聊天訊息",
     "clips": "Clip 播放",
+    "rewards": "點歌獎勵",
     "pause": {
       "keep": "不改",
       "on": "恢復",
@@ -588,6 +589,7 @@
       "audio": "音訊「{name}」",
       "music": "背景音樂「{name}」",
       "clips": "Clip 播放",
+      "rewards": "點歌獎勵",
       "break_card": "休息卡片",
       "chat": "聊天訊息"
     },
@@ -603,6 +605,10 @@
       "clips": {
         "pause": "暫停 Clip 播放",
         "resume": "恢復 Clip 播放"
+      },
+      "rewards": {
+        "pause": "暫停點歌獎勵",
+        "resume": "恢復點歌獎勵"
       },
       "cardShow": "顯示休息卡片（倒數 {n} 分鐘）",
       "cardHide": "休息卡片 收起",
