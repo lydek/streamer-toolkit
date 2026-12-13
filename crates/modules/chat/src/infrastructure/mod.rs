@@ -67,7 +67,23 @@ pub struct ChatMessagePayload {
     /// a message already shown.
     #[serde(default)]
     pub first_chat: bool,
+    /// The streamer's custom groups the sender is in that chat shows. Never stored: added as the message is
+    /// published or read back, so it says what holds then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_roles: Vec<ChatCustomRole>,
 }
+
+/// A custom viewer group beside a name. `name` is the streamer's text: render it as text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ChatCustomRole {
+    pub id: String,
+    pub name: String,
+    /// `#rrggbb`, for the border only.
+    pub color: String,
+}
+
+/// The custom groups to show for a Twitch user ID; asked for every message, so answered from memory.
+pub type RoleLookup = Arc<dyn Fn(&str) -> Vec<ChatCustomRole> + Send + Sync>;
 
 /// A chat badge as Twitch names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -215,6 +231,11 @@ pub enum ChatFirstType {
 impl ChatService {
     /// Publishes accepted messages, removals and first-chat marks on `bus`; nothing is stored.
     pub fn new(bus: Arc<EventBus>, modules: Arc<Modules>) -> Self {
+        Self::publishing(bus, modules, Arc::new(|_| Vec::new()))
+    }
+
+    /// [`Self::new`] with the sender's custom groups on each message.
+    fn publishing(bus: Arc<EventBus>, modules: Arc<Modules>, roles: RoleLookup) -> Self {
         bus.retain(CHAT_MESSAGE, RECENT);
         bus.retain(CHAT_REMOVED, RECENT_REMOVALS);
         let (removals, firsts) = (bus.clone(), bus.clone());
@@ -229,6 +250,7 @@ impl ChatService {
                     source,
                     payload: serde_json::to_value(ChatMessagePayload {
                         first_chat: first,
+                        custom_roles: roles(&message.user_id),
                         ..chat_payload(message)
                     })
                     .expect("chat payload serializes"),
@@ -269,11 +291,12 @@ pub fn start<F>(
     modules: Arc<Modules>,
     pool: SqlitePool,
     session: impl Fn() -> F + Send + Sync + 'static,
+    roles: RoleLookup,
 ) -> ChatService
 where
     F: Future<Output = Option<String>> + Send + 'static,
 {
-    ChatService::new(bus, modules).storing(
+    ChatService::publishing(bus, modules, roles).storing(
         db::SqliteChat::new(pool),
         Arc::new(move || Box::pin(session())),
     )
@@ -384,6 +407,7 @@ pub(crate) fn chat_payload(m: ChatMessage) -> ChatMessagePayload {
             })
             .collect(),
         first_chat: false,
+        custom_roles: Vec::new(),
         shared_from: m.shared_from.map(|c| SharedChannelPayload {
             user_id: c.user_id,
             user_login: c.login,
@@ -497,6 +521,18 @@ mod tests {
             Arc::new(Modules::load(dir.clone())),
             pool.clone(),
             || async { Some("s1".to_owned()) },
+            Arc::new(|user_id| {
+                let regular = ChatCustomRole {
+                    id: "g1".into(),
+                    name: "<b>常客</b>".into(),
+                    color: "#ff8800".into(),
+                };
+                if user_id == "7" {
+                    vec![regular]
+                } else {
+                    Vec::new()
+                }
+            }),
         );
         let now = Timestamp::now().to_string();
         chat.receive(db::tests::message("m1", "7", "hi", &now), Source::Twitch);
@@ -528,6 +564,10 @@ mod tests {
             "a reconnecting overlay no longer gets it"
         );
         assert_eq!(
+            snapshot["payload"]["chat.message"][0]["payload"]["customRoles"],
+            serde_json::json!([{"id": "g1", "name": "<b>常客</b>", "color": "#ff8800"}])
+        );
+        assert_eq!(
             snapshot["payload"]["chat.removed"][0], removed,
             "a window that was away learns of it"
         );
@@ -550,6 +590,10 @@ mod tests {
             [("m1", "hi", false), ("m2", "", true)],
             "simulated chat is never stored"
         );
+        assert!(
+            stored.iter().all(|m| m.payload.custom_roles.is_empty()),
+            "groups are not stored with a message"
+        );
         assert_eq!(db::session_chat_counts(&pool, "s1").await.unwrap().0, 2);
     }
 
@@ -564,6 +608,7 @@ mod tests {
             Arc::new(Modules::load(dir.clone())),
             pool.clone(),
             || async { Some("s1".to_owned()) },
+            Arc::new(|_| Vec::new()),
         );
         let now = Timestamp::now().to_string();
         let (_, mut rx) = bus.subscribe();

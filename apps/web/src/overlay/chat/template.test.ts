@@ -206,6 +206,21 @@ describe('badges', () => {
     expect(host.querySelector('.chat-badge')!.textContent).toBe('VIP')
   })
 
+  it('tags custom groups after the badges, as text, with the colour on the border only', () => {
+    const host = document.createElement('div')
+    const m = worn(['moderator'])
+    m.payload.customRoles = [{ id: 'g1', name: '<img src=x onerror=alert(1)>', color: '#ff8800' }]
+    mount(host, parseTemplate(MARKED, BASE, '1')!)([m], badgeTable([moderator]))
+    const slot = host.querySelector('[data-builtin-badges]')!
+    expect([...slot.children].map((el) => el.tagName)).toEqual(['IMG', 'SPAN'])
+    const tag = slot.querySelector<HTMLElement>('.chat-role')!
+    expect(tag.textContent).toBe('<img src=x onerror=alert(1)>')
+    expect(tag.children).toHaveLength(0)
+    expect(tag.style.borderColor).toBe('rgb(255, 136, 0)')
+    expect(tag.style.color).toBe('')
+    expect(tag.style.backgroundColor).toBe('')
+  })
+
   it('leaves a user template without the built-in mark alone', () => {
     const host = document.createElement('div')
     mount(host, parseTemplate(TEMPLATE, BASE, '1')!)([worn(['moderator'])], badgeTable([moderator]))

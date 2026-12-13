@@ -212,13 +212,14 @@ async function save(change: Partial<ChatDisplay>) {
 .checks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem 0.625rem;
 }
 
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.25rem;
+  font-size: 0.875rem;
 }
 .slider {
   display: inline-flex;

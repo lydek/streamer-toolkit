@@ -116,7 +116,7 @@
         "comfortable": "寬鬆"
       },
       "avatars": "頭像",
-      "badges": "徽章",
+      "badges": "徽章與身分組",
       "time": "時間",
       "events": "事件",
       "textSize": "字級",
@@ -355,7 +355,7 @@
     "show": "顯示",
     "items": {
       "time": "時間",
-      "badges": "徽章",
+      "badges": "徽章與身分組",
       "firstChat": "第一次聊天",
       "redemptions": "兌換",
       "support": "訂閱、小奇點、揪團"

@@ -121,6 +121,20 @@ async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) ->
         .await
         .unwrap();
     }
+    sqlx::query(
+        "INSERT INTO chat_messages (id, twitch_message_id, user_id, payload, sent_at) \
+         VALUES ('a', 'm1', '1', ?, strftime('%Y-%m-%dT%H:%M:%f000Z', 'now'))",
+    )
+    .bind(
+        serde_json::json!({
+            "userId": "1", "userLogin": "mod_one", "userName": "阿凱", "color": null,
+            "text": "嗨", "fragments": [], "badges": [], "highlighted": false
+        })
+        .to_string(),
+    )
+    .execute(&config.db)
+    .await
+    .unwrap();
     config.data_dir = dir;
     keep_alive(&mut config, tmp);
     config.twitch_secrets = Arc::new(SignedIn(scopes));
@@ -497,6 +511,13 @@ async fn custom_groups_tag_filter_and_are_kept_while_switched_off() {
         (StatusCode::NOT_FOUND, Some("viewers.group_not_found"))
     );
 
+    let tags =
+        async || get_json("/api/admin/chat/messages").await[0]["payload"]["customRoles"].clone();
+    assert_eq!(
+        tags().await,
+        serde_json::json!([{ "id": id, "name": "繪師", "color": "#f472b6" }])
+    );
+
     // A new login and name keep the viewer in the group: membership goes by the user ID.
     let rename = serde_json::json!({ "name": "畫師", "color": "#000001", "show_in_chat": false });
     let one = format!("/api/admin/viewers/groups/{id}");
@@ -504,6 +525,7 @@ async fn custom_groups_tag_filter_and_are_kept_while_switched_off() {
         send(&app, Method::PUT, &one, Some(rename)).await.0,
         StatusCode::NO_CONTENT
     );
+    assert_eq!(tags().await, serde_json::Value::Null, "hidden in chat");
     let groups = get_json("/api/admin/viewers/groups").await;
     assert_eq!(
         (
@@ -533,7 +555,15 @@ async fn custom_groups_tag_filter_and_are_kept_while_switched_off() {
         (&"joined".into(), &"繪師".into())
     );
 
+    let shown = serde_json::json!({ "name": "畫師", "color": "#000001", "show_in_chat": true });
+    assert_eq!(
+        send(&app, Method::PUT, &one, Some(shown)).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(tags().await[0]["name"], "畫師");
+
     switch(false).await;
+    assert_eq!(tags().await, serde_json::Value::Null, "switched off");
     let list = get_json(&format!("/api/admin/viewers?group={id}")).await;
     assert_eq!(list["groups"], serde_json::Value::Null);
     assert_eq!(list["matching"], 5, "no group filter while off");

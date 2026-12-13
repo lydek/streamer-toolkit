@@ -23,3 +23,15 @@
   border-radius: 0.3em;
   font-size: 0.75em;
 }
+
+/* A custom group beside the badges: always white on dark, its own colour (set on the element) on the border. */
+:where(.chat-role) {
+  margin-right: 0.25em;
+  padding: 0 0.3em;
+  border: 1px solid;
+  border-radius: 0.3em;
+  background: #18181b;
+  color: #fff;
+  font-size: 0.75em;
+  text-shadow: none;
+}

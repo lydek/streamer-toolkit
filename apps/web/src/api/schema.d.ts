@@ -4817,6 +4817,13 @@ export interface components {
          * @enum {string}
          */
         ChatBadgeName: "broadcaster" | "moderator" | "vip" | "subscriber";
+        /** @description A custom viewer group beside a name. `name` is the streamer's text: render it as text. */
+        ChatCustomRole: {
+            /** @description `#rrggbb`, for the border only. */
+            color: string;
+            id: string;
+            name: string;
+        };
         /** @description How the admin UI shows chat (the chat log page and the docked panel); OBS overlays follow their template. */
         ChatDisplay: {
             avatars: boolean;
@@ -4932,6 +4939,11 @@ export interface components {
             broadcasterId?: string | null;
             /** @description `#RRGGBB`, or `null` when the user never picked a color. */
             color: string | null;
+            /**
+             * @description The streamer's custom groups the sender is in that chat shows. Never stored: added as the message is
+             *     published or read back, so it says what holds then.
+             */
+            customRoles?: components["schemas"]["ChatCustomRole"][];
             /**
              * @description The sender's first message in the channel, when known as it is published; a later `chat.first` says so for
              *     a message already shown.

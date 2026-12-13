@@ -7,7 +7,8 @@ mod infrastructure;
 
 pub use application::{ChatService, Gap};
 pub use infrastructure::{
-    ChatFirstEvent, ChatMessageEvent, ChatMessagePayload, ChatRemovedEvent,
+    ChatCustomRole, ChatFirstEvent, ChatMessageEvent, ChatMessagePayload, ChatRemovedEvent,
+    RoleLookup,
     db::{
         ChatRecords, MIGRATOR, StoredMessage, count_between, gaps, messages_between,
         recent_messages, session_chat_counts, top_chatters,
