@@ -3757,6 +3757,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/twitch/bot/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives up the waiting sign-in; who the bot is stays. */
+        post: operations["bot_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/twitch/bot/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bot_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/twitch/bot/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["bot_logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/twitch/client-id": {
         parameters: {
             query?: never;
@@ -4635,6 +4684,31 @@ export interface components {
         };
         /** @enum {string} */
         BoothState: "ready" | "preparing" | "failed" | "missing" | "no_link";
+        BotAccountStatus: {
+            error?: string | null;
+            /** @enum {string} */
+            state: "signed_out";
+        } | {
+            /**
+             * Format: int64
+             * @description Unix time, ms.
+             */
+            expires_at_ms: number;
+            /** @enum {string} */
+            state: "pending";
+            user_code: string;
+            verification_uri: string;
+        } | {
+            error?: string | null;
+            login: string;
+            /** @enum {string} */
+            state: "signed_in";
+        } | {
+            error?: string | null;
+            login: string;
+            /** @enum {string} */
+            state: "expired";
+        };
         BotCommandBody: {
             allowed: components["schemas"]["Allowed"];
             /**
@@ -7295,6 +7369,8 @@ export interface components {
          */
         OverlayTheme: "dark" | "cream" | "contrast";
         Overview: {
+            /** @description 機器人帳號; absent while never set up and no sign-in failed. */
+            bot_account?: components["schemas"]["BotAccountStatus"];
             /**
              * Format: int64
              * @description Storage operations refused since launch after the bounded chat queue filled.
@@ -20224,6 +20300,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    bot_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    bot_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceLogin"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `twitch.sign_in_required`: the broadcaster signs in first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    bot_logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

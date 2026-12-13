@@ -28,7 +28,7 @@ export function sessionRange(startedAt: string, endedAt: string): string {
 
 /** One pre-stream check: whether it is fine, and where to fix it (a page or a settings section). */
 export interface Check {
-  id: 'twitch' | 'eventsub' | 'obs' | `overlay.${OverlayKind}`
+  id: 'twitch' | 'eventsub' | 'bot' | 'obs' | `overlay.${OverlayKind}`
   ok: boolean
   fix: string
 }
@@ -52,7 +52,8 @@ const OVERLAYS: { kind: OverlayKind; module: string; page: string }[] = [
 
 /**
  * The pre-stream checklist: Twitch signed in, EventSub connected, OBS connected, and an OBS source open for each
- * enabled feature's overlay. Later features add their own checks here.
+ * enabled feature's overlay. A bot account that needs signing in again is listed too. Later features add their own
+ * checks here.
  */
 export function preStreamChecks(
   overview: Schemas['Overview'] | undefined,
@@ -71,6 +72,8 @@ export function preStreamChecks(
       ? [
           { id: 'twitch', ok: overview?.status.state === 'signed_in', fix: twitch },
           { id: 'eventsub', ok: overview?.eventsub_connected === true, fix: twitch },
+          // Only when it is set up and lost its sign-in; no bot account is a fine choice.
+          ...(overview?.bot_account?.state === 'expired' ? [{ id: 'bot', ok: false, fix: '/settings/connections#bot-account' } as const] : []),
         ] satisfies Check[]
       : []),
     ...(usesObs ? [{ id: 'obs', ok: live.obs?.state === 'connected', fix: '/settings/connections#obs' } satisfies Check] : []),

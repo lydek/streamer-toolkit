@@ -3,6 +3,7 @@ use integrations::secrets::SecretStoreError;
 use tower::ServiceExt;
 
 mod backup_routes;
+mod bot_account;
 mod chat_filter_routes;
 mod chat_pin;
 mod chat_routes;
@@ -150,6 +151,7 @@ fn test_config() -> HostConfig {
             irc: "ws://127.0.0.1:1".into(),
         },
         obs_secrets: Arc::new(NoSecrets),
+        bot_secrets: Arc::new(NoSecrets),
         alert_timing: AlertTiming::default(),
         checkin_timing: CheckinTiming::default(),
         presentation_gap: PRESENTATION_GAP,

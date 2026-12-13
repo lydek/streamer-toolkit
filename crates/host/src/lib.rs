@@ -162,6 +162,8 @@ pub struct HostConfig {
     pub twitch: TwitchEndpoints,
     /// Where the obs-websocket password lives (Windows Credential Manager in production).
     pub obs_secrets: Arc<dyn SecretStore>,
+    /// Where the bot account's Twitch tokens live, apart from the broadcaster's.
+    pub bot_secrets: Arc<dyn SecretStore>,
     /// How long alerts show; the default except in tests.
     pub alert_timing: AlertTiming,
     /// How long stamp cards show; the default except in tests.

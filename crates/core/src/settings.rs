@@ -154,10 +154,20 @@ pub struct Settings {
     /// Modules the profile in use has closed, kept paused since a switch because they had events waiting.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub held_closed: Vec<String>,
+    /// 機器人帳號: who the chat bot speaks as, from its sign-in until signed out; its tokens are only in the secret
+    /// store.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bot_account: Option<BotAccount>,
 }
 
 fn is_first(position: &usize) -> bool {
     *position == 0
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BotAccount {
+    pub login: String,
+    pub user_id: String,
 }
 
 /// One set of the settings a profile covers: module switches, home tiles and shortcuts.
@@ -866,6 +876,7 @@ impl Default for Settings {
             profile_name: None,
             profile_position: 0,
             held_closed: Vec::new(),
+            bot_account: None,
         }
     }
 }

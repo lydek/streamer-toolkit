@@ -62,8 +62,25 @@
   },
   "settings": {
     "streamingSoftware": "直播軟體",
-    "twitch": {
-      "bot": "機器人帳號"
+    "bot": {
+      "title": "機器人帳號",
+      "out": "未設定 · 聊天機器人會用你的帳號發言",
+      "pending": "等待登入",
+      "in": "已登入 {login}",
+      "expired": "需重新登入 · 目前用你的帳號發言",
+      "login": "登入另一個帳號",
+      "relogin": "重新登入",
+      "logout": "登出",
+      "how": "用無痕視窗開 {url}，輸入以下代碼。一般瀏覽器通常已登入你的實況主帳號。",
+      "left": "代碼 {time} 後失效",
+      "lapsed": "代碼已失效。",
+      "again": "重新取得代碼",
+      "copyUrl": "複製網址",
+      "copyCode": "複製代碼",
+      "urlCopied": "已複製網址。",
+      "codeCopied": "已複製代碼。",
+      "cancel": "取消",
+      "help": "機器人帳號另外登入、另外授權，拿不到你的實況主憑證。"
     },
     "permissions": {
       "heading": "Twitch 權限",

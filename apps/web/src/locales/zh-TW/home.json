@@ -29,6 +29,7 @@
       "alreadyIn": "這些 Overlay 已經在「{scene}」裡了。",
       "twitch": { "ok": "Twitch 已登入", "bad": "Twitch 還沒登入" },
       "eventsub": { "ok": "EventSub 已連線", "bad": "EventSub 還沒連上，收不到聊天、特效與兌換" },
+      "bot": { "ok": "機器人帳號已登入", "bad": "機器人帳號需重新登入" },
       "obs": { "ok": "OBS 已連線", "bad": "OBS 沒有連上" },
       "overlay": {
         "chat": { "ok": "聊天室已放進 OBS", "bad": "聊天室還沒放進 OBS" },
@@ -110,6 +111,7 @@
     "queueIdle": "沒有正在播的",
     "pendingCheckin": "打卡有 {n} 筆兌換一直無法處理",
     "pendingSongs": "點歌有 {n} 首待審核",
+    "pendingBot": "機器人帳號需重新登入",
     "blocks": {
       "pending": "待處理",
       "checklist": "開播前檢查",
