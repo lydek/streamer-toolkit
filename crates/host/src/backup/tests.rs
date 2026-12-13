@@ -94,6 +94,10 @@ pub(super) async fn sample_folder(name: &str) -> (TestDir, SqlitePool) {
         "credits/0190a1b2-0000-7000-8000-000000000005.jpg",
         "JPG background",
     );
+    write(
+        "mic-avatar/0190a1b2-0000-7000-8000-000000000006.gif",
+        "GIF avatar",
+    );
     write("logs/streamer-toolkit.2026-11-17.log", "log line");
     write("cache/thing", "cached");
     write("WebView2/Default/Cookies", "cookies");
@@ -150,6 +154,7 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
             "credits/0190a1b2-0000-7000-8000-000000000005.jpg",
             MANIFEST,
             "media/0190a1b2-0000-7000-8000-000000000003.gif",
+            "mic-avatar/0190a1b2-0000-7000-8000-000000000006.gif",
             "music/0190a1b2-0000-7000-8000-000000000002.ogg",
             SETTINGS,
             "sounds/0190a1b2-0000-7000-8000-000000000001.mp3",
@@ -170,7 +175,7 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
         (manifest.records.redemptions, manifest.records.checkins),
         (2, 0)
     );
-    assert_eq!(manifest.files.len(), 8);
+    assert_eq!(manifest.files.len(), 9);
     for file in &manifest.files {
         let (_, content) = entries.iter().find(|(n, _)| *n == file.path).unwrap();
         assert_eq!(file.size, content.len() as u64);
@@ -1377,6 +1382,7 @@ async fn sizes_count_the_data_and_the_media_apart() {
         "media",
         "checkin",
         "credits",
+        "mic-avatar",
     ]
     .iter()
     .flat_map(|f| walk(&dir.join(f)))
@@ -1409,6 +1415,7 @@ async fn a_media_only_backup_of_no_media_still_restores() {
         "media",
         "checkin",
         "credits",
+        "mic-avatar",
     ] {
         let _ = fs::remove_dir_all(dir.join(folder));
     }

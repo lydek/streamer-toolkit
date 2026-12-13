@@ -5085,6 +5085,318 @@
         }
       }
     },
+    "/api/admin/mic-avatar/pictures": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Stores a PNG, JPG, GIF or WebP picture (at most 5 MB, no SVG) under a new name for a set to use. The body is the\nfile itself. A picture no set names stays until one does.",
+        "operationId": "upload_picture",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The original file name: its extension must match the content.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The image file",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicPicture"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`mic_avatar.unsupported_image`: not a PNG, JPG, GIF or WebP file (by extension and content)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`mic_avatar.image_too_large`: larger than 5 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mic-avatar/sets": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The image sets and the one in use.",
+        "operationId": "list_sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicSets"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.unreadable`: `sets.json` cannot be read; it is left as it is",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Adds a set. The first one is in use.",
+        "operationId": "create_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicSetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`mic_avatar.invalid`, `mic_avatar.invalid_name` (empty or over 40 characters), `mic_avatar.idle_required` or `mic_avatar.picture_not_found` (not uploaded)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.unreadable` or `mic_avatar.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mic-avatar/sets/{id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Replaces a set's name and pictures; pictures it no longer names are removed.",
+        "operationId": "update_set",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MicSetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MicSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "As adding a set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`mic_avatar.set_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.unreadable` or `mic_avatar.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Removes a set and its pictures. The set in use stays while another set exists.",
+        "operationId": "delete_set",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`mic_avatar.set_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`mic_avatar.set_in_use`: use another set first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.unreadable` or `mic_avatar.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/mic-avatar/sets/{id}/use": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Makes a set the one in use.",
+        "operationId": "use_set",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "description": "`mic_avatar.set_not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`mic_avatar.unreadable` or `mic_avatar.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/mixer/mic": {
       "get": {
         "tags": [
@@ -18947,6 +19259,117 @@
           "title": {
             "type": "string",
             "description": "1–100 characters after trimming."
+          }
+        }
+      },
+      "MicPicture": {
+        "type": "object",
+        "description": "A stored picture.",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where the page and the overlay read it."
+          }
+        }
+      },
+      "MicSet": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "idle",
+          "talk",
+          "afk"
+        ],
+        "properties": {
+          "afk": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MicPicture",
+                "description": "`null` when left out: the idle picture shows instead."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "idle": {
+            "$ref": "#/components/schemas/MicPicture"
+          },
+          "name": {
+            "type": "string"
+          },
+          "talk": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MicPicture",
+                "description": "`null` when left out: the idle picture shows instead."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MicSetBody": {
+        "type": "object",
+        "description": "A set to keep; the pictures are stored names from the upload.",
+        "required": [
+          "name",
+          "idle"
+        ],
+        "properties": {
+          "afk": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 40 characters."
+          },
+          "talk": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MicSets": {
+        "type": "object",
+        "required": [
+          "sets",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the set in use; `null` only while there is no set."
+          },
+          "sets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MicSet"
+            }
           }
         }
       },

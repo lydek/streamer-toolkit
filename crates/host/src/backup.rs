@@ -1,5 +1,5 @@
 //! Backup files (`.stbackup`, docs/architecture.md §6 資料夾): a zip of data (`settings.json` and a `VACUUM INTO`
-//! snapshot of the database), media (`templates/`, `sounds/`, `music/`, `media/` and `checkin/`) or both, plus
+//! snapshot of the database), media (`templates/`, `sounds/`, `music/`, `media/`, `checkin/`, `credits/` and `mic-avatar/`) or both, plus
 //! `manifest.json` with what it holds and every file's size and SHA-256. A restore replaces only the kinds it holds.
 //! Credentials live in the Windows Credential Manager, never in the data folder, so no backup holds them.
 //! A restore uploads the file in parts (`upload`), is checked and staged by the admin API, then applied on the next
@@ -33,13 +33,14 @@ const FORMAT_VERSION: u32 = 2;
 const MANIFEST: &str = "manifest.json";
 const SETTINGS: &str = "settings.json";
 /// Data folder subfolders taken whole (the media). Never `logs/`, `cache/`, `WebView2/`, `backups/` or `instance-id`.
-const FOLDERS: [&str; 6] = [
+const FOLDERS: [&str; 7] = [
     "templates",
     "sounds",
     "music",
     "media",
     "checkin",
     "credits",
+    "mic-avatar",
 ];
 /// What a restore accepts (unpacked size and files); an export beyond these is refused, so every backup restores.
 const MAX_EXPANDED_BYTES: u64 = 20 * 1024 * 1024 * 1024;

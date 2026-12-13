@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // Pages drawn ahead of their backend (UI-G): they render the prototype's layout empty, with backend actions disabled.
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
+import { client } from './api'
 import ModesPage from './ModesPage.vue'
 import ViewersPage from './ViewersPage.vue'
 import RolesPage from './RolesPage.vue'
@@ -86,10 +87,14 @@ describe('虛擬形象', () => {
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
   })
 
-  it('跳跳: shows the mic settings with the filter switch disabled and no image sets', async () => {
+  it('跳跳: shows the mic settings with the filter switch disabled and no image sets yet', async () => {
+    const get = vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({ data: path === '/api/admin/mic-avatar/sets' ? { sets: [], active: null } : [], response: new Response(null, { status: 200 }) })) as never)
     const w = await page(MicAvatarPage, '/mic-avatar')
+    await flushPromises()
     expect(w.get('h1').text()).toBe(t('pages.micAvatar.name'))
-    expect(w.get('.empty').text()).toBe(t('avatar.noSets'))
+    expect(w.get('.none').text()).toBe(t('avatar.mic.noSets'))
+    expect(button(w, t('avatar.addSet')).attributes('disabled')).toBeUndefined()
+    get.mockRestore()
     expect(w.get('[role="switch"]').attributes('disabled')).toBeDefined()
   })
 
