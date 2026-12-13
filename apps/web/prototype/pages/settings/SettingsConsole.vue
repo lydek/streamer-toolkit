@@ -387,6 +387,11 @@ async function showExpired(e: Event) {
   .console-devices :is(th, td):nth-child(2) {
     display: none;
   }
+
+  /* 320px at 150% text: when it was last used (and its heading) may wrap, so the row fits. */
+  .console-devices :is(th, td) {
+    white-space: normal;
+  }
 }
 
 .code-big {

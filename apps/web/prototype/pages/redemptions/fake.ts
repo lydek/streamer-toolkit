@@ -1,4 +1,4 @@
-// 兌換紀錄: the old file's seven rows, then filler ones up to its 128; the date filter is not applied.
+// 兌換紀錄: the old file's seven rows (the seventh is 阿凱's 告白氣球 song request, as on the old home page), then filler ones up to its 128; the date filter is not applied.
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
@@ -24,7 +24,7 @@ const items: Record_[] = [
   row(4, at(20, 58), '橘子', 'r-song', '點歌', 500, '小幸運 - 田馥甄', 'unfulfilled'),
   row(5, at(20, 41), '小雨', 'r-checkin', '每日打卡', 100, '', 'fulfilled', [{ what: 'card', result: 'played' }]),
   row(6, at(20, 35), '路人甲', 'r-pillow', '丟枕頭', 300, '', 'fulfilled', [{ what: 'media', result: 'file_missing' }]),
-  row(7, at(20, 20), '阿凱', 'r-hydrate', 'Hydrate!', 1000, '', 'unfulfilled'),
+  row(7, at(20, 20), '阿凱', 'r-song', '點歌', 500, '告白氣球 - 周杰倫', 'unfulfilled'),
   ...Array.from({ length: 121 }, (_, i) => {
     const [id, title, cost] = FILLER[i % FILLER.length]!
     return row(8 + i, at(20, 13 - i * 7), `觀眾${8 + i}`, id, title, cost, '', i % 5 ? 'fulfilled' : 'canceled')

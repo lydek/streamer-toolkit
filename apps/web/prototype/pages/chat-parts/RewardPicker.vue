@@ -85,7 +85,8 @@ async function toggle() {
       api(client.GET('/api/admin/modules')),
       api(client.GET('/api/admin/checkin/settings')).catch(() => null),
     ])
-    rewards.value = list
+    // Design change: the panel lists only the rewards this tool manages.
+    rewards.value = list.filter((r) => r.manageable)
     slots.value = library.slots
     const checkinOn = modules.some((m) => m.id === 'checkin' && m.enabled)
     checkinReward.value = checkinOn ? (checkin?.reward_id ?? null) : null

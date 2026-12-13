@@ -111,14 +111,24 @@ defineExpose({ load })
   gap: 0.75rem;
 }
 
+/* Each stuck redemption as its own box, under a heading no bigger than the row it sits in. */
+h3 {
+  font-size: 0.9375rem;
+}
+
 .dead {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 6px;
 }
 
 .error {
   overflow-wrap: anywhere;
+  color: var(--p-red-400);
+  font-size: 0.8125rem;
 }
 
 .buttons {
