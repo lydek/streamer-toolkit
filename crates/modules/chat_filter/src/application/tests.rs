@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use toolkit_core::{
     events::{ChatBadge, Fragment},
@@ -17,6 +17,8 @@ struct Twitch {
     no_scope: bool,
     /// What `banned` answers.
     current: Mutex<Option<Ban>>,
+    /// The groups `group_ids` answers by viewer; `None` when they can't be read.
+    groups: Mutex<Option<HashMap<String, Vec<String>>>>,
 }
 
 fn placed(created_at: &str, ends_at: Option<&str>) -> Ban {
@@ -51,6 +53,14 @@ impl Moderation for Arc<Twitch> {
     }
     fn can_ban(&self) -> bool {
         !self.no_scope
+    }
+    fn group_ids(&self, user_id: String) -> BoxFuture<Result<Vec<String>, String>> {
+        let of = self.groups.lock().unwrap();
+        let answer = of
+            .as_ref()
+            .map(|of| of.get(&user_id).cloned().unwrap_or_default())
+            .ok_or_else(|| "unreadable".into());
+        Box::pin(async move { answer })
     }
     fn delete(&self, message_id: String) -> BoxFuture<Result<(), ModerationError>> {
         self.deleted.lock().unwrap().push(message_id.clone());
@@ -351,4 +361,44 @@ async fn a_timeout_that_is_gone_counts_as_lifted() {
     assert_eq!(filter.undo(id).await, Ok(()));
     assert_eq!(twitch.calls(), ["timeout 7 600", "banned 7"]);
     assert!(kept.0.lock().unwrap()[0].undone);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_the_ticked_roles_and_groups_are_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let twitch = Arc::new(Twitch::default());
+    let kept = Arc::new(Kept::default());
+    let filter = keeping(&dir, twitch.clone(), kept.clone());
+    *twitch.groups.lock().unwrap() = Some(HashMap::from([
+        ("7".into(), vec!["friends".into()]),
+        ("8".into(), vec!["others".into()]),
+    ]));
+    set(&filter, |s| {
+        s.links.action = ChatFilterAction::Ban;
+        s.exempt.groups = vec!["friends".into()];
+        s.exempt.vips = false;
+    });
+    filter.receive_chat(&message("friend", "7", "abc.com"), Source::Twitch);
+    let mut subscriber = message("subscriber", "5", "abc.com");
+    subscriber.badges = vec![ChatBadge::Subscriber];
+    filter.receive_chat(&subscriber, Source::Twitch);
+    let mut vip = message("vip", "6", "abc.com");
+    vip.badges = vec![ChatBadge::Vip];
+    filter.receive_chat(&vip, Source::Twitch);
+    filter.receive_chat(&message("other", "8", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(twitch.calls(), ["ban 6", "ban 8"]);
+    assert_eq!(kept.lines().len(), 2, "nothing is recorded for the exempt");
+
+    // Out of the group (or the group deleted): the same viewer is no longer left alone.
+    *twitch.groups.lock().unwrap() = Some(HashMap::new());
+    filter.receive_chat(&message("after", "7", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(twitch.calls().last().unwrap(), "ban 7");
+
+    // Unreadable: nothing is done.
+    *twitch.groups.lock().unwrap() = None;
+    filter.receive_chat(&message("unknown", "9", "abc.com"), Source::Twitch);
+    settle().await;
+    assert_eq!(twitch.calls().len(), 3);
 }

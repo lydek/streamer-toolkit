@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天過濾: rules that delete, time out or ban, and the record of what was done (docs/modules/chat-filter.md).
-       Who is exempt and the AutoMod link are drawn but not built yet. -->
+       who is exempt, and a link to Twitch AutoMod. -->
   <FullPage>
     <template #under-title>
       <button v-if="record" type="button" class="title-link" @click="jump">{{ t('chatFilter.handledToday', { n: record.today }) }} <i class="pi pi-arrow-down" aria-hidden="true"></i></button>
@@ -56,16 +56,16 @@
           <div class="cf-row">
             <div class="cf-name">
               <span>{{ t('chatFilter.exempt') }}</span>
-              <small>{{ t('chatFilter.exemptWho') }}</small>
+              <small>{{ exemptSummary }}</small>
             </div>
-            <Button class="end" :label="t('chatFilter.change')" text size="small" disabled />
+            <Button class="end" :label="t('chatFilter.change')" text size="small" :disabled="!groups" @click="editExempt" />
           </div>
           <div class="cf-row">
             <div class="cf-name">
               <span>{{ t('chatFilter.automod') }}</span>
               <small>{{ t('chatFilter.automodWhere') }}</small>
             </div>
-            <Button class="end" :label="t('chatFilter.open')" icon="pi pi-external-link" text size="small" disabled />
+            <Button class="end" :label="t('chatFilter.open')" icon="pi pi-external-link" text size="small" :disabled="!login" @click="openAutomod" />
           </div>
         </FormPanel>
 
@@ -131,23 +131,41 @@
         <div v-else-if="record" class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
       </section>
     </div>
+
+    <AppDialog ref="exemptDialog" class="sheet" aria-labelledby="cf-exempt-title">
+      <h2 id="cf-exempt-title">{{ t('chatFilter.exempt') }}</h2>
+      <div class="picks">
+        <span v-for="(p, i) in draft" :key="p.id" class="pick">
+          <Checkbox v-model="p.on" binary :input-id="`cf-pick-${i}`" :disabled="p.fixed" />
+          <label :for="`cf-pick-${i}`">{{ p.name }}</label>
+        </span>
+      </div>
+      <div class="buttons sheet-actions">
+        <Button :label="t('chatFilter.save')" @click="saveExempt" />
+        <Button :label="t('features.cancel')" text @click="exemptDialog?.close()" />
+      </div>
+    </AppDialog>
   </FullPage>
 </template>
 
 <script setup lang="ts">
+import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, client, type Schemas } from './api'
 import { errorMessage } from '../i18n'
+import AppDialog from './AppDialog.vue'
 import FormPanel from './FormPanel.vue'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
+import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
 
 type Settings = Schemas['ChatFilterSettings']
@@ -262,6 +280,46 @@ function setUnit(r: Rule, unit: Unit) {
   void save()
 }
 
+// 不受影響的人: the broadcaster and mods always; the others, custom groups included, as ticked.
+const groups = ref<Schemas['ViewerGroup'][]>()
+const fixedWho = computed(() => [t('chatFilter.broadcaster'), t('chatFilter.mods')])
+/** What can be ticked, with what is saved. */
+const choices = computed(() => {
+  const exempt = s.value!.exempt
+  return [
+    { id: 'vips', name: t('chatFilter.vip'), on: exempt.vips },
+    { id: 'subscribers', name: t('chatFilter.subscriber'), on: exempt.subscribers },
+    ...(groups.value ?? []).map((g) => ({ id: g.id, name: g.name, on: exempt.groups.includes(g.id) })),
+  ]
+})
+const exemptSummary = computed(() => [...fixedWho.value, ...choices.value.filter((c) => c.on).map((c) => c.name)].join('、'))
+const exemptDialog = ref<InstanceType<typeof AppDialog>>()
+const draft = ref<{ id: string; name: string; on: boolean; fixed?: boolean }[]>([])
+function editExempt() {
+  draft.value = [{ id: 'always', name: fixedWho.value.join('、'), on: true, fixed: true }, ...choices.value]
+  exemptDialog.value!.open()
+}
+async function saveExempt() {
+  const [, vips, subscribers, ...ticked] = draft.value
+  const exempt = { vips: vips!.on, subscribers: subscribers!.on, groups: ticked.filter((g) => g.on).map((g) => g.id) }
+  if (!(await put(() => ({ exempt })))) return
+  exemptDialog.value?.close()
+  toast.add(successToast(t('chatFilter.exemptSaved')))
+}
+
+// Twitch AutoMod is set in the broadcaster's own dashboard.
+const login = computed(() => {
+  const status = twitchOverview.value?.status
+  return status?.state === 'signed_in' ? status.login : undefined
+})
+async function openAutomod() {
+  try {
+    await invoke('open_twitch_automod', { login: login.value })
+  } catch (code) {
+    toast.add(errorToast(errorMessage(String(code))))
+  }
+}
+
 // 最近處理紀錄
 type Row = Schemas['ChatFilterActionView']
 const record = ref<Schemas['ChatFilterActions']>()
@@ -353,6 +411,10 @@ async function remove(from: List, i: number, event: Event) {
 }
 
 load().catch((e: unknown) => (loadFailed.value = message(e)))
+// Without the groups, 編輯 stays off: saving then would forget the ticked ones.
+api(client.GET('/api/admin/viewers/groups'))
+  .then((all) => (groups.value = all))
+  .catch((e: unknown) => toast.add(errorToast(message(e))))
 </script>
 
 <style scoped>
@@ -508,6 +570,18 @@ td.end {
   max-width: none;
   margin: 0;
   padding: 0.75rem 1.25rem 0;
+}
+
+.picks {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .cf-add {

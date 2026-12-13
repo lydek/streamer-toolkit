@@ -7,7 +7,7 @@ use std::{
 
 use toolkit_core::{
     events::{ChatBadge, ChatMessage, Fragment},
-    settings::{ChatFilterAction, ChatFilterSettings},
+    settings::{ChatFilterAction, ChatFilterExempt, ChatFilterSettings},
 };
 
 #[cfg(test)]
@@ -103,19 +103,16 @@ pub enum Invalid {
     Url,
 }
 
-/// Whether nothing is ever done about the sender: the channel's broadcaster, an ID the Host lists, or a role their own
-/// message's badges show (never a stored role, which may be out of date).
-pub fn exempt(m: &ChatMessage, always: &[String]) -> bool {
+/// Whether the message alone shows that nothing is done about the sender: the channel's broadcaster, an ID the Host
+/// lists, or a role its own badges show (never a stored role, which may be out of date). Custom groups are not on the
+/// message; they are looked up only once it breaks a rule.
+pub fn exempt(m: &ChatMessage, always: &[String], ticked: &ChatFilterExempt) -> bool {
     m.user_id == m.broadcaster_id
         || always.contains(&m.user_id)
-        || m.badges.iter().any(|b| {
-            matches!(
-                b,
-                ChatBadge::Broadcaster
-                    | ChatBadge::Moderator
-                    | ChatBadge::Vip
-                    | ChatBadge::Subscriber
-            )
+        || m.badges.iter().any(|b| match b {
+            ChatBadge::Broadcaster | ChatBadge::Moderator => true,
+            ChatBadge::Vip => ticked.vips,
+            ChatBadge::Subscriber => ticked.subscribers,
         })
 }
 
@@ -450,7 +447,14 @@ pub fn check(s: &mut ChatFilterSettings) -> Result<(), Invalid> {
             urls.push(domain);
         }
     }
+    let mut groups: Vec<String> = Vec::new();
+    for id in &s.exempt.groups {
+        if !id.is_empty() && !groups.contains(id) {
+            groups.push(id.clone());
+        }
+    }
     s.blocked_terms = terms;
     s.allowed_urls = urls;
+    s.exempt.groups = groups;
     Ok(())
 }

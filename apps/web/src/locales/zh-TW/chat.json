@@ -303,7 +303,12 @@
       "chars": { "count": "連續字元數" }
     },
     "exempt": "不受影響的人",
-    "exemptWho": "實況主、管理員、VIP、訂閱者",
+    "broadcaster": "實況主",
+    "mods": "管理員",
+    "vip": "VIP",
+    "subscriber": "訂閱者",
+    "save": "儲存",
+    "exemptSaved": "已更新不受影響的人。",
     "change": "編輯",
     "automod": "Twitch AutoMod",
     "automodWhere": "在 Twitch 後台設定",

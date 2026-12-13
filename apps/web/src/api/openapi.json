@@ -16287,6 +16287,28 @@
           }
         }
       },
+      "ChatFilterExempt": {
+        "type": "object",
+        "description": "Who the chat filter leaves alone besides the broadcaster and moderators, who always are.",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of custom viewer groups.",
+            "default": []
+          },
+          "subscribers": {
+            "type": "boolean",
+            "default": true
+          },
+          "vips": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
       "ChatFilterRepeats": {
         "type": "object",
         "description": "The same sentence `times` times within `seconds`.",
@@ -16365,6 +16387,14 @@
               "count": 15,
               "enabled": false,
               "timeout_seconds": 600
+            }
+          },
+          "exempt": {
+            "$ref": "#/components/schemas/ChatFilterExempt",
+            "default": {
+              "groups": [],
+              "subscribers": true,
+              "vips": true
             }
           },
           "links": {

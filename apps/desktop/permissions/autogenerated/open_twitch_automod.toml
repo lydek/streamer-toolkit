@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-twitch-automod"
+description = "Enables the open_twitch_automod command without any pre-configured scope."
+commands.allow = ["open_twitch_automod"]
+
+[[permission]]
+identifier = "deny-open-twitch-automod"
+description = "Denies the open_twitch_automod command without any pre-configured scope."
+commands.deny = ["open_twitch_automod"]
