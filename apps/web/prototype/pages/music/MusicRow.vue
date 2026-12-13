@@ -140,7 +140,8 @@ async function remove() {
 /* Play, name, length, delete; the playlists on a second line under the name. */
 .sound-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 20rem) auto auto;
+  /* The length takes the slack, so play and name stay together and delete ends the row. */
+  grid-template-columns: auto minmax(0, 20rem) minmax(3.5rem, 1fr) auto;
   align-items: center;
   gap: 0.25rem 0.875rem;
 }

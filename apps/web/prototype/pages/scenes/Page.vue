@@ -703,8 +703,8 @@ tbody th {
 }
 
 /* Numbers from the front; a group's items are indented under it and fade while it is hidden. */
+/* A cell here (a span in the app): no inline-block, or it drops out of the row's middle alignment. */
 .num {
-  display: inline-block;
   min-width: 2rem;
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;

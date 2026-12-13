@@ -3,6 +3,7 @@
   "route": "/greetings",
   "copies": {
     "Page.vue": "apps/web/src/admin/BotGreetingsPage.vue",
-    "BotGreetingField.vue": "apps/web/src/admin/BotGreetingField.vue"
+    "BotGreetingField.vue": "apps/web/src/admin/BotGreetingField.vue",
+    "BotVarBar.vue": "apps/web/src/admin/BotVarBar.vue"
   }
 }
