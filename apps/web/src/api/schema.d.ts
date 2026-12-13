@@ -1796,7 +1796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The saved modes. */
+        /** The saved modes and the one in use. */
         get: operations["modes"];
         /**
          * Replaces every mode; a mode without a saved one's ID gets a new one. Nothing is checked against OBS or the
@@ -1804,6 +1804,23 @@ export interface paths {
          */
         put: operations["set_modes"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/modes/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies a mode; what could not be done is listed. */
+        post: operations["apply_mode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4242,6 +4259,9 @@ export interface components {
         };
         /** @enum {string} */
         AppearanceType: "screen.appearance";
+        Applied: {
+            failed: components["schemas"]["FailedStep"][];
+        };
         /** @description What the admin UI may see; never contains tokens. */
         AuthStatus: {
             /** @enum {string} */
@@ -6140,6 +6160,14 @@ export interface components {
         };
         /** @enum {string} */
         ExternalService: "twitch" | "obs";
+        /** @description A step an apply could not do; the others were done. */
+        FailedStep: {
+            /** @description An error code (`errors.<code>`). */
+            code: string;
+            /** @description The scene, source, input or playlist; empty when the step has none. */
+            name: string;
+            step: components["schemas"]["Step"];
+        };
         /** @description What happened. */
         FeedEvent: {
             alert: string;
@@ -6844,9 +6872,30 @@ export interface components {
             shown: boolean;
         };
         Modes: {
+            /** @description The ID of the mode in use; `null` when none is. */
+            active: string | null;
             /** @description In the broadcaster's order. */
             modes: components["schemas"]["Mode"][];
         };
+        /**
+         * @description A `modes.changed` event exactly as `/ws/admin` sends it when the modes or the one in use change. Admin only:
+         *     overlay sockets never get it, and snapshots do not keep it.
+         */
+        ModesChangedEvent: {
+            id: string;
+            occurredAt: string;
+            payload: components["schemas"]["ModesChangedPayload"];
+            /** Format: int64 */
+            seq: number;
+            source: components["schemas"]["Source"];
+            type: components["schemas"]["ModesChangedType"];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @description Nothing: read `GET /api/admin/modes` again. */
+        ModesChangedPayload: Record<string, never>;
+        /** @enum {string} */
+        ModesChangedType: "modes.changed";
         ModuleBody: {
             /**
              * @description With `enabled: false`: skip the module's outbox events instead of keeping them for later ("close"; the
@@ -8418,6 +8467,11 @@ export interface components {
             /** @description The target's Twitch login; an `@` in front is fine. */
             channel: string;
         };
+        /**
+         * @description What a step of applying a mode works on.
+         * @enum {string}
+         */
+        Step: "scene" | "source" | "audio" | "music";
         Stopped: {
             /** @description Waiting items that will not play. */
             cancelled: number;
@@ -13988,6 +14042,45 @@ export interface operations {
             };
             /** @description `settings.save_failed` */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    apply_mode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Applied"];
+                };
+            };
+            /** @description `modes.not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `obs.not_connected`: nothing was done */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

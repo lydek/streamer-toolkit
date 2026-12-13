@@ -173,6 +173,7 @@ const ADMIN_ONLY: &[&str] = &[
     "clips.shoutouts",
     "rehearsal.state",
     "avatar.status",
+    "modes.changed",
 ];
 
 impl From<Stage> for OverlayKind {
@@ -806,6 +807,7 @@ mod tests {
                 "songs.changed",
                 "bot.returning",
                 "avatar.status",
+                "modes.changed",
             ] {
                 assert!(!sends(Some(kind), private), "{kind:?} gets {private}");
             }
@@ -868,6 +870,7 @@ mod tests {
             "chat_window.item",
             "avatar.status",
             "chat_filter.changed",
+            "modes.changed",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }

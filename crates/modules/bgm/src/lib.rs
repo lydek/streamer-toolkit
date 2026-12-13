@@ -5,6 +5,9 @@ pub mod application;
 mod domain;
 mod infrastructure;
 
-pub use application::{BgmError, BgmService, player::BgmPlayer};
+pub use application::{
+    BgmError, BgmService,
+    player::{BgmPlayer, Command},
+};
 pub use domain::MAX_BYTES;
 pub use infrastructure::{BgmPlayerEvent, console_routes, file_routes, openapi, routes, start};

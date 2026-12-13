@@ -500,9 +500,13 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     );
     let after_numbers = after_numbers::routes(config.data_dir.clone());
     let mixer = mixer::routes(config.data_dir.clone());
-    let modes = modes::routes(modes::ModesState {
-        data_dir: config.data_dir.clone(),
-    });
+    let modes = modes::routes(modes::ModesState::new(
+        config.data_dir.clone(),
+        obs.clone(),
+        player.clone(),
+        modules.clone(),
+        bus.clone(),
+    ));
     let services_dir = config.data_dir.clone();
     let tab_bar = tab_bar::routes(config.data_dir.clone());
     let text_size = text_size::routes(config.data_dir.clone());

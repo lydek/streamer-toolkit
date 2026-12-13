@@ -17,9 +17,10 @@
         </span>
       </div>
       <ul v-if="modes.length" class="grid">
-        <li v-for="m in modes" :key="m.id">
+        <li v-for="m in modes" :key="m.id" :class="{ on: m.id === active }">
           <div class="top">
             <i :class="`pi pi-${m.icon}`" aria-hidden="true"></i><b>{{ m.name }}</b>
+            <Tag v-if="m.id === active" :value="t('modes.inUse')" severity="success" />
           </div>
           <ul>
             <li v-for="l in summaryOf(m, playlists, t)" :key="l">{{ l }}</li>
@@ -28,13 +29,22 @@
             </li>
           </ul>
           <div class="act">
+            <Button
+              :label="t('modes.apply')"
+              size="small"
+              :icon="applying === m.id ? 'pi pi-spin pi-spinner' : undefined"
+              :aria-label="t('modes.applyOf', { name: m.name })"
+              :aria-disabled="!!applying || undefined"
+              :disabled="!connected"
+              @click="apply(m)"
+            />
             <Button class="edit" :label="t('modes.edit')" text size="small" :aria-label="t('modes.editOf', { name: m.name })" @click="dialog?.open(m)" />
           </div>
         </li>
       </ul>
       <div v-else-if="loaded" class="empty"><i class="pi pi-sliders-v" aria-hidden="true"></i><b>{{ t('modes.empty') }}</b></div>
     </section>
-    <ModeDialog ref="dialog" :modes="modes" :obs="live.obsState" :playlists="playlists" @saved="(list) => (modes = list)" @deleted="removed" />
+    <ModeDialog ref="dialog" :modes="modes" :obs="live.obsState" :playlists="playlists" @saved="load" @deleted="removed" />
   </FullPage>
 </template>
 
@@ -43,36 +53,23 @@ import Button from 'openvue/button'
 import Tag from 'openvue/tag'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '../i18n'
-import { api, ApiError, client } from './api'
+import { api, client } from './api'
 import FullPage from './FullPage.vue'
-import { useLiveEvents } from './liveState'
 import ModeDialog from './ModeDialog.vue'
 import { MAX_MODES, missingIn, type Mode, type Playlist, summaryOf } from './modes'
 import { obsConnected } from './status'
+import { useApplyMode, useModes } from './useModes'
 
 const { t } = useI18n()
-const live = useLiveEvents()
+const { modes, active, loaded, failed, live, load } = useModes()
+const { applying, apply } = useApplyMode()
 const connected = computed(() => live.value.obsState?.scene != null)
 
-const modes = ref<Mode[]>([])
-const loaded = ref(false)
-const failed = ref('')
 const playlists = ref<Playlist[]>()
 const full = computed(() => modes.value.length >= MAX_MODES)
 const dialog = ref<InstanceType<typeof ModeDialog>>()
 const root = ref<HTMLElement>()
 
-async function load() {
-  try {
-    modes.value = (await api(client.GET('/api/admin/modes'))).modes
-    loaded.value = true
-    failed.value = ''
-  } catch (e) {
-    failed.value = errorMessage(e instanceof ApiError ? e.code : 'unknown')
-  }
-}
-void load()
 void api(client.GET('/api/admin/music'))
   .then((m) => (playlists.value = m.playlists))
   .catch(() => {})
@@ -80,6 +77,7 @@ void api(client.GET('/api/admin/music'))
 // The deleted card's button is gone: the next card takes the focus, else 新增模式, else the page's heading.
 async function removed(list: Mode[], index: number) {
   modes.value = list
+  void load()
   await nextTick()
   const cards = root.value?.querySelectorAll<HTMLElement>('button.edit')
   const next = cards?.[Math.min(index, cards.length - 1)]
@@ -128,6 +126,10 @@ async function removed(list: Mode[], index: number) {
   border: 1px solid var(--p-content-border-color);
   border-radius: 6px;
   background: var(--p-content-background);
+}
+
+.grid > li.on {
+  border-color: var(--p-green-400);
 }
 
 .top,

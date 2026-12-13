@@ -15,10 +15,13 @@ const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
 const { client } = vi.hoisted(() => ({ client: { GET: vi.fn(), POST: vi.fn(), PUT: vi.fn() } }))
 vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), client }))
-const live = vi.hoisted(() => ({ state: undefined as undefined | { value: unknown } }))
+const live = vi.hoisted(() => ({ state: undefined as undefined | { value: unknown }, push: undefined as undefined | ((msg: unknown) => void) }))
 vi.mock('./liveState', async (original) => ({
   ...(await original<typeof import('./liveState')>()),
-  useLiveEvents: () => live.state,
+  useLiveEvents: (_: number, onMessage: (msg: unknown) => void) => {
+    live.push = onMessage
+    return live.state
+  },
 }))
 
 const t = i18n.global.t
@@ -60,6 +63,8 @@ const mode = (over: Partial<Schemas['Mode']> = {}): Schemas['Mode'] => ({
 })
 
 let saved: Schemas['Mode'][]
+let active: string | null
+let modules: Schemas['ModuleState'][]
 
 beforeAll(() => {
   // jsdom has no <dialog> methods and no matchMedia (OpenVue's Select reads it).
@@ -82,21 +87,25 @@ afterEach(() => {
 
 beforeEach(() => {
   saved = []
+  active = null
+  modules = []
+  toastAdd.mockClear()
+  client.POST.mockReset().mockResolvedValue(ok({ failed: [] }))
   live.state = shallowRef({ status: 'open', lastSeq: 0, obsState: obs() })
   setObsConnected(true)
   client.GET.mockReset().mockImplementation(async (path: string) =>
     ok(
       {
-        '/api/admin/modes': { modes: saved },
+        '/api/admin/modes': { modes: saved, active },
         '/api/admin/music': { playlists: [{ id: 'p1', name: 'Chill', tracks: [] }] },
         '/api/admin/mixer/mic': { input: null },
-        '/api/admin/modules': [],
+        '/api/admin/modules': modules,
       }[path] ?? null,
     ),
   )
   client.PUT.mockReset().mockImplementation(async (_: string, { body }: { body: Schemas['Mode'][] }) => {
     saved = body.map((m, i) => ({ ...m, id: m.id || `new${i}` }))
-    return ok({ modes: saved })
+    return ok({ modes: saved, active })
   })
 })
 
@@ -290,5 +299,58 @@ describe('模式', () => {
     await flushPromises()
     expect(client.PUT).toHaveBeenCalledWith('/api/admin/modes', { body: [mode({ id: 'm2', name: 'Talking' })] })
     expect(document.activeElement?.getAttribute('aria-label')).toBe(t('modes.editOf', { name: 'Talking' }))
+  })
+
+  it('applies a mode, lists what failed, and re-reads the one in use when told', async () => {
+    saved = [mode(), mode({ id: 'm2', name: 'Talking' })]
+    const w = await page()
+    const apply = () => w.findAll('.grid > li')[1]!.findAll('button')[0]!
+    await apply().trigger('click')
+    await flushPromises()
+    expect(client.POST).toHaveBeenCalledWith('/api/admin/modes/{id}/apply', { params: { path: { id: 'm2' } } })
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'success', summary: t('modes.applied', { name: 'Talking' }) }))
+
+    client.POST.mockResolvedValue(ok({ failed: [{ step: 'source', name: 'Cam', code: 'obs.not_found' }] }))
+    await apply().trigger('click')
+    await flushPromises()
+    const list = `${t('modes.failed.source', { name: 'Cam' })}（${t('errors.obs.not_found')}）`
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'warn', summary: t('modes.appliedPartly', { name: 'Talking', list }) }))
+
+    expect(w.find('.grid > li.on').exists()).toBe(false)
+    active = 'm2'
+    live.push!({ type: 'modes.changed' })
+    await flushPromises()
+    expect(w.get('.grid > li.on').text()).toContain('Talking')
+    expect(w.get('.grid > li.on').text()).toContain(t('modes.inUse'))
+    // The one in use can be applied again.
+    expect(apply().attributes('disabled')).toBeUndefined()
+  })
+
+  it('keeps the apply button focusable while applying, and ignores a second press', async () => {
+    saved = [mode()]
+    const w = await page()
+    client.POST.mockReturnValue(new Promise(() => {}))
+    const apply = button(w, t('modes.apply'))
+    await apply.trigger('click')
+    await apply.trigger('click')
+    expect(apply.attributes('disabled')).toBeUndefined()
+    expect(apply.attributes('aria-disabled')).toBe('true')
+    expect(client.POST).toHaveBeenCalledTimes(1)
+  })
+
+  it('without OBS cannot apply, and with background music off keeps the saved choice', async () => {
+    saved = [mode({ music: { action: 'stop' } })]
+    modules = [{ id: 'bgm', enabled: false } as Schemas['ModuleState']]
+    const { reloadModules } = await import('./features')
+    await reloadModules()
+    const w = await page()
+    await button(w, t('modes.edit')).trigger('click')
+    await flushPromises()
+    expect(select(w, t('modules.names.bgm')).props()).toMatchObject({ modelValue: 'stop', disabled: true })
+    ;(live.state as { value: unknown }).value = { status: 'open', lastSeq: 0 }
+    await flushPromises()
+    expect(button(w, t('modes.apply')).attributes('disabled')).toBeDefined()
+    modules = []
+    await reloadModules()
   })
 })

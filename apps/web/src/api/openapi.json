@@ -5789,7 +5789,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The saved modes.",
+        "summary": "The saved modes and the one in use.",
         "operationId": "modes",
         "responses": {
           "200": {
@@ -5844,6 +5844,56 @@
           },
           "500": {
             "description": "`settings.save_failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/modes/{id}/apply": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Applies a mode; what could not be done is listed.",
+        "operationId": "apply_mode",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Applied"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`modes.not_found`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`obs.not_connected`: nothing was done",
             "content": {
               "application/json": {
                 "schema": {
@@ -14223,6 +14273,20 @@
           "screen.appearance"
         ]
       },
+      "Applied": {
+        "type": "object",
+        "required": [
+          "failed"
+        ],
+        "properties": {
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedStep"
+            }
+          }
+        }
+      },
       "AuthStatus": {
         "oneOf": [
           {
@@ -19168,6 +19232,28 @@
           "obs"
         ]
       },
+      "FailedStep": {
+        "type": "object",
+        "description": "A step an apply could not do; the others were done.",
+        "required": [
+          "step",
+          "name",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "An error code (`errors.<code>`)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The scene, source, input or playlist; empty when the step has none."
+          },
+          "step": {
+            "$ref": "#/components/schemas/Step"
+          }
+        }
+      },
       "FeedEvent": {
         "oneOf": [
           {
@@ -21228,9 +21314,17 @@
       "Modes": {
         "type": "object",
         "required": [
-          "modes"
+          "modes",
+          "active"
         ],
         "properties": {
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the mode in use; `null` when none is."
+          },
           "modes": {
             "type": "array",
             "items": {
@@ -21239,6 +21333,56 @@
             "description": "In the broadcaster's order."
           }
         }
+      },
+      "ModesChangedEvent": {
+        "type": "object",
+        "description": "A `modes.changed` event exactly as `/ws/admin` sends it when the modes or the one in use change. Admin only:\noverlay sockets never get it, and snapshots do not keep it.",
+        "required": [
+          "id",
+          "type",
+          "version",
+          "seq",
+          "occurredAt",
+          "source",
+          "payload"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ModesChangedPayload"
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ModesChangedType"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "ModesChangedPayload": {
+        "type": "object",
+        "description": "Nothing: read `GET /api/admin/modes` again."
+      },
+      "ModesChangedType": {
+        "type": "string",
+        "enum": [
+          "modes.changed"
+        ]
       },
       "ModuleBody": {
         "type": "object",
@@ -25648,6 +25792,16 @@
             "description": "The target's Twitch login; an `@` in front is fine."
           }
         }
+      },
+      "Step": {
+        "type": "string",
+        "description": "What a step of applying a mode works on.",
+        "enum": [
+          "scene",
+          "source",
+          "audio",
+          "music"
+        ]
       },
       "Stopped": {
         "type": "object",

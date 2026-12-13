@@ -378,6 +378,7 @@
       "invalid_name": "名稱要 1 到 20 字。",
       "duplicate_name": "已經有同名的模式。",
       "no_scene": "請選一個場景。",
+      "not_found": "找不到這個模式，可能已經刪除。",
       "invalid_volume": "音量要在 -100 到 26 dB 之間。",
       "invalid": "模式的內容不對，請重新整理後再試一次。"
     },

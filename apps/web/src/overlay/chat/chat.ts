@@ -10,6 +10,7 @@ export type Incoming =
   | components['schemas']['TemplateStatusEvent']
   | components['schemas']['ConsoleDevicesEvent']
   | components['schemas']['RehearsalEvent']
+  | components['schemas']['ModesChangedEvent']
   | components['schemas']['CheckinOutboxEvent']
   | components['schemas']['ObsMetersEvent']
   | components['schemas']['AlertEvent']
