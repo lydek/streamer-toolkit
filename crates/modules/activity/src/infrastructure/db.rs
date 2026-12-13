@@ -790,6 +790,9 @@ pub(crate) mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
         assert_eq!(service.failed_writes(), 2);
+        // Real time again: the connection may still be on its way back to the pool, and a paused clock would jump to
+        // the acquire timeout while waiting for it.
+        tokio::time::resume();
         assert_eq!(stored(&pool).await, 0);
     }
 
