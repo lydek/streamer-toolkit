@@ -584,11 +584,15 @@ async fn a_redemption_queues_its_reward_media_once_and_a_test_records_nothing() 
 
     let (_, mut events) = r.bus.subscribe();
     r.service
-        .receive_redemption(&redemption("x1", "rw1", Added));
+        .receive_redemption(&redemption("x1", "rw1", Added), Source::Twitch);
     r.service
-        .receive_redemption(&redemption("x1", "rw1", Updated));
+        .receive_redemption(&redemption("x1", "rw1", Updated), Source::Twitch);
     r.service
-        .receive_redemption(&redemption("x2", "other", Added));
+        .receive_redemption(&redemption("x2", "other", Added), Source::Twitch);
+    assert!(
+        !r.service
+            .receive_redemption(&redemption("x3", "rw1", Added), Source::Simulation)
+    );
     tokio::time::sleep(Duration::from_millis(150)).await;
     let shown = media_events(&mut events);
     assert_eq!(shown.len(), 1, "one redemption, one show");
@@ -655,7 +659,7 @@ async fn a_redemption_never_plays_a_file_outside_the_media_folder() {
     let (_, mut events) = again.bus.subscribe();
     again
         .service
-        .receive_redemption(&redemption("x1", "rw1", Added));
+        .receive_redemption(&redemption("x1", "rw1", Added), Source::Twitch);
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(media_events(&mut events).is_empty());
     let recent = again.service.media_recent();
@@ -681,7 +685,7 @@ async fn a_missing_file_is_declined_at_once_and_says_why() {
 
     let (_, mut events) = r.bus.subscribe();
     r.service
-        .receive_redemption(&redemption("x1", "rw1", Added));
+        .receive_redemption(&redemption("x1", "rw1", Added), Source::Twitch);
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(media_events(&mut events).is_empty());
     let recent = r.service.media_recent();
