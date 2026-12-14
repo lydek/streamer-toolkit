@@ -540,8 +540,8 @@ async fn a_reward_sound_holds_the_queue_for_its_length() {
     service.set_duration(&id, 300).unwrap();
     let (_, mut rx) = bus.subscribe();
 
-    service.receive_redemption(&redemption(reward, Added));
-    service.receive_redemption(&redemption(reward, Added));
+    service.receive_redemption(&redemption(reward, Added), Source::Twitch);
+    service.receive_redemption(&redemption(reward, Added), Source::Twitch);
     rx.recv().await.unwrap();
     let first = std::time::Instant::now();
     rx.recv().await.unwrap();
@@ -580,7 +580,7 @@ async fn a_reward_sound_whose_file_is_gone_is_marked_and_plays_nothing() {
     assert!(service.file_missing(&id));
     let (_, mut rx) = bus.subscribe();
 
-    service.receive_redemption(&redemption(reward, Added));
+    service.receive_redemption(&redemption(reward, Added), Source::Twitch);
     let playing = status
         .wait_for(|s| s.current.as_ref().is_some_and(|c| c.problem.is_some()))
         .await
@@ -648,21 +648,22 @@ async fn new_redemptions_of_a_mapped_reward_play_its_sound_once_and_live_only() 
     );
     let (_, mut rx) = bus.subscribe();
 
-    service.receive_redemption(&redemption(reward, Updated));
-    service.receive_redemption(&redemption("other-reward", Added));
+    service.receive_redemption(&redemption(reward, Updated), Source::Twitch);
+    service.receive_redemption(&redemption("other-reward", Added), Source::Twitch);
+    assert!(!service.receive_redemption(&redemption(reward, Added), Source::Simulation));
     modules
         .set_enabled(toolkit_core::modules::SOUND, false)
         .unwrap();
-    service.receive_redemption(&redemption(reward, Added));
+    service.receive_redemption(&redemption(reward, Added), Source::Twitch);
     modules
         .set_enabled(toolkit_core::modules::SOUND, true)
         .unwrap();
     assert!(
         rx.try_recv().is_err(),
-        "status changes, other rewards and a disabled module play nothing"
+        "status changes, other rewards, simulated redemptions and a disabled module play nothing"
     );
 
-    service.receive_redemption(&redemption(reward, Added));
+    service.receive_redemption(&redemption(reward, Added), Source::Twitch);
     // The presentation queue publishes it on its own task.
     let event: serde_json::Value = serde_json::from_str(&rx.recv().await.unwrap()).unwrap();
     assert_eq!(event["type"], "sound.play");
@@ -780,9 +781,9 @@ async fn reward_sounds_record_what_became_of_each() {
     let wait = |ms| tokio::time::sleep(std::time::Duration::from_millis(ms));
 
     // Unmeasured sounds hold the queue 5 s each.
-    service.receive_redemption(&redemption("r-bell", Added));
-    service.receive_redemption(&redemption("r-gone", Added));
-    service.receive_redemption(&redemption("r-bell", Added));
+    service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
+    service.receive_redemption(&redemption("r-gone", Added), Source::Twitch);
+    service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     assert_eq!(outcomes(), [None, None, None], "queued");
     wait(5_500).await;
     modules
@@ -793,18 +794,18 @@ async fn reward_sounds_record_what_became_of_each() {
         .set_enabled(toolkit_core::modules::SOUND, true)
         .unwrap();
     open.store(false, Ordering::Relaxed);
-    service.receive_redemption(&redemption("r-bell", Added));
+    service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     wait(500).await;
     open.store(true, Ordering::Relaxed);
     for _ in 0..4 {
-        service.receive_redemption(&redemption("r-bell", Added));
+        service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     }
     wait(500).await;
     presenter.skip(|_| {});
     wait(500).await;
     presenter.clear();
-    service.receive_redemption(&redemption("r-bell", Added));
-    service.receive_redemption(&redemption("r-bell", Added));
+    service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
+    service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     wait(500).await;
     presenter.stop(|_, _| {});
     wait(500).await;

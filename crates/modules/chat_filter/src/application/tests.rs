@@ -191,6 +191,13 @@ async fn only_a_real_message_of_a_viewer_who_is_not_exempt_is_deleted() {
     filter.receive_chat(&message("sim", "7", "abc.com"), Source::Simulation);
     filter.receive_chat(&message("broadcaster", "42", "abc.com"), Source::Twitch);
     filter.receive_chat(&message("bot", "bot", "abc.com"), Source::Twitch);
+    let mut shared = message("shared", "7", "abc.com");
+    shared.shared_from = Some(toolkit_core::events::SharedChannel {
+        user_id: "99".into(),
+        login: "partner".into(),
+        name: "Partner".into(),
+    });
+    filter.receive_chat(&shared, Source::Twitch);
     let mut moderator = message("mod", "8", "abc.com");
     moderator.badges = vec![ChatBadge::Moderator];
     filter.receive_chat(&moderator, Source::Twitch);

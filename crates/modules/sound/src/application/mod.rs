@@ -135,7 +135,11 @@ impl SoundService {
     /// `/overlay/sound/` plays it when its turn comes. Kept in memory only, so redemptions from before a restart
     /// never play late.
     /// `true` when a sound was queued, so its result will be reported.
-    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) -> bool {
+    pub fn receive_redemption(&self, r: &ChannelPointsRedemption, source: Source) -> bool {
+        // Only Twitch redemptions are recorded and reported as played.
+        if source != Source::Twitch {
+            return false;
+        }
         if r.change != RedemptionChange::Added || !self.modules.is_enabled(modules::SOUND) {
             return false;
         }

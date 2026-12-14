@@ -140,7 +140,11 @@ impl<R: OverlayRepository> OverlayService<R> {
 
     /// Queues the reward's video or GIF for a new redemption, for as long as it shows. Kept in memory only, so
     /// redemptions from before a restart never show late. `true` when it was queued, so its result will be reported.
-    pub fn receive_redemption(&self, r: &ChannelPointsRedemption) -> bool {
+    pub fn receive_redemption(&self, r: &ChannelPointsRedemption, source: Source) -> bool {
+        // Only Twitch redemptions are recorded and reported as played.
+        if source != Source::Twitch {
+            return false;
+        }
         let deps = &self.playback.deps;
         if r.change != RedemptionChange::Added || !deps.modules.is_enabled(modules::MEDIA) {
             return false;

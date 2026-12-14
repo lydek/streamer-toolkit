@@ -227,10 +227,12 @@ impl ChatFilter {
         held.contains_key(user_id)
     }
 
-    /// Takes a message of the channel's own chat. Simulated and rehearsal chat is left alone.
+    /// Takes a message of the channel's own chat. Simulated and rehearsal chat, and other channels' messages in a
+    /// shared chat, are left alone.
     pub fn receive_chat(&self, message: &ChatMessage, source: Source) {
         if !self.on()
             || source != Source::Twitch
+            || message.shared_from.is_some()
             || domain::exempt(
                 message,
                 &self.moderation.exempt_ids(),

@@ -412,8 +412,8 @@ impl AdminState {
                 }
                 // Song rewards are settled by the songs module (sung or refunded), never by what they played.
                 let song_reward = song_redemptions.receive_redemption(&r, Source::Twitch);
-                let parts = u8::from(sounds.receive_redemption(&r))
-                    + u8::from(media.receive_redemption(&r));
+                let parts = u8::from(sounds.receive_redemption(&r, Source::Twitch))
+                    + u8::from(media.receive_redemption(&r, Source::Twitch));
                 // Settled by what it plays only when switched on as it arrives.
                 if !song_reward && parts > 0 && rewards::settles_reward(&settle_dir, &r.reward_id) {
                     redemption.receive_settling(r, parts, Source::Twitch)
