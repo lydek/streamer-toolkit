@@ -1,5 +1,24 @@
-import { describe, expect, it } from 'vitest'
-import { CHAT_KEPT, applyLive, duration, emptyLive, errorText, nextAt, playingText, t } from './console'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CHAT_KEPT, applyLive, call, duration, emptyLive, errorText, nextAt, playingText, t } from './console'
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('console requests', () => {
+  it('send X-Toolkit-Console on every state change, leave it off a GET and never send an Authorization header', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await call('GET', '/api/console/state')
+    await call('POST', '/api/console/stop', {})
+    await call('PUT', '/api/console/counter', { value: 1 })
+
+    const headers = fetchMock.mock.calls.map((args) => new Headers((args as unknown as [string, RequestInit])[1].headers))
+    expect(headers[0].has('X-Toolkit-Console')).toBe(false)
+    expect(headers[1].get('X-Toolkit-Console')).toBe('1')
+    expect(headers[2].get('X-Toolkit-Console')).toBe('1')
+    for (const h of headers) expect(h.has('Authorization')).toBe(false)
+  })
+})
 
 const chat = (id: string, seq: number, userId = 'u1') => ({
   id,
