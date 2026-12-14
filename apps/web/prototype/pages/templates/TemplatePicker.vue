@@ -398,7 +398,8 @@ onMounted(refresh)
 
 .applied {
   margin-left: auto;
-  color: var(--p-primary-color);
+  /* On a light theme the primary on the hover fill (surface-800) falls under 4.5:1; one step darker reads. */
+  color: light-dark(var(--p-primary-600), var(--p-primary-color));
   font-size: 0.8125rem;
   font-weight: 400;
 }

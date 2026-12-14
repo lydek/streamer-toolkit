@@ -1,5 +1,6 @@
 // The app bar: sticky top, group tabs, categories, page tabs and "More" (docs/decisions.md 管理 UI 版面), with the API mocked.
 import { type Page, expect, test } from '@playwright/test'
+import { THEME_IDS } from '../src/admin/themes'
 import { mockAdmin, openAdmin, scrollsSideways, toLiveHome, zh, twitchStatus } from './fixtures'
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: zh.nav.label })
@@ -417,6 +418,33 @@ for (const [theme, alpha] of [['lavender', 0.5], ['mocha', 0.5], ['daylight', 0.
     const shadow = await bar.evaluate((el) => getComputedStyle(el).boxShadow)
     const drop = shadow.split(/,(?![^(]*\))/)[1]
     expect(Number(drop.match(/rgba\(0, 0, 0, ([\d.]+)\)/)?.[1]), shadow).toBeCloseTo(alpha, 3)
+  })
+}
+
+for (const theme of THEME_IDS) {
+  test(`the current sub-tab's text has at least 4.5:1 contrast (${theme})`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
+    await page.goto('/admin/rewards')
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme ?? 'lavender')).toBe(theme)
+    const current = page.locator('.sub-tabs a[aria-current]')
+    await expect(current).toBeVisible()
+    // WCAG 2 contrast of the text on the tab's own (opaque) fill; a canvas turns any CSS colour into sRGB bytes. Polled:
+    // a colour transition may still run from the default theme.
+    const ratio = () => current.evaluate((el) => {
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      const lum = (css: string) => {
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = css
+        ctx.fillRect(0, 0, 1, 1)
+        const c = [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+      }
+      const s = getComputedStyle(el)
+      const [a, b] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x)
+      return (a + 0.05) / (b + 0.05)
+    })
+    await expect.poll(ratio).toBeGreaterThanOrEqual(4.5)
   })
 }
 

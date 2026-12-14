@@ -948,7 +948,8 @@ onBeforeUnmount(() => {
 .sub-tabs a[aria-current] {
   background: var(--p-surface-800);
   border-color: var(--p-primary-color);
-  color: var(--p-primary-color);
+  /* On a light theme the primary on surface-800 falls under 4.5:1; one step darker reads (color-scheme: themes.ts). */
+  color: light-dark(var(--p-primary-600), var(--p-primary-color));
 }
 
 /* Below 600px: the status lights give way to the warning button, and the group tabs become a bottom bar. The icon
