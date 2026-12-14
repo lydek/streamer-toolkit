@@ -38,6 +38,11 @@ pub(super) async fn apply_pending_within(
     } else {
         match fs::read_to_string(&pending) {
             Err(e) => Err(restore_failed(e)),
+            // The app ended while confirming: nothing was swapped yet, and an empty ID would match a leftover
+            // `restore-previous/` whose ID was already unlinked, putting stale data back.
+            Ok(id) if id.is_empty() => Err(restore_failed(
+                "the confirmed restore has no ID; upload and confirm it again",
+            )),
             // The app ended in the middle of this restore.
             Ok(id) if previous.exists() && read_id(&previous) == id => {
                 put_back(data_dir, &previous)
