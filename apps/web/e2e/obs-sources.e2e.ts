@@ -1,6 +1,6 @@
 // OBS 來源 page layout and the leaderboard row, with the admin API mocked (more of adding and removing in obsSources.test.ts).
 import { type Page, expect, test } from '@playwright/test'
-import { mockAdmin, zh } from './fixtures'
+import { mockAdmin, pushAdmin, zh } from './fixtures'
 
 const modules = ['chat', 'alerts', 'checkin', 'counter', 'sound', 'bgm', 'screen-tools', 'warnings', 'polls'].map((id) => ({ id, enabled: true, closed: false }))
 
@@ -42,6 +42,21 @@ test('with the tab bar at the bottom the table still ends above it and only the 
   await open(page, 'bottom')
   const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
   expect(table!.y + table!.height).toBeLessThanOrEqual(bar!.y)
+  expect(await pageScrolls(page)).toBe(false)
+})
+
+test('with a notice above it (OBS reconnecting) the table still ends above the bottom tab bar and only the table scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, 'bottom')
+  // The notice comes after the page laid out, as when OBS drops mid-session.
+  await pushAdmin(page, { id: 'o', type: 'obs.status', version: 1, seq: 50, occurredAt: '', source: 'obs', payload: { state: 'reconnecting', reason: null } })
+  await expect(page.locator('main > .banner.page')).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
+      return table!.y + table!.height - bar!.y
+    })
+    .toBeLessThanOrEqual(0)
   expect(await pageScrolls(page)).toBe(false)
 })
 
