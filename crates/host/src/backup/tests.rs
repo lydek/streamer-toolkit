@@ -427,7 +427,7 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
         .unwrap();
     assert!(saved.to_string_lossy().ends_with(".stbackup"));
     stage_bytes(&dir, fs::read(saved).unwrap()).await.unwrap();
-    fs::write(dir.join(PENDING), b"").unwrap();
+    fs::write(dir.join(PENDING), "confirmed").unwrap();
     assert!(apply_pending(&dir, "1.2.4").await.unwrap());
     assert_eq!(state_of(&dir).await, changed);
 }
@@ -442,6 +442,15 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
     let tampered = {
         let mut e = entries.clone();
         e.iter_mut().find(|(n, _)| n == template).unwrap().1 = b"<b>changed</b>".to_vec();
+        repack(&e)
+    };
+    // The same size and a valid CRC: only the hash can tell.
+    let same_size = {
+        let mut e = entries.clone();
+        let body = &mut e.iter_mut().find(|(n, _)| n == template).unwrap().1;
+        let changed = b"<div data-chat-lisT></div>".to_vec();
+        assert_eq!(changed.len(), body.len());
+        *body = changed;
         repack(&e)
     };
     let unlisted = {
@@ -478,6 +487,28 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
     let cases: Vec<(&str, Vec<u8>, &str)> = vec![
         ("not a zip", b"not a backup".to_vec(), "backup.invalid"),
         ("tampered", tampered, "backup.invalid"),
+        ("tampered, same size", same_size, "backup.invalid"),
+        (
+            "longer than listed",
+            // The manifest lists only the start of the file, its size and hash matching.
+            with_manifest(&good, |m| {
+                let files = m["files"].as_array_mut().unwrap();
+                let file = files.iter_mut().find(|f| f["path"] == template).unwrap();
+                file["size"] = 5.into();
+                file["sha256"] = sha256(b"<div ").into();
+            }),
+            "backup.invalid",
+        ),
+        (
+            "a byte longer than listed",
+            // The hash matches the whole file: only the size comparison can tell.
+            with_manifest(&good, |m| {
+                let files = m["files"].as_array_mut().unwrap();
+                let file = files.iter_mut().find(|f| f["path"] == template).unwrap();
+                file["size"] = (file["size"].as_u64().unwrap() - 1).into();
+            }),
+            "backup.invalid",
+        ),
         ("unlisted file", unlisted, "backup.invalid"),
         ("no manifest", no_manifest, "backup.invalid"),
         (
@@ -612,7 +643,7 @@ async fn a_restore_that_fails_half_way_puts_the_data_back() {
         .unwrap();
     fs::write(dir.join("templates/chat/template.html"), "changed").unwrap();
     stage_bytes(&dir, bytes).await.unwrap();
-    fs::write(dir.join(PENDING), b"").unwrap();
+    fs::write(dir.join(PENDING), "confirmed").unwrap();
     pool.close().await;
     let before = state_of(&dir).await;
 
@@ -629,7 +660,9 @@ async fn a_restore_cut_short_is_undone_on_the_next_start() {
     let dir = temp_dir("interrupted");
     // As a swap leaves the folder when the app ends after moving everything out and part of the backup in.
     let previous = dir.join(PREVIOUS_DIR);
+    let id = "0190a1b2-0000-7000-8000-0000000000aa";
     fs::create_dir_all(previous.join("templates")).unwrap();
+    fs::write(previous.join(RESTORE_ID), id).unwrap();
     fs::write(previous.join(SETTINGS), "old settings").unwrap();
     fs::write(previous.join(db::DB_FILE), "old db").unwrap();
     fs::write(previous.join("templates/old.css"), "old").unwrap();
@@ -638,7 +671,7 @@ async fn a_restore_cut_short_is_undone_on_the_next_start() {
     fs::create_dir_all(dir.join("sounds")).unwrap();
     fs::write(dir.join("sounds/restored.mp3"), "restored").unwrap();
     fs::create_dir_all(dir.join(STAGING_DIR)).unwrap();
-    fs::write(dir.join(PENDING), "").unwrap();
+    fs::write(dir.join(PENDING), id).unwrap();
 
     let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
     assert!(matches!(e, BackupError::Interrupted), "{e}");
@@ -662,7 +695,11 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     // An earlier restore finished but could not remove its folder.
     let previous = dir.join(PREVIOUS_DIR);
     fs::create_dir_all(&previous).unwrap();
-    fs::write(previous.join(RESTORE_ID), "earlier").unwrap();
+    fs::write(
+        previous.join(RESTORE_ID),
+        "0190a1b2-0000-7000-8000-0000000000aa",
+    )
+    .unwrap();
     fs::write(previous.join(MOVED), "").unwrap();
     fs::write(previous.join(SETTINGS), "stale settings").unwrap();
     stage_bytes(&dir, exported).await.unwrap();
@@ -692,6 +729,32 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     fs::write(dir.join(PENDING), "again").unwrap();
     assert!(apply_pending(&dir, "1.2.3").await.unwrap());
     assert_eq!(state_of(&dir).await, changed);
+}
+
+#[tokio::test]
+async fn an_empty_restore_marker_neither_puts_a_leftover_back_nor_applies() {
+    let (dir, pool) = sample_folder("empty-marker").await;
+    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "changed".into()).unwrap();
+    let current = state_of(&dir).await;
+    // An earlier restore unlinked its ID but could not remove its folder; then the app ended while writing the next
+    // restore's marker.
+    let previous = dir.join(PREVIOUS_DIR);
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join(MOVED), "").unwrap();
+    fs::write(previous.join(SETTINGS), "stale settings").unwrap();
+    stage_bytes(&dir, exported).await.unwrap();
+    fs::write(dir.join(PENDING), "").unwrap();
+    pool.close().await;
+
+    let e = apply_pending(&dir, "1.2.3").await.unwrap_err();
+    assert!(matches!(e, BackupError::Restore(_)), "{e}");
+    assert_eq!(
+        state_of(&dir).await,
+        current,
+        "neither the leftover nor the staged backup"
+    );
+    assert!(leftovers(&dir).is_empty(), "{:?}", leftovers(&dir));
 }
 
 #[tokio::test]
@@ -1515,7 +1578,7 @@ async fn a_template_folder_survives_a_backup_round_trip() {
     assert_ne!(state_of(&dir).await, before);
     let preview = stage_bytes(&dir, exported).await.unwrap();
     assert_eq!(preview.templates, 1, "the chat folder");
-    fs::write(dir.join(PENDING), b"").unwrap();
+    fs::write(dir.join(PENDING), "confirmed").unwrap();
     pool.close().await;
     assert!(apply_pending(&dir, "1.2.4").await.unwrap());
 
