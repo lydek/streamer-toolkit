@@ -42,6 +42,14 @@ pub struct ChatMessage {
     pub sent_at: String,
 }
 
+impl ChatMessage {
+    /// Sent by the channel's broadcaster. An empty broadcaster ID (a simulated message) never matches, even when
+    /// the user ID is empty too.
+    pub fn from_broadcaster(&self) -> bool {
+        !self.broadcaster_id.is_empty() && self.user_id == self.broadcaster_id
+    }
+}
+
 /// A chat badge as Twitch names it: its set (e.g. `subscriber`), the version within it, and extra info (e.g. the
 /// months subscribed).
 #[derive(Debug, Clone, PartialEq, Eq)]

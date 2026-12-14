@@ -32,7 +32,7 @@ impl Allowed {
     /// Whether the sender of `message` may use a command set to this.
     pub fn permits(self, message: &ChatMessage) -> bool {
         let has = |b: ChatBadge| message.badges.contains(&b);
-        if message.user_id == message.broadcaster_id || has(ChatBadge::Broadcaster) {
+        if message.from_broadcaster() || has(ChatBadge::Broadcaster) {
             return true;
         }
         match self {
@@ -329,6 +329,14 @@ mod tests {
             let got: Vec<bool> = senders.iter().map(|m| allowed.permits(m)).collect();
             assert_eq!(got, expected, "{allowed:?}");
         }
+    }
+
+    #[test]
+    fn empty_ids_are_not_the_broadcaster() {
+        let mut nobody = message("", &[]);
+        nobody.broadcaster_id = String::new();
+        assert!(!Allowed::Moderator.permits(&nobody));
+        assert!(Allowed::Everyone.permits(&nobody));
     }
 
     const DECLARED: [Declared; 2] = [

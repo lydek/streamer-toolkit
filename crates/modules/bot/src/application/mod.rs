@@ -332,8 +332,7 @@ impl BotService {
         if state.sent.contains(&m.id, now) {
             return true;
         }
-        let echo =
-            m.user_id == m.broadcaster_id && state.in_flight.as_deref() == Some(m.text.trim());
+        let echo = m.from_broadcaster() && state.in_flight.as_deref() == Some(m.text.trim());
         if echo {
             state.sent.remember(m.id.clone(), now);
         }
@@ -365,12 +364,9 @@ impl BotService {
             {
                 state.recent.pop_front();
             }
-            state.recent.push_back((
-                now,
-                m.id.clone(),
-                m.user_id == m.broadcaster_id,
-                m.user_name.clone(),
-            ));
+            state
+                .recent
+                .push_back((now, m.id.clone(), m.from_broadcaster(), m.user_name.clone()));
         }
         let found = self
             .bot_commands
@@ -474,7 +470,7 @@ impl BotService {
     /// this stream, after the set days, is tagged (只提示我) or greeted, once per stream; never the streamer's.
     pub fn receive_return(&self, m: &ChatMessage, last_seen_before: Option<Timestamp>) {
         let g = self.greetings.read().unwrap().returning.clone();
-        if !self.on() || !g.enabled || m.user_id == m.broadcaster_id {
+        if !self.on() || !g.enabled || m.from_broadcaster() {
             return;
         }
         let Some(away) =
