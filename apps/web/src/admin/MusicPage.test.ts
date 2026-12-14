@@ -112,12 +112,14 @@ describe('MusicPage', () => {
     expect(rows[1].get(`[aria-label="${t('music.play', { title: 'Gone' })}"]`).attributes('disabled')).toBeDefined()
   })
 
-  it('imports each chosen file, refuses one over the limit, and measures the new tracks', async () => {
+  it('imports each chosen file up to the limit, refuses one byte over, and measures the new tracks', async () => {
     lengths['/music/t3'] = 125.4
     const wrapper = await page('library')
+    const edge = new File(['ID3'], 'Opening.mp3')
+    Object.defineProperty(edge, 'size', { value: MUSIC_MAX_BYTES })
     const big = new File(['x'], 'big.wav')
     Object.defineProperty(big, 'size', { value: MUSIC_MAX_BYTES + 1 })
-    await chooseFiles(wrapper, [new File(['ID3'], 'Opening.mp3'), big])
+    await chooseFiles(wrapper, [edge, big])
     await flushPromises()
 
     expect(post).toHaveBeenCalledTimes(1)

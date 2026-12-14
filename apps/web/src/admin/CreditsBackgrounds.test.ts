@@ -25,7 +25,9 @@ it('imports pictures, says why one is refused, and removes them', async () => {
 
   const big = new File(['x'], 'big.png')
   Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 })
-  w.findComponent(FilePick).vm.$emit('pick', [big, new File(['x'], 'a.svg'), new File(['x'], 'b.png')])
+  const edge = new File(['x'], 'b.png')
+  Object.defineProperty(edge, 'size', { value: 10 * 1024 * 1024 })
+  w.findComponent(FilePick).vm.$emit('pick', [big, new File(['x'], 'a.svg'), edge])
   await flushPromises()
   expect(post).toHaveBeenCalledTimes(2)
   expect(w.findAll('[role="alert"]').map((p) => p.text())).toEqual([

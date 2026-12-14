@@ -50,6 +50,23 @@ describe('a refused file can be chosen again', () => {
 })
 
 describe('CheckinImport', () => {
+  it('previews a file of exactly 5 MB and refuses one byte more without sending it', async () => {
+    const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] } })
+    const input = wrapper.get('input[type="file"]').element as HTMLInputElement
+    const sized = (bytes: number) => {
+      const file = new File(['{}'], 'checkins.json')
+      Object.defineProperty(file, 'size', { value: bytes })
+      return file
+    }
+    client.POST.mockResolvedValueOnce(ok({ added: 0, updated: 0, skipped: [] }))
+    await choose(input, sized(5 * 1024 * 1024))
+    expect(client.POST).toHaveBeenCalledTimes(1)
+
+    await choose(input, sized(5 * 1024 * 1024 + 1))
+    expect(client.POST).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('errors.checkin.import_too_large'))
+  })
+
   it('moves focus to the file button once the import is done and its confirm button is gone', async () => {
     const wrapper = mount(CheckinImport, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
     const input = wrapper.get('input[type="file"]').element as HTMLInputElement

@@ -142,6 +142,18 @@ it('previews an import with what it adds, updates and skips, and writes only whe
   expect((dialog.element as HTMLDialogElement).open).toBe(false)
 })
 
+it('sends a file of exactly 5 MB for a preview', async () => {
+  const post = vi.spyOn(client, 'POST').mockImplementation((() => new Promise(() => {})) as never)
+  const w = await open()
+  const input = w.get('input[data-import]')
+  const file = new File(['x'], 'edge.xlsx')
+  Object.defineProperty(file, 'size', { value: 5 * 1024 * 1024 })
+  Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+  await input.trigger('change')
+  await flushPromises()
+  expect(post).toHaveBeenCalledWith('/api/admin/song-list/import/preview', expect.objectContaining({ body: file }))
+})
+
 it('refuses a file over 5 MB without sending it', async () => {
   const post = vi.spyOn(client, 'POST')
   const w = await open()
