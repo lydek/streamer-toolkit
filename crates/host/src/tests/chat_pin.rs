@@ -1,13 +1,20 @@
 //! 置頂訊息 against a fake Helix, on a served Host: the admin socket says what is pinned.
 use super::sockets::{Socket, connect, latest, snapshot};
 use super::*;
+use crate::admin::chat_pin::POLL;
 use axum::{
     Json,
     extract::{RawQuery, State as AxumState},
     response::IntoResponse,
     routing::get,
 };
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 /// A stored sign-in for client ID `cid`, user 42, with these scopes.
 struct SignedIn(&'static str);
@@ -40,6 +47,8 @@ struct Fake {
     read_failures: Arc<Mutex<Vec<u16>>>,
     /// How long the next read takes.
     slow_read: Arc<Mutex<Option<Duration>>>,
+    /// Reads answered, slow ones included.
+    answered: Arc<AtomicUsize>,
     live: bool,
 }
 
@@ -79,6 +88,7 @@ async fn pins(
         if let Some(slow) = slow {
             tokio::time::sleep(slow).await;
         }
+        f.answered.fetch_add(1, Ordering::SeqCst);
         let mut failures = f.read_failures.lock().unwrap();
         if !failures.is_empty() {
             return StatusCode::from_u16(failures.remove(0))
@@ -181,6 +191,37 @@ async fn admin_socket(port: u16) -> Socket {
         .await
         .unwrap();
     socket
+}
+
+/// The read count once no read has started or been under way for twice the poll interval, so the reads a start-up
+/// or a connection asked for have ended.
+async fn quiet(fake: &Fake) -> usize {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let mut seen = (fake.reads(), tokio::time::Instant::now());
+    loop {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let reads = fake.reads();
+        if reads != seen.0 || fake.answered.load(Ordering::SeqCst) != reads {
+            seen = (reads, tokio::time::Instant::now());
+        } else if seen.1.elapsed() >= POLL * 2 {
+            return reads;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "reads never stopped"
+        );
+    }
+}
+
+/// Polls `done` until it holds, for at most 5 s.
+async fn until(what: &str, done: impl Fn() -> bool) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !done() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("never: {what}"));
 }
 
 /// The next `chat.pinned` on `socket`: the pinned message's ID, or `None` for nothing pinned.
@@ -287,10 +328,9 @@ async fn twitch_refusing_is_told_apart_and_nothing_is_shown_as_pinned() {
     let first = snapshot(&mut late).await;
     assert!(first["payload"]["chat.pinned"][0]["payload"]["pinned"].is_null());
 
-    // Offline: nothing is read on a timer.
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let before = fake.reads();
-    tokio::time::sleep(Duration::from_millis(600)).await;
+    // Offline: nothing is read on a timer, over three times the live poll interval.
+    let before = quiet(&fake).await;
+    tokio::time::sleep(POLL * 3).await;
     assert_eq!(fake.reads(), before);
 }
 
@@ -309,7 +349,8 @@ async fn without_the_scope_nothing_is_sent_or_read() {
             (StatusCode::FORBIDDEN, "twitch.scope_required".to_owned())
         );
     }
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    // Long enough for a read after a failure (one poll interval) and the one after it.
+    tokio::time::sleep(POLL * 3).await;
     assert!(fake.calls.lock().unwrap().is_empty());
 }
 
@@ -336,7 +377,7 @@ async fn offline_being_signed_out_by_a_read_or_turning_twitch_off_clears_the_pin
         let shown = latest(&mut socket, &first, "chat.pinned").await;
         assert_eq!(shown["payload"]["pinned"]["messageId"], "m-9");
         // Let the reads the start-up causes finish.
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        quiet(&fake).await;
         if off {
             let req = get_req("/api/admin/services", "127.0.0.1:47810")
                 .method(Method::PUT)
@@ -389,12 +430,13 @@ async fn signing_out_during_a_read_clears_at_once_and_the_late_answer_is_dropped
     let first = snapshot(&mut socket).await;
     let shown = latest(&mut socket, &first, "chat.pinned").await;
     assert_eq!(shown["payload"]["pinned"]["messageId"], "m-9");
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // Start-up reads done, and a poll interval since the last connection, so the next one reads again.
+    let before = quiet(&fake).await;
 
     *fake.slow_read.lock().unwrap() = Some(Duration::from_secs(2));
     *fake.pinned.lock().unwrap() = Some("m-late".into());
     admin_socket(port).await;
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    until("the slow read started", || fake.reads() > before).await;
     let req = get_req("/api/admin/twitch/logout", "127.0.0.1:47810")
         .method(Method::POST)
         .header(header::ORIGIN, "http://127.0.0.1:47810")
@@ -404,7 +446,12 @@ async fn signing_out_during_a_read_clears_at_once_and_the_late_answer_is_dropped
     assert!(app.oneshot(req).await.unwrap().status().is_success());
     let cleared = tokio::time::timeout(Duration::from_secs(1), next_pin(&mut socket)).await;
     assert_eq!(cleared.expect("before the read ends"), None);
-    let later = tokio::time::timeout(Duration::from_secs(3), next_pin(&mut socket)).await;
+    // The late answer arrives; dropping it publishes nothing, so give it a poll interval to show if it would.
+    until("the slow read answered", || {
+        fake.answered.load(Ordering::SeqCst) == fake.reads()
+    })
+    .await;
+    let later = tokio::time::timeout(POLL, next_pin(&mut socket)).await;
     assert!(later.is_err(), "the late answer is not shown: {later:?}");
 }
 
@@ -427,7 +474,8 @@ async fn connections_close_together_read_the_pin_once_but_a_pin_change_or_a_late
         first["payload"]["chat.pinned"][0]["payload"]["pinned"]["messageId"],
         "m-0"
     );
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // So far one read; the count of 2 after the next pin is the check that they asked for none (a read they
+    // asked for would come before the pin's own).
     assert_eq!(fake.reads(), 1);
 
     // Its own pin is read again at once.
@@ -439,7 +487,7 @@ async fn connections_close_together_read_the_pin_once_but_a_pin_change_or_a_late
     assert_eq!(fake.reads(), 2);
 
     // A connection after the gap reads again, so a pin changed elsewhere shows.
-    tokio::time::sleep(Duration::from_millis(250)).await;
+    tokio::time::sleep(POLL).await;
     *fake.pinned.lock().unwrap() = Some("m-2".into());
     others.push(admin_socket(port).await);
     assert_eq!(next_pin(&mut socket).await.as_deref(), Some("m-2"));

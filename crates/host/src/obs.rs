@@ -87,7 +87,6 @@ mod tests {
         settings::update(&dir, |s| s.obs.port = port).unwrap();
         let bus = Arc::new(EventBus::default());
         let link = ObsLink::start(dir.clone(), 0, Arc::new(NoPassword), bus.clone());
-        tokio::time::sleep(Duration::from_millis(200)).await;
         let (_, mut events) = bus.subscribe();
         for n in 0..50 {
             link.state.send_replace(StreamingState {
@@ -96,21 +95,26 @@ mod tests {
             });
             tokio::task::yield_now().await;
         }
-        tokio::time::sleep(Duration::from_millis(400)).await;
+        // Until the latest goes out; the state from before the burst (no scene) does not count.
         let mut states = Vec::new();
-        while let Ok(e) = events.try_recv() {
-            let e: serde_json::Value = serde_json::from_str(&e).unwrap();
-            if e["type"] == STATE_EVENT {
-                states.push(
-                    e["payload"]["scene"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_owned(),
-                );
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while states.last().map(String::as_str) != Some("S49") {
+                let e = match events.recv().await {
+                    Ok(e) => e,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(e) => panic!("{e}"),
+                };
+                let e: serde_json::Value = serde_json::from_str(&e).unwrap();
+                if let Some(scene) = e["payload"]["scene"].as_str()
+                    && e["type"] == STATE_EVENT
+                {
+                    states.push(scene.to_owned());
+                }
             }
-        }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the latest state never went out: {states:?}"));
         assert!(states.len() <= 3, "{states:?}");
-        assert_eq!(states.last().map(String::as_str), Some("S49"));
     }
 
     #[tokio::test]
