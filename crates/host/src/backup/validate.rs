@@ -11,9 +11,9 @@ use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
 use super::{
-    BOTH, BackupError, Content, FOLDERS, FORMAT, FORMAT_VERSION, FileEntry, MANIFEST,
-    MAX_ARCHIVE_BYTES, MAX_ENTRIES, MAX_EXPANDED_BYTES, MAX_MANIFEST_BYTES, MAX_PATH_BYTES,
-    Manifest, RestorePreview, SETTINGS, STAGING_DIR, export::hex, remove, stage_failed,
+    BOTH, BackupError, Content, FOLDERS, FORMAT, FORMAT_VERSION, FileEntry, Limits, MANIFEST,
+    MAX_PATH_BYTES, Manifest, RestorePreview, SETTINGS, STAGING_DIR, export::hex, remove,
+    stage_failed,
 };
 use crate::{
     db::{self},
@@ -64,14 +64,14 @@ type Archive = ZipArchive<BufReader<fs::File>>;
 
 /// Checks a backup file before anything is written: the limits, every path, each file's size and hash, and that this
 /// version can read it. Entries are read in small pieces, so memory does not grow with the backup's size.
-pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> {
+pub(super) fn validate(path: &Path, limits: Limits) -> Result<(Manifest, Archive), BackupError> {
     use BackupError::{DuplicateName, Invalid, NewerVersion, TooLarge};
     let file = fs::File::open(path).map_err(stage_failed)?;
-    if file.metadata().map_err(stage_failed)?.len() > MAX_ARCHIVE_BYTES {
+    if file.metadata().map_err(stage_failed)?.len() > limits.archive_bytes {
         return Err(TooLarge);
     }
     let mut zip = ZipArchive::new(BufReader::new(file)).map_err(|_| Invalid)?;
-    if zip.len() > MAX_ENTRIES {
+    if zip.len() > limits.files {
         return Err(TooLarge);
     }
     // The zip reader keeps only one of two entries with the very same name.
@@ -81,10 +81,10 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
     let mut text = Vec::new();
     zip.by_name(MANIFEST)
         .map_err(|_| Invalid)?
-        .take(MAX_MANIFEST_BYTES + 1)
+        .take(limits.manifest_bytes + 1)
         .read_to_end(&mut text)
         .map_err(|_| Invalid)?;
-    if text.len() as u64 > MAX_MANIFEST_BYTES {
+    if text.len() as u64 > limits.manifest_bytes {
         return Err(Invalid);
     }
     let manifest: Manifest = serde_json::from_slice(&text).map_err(|_| Invalid)?;
@@ -115,7 +115,7 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
         }
         expanded = expanded.saturating_add(file.size);
     }
-    if expanded > MAX_EXPANDED_BYTES {
+    if expanded > limits.bytes {
         return Err(TooLarge);
     }
     // Exactly the listed files plus the manifest: nothing unlisted, nothing twice.
@@ -134,17 +134,29 @@ pub(super) fn validate(path: &Path) -> Result<(Manifest, Archive), BackupError> 
 /// Checks the backup file and writes it to `restore-staging/`, replacing anything staged before; on any failure
 /// nothing stays staged. The data in use is never touched.
 pub(super) async fn stage(data_dir: &Path, file: &Path) -> Result<RestorePreview, BackupError> {
+    stage_within(data_dir, file, Limits::REAL).await
+}
+
+pub(super) async fn stage_within(
+    data_dir: &Path,
+    file: &Path,
+    limits: Limits,
+) -> Result<RestorePreview, BackupError> {
     let staging = data_dir.join(STAGING_DIR);
-    let result = stage_into(&staging, file.to_owned()).await;
+    let result = stage_into(&staging, file.to_owned(), limits).await;
     if result.is_err() {
         let _ = fs::remove_dir_all(&staging);
     }
     result
 }
 
-async fn stage_into(staging: &Path, file: PathBuf) -> Result<RestorePreview, BackupError> {
+async fn stage_into(
+    staging: &Path,
+    file: PathBuf,
+    limits: Limits,
+) -> Result<RestorePreview, BackupError> {
     let dir = staging.to_owned();
-    let manifest = tokio::task::spawn_blocking(move || extract(&file, &dir))
+    let manifest = tokio::task::spawn_blocking(move || extract(&file, &dir, limits))
         .await
         .map_err(stage_failed)??;
     // The database itself, not only the manifest's claim: intact, and every applied migration one this build knows.
@@ -164,8 +176,12 @@ async fn stage_into(staging: &Path, file: PathBuf) -> Result<RestorePreview, Bac
     Ok(preview(&manifest))
 }
 
-pub(super) fn extract(file: &Path, staging: &Path) -> Result<Manifest, BackupError> {
-    let (manifest, mut zip) = validate(file)?;
+pub(super) fn extract(
+    file: &Path,
+    staging: &Path,
+    limits: Limits,
+) -> Result<Manifest, BackupError> {
+    let (manifest, mut zip) = validate(file, limits)?;
     remove(staging).map_err(stage_failed)?;
     // A media-only backup of a folder with no media holds no files, but its manifest still goes here.
     fs::create_dir_all(staging).map_err(stage_failed)?;

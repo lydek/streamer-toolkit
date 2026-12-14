@@ -492,6 +492,9 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
 async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
     let (dir, pool) = sample_folder("refused").await;
     let good = export(&pool, &dir, "1.2.3").await.unwrap();
+    let data_only = export_of(&pool, &dir, "1.2.3", &[Content::Data])
+        .await
+        .unwrap();
     let before = state_of(&dir).await;
     let template = "templates/chat/template.html";
     let mut entries = entries(&good);
@@ -640,6 +643,20 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         (
             "format 1 with one kind",
             with_manifest(&good, |m| m["contents"] = serde_json::json!(["data"])),
+            "backup.invalid",
+        ),
+        (
+            // Valid in every other way: only its data, listed as format 1.
+            "format 1 with one kind, holding only it",
+            with_manifest(&data_only, |m| m["format_version"] = 1.into()),
+            "backup.invalid",
+        ),
+        (
+            "a kind listed twice",
+            with_manifest(&good, |m| {
+                m["format_version"] = 2.into();
+                m["contents"] = serde_json::json!(["data", "media", "data"]);
+            }),
             "backup.invalid",
         ),
         (
@@ -1166,6 +1183,96 @@ async fn an_upload_without_room_or_above_the_cap_is_refused_before_anything_is_w
 }
 
 #[tokio::test]
+async fn each_restore_cap_takes_a_backup_at_it_and_refuses_one_past_it() {
+    let (dir, pool) = sample_folder("restore-caps").await;
+    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+    let file = tempfile::NamedTempFile::new().unwrap();
+    fs::write(file.path(), &bytes).unwrap();
+    let all = entries(&bytes);
+    let manifest: Manifest =
+        serde_json::from_slice(&all.iter().find(|(n, _)| n == MANIFEST).unwrap().1).unwrap();
+    let archive = bytes.len() as u64;
+    let files = all.len();
+    let expanded: u64 = manifest.files.iter().map(|f| f.size).sum();
+    let manifest_bytes = all.iter().find(|(n, _)| n == MANIFEST).unwrap().1.len() as u64;
+    let real = Limits::REAL;
+    // Each cap set to exactly what this backup has, then to one less.
+    let cases = [
+        (
+            "archive size",
+            Limits {
+                archive_bytes: archive,
+                ..real
+            },
+            Limits {
+                archive_bytes: archive - 1,
+                ..real
+            },
+            "backup.too_large",
+        ),
+        (
+            "entries",
+            Limits { files, ..real },
+            Limits {
+                files: files - 1,
+                ..real
+            },
+            "backup.too_large",
+        ),
+        (
+            "unpacked size",
+            Limits {
+                bytes: expanded,
+                ..real
+            },
+            Limits {
+                bytes: expanded - 1,
+                ..real
+            },
+            "backup.too_large",
+        ),
+        (
+            "manifest size",
+            Limits {
+                manifest_bytes,
+                ..real
+            },
+            Limits {
+                manifest_bytes: manifest_bytes - 1,
+                ..real
+            },
+            "backup.invalid",
+        ),
+    ];
+    for (label, at, past, code) in cases {
+        stage_within(&dir, file.path(), at)
+            .await
+            .unwrap_or_else(|e| panic!("{label} at the cap: {e}"));
+        let e = stage_within(&dir, file.path(), past).await.unwrap_err();
+        assert_eq!(e.to_string(), code, "{label}");
+        assert!(leftovers(&dir).is_empty(), "{label}: {:?}", leftovers(&dir));
+    }
+    // One byte past the cap that is only a trailing space: refused for its size, not because it no longer parses.
+    let padded = {
+        let mut e = all.clone();
+        e.iter_mut()
+            .find(|(n, _)| n == MANIFEST)
+            .unwrap()
+            .1
+            .push(b' ');
+        repack(&e)
+    };
+    fs::write(file.path(), padded).unwrap();
+    let limits = Limits {
+        manifest_bytes,
+        ..real
+    };
+    let e = stage_within(&dir, file.path(), limits).await.unwrap_err();
+    assert_eq!(e.to_string(), "backup.invalid");
+}
+
+#[tokio::test]
 async fn upload_sizes_and_parts_are_held_to_their_limits() {
     let (dir, pool) = sample_folder("upload-limits").await;
     // Free space unknown, so only the size cap can refuse a start.
@@ -1218,6 +1325,15 @@ async fn upload_sizes_and_parts_are_held_to_their_limits() {
             StatusCode::PAYLOAD_TOO_LARGE,
             Some("backup.too_large".into())
         )
+    );
+    // A body cut off on the way is not too large, only unreadable.
+    let cut = Body::from_stream(futures_util::stream::once(async {
+        Err::<axum::body::Bytes, _>(std::io::Error::other("cut off"))
+    }));
+    let uri = format!("/api/admin/backup/restore/upload/{id}?offset={max}");
+    assert_eq!(
+        code(send(&app, "PUT", &uri, cut).await),
+        (StatusCode::BAD_REQUEST, Some("backup.invalid".into()))
     );
     pool.close().await;
 }
@@ -1419,7 +1535,7 @@ async fn unpacking_a_32_mib_file_holds_a_small_fixed_amount_of_memory() {
     // `extract` runs on this thread: what it holds at most, over what was held before.
     let start = HELD.with(Cell::get);
     PEAK.with(|peak| peak.set(start));
-    extract(file.path(), &staging).unwrap();
+    extract(file.path(), &staging, Limits::REAL).unwrap();
     let grew = PEAK.with(Cell::get) - start;
     assert_eq!(
         fs::metadata(staging.join("media/big.webm")).unwrap().len(),
@@ -1687,7 +1803,7 @@ async fn a_file_of_4_gib_or_more_backs_up_and_checks_out() {
     pool.close().await;
     let file = tempfile::NamedTempFile::new().unwrap();
     fs::write(file.path(), bytes).unwrap();
-    let (manifest, _) = validate(file.path()).unwrap();
+    let (manifest, _) = validate(file.path(), Limits::REAL).unwrap();
     let big = manifest
         .files
         .iter()
