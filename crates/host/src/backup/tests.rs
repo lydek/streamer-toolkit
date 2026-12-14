@@ -509,6 +509,32 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
         *body = changed;
         repack(&e)
     };
+    // Database files listed with their own size and hash, so the archive checks pass.
+    let db_file = &entries.iter().find(|(n, _)| n == db::DB_FILE).unwrap().1;
+    let page = usize::from(u16::from_be_bytes([db_file[16], db_file[17]]));
+    let damaged_db = {
+        // A table the migration check never reads, so only the integrity check can find it.
+        let file = tempfile::NamedTempFile::new().unwrap();
+        fs::write(file.path(), db_file).unwrap();
+        let staged = db::open_file(file.path()).await.unwrap();
+        let root: i64 = sqlx::query_scalar(
+            "SELECT rootpage FROM sqlite_master WHERE name = 'redemption_records'",
+        )
+        .fetch_one(&staged)
+        .await
+        .unwrap();
+        staged.close().await;
+        let mut db = db_file.clone();
+        let at = (usize::try_from(root).unwrap() - 1) * page;
+        db[at..at + 8].fill(0xff);
+        with_file(&good, db::DB_FILE, db::DB_FILE, &db)
+    };
+    let truncated_db = with_file(
+        &good,
+        db::DB_FILE,
+        db::DB_FILE,
+        &db_file[..db_file.len() - page],
+    );
     let unlisted = {
         let mut e = entries.clone();
         e.push(("sounds/unlisted.mp3".into(), b"x".to_vec()));
@@ -565,6 +591,8 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
             }),
             "backup.invalid",
         ),
+        ("damaged database pages", damaged_db, "backup.invalid"),
+        ("truncated database", truncated_db, "backup.invalid"),
         ("unlisted file", unlisted, "backup.invalid"),
         ("no manifest", no_manifest, "backup.invalid"),
         (
