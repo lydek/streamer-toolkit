@@ -13,7 +13,8 @@ use crate::{
     console, contests, credits, diagnostics, event_feed, home_tiles, hotkeys, image_sizes,
     leaderboard, mic_avatar, mixer, obs, overlay, overlay_test, performance, profiles, queue,
     rehearsal, services, settings, shoutout_suggestions, song_events, source_settings,
-    stream_events, stream_summary, tab_bar, templates, text_size, theme, update, vtuber_plus,
+    stream_events, stream_summary, tab_bar, template_store, templates, text_size, theme, update,
+    vtuber_plus,
 };
 
 /// What the router is built from.
@@ -523,6 +524,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let theme = theme::routes(config.data_dir.clone());
     let card_packs = card_packs::routes(config.data_dir.clone());
     let card_pack_files = card_packs::file_routes(config.data_dir.clone());
+    let template_drafts = template_store::draft_routes(config.data_dir.clone());
     let updates = update::start(
         config.data_dir.clone(),
         config.app_version.clone(),
@@ -772,6 +774,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         credits_files,
         mic_avatar_files,
         card_pack_files,
+        template_drafts,
         chat_badges,
         Router::new()
             .route("/templates/chat/{*path}", get(templates::serve))

@@ -256,14 +256,18 @@ async fn custom_template_serves_assets_in_subfolders() {
         serde_json::json!({ "selected": "custom", "error": null })
     );
     std::fs::create_dir_all(dir.join("templates/chat/img")).unwrap();
+    std::fs::write(dir.join("templates/chat/img/logo.png"), "png").unwrap();
     std::fs::write(dir.join("templates/chat/img/logo.svg"), "<svg/>").unwrap();
-    let (status, headers, body) = get_body(&app, "/templates/chat/img/logo.svg").await;
+    let (status, headers, body) = get_body(&app, "/templates/chat/img/logo.png").await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers[header::CONTENT_TYPE], "image/svg+xml");
-    assert_eq!(body, "<svg/>");
+    assert_eq!(headers[header::CONTENT_TYPE], "image/png");
+    assert_eq!(body, "png");
+    // SVG is not on the shared allowlist (docs/design/overlay-templates.md section 9).
+    let (status, _, _) = get_body(&app, "/templates/chat/img/logo.svg").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
     // The user folder is not used while a built-in template is selected.
     app.clone().oneshot(put_template("compact")).await.unwrap();
-    let (status, _, _) = get_body(&app, "/templates/chat/img/logo.svg").await;
+    let (status, _, _) = get_body(&app, "/templates/chat/img/logo.png").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
@@ -390,4 +394,276 @@ async fn an_old_chat_text_size_carries_over_into_the_overlay_text_size_once() {
         .unwrap();
     let appearance: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(appearance["textSize"], 150);
+}
+
+const ID: &str = "0190a1b2-0000-7000-8000-000000000001";
+
+/// A good template folder (`template_store::tests::write_good`) for chat in the data folder.
+fn store_template(dir: &std::path::Path, id: &str) -> PathBuf {
+    let folder = dir.join("templates/chat").join(id);
+    crate::template_store::tests::write_good(&folder);
+    folder
+}
+
+/// Every answer under `/templates` carries these, success or error.
+fn assert_template_headers(headers: &axum::http::HeaderMap, uri: &str) {
+    assert_eq!(
+        headers[header::CONTENT_SECURITY_POLICY],
+        TEMPLATE_CSP,
+        "{uri}"
+    );
+    assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff", "{uri}");
+    assert_eq!(headers[header::CACHE_CONTROL], "no-store", "{uri}");
+    assert_eq!(headers[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*", "{uri}");
+}
+
+#[tokio::test]
+async fn the_preview_route_serves_the_working_folder_with_the_template_headers() {
+    let (app, dir) = template_app();
+    store_template(&dir, ID);
+    for (uri, ty) in [
+        (
+            format!("/templates/draft/chat/{ID}/template.html"),
+            "text/html; charset=utf-8",
+        ),
+        (
+            format!("/templates/draft/chat/{ID}/style.css"),
+            "text/css; charset=utf-8",
+        ),
+        (format!("/templates/draft/chat/{ID}/logo.png"), "image/png"),
+        (format!("/templates/draft/chat/{ID}/my.woff2"), "font/woff2"),
+    ] {
+        let (status, headers, _) = get_body(&app, &uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(headers[header::CONTENT_TYPE], ty, "{uri}");
+        assert_template_headers(&headers, &uri);
+    }
+    // Errors carry them too: the sandboxed preview has a null origin and reads the status through CORS.
+    for uri in [
+        format!("/templates/draft/chat/{ID}/missing.css"),
+        format!("/templates/draft/chat/{ID}/template.json"),
+        format!("/templates/draft/chat/{ID}/vars.json"),
+        format!("/templates/draft/chat/{ID}/x.js"),
+        "/templates/draft/chat/0190a1b2-0000-7000-8000-000000000002/template.html".into(),
+        format!("/templates/draft/alerts/{ID}/template.html"),
+        format!("/templates/draft/checkin/{ID}/template.html"),
+        "/templates/draft/chat/default/template.html".into(),
+        format!("/templates/draft/chat/{}/template.html", ID.to_uppercase()),
+        "/templates/draft/chat".into(),
+        "/templates/draft".into(),
+    ] {
+        let (status, headers, _) = get_body(&app, &uri).await;
+        assert!(!status.is_success(), "{uri} -> {status}");
+        assert_template_headers(&headers, &uri);
+    }
+    // Other methods are refused, with the headers on the refusal too.
+    let res = app
+        .clone()
+        .oneshot(
+            get_req(
+                &format!("/templates/draft/chat/{ID}/style.css"),
+                "127.0.0.1:47810",
+            )
+            .method(Method::POST)
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(!res.status().is_success());
+    assert_template_headers(res.headers(), "POST");
+}
+
+#[tokio::test]
+async fn obs_serves_built_in_templates_only_and_a_draft_only_template_is_not_given_to_it() {
+    let (app, dir) = template_app();
+    store_template(&dir, ID);
+    for (uri, ty) in [
+        (
+            "/templates/chat/default/template.html",
+            "text/html; charset=utf-8",
+        ),
+        (
+            "/templates/chat/compact/style.css",
+            "text/css; charset=utf-8",
+        ),
+        (
+            "/templates/chat/bubble/style.css",
+            "text/css; charset=utf-8",
+        ),
+        (
+            "/templates/alerts/default/template.html",
+            "text/html; charset=utf-8",
+        ),
+        (
+            "/templates/alerts/banner/style.css",
+            "text/css; charset=utf-8",
+        ),
+        (
+            "/templates/alerts/text/style.css",
+            "text/css; charset=utf-8",
+        ),
+    ] {
+        let (status, headers, _) = get_body(&app, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(headers[header::CONTENT_TYPE], ty, "{uri}");
+        assert_template_headers(&headers, uri);
+    }
+    // The user's template exists as a working folder, so the preview reads it, but OBS never does.
+    let (status, ..) = get_body(&app, &format!("/templates/draft/chat/{ID}/template.html")).await;
+    assert_eq!(status, StatusCode::OK);
+    for uri in [
+        format!("/templates/chat/{ID}/template.html"),
+        format!("/templates/chat/{ID}/style.css"),
+        format!("/templates/alerts/{ID}/template.html"),
+        "/templates/chat/default/evil.js".into(),
+        "/templates/chat/default/missing.css".into(),
+        "/templates/chat/default/template.json".into(),
+        "/templates/chat/custom/template.html".into(),
+        "/templates/alerts/nope/template.html".into(),
+    ] {
+        let (status, headers, _) = get_body(&app, &uri).await;
+        assert!(!status.is_success(), "{uri} -> {status}");
+        assert_template_headers(&headers, &uri);
+    }
+    assert_eq!(
+        get_body(&app, &format!("/templates/chat/{ID}/template.html"))
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    // The selected-template routes the overlays load are untouched.
+    for uri in [
+        "/templates/chat/template.html",
+        "/templates/alerts/template.html",
+    ] {
+        assert_eq!(get_body(&app, uri).await.0, StatusCode::OK, "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn paths_that_leave_the_template_folder_are_404_with_the_headers() {
+    let (app, dir) = template_app();
+    store_template(&dir, ID);
+    std::fs::write(dir.join("secret.css"), "secret").unwrap();
+    std::fs::write(dir.join("templates/secret.css"), "secret").unwrap();
+    std::fs::write(dir.join("templates/chat/secret.css"), "secret").unwrap();
+    let base = format!("/templates/draft/chat/{ID}");
+    for tail in [
+        "../secret.css",
+        "../../secret.css",
+        "../../../secret.css",
+        "%2e%2e/secret.css",
+        "%2E%2E/%2E%2E/secret.css",
+        "..%2fsecret.css",
+        "..%2F..%2Fsecret.css",
+        "..%5csecret.css",
+        "..%5c..%5csecret.css",
+        "sub/..%5c..%5c..%5csecret.css",
+        "%5c%5c%3f%5cC:%5csecret.css",
+        "C:%5cWindows%5cwin.ini.css",
+        "C:/secret.css",
+        "c:secret.css",
+        "CON",
+        "con.css",
+        "NUL.css",
+        "aux.png",
+        "COM1.css",
+        "style.css::$DATA",
+        "style.css.",
+        "style.css%20",
+        "//secret.css",
+        "./style.css",
+        "a/./style.css",
+        "%00style.css",
+    ] {
+        let uri = format!("{base}/{tail}");
+        let (status, headers, body) = get_body(&app, &uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert_template_headers(&headers, &uri);
+        assert!(!body.contains("secret"), "{uri}");
+    }
+    // Also through the id segment.
+    for uri in [
+        "/templates/draft/chat/..%2f/secret.css",
+        "/templates/draft/chat/../secret.css",
+        "/templates/draft/..%2fchat/x/y.css",
+    ] {
+        let (status, headers, _) = get_body(&app, uri).await;
+        assert!(!status.is_success(), "{uri} -> {status}");
+        assert_template_headers(&headers, uri);
+    }
+}
+
+/// A directory link: a junction on Windows (no privilege needed), a symlink elsewhere.
+fn link_dir(link: &std::path::Path, target: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        let done = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            // cmd takes only backslashes.
+            .arg(link.to_string_lossy().replace('/', "\\"))
+            .arg(target.to_string_lossy().replace('/', "\\"))
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+#[tokio::test]
+async fn links_and_junctions_pointing_outside_the_template_are_404() {
+    let (app, dir) = template_app();
+    let folder = store_template(&dir, ID);
+    let outside = dir.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("secret.css"), "secret").unwrap();
+    std::fs::write(outside.join("template.html"), "secret").unwrap();
+    // A link inside the template, and the template folder itself a link.
+    link_dir(&folder.join("leak"), &outside);
+    let other = "0190a1b2-0000-7000-8000-000000000003";
+    link_dir(&dir.join("templates/chat").join(other), &outside);
+    for uri in [
+        format!("/templates/draft/chat/{ID}/leak/secret.css"),
+        format!("/templates/draft/chat/{other}/secret.css"),
+        format!("/templates/draft/chat/{other}/template.html"),
+    ] {
+        let (status, headers, body) = get_body(&app, &uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+        assert_template_headers(&headers, &uri);
+        assert!(!body.contains("secret"), "{uri}");
+    }
+    // The real files still work, and the link is an error for the checks.
+    assert_eq!(
+        get_body(&app, &format!("/templates/draft/chat/{ID}/style.css"))
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let loaded = crate::template_store::load(&folder, crate::template_store::Kind::Chat);
+    assert!(!loaded.usable());
+}
+
+#[tokio::test]
+async fn no_spelling_of_a_template_id_lets_the_folder_route_reach_a_draft() {
+    let (app, dir) = custom_template_app();
+    store_template(&dir, ID);
+    let upper = ID.to_uppercase();
+    let simple = ID.replace('-', "");
+    for id in [
+        upper.clone(),
+        simple,
+        format!("{{{ID}}}"),
+        format!("{ID}."),
+        format!("{ID}%20"),
+        format!("{upper}."),
+    ] {
+        for file in ["template.html", "style.css", "logo.png"] {
+            let uri = format!("/templates/chat/{id}/{file}");
+            let (status, headers, _) = get_body(&app, &uri).await;
+            assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+            assert_template_headers(&headers, &uri);
+        }
+    }
 }

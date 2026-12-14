@@ -28,6 +28,8 @@ use utoipa::ToSchema;
 use crate::{
     TEMPLATE_CSP,
     admin::{ErrorBody, error},
+    file_checks::content_type,
+    template_store,
 };
 use toolkit_core::time::{self, Timestamp};
 
@@ -347,7 +349,7 @@ fn built_in(t: ChatTemplate, path: &str) -> Option<Vec<u8>> {
 
 /// Checks `path` against the allowlist and its segments, then answers with what `read` finds.
 pub(crate) fn file_response(path: &str, read: impl FnOnce(&str) -> Option<Vec<u8>>) -> Response {
-    let Some(content_type) = allowed_type(path) else {
+    let Some(content_type) = content_type(path) else {
         // Scripts and anything else outside the allowlist are never served.
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -466,11 +468,24 @@ pub(crate) async fn select_chat_template(
     }
 }
 
-/// `GET /templates/chat/{*path}`, the selected template; the headers come from [`headers`].
+/// `GET /templates/chat/{*path}`, the selected template; the headers come from [`headers`]. With a built-in ID or
+/// a UUID first, it is `/templates/chat/{id}/{*path}` instead ([`template_store::obs_file`]).
 pub(crate) async fn serve(
     State(t): State<Arc<Templates>>,
     UrlPath(path): UrlPath<String>,
 ) -> Response {
+    let by_id = template_store::obs_file(
+        &path,
+        |id| {
+            ChatTemplate::ALL
+                .into_iter()
+                .any(|t| t != ChatTemplate::Custom && t.id() == id)
+        },
+        |id, path| built_in(ChatTemplate::from_id(id), path),
+    );
+    if let Some(res) = by_id {
+        return res;
+    }
     // File reads block; keep them off the async workers.
     tokio::task::spawn_blocking(move || t.file(&path))
         .await
@@ -485,11 +500,20 @@ pub(crate) async fn serve_built_in(UrlPath((id, path)): UrlPath<(String, String)
     }
 }
 
-/// `GET /templates/alerts/{*path}`: the selected alert template.
+/// `GET /templates/alerts/{*path}`: the selected alert template, or `/templates/alerts/{id}/{*path}` with a built-in
+/// ID or a UUID first.
 pub(crate) async fn serve_alerts(
     State(t): State<Arc<Templates>>,
     UrlPath(path): UrlPath<String>,
 ) -> Response {
+    let by_id = template_store::obs_file(
+        &path,
+        |id| AlertTemplate::ALL.into_iter().any(|t| t.id() == id),
+        |id, path| AlertTemplate::from_id(id).file(path),
+    );
+    if let Some(res) = by_id {
+        return res;
+    }
     let selected = *t.alert_selected.read().unwrap();
     file_response(&path, |path| selected.file(path))
 }
@@ -531,45 +555,18 @@ pub(crate) async fn headers(req: Request, next: Next) -> Response {
     res
 }
 
-/// The non-script allowlist: HTML, CSS, images, fonts, audio.
-fn allowed_type(path: &str) -> Option<&'static str> {
-    let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "html" | "htm" => "text/html; charset=utf-8",
-        "css" => "text/css; charset=utf-8",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "svg" => "image/svg+xml",
-        "ico" => "image/x-icon",
-        "woff" => "font/woff",
-        "woff2" => "font/woff2",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "mp3" => "audio/mpeg",
-        "ogg" => "audio/ogg",
-        "wav" => "audio/wav",
-        _ => return None,
-    })
-}
-
 fn plain_segment(s: &str) -> bool {
     !s.is_empty() && s != "." && s != ".." && !s.contains(['\\', ':', '\0'])
 }
 
-/// Reads `rel` only if it resolves to a file inside `base`; `canonicalize` resolves `..`, symlinks and
-/// junctions, and Windows device names resolve outside `base`.
-pub(crate) fn read_inside(base: &Path, rel: &str) -> Option<Vec<u8>> {
-    let base = base.canonicalize().ok()?;
-    let path = base.join(rel).canonicalize().ok()?;
-    if !path.starts_with(&base) || !path.is_file() {
-        return None;
-    }
-    std::fs::read(path).ok()
-}
+/// The most a template file is read for (an animation pack unpacks to at most this).
+pub(crate) const MAX_SERVED_BYTES: u64 = 20 * 1024 * 1024;
 
+/// Reads `rel` only if it is a file inside `base`, opened once and read from that handle
+/// ([`crate::file_checks::read_in`]): `..`, links and junctions, and Windows device names cannot lead outside.
+pub(crate) fn read_inside(base: &Path, rel: &str) -> Option<Vec<u8>> {
+    crate::file_checks::read_in(&base.canonicalize().ok()?, rel, MAX_SERVED_BYTES)
+}
 /// Checks for the markers the overlay binds to (`apps/web/src/overlay/chat/template.ts`).
 fn check(dir: &Path) -> Result<(), &'static str> {
     let path = dir.join(ENTRY);
@@ -625,7 +622,7 @@ fn fingerprint(dir: &Path) -> Vec<FileStamp> {
             let Ok(meta) = entry.metadata() else { continue };
             if meta.is_dir() {
                 dirs.push(entry.path());
-            } else if entry.file_name().to_str().and_then(allowed_type).is_some() {
+            } else if entry.file_name().to_str().and_then(content_type).is_some() {
                 files.push((entry.path(), meta.len(), meta.modified().ok()));
             }
         }
@@ -918,10 +915,14 @@ pub(crate) mod tests {
             "noext",
             "dir.css/x",
         ] {
-            assert_eq!(allowed_type(blocked), None, "{blocked}");
+            assert_eq!(content_type(blocked), None, "{blocked}");
         }
-        assert_eq!(allowed_type("A.CSS"), Some("text/css; charset=utf-8"));
-        assert_eq!(allowed_type("img/logo.svg"), Some("image/svg+xml"));
+        assert_eq!(content_type("A.CSS"), Some("text/css; charset=utf-8"));
+        // The allowlist is the shared one: no SVG, AVIF or ICO.
+        for gone in ["img/logo.svg", "a.avif", "a.ico"] {
+            assert_eq!(content_type(gone), None, "{gone}");
+        }
+        assert_eq!(content_type("img/logo.png"), Some("image/png"));
     }
 
     #[test]

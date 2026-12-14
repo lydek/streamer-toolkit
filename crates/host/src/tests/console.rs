@@ -304,6 +304,8 @@ async fn the_admin_ui_overlays_templates_and_admin_api_do_not_exist_here() {
         "/admin/",
         "/overlay/chat/",
         "/templates/chat/template.html",
+        "/templates/chat/default/style.css",
+        "/templates/draft/chat/0190a1b2-0000-7000-8000-000000000001/template.html",
         "/assets/index.js",
         "/console/index.html",
         "/media/x",
@@ -1133,5 +1135,23 @@ async fn a_paired_device_cannot_delete_viewers_or_touch_the_chat_filter() {
         ("POST", "/api/admin/chat-filter/actions/1/undo"),
     ] {
         assert_eq!(send(port, method, path, &headers).await.0, 404, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn a_paired_console_has_no_template_routes() {
+    let (_app, port, cookie) = host_with_console().await;
+    let h = host(port);
+    for path in [
+        "/templates/chat/template.html",
+        "/templates/chat/default/style.css",
+        "/templates/alerts/banner/style.css",
+        "/templates/draft/chat/0190a1b2-0000-7000-8000-000000000001/template.html",
+        "/templates/draft/alerts/0190a1b2-0000-7000-8000-000000000001/style.css",
+        "/templates/checkin/0190a1b2-0000-7000-8000-000000000001/index.html",
+    ] {
+        let (status, _, body) =
+            request(port, "GET", path, &[("Host", &h), ("Cookie", &cookie)], "").await;
+        assert_eq!(status, 404, "{path}: {body}");
     }
 }

@@ -23,7 +23,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{
     admin::{ErrorBody, error},
-    file_name::safe_segment,
+    file_checks::{Refusal, Refused, asset_ok, html_ok, plain_path},
     templates::{file_response, read_inside},
 };
 
@@ -72,93 +72,14 @@ fn refused(code: &str, detail: impl Into<String>) -> PackRefused {
     }
 }
 
-/// Assets a pack may hold besides `pack.json` and `index.html`, by extension; none can run.
-fn asset_ok(name: &str, bytes: &[u8]) -> Result<(), PackRefused> {
-    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-    let starts = |magic: &[u8]| bytes.starts_with(magic);
-    let ok = match ext.as_deref() {
-        Some("js" | "mjs") => return Err(refused("card_pack.script", name)),
-        Some("css") => std::str::from_utf8(bytes).is_ok(),
-        Some("png") => starts(b"\x89PNG\r\n\x1a\n"),
-        Some("jpg" | "jpeg") => starts(&[0xFF, 0xD8, 0xFF]),
-        Some("gif") => starts(b"GIF87a") || starts(b"GIF89a"),
-        Some("webp") => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
-        Some("woff") => starts(b"wOFF"),
-        Some("woff2") => starts(b"wOF2"),
-        Some("ttf") => starts(&[0, 1, 0, 0]) || starts(b"true"),
-        Some("otf") => starts(b"OTTO"),
-        Some("mp3") => {
-            starts(b"ID3") || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
-        }
-        Some("ogg") => starts(b"OggS"),
-        Some("wav") => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE",
-        _ => {
-            return Err(refused(
-                "card_pack.invalid",
-                format!("{name}: not an allowed type"),
-            ));
-        }
+/// The shared file checks' refusal under the pack's error codes.
+fn pack_refused(r: Refusal) -> PackRefused {
+    let code = match r.kind {
+        Refused::Script => "card_pack.script",
+        Refused::Markup => "card_pack.markup",
+        Refused::Invalid => "card_pack.invalid",
     };
-    if ok {
-        Ok(())
-    } else {
-        Err(refused(
-            "card_pack.invalid",
-            format!("{name}: the content does not match its extension"),
-        ))
-    }
-}
-
-/// Line and column (1-based) of byte `at` in `text`.
-fn place(text: &str, at: usize) -> (usize, usize) {
-    let before = &text[..at];
-    let line = before.matches('\n').count() + 1;
-    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
-    (line, column)
-}
-
-/// Refuses `<script`, `on*=` attributes and `javascript:` (`card_pack.script`), and `<iframe`, `<base` and `<meta`
-/// (`card_pack.markup`) anywhere in `index.html`, naming where the first one is.
-/// shortcut: a text scan, not an HTML parser; it errs on the side of refusing, and the Overlay CSP blocks inline
-/// script and outside frames anyway.
-fn html_ok(text: &str) -> Result<(), PackRefused> {
-    let lower = text.to_ascii_lowercase();
-    let markup = ["<iframe", "<base", "<meta"]
-        .into_iter()
-        .filter_map(|tag| lower.find(tag))
-        .min();
-    let mut found = [lower.find("<script"), lower.find("javascript:")]
-        .into_iter()
-        .flatten()
-        .min();
-    // ` on<letters>=` (or after a quote or tab/newline): an inline event handler.
-    let bytes = lower.as_bytes();
-    for (i, w) in bytes.windows(3).enumerate() {
-        if w[1] == b'o' && b"\t\n\r \"'/".contains(&w[0]) && w[2] == b'n' {
-            let rest = &bytes[i + 3..];
-            let letters = rest.iter().take_while(|b| b.is_ascii_alphabetic()).count();
-            let after = rest[letters..].iter().find(|b| !b.is_ascii_whitespace());
-            if letters > 0 && after == Some(&b'=') {
-                found = Some(found.map_or(i + 1, |f| f.min(i + 1)));
-                break;
-            }
-        }
-    }
-    let (code, at) = match (found, markup) {
-        (Some(s), Some(m)) if m < s => ("card_pack.markup", m),
-        (Some(s), _) => ("card_pack.script", s),
-        (None, Some(m)) => ("card_pack.markup", m),
-        (None, None) => return Ok(()),
-    };
-    let (line, column) = place(text, at);
-    Err(refused(code, format!("index.html:{line}:{column}")))
-}
-
-/// A path inside the zip as plain `/`-separated segments Windows creates as written: no `..`, no absolute path, no
-/// device names (`CON`, `NUL`…) or characters Windows refuses. A trailing dot or space is refused too: Windows drops
-/// it, so `img./a.png` would land on `img/a.png` past the duplicate check.
-fn plain_path(name: &str) -> bool {
-    !name.starts_with('/') && name.split('/').all(safe_segment)
+    refused(code, r.detail)
 }
 
 /// A pack's files: path inside the pack and content.
@@ -218,7 +139,7 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
         // Any case, so `Index.html` before `index.html` is reported as the duplicate it is.
         match name.to_ascii_lowercase().as_str() {
             "pack.json" | "index.html" => {}
-            _ => asset_ok(&name, &bytes)?,
+            _ => asset_ok(&name, &bytes).map_err(pack_refused)?,
         }
         files.push((name, bytes));
     }
@@ -227,7 +148,7 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
         file("index.html").ok_or_else(|| refused("card_pack.invalid", "index.html is missing"))?;
     let html = std::str::from_utf8(html)
         .map_err(|_| refused("card_pack.invalid", "index.html is not UTF-8"))?;
-    html_ok(html)?;
+    html_ok("index.html", html).map_err(pack_refused)?;
     let pack: PackJson = file("pack.json")
         .ok_or_else(|| refused("card_pack.invalid", "pack.json is missing"))
         .and_then(|b| {

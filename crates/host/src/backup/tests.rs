@@ -1491,3 +1491,47 @@ async fn a_file_of_4_gib_or_more_backs_up_and_checks_out() {
         .unwrap();
     assert_eq!(big.size, u64::from(u32::MAX) + 1);
 }
+
+#[tokio::test]
+async fn a_template_folder_survives_a_backup_round_trip() {
+    use crate::template_store::{Kind, load, tests::write_good};
+    let (dir, pool) = sample_folder("template-round-trip").await;
+    let folder = dir.join("templates/chat/0190a1b2-0000-7000-8000-0000000000aa");
+    write_good(&folder);
+    // A subfolder, to be sure folders inside a template come back too.
+    fs::create_dir_all(folder.join("img")).unwrap();
+    fs::write(
+        folder.join("img/more.png"),
+        crate::template_store::tests::PNG,
+    )
+    .unwrap();
+    let before = state_of(&dir).await;
+    let checked = load(&folder, Kind::Chat);
+    assert!(checked.issues.is_empty(), "{:?}", checked.issues);
+    let values = checked.template.unwrap().values;
+
+    let exported = export(&pool, &dir, "1.2.3").await.unwrap();
+    fs::remove_dir_all(dir.join("templates")).unwrap();
+    assert_ne!(state_of(&dir).await, before);
+    let preview = stage_bytes(&dir, exported).await.unwrap();
+    assert_eq!(preview.templates, 1, "the chat folder");
+    fs::write(dir.join(PENDING), b"").unwrap();
+    pool.close().await;
+    assert!(apply_pending(&dir, "1.2.4").await.unwrap());
+
+    assert_eq!(state_of(&dir).await, before);
+    for file in [
+        "template.json",
+        "vars.json",
+        "template.html",
+        "style.css",
+        "logo.png",
+        "my.woff2",
+        "img/more.png",
+    ] {
+        assert!(folder.join(file).is_file(), "{file}");
+    }
+    let restored = load(&folder, Kind::Chat);
+    assert!(restored.issues.is_empty(), "{:?}", restored.issues);
+    assert_eq!(restored.template.unwrap().values, values);
+}
