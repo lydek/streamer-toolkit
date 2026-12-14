@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }))
@@ -35,6 +36,20 @@ describe('api', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
     expect(invoke).toHaveBeenCalledWith('get_admin_token')
     for (const [req] of fetchMock.mock.calls) expect((req as Request).headers.get('Authorization')).toBe('Bearer secret')
+  })
+
+  it('keeps the token out of localStorage and sessionStorage', async () => {
+    invoke.mockResolvedValue('tok-4f9c2e')
+    const { api, client } = await load(new Response(null, { status: 204 }))
+
+    await api(client.POST('/api/admin/twitch/logout'))
+    expect((fetchMock.mock.calls[0][0] as Request).headers.get('Authorization')).toBe('Bearer tok-4f9c2e')
+    for (const storage of [localStorage, sessionStorage]) {
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i)!
+        expect(`${key}=${storage.getItem(key)}`).not.toContain('tok-4f9c2e')
+      }
+    }
   })
 
   it('asks for the token again after a failed fetch', async () => {
