@@ -711,10 +711,10 @@ impl CheckinService {
         &self.on_checked_in
     }
 
-    /// A chat message whose first word is the check-in command checks its sender in. Simulated messages never
-    /// go into the records; while the module is disabled, messages are dropped like other in-memory events.
+    /// A chat message from Twitch whose first word is the check-in command checks its sender in. Simulated (or
+    /// any other) messages never go into the records; while the module is disabled, messages are dropped like other in-memory events.
     pub fn receive_chat(&self, message: &ChatMessage, source: Source) {
-        if source == Source::Simulation || !self.modules.is_enabled(modules::CHECKIN) {
+        if source != Source::Twitch || !self.modules.is_enabled(modules::CHECKIN) {
             return;
         }
         let rules = self.config.rules.read().unwrap();

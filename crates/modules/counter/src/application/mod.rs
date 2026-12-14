@@ -386,10 +386,10 @@ impl<R: CounterRepository> CounterService<R> {
         Ok(())
     }
 
-    /// The counters whose command `message` starts with, if its sender may use it. Simulated messages never count;
+    /// The counters whose command `message` starts with, if its sender may use it. Only Twitch messages count;
     /// while the module is disabled, commands are dropped like other in-memory events.
     pub fn counted_by(&self, message: &ChatMessage, source: Source) -> Vec<String> {
-        if source == Source::Simulation || !self.modules.is_enabled(modules::COUNTER) {
+        if source != Source::Twitch || !self.modules.is_enabled(modules::COUNTER) {
             return Vec::new();
         }
         self.ids
@@ -578,10 +578,10 @@ impl<R: CounterRepository> CounterService<R> {
             .await?)
     }
 
-    /// Subs, resubs, gifts and bits add marathon time. Simulated alerts never do, nor a redelivered one; while the
+    /// Subs, resubs, gifts and bits from Twitch add marathon time. Simulated alerts never do, nor a redelivered one; while the
     /// module is disabled they are dropped like other in-memory events.
     pub fn receive_alert(self: &Arc<Self>, alert: &Alert, source: Source) {
-        if source == Source::Simulation || !self.modules.is_enabled(modules::MARATHON) {
+        if source != Source::Twitch || !self.modules.is_enabled(modules::MARATHON) {
             return;
         }
         {

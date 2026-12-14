@@ -299,7 +299,8 @@ mod tests {
     #[tokio::test]
     async fn a_redemption_is_fulfilled_once_everything_it_queued_played() {
         let s = settled(SettleOutcome::Done).await;
-        s.service.receive_settling(new_redemption("t-1"), 2);
+        s.service
+            .receive_settling(new_redemption("t-1"), 2, Source::Twitch);
         // Not settled: it queued nothing.
         s.service.receive(new_redemption("t-2"), Source::Twitch);
         settle_down().await;
@@ -369,7 +370,8 @@ mod tests {
             ))
             .await
             .unwrap();
-        s.service.receive_settling(new_redemption("t-1"), 2);
+        s.service
+            .receive_settling(new_redemption("t-1"), 2, Source::Twitch);
         sent_count(&s.sent, 1).await;
         let sent = s.sent.lock().unwrap().clone();
         assert!(!sent[0].fulfil, "refunded without waiting for the media");
@@ -381,6 +383,7 @@ mod tests {
         s.service.receive_settling(
             event("t-1", RedemptionChange::Added, RedemptionStatus::Fulfilled),
             1,
+            Source::Twitch,
         );
         settle_down().await;
         assert_eq!(settlement_row(&s.pool, "t-1").await, None);
@@ -389,7 +392,8 @@ mod tests {
     #[tokio::test]
     async fn twitch_failures_are_retried_and_a_refusal_is_not() {
         let s = settled(SettleOutcome::Failed("twitch.unreachable".into())).await;
-        s.service.receive_settling(new_redemption("t-1"), 1);
+        s.service
+            .receive_settling(new_redemption("t-1"), 1, Source::Twitch);
         settle_down().await;
         s.handler
             .handle(&played_event(
@@ -413,7 +417,8 @@ mod tests {
         assert_eq!(list["items"][0]["settle_error"], "twitch.unreachable");
 
         let s = settled(SettleOutcome::Refused("rewards.not_ours".into())).await;
-        s.service.receive_settling(new_redemption("t-1"), 1);
+        s.service
+            .receive_settling(new_redemption("t-1"), 1, Source::Twitch);
         settle_down().await;
         s.handler
             .handle(&played_event(

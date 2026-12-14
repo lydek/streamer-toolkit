@@ -290,10 +290,10 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
     }
 
     /// `!so <login>`, `!replay` and `!stop` from the broadcaster or a moderator of this channel; anyone else, a
-    /// shared chat's other channel and simulated chat are ignored. Nothing is said back in chat, so an unknown
+    /// shared chat's other channel and chat not from Twitch (simulated) are ignored. Nothing is said back in chat, so an unknown
     /// channel only shows in the log.
     pub fn receive_chat(self: &Arc<Self>, message: &ChatMessage, source: Source) {
-        if source == Source::Simulation || message.shared_from.is_some() || !self.clips.enabled() {
+        if source != Source::Twitch || message.shared_from.is_some() || !self.clips.enabled() {
             return;
         }
         let Some(command) = chat_command(&message.text) else {

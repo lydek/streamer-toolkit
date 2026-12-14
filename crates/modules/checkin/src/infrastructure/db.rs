@@ -997,13 +997,12 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn chat_command_checks_in_and_simulations_never_do() {
+    async fn chat_command_checks_in_and_only_from_twitch() {
         let pool = pool().await;
         let (service, _, _tmp) = service(&pool);
-        service.receive_chat(
-            &chat("1", "!打卡", "2026-11-16T01:00:00Z"),
-            Source::Simulation,
-        );
+        for source in [Source::Simulation, Source::Obs, Source::System] {
+            service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), source);
+        }
         service.receive_chat(&chat("2", "打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
         service.receive_chat(
             &chat("3", "hi !打卡", "2026-11-16T01:00:00Z"),

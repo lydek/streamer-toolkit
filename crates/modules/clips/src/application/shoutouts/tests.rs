@@ -272,8 +272,10 @@ async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
         &so(vec![ChatBadge::Vip, ChatBadge::Subscriber]),
         Source::Twitch,
     );
-    s.service
-        .receive_chat(&so(vec![ChatBadge::Moderator]), Source::Simulation);
+    for source in [Source::Simulation, Source::Obs, Source::System] {
+        s.service
+            .receive_chat(&so(vec![ChatBadge::Moderator]), source);
+    }
     let mut shared = so(vec![ChatBadge::Moderator]);
     shared.shared_from = Some(SharedChannel {
         user_id: "9".into(),
