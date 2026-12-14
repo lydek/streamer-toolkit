@@ -516,6 +516,13 @@ mod tests {
             ImportedViewer::check(&entry("", Some(1))),
             Err(SkipReason::InvalidId)
         );
+        // Twitch IDs are short digit strings; 20 digits is the longest kept.
+        let (longest, too_long) = ("9".repeat(20), "9".repeat(21));
+        assert!(ImportedViewer::check(&entry(&longest, Some(1))).is_ok());
+        assert_eq!(
+            ImportedViewer::check(&entry(&too_long, Some(1))),
+            Err(SkipReason::InvalidId)
+        );
         assert_eq!(
             ImportedViewer::check(&entry("1", None)),
             Err(SkipReason::InvalidTotal)

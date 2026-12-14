@@ -704,7 +704,6 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
     )
     .await;
     assert_eq!(body["remainingMs"], 90 * minute);
-
     let snapshot: Value = serde_json::from_str(&r.bus.subscribe().0).unwrap();
     let event = &snapshot["payload"]["counter.marathon"][0];
     let typed: MarathonEvent = serde_json::from_value(event.clone()).unwrap();
@@ -714,6 +713,19 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
         "matches its documented type"
     );
     assert_eq!(event["payload"]["remainingMs"], 90 * minute);
+
+    // A day either way is the most one change may add or take.
+    for (minutes, left) in [(1440, 120), (-1440, 0)] {
+        let (status, body) = call(
+            &r.app,
+            "POST",
+            "/api/admin/counters/marathon/add",
+            Some(json!({ "minutes": minutes })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{minutes}");
+        assert_eq!(body["remainingMs"], left * minute, "{minutes}");
+    }
 }
 
 #[tokio::test]
