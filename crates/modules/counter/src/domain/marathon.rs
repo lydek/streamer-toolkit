@@ -69,13 +69,16 @@ impl Marathon {
         i64::from(self.options.max_hours) * HOUR_MS
     }
 
+    fn since_anchor(&self, now: Timestamp) -> i64 {
+        i64::try_from((now - self.anchor).as_millis())
+            .unwrap_or(i64::MAX)
+            .max(0)
+    }
+
     /// Counts down from the anchor to `now` when `counting`, then moves the anchor to `now`.
     pub(crate) fn settle(&mut self, now: Timestamp, counting: bool) {
         if counting {
-            let elapsed = i64::try_from((now - self.anchor).as_millis())
-                .unwrap_or(i64::MAX)
-                .max(0);
-            self.remaining_ms = (self.remaining_ms - elapsed).max(0);
+            self.remaining_ms = (self.remaining_ms - self.since_anchor(now)).max(0);
         }
         self.anchor = now;
     }
@@ -122,6 +125,9 @@ pub(crate) enum Seen {
 pub(crate) struct Clock {
     pub(crate) marathon: Marathon,
     pub(crate) seen: Seen,
+    /// Before the first status: time added beyond the cap that the closed time may still make room for, at most that
+    /// closed time. Kept in memory only; a restart before the first status drops it.
+    over_cap_ms: i64,
 }
 
 impl Clock {
@@ -129,6 +135,7 @@ impl Clock {
         Self {
             marathon,
             seen: Seen::Unknown,
+            over_cap_ms: 0,
         }
     }
 
@@ -151,6 +158,7 @@ impl Clock {
     /// after a restart, as the stream stayed live), unless the toolkit saw it go offline since; a new stream counts
     /// from its start. A manual pause stays.
     pub(crate) fn live(&mut self, session: &str, started_at: Timestamp, now: Timestamp) {
+        let over = std::mem::take(&mut self.over_cap_ms);
         let m = &mut self.marathon;
         let same = m.session.as_deref() == Some(session);
         let counted = match (same, self.seen) {
@@ -161,7 +169,14 @@ impl Clock {
                 true
             }
         };
-        m.settle(now, counted && !m.paused);
+        let counting = counted && !m.paused;
+        if counting && same {
+            // What the closed time takes makes room under the cap for time held over it. A new stream counts only
+            // from its start, so the closed time that made room for it is not taken: nothing held comes back.
+            m.remaining_ms += over;
+        }
+        m.settle(now, counting);
+        m.remaining_ms = m.remaining_ms.min(m.cap_ms());
         m.session = Some(session.to_owned());
         self.seen = Seen::Live;
     }
@@ -169,6 +184,7 @@ impl Clock {
     /// An offline status: counts up to now if the toolkit saw the stream live, otherwise only up to the anchor (the
     /// last time it saw it live, before it was closed).
     pub(crate) fn offline(&mut self, now: Timestamp) {
+        self.over_cap_ms = 0;
         self.settle(now);
         self.seen = Seen::Offline;
     }
@@ -177,6 +193,7 @@ impl Clock {
     /// stayed live is not known yet, so none of it is counted.
     pub(crate) fn pause(&mut self, paused: bool, now: Timestamp) {
         if self.seen == Seen::Unknown {
+            self.over_cap_ms = 0;
             self.marathon.settle(now, false);
         }
         self.settle(now);
@@ -184,10 +201,21 @@ impl Clock {
     }
 
     /// Before the first status, time added to a clock already at 0 starts from now: the closed time had nothing
-    /// left to take, so it never takes from what is added.
+    /// left to take, so it never takes from what is added. Otherwise the closed time may still be taken, so what goes
+    /// over the cap is held (up to that closed time) until the first status says how much of it there is room for.
     pub(crate) fn add(&mut self, ms: i64, now: Timestamp) {
-        if self.seen == Seen::Unknown && self.marathon.remaining_ms == 0 {
-            self.marathon.settle(now, false);
+        let m = &mut self.marathon;
+        if self.seen == Seen::Unknown && m.remaining_ms > 0 && !m.paused {
+            // Time taken comes off what is shown; what is held only ever grows by what the cap cut off.
+            let total = m.remaining_ms.saturating_add(ms).max(0);
+            m.remaining_ms = total.min(m.cap_ms());
+            self.over_cap_ms = (self.over_cap_ms + total - m.remaining_ms).min(m.since_anchor(now));
+            return;
+        }
+        if self.seen == Seen::Unknown && m.remaining_ms == 0 {
+            // The closed time so far is given up, and with it what was held for it.
+            self.over_cap_ms = 0;
+            m.settle(now, false);
         }
         self.settle(now);
         self.marathon.add_ms(ms);
@@ -372,6 +400,71 @@ mod tests {
         restarted.pause(false, at(41));
         restarted.live("s1", at(0), at(46));
         assert_eq!(minutes(&restarted), 45);
+    }
+
+    #[test]
+    fn time_added_before_the_first_status_is_capped_after_the_closed_time_is_taken() {
+        // Cap 2 h, 100 minutes left when last seen live at 0; restarted and given 60 minutes at 30.
+        let mut c = clock(100);
+        c.live("s1", at(0), at(0));
+        let saved = c.marathon.clone();
+        let added = |marathon: &Marathon| {
+            let mut c = Clock::new(marathon.clone());
+            c.add(60 * MINUTE_MS, at(30));
+            assert_eq!(
+                c.marathon.remaining_ms,
+                120 * MINUTE_MS,
+                "never shown above the cap"
+            );
+            c
+        };
+
+        // Still live: 100 - 30 + 60, capped at 120.
+        let mut same = added(&saved);
+        same.live("s1", at(0), at(30));
+        assert_eq!(same.marathon.remaining_ms, 120 * MINUTE_MS);
+        // The status 5 minutes after the time was added: those 5 minutes count down.
+        let mut late = added(&saved);
+        late.live("s1", at(0), at(35));
+        assert_eq!(late.marathon.remaining_ms, 115 * MINUTE_MS);
+        // Ended while closed: the closed time is not taken, so the cap holds.
+        let mut ended = added(&saved);
+        ended.offline(at(30));
+        assert_eq!(ended.marathon.remaining_ms, 120 * MINUTE_MS);
+        // A new stream starting at the status: nothing of the closed time is taken.
+        let mut next = added(&saved);
+        next.live("s2", at(30), at(30));
+        assert_eq!(next.marathon.remaining_ms, 120 * MINUTE_MS);
+        // 30 minutes taken back at 31: 119 - 30 if it stayed live, 120 - 30 if it ended.
+        let mut taken = added(&saved);
+        taken.add(-30 * MINUTE_MS, at(31));
+        let mut ended = taken.clone();
+        taken.live("s1", at(0), at(31));
+        assert_eq!(taken.marathon.remaining_ms, 89 * MINUTE_MS);
+        ended.offline(at(31));
+        assert_eq!(ended.marathon.remaining_ms, 90 * MINUTE_MS);
+        // Only the closed time so far is held: given 60 at 10, 90 + 60 is capped at 120 then, so 100 at 30.
+        let mut short = Clock::new(saved.clone());
+        short.add(60 * MINUTE_MS, at(10));
+        short.live("s1", at(0), at(30));
+        assert_eq!(short.marathon.remaining_ms, 100 * MINUTE_MS);
+        // Paused before closing: nothing counts.
+        let mut paused = c.clone();
+        paused.pause(true, at(0));
+        let mut paused = added(&paused.marathon);
+        paused.live("s1", at(0), at(30));
+        assert_eq!(paused.marathon.remaining_ms, 120 * MINUTE_MS);
+        // Taken back to 0 at 31, then 10 given at 32: what was held for the closed time is gone with it, so 9 at 33.
+        let mut emptied = added(&saved);
+        emptied.add(-120 * MINUTE_MS, at(31));
+        emptied.add(10 * MINUTE_MS, at(32));
+        emptied.live("s1", at(0), at(33));
+        assert_eq!(emptied.marathon.remaining_ms, 9 * MINUTE_MS);
+        // A new stream from 40, seen at 45 after 30 were taken back at 31: only its 5 minutes count, so 85.
+        let mut later = added(&saved);
+        later.add(-30 * MINUTE_MS, at(31));
+        later.live("s2", at(40), at(45));
+        assert_eq!(later.marathon.remaining_ms, 85 * MINUTE_MS);
     }
 
     #[test]
