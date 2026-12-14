@@ -60,7 +60,7 @@ const failed = ref('')
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
 // Chat and check-in counts carry their unit; bits and gifted subs are plain numbers.
 const valueText = (k: Kind, value: number) => {
-  const n = value.toLocaleString()
+  const n = value.toLocaleString('zh-TW')
   return k === 'chat' || k === 'checkins' ? t(`leaderboard.values.${k}`, { n }) : n
 }
 // Which periods of a board OBS shows (from the OBS sources, read when the page opens).

@@ -65,7 +65,7 @@ const status = computed(() => {
 // Viewer names are plain text; the template's interpolation escapes them.
 const names = (k: Kind) =>
   credits.value![k]
-    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString() })))
+    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString('zh-TW') })))
     .join('、')
 
 async function load() {

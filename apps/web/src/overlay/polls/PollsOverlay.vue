@@ -19,7 +19,7 @@
     >
       <span class="name">{{ o.title }}</span>
       <span class="track" aria-hidden="true"><i :style="{ transform: `scaleX(${share(o.points, predictionTotal) / 100})` }"></i></span>
-      <b class="value">{{ o.points.toLocaleString() }}</b>
+      <b class="value">{{ o.points.toLocaleString('zh-TW') }}</b>
     </div>
     <p class="foot">{{ predictionFoot }}</p>
   </section>

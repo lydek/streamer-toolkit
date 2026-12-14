@@ -68,7 +68,7 @@ const SHOWN: Partial<Record<Kind, number>> = { redemptions: 3, songs: 4 }
 const names = (k: Kind) =>
   credits.value![k]
     .slice(0, SHOWN[k])
-    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString() })))
+    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString('zh-TW') })))
     .join('、') + (credits.value![k].length > (SHOWN[k] ?? Infinity) ? '⋯' : '')
 
 async function load() {

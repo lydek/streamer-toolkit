@@ -4,7 +4,7 @@
     <ol class="entries">
       <li v-for="(e, i) in board.entries" :key="i">
         <span class="name">{{ e.name }}</span>
-        <span class="value">{{ e.value.toLocaleString() }}</span>
+        <span class="value">{{ e.value.toLocaleString('zh-TW') }}</span>
       </li>
     </ol>
   </section>
