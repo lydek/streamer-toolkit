@@ -6,7 +6,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{Mutex, PoisonError},
 };
 
 use crate::time::Timestamp;
@@ -995,7 +995,8 @@ fn is_zero(n: &u8) -> bool {
 /// settings file that cannot be read or parsed is an error and stays as it is.
 pub fn update(config_dir: &Path, change: impl FnOnce(&mut Settings)) -> io::Result<Settings> {
     static WRITER: Mutex<()> = Mutex::new(());
-    let _writer = WRITER.lock().unwrap();
+    // The lock guards no data, only the order of writers: a panic inside `change` must not stop later saves.
+    let _writer = WRITER.lock().unwrap_or_else(PoisonError::into_inner);
     let mut settings = read(config_dir)?;
     change(&mut settings);
     save(config_dir, &settings)?;
@@ -1105,6 +1106,23 @@ mod tests {
         let dir = tmp.path().to_path_buf();
         let saved = update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
         assert_eq!(load(&dir), saved);
+    }
+
+    #[test]
+    fn a_panic_inside_update_saves_nothing_and_later_updates_still_save() {
+        let tmp = temp_dir();
+        let dir = tmp.path().to_path_buf();
+        update(&dir, |s| s.port = 5000).unwrap();
+        let panicked = std::panic::catch_unwind(|| {
+            update(&dir, |s| {
+                s.port = 1;
+                panic!("a bug inside the change");
+            })
+        });
+        assert!(panicked.is_err());
+        assert_eq!(load(&dir).port, 5000, "the file stays as it was");
+        update(&dir, |s| s.port = 6000).unwrap();
+        assert_eq!(load(&dir).port, 6000);
     }
 }
 
