@@ -130,6 +130,16 @@ it('moves the window from anything but text', async () => {
   for (const text of ['li time', 'li b', 'li .text', '.status span']) expect(drags(text), text).toBe(false)
 })
 
+it('shows the local time of a message, also just after midnight', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const socket = FakeSocket.last
+  // 00:05 in Asia/Taipei, the time zone vite.config.ts pins for tests.
+  const message = { ...chat(1, 'hi'), occurredAt: '2026-12-01T16:05:00Z' }
+  socket.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [message], 'chat_window.changed': [look(2, 70, 100, { time: true })] } })
+  await flushPromises()
+  expect(w.get('li time').text()).toBe('00:05')
+})
+
 it('has no drag bar or close button outside the desktop window', () => {
   expect(mount(ChatWindow, { global: { plugins: [i18n] } }).find('.bar').exists()).toBe(false)
   ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}

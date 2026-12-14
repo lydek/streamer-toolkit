@@ -122,7 +122,8 @@ export default defineConfig(({ mode }) => ({
     ],
   },
   // Vitest hands a test an empty string for CSS, also with ?raw: themes.test.ts reads the admin stylesheet.
-  test: { setupFiles: ['src/testSetup.ts'], css: { include: /admin\/style\.css/ } },
+  // A fixed time zone, so local times read the same on every machine and in CI.
+  test: { setupFiles: ['src/testSetup.ts'], css: { include: /admin\/style\.css/ }, env: { TZ: 'Asia/Taipei' } },
   // `--mode port` builds only the small port-change page into Tauri's frontendDist.
   build:
     mode === 'port'
