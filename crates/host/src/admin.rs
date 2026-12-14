@@ -273,8 +273,11 @@ impl AdminState {
         let bot_user = self.bot_user.clone();
         Arc::new(move |m| {
             // The bot account is the toolkit talking: shown and logged, and nothing else acts on it. Never the
-            // broadcaster, whatever an old backup's marker says.
-            if m.user_id != m.broadcaster_id && m.user_id == *bot_user.lock().unwrap() {
+            // broadcaster, whatever an old backup's marker says; never a sender with no ID while there is no bot.
+            if !m.user_id.is_empty()
+                && m.user_id != m.broadcaster_id
+                && m.user_id == *bot_user.lock().unwrap()
+            {
                 return chat.receive_from_bot(m, Source::Twitch);
             }
             if m.shared_from.is_none() {
@@ -291,14 +294,15 @@ impl AdminState {
                     // The last sighting before this message, so 回訪 never counts the message itself.
                     returns.receive_return(&message, seen.last_seen_before);
                 });
-                checkin.receive_chat(&m, Source::Twitch);
                 chat_bot.receive_chat(&m, Source::Twitch);
-                // The chat bot's replies never request a song or give a shoutout.
+                // The chat bot's replies (posted as the broadcaster when it has no account of its own) never check
+                // in, request a song, give a shoutout or count.
                 if !chat_bot.is_own(&m) {
+                    checkin.receive_chat(&m, Source::Twitch);
                     song_requests.receive_chat(&m, Source::Twitch);
                     so_commands.receive_chat(&m, Source::Twitch);
+                    counters.receive_chat(&m, Source::Twitch);
                 }
-                counters.receive_chat(&m, Source::Twitch);
             }
             chat.receive(m, Source::Twitch)
         })

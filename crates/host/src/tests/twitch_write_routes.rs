@@ -2128,6 +2128,118 @@ async fn the_broadcaster_speaks_while_the_bot_account_needs_signing_in_again() {
     assert_eq!(overview["bot_account"]["state"], "expired", "{overview}");
 }
 
+/// Without a bot account the bot speaks as the broadcaster; a reply that starts with a check-in or counter command
+/// still checks no one in and counts nothing when it comes back through chat; the broadcaster's own commands still do.
+#[tokio::test]
+async fn the_bots_replies_as_the_broadcaster_check_no_one_in_and_count_nothing() {
+    let fake = Fake {
+        is_sent: Arc::new(Mutex::new(true)),
+        ..Fake::default()
+    };
+    let (app, admin, pool) = with_bot_account(&fake, Arc::new(NoSecrets)).await;
+    for (uri, body) in [
+        (
+            "/api/admin/bot/commands",
+            serde_json::json!({ "name": "cin", "allowed": "everyone", "reply": "!打卡",
+                "cooldown_seconds": 0, "viewer_cooldown_seconds": 0, "enabled": true }),
+        ),
+        (
+            "/api/admin/bot/commands",
+            serde_json::json!({ "name": "cnt", "allowed": "everyone", "reply": "!死",
+                "cooldown_seconds": 0, "viewer_cooldown_seconds": 0, "enabled": true }),
+        ),
+        (
+            "/api/admin/counters",
+            serde_json::json!({ "name": "死亡", "command": "死", "allowed": "everyone", "per_stream": false }),
+        ),
+        (
+            "/api/admin/counters",
+            serde_json::json!({ "name": "存活", "command": "活", "allowed": "everyone", "per_stream": false }),
+        ),
+    ] {
+        let res = app
+            .clone()
+            .oneshot(req(Method::POST, uri, Some(body)))
+            .await
+            .unwrap();
+        assert!(res.status().is_success(), "{uri}: {}", res.status());
+    }
+    let deliver = admin.chat_delivery();
+    let said = |n: usize| fake.sent.lock().unwrap().len() == n;
+
+    // Each reply comes back as the broadcaster's chat, under the ID Twitch gave it.
+    deliver(chat_from("v1", "7", "小魚", "!cin"));
+    eventually("the check-in reply", async || said(1)).await;
+    deliver(chat_from("m1", "42", "Me", "!打卡"));
+    deliver(chat_from("v2", "7", "小魚", "!cnt"));
+    eventually("the counter reply", async || said(2)).await;
+    deliver(chat_from("m1", "42", "Me", "!死"));
+    // A viewer's commands, after the echoes: once they are served, the echoes have been handled too.
+    deliver(chat_from("v3", "8", "阿貓", "!打卡"));
+    deliver(chat_from("v4", "8", "阿貓", "!死"));
+    // Counts are written one by one in order: once this last one is in, the echo's has been decided too.
+    deliver(chat_from("v5", "8", "阿貓", "!活"));
+
+    let sql = |q: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>(q)
+                .fetch_all(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    let checked_in = "SELECT v.twitch_user_id FROM checkin_records r \
+                      JOIN checkin_viewers v ON v.id = r.viewer_id ORDER BY v.twitch_user_id";
+    let counted = "SELECT CAST(value AS TEXT) FROM counter_counters WHERE name = '死亡'";
+    let last = "SELECT CAST(value AS TEXT) FROM counter_counters WHERE name = '存活'";
+    eventually("the viewer served", async || {
+        sql(checked_in).await.contains(&"8".to_owned()) && sql(last).await == ["1"]
+    })
+    .await;
+    // Checked before the broadcaster's own check-in, which the day's de-duplication would otherwise hide an echo behind.
+    assert_eq!(sql(checked_in).await, ["8"], "the echoes checked no one in");
+    assert_eq!(sql(counted).await, ["1"], "the echoes counted nothing");
+
+    // The broadcaster's own commands still work.
+    deliver(chat_from("b1", "42", "Me", "!打卡"));
+    deliver(chat_from("b2", "42", "Me", "!死"));
+    eventually("the broadcaster served", async || {
+        sql(checked_in).await.len() == 2 && sql(counted).await == ["2"]
+    })
+    .await;
+    assert_eq!(sql(checked_in).await, ["42", "8"], "check-in");
+    assert_eq!(sql(counted).await, ["2"], "counters");
+}
+
+/// With no bot account the bot's user ID is empty; a message with no sender ID is still chat, not the bot's.
+#[tokio::test]
+async fn a_sender_with_no_id_is_not_the_bot_while_there_is_no_bot_account() {
+    let fake = Fake::default();
+    let (app, admin, pool) = with_bot_account(&fake, Arc::new(NoSecrets)).await;
+    let res = app
+        .oneshot(req(
+            Method::POST,
+            "/api/admin/counters",
+            Some(
+                serde_json::json!({ "name": "死亡", "command": "死", "allowed": "everyone",
+                "per_stream": false }),
+            ),
+        ))
+        .await
+        .unwrap();
+    assert!(res.status().is_success(), "{}", res.status());
+    admin.chat_delivery()(chat_from("n1", "", "", "!死"));
+    eventually("the counter counted", async || {
+        sqlx::query_scalar::<_, String>("SELECT CAST(value AS TEXT) FROM counter_counters")
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+            == ["1"]
+    })
+    .await;
+}
+
 /// 快速鍵 resumes only the rewards it paused: one a mode has paused since stays paused, one Twitch refuses stays on
 /// the list, and one that is gone leaves it.
 #[tokio::test]
