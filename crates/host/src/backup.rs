@@ -306,11 +306,16 @@ pub(crate) fn free_space(_dir: &Path) -> Option<u64> {
 }
 
 /// What a backup this app writes may hold (an export, or the backup of the current data a restore saves first; the
-/// same caps a restore accepts), and how free disk space is read. Tests pass smaller caps and their own disk.
+/// same caps a restore accepts), what a restore reads, and how free disk space is read. Tests pass smaller caps and
+/// their own disk.
 #[derive(Clone, Copy)]
 struct Limits {
     files: usize,
     bytes: u64,
+    /// The largest backup file a restore reads.
+    archive_bytes: u64,
+    /// The largest `manifest.json` a restore reads.
+    manifest_bytes: u64,
     free_space: fn(&Path) -> Option<u64>,
 }
 
@@ -318,6 +323,8 @@ impl Limits {
     const REAL: Self = Self {
         files: MAX_ENTRIES,
         bytes: MAX_EXPANDED_BYTES,
+        archive_bytes: MAX_ARCHIVE_BYTES,
+        manifest_bytes: MAX_MANIFEST_BYTES,
         free_space,
     };
 }
