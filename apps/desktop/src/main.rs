@@ -794,6 +794,25 @@ fn webview_data_dir(app: &AppHandle) -> PathBuf {
 const SCROLL_BAR_STYLE: tauri::webview::ScrollBarStyle =
     tauri::webview::ScrollBarStyle::FluentOverlay;
 
+/// The release admin window's permissions; a test keeps them in step with capabilities/admin.json.
+/// The core:event pair receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
+const ADMIN_REMOTE_PERMISSIONS: &[&str] = &[
+    "allow-get-admin-token",
+    "allow-open-twitch-activate",
+    "allow-open-twitch-page",
+    "allow-open-download-page",
+    "allow-open-twitch-chat",
+    "allow-open-twitch-automod",
+    "allow-open-logs-folder",
+    "allow-close-hint",
+    "allow-open-chat-window",
+    "allow-chat-window-hotkey-taken",
+    "allow-capture-hotkeys",
+    "allow-pick-vtuber-plus-folder",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+];
+
 fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
     if !webview_available(app) {
         return Ok(());
@@ -806,23 +825,12 @@ fn open_admin_window(app: &AppHandle, port: u16) -> tauri::Result<()> {
         // Release: the Host URL is a remote origin, so its capability is created for the bound port only.
         // Tauri matches IPC calls by their Origin header, which has no path; on_navigation keeps the window on /admin.
         app.add_capability(
-            CapabilityBuilder::new("admin-remote")
-                .remote(format!("http://127.0.0.1:{port}"))
-                .window(ADMIN)
-                .permission("allow-get-admin-token")
-                .permission("allow-open-twitch-activate")
-                .permission("allow-open-twitch-page")
-                .permission("allow-open-download-page")
-                .permission("allow-open-twitch-chat")
-                .permission("allow-open-logs-folder")
-                .permission("allow-close-hint")
-                .permission("allow-open-chat-window")
-                .permission("allow-chat-window-hotkey-taken")
-                .permission("allow-capture-hotkeys")
-                .permission("allow-pick-vtuber-plus-folder")
-                // Receives the close hint event; no core:default or core:window:*, the capability covers the whole Host origin.
-                .permission("core:event:allow-listen")
-                .permission("core:event:allow-unlisten"),
+            ADMIN_REMOTE_PERMISSIONS.iter().fold(
+                CapabilityBuilder::new("admin-remote")
+                    .remote(format!("http://127.0.0.1:{port}"))
+                    .window(ADMIN),
+                |b, p| b.permission(*p),
+            ),
         )?;
         // The chat window shows a read-only page of the same origin: it may only drag and close itself.
         app.add_capability(
@@ -940,6 +948,24 @@ fn show_main_window(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_release_admin_window_gets_the_dev_permissions() {
+        let dev: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/admin.json")).unwrap();
+        let mut dev: Vec<&str> = dev["permissions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p.as_str().unwrap())
+            .collect();
+        // Dev builds never check for a new version, so only release opens the download page.
+        dev.push("allow-open-download-page");
+        dev.sort_unstable();
+        let mut release = super::ADMIN_REMOTE_PERMISSIONS.to_vec();
+        release.sort_unstable();
+        assert_eq!(release, dev);
+    }
+
     #[test]
     fn a_panic_logs_where_it_happened_but_not_its_message() {
         use std::{
