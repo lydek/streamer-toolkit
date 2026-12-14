@@ -22,7 +22,7 @@ const SCOPE: &str = "moderator:manage:chat_messages";
 const PINNED_EVENT: &str = "chat.pinned";
 const PINNED_VERSION: u32 = 1;
 /// How soon a pin made or removed elsewhere shows, while live; also the first wait after a failed read.
-const POLL: Duration = if cfg!(test) {
+pub(crate) const POLL: Duration = if cfg!(test) {
     Duration::from_millis(200)
 } else {
     Duration::from_secs(30)
