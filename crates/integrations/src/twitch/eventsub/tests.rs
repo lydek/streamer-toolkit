@@ -650,6 +650,18 @@ async fn run_scripted(
     TwitchAuth,
     Arc<std::sync::Mutex<Vec<bool>>>,
 ) {
+    run_scripted_with(script, Timing::default()).await
+}
+
+/// [`run_scripted`] with shortened timings.
+async fn run_scripted_with(
+    script: &Scripted,
+    timing: Timing,
+) -> (
+    tokio::task::JoinHandle<()>,
+    TwitchAuth,
+    Arc<std::sync::Mutex<Vec<bool>>>,
+) {
     let app = Router::new()
         .route("/ws", any(scripted_ws))
         .route("/helix/eventsub/subscriptions", post(scripted_subscribe))
@@ -675,7 +687,7 @@ async fn run_scripted(
             deliver_removal: Arc::new(|_, _| Box::pin(async {})),
             connected: Arc::new(move |c| log.lock().unwrap().push(c)),
         }
-        .run(),
+        .run_with(timing),
     );
     (task, auth, reports)
 }
@@ -723,7 +735,16 @@ async fn a_revocation_ends_the_session_and_a_new_one_subscribes() {
 #[tokio::test]
 async fn logout_closes_the_session_and_stays_away() {
     let script = Scripted::new(None, StatusCode::ACCEPTED);
-    let (task, auth, reports) = run_scripted(&script).await;
+    // A short backoff, so a session started while signed out would show well within the wait below. The silence
+    // limit stays Twitch's (the script sends no keepalives), so the session lasts until the logout.
+    let (task, auth, reports) = run_scripted_with(
+        &script,
+        Timing {
+            silence: None,
+            backoff: Some(Duration::from_millis(50)),
+        },
+    )
+    .await;
     until("the first session", || script.chat_sessions().len() == 1).await;
     until("connected", || {
         reports.lock().unwrap().first() == Some(&true)
@@ -732,8 +753,8 @@ async fn logout_closes_the_session_and_stays_away() {
     auth.logout().unwrap();
     until("the session closed", || script.closed() == 1).await;
     assert_eq!(reports.lock().unwrap().last(), Some(&false));
-    // Longer than a keepalive timeout plus a backoff: no new session while signed out.
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    // Twenty backoffs: no new session while signed out.
+    tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(script.connections().len(), 1);
     assert!(!task.is_finished(), "waits for the next sign-in");
     task.abort();

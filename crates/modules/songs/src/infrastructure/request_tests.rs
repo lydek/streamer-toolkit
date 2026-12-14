@@ -28,12 +28,34 @@ type SentLog = Arc<Mutex<Vec<(String, String, bool)>>>;
 /// What Twitch answers next, in order; `Done` once they run out.
 type Answers = Arc<Mutex<std::collections::VecDeque<Settled>>>;
 
+/// Holds each answer to Twitch until the test lets it through, once installed.
+type Gate = Arc<Mutex<Option<Arc<tokio::sync::Semaphore>>>>;
+
 /// A settle port that logs each call to `sent` and answers from `answers`.
 fn settle_to(sent: SentLog, answers: Answers) -> Settle {
+    let (tries, _) = tokio::sync::watch::channel(0);
+    gated(sent, answers, tries, Gate::default())
+}
+
+/// [`settle_to`] that also counts each try in `tries` and, while `gate` holds a semaphore, answers only once it
+/// gives a permit.
+fn gated(
+    sent: SentLog,
+    answers: Answers,
+    tries: tokio::sync::watch::Sender<usize>,
+    gate: Gate,
+) -> Settle {
     Arc::new(move |id, reward, fulfil| {
         sent.lock().unwrap().push((id, reward, fulfil));
+        tries.send_modify(|n| *n += 1);
         let answer = answers.lock().unwrap().pop_front().unwrap_or(Settled::Done);
-        Box::pin(async move { answer })
+        let gate = gate.lock().unwrap().clone();
+        Box::pin(async move {
+            if let Some(gate) = gate {
+                gate.acquire().await.unwrap().forget();
+            }
+            answer
+        })
     })
 }
 
@@ -43,6 +65,11 @@ struct Fixture {
     said: Arc<Mutex<Vec<String>>>,
     sent: SentLog,
     answers: Answers,
+    /// Calls to Twitch so far.
+    tries: tokio::sync::watch::Receiver<usize>,
+    gate: Gate,
+    /// The settle port given to `requests`; each retrying settlement holds a clone until it ends.
+    settle: Settle,
     /// What each change told the Host, in order.
     queues: Arc<Mutex<Vec<Queue>>>,
     /// Hints shown, in order.
@@ -68,6 +95,9 @@ async fn fixture() -> Fixture {
     let requested: Arc<std::sync::atomic::AtomicUsize> = Arc::default();
     let entered = requested.clone();
     let (sent, answers): (SentLog, Answers) = (Arc::default(), Arc::default());
+    let (count, tries) = tokio::sync::watch::channel(0);
+    let gate = Gate::default();
+    let settle = gated(sent.clone(), answers.clone(), count, gate.clone());
     let requests = start_requests(
         pool.clone(),
         modules.clone(),
@@ -77,7 +107,7 @@ async fn fixture() -> Fixture {
         Arc::new(move |queue: Option<Queue>| {
             told.lock().unwrap().push(queue.expect("the queue is read"))
         }),
-        settle_to(sent.clone(), answers.clone()),
+        settle.clone(),
         Arc::new(move |hint| hinted.lock().unwrap().push(hint)),
         Arc::new(move || {
             entered.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -91,6 +121,9 @@ async fn fixture() -> Fixture {
         said,
         sent,
         answers,
+        tries,
+        gate,
+        settle,
         queues,
         hints,
         requested,
@@ -949,6 +982,43 @@ impl Fixture {
         self.requests.receive_redemption(&r, source)
     }
 
+    /// Waits until Twitch has been called `n` times.
+    async fn tried(&self, n: usize) {
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            self.tries.clone().wait_for(|tries| *tries >= n),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("never {n} tries: {:?}", self.sent.lock().unwrap()))
+        .unwrap();
+    }
+
+    /// Waits until no settlement is being sent or retried: every clone of the settle port they held is gone. Only
+    /// `requests` and the fixture hold it then.
+    async fn idle(&self) {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while Arc::strong_count(&self.settle) > 2 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("settlements still under way");
+    }
+
+    /// Holds every answer from Twitch until the returned semaphore gives a permit.
+    fn hold_answers(&self) -> Arc<tokio::sync::Semaphore> {
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        *self.gate.lock().unwrap() = Some(gate.clone());
+        gate
+    }
+
+    /// Calls to Twitch so far, sorted (they run side by side).
+    fn sent_now(&self) -> Vec<(String, String, bool)> {
+        let mut sent = self.sent.lock().unwrap().clone();
+        sent.sort();
+        sent
+    }
+
     /// Waits for `expected` calls to Twitch, then gives them sorted (they run side by side).
     async fn sent(&self, expected: usize) -> Vec<(String, String, bool)> {
         for _ in 0..200 {
@@ -1313,24 +1383,22 @@ async fn a_settlement_being_retried_stops_when_settled_elsewhere() {
     let f = fixture().await;
     f.use_rewards();
     let fish = ("7", "fish", "小魚");
-    // Twitch stays busy for every try (6 in all, the retry delays in tests are 10 ms and up).
+    // Twitch stays busy for every try (6 in all), and each answer waits for the test.
     f.answers
         .lock()
         .unwrap()
         .extend((0..6).map(|_| Settled::Failed("rewards.unreachable".into())));
+    let gate = f.hold_answers();
     // Nothing to pick: refunded, and Twitch is busy.
     assert!(f.redeem(fish, "r1", RANDOM_REWARD, "", Source::Twitch));
-    while f.sent.lock().unwrap().is_empty() {
-        tokio::time::sleep(Duration::from_millis(1)).await;
-    }
+    f.tried(1).await;
     f.settle_elsewhere("r1", RANDOM_REWARD, false, Source::Twitch);
     assert_eq!(f.settlement("r1").await, ("done".into(), None));
-    // A try already past its check may still go out; none after it.
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    let tries = f.sent.lock().unwrap().len();
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    assert_eq!(f.sent.lock().unwrap().len(), tries);
-    assert!(tries < 6, "{tries} tries");
+    // The try under way answers "busy"; after it, none goes out.
+    let tries = *f.tries.borrow();
+    gate.add_permits(6);
+    f.idle().await;
+    assert_eq!(*f.tries.borrow(), tries);
     assert_eq!(f.settlement("r1").await, ("done".into(), None));
 }
 
@@ -1345,10 +1413,8 @@ async fn settlements_retry_while_twitch_is_busy_and_resume_after_a_restart() {
         .extend([Settled::Failed("rewards.unreachable".into()), Settled::Done]);
     assert!(f.redeem(fish, "r1", SONG_REWARD, "", Source::Twitch));
     assert_eq!(f.settlement("r1").await, ("done".into(), None));
-    assert_eq!(
-        f.sent(2).await,
-        [settled("r1", false), settled("r1", false)]
-    );
+    f.idle().await;
+    assert_eq!(f.sent_now(), [settled("r1", false), settled("r1", false)]);
 
     f.answers
         .lock()
@@ -1366,7 +1432,9 @@ async fn settlements_retry_while_twitch_is_busy_and_resume_after_a_restart() {
         6,
     ));
     assert!(f.redeem(fish, "r0", SONG_REWARD, "", Source::Twitch));
-    assert_eq!(f.sent(9).await.len(), 9);
+    f.tried(9).await;
+    f.idle().await;
+    assert_eq!(f.sent_now().len(), 9);
     let state: String =
         sqlx::query_scalar("SELECT state FROM songs_settlements WHERE redemption_id = 'r0'")
             .fetch_one(&f.pool)
@@ -1385,7 +1453,10 @@ async fn settlements_retry_while_twitch_is_busy_and_resume_after_a_restart() {
     f.requests.resume().await;
     assert_eq!(f.settlement("r3").await, ("done".into(), None));
     assert_eq!(f.settlement("r0").await, ("done".into(), None));
-    let sent = f.sent(11).await;
+    f.tried(11).await;
+    f.idle().await;
+    let sent = f.sent_now();
+    assert_eq!(sent.len(), 11);
     assert!(sent.contains(&settled("r3", true)));
     assert_eq!(sent.iter().filter(|s| s.0 == "r0").count(), 7);
 }
