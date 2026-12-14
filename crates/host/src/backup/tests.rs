@@ -190,11 +190,23 @@ async fn export_takes_settings_database_templates_sounds_music_media_and_card_im
 #[tokio::test]
 async fn export_holds_no_credentials() {
     let (dir, pool) = sample_folder("secrets").await;
+    // A paired console device: its session hash stays out of backups (AGENTS.md).
+    let device_hash = "feedface".repeat(8);
+    fs::write(
+        dir.join("paired-devices.json"),
+        serde_json::json!({ "devices": [{
+            "id": "d1", "name": "OBS", "createdAt": "2026-11-17T00:00:00Z",
+            "lastUsedAt": "2026-11-17T00:00:00Z", "hash": device_hash,
+        }] })
+        .to_string(),
+    )
+    .unwrap();
     // What the Credential Manager holds for this folder (docs/architecture.md): never in the data folder.
     let secrets = [
         "access_token",
         "refresh_token",
         "0123456789abcdef0123456789abcdef",
+        &device_hash,
     ];
     let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
     for (name, content) in entries(&bytes) {
@@ -205,6 +217,50 @@ async fn export_holds_no_credentials() {
         assert!(!text.contains("password"), "{name} mentions a password");
     }
     pool.close().await;
+}
+
+#[tokio::test]
+async fn the_exported_database_has_no_secret_like_columns() {
+    // Columns reviewed and known to hold no secret; empty today.
+    const ALLOWED: [&str; 0] = [];
+    let (dir, pool) = sample_folder("secret-columns").await;
+    let bytes = export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+    let (_, db) = entries(&bytes)
+        .into_iter()
+        .find(|(n, _)| n == db::DB_FILE)
+        .unwrap();
+    let file = tempfile::NamedTempFile::new().unwrap();
+    fs::write(file.path(), db).unwrap();
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(file.path())
+        .read_only(true);
+    let mut conn = <sqlx::SqliteConnection as sqlx::Connection>::connect_with(&options)
+        .await
+        .unwrap();
+    let columns: Vec<(String, String)> = sqlx::query_as(
+        "SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'",
+    )
+    .fetch_all(&mut conn)
+    .await
+    .unwrap();
+    assert!(
+        columns.len() > 50,
+        "every table is listed: {}",
+        columns.len()
+    );
+    let suspicious: Vec<String> = columns
+        .iter()
+        .filter(|(_, column)| {
+            let column = column.to_lowercase();
+            ["token", "secret", "password", "hash", "cookie"]
+                .iter()
+                .any(|word| column.contains(word))
+        })
+        .map(|(table, column)| format!("{table}.{column}"))
+        .filter(|c| !ALLOWED.contains(&c.as_str()))
+        .collect();
+    assert!(suspicious.is_empty(), "secret-like columns: {suspicious:?}");
 }
 
 #[test]
