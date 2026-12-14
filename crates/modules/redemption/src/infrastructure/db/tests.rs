@@ -448,17 +448,35 @@ async fn wait_for(repo: &SqliteRedemptions, id: &str) {
 }
 
 #[tokio::test]
-async fn simulated_redemptions_are_never_stored() {
+async fn only_redemptions_from_twitch_are_stored() {
     let pool = pool().await;
     let service = RedemptionService::start(repo(&pool), modules(), |_, _| {});
     use RedemptionChange::*;
     use RedemptionStatus::*;
-    service.receive(event("sim", Added, Unfulfilled), Source::Simulation);
+    let others = [
+        ("sim", Source::Simulation),
+        ("obs", Source::Obs),
+        ("system", Source::System),
+    ];
+    for (id, source) in others {
+        service.receive(event(id, Added, Unfulfilled), source);
+        service.receive_settling(
+            event(&format!("{id}-settling"), Added, Unfulfilled),
+            1,
+            source,
+        );
+    }
     service.receive(event("real", Added, Unfulfilled), Source::Twitch);
     let repo = repo(&pool);
-    // The simulated one never enters the queue; the real one shows the worker ran.
+    // The others never enter the queue; the real one shows the worker ran.
     wait_for(&repo, "real").await;
-    assert!(stored(&repo, "sim").await.is_none());
+    for (id, _) in others {
+        assert!(stored(&repo, id).await.is_none(), "{id}");
+        assert!(
+            stored(&repo, &format!("{id}-settling")).await.is_none(),
+            "{id}"
+        );
+    }
     assert_eq!(count(&pool).await, 1);
 }
 

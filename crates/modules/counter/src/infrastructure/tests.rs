@@ -298,8 +298,9 @@ async fn chat_commands_count_for_those_allowed_and_never_from_simulations() {
         .receive_chat(&chat("3", "!死亡", &[ChatBadge::Moderator]), Source::Twitch);
     r.service
         .receive_chat(&chat("100", "!死亡 又來", &[]), Source::Twitch);
-    r.service
-        .receive_chat(&chat("100", "!死亡", &[]), Source::Simulation);
+    for source in [Source::Simulation, Source::Obs, Source::System] {
+        r.service.receive_chat(&chat("100", "!死亡", &[]), source);
+    }
     r.service
         .receive_chat(&chat("100", "死亡", &[]), Source::Twitch);
     settle().await;
@@ -654,7 +655,7 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
     ] {
         r.service.receive_alert(&a, Source::Twitch);
     }
-    // Redelivered, and simulated: nothing.
+    // Redelivered, and not from Twitch (simulated): nothing.
     r.service.receive_alert(
         &alert(
             "a1",
@@ -665,10 +666,10 @@ async fn subs_gifts_and_bits_add_marathon_time_once_each_and_simulations_never()
         ),
         Source::Twitch,
     );
-    r.service.receive_alert(
-        &alert("s1", AlertKind::Gift { tier: 1, count: 50 }),
-        Source::Simulation,
-    );
+    for source in [Source::Simulation, Source::Obs, Source::System] {
+        r.service
+            .receive_alert(&alert("s1", AlertKind::Gift { tier: 1, count: 50 }), source);
+    }
     settle().await;
     assert_eq!(marathon(&r).await["remainingMs"], (5 + 5 + 15 + 3) * minute);
 

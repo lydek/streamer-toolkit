@@ -416,7 +416,7 @@ impl AdminState {
                     + u8::from(media.receive_redemption(&r));
                 // Settled by what it plays only when switched on as it arrives.
                 if !song_reward && parts > 0 && rewards::settles_reward(&settle_dir, &r.reward_id) {
-                    redemption.receive_settling(r, parts)
+                    redemption.receive_settling(r, parts, Source::Twitch)
                 } else {
                     redemption.receive(r, Source::Twitch)
                 }

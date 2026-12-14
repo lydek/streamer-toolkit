@@ -119,10 +119,10 @@ impl RedemptionService {
         self.failed.load(Ordering::Relaxed)
     }
 
-    /// Simulated redemptions never go into the records. While the module is disabled, redemptions are dropped
+    /// Only redemptions from Twitch go into the records, never simulated ones. While the module is disabled, redemptions are dropped
     /// like other in-memory events.
     pub fn receive(&self, redemption: ChannelPointsRedemption, source: Source) {
-        if source == Source::Simulation || !self.modules.is_enabled(modules::REDEMPTION) {
+        if source != Source::Twitch || !self.modules.is_enabled(modules::REDEMPTION) {
             return;
         }
         let _ = self.tx.send((redemption, 0));
@@ -130,9 +130,10 @@ impl RedemptionService {
 
     /// A new redemption from Twitch that queued `parts` things to play (a reward sound, reward media): once
     /// stored, it is fulfilled on Twitch when all of them played and refunded when one did not. Only a new,
-    /// unfulfilled redemption is settled; 0 parts settles nothing, like [`Self::receive`].
-    pub fn receive_settling(&self, redemption: ChannelPointsRedemption, parts: u8) {
-        if !self.modules.is_enabled(modules::REDEMPTION) {
+    /// unfulfilled redemption is settled; 0 parts settles nothing, like [`Self::receive`], which also decides which
+    /// sources are recorded.
+    pub fn receive_settling(&self, redemption: ChannelPointsRedemption, parts: u8, source: Source) {
+        if source != Source::Twitch || !self.modules.is_enabled(modules::REDEMPTION) {
             return;
         }
         let _ = self.tx.send((redemption, parts.min(2)));
