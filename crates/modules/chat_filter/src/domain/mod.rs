@@ -107,7 +107,7 @@ pub enum Invalid {
 /// lists, or a role its own badges show (never a stored role, which may be out of date). Custom groups are not on the
 /// message; they are looked up only once it breaks a rule.
 pub fn exempt(m: &ChatMessage, always: &[String], ticked: &ChatFilterExempt) -> bool {
-    m.user_id == m.broadcaster_id
+    m.from_broadcaster()
         || always.contains(&m.user_id)
         || m.badges.iter().any(|b| match b {
             ChatBadge::Broadcaster | ChatBadge::Moderator => true,

@@ -235,6 +235,15 @@ fn the_broadcaster_listed_ids_and_badged_roles_are_exempt() {
         ..said("x")
     };
     assert!(exempt(&own, &[], &ticked));
+    let simulated = ChatMessage {
+        user_id: String::new(),
+        broadcaster_id: String::new(),
+        ..said("x")
+    };
+    assert!(
+        !exempt(&simulated, &[], &ticked),
+        "no broadcaster ID is not the broadcaster"
+    );
     for badge in [ChatBadge::Moderator, ChatBadge::Vip, ChatBadge::Subscriber] {
         let m = ChatMessage {
             badges: vec![badge],

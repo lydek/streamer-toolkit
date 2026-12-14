@@ -243,6 +243,35 @@ async fn the_bot_never_answers_its_own_messages_even_before_twitch_answers() {
     assert_eq!(posted(&b).len(), 2);
 }
 
+/// A simulated message has no IDs: never the channel's account, so neither the bot's echo nor the streamer's.
+#[tokio::test(start_paused = true)]
+async fn a_message_with_no_ids_is_neither_the_bots_echo_nor_the_streamers() {
+    let b = bot(&[("loop", Allowed::Everyone, "打 !loop 試試", 0, true)]);
+    let nobody = |id: &str, text: &str| ChatMessage {
+        broadcaster_id: String::new(),
+        user_id: String::new(),
+        ..message(id, "", text, vec![])
+    };
+    b.sender.hold.store(true, Ordering::SeqCst);
+    b.service
+        .receive_chat(&message("1", "7", "!loop", vec![]), Source::Twitch);
+    settle().await;
+    // The reply's text while it is being posted, but not from the channel's account.
+    assert!(!b.service.is_own(&nobody("sim-1", "打 !loop 試試")));
+    b.sender.release.notify_one();
+    settle().await;
+
+    b.service.stream_status(Some(Timestamp::now()));
+    let ten_days = Timestamp::now() - time::days(10) - SignedDuration::from_hours(1);
+    b.service
+        .receive_return(&nobody("sim-2", "我回來了"), Some(ten_days));
+    settle().await;
+    assert_eq!(
+        b.tags.lock().unwrap().as_slice(),
+        [("sim-2".to_owned(), 10)]
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn another_modules_reply_goes_out_as_it_is_and_only_while_the_bot_is_on() {
     let b = bot(&[]);
