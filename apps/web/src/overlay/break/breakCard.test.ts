@@ -18,6 +18,7 @@ describe('breakLeftMs', () => {
     expect(breakLeftMs(card({}), now)).toBe(600_000)
     expect(breakLeftMs(card({}), now + 700_000)).toBe(0)
     expect(breakLeftMs(card({ endsAt: null }), now)).toBe(0)
+    expect(breakLeftMs(card({ endsAt: 'garbage' }), now)).toBe(0)
   })
 })
 
@@ -27,5 +28,16 @@ describe('countdownText', () => {
     expect(countdownText(500)).toBe('00:01')
     expect(countdownText(0)).toBe('00:00')
     expect(countdownText(3_725_000)).toBe('1:02:05')
+  })
+
+  it.each([
+    [0, '00:00'],
+    [59_900, '01:00'],
+    [3_600_000, '1:00:00'],
+    [-5_000, '00:00'],
+    [NaN, '00:00'],
+    [Infinity, '00:00'],
+  ])('%d ms is %s', (ms, text) => {
+    expect(countdownText(ms)).toBe(text)
   })
 })

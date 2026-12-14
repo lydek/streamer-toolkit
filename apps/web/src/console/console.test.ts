@@ -52,6 +52,9 @@ describe('the console page', () => {
     expect(playingText({ kind: 'media', viewer: 'Kai', media: 'Clip' } as never)).toBe('Kai 的影片')
     expect(duration(59_000)).toBe('0:59')
     expect(duration(5_025_000)).toBe('1:23:45')
+    for (const [ms, text] of [[0, '0:00'], [59_900, '0:59'], [3_600_000, '1:00:00'], [-5_000, '0:00'], [NaN, '0:00'], [Infinity, '0:00']] as const) {
+      expect(duration(ms), `${ms}`).toBe(text)
+    }
     const now = new Date(2026, 10, 30, 21, 0, 0)
     expect(new Date(nextAt('22:30', now)!).getHours()).toBe(22)
     expect(new Date(nextAt('20:00', now)!).getDate()).toBe(1)

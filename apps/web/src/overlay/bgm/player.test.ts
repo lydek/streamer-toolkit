@@ -55,6 +55,10 @@ describe('positionMs', () => {
     expect(positionMs(status({ positionMs: 179_000 }), AT, now)).toBe(180_000)
     expect(positionMs(status({ track: null, state: 'stopped', positionMs: 0 }), AT, now)).toBe(0)
   })
+
+  it('is 0 when the Host time cannot be read', () => {
+    expect(positionMs(status(), 'garbage', now)).toBe(0)
+  })
 })
 
 describe('follow', () => {
@@ -80,6 +84,9 @@ describe('follow', () => {
     expect(audio.volume).toBe(0.8)
     follow(a, status({ positionMs: 60_000 }), AT)
     expect(audio.currentTime).toBe(60)
+    follow(a, status({ positionMs: 60_000, volume: 50 }), 'garbage')
+    expect(audio.currentTime, 'an unreadable time does not seek').toBe(60)
+    expect(audio.volume).toBe(0.5)
 
     follow(a, status({ state: 'paused', positionMs: 60_000 }), AT)
     expect(audio.paused).toBe(true)
