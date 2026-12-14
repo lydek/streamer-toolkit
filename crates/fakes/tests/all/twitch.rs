@@ -9,7 +9,7 @@ use integrations::{
     twitch::{
         MVP_SCOPES,
         auth::{AuthStatus, FAKE_LOGIN, FAKE_USER_ID, TwitchAuth, fake_stored_token},
-        eventsub::EventSub,
+        eventsub::{EventSub, Timing},
         helix::Helix,
         irc::FirstChats,
     },
@@ -100,7 +100,8 @@ async fn helix_answers_users_without_avatars() {
 
 #[tokio::test]
 async fn eventsub_subscribes_and_keepalives_hold_the_session() {
-    let fake = FakeTwitch::new(Duration::from_secs(2));
+    // A keepalive every 50 ms, against a 450 ms silence limit: nine keepalives of slack for a slow CI scheduler.
+    let fake = FakeTwitch::new(Duration::from_millis(100));
     let base = start(fake.clone()).await;
     let auth = signed_in(&base);
     let config = tls::client_config().unwrap();
@@ -125,7 +126,10 @@ async fn eventsub_subscribes_and_keepalives_hold_the_session() {
                 let _ = up_tx.send(up);
             }),
         }
-        .run(),
+        .run_with(Timing {
+            silence: Some(Duration::from_millis(450)),
+            backoff: Some(Duration::from_millis(50)),
+        }),
     );
     let connected = tokio::time::timeout(Duration::from_secs(10), up.recv())
         .await
@@ -144,9 +148,10 @@ async fn eventsub_subscribes_and_keepalives_hold_the_session() {
     ] {
         assert!(kinds.iter().any(|k| k == kind), "{kind} in {kinds:?}");
     }
-    // Longer than the 2 s keepalive timeout: the keepalives keep the one session.
-    tokio::time::sleep(Duration::from_secs(4)).await;
+    // Over two silence limits: the keepalives keep the one session, never reported down.
+    tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(fake.eventsub_connects(), 1);
+    assert!(up.try_recv().is_err(), "the session never ended");
 }
 
 #[tokio::test]

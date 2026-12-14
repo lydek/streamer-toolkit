@@ -116,9 +116,25 @@ pub struct EventSub {
     pub connected: Arc<dyn Fn(bool) + Send + Sync>,
 }
 
+/// Timings a test can shorten so it need not wait out Twitch's; [`EventSub::run`] uses the real ones.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Timing {
+    /// Silence that ends a session; `None`: the session's keepalive plus a grace.
+    pub silence: Option<Duration>,
+    /// Wait before connecting again; `None`: the growing backoff.
+    pub backoff: Option<Duration>,
+}
+
 impl EventSub {
     /// Runs until the task is dropped: connects while signed in, stops on logout, retries with backoff.
     pub async fn run(self) {
+        self.run_with(Timing::default()).await;
+    }
+
+    /// [`EventSub::run`] with `timing` in place of Twitch's.
+    #[doc(hidden)]
+    pub async fn run_with(self, timing: Timing) {
         let mut account = self.helix.auth().account();
         let mut backoff = crate::Backoff::default();
         loop {
@@ -131,7 +147,7 @@ impl EventSub {
                 continue;
             };
             let error = tokio::select! {
-                result = self.session(&user_id, &mut backoff) => match result {
+                result = self.session(&user_id, &mut backoff, timing.silence) => match result {
                     Err(e) => e,
                 },
                 changed = account.changed() => {
@@ -144,6 +160,7 @@ impl EventSub {
             };
             (self.connected)(false);
             let delay = backoff.ended();
+            let delay = timing.backoff.unwrap_or(delay);
             // A 429 with a reset time waits at least that long (Helix points bucket).
             let wait = match &error {
                 EventSubError::Helix(HelixError::RateLimited(Some(reset))) => delay.max(*reset),
@@ -161,13 +178,15 @@ impl EventSub {
         &self,
         user_id: &str,
         backoff: &mut crate::Backoff,
+        silence: Option<Duration>,
     ) -> Result<Infallible, EventSubError> {
+        let limit = |keepalive: Duration| silence.unwrap_or(keepalive + KEEPALIVE_GRACE);
         let mut socket = connect(&self.url, &self.tls).await?;
         // Until the welcome names the real interval; Twitch sends the welcome right after connecting.
         let mut keepalive = Duration::from_secs(10);
         let mut seen = VecDeque::new();
         loop {
-            let message = receive(&mut socket, keepalive).await?;
+            let message = receive(&mut socket, limit(keepalive)).await?;
             match message.metadata.message_type.as_str() {
                 "session_welcome" => {
                     let session = message
@@ -188,7 +207,7 @@ impl EventSub {
                     let mut next = connect(&url, &self.tls).await?;
                     // Subscriptions carry over; keep reading the old socket until the new one says welcome.
                     let welcome = self
-                        .move_session(&mut socket, &mut next, keepalive, &mut seen)
+                        .move_session(&mut socket, &mut next, limit(keepalive), &mut seen)
                         .await?;
                     keepalive = welcome.keepalive()?;
                     socket = next;
@@ -204,20 +223,20 @@ impl EventSub {
         &self,
         old: &mut Socket,
         next: &mut Socket,
-        keepalive: Duration,
+        limit: Duration,
         seen: &mut VecDeque<String>,
     ) -> Result<Session, EventSubError> {
         let mut old_open = true;
         loop {
             tokio::select! {
-                result = receive(next, keepalive) => {
+                result = receive(next, limit) => {
                     let message = result?;
                     return match message.metadata.message_type.as_str() {
                         "session_welcome" => message.payload.session.ok_or(EventSubError::InvalidMessage),
                         _ => Err(EventSubError::InvalidMessage),
                     };
                 }
-                result = receive(old, keepalive), if old_open => match result {
+                result = receive(old, limit), if old_open => match result {
                     Ok(message) if message.metadata.message_type == "notification" => self.notify(message, seen).await,
                     Ok(_) => {}
                     Err(_) => old_open = false,
@@ -407,8 +426,8 @@ pub(super) async fn connect(url: &str, tls: &Arc<ClientConfig>) -> Result<Socket
     }
 }
 
-/// Next JSON message; tungstenite answers pings itself while reading.
-async fn receive(socket: &mut Socket, keepalive: Duration) -> Result<Message, EventSubError> {
+/// Next JSON message, or `Silent` after `limit` without one; tungstenite answers pings itself while reading.
+async fn receive(socket: &mut Socket, limit: Duration) -> Result<Message, EventSubError> {
     let read = async {
         loop {
             match socket.next().await {
@@ -423,7 +442,7 @@ async fn receive(socket: &mut Socket, keepalive: Duration) -> Result<Message, Ev
             }
         }
     };
-    tokio::time::timeout(keepalive + KEEPALIVE_GRACE, read)
+    tokio::time::timeout(limit, read)
         .await
         .map_err(|_| EventSubError::Silent)?
 }
