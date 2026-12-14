@@ -1165,6 +1165,63 @@ async fn an_upload_without_room_or_above_the_cap_is_refused_before_anything_is_w
     pool.close().await;
 }
 
+#[tokio::test]
+async fn upload_sizes_and_parts_are_held_to_their_limits() {
+    let (dir, pool) = sample_folder("upload-limits").await;
+    // Free space unknown, so only the size cap can refuse a start.
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let start = |size: u64| {
+        let app = app.clone();
+        async move {
+            let body = Body::from(format!(r#"{{"size":{size}}}"#));
+            send(&app, "POST", "/api/admin/backup/restore/upload", body).await
+        }
+    };
+    let code = |(status, body): (StatusCode, serde_json::Value)| {
+        (status, body["code"].as_str().map(str::to_owned))
+    };
+    assert_eq!(
+        code(start(0).await),
+        (StatusCode::BAD_REQUEST, Some("backup.invalid".into()))
+    );
+    assert_eq!(
+        code(start(MAX_ARCHIVE_BYTES + 1).await),
+        (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Some("backup.too_large".into())
+        )
+    );
+    let (status, _) = start(MAX_ARCHIVE_BYTES).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Room for one part at the cap and one above it, so only the part limit can refuse.
+    let (_, body) = start(4 * upload::PART_MAX_BYTES as u64).await;
+    let id = body["id"].as_str().unwrap().to_owned();
+    let part = |offset: usize, len: usize| {
+        let app = app.clone();
+        let uri = format!("/api/admin/backup/restore/upload/{id}?offset={offset}");
+        async move { send(&app, "PUT", &uri, Body::from(vec![0u8; len])).await }
+    };
+    let max = upload::PART_MAX_BYTES;
+    assert_eq!(
+        part(0, 0).await,
+        (StatusCode::OK, serde_json::json!({ "received": 0 })),
+        "an empty part is accepted and adds nothing"
+    );
+    assert_eq!(
+        part(0, max).await,
+        (StatusCode::OK, serde_json::json!({ "received": max }))
+    );
+    assert_eq!(
+        code(part(max, max + 1).await),
+        (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Some("backup.too_large".into())
+        )
+    );
+    pool.close().await;
+}
+
 #[test]
 fn room_needs_the_bytes_free_and_lets_an_unknown_amount_through() {
     assert!(room(10, Some(10)).is_ok());
