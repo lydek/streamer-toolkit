@@ -1,7 +1,8 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
 //! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|health|mic-avatar|chatwindow`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
-//! kind (old pages) count as other and get everything but chat, check-in and redemption events.
+//! kind (old pages) count as other and get only what some built-in overlay reads, plus `obs.status` and `stream.status`, never
+//! viewers' chat, check-in, redemption or chat window events.
 //! The admin window reads the same stream from `/ws/admin`, after sending the admin token; it is not counted.
 
 use std::{
@@ -59,6 +60,26 @@ pub(crate) enum OverlayKind {
 }
 
 impl OverlayKind {
+    const ALL: [Self; 17] = [
+        Self::Chat,
+        Self::Alerts,
+        Self::Checkin,
+        Self::Sound,
+        Self::Bgm,
+        Self::Counter,
+        Self::Marathon,
+        Self::Break,
+        Self::Warnings,
+        Self::Leaderboard,
+        Self::Polls,
+        Self::Clip,
+        Self::Credits,
+        Self::Songs,
+        Self::Health,
+        Self::MicAvatar,
+        Self::ChatWindow,
+    ];
+
     /// `None` for no or an unknown `kind`; such sockets are still served.
     fn parse(kind: Option<&str>) -> Option<Self> {
         match kind? {
@@ -147,8 +168,9 @@ impl OverlayKind {
     }
 }
 
-/// Whether a socket of `kind` gets events of `event_type`. Without a known kind (older or custom pages) everything
-/// but viewers' chat, check-ins, redemptions and the chat window's events; how much further to go is a product decision.
+/// Whether a socket of `kind` gets events of `event_type`. Without a known kind (older or custom pages) only what some
+/// built-in overlay already shows, minus viewers' chat, check-ins, redemptions and the chat window's events, plus
+/// [`NO_KIND_EXTRA`]; a new event type stays off these sockets until listed. How much further to go is a product decision.
 fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
     match kind {
         Some(kind) => kind.reads().contains(&event_type),
@@ -156,25 +178,16 @@ fn sends(kind: Option<OverlayKind>, event_type: &str) -> bool {
             !["chat.", "checkin.", "redemption.", "chat_window."]
                 .iter()
                 .any(|area| event_type.starts_with(area))
-                && !ADMIN_ONLY.contains(&event_type)
+                && (NO_KIND_EXTRA.contains(&event_type)
+                    || OverlayKind::ALL
+                        .iter()
+                        .any(|k| k.reads().contains(&event_type)))
         }
     }
 }
 
-/// Events only the admin window gets: the Twitch sign-in (Client ID, scopes), what became of recent alerts and
-/// overlay connection counts. Overlays with a kind never list them; this keeps them from pages without one too.
-const ADMIN_ONLY: &[&str] = &[
-    "chat_filter.changed",
-    "twitch.status",
-    "alert.outcome",
-    "overlay.connections",
-    "template.status",
-    "console.devices",
-    "clips.shoutouts",
-    "rehearsal.state",
-    "avatar.status",
-    "modes.changed",
-];
+/// Status events pages without a kind kept from before the allow-list; no built-in overlay reads them.
+const NO_KIND_EXTRA: &[&str] = &["obs.status", "stream.status"];
 
 impl From<Stage> for OverlayKind {
     fn from(stage: Stage) -> Self {
@@ -770,28 +783,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn all_lists_every_kind() {
+        // A new variant fails to compile here until it is matched; bump the count with it, and that fails until it is in
+        // ALL too.
+        let variants = |kind: OverlayKind| match kind {
+            OverlayKind::Chat
+            | OverlayKind::Alerts
+            | OverlayKind::Checkin
+            | OverlayKind::Sound
+            | OverlayKind::Bgm
+            | OverlayKind::Counter
+            | OverlayKind::Marathon
+            | OverlayKind::Break
+            | OverlayKind::Warnings
+            | OverlayKind::Leaderboard
+            | OverlayKind::Polls
+            | OverlayKind::Clip
+            | OverlayKind::Credits
+            | OverlayKind::Songs
+            | OverlayKind::Health
+            | OverlayKind::MicAvatar
+            | OverlayKind::ChatWindow => 17,
+        };
+        let all = OverlayKind::ALL;
+        for (i, kind) in all.iter().enumerate() {
+            assert_eq!(variants(*kind), all.len());
+            assert!(!all[..i].contains(kind), "{kind:?} twice");
+        }
+    }
+
+    #[test]
     fn each_overlay_gets_only_what_its_page_reads() {
         use OverlayKind::*;
-        let kinds = [
-            Clip,
-            Chat,
-            Alerts,
-            Checkin,
-            Sound,
-            Bgm,
-            Counter,
-            Marathon,
-            Break,
-            Warnings,
-            Leaderboard,
-            Polls,
-            Credits,
-            Songs,
-            Health,
-            MicAvatar,
-            ChatWindow,
-        ];
-        for kind in kinds {
+        for kind in OverlayKind::ALL {
             for private in [
                 "twitch.status",
                 "alert.outcome",
@@ -839,7 +863,7 @@ mod tests {
                 && !sends(Some(Health), "mic-avatar.config")
                 && !sends(Some(MicAvatar), APPEARANCE)
         );
-        // No kind or an unknown one: older pages keep everything but viewers' chat, check-ins and redemptions.
+        // No kind or an unknown one: what built-in overlays show, minus viewers' chat, check-ins and redemptions.
         for kept in [
             "alert",
             "sound.play",
@@ -847,6 +871,8 @@ mod tests {
             STOPPED,
             "obs.status",
             "stream.status",
+            "songs.queue",
+            "counter.values",
         ] {
             assert!(sends(None, kept), "{kept}");
         }
@@ -871,6 +897,12 @@ mod tests {
             "avatar.status",
             "chat_filter.changed",
             "modes.changed",
+            // No built-in overlay reads these, so a page without a kind gets them neither.
+            "songs.changed",
+            "viewers.changed",
+            "bot.returning",
+            "obs.state",
+            "some.future_event",
         ] {
             assert!(!sends(None, dropped), "{dropped}");
         }
