@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BADGE_RETRY_MS, badgeReader, badgeTable } from './badges'
 import type { ChatEvent } from './chat'
-import { loadTemplate, mount, parseTemplate, stylesheetsLoaded } from './template'
+import { clean, loadTemplate, mount, parseTemplate, stylesheetsLoaded } from './template'
 
 const BASE = 'http://127.0.0.1:47810/templates/chat/'
 
@@ -98,6 +98,72 @@ describe('parseTemplate', () => {
     expect(host.querySelector('form')!.hasAttribute('action')).toBe(false)
     expect(host.querySelector('button')!.hasAttribute('formaction')).toBe(false)
     expect(host.querySelector('img')!.getAttribute('src')).toBe('data:image/png;base64,AA==')
+  })
+
+  // `clean()` is shared with the alert templates and the check-in card packs, so these cover them too.
+  it('drops javascript: in any case or after a tab', () => {
+    const t = parseTemplate(`${TEMPLATE}<a href="JaVaScRiPt:alert(1)">x</a><a href="\tjavascript:alert(2)">y</a>`, BASE, '7')!
+    const host = document.createElement('div')
+    mount(host, t)
+    for (const a of host.querySelectorAll('a')) expect(a.hasAttribute('href')).toBe(false)
+  })
+
+  it('removes SVG animations that would turn a link into an unsafe URL', () => {
+    const t = parseTemplate(
+      `${TEMPLATE}<svg><a href="#top">
+        <animate id="values" attributeName="href" values="https://ok.example;javascript:alert(1)"></animate>
+        <set id="to" attributeName="XLINK:HREF" to="JavaScript:alert(2)"></set>
+        <animate id="from" attributeName="href" from="\tjavascript:alert(3)" to="#top"></animate>
+        <animate id="by" attributeName="href" by="vbscript:x"></animate>
+        <set id="fragment" attributeName="href" to="#icon"></set>
+        <animate id="safe" attributeName="href" values="img/a.svg;https://cdn.example/b.svg;data:image/svg+xml,x"></animate>
+        <animate id="other" attributeName="opacity" to="javascript:alert(4)"></animate>
+      </a></svg>`,
+      BASE,
+      '7',
+    )!
+    const host = document.createElement('div')
+    mount(host, t)
+    const left = [...host.querySelectorAll('animate, set')].map((el) => el.id)
+    expect(left).toEqual(['fragment', 'safe', 'other'])
+  })
+
+  it('checks and points every srcset candidate like src, dropping unsafe ones', () => {
+    const t = parseTemplate(
+      `${TEMPLATE}<img srcset="img/a.png 1x, javascript:alert(1) 2x, https://cdn.example/b.png 3x,data:image/png;base64,AA== 4x">
+      <picture><source srcset="javascript:alert(2)"></picture><img srcset="img/c.png, img/d.png 2x"><img srcset="img/e&#160;f.png 1x">`,
+      BASE,
+      '7',
+    )!
+    const host = document.createElement('div')
+    mount(host, t)
+    const [img, plain, nbsp] = host.querySelectorAll('img')
+    expect(img.getAttribute('srcset')).toBe(
+      `${BASE}img/a.png?v=7 1x, https://cdn.example/b.png 3x, data:image/png;base64,AA== 4x`,
+    )
+    expect(host.querySelector('source')!.hasAttribute('srcset')).toBe(false)
+    expect(plain.getAttribute('srcset')).toBe(`${BASE}img/c.png?v=7, ${BASE}img/d.png?v=7 2x`)
+    // A no-break space is part of the file name, not a separator.
+    expect(nbsp.getAttribute('srcset')).toBe(`${BASE}img/e%C2%A0f.png?v=7 1x`)
+  })
+
+  it('drops srcset candidates whose descriptor could make the browser split them differently, and cleans imagesrcset', () => {
+    const div = document.createElement('div')
+    // A `(` makes the browser skip commas: it would read the javascript: URL as a candidate of its own.
+    div.innerHTML = `<img srcset="a.png 1x(, data:a,),javascript:alert(1)">
+      <link rel="preload" as="image" imagesrcset="javascript:alert(3) 1x, img/g.png 2x, img/h.png 1.5x, img/i.png 300w">`
+    clean(div, BASE, '7')
+    // What is left is one data: URL, commas and all.
+    expect(div.querySelector('img')!.getAttribute('srcset')).toBe('data:a,),javascript:alert(1)')
+    expect(div.querySelector('link')!.getAttribute('imagesrcset')).toBe(
+      `${BASE}img/g.png?v=7 2x, ${BASE}img/h.png?v=7 1.5x, ${BASE}img/i.png?v=7 300w`,
+    )
+    // URL parsing trims the vertical tab, leaving a comma the browser would split at, making `1x` a URL of its own.
+    const img = document.createElement('img')
+    img.setAttribute('srcset', 'https://ok.example/a,\v 1x, img/j.png 2x')
+    div.replaceChildren(img)
+    clean(div, BASE, '7')
+    expect(img.getAttribute('srcset')).toBe(`${BASE}img/j.png?v=7 2x`)
   })
 
   it('returns null without the binding markers', () => {
