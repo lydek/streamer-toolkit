@@ -247,6 +247,26 @@ mod tests {
     }
 
     #[test]
+    fn options_allow_up_to_a_day_per_sub_or_100_bits_and_a_week_long_cap() {
+        let options = |sub_minutes, bits_minutes, max_hours| MarathonOptions {
+            sub_minutes,
+            bits_minutes,
+            max_hours,
+        };
+        for ok in [options(1440, 1440, 168), options(0, 0, 1)] {
+            assert!(ok.valid(), "{ok:?}");
+        }
+        for bad in [
+            options(1441, 0, 1),
+            options(0, 1441, 1),
+            options(0, 0, 169),
+            options(0, 0, 0),
+        ] {
+            assert!(!bad.valid(), "{bad:?}");
+        }
+    }
+
+    #[test]
     fn subs_resubs_gifts_and_bits_add_time_up_to_the_cap() {
         let mut c = clock(0);
         let m = &c.marathon;
