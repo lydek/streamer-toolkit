@@ -175,6 +175,8 @@ pub(crate) enum Fit {
     Newer,
     /// A known migration with a different checksum, or one that did not finish: opening it would fail.
     Changed,
+    /// `PRAGMA quick_check` found damaged pages or indexes.
+    Damaged,
 }
 
 /// Checks the database file at `path` (not the running one) without changing it.
@@ -182,6 +184,13 @@ pub(crate) async fn fit(path: &Path) -> Result<Fit, sqlx::Error> {
     let known: Vec<Migration> = modules().iter().flat_map(|m| m.iter().cloned()).collect();
     let pool = open_file(path).await?;
     let result = async {
+        // Every page, not only the schema read below: a damage found after a restore needs another restore.
+        let check: Vec<String> = sqlx::query_scalar("PRAGMA quick_check")
+            .fetch_all(&pool)
+            .await?;
+        if check != ["ok"] {
+            return Ok(Fit::Damaged);
+        }
         if applied_versions(&pool).await?.is_empty() {
             return Ok(Fit::Known);
         }

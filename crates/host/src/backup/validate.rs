@@ -147,7 +147,7 @@ async fn stage_into(staging: &Path, file: PathBuf) -> Result<RestorePreview, Bac
     let manifest = tokio::task::spawn_blocking(move || extract(&file, &dir))
         .await
         .map_err(stage_failed)??;
-    // The database itself, not only the manifest's claim: every applied migration must be one this build knows.
+    // The database itself, not only the manifest's claim: intact, and every applied migration one this build knows.
     if manifest.contents.contains(&Content::Data) {
         match db::fit(&staging.join(db::DB_FILE))
             .await
@@ -155,7 +155,7 @@ async fn stage_into(staging: &Path, file: PathBuf) -> Result<RestorePreview, Bac
         {
             db::Fit::Known => {}
             db::Fit::Newer => return Err(BackupError::NewerVersion),
-            db::Fit::Changed => return Err(BackupError::Invalid),
+            db::Fit::Changed | db::Fit::Damaged => return Err(BackupError::Invalid),
         }
     }
     // Last: only a complete staging has a manifest.
