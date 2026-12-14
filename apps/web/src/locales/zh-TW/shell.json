@@ -700,8 +700,22 @@
     "save": "儲存",
     "saved": "已儲存快速鍵。",
     "withTarget": "{action}「{target}」",
-    "targets": { "scene": "場景" },
-    "actions": { "scene": "切換到場景", "unlock": "桌面置頂聊天室 解鎖" }
+    "targets": { "scene": "場景", "mode": "模式", "sound": "音效", "counter": "計數器" },
+    "noTarget": "還沒有可選的{target}。",
+    "rewardNote": "只有本工具建立的獎勵能暫停（Twitch 的限制）。",
+    "actions": {
+      "scene": "切換到場景",
+      "mode": "套用模式",
+      "bgmToggle": "背景音樂 暫停／繼續",
+      "bgmNext": "背景音樂 下一首",
+      "soundPlay": "播放音效",
+      "soundStop": "停止音效",
+      "counterUp": "{target} +1",
+      "counterDown": "{target} -1",
+      "rewardsPause": "暫停所有頻道點數獎勵",
+      "rewardsResume": "恢復所有頻道點數獎勵",
+      "unlock": "桌面置頂聊天室 解鎖"
+    }
   },
   "setup": {
     "title": "首次設定",

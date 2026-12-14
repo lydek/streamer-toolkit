@@ -115,6 +115,23 @@ impl ModesState {
         }
     }
 
+    /// Applies the saved mode `id`, one apply at a time; `Err` when nothing was done.
+    pub(crate) async fn apply_saved(
+        &self,
+        id: &str,
+    ) -> Result<Applied, (StatusCode, &'static str)> {
+        let _one = self.applying.lock().await;
+        let saved = settings::load(&self.data_dir).modes;
+        let Some(mode) = saved.into_iter().find(|m| m.id == id) else {
+            return Err((StatusCode::NOT_FOUND, "modes.not_found"));
+        };
+        if self.obs.state().scene.is_none() {
+            return Err((StatusCode::CONFLICT, "obs.not_connected"));
+        }
+        let failed = self.apply(&mode).await;
+        Ok(Applied { failed })
+    }
+
     fn list(&self, modes: Vec<Mode>) -> Modes {
         let active = self
             .in_use
@@ -243,12 +260,12 @@ pub(crate) struct FailedStep {
     /// The scene, source, input or playlist; empty when the step has none.
     name: String,
     /// An error code (`errors.<code>`).
-    code: String,
+    pub(crate) code: String,
 }
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct Applied {
-    failed: Vec<FailedStep>,
+    pub(crate) failed: Vec<FailedStep>,
 }
 
 fn code(e: StreamingError) -> &'static str {
@@ -455,16 +472,10 @@ pub(crate) async fn apply_mode(
     State(state): State<ModesState>,
     Path(id): Path<String>,
 ) -> Response {
-    let _one = state.applying.lock().await;
-    let saved = settings::load(&state.data_dir).modes;
-    let Some(mode) = saved.into_iter().find(|m| m.id == id) else {
-        return error(StatusCode::NOT_FOUND, "modes.not_found");
-    };
-    if state.obs.state().scene.is_none() {
-        return error(StatusCode::CONFLICT, "obs.not_connected");
+    match state.apply_saved(&id).await {
+        Ok(applied) => Json(applied).into_response(),
+        Err((status, code)) => error(status, code),
     }
-    let failed = state.apply(&mode).await;
-    Json(Applied { failed }).into_response()
 }
 
 /// The saved modes and the one in use.

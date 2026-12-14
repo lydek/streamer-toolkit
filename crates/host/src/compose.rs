@@ -501,19 +501,6 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
             }
         }
     });
-    let hotkeys = Arc::new(hotkeys::Hotkeys::new(
-        config.data_dir.clone(),
-        modules.clone(),
-        obs.clone(),
-        config.hotkeys_changed.clone(),
-    ));
-    let profiles = profiles::routes(profiles::ProfilesState {
-        data_dir: config.data_dir.clone(),
-        modules: modules.clone(),
-        outbox: outbox.clone(),
-        clips: clips.clone(),
-        hotkeys: hotkeys.clone(),
-    });
     let templates = templates::Templates::start(&config.data_dir, bus.clone());
     // Once: the chat overlay's own text size (px, settings.json) becomes the overlays' text size (percent).
     tokio::spawn(merge_chat_text_size(
@@ -593,7 +580,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         stream,
         activity,
         viewers,
-        outbox,
+        outbox.clone(),
         modules.clone(),
         Arc::new(contests::Contests::new(bus.clone())),
         chat_bot.clone(),
@@ -614,7 +601,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
             Box::pin(async move { admin::rewards::pause_song_rewards(&admin, paused).await })
         })
     };
-    let modes = modes::routes(modes::ModesState::new(
+    let modes_state = modes::ModesState::new(
         services_dir.clone(),
         obs.clone(),
         player.clone(),
@@ -624,7 +611,28 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
         clips.clone(),
         song_rewards,
         bus.clone(),
+    );
+    let hotkeys = Arc::new(hotkeys::Hotkeys::new(
+        services_dir.clone(),
+        modules.clone(),
+        hotkeys::Targets {
+            obs: obs.clone(),
+            modes: modes_state.clone(),
+            player: player.clone(),
+            sounds: sounds.clone(),
+            counters: counters.clone(),
+            admin: admin.clone(),
+        },
+        config.hotkeys_changed.clone(),
     ));
+    let profiles = profiles::routes(profiles::ProfilesState {
+        data_dir: services_dir.clone(),
+        modules: modules.clone(),
+        outbox: outbox.clone(),
+        clips: clips.clone(),
+        hotkeys: hotkeys.clone(),
+    });
+    let modes = modes::routes(modes_state);
     watch_warnings(&screen_tools, &overlays, &admin, obs.states(), &modules);
     admin::watch_bot_account(admin.clone());
     admin::publish_twitch_status(admin.clone(), bus.clone());

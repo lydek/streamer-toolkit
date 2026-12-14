@@ -240,6 +240,80 @@ async fn the_shortcuts_need_the_admin_token() {
 }
 
 #[tokio::test]
+async fn an_action_does_what_its_page_does_and_says_why_a_deleted_target_failed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let modules = toolkit_core::modules::Modules::load(tmp.path().to_path_buf());
+    for module in toolkit_core::modules::ALL {
+        modules.set_enabled(module, true).unwrap();
+    }
+    let mut config = test_config();
+    config.db = crate::db::open(tmp.path()).await.unwrap();
+    config.data_dir = tmp.path().to_path_buf();
+    let (app, _, hotkeys) = router_with_handles(config).unwrap();
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/admin/counters",
+        Some(
+            json!({ "name": "deaths", "command": "", "allowed": "everyone", "per_stream": false }),
+        ),
+    )
+    .await;
+    assert!(status.is_success(), "{status}");
+    let counters = || async { call(&app, Method::GET, "/api/admin/counters", None).await.1 };
+    let id = counters().await[0]["id"].clone();
+    let bind = |combo: &str, action: Value| json!({ "id": "", "combo": combo, "action": action });
+    let (status, body) = put(
+        &app,
+        true,
+        json!([
+            bind("F13", json!({ "kind": "counterUp", "counter": id })),
+            bind("F14", json!({ "kind": "counterDown", "counter": id })),
+            bind("F15", json!({ "kind": "counterUp", "counter": "gone" })),
+            bind("F16", json!({ "kind": "soundPlay", "sound": "gone" })),
+            bind("F17", json!({ "kind": "mode", "mode": "gone" })),
+            bind("F18", json!({ "kind": "soundStop" })),
+            bind("F19", json!({ "kind": "bgmToggle" })),
+            bind("F20", json!({ "kind": "bgmNext" })),
+            // Nothing was paused and nobody is signed in: still nothing to resume.
+            bind("F21", json!({ "kind": "rewardsResume" })),
+            bind("F22", json!({ "kind": "rewardsPause" })),
+        ]),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    for combo in ["F13", "F13", "F14"] {
+        hotkeys.press(combo).await;
+    }
+    assert_eq!(counters().await[0]["value"], 1);
+    for n in 15..=22 {
+        hotkeys.press(&format!("F{n}")).await;
+    }
+    let read = read(&app).await;
+    let failed: Vec<&Value> = read["bindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| &b["failed"])
+        .collect();
+    assert_eq!(
+        json!(failed),
+        json!([
+            null,
+            null,
+            "counter.not_found",
+            "sound.not_found",
+            "modes.not_found",
+            null,
+            "music.no_playlist",
+            null,
+            null,
+            "twitch.sign_in_required"
+        ])
+    );
+}
+
+#[tokio::test]
 async fn windows_own_keys_are_refused() {
     let tmp = tempfile::tempdir().unwrap();
     let (app, hotkeys, _) = host_on(tmp.path());

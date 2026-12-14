@@ -6427,6 +6427,37 @@ export interface components {
             /** @enum {string} */
             kind: "scene";
             scene: string;
+        } | {
+            /** @enum {string} */
+            kind: "mode";
+            mode: string;
+        } | {
+            /** @enum {string} */
+            kind: "bgmToggle";
+        } | {
+            /** @enum {string} */
+            kind: "bgmNext";
+        } | {
+            /** @enum {string} */
+            kind: "soundPlay";
+            sound: string;
+        } | {
+            /** @enum {string} */
+            kind: "soundStop";
+        } | {
+            counter: string;
+            /** @enum {string} */
+            kind: "counterUp";
+        } | {
+            counter: string;
+            /** @enum {string} */
+            kind: "counterDown";
+        } | {
+            /** @enum {string} */
+            kind: "rewardsPause";
+        } | {
+            /** @enum {string} */
+            kind: "rewardsResume";
         };
         HotkeyView: {
             action: components["schemas"]["HotkeyAction"];
