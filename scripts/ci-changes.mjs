@@ -24,6 +24,7 @@ export const WEB_READS_RUST = [
   'apps/desktop/src/data_folder.rs', // scripts/dev-fake.test.mjs
   'apps/desktop/src/main.rs', // apps/web/dev-server.test.ts
   'apps/desktop/tauri.conf.json', // apps/web/src/admin/SettingsView.vue, scripts/check-version.test.mjs
+  'crates/host/src/card_packs/sample/index.html', // apps/web/src/overlay/checkin/pack.test.ts
   'crates/host/src/lib.rs', // apps/web/dev-server.test.ts
 ];
 

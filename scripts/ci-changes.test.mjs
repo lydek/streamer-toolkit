@@ -49,6 +49,7 @@ test('a Rust file that frontend checks read runs web, also when moved', () => {
   for (const f of WEB_READS_RUST) assert.equal(classify([f]).web, true, f);
   // git diff --no-renames lists a moved file under its old and new path.
   assert.equal(classify(['crates/host/src/lib.rs', 'crates/host/src/server.rs']).web, true);
+  assert.equal(classify(['crates/host/src/card_packs/sample/index.html']).web, true);
 });
 
 test('every tracked file outside the docs runs at least one job', () => {
@@ -75,7 +76,8 @@ function quotedPaths(file, pattern, base, exists = fs.existsSync) {
   const found = new Set();
   for (const m of fs.readFileSync(file, 'utf8').matchAll(pattern)) {
     for (const from of [path.dirname(file), base, root]) {
-      const p = path.resolve(from, m[2]);
+      // Vite imports may carry ?raw or #hash, which are not part of the file name.
+      const p = path.resolve(from, m[2].replace(/[?#].*$/, ''));
       if (p.startsWith(root) && exists(p)) found.add(rel(p));
     }
   }
