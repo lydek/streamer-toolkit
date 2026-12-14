@@ -477,7 +477,7 @@ async function change(item: ItemRow, what: ItemChange) {
       display: grid;
       grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
       gap: 1rem;
-      height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--bottom-tabs-h, 0px) - 3rem);
+      height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-notes-h, 0px) - var(--bottom-tabs-h, 0px) - 3rem);
       min-height: 24rem;
     }
 

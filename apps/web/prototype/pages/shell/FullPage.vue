@@ -177,12 +177,22 @@ const setTopHeight = () => {
   el.classList.toggle('pinned', pinned)
   root.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
 }
+// The notices under it (a service down, missing scopes) are --page-notes-h, so a page sized to the window (ScenesPage,
+// ObsSourcesPage) leaves room for them. They come and go with the services, which resizes neither the pinned block nor
+// the window, hence the watch; a resize or a new text size can rewrap them.
+const setNotesHeight = () => {
+  const notes = [...(root.value?.querySelectorAll<HTMLElement>(':scope > .banner.page') ?? [])]
+  const height = notes.reduce((sum, el) => sum + el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0), 0)
+  document.documentElement.style.setProperty('--page-notes-h', `${height}px`)
+}
+watch([down, missing, demoNeed, grantFailed], setNotesHeight, { flush: 'post' })
 // Also on resize: a narrower window can leave the current page tab past the edge.
 const observer =
   typeof ResizeObserver === 'undefined'
     ? null
     : new ResizeObserver(() => {
         setTopHeight()
+        setNotesHeight()
         revealCurrentTab(pageTabsEl.value)
       })
 // A later page tab may start past the row's right edge on a narrow window: scroll the row (not the page) to it, also
@@ -218,13 +228,17 @@ watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post
 onMounted(() => {
   revealCurrentTab(pageTabsEl.value)
   setTopHeight()
+  setNotesHeight()
   if (top.value) observer?.observe(top.value)
   addEventListener('resize', setTopHeight)
+  addEventListener('resize', setNotesHeight)
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
   removeEventListener('resize', setTopHeight)
+  removeEventListener('resize', setNotesHeight)
   document.documentElement.style.removeProperty('--page-top-h')
+  document.documentElement.style.removeProperty('--page-notes-h')
 })
 
 // A page just turned on from its turned-off notice focuses its title (turnedOn). A hash names a section to land on (it

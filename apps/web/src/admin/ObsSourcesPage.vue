@@ -337,7 +337,8 @@ tbody th[scope='row'] {
     /* Also the containing block of the rows' screen-reader-only text: absolutely placed against the page, it
        escaped this scroll box and stretched the page, giving it a second scrollbar. */
     position: relative;
-    max-height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--bottom-tabs-h, 0px) - 8rem);
+    /* A floor, like the scenes panes': a short window with notices and a large text size leaves more than the head. */
+    max-height: max(12rem, calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-notes-h, 0px) - var(--bottom-tabs-h, 0px) - 8rem));
     overflow: auto;
   }
 

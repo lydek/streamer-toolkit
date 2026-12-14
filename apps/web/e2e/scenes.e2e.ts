@@ -275,3 +275,25 @@ test('with the tab bar at the bottom both panes end above it; at the top they re
   await expect(panes).toHaveCount(2)
   await expect.poll(async () => Math.max(...(await bottoms()))).toBeGreaterThan(800 - 60)
 })
+
+test('with a notice above them (OBS reconnecting) both panes still end above the bottom tab bar, and the page does not scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  await page.route('**/api/admin/tab-bar', (r) => r.fulfill({ json: { groups: ['home', 'media'], position: 'bottom' } }))
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, source: `Source ${i + 1}`, kind: 'image_source', enabled: true, locked: false }))
+  const state = { scene: 'Game', scenes: [{ name: 'Game', items }], inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  // The last scenes are still known while OBS reconnects: the panes stay, under the page's OBS notice.
+  const status = [{ id: 'o', type: 'obs.status', version: 1, seq: 2, occurredAt: '', source: 'obs', payload: { state: 'reconnecting', reason: null } }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [], 'obs.status': status, 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] } })),
+  )
+  const panes = page.locator('.scene-panes > .pane')
+
+  await page.goto('/admin/scenes')
+  await expect(panes).toHaveCount(2)
+  await expect(page.locator('main > .banner.page')).toBeVisible()
+  const barTop = (await page.locator('#bottom-tabs').boundingBox())!.y
+  await expect.poll(async () => Math.max(...(await panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom)))) - barTop).toBeLessThanOrEqual(0)
+  expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(800)
+})
