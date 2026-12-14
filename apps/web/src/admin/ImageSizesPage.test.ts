@@ -114,6 +114,15 @@ it('refuses a picture over 10 MB without sending it', async () => {
   expect(wrapper.find('[role="alert"]').text()).toContain(t('errors.image_sizes.too_large'))
 })
 
+it('sends a picture of exactly 10 MB', async () => {
+  const wrapper = await page()
+  const edge = new File(['x'], 'edge.png', { type: 'image/png' })
+  Object.defineProperty(edge, 'size', { value: IMAGE_SIZES_MAX_BYTES })
+  await pick(wrapper, edge)
+  expect(client.POST).toHaveBeenCalled()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})
+
 it("drops the last picture's sizes for a picked square until the new picture is read, and says when it is not", async () => {
   const wrapper = await page()
   await pick(wrapper, new File(['png'], 'logo.png', { type: 'image/png' }))

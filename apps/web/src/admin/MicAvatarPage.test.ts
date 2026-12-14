@@ -191,6 +191,12 @@ describe('跳跳 image sets', () => {
     await send(big)
     expect(w.get('dialog[open] [role="alert"]').text()).toBe(t('avatar.mic.tooBig'))
     expect(client.POST).not.toHaveBeenCalled()
+    const edge = png('edge.png')
+    Object.defineProperty(edge, 'size', { value: 5 * 1024 * 1024 })
+    await send(edge)
+    expect(w.find('dialog[open] [role="alert"]').exists()).toBe(false)
+    // Taken: a picked picture shows as a thumbnail and is sent only on save.
+    await vi.waitFor(() => expect(w.find('dialog[open] .thumb:not(.blank)').exists()).toBe(true))
 
     client.POST.mockImplementation(async () => refused('mic_avatar.unsupported_image', 400))
     await choose(w, png('fake.png'))
