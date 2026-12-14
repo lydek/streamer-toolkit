@@ -65,6 +65,14 @@ it('counts down to the stored end, then shows the end text until hidden', async 
   expect(wrapper.find('[data-break]').exists()).toBe(false)
 })
 
+it('shows an end it cannot read as already passed', async () => {
+  const wrapper = mount(BreakOverlay)
+  await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.break': [event(1, { endsAt: 'garbage' })] } })
+  expect(wrapper.find('[data-break-countdown]').exists()).toBe(false)
+  expect(wrapper.get('[data-break-end]').text()).toBe('馬上回來')
+  expect(vi.getTimerCount(), 'no tick').toBe(0)
+})
+
 it('starts a card that just arrived at its full length, between clock ticks', async () => {
   const wrapper = mount(BreakOverlay)
   await send({ type: 'snapshot', version: 1, seq: 1, payload: { 'screen.break': [] } })

@@ -19,5 +19,6 @@ describe('remainingMs', () => {
     expect(remainingMs(m({}), AT, now)).toBe(40_000)
     expect(remainingMs(m({ running: false }), AT, now)).toBe(60_000)
     expect(remainingMs(m({}), AT, now + 60_000)).toBe(0)
+    expect(remainingMs(m({}), 'garbage', now)).toBe(60_000)
   })
 })

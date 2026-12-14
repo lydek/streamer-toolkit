@@ -269,6 +269,17 @@ describe('formatLength', () => {
     expect(formatLength(59_600)).toBe('1:00')
     expect(formatLength(36_000_000)).toBe('10:00:00')
   })
+
+  it.each([
+    [0, '0:00'],
+    [59_900, '1:00'],
+    [3_600_000, '1:00:00'],
+    [-5_000, '0:00'],
+    [NaN, '0:00'],
+    [Infinity, '0:00'],
+  ])('%d ms is %s', (ms, text) => {
+    expect(formatLength(ms)).toBe(text)
+  })
 })
 
 describe('MusicPage scene rules', () => {
