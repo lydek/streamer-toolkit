@@ -23,11 +23,7 @@ pub(crate) const MAX_DEVICES: usize = 10;
 const FILE: &str = "paired-devices.json";
 pub(crate) const DEVICES_EVENT: &str = "console.devices";
 /// How long a pairing code works.
-const CODE_LIFETIME: Duration = if cfg!(test) {
-    Duration::from_millis(2000)
-} else {
-    Duration::from_secs(5 * 60)
-};
+const CODE_LIFETIME: Duration = Duration::from_secs(5 * 60);
 /// Wrong codes before the code is void. Counted for everyone together: a stranger can void the broadcaster's code by
 /// guessing, which costs them one click to show a new one.
 const MAX_ATTEMPTS: u32 = 5;
@@ -224,6 +220,15 @@ impl Devices {
         &self,
         listening: impl FnOnce() -> bool,
     ) -> Result<PairingCode, &'static str> {
+        self.start_code_lasting(listening, CODE_LIFETIME)
+    }
+
+    /// [`Self::start_code`] for a code that works for `lifetime`, so a test can let one expire quickly.
+    pub(crate) fn start_code_lasting(
+        &self,
+        listening: impl FnOnce() -> bool,
+        lifetime: Duration,
+    ) -> Result<PairingCode, &'static str> {
         let mut inner = self.lock();
         self.expire(&mut inner);
         inner.pending = None;
@@ -236,11 +241,11 @@ impl Devices {
         let code = new_code().ok_or("console.unavailable")?;
         inner.pending = Some(Pending {
             code: code.clone(),
-            until: Instant::now() + CODE_LIFETIME,
+            until: Instant::now() + lifetime,
             wrong: 0,
         });
         let expires_at = Timestamp::now()
-            .checked_add(CODE_LIFETIME)
+            .checked_add(lifetime)
             .unwrap_or_else(|_| Timestamp::now());
         Ok(PairingCode {
             code,
