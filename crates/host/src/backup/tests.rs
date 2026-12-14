@@ -452,7 +452,11 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
         confirm_restore(State(state)).await.status(),
         StatusCode::ACCEPTED
     );
-    tokio::time::sleep(Duration::from_millis(800)).await;
+    // The restart follows the answer after a short delay: wait for it, up to a deadline.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while !restarted.load(Ordering::SeqCst) && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     assert!(restarted.load(Ordering::SeqCst), "the app restarts");
     assert_eq!(
         state_of(&dir).await,

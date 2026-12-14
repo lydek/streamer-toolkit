@@ -464,9 +464,13 @@ async fn every_failed_pairing_looks_the_same() {
         answers.push(pair(port, &wrong(&guessed), "a").await);
     }
     answers.push(pair(port, &guessed, "a").await);
-    // Expired.
-    let late = code(&console);
-    tokio::time::sleep(Duration::from_millis(2100)).await;
+    // Expired: only this code is short-lived, so the cases above are refused for their own reasons.
+    let late = console
+        .devices()
+        .start_code_lasting(|| true, Duration::from_millis(100))
+        .unwrap()
+        .code;
+    tokio::time::sleep(Duration::from_millis(150)).await;
     answers.push(pair(port, &late, "a").await);
     for (status, head, body) in &answers {
         assert_eq!(*status, 401);
