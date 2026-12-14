@@ -214,12 +214,39 @@ describe('設定 › 快速鍵', () => {
   })
 
   it('marks a row whose feature is off, and adds none then', async () => {
-    modules = [{ id: 'scene', enabled: false, closed: false }]
+    modules = ['scene', 'sound', 'counter', 'bgm', 'rewards'].map((id) => ({ id, enabled: false, closed: false }))
     const w = await page()
     expect(w.get('.keys .tag-pill').text()).toBe(t('hotkeys.featureOff'))
     await button(w, t('hotkeys.add')).trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain(t('hotkeys.noFeature'))
     expect(invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('actions on a mode, sound or counter', () => {
+  beforeEach(() => {
+    modules = ['scene', 'sound', 'counter', 'bgm', 'rewards'].map((id) => ({ id, enabled: true, closed: false }))
+    bindings = [
+      { id: 'a', combo: 'F13', action: { kind: 'counterUp', counter: 'c1' }, taken: false },
+      { id: 'b', combo: 'F14', action: { kind: 'soundPlay', sound: 'gone' }, taken: false },
+      { id: 'c', combo: 'F15', action: { kind: 'bgmToggle' }, taken: false },
+    ]
+    const data: Record<string, unknown> = {
+      '/api/admin/modules': modules,
+      '/api/admin/modes': { modes: [{ id: 'm1', name: '唱歌' }], active: null },
+      '/api/admin/sounds': { sounds: [{ id: 's1', label: '拍手' }] },
+      '/api/admin/counters': [{ id: 'c1', name: '死亡次數' }],
+    }
+    client.GET.mockImplementation(async (path: string) => answer(data[path] ?? { enabled: true, bindings, unlock }))
+  })
+
+  it('names each target and says which one is deleted', async () => {
+    const w = await page()
+    const rows = w.findAll('li').map((li) => li.text())
+    expect(rows[0]).toContain('死亡次數 +1')
+    expect(rows[1]).toContain(t('errors.sound.not_found'))
+    expect(rows[2]).toContain(t('hotkeys.actions.bgmToggle'))
+    expect(rows[2]).not.toContain(t('errors.sound.not_found'))
   })
 })

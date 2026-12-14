@@ -20170,6 +20170,153 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Applies a saved mode, by its ID.",
+            "required": [
+              "mode",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "mode"
+                ]
+              },
+              "mode": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Pauses the background music, or plays it again.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bgmToggle"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bgmNext"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Plays a sound of the library on `/overlay/sound/`, as 「在 OBS 播放」 does.",
+            "required": [
+              "sound",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "soundPlay"
+                ]
+              },
+              "sound": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "soundStop"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "counter",
+              "kind"
+            ],
+            "properties": {
+              "counter": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "counterUp"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "counter",
+              "kind"
+            ],
+            "properties": {
+              "counter": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "counterDown"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Pauses every reward the toolkit made that is not paused.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rewardsPause"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Resumes the rewards the shortcut paused.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rewardsResume"
+                ]
+              }
+            }
           }
         ],
         "description": "What a shortcut does."

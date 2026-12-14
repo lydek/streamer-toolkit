@@ -44,6 +44,8 @@ struct Fake {
     rewards: Arc<Mutex<Vec<(String, String, serde_json::Value)>>>,
     /// Status reward changes answer with; 0: done.
     reward_status: Arc<Mutex<u16>>,
+    /// A second reward the toolkit made, and whether it is paused.
+    second_own: Arc<Mutex<Option<bool>>>,
     /// More rewards on the channel besides the two (made in the dashboard).
     extra_rewards: Arc<Mutex<usize>>,
     /// Reward list reads so far.
@@ -119,6 +121,11 @@ async fn reward_request(
             return StatusCode::from_u16(status).unwrap().into_response();
         }
         let mut data = vec![helix_reward("r-own", "每日打卡")];
+        if let Some(paused) = *f.second_own.lock().unwrap() {
+            let mut second = helix_reward("r-two", "喝水");
+            second["is_paused"] = paused.into();
+            data.push(second);
+        }
         if !query.contains("only_manageable_rewards=true") {
             let mut dash = helix_reward("r-dash", "Hydrate!");
             dash["is_paused"] = (*f.dash_paused.lock().unwrap()).into();
@@ -355,6 +362,15 @@ async fn signed_in_slots(
     bot: Arc<dyn SecretStore>,
     prepare: impl FnOnce(&mut settings::Settings),
 ) -> Router {
+    host_app(signed_in_config(fake, scopes, bot, prepare).await)
+}
+
+async fn signed_in_config(
+    fake: &Fake,
+    scopes: &'static [&'static str],
+    bot: Arc<dyn SecretStore>,
+    prepare: impl FnOnce(&mut settings::Settings),
+) -> HostConfig {
     let tmp = db_tempdir();
     let dir = tmp.path().to_path_buf();
     settings::update(&dir, |s| {
@@ -370,7 +386,7 @@ async fn signed_in_slots(
     config.twitch_secrets = Arc::new(SignedIn(scopes));
     config.bot_secrets = bot;
     config.twitch.helix = fake_helix(fake.clone()).await;
-    host_app(config)
+    config
 }
 
 fn req(method: Method, uri: &str, body: Option<serde_json::Value>) -> Request {
@@ -2110,4 +2126,119 @@ async fn the_broadcaster_speaks_while_the_bot_account_needs_signing_in_again() {
     eventually("the reply", async || senders(&fake) == ["42"]).await;
     let overview = read_json(&app, "/api/admin/twitch").await;
     assert_eq!(overview["bot_account"]["state"], "expired", "{overview}");
+}
+
+/// 快速鍵 resumes only the rewards it paused: one a mode has paused since stays paused, one Twitch refuses stays on
+/// the list, and one that is gone leaves it.
+#[tokio::test]
+async fn the_shortcut_resumes_only_what_it_paused_and_no_mode_has_touched_since() {
+    let obs = fakes::obs::FakeObs::new(None);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let scene = obs.snapshot().program;
+    tokio::spawn(obs.clone().serve(listener));
+    let fake = Fake::default();
+    *fake.second_own.lock().unwrap() = Some(false);
+    let config = signed_in_config(
+        &fake,
+        &["channel:manage:redemptions"],
+        Arc::new(NoSecrets),
+        move |s| {
+            s.obs.port = port;
+            s.songs.rules.reward_id = Some("r-own".into());
+            s.modes = ["resume", "pause"]
+                .map(|rewards| {
+                    serde_json::from_value(serde_json::json!({
+                        "id": rewards, "name": rewards, "icon": "star", "scene": scene,
+                        "rewards": rewards
+                    }))
+                    .unwrap()
+                })
+                .to_vec();
+            s.hotkeys = [("F13", "rewardsPause"), ("F14", "rewardsResume")]
+                .map(|(combo, kind)| {
+                    serde_json::from_value(serde_json::json!({
+                        "id": combo, "combo": combo, "action": { "kind": kind }
+                    }))
+                    .unwrap()
+                })
+                .to_vec();
+        },
+    )
+    .await;
+    toolkit_core::modules::Modules::load(config.data_dir.clone())
+        .set_enabled(toolkit_core::modules::REWARDS, true)
+        .unwrap();
+    let dir = config.data_dir.clone();
+    // Keeps the data folder while the Host is used.
+    let _folder = config.restart.clone();
+    let (app, _, hotkeys) = crate::router_with_handles(config).unwrap();
+    let kept = || settings::load(&dir).hotkey_paused_rewards;
+    let changes = || {
+        let mut sent = fake.rewards.lock().unwrap();
+        sent.drain(..)
+            .map(|(_, query, body)| {
+                let id = query.rsplit("&id=").next().unwrap().to_owned();
+                (id, body["is_paused"].as_bool().unwrap())
+            })
+            .collect::<Vec<_>>()
+    };
+    let paused = |id: &str, on: bool| (id.to_owned(), on);
+
+    hotkeys.press("F13").await;
+    assert_eq!(changes(), [paused("r-own", true), paused("r-two", true)]);
+    assert_eq!(kept(), ["r-own", "r-two"]);
+    // Pausing again, with both now paused on Twitch, adds nothing and forgets nothing.
+    *fake.second_own.lock().unwrap() = Some(true);
+    for mode in ["resume", "pause"] {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let uri = format!("/api/admin/modes/{mode}/apply");
+            let res = app
+                .clone()
+                .oneshot(req(Method::POST, &uri, None))
+                .await
+                .unwrap();
+            // Until the Host has connected to OBS.
+            if res.status() != StatusCode::CONFLICT {
+                assert_eq!(res.status(), StatusCode::OK);
+                break;
+            }
+            assert!(tokio::time::Instant::now() < deadline);
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }
+    assert_eq!(changes(), [paused("r-own", false), paused("r-own", true)]);
+    assert_eq!(kept(), ["r-two"]);
+
+    // A refused resume keeps the reward on the list; a change of it that fails on the rewards page does too.
+    *fake.reward_status.lock().unwrap() = 403;
+    hotkeys.press("F14").await;
+    let edit = req(
+        Method::PATCH,
+        "/api/admin/rewards/r-two",
+        Some(serde_json::json!({ "is_paused": true })),
+    );
+    app.clone().oneshot(edit).await.unwrap();
+    assert_eq!(kept(), ["r-two"]);
+    changes();
+
+    *fake.reward_status.lock().unwrap() = 0;
+    hotkeys.press("F14").await;
+    assert_eq!(changes(), [paused("r-two", false)]);
+    assert!(kept().is_empty());
+
+    // Setting the pause state on the rewards page takes it off the list, and a deleted reward drops off on resume.
+    *fake.second_own.lock().unwrap() = Some(false);
+    hotkeys.press("F13").await;
+    let edit = req(
+        Method::PATCH,
+        "/api/admin/rewards/r-two",
+        Some(serde_json::json!({ "is_paused": false })),
+    );
+    app.clone().oneshot(edit).await.unwrap();
+    assert_eq!(kept(), ["r-own"]);
+    *fake.reward_status.lock().unwrap() = 404;
+    hotkeys.press("F14").await;
+    assert!(kept().is_empty());
 }

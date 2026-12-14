@@ -23,13 +23,19 @@ use toolkit_core::{
 };
 use utoipa::ToSchema;
 
+use bgm::{BgmPlayer, Command, application::player::PlayState};
+use counter::{Counters, application::CounterError};
+use sound::SoundService;
+
 use crate::{
-    admin::{ErrorBody, error},
+    admin::{self, AdminState, ErrorBody, error},
+    modes::ModesState,
     obs::{self, ObsLink},
 };
 
 const MAX_BINDINGS: usize = 50;
-const MAX_SCENE_LEN: usize = 256;
+/// A scene's name, or the ID of a mode, sound or counter.
+const MAX_TARGET_LEN: usize = 256;
 /// Windows' own: registering one would take it away from every window.
 const WINDOWS_KEYS: [&str; 2] = ["Alt+F4", "Ctrl+Alt+Delete"];
 const SYSTEM_RESERVED: (StatusCode, &str) = (StatusCode::CONFLICT, "hotkeys.system_reserved");
@@ -121,13 +127,28 @@ fn unlock_of(s: &Settings) -> &str {
 /// The module whose switch turns an action off.
 fn module_of(action: &HotkeyAction) -> &'static str {
     match action {
-        HotkeyAction::Scene { .. } => modules::SCENE,
+        HotkeyAction::Scene { .. } | HotkeyAction::Mode { .. } => modules::SCENE,
+        HotkeyAction::BgmToggle | HotkeyAction::BgmNext => modules::BGM,
+        HotkeyAction::SoundPlay { .. } | HotkeyAction::SoundStop => modules::SOUND,
+        HotkeyAction::CounterUp { .. } | HotkeyAction::CounterDown { .. } => modules::COUNTER,
+        HotkeyAction::RewardsPause | HotkeyAction::RewardsResume => modules::REWARDS,
     }
 }
 
 fn valid_action(action: &HotkeyAction) -> bool {
     match action {
-        HotkeyAction::Scene { scene } => !scene.is_empty() && scene.len() <= MAX_SCENE_LEN,
+        HotkeyAction::Scene { scene: target }
+        | HotkeyAction::Mode { mode: target }
+        | HotkeyAction::SoundPlay { sound: target }
+        | HotkeyAction::CounterUp { counter: target }
+        | HotkeyAction::CounterDown { counter: target } => {
+            !target.is_empty() && target.len() <= MAX_TARGET_LEN
+        }
+        HotkeyAction::BgmToggle
+        | HotkeyAction::BgmNext
+        | HotkeyAction::SoundStop
+        | HotkeyAction::RewardsPause
+        | HotkeyAction::RewardsResume => true,
     }
 }
 
@@ -138,13 +159,72 @@ struct Runtime {
     taken: HashSet<String>,
     unlock_taken: bool,
     /// Why each binding's last press failed, by its ID.
-    failed: HashMap<String, &'static str>,
+    failed: HashMap<String, String>,
+}
+
+/// What pressed shortcuts act on: the services behind the admin pages' own buttons.
+pub(crate) struct Targets {
+    pub(crate) obs: Arc<ObsLink>,
+    pub(crate) modes: ModesState,
+    pub(crate) player: Arc<BgmPlayer>,
+    pub(crate) sounds: Arc<SoundService>,
+    pub(crate) counters: Arc<Counters>,
+    pub(crate) admin: Arc<AdminState>,
+}
+
+impl Targets {
+    /// Does what the admin page's button for it does; `Err` is the error code.
+    async fn run(&self, action: &HotkeyAction) -> Result<(), String> {
+        let music = |command| self.player.command(command).map_err(|e| e.to_string());
+        let counter = |id, delta| async move {
+            self.counters
+                .add(id, delta)
+                .await
+                .map_err(|e| match e {
+                    CounterError::NotFound => "counter.not_found".to_owned(),
+                    e => {
+                        tracing::error!(code = "counter.storage_failed", error = ?e, "counter not stored");
+                        "counter.storage_failed".to_owned()
+                    }
+                })
+        };
+        match action {
+            HotkeyAction::Scene { scene } => self
+                .obs
+                .switch_scene(scene)
+                .await
+                .map_err(|e| obs::error_code(e).1.to_owned()),
+            HotkeyAction::Mode { mode } => match self.modes.apply_saved(mode).await {
+                Ok(applied) => match applied.failed.into_iter().next() {
+                    Some(step) => Err(step.code),
+                    None => Ok(()),
+                },
+                Err((_, code)) => Err(code.to_owned()),
+            },
+            HotkeyAction::BgmToggle => music(match self.player.status().state {
+                PlayState::Playing => Command::Pause,
+                _ => Command::Play { playlist: None },
+            }),
+            HotkeyAction::BgmNext => music(Command::Next),
+            HotkeyAction::SoundPlay { sound } => {
+                self.sounds.play_test(sound).map_err(|e| e.to_string())
+            }
+            HotkeyAction::SoundStop => {
+                self.sounds.stop_tests();
+                Ok(())
+            }
+            HotkeyAction::CounterUp { counter: id } => counter(id, 1).await,
+            HotkeyAction::CounterDown { counter: id } => counter(id, -1).await,
+            HotkeyAction::RewardsPause => admin::rewards::pause_all_rewards(&self.admin).await,
+            HotkeyAction::RewardsResume => admin::rewards::resume_paused_rewards(&self.admin).await,
+        }
+    }
 }
 
 pub struct Hotkeys {
     data_dir: PathBuf,
     modules: Arc<Modules>,
-    obs: Arc<ObsLink>,
+    targets: Targets,
     /// Told when the combinations to register may have changed.
     changed: Arc<dyn Fn() + Send + Sync>,
     runtime: Mutex<Runtime>,
@@ -154,13 +234,13 @@ impl Hotkeys {
     pub(crate) fn new(
         data_dir: PathBuf,
         modules: Arc<Modules>,
-        obs: Arc<ObsLink>,
+        targets: Targets,
         changed: Arc<dyn Fn() + Send + Sync>,
     ) -> Self {
         Self {
             data_dir,
             modules,
-            obs,
+            targets,
             changed,
             runtime: Mutex::default(),
         }
@@ -207,13 +287,7 @@ impl Hotkeys {
         if !self.modules.is_enabled(module_of(&hotkey.action)) {
             return;
         }
-        let done = match &hotkey.action {
-            HotkeyAction::Scene { scene } => self
-                .obs
-                .switch_scene(scene)
-                .await
-                .map_err(|e| obs::error_code(e).1),
-        };
+        let done = self.targets.run(&hotkey.action).await;
         let mut runtime = self.runtime.lock().unwrap();
         match done {
             Ok(()) => runtime.failed.remove(&hotkey.id),
@@ -252,7 +326,7 @@ impl Hotkeys {
                 .into_iter()
                 .map(|h| HotkeyView {
                     taken: !s.hotkeys_off && runtime.taken.contains(&h.combo),
-                    failed: runtime.failed.get(&h.id).map(|c| (*c).to_owned()),
+                    failed: runtime.failed.get(&h.id).cloned(),
                     id: h.id,
                     combo: h.combo,
                     action: h.action,

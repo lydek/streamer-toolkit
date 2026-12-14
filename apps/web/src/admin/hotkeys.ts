@@ -10,12 +10,76 @@ export type Hotkey = Schemas['HotkeyView']
 export type HotkeyAction = Schemas['HotkeyAction']
 
 /** The module whose switch turns each action off (crates/host/src/hotkeys.rs `module_of`). */
-export const ACTION_MODULE: Record<HotkeyAction['kind'], string> = { scene: 'scene' }
+export const ACTION_MODULE: Record<HotkeyAction['kind'], string> = {
+  scene: 'scene',
+  mode: 'scene',
+  bgmToggle: 'bgm',
+  bgmNext: 'bgm',
+  soundPlay: 'sound',
+  soundStop: 'sound',
+  counterUp: 'counter',
+  counterDown: 'counter',
+  rewardsPause: 'rewards',
+  rewardsResume: 'rewards',
+}
+
+/** What an action picks. Each is also the name of the action's field that holds it. */
+export type TargetGroup = 'scene' | 'mode' | 'sound' | 'counter'
+export const TARGET_GROUP: Partial<Record<HotkeyAction['kind'], TargetGroup>> = {
+  scene: 'scene',
+  mode: 'mode',
+  soundPlay: 'sound',
+  counterUp: 'counter',
+  counterDown: 'counter',
+}
+/** The saved modes, sounds and counters; a group not read yet is left out. */
+export type Targets = Partial<Record<Exclude<TargetGroup, 'scene'>, { value: string; label: string }[]>>
+
+/** The code of the error a press would get because the action's mode, sound or counter is deleted. */
+const DELETED = { mode: 'modes.not_found', sound: 'sound.not_found', counter: 'counter.not_found' }
+
+const targetOf = (action: HotkeyAction, group: TargetGroup) => (action as Partial<Record<TargetGroup, string>>)[group] ?? ''
+
+export const newAction = (kind: HotkeyAction['kind'], target = ''): HotkeyAction => {
+  const group = TARGET_GROUP[kind]
+  return { kind, ...(group && { [group]: target }) } as HotkeyAction
+}
+
+export function missingTarget(action: HotkeyAction, targets: Targets): string | undefined {
+  const group = TARGET_GROUP[action.kind]
+  if (!group || group === 'scene') return
+  const known = targets[group]
+  return known && !known.some((k) => k.value === targetOf(action, group)) ? DELETED[group] : undefined
+}
 
 type T = (key: string, named?: Record<string, string>) => string
 
-export function hotkeyLabel(t: T, action: HotkeyAction): string {
-  return t('hotkeys.withTarget', { action: t(`hotkeys.actions.${action.kind}`), target: action.scene })
+export function hotkeyLabel(t: T, action: HotkeyAction, targets: Targets = {}): string {
+  const name = `hotkeys.actions.${action.kind}`
+  const group = TARGET_GROUP[action.kind]
+  if (!group) return t(name)
+  const id = targetOf(action, group)
+  // A scene is stored by name; the rest by ID, which means nothing to the broadcaster once it is gone.
+  const target = group === 'scene' ? id : (targets[group]?.find((k) => k.value === id)?.label ?? t(`hotkeys.targets.${group}`))
+  return group === 'counter' ? t(name, { target }) : t('hotkeys.withTarget', { action: t(name), target })
+}
+
+export function useHotkeyTargets() {
+  const targets = ref<Targets>({})
+  /** Each list on its own: one that cannot be read keeps what it had. */
+  async function load() {
+    const read = async (group: keyof Targets, list: Promise<{ value: string; label: string }[]>) => {
+      const items = await list
+      // Spread after the wait: the other lists arrive in between.
+      targets.value = { ...targets.value, [group]: items }
+    }
+    await Promise.allSettled([
+      read('mode', api(client.GET('/api/admin/modes')).then((l) => l.modes.map((m) => ({ value: m.id, label: m.name })))),
+      read('sound', api(client.GET('/api/admin/sounds')).then((l) => l.sounds.map((s) => ({ value: s.id, label: s.label })))),
+      read('counter', api(client.GET('/api/admin/counters')).then((l) => l.map((c) => ({ value: c.id, label: c.name })))),
+    ])
+  }
+  return { targets, load }
 }
 
 /** A row's keys as the dialog knows them; `unlock` is the pinned chat window's. */
@@ -29,8 +93,8 @@ export const UNLOCK = 'unlock'
 export const unlockKeys = (t: T, view: Schemas['HotkeysView']): Keys => ({ id: UNLOCK, combo: view.unlock.combo, name: t('hotkeys.actions.unlock') })
 
 /** Every combination in use. */
-export const usedKeys = (t: T, view: Schemas['HotkeysView']): Keys[] => [
-  ...view.bindings.map((k) => ({ id: k.id, combo: k.combo, name: hotkeyLabel(t, k.action) })),
+export const usedKeys = (t: T, view: Schemas['HotkeysView'], targets: Targets): Keys[] => [
+  ...view.bindings.map((k) => ({ id: k.id, combo: k.combo, name: hotkeyLabel(t, k.action, targets) })),
   unlockKeys(t, view),
 ]
 

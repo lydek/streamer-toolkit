@@ -8,11 +8,13 @@
           <label for="hk-action">{{ t('hotkeys.action') }}</label>
           <Select v-model="kind" input-id="hk-action" :aria-label="t('hotkeys.action')" :options="kinds" option-label="label" option-value="value" option-disabled="off" append-to="self" />
         </div>
-        <div class="field span2">
-          <label for="hk-target">{{ t('hotkeys.targets.scene') }}</label>
-          <Select v-model="scene" input-id="hk-target" :aria-label="t('hotkeys.targets.scene')" :options="scenes ?? []" append-to="self" />
-          <span v-if="!scenes?.length" class="error">{{ errorMessage('obs.not_connected') }}</span>
+        <div v-if="group" class="field span2">
+          <label for="hk-target">{{ t(`hotkeys.targets.${group}`) }}</label>
+          <Select v-model="target" input-id="hk-target" :aria-label="t(`hotkeys.targets.${group}`)" :options="options" option-label="label" option-value="value" append-to="self" />
+          <span v-if="group === 'scene' && !options.length" class="error">{{ errorMessage('obs.not_connected') }}</span>
+          <span v-else-if="!options.length" class="error">{{ t('hotkeys.noTarget', { target: t(`hotkeys.targets.${group}`) }) }}</span>
         </div>
+        <p v-if="kind === 'rewardsPause' || kind === 'rewardsResume'" class="span2 hint">{{ t('hotkeys.rewardNote') }}</p>
       </template>
       <div class="field span2">
         <label id="hk-key-label">{{ t('hotkeys.key') }}</label>
@@ -35,12 +37,12 @@
 import { invoke } from '@tauri-apps/api/core'
 import Button from 'openvue/button'
 import Select from 'openvue/select'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { useModules } from './features'
-import { ACTION_MODULE, type HotkeyAction, type Keys } from './hotkeys'
+import { ACTION_MODULE, type HotkeyAction, type Keys, TARGET_GROUP, type Targets, newAction } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { comboOf, hasModifier, keyNames } from './keyNames'
 
@@ -49,6 +51,8 @@ const props = defineProps<{
   used: Keys[]
   /** OBS's scenes; none while it is not connected. */
   scenes?: string[]
+  /** The modes, sounds and counters to pick from. */
+  targets?: Targets
 }>()
 /** `action` is what a new shortcut does; a changed row keeps its own. */
 const emit = defineEmits<{ save: [id: string | undefined, combo: string, action: HotkeyAction] }>()
@@ -60,17 +64,27 @@ const box = ref<HTMLButtonElement>()
 
 const entry = ref<Keys>()
 const kind = ref<HotkeyAction['kind']>('scene')
-const scene = ref<string>()
+const target = ref<string>()
 const combo = ref('')
 
 const off = (module: string) => modules.value?.find((m) => m.id === module)?.enabled === false
 const kinds = computed(() =>
   (Object.keys(ACTION_MODULE) as HotkeyAction['kind'][]).map((value) => {
     const closed = off(ACTION_MODULE[value])
-    const name = t(`hotkeys.actions.${value}`)
+    const name = t(`hotkeys.actions.${value}`, { target: t('hotkeys.targets.counter') })
     return { value, off: closed, label: closed ? t('hotkeys.actionOff', { action: name }) : name }
   }),
 )
+
+const group = computed(() => TARGET_GROUP[kind.value])
+const options = computed(() => {
+  if (group.value === 'scene') return (props.scenes ?? []).map((s) => ({ value: s, label: s }))
+  return (group.value && props.targets?.[group.value]) || []
+})
+// Another action, or lists read after the dialog opened: pick the first one there is.
+watch(options, (list) => {
+  if (!list.some((o) => o.value === target.value)) target.value = list[0]?.value
+})
 
 const error = computed(() => {
   if (!combo.value) return ''
@@ -78,7 +92,7 @@ const error = computed(() => {
   const other = props.used.find((k) => k.id !== entry.value?.id && k.combo === combo.value)
   return other ? t('hotkeys.usedBy', { name: other.name }) : ''
 })
-const ready = computed(() => !!combo.value && !error.value && (!!entry.value || !!scene.value))
+const ready = computed(() => !!combo.value && !error.value && (!!entry.value || !group.value || !!target.value))
 
 // While the dialog is open the desktop app registers nothing, or a bound key would never reach it. It takes them back
 // by itself if this is not renewed.
@@ -97,7 +111,7 @@ onBeforeUnmount(stop)
 function open(changing?: Keys) {
   entry.value = changing
   kind.value = kinds.value.find((a) => !a.off)?.value ?? 'scene'
-  scene.value = props.scenes?.[0]
+  target.value = options.value[0]?.value
   combo.value = changing?.combo ?? ''
   stop()
   listen()
@@ -135,7 +149,7 @@ function capture(event: KeyboardEvent) {
 function save() {
   const changing = entry.value?.id
   dialog.value?.close()
-  emit('save', changing, combo.value, { kind: kind.value, scene: scene.value ?? '' })
+  emit('save', changing, combo.value, newAction(kind.value, target.value))
 }
 </script>
 
@@ -152,6 +166,12 @@ function save() {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 
 .error {

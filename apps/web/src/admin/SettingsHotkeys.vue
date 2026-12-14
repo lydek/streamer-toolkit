@@ -14,7 +14,8 @@
             {{ t('hotkeys.featureOff') }}
           </button>
           <span v-else-if="row.taken" class="tag-pill">{{ t('hotkeys.takenElsewhere') }}</span>
-          <small v-if="row.hotkey?.failed">
+          <small v-if="row.missing">{{ errorMessage(row.missing) }}</small>
+          <small v-else-if="row.hotkey?.failed">
             <span class="copyable">{{ t('hotkeys.failedBecause', { reason: errorMessage(row.hotkey.failed) }) }}</span>
             <RouterLink v-if="row.hotkey.failed === 'obs.not_connected'" to="/settings/connections#obs">{{ t('hotkeys.toConnections') }}</RouterLink>
           </small>
@@ -39,7 +40,7 @@
       <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" text :disabled="saving" @click="add" />
     </template>
   </FormPanel>
-  <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" @save="saved" />
+  <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" :targets="targets" @save="saved" />
 </template>
 
 <script setup lang="ts">
@@ -54,7 +55,7 @@ import { FEATURES, useModules } from './features'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import HotkeyDialog from './HotkeyDialog.vue'
-import { ACTION_MODULE, type Hotkey, type HotkeyAction, type Keys, UNLOCK, hotkeyLabel, storedHotkey, unlockKeys, useHotkeys } from './hotkeys'
+import { ACTION_MODULE, type Hotkey, type HotkeyAction, type Keys, UNLOCK, hotkeyLabel, missingTarget, storedHotkey, unlockKeys, useHotkeyTargets, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { errorToast, infoToast, successToast } from './toasts'
 
@@ -65,14 +66,22 @@ const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
 const { view, saving, load, save } = useHotkeys()
+const { targets, load: loadTargets } = useHotkeyTargets()
 const dialog = ref<InstanceType<typeof HotkeyDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
 
 /** The shortcuts, then the pinned chat window's unlock keys (no `hotkey`). */
-const rows = computed<(Keys & { taken: boolean; hotkey?: Hotkey })[]>(() => {
+const rows = computed<(Keys & { taken: boolean; hotkey?: Hotkey; missing?: string })[]>(() => {
   if (!view.value) return []
   return [
-    ...view.value.bindings.map((k) => ({ id: k.id, combo: k.combo, name: hotkeyLabel(t, k.action), taken: k.taken, hotkey: k })),
+    ...view.value.bindings.map((k) => ({
+      id: k.id,
+      combo: k.combo,
+      name: hotkeyLabel(t, k.action, targets.value),
+      taken: k.taken,
+      hotkey: k,
+      missing: missingTarget(k.action, targets.value),
+    })),
     { ...unlockKeys(t, view.value), taken: view.value.unlock.taken },
   ]
 })
@@ -90,6 +99,7 @@ watch(
     window.clearInterval(timer)
     if (!shown) return
     void load().catch(() => {})
+    void loadTargets()
     timer = window.setInterval(() => void load().catch(() => {}), 2000)
   },
   { immediate: true },
@@ -122,7 +132,7 @@ async function saved(id: string | undefined, combo: string, action: HotkeyAction
 }
 
 async function remove(k: Hotkey, i: number) {
-  const name = hotkeyLabel(t, k.action)
+  const name = hotkeyLabel(t, k.action, targets.value)
   if (!(await save({ bindings: view.value!.bindings.filter((b) => b.id !== k.id).map(storedHotkey) }))) return
   toast.add(successToast(t('hotkeys.deleted', { name })))
   await nextTick()

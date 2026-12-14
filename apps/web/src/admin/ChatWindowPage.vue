@@ -77,7 +77,7 @@
         </div>
       </section>
     </div>
-    <HotkeyDialog ref="dialog" :used="hotkeys ? usedKeys(t, hotkeys) : []" @save="saveUnlock" />
+    <HotkeyDialog ref="dialog" :used="hotkeys ? usedKeys(t, hotkeys, targets) : []" @save="saveUnlock" />
   </FullPage>
 </template>
 
@@ -96,7 +96,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import HotkeyDialog from './HotkeyDialog.vue'
-import { unlockKeys, usedKeys, useHotkeys } from './hotkeys'
+import { unlockKeys, usedKeys, useHotkeyTargets, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { keyNames } from './keyNames'
 import { errorToast, successToast } from './toasts'
@@ -118,6 +118,8 @@ const look = ref<Schemas['ChatWindowLook']>({
 const loaded = ref(false)
 const hotkeyTaken = ref(false)
 const { view: hotkeys, saving, load: loadHotkeys, save: saveHotkeys } = useHotkeys()
+// The other shortcuts' names, for a combination already in use.
+const { targets, load: loadTargets } = useHotkeyTargets()
 const dialog = ref<InstanceType<typeof HotkeyDialog>>()
 type Look = Schemas['ChatWindowLook']
 const copy = (l: Look): Look => ({ ...l, show: { ...l.show } })
@@ -169,7 +171,9 @@ void loadHotkeys().catch(failed)
 async function rebind() {
   // Nothing polls here, so after a failed read this is what reads again.
   if (!hotkeys.value) await loadHotkeys().catch(failed)
-  if (hotkeys.value) dialog.value?.open(unlockKeys(t, hotkeys.value))
+  if (!hotkeys.value) return
+  void loadTargets()
+  dialog.value?.open(unlockKeys(t, hotkeys.value))
 }
 
 async function saveUnlock(_id: string | undefined, combo: string) {

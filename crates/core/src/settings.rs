@@ -142,6 +142,9 @@ pub struct Settings {
     /// The pinned chat window's unlock keys, when changed from Ctrl+Shift+L; spelled like [`Hotkey::combo`].
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unlock_hotkey: Option<String>,
+    /// The rewards a shortcut paused and may resume. A mode or the rewards page setting a reward's pause takes it off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub hotkey_paused_rewards: Vec<String>,
     /// The profiles not in use, in their order; the one in use is the fields above ([`Profile`] names which).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub profiles: Vec<Profile>,
@@ -209,7 +212,31 @@ pub struct Hotkey {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum HotkeyAction {
     /// Puts an OBS scene on air.
-    Scene { scene: String },
+    Scene {
+        scene: String,
+    },
+    /// Applies a saved mode, by its ID.
+    Mode {
+        mode: String,
+    },
+    /// Pauses the background music, or plays it again.
+    BgmToggle,
+    BgmNext,
+    /// Plays a sound of the library on `/overlay/sound/`, as 「在 OBS 播放」 does.
+    SoundPlay {
+        sound: String,
+    },
+    SoundStop,
+    CounterUp {
+        counter: String,
+    },
+    CounterDown {
+        counter: String,
+    },
+    /// Pauses every reward the toolkit made that is not paused.
+    RewardsPause,
+    /// Resumes the rewards the shortcut paused.
+    RewardsResume,
 }
 
 /// The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
@@ -872,6 +899,7 @@ impl Default for Settings {
             hotkeys: Vec::new(),
             hotkeys_off: false,
             unlock_hotkey: None,
+            hotkey_paused_rewards: Vec::new(),
             profiles: Vec::new(),
             profile_name: None,
             profile_position: 0,
