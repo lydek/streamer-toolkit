@@ -339,6 +339,11 @@ tbody th[scope='row'] {
   font-size: 0.8125rem;
 }
 
+/* The primary text colour falls under 4.5:1 on the yellow tint of a light theme; the tag's own colour reads. */
+.dup-tag .p-button {
+  color: inherit;
+}
+
 /* The table is a card, as the prototype; its heads and buttons keep to one line. */
 .card {
   border: 1px solid var(--p-surface-500);
