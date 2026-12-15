@@ -792,6 +792,17 @@ dialog.sheet::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
 
+/* The buttons at the bottom of a dialog, at every width: a gap above and between. `:where` keeps this a default that a
+   dialog's own `.buttons` rule (alignment, its own margin) still overrides. `align-self`: a dialog whose parent is a
+   column with `align-items: flex-start` would otherwise shrink the row to its buttons. */
+dialog.sheet :where(.sheet-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: stretch;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 /*
  * Below 600px a dialog with class "sheet" is a full-width sheet from the bottom: its content scrolls, its buttons
  * stay at the bottom edge, at least 44px tall and sharing the width. Higher specificity than a component's own

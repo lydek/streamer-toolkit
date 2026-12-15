@@ -47,6 +47,37 @@ for (const theme of ['lavender', 'daylight']) {
   })
 }
 
+for (const [width, height] of [
+  [1280, 800],
+  [360, 740],
+] as const) {
+  test(`the buttons of a dialog are spaced from the fields above and from each other (${width}px)`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))
+    await page.setViewportSize({ width, height })
+    await page.goto('/admin/rewards')
+    await page.getByRole('button', { name: zh.rewards.add }).click()
+    const actions = page.locator('dialog.sheet[open] .sheet-actions')
+    await expect(actions).toBeVisible()
+    const look = await actions.evaluate((el) => {
+      const s = getComputedStyle(el)
+      const kids = [...el.children].map((c) => c.getBoundingClientRect())
+      const above = el.previousElementSibling!.getBoundingClientRect()
+      return {
+        display: s.display,
+        gap: s.columnGap,
+        marginTop: s.marginTop,
+        // Side by side or wrapped below: the clear space between neighbours, never touching.
+        touching: kids.slice(1).some((r, i) => Math.max(r.left - kids[i].right, r.top - kids[i].bottom) < 8),
+        fromAbove: el.getBoundingClientRect().top - above.bottom,
+      }
+    })
+    expect(look).toMatchObject({ display: 'flex', gap: '8px', marginTop: '16px', touching: false })
+    // On a phone the row sticks to the sheet's bottom edge, over the scrolled fields.
+    if (width >= 600) expect(look.fromAbove).toBeGreaterThanOrEqual(8)
+  })
+}
+
 test('on a phone each reward is a card: its lines start at the card’s edge, and 接管 ends the card on the right', async ({ page }) => {
   await mockAdmin(page)
   const reward = (id: string, title: string, cost: number) => ({
