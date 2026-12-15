@@ -20,7 +20,7 @@
       <h4>{{ t('appBar.drawer.interactions') }}</h4>
       <div class="board">
         <Button v-for="i in interactions" :key="i.id ?? i.name" :label="i.name" severity="secondary" size="small" :disabled="!live.avatar?.connected" @click="test(i)" />
-        <Button v-if="running" :label="t('appBar.drawer.stop')" icon="pi pi-stop" severity="danger" size="small" @click="stop" />
+        <Button v-if="running" :label="t('appBar.drawer.stop')" icon="pi pi-stop-circle" severity="danger" size="small" @click="stop" />
       </div>
     </template>
   </AppDrawer>

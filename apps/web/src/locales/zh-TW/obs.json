@@ -467,7 +467,7 @@
     "unit": {
       "items": "個",
       "seconds": "秒",
-      "secondsEach": "秒，每秒"
+      "each": "每秒"
     },
     "act": {
       "throw": "丟擲",
