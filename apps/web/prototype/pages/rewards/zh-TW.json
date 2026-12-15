@@ -9,6 +9,46 @@
     },
     "used": {
       "avatar": "虛擬形象：{name}"
+    },
+    "drawer": {
+      "heading": "動作",
+      "open": "打開 {name} 的抽屜",
+      "count": "綁了 {count} 項",
+      "countLabel": "{name}：綁了 {count} 項動作",
+      "settings": "獎勵設定",
+      "actions": "綁定的動作（{count}）",
+      "none": "還沒有動作綁定這個獎勵。",
+      "toggle": "啟用：{kind}",
+      "edit": "修改：{kind}",
+      "more": "到設定頁調整",
+      "unbind": "解除綁定",
+      "add": "＋ 綁定動作",
+      "unset": "尚未選擇",
+      "noCooldown": "不冷卻",
+      "summary": "{cost} 點 · 冷卻 {cooldown}",
+      "kind": {
+        "sound": "音效",
+        "soundCombo": "音效組合",
+        "media": "影片與 GIF",
+        "avatar": "VTuber Plus 互動",
+        "checkin": "打卡",
+        "song": "點歌",
+        "counter": "計數器"
+      },
+      "choose": {
+        "sound": "播放的音效",
+        "soundCombo": "播放的組合",
+        "media": "播放的影片或 GIF",
+        "avatar": "觸發的互動",
+        "song": "點歌方式",
+        "counter": "加一的計數器"
+      },
+      "short": {
+        "checkin": "兌換即打卡"
+      },
+      "fixed": {
+        "checkin": "兌換這個獎勵就替觀眾打卡；點數與連續天數在打卡頁設定。"
+      }
     }
   }
 }
