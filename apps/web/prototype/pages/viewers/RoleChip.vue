@@ -4,7 +4,7 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ name: string; kind?: 'subscriber' | 'moderator' | 'vip' | 'test'; color?: string }>()
+defineProps<{ name: string; kind?: 'broadcaster' | 'subscriber' | 'moderator' | 'vip' | 'test'; color?: string }>()
 </script>
 
 <style scoped>
@@ -19,6 +19,10 @@ defineProps<{ name: string; kind?: 'subscriber' | 'moderator' | 'vip' | 'test'; 
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent);
   color: color-mix(in srgb, var(--rc) 60%, var(--p-text-color));
   font-size: 0.75rem;
+}
+
+.broadcaster {
+  --rc: var(--p-red-500);
 }
 
 .subscriber {

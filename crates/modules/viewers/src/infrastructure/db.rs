@@ -179,6 +179,7 @@ fn like_pattern(query: &str) -> String {
 /// A Twitch role the viewer list can be narrowed to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoleFilter {
+    Broadcaster,
     Moderator,
     Vip,
     Subscriber,
@@ -204,7 +205,7 @@ pub async fn find(
     twitch_user_id: &str,
 ) -> Result<Option<ViewerRow>, sqlx::Error> {
     let mut row: Option<ViewerRow> = sqlx::query_as(
-        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, is_test, first_seen_at, \
+        "SELECT twitch_user_id, login, display_name, avatar_url, broadcaster, moderator, vip, subscriber, is_test, first_seen_at, \
          last_seen_at FROM viewers WHERE twitch_user_id = ?",
     )
     .bind(twitch_user_id)
@@ -576,6 +577,7 @@ pub struct ViewerRow {
     pub login: String,
     pub display_name: String,
     pub avatar_url: Option<String>,
+    pub broadcaster: bool,
     pub moderator: bool,
     pub vip: bool,
     pub subscriber: bool,
@@ -609,6 +611,7 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
             q.push(" ESCAPE '!')");
         }
         match listing.role {
+            Some(RoleFilter::Broadcaster) => q.push(" AND broadcaster"),
             Some(RoleFilter::Moderator) => q.push(" AND moderator"),
             Some(RoleFilter::Vip) => q.push(" AND vip"),
             Some(RoleFilter::Subscriber) => q.push(" AND subscriber"),
@@ -625,7 +628,7 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
     narrow(&mut count, listing);
     let matching: i64 = count.build_query_scalar().fetch_one(pool).await?;
     let mut q = sqlx::QueryBuilder::new(
-        "SELECT twitch_user_id, login, display_name, avatar_url, moderator, vip, subscriber, is_test, first_seen_at, \
+        "SELECT twitch_user_id, login, display_name, avatar_url, broadcaster, moderator, vip, subscriber, is_test, first_seen_at, \
          last_seen_at FROM viewers",
     );
     narrow(&mut q, listing);

@@ -104,9 +104,9 @@ import ViewerHistory from './ViewerHistory.vue'
 
 const PAGE_SIZE = 50
 type Item = Schemas['ViewerListItem']
-type Role = 'moderator' | 'vip' | 'subscriber' | 'test'
-/** The filter's value: a Twitch role or test accounts, or a custom group as `group:<id>`. */
-type Filter = Role | `group:${string}` | ''
+type Role = 'broadcaster' | 'moderator' | 'vip' | 'subscriber' | 'test'
+/** The filter's value: `all`, a Twitch role or test accounts, or a custom group as `group:<id>`. Never empty: the Select shows nothing for ''. */
+type Filter = Role | `group:${string}` | 'all'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -116,9 +116,9 @@ const feature = FEATURES.find((f) => f.id === 'viewers')!
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 const roles = computed(() => {
-  const named = (value: Role | '') => ({ value: value as Filter, label: t(`viewers.roles.${value || 'all'}`) })
+  const named = (value: Role | 'all') => ({ value: value as Filter, label: t(`viewers.roles.${value}`) })
   const groups = (list.value?.groups ?? []).map((g) => ({ value: `group:${g.id}` as Filter, label: g.name }))
-  return [...(['', 'subscriber', 'moderator', 'vip'] as const).map(named), ...groups, named('test')]
+  return [...(['all', 'broadcaster', 'subscriber', 'moderator', 'vip'] as const).map(named), ...groups, named('test')]
 })
 const groupsOf = (v: Item) => list.value?.groups?.filter((g) => v.group_ids.includes(g.id)) ?? []
 const status = computed(() => {
@@ -126,7 +126,7 @@ const status = computed(() => {
   if (!read) return undefined
   return read.groups ? t('viewers.summaryGroups', { n: read.total, groups: read.groups.length }) : t('viewers.summary', { n: read.total })
 })
-const twitchRoles = (v: Item) => (['moderator', 'vip', 'subscriber'] as const).filter((r) => v[r])
+const twitchRoles = (v: Item) => (['broadcaster', 'moderator', 'vip', 'subscriber'] as const).filter((r) => v[r])
 
 /** 今天, `11/16` this year, `2025/11/16` before that. */
 function seenText(at: string) {
@@ -137,9 +137,9 @@ function seenText(at: string) {
 }
 
 const name = ref('')
-const role = ref<Filter>('')
+const role = ref<Filter>('all')
 // The list follows 搜尋, not each keystroke.
-const applied = ref<{ search: string; role: Filter }>({ search: '', role: '' })
+const applied = ref<{ search: string; role: Filter }>({ search: '', role: 'all' })
 const page = ref(1)
 const list = shallowRef<Schemas['ViewerList']>()
 const failed = ref('')
@@ -156,7 +156,7 @@ async function load() {
         params: {
           query: {
             search: search || undefined,
-            role: role && !role.startsWith('group:') ? (role as Role) : undefined,
+            role: role !== 'all' && !role.startsWith('group:') ? (role as Role) : undefined,
             group: role.startsWith('group:') ? role.slice('group:'.length) : undefined,
             offset: (page.value - 1) * PAGE_SIZE,
           },

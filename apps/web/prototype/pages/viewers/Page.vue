@@ -105,7 +105,7 @@ const history = ref<InstanceType<typeof AppDialog>>()
 const box = ref<{ $el: HTMLElement }>()
 
 const all = computed(() => t('viewers.roles.all'))
-const roles = computed(() => [all.value, t('viewers.roles.subscriber'), t('viewers.roles.moderator'), t('viewers.roles.vip'), ...groups.map((g) => g.name), t('viewers.roles.test')])
+const roles = computed(() => [all.value, t('viewers.roles.broadcaster'), t('viewers.roles.subscriber'), t('viewers.roles.moderator'), t('viewers.roles.vip'), ...groups.map((g) => g.name), t('viewers.roles.test')])
 const rolesOf = (v: Viewer) => [...(v.twitch ? [t(`viewers.roles.${v.twitch}`)] : []), ...v.groups.map((g) => g.name), ...(v.test ? [t('viewers.roles.test')] : [])]
 
 const name = ref('')

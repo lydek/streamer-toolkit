@@ -13254,6 +13254,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "broadcaster",
                 "moderator",
                 "vip",
                 "subscriber",
@@ -28134,6 +28135,7 @@
           "twitch_user_id",
           "login",
           "display_name",
+          "broadcaster",
           "moderator",
           "vip",
           "subscriber",
@@ -28148,6 +28150,9 @@
               "string",
               "null"
             ]
+          },
+          "broadcaster": {
+            "type": "boolean"
           },
           "checkin": {
             "oneOf": [
@@ -28410,6 +28415,7 @@
           "twitch_user_id",
           "login",
           "display_name",
+          "broadcaster",
           "moderator",
           "vip",
           "subscriber",
@@ -28425,6 +28431,9 @@
               "string",
               "null"
             ]
+          },
+          "broadcaster": {
+            "type": "boolean"
           },
           "checkins": {
             "type": "integer",
