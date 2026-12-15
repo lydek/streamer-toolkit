@@ -9,17 +9,26 @@
           <span class="muted copyable">{{ t('viewers.firstSeen', { login: viewer.login, date: new Date(viewer.first_seen_at).toLocaleDateString(locale) }) }}</span>
         </div>
       </div>
-      <div class="roles">
+      <div class="roles" @keydown.esc="onEsc">
         <RoleChip v-for="r in twitchRoles" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
         <RoleChip v-for="g in mine" :key="g.id" :name="g.name" :color="g.color">
           <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" :disabled="busy" @click="member(g.id, false)">×</button>
         </RoleChip>
         <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
-        <Button v-if="viewer.groups" ref="addGroup" :label="t('viewers.addRole')" icon="pi pi-plus" text size="small" aria-controls="vd-pick" :aria-expanded="picking" @click="picking = !picking" />
+        <Button v-if="viewer.groups" ref="addGroup" :label="t('viewers.addRole')" :icon="picking ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" icon-pos="right" text size="small" aria-controls="vd-pick" :aria-expanded="picking" @click="togglePick" />
       </div>
-      <div v-if="viewer.groups" v-show="picking" id="vd-pick" class="roles">
-        <Button v-for="g in rest" :key="g.id" :label="g.name" severity="secondary" size="small" rounded :disabled="busy" @click="member(g.id, true)" />
-        <span v-if="!rest.length" class="muted">{{ t(viewer.groups.length ? 'viewers.inAll' : 'viewers.noGroups') }}</span>
+      <!-- Under the button, as tall as eight or so roles at most, then it scrolls; a long list gets a search. Esc closes it, not the dialog (`onEsc`, from the role row and from the list). -->
+      <div v-if="viewer.groups" v-show="picking" id="vd-pick" ref="pick" class="pick" @keydown.esc="onEsc">
+        <InputText v-if="rest.length > SEARCH_FROM" v-model="pickFilter" class="pick-search" autocomplete="off" :placeholder="t('viewers.pickSearch')" :aria-label="t('viewers.pickSearch')" />
+        <ul v-if="listed.length" class="options">
+          <li v-for="g in listed" :key="g.id">
+            <button type="button" class="option" :aria-label="t('viewers.addRoleLabel', { name: g.name })" :disabled="busy" @click="member(g.id, true)">
+              <i class="pi pi-plus" aria-hidden="true"></i>
+              <RoleChip :name="g.name" :color="g.color" />
+            </button>
+          </li>
+        </ul>
+        <span v-else class="muted">{{ t(pickFilter.trim() ? 'viewers.pickNone' : viewer.groups.length ? 'viewers.inAll' : 'viewers.noGroups') }}</span>
       </div>
       <dl v-if="viewer.checkin || viewer.counters.length" class="stats">
         <template v-if="viewer.checkin">
@@ -93,12 +102,20 @@ const reason = ref('')
 const busy = ref(false)
 const picking = ref(false)
 const addGroup = ref<{ $el: HTMLElement }>()
+const pick = ref<HTMLElement>()
+const pickFilter = ref('')
+/** The search box shows from this many roles left to pick. */
+const SEARCH_FROM = 8
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const fail = (e: unknown) => toast.add(errorToast(message(e)))
 const twitchRoles = computed(() => (['broadcaster', 'moderator', 'vip', 'subscriber'] as const).filter((r) => viewer.value?.[r]))
 const mine = computed(() => viewer.value?.groups?.filter((g) => g.member) ?? [])
 const rest = computed(() => viewer.value?.groups?.filter((g) => !g.member) ?? [])
+const listed = computed(() => {
+  const word = pickFilter.value.trim().toLowerCase()
+  return word ? rest.value.filter((g) => g.name.toLowerCase().includes(word)) : rest.value
+})
 // The button names the day: a wrong check-in cannot be removed.
 const dateLabel = computed(() => {
   if (date.value && date.value === viewer.value?.checkin?.business_day) return t('viewers.addToday')
@@ -122,6 +139,7 @@ async function open(id: string) {
   amount.value = 1
   reason.value = ''
   picking.value = false
+  pickFilter.value = ''
   await nextTick()
   dialog.value?.open()
   title.value?.focus()
@@ -176,12 +194,33 @@ const checkIn = () =>
     )
   })
 
+async function togglePick() {
+  picking.value = !picking.value
+  if (!picking.value) return void (pickFilter.value = '')
+  await nextTick()
+  pick.value?.querySelector<HTMLElement>('input, button:not(:disabled)')?.focus()
+}
+
+// With the list open Esc closes only the list, from a role chip, the button or the list; with it shut Esc closes the dialog.
+function onEsc(e: KeyboardEvent) {
+  if (!picking.value) return
+  e.preventDefault()
+  closePick()
+}
+
+function closePick() {
+  picking.value = false
+  pickFilter.value = ''
+  addGroup.value?.$el.focus()
+}
+
 async function member(groupId: string, on: boolean) {
   await change(async (v) => {
     const params = { path: { twitch_user_id: v.twitch_user_id, group_id: groupId } }
     const route = '/api/admin/viewers/{twitch_user_id}/groups/{group_id}'
     await api(on ? client.PUT(route, { params }) : client.DELETE(route, { params }))
     picking.value = false
+    pickFilter.value = ''
   })
   await nextTick()
   // The button pressed is gone.
@@ -239,6 +278,7 @@ const deduct = () =>
 
 .viewer-dialog[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -265,16 +305,81 @@ h3 {
   gap: 0.375rem;
 }
 
+/* The × is small inside the chip; its hit area reaches past it without making the chip taller. */
 .x {
-  width: 1.5rem;
-  height: 1.5rem;
+  position: relative;
+  width: 1rem;
+  height: 1rem;
   min-height: 0;
-  margin: -0.25rem -0.5rem -0.25rem -0.25rem;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
+  font: inherit;
+  line-height: 1;
   cursor: pointer;
+}
+
+.x::after {
+  content: '';
+  position: absolute;
+  inset: -0.375rem;
+}
+
+.pick {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 6px;
+  background: var(--tile);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  max-height: 8rem;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.options li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The chip is the option: the button around it adds a + in front and the focus ring. */
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.125rem 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--p-text-muted-color);
+  font: inherit;
+  font-size: 0.625rem;
+  cursor: pointer;
+}
+
+.option:hover:not(:disabled) {
+  color: var(--p-text-color);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 1px;
+}
+
+.option:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .stats {
