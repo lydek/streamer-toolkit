@@ -442,16 +442,21 @@ impl TwitchAuth {
                 }
                 self.persist(&token).await?;
                 let user_id = token.user_id.clone();
-                {
+                let superseded = {
                     let mut state = self.0.state.lock().unwrap();
-                    if state.generation != generation {
-                        // A logout or newer login ran while the token was being written.
-                        self.undo_write(&state);
-                        return Ok(());
+                    let superseded = state.generation != generation;
+                    if !superseded {
+                        state.token = Some(token);
+                        // Under the lock, so a logout cannot slip in between and be announced before this.
+                        self.0.account.send_replace(Some(user_id));
                     }
-                    state.token = Some(token);
+                    superseded
+                };
+                if superseded {
+                    // A logout, a cancel or a newer login ran while the token was being written.
+                    self.restore_store().await;
+                    return Ok(());
                 }
-                self.0.account.send_replace(Some(user_id));
                 self.changed();
                 return Ok(());
             }
@@ -506,8 +511,8 @@ impl TwitchAuth {
                 if let Err(e) = self.0.store.delete() {
                     tracing::error!(code = "twitch.storage_failed", error = %e, "rejected token left stored");
                 }
-                drop(state);
                 self.0.account.send_replace(None);
+                drop(state);
                 self.changed();
             }
             return Err(AuthError::SignInRequired);
@@ -545,6 +550,23 @@ impl TwitchAuth {
         }
     }
 
+    /// Puts the secret store back in line with memory after writing a token that was superseded meanwhile: the
+    /// token still held is written back (a cancelled sign-in leaves the earlier one), or the entry goes when none
+    /// is held. Runs under the refresh lock, so no refresh changes the held token in between.
+    async fn restore_store(&self) {
+        let held = self.0.state.lock().unwrap().token.clone();
+        if let Some(token) = held
+            && self.persist(&token).await.is_err()
+        {
+            tracing::error!(
+                code = "twitch.storage_failed",
+                "cancelled sign-in's token left stored"
+            );
+        }
+        // A logout may have run during that write.
+        self.undo_write(&self.0.state.lock().unwrap());
+    }
+
     /// Gives up the sign-in that is waiting for approval; a token already held stays.
     pub fn cancel_login(&self) {
         let mut state = self.0.state.lock().unwrap();
@@ -575,8 +597,8 @@ impl TwitchAuth {
         state.status_override = None;
         state.generation += 1;
         let deleted = self.0.store.delete();
-        drop(state);
         self.0.account.send_replace(None);
+        drop(state);
         self.changed();
         deleted.map_err(|e| {
             tracing::error!(code = "twitch.storage_failed", error = %e, "stored token not deleted");
