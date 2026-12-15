@@ -180,3 +180,49 @@ test('the role picker stays inside the dialog with 20 roles of 20 characters, sc
   await page.keyboard.press('Enter')
   await expect.poll(() => joined).toEqual(['PUT g2'])
 })
+
+test('the change history opened from the list header scrolls inside its dialog, with the close button in view', async ({ page }) => {
+  const history = Array.from({ length: 100 }, (_, i) => ({
+    kind: 'deduction',
+    at: new Date(Date.UTC(2026, 10, 15, 12, 0) - i * 60000).toISOString(),
+    twitch_user_id: '1',
+    user_name: '名字 1',
+    amount: 1,
+    reason: `原因 ${i}`,
+  }))
+  await mockViewers(page, [viewer('1')])
+  await page.route('**/api/admin/viewers/history', (r) => r.fulfill({ json: history }))
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/admin/viewers')
+  await page.getByRole('button', { name: zh.viewers.history }).click()
+  const dialog = page.locator('dialog.history[open]')
+  const list = dialog.locator('ol')
+  await expect(list.locator('li')).toHaveCount(100)
+  expect(await list.evaluate((ol) => ol.scrollHeight > ol.clientHeight)).toBe(true)
+  await expect(dialog.getByRole('button', { name: zh.viewers.close })).toBeInViewport()
+  expect(await dialog.evaluate((d) => d.scrollHeight <= d.clientHeight)).toBe(true)
+})
+
+test('a long change history keeps a fixed height inside the dialog and scrolls', async ({ page }) => {
+  const history = Array.from({ length: 100 }, (_, i) => ({
+    kind: 'deduction',
+    at: new Date(Date.UTC(2026, 10, 15, 12, 0) - i * 60000).toISOString(),
+    twitch_user_id: '1',
+    user_name: '名字 1',
+    amount: 1,
+    reason: `原因 ${i}`,
+  }))
+  await mockViewers(page, [viewer('1')], { history })
+  await page.goto('/admin/viewers')
+  await page.getByRole('button', { name: zh.viewers.detailsLabel.replace('{name}', '名字 1') }).click()
+  const dialog = page.locator('dialog.viewer-dialog[open]')
+  const list = dialog.locator('ol')
+  await expect(list.locator('li')).toHaveCount(100)
+  const look = await list.evaluate((ol) => ({ shown: ol.clientHeight, whole: ol.scrollHeight, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) }))
+  expect(look.shown).toBeLessThanOrEqual(11 * look.rem + 1)
+  expect(look.whole).toBeGreaterThan(look.shown)
+  // Scrolling the list moves the list, not the dialog.
+  await list.evaluate((ol) => ol.scrollTo(0, ol.scrollHeight))
+  expect(await list.evaluate((ol) => ol.scrollTop)).toBeGreaterThan(0)
+  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0)
+})

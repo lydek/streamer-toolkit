@@ -54,7 +54,7 @@
       </form>
       <div>
         <h3>{{ t('viewers.history') }}</h3>
-        <AuditList :entries="audit.filter((a) => a.who === viewer!.name)" />
+        <AuditList class="vd-history" :entries="audit.filter((a) => a.who === viewer!.name)" />
       </div>
       <p class="sr-only" role="status">{{ said }}</p>
       <div class="buttons sheet-actions">
@@ -395,5 +395,11 @@ h3 {
 
 .pick .muted {
   color: var(--p-surface-300);
+}
+
+/* A viewer can have a hundred lines; the dialog keeps its height and the list scrolls. */
+.vd-history {
+  max-height: 11rem;
+  overflow-y: auto;
 }
 </style>

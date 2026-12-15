@@ -370,6 +370,27 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
 }
 
 #[tokio::test]
+async fn a_history_lists_only_the_latest_100_changes_newest_first() {
+    let app = app_with_viewers(&Channel::default(), SCOPES).await;
+    // 105 changes by hand: marked, unmarked, marked …
+    for i in 0..105 {
+        let body = serde_json::json!({ "test": i % 2 == 0 });
+        let (status, _) = send(&app, Method::PUT, "/api/admin/viewers/3/test", Some(body)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "{i}");
+    }
+    let (_, details) = call(&app, Method::GET, "/api/admin/viewers/3").await;
+    let (_, everyone) = call(&app, Method::GET, "/api/admin/viewers/history").await;
+    for history in [&details["history"], &everyone] {
+        let history = history.as_array().unwrap();
+        assert_eq!(history.len(), 100);
+        // The 105th change (index 104, marked) is first; the 5 oldest are the ones left out.
+        assert_eq!(history[0]["kind"], "marked_test");
+        assert_eq!(history[1]["kind"], "unmarked_test");
+        assert_eq!(history[99]["kind"], "unmarked_test");
+    }
+}
+
+#[tokio::test]
 async fn a_test_account_leaves_the_rankings_and_deleting_keeps_the_check_ins() {
     let app = app_with_viewers(&Channel::default(), SCOPES).await;
     let get_json = async |uri: &str| {

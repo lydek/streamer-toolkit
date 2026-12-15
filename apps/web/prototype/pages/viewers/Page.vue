@@ -69,7 +69,7 @@
     <ViewerDialog ref="dialog" @removed="afterRemoved" />
     <AppDialog ref="history" class="sheet history" aria-labelledby="vw-history">
       <h2 id="vw-history">{{ t('viewers.history') }}</h2>
-      <AuditList :entries="audit" named />
+      <AuditList class="history-list" :entries="audit" named />
       <div class="sheet-actions history-actions">
         <Button :label="t('viewers.close')" severity="secondary" autofocus @click="history?.close()" />
       </div>
@@ -234,6 +234,12 @@ async function afterRemoved() {
 
 .history {
   width: min(40rem, calc(100vw - 2rem));
+}
+
+/* Up to a hundred lines: the list scrolls, so the close button stays in view. */
+.history-list {
+  max-height: min(24rem, 60dvh);
+  overflow-y: auto;
 }
 
 .history-actions {
