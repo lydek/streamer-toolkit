@@ -21,7 +21,7 @@ const stored = (id: string, sentAt: string, userName: string, text: string, over
   payload: payload(userName, text, over),
 })
 
-async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] = [], messages: object[] = []) {
+async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] = [], messages: object[] = [], more?: (page: Page) => Promise<void>) {
   await mockAdmin(page, { overview: { client_id: 'cid', status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   // The Host's list of known bots, which 隱藏機器人 hides.
   await page.route('**/api/admin/chat/bots', (r) => r.fulfill({ json: ['nightbot', 'streamelements'] }))
@@ -42,7 +42,7 @@ async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] =
         messages: [
           stored('m1', '2026-11-16T12:01:00.000Z', 'Fish', '@me can you sing'),
           stored('m2', '2026-11-16T12:03:00.000Z', 'Nightbot', 'Follow the rules'),
-          stored('m3', '2026-11-16T12:05:00.000Z', 'Kai', '!打卡', { badges: ['moderator'] }),
+          stored('m3', '2026-11-16T12:05:00.000Z', 'Kai', '!打卡', { badges: ['moderator'], userId: '77' }),
           stored('m4', '2026-11-16T12:06:00.000Z', 'Newbie', '第一次來', { firstChat: true }),
         ],
         events: [{ at: '2026-11-16T12:02:00.000Z', kind: 'redemption', userName: 'Berry', reward: '喝水提醒' }],
@@ -58,6 +58,7 @@ async function open(page: Page, sockets?: WebSocketRoute[], removals: object[] =
       } }))
     })
   }
+  await more?.(page)
   await page.goto('/admin/chat-log')
   return logQueries
 }
@@ -78,6 +79,40 @@ test('即時 shows chat from before the page opened; a past stream shows its mes
   await expect(lines(page).nth(1)).toContainText('Berry 兌換了「喝水提醒」')
   expect(queries).toEqual(['?from=2026-11-16T12%3A00%3A00.000Z&to=2026-11-16T15%3A00%3A00.000Z'])
 })
+
+// A 1×1 picture: the real one's size is the avatar's own CSS.
+const PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
+for (const style of ['standard', 'compact', 'comfortable']) {
+  test(`on a ${style} line the time, the avatar (a letter or a picture) and the name share one centre line`, async ({ page }) => {
+    await open(page, undefined, [], [], async (p) => {
+      await p.route('**/api/admin/chat-display', (r) =>
+        r.request().method() === 'GET' ? r.fulfill({ json: { style, avatars: true, badges: true, time: true, events: true, textSize: 100 } }) : r.fulfill({ status: 204 }),
+      )
+      // Kai has a picture; Fish keeps the letter.
+      await p.route('**/api/admin/viewers/avatars**', (r) => r.fulfill({ json: { '77': PIXEL } }))
+    })
+    await page.getByRole('combobox').click()
+    await page.getByRole('option', { name: /^11\/16 .*的直播$/ }).click()
+    await expect(lines(page)).toHaveCount(4)
+    await expect(lines(page).nth(2).locator('img.avatar')).toBeVisible()
+    // Fish is the first message (a letter), Kai the third (a picture).
+    for (const [i, who] of [[0, 'Fish'], [2, 'Kai']] as const) {
+      const line = lines(page).nth(i)
+      await expect(line).toContainText(who)
+      const mids = await line.evaluate((el) => {
+        const mid = (sel: string) => {
+          const b = el.querySelector(sel)?.getBoundingClientRect()
+          return b ? b.top + b.height / 2 : undefined
+        }
+        return { name: mid('.name')!, time: mid('time'), avatar: mid('.avatar'), badge: mid('.badge, .badge-img') }
+      })
+      expect(mids.avatar, `${who}'s avatar`).toBeDefined()
+      // The badge is there only when Twitch's badge list is (not mocked here); when it is, it lines up too.
+      for (const part of ['time', 'avatar', 'badge'] as const) if (mids[part] !== undefined) expect(Math.abs(mids[part] - mids.name), `${style} ${who} ${part}`).toBeLessThanOrEqual(1)
+    }
+  })
+}
 
 test('what chat may be missing is listed with its time range, in the period it belongs to', async ({ page }) => {
   await open(page)

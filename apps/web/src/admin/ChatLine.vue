@@ -163,11 +163,18 @@ time {
   color: var(--p-text-muted-color);
   font-variant-numeric: tabular-nums;
   font-size: 0.875em;
+  /* The smaller text sits about 1px below the name's centre when both share a baseline. */
+  vertical-align: 0.035em;
 }
 
 .avatar,
 .custom-role {
   margin-inline-end: 0.25rem;
+}
+
+/* The chip's smaller text sits about 1.5px below the name's centre when both share a baseline. */
+.custom-role {
+  vertical-align: 0.125em;
 }
 
 .badge-img {
@@ -179,6 +186,10 @@ time {
 
 .avatar {
   --avatar-size: 1.125em;
+  /* Centred whatever it holds (an image sits on the baseline, the letter circle on its letter's), then nudged to the
+     name's centre. A shift, not a margin, so the line's height does not change when the image loads. */
+  vertical-align: middle;
+  translate: 0 -0.125em;
 }
 
 /* An emote is as tall as the text around it, so lines never jump as images load. */
@@ -192,7 +203,6 @@ time {
   --avatar-size: 1.5em;
   width: 1.5em;
   height: 1.5em;
-  vertical-align: -0.4em;
 }
 
 .name {

@@ -18,6 +18,8 @@
 
 :where(.chat-badge) {
   margin-right: 0.25em;
+  /* Its smaller text would sit about 0.1em below the name's centre when both share a baseline. */
+  vertical-align: 0.12em;
   padding: 0 0.3em;
   border: 1px solid currentColor;
   border-radius: 0.3em;
@@ -27,6 +29,7 @@
 /* A custom group beside the badges: always white on dark, its own colour (set on the element) on the border. */
 :where(.chat-role) {
   margin-right: 0.25em;
+  vertical-align: 0.12em;
   padding: 0 0.3em;
   border: 1px solid;
   border-radius: 0.3em;
