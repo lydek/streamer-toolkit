@@ -566,16 +566,21 @@ impl TwitchAuth {
 
     /// Puts the secret store back in line with memory after writing a token that was superseded meanwhile: the
     /// token still held is written back (a cancelled sign-in leaves the earlier one), or the entry goes when none
-    /// is held. Runs under the refresh lock, so no refresh changes the held token in between.
+    /// is held; when that write fails, the entry goes too. Runs under the refresh lock, so no refresh changes the held token in between.
     async fn restore_store(&self) {
         let held = self.0.state.lock().unwrap().token.clone();
         if let Some(token) = held
             && self.persist(&token).await.is_err()
         {
+            // The earlier token could not be put back: the cancelled one must not stay, or the next start signs in
+            // as it. Deleting signs the broadcaster out after a restart.
             tracing::error!(
                 code = "twitch.storage_failed",
-                "cancelled sign-in's token left stored"
+                "cancelled sign-in's token could not be replaced, removing it"
             );
+            if let Err(e) = self.0.store.delete() {
+                tracing::error!(code = "twitch.storage_failed", error = %e, "cancelled sign-in's token left stored");
+            }
         }
         // A logout may have run during that write.
         self.undo_write(&self.0.state.lock().unwrap());

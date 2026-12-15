@@ -347,6 +347,8 @@ async fn a_sign_in_finishing_during_a_refresh_is_the_token_kept() {
 struct SlowStore {
     inner: MemoryStore,
     writing: std::sync::atomic::AtomicBool,
+    /// Makes every write after the first one fail.
+    fail_later: bool,
 }
 
 impl crate::secrets::SecretStore for SlowStore {
@@ -356,7 +358,11 @@ impl crate::secrets::SecretStore for SlowStore {
     fn write(&self, value: &str) -> Result<(), crate::secrets::SecretStoreError> {
         self.writing.store(true, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(300));
-        self.inner.write(value)
+        let written = self.inner.write(value);
+        if self.fail_later {
+            self.inner.fail_writes.store(true, Ordering::SeqCst);
+        }
+        written
     }
     fn delete(&self) -> Result<(), crate::secrets::SecretStoreError> {
         self.inner.delete()
@@ -373,6 +379,7 @@ async fn cancelling_a_sign_in_while_its_token_is_written_leaves_the_earlier_one_
         let store = Arc::new(SlowStore {
             inner,
             writing: false.into(),
+            fail_later: false,
         });
         let auth = TwitchAuth::new(
             "client".into(),
@@ -404,6 +411,37 @@ async fn cancelling_a_sign_in_while_its_token_is_written_leaves_the_earlier_one_
             }
         }
     }
+}
+
+#[tokio::test]
+async fn a_cancelled_sign_in_is_removed_when_the_earlier_token_cannot_be_put_back() {
+    let inner = MemoryStore::default();
+    *inner.value.lock().unwrap() = signed_in_store().value.lock().unwrap().clone();
+    let store = Arc::new(SlowStore {
+        inner,
+        writing: false.into(),
+        fail_later: true,
+    });
+    let auth = TwitchAuth::new(
+        "client".into(),
+        &racing_oauth(Duration::ZERO).await,
+        tls::https_client(tls::client_config().unwrap()),
+        store.clone(),
+    );
+    auth.start_login(&[]).await.unwrap();
+    until("the token write", || store.writing.load(Ordering::SeqCst)).await;
+    auth.cancel_login();
+    // Three failed tries of 300 ms each, then the delete.
+    until("the cancelled token is removed", || {
+        store.inner.value.lock().unwrap().is_none()
+    })
+    .await;
+
+    assert_eq!(
+        auth.token().unwrap().access.expose_secret(),
+        "access-1",
+        "this run stays signed in"
+    );
 }
 
 #[tokio::test]
