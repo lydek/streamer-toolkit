@@ -58,7 +58,7 @@
       </template>
       <div>
         <h3>{{ t('viewers.history') }}</h3>
-        <ViewerHistory :entries="viewer.history" />
+        <ViewerHistory class="vd-history" :entries="viewer.history" />
       </div>
       <div class="sheet-actions buttons">
         <label class="test"><Checkbox :model-value="viewer.test" binary :disabled="busy" @update:model-value="markTest" />{{ t('viewers.roles.test') }}</label>
@@ -465,5 +465,11 @@ h3 {
 
 .pick .muted {
   color: var(--p-surface-300);
+}
+
+/* A viewer can have a hundred lines; the dialog keeps its height and the list scrolls. */
+.vd-history {
+  max-height: 11rem;
+  overflow-y: auto;
 }
 </style>
