@@ -11,13 +11,13 @@
 
 <script setup lang="ts">
 import { followAppearance } from '../appearance'
+import { connectOverlaySocket } from '../socket'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type BadgeTable, type PreviewBadges, badgeReader, badgeTable } from './badges'
 import { type ChatState, type Incoming, apply } from './chat'
 import { loadTemplate, mount, stylesheetsLoaded, textStyle } from './template'
 
-const RETRY_MS = 2000
 const params = new URLSearchParams(location.search)
 // `?preview`: the admin UI's template preview (see onPreviewMessage); `&template=<id>` previews that built-in
 // template instead of the selected one.
@@ -36,9 +36,6 @@ let state: ChatState = { messages: [], lastSeq: 0 }
 let render: ReturnType<typeof mount> | undefined
 let badges: BadgeTable = new Map()
 let loads = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 /** Swaps in the current template and redraws the messages already shown. */
 async function applyTemplate() {
@@ -84,17 +81,6 @@ function receive(msg: Incoming) {
   if (!preview) readBadges(state.messages)
 }
 
-function connect() {
-  status.value = 'connecting'
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=chat`)
-  ws.onopen = () => (status.value = 'open')
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    status.value = 'closed'
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
 // `?preview`: the admin UI's template preview, in a sandbox="allow-scripts" iframe. Its origin is `null`, so it
 // cannot reach the Host's WebSocket; the admin window posts the same messages instead (docs/architecture.md §5).
 // location.origin is still the page URL's origin, which is the admin window's.
@@ -105,18 +91,21 @@ function onPreviewMessage(e: MessageEvent) {
   else receive(msg)
 }
 
+let stop: (() => void) | undefined
 if (preview) {
   status.value = 'open'
   window.addEventListener('message', onPreviewMessage)
 } else {
-  connect()
+  stop = connectOverlaySocket<Incoming>('chat', receive, {
+    onConnect: () => (status.value = 'connecting'),
+    onOpen: () => (status.value = 'open'),
+    onClose: () => (status.value = 'closed'),
+  })
   // Not only on the first snapshot: the status shows (styled by the template) until a connection opens.
   void applyTemplate()
 }
 onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
+  stop?.()
   window.removeEventListener('message', onPreviewMessage)
 })
 </script>

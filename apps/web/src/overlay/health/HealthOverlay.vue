@@ -10,14 +10,11 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 
 // `/overlay/health/`: VTuber Plus's health, as the Host reads it from hp.txt.
-const RETRY_MS = 2000
 const hp = ref<number | null>()
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -33,20 +30,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=health`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('health', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>

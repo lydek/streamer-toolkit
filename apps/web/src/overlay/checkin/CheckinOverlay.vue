@@ -33,6 +33,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { type Incoming, stopsStage } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import { stylesheetsLoaded } from '../chat/template'
 import { playSound, stopSounds } from '../sound'
 import { twitchImage } from './checkin'
@@ -40,7 +41,6 @@ import { type CardPack, fillPack, loadPack, packOf, paintCard } from './pack'
 
 type Stamped = components['schemas']['CheckinStampedPayload']
 
-const RETRY_MS = 2000
 // How long a pack's card waits for the pack's stylesheets before it shows anyway.
 const PACK_CSS_MS = 1000
 // `?preview`: the card style page's live preview (see onPreviewMessage).
@@ -104,9 +104,6 @@ let generation = 0
 // `?preview`: the message id and pack of the card on screen; the same id again is an edit, shown in place.
 let shownId: string | undefined
 let shownPack: string | undefined
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 /** Shows one card for its duration with its sound; the Host paces them, so a new one only replaces a stale one. */
 async function show(p: Stamped, messageId?: string) {
@@ -180,14 +177,6 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=checkin`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
 // `?preview`: in a sandbox="allow-scripts" iframe its origin is `null`, so it cannot reach the Host's WebSocket;
 // the admin window posts the messages instead (docs/architecture.md §5). location.origin is still the page URL's
 // origin, which is the admin window's.
@@ -197,14 +186,12 @@ function onPreviewMessage(e: MessageEvent) {
 
 window.addEventListener('resize', fit)
 if (preview) window.addEventListener('message', onPreviewMessage)
-else connect()
+const stop = preview ? undefined : connectOverlaySocket<Incoming>('checkin', receive)
 onBeforeUnmount(() => {
-  stopped = true
+  stop?.()
   // A pack still loading shows nothing and plays nothing after the overlay is gone.
   generation++
-  clearTimeout(retry)
   clearTimeout(hide)
-  ws?.close()
   window.removeEventListener('resize', fit)
   window.removeEventListener('message', onPreviewMessage)
 })

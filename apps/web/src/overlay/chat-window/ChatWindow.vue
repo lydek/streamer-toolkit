@@ -46,11 +46,10 @@ import { emoteUrl } from '../../emote'
 import { alertTitle } from '../alerts/alerts'
 import { type BadgeTable, badgeReader, badgesOf } from '../chat/badges'
 import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, apply } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 
 type Item = components['schemas']['ChatWindowItemEvent']
 type Line = { kind: 'chat'; event: ChatEvent } | { kind: 'item'; event: Item }
-
-const RETRY_MS = 2000
 
 const { t } = useI18n()
 const inApp = '__TAURI_INTERNALS__' in window
@@ -71,9 +70,6 @@ const firsts = reactive(new Set<string>())
 const failed = reactive(new Set<string>())
 const badges = shallowRef<BadgeTable>(new Map())
 const readBadges = badgeReader((table) => (badges.value = table))
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 /** The message's text, each emote as Twitch's image. Viewer text only ever goes in as text. */
 function parts({ payload: { text, fragments } }: ChatEvent): { text: string; url?: string }[] {
@@ -125,27 +121,16 @@ function receive(msg: Incoming) {
   if (look.value.show.badges) readBadges(state.value.messages)
 }
 
-function connect() {
-  status.value = 'connecting'
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=chatwindow`)
-  ws.onopen = () => (status.value = 'open')
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    status.value = 'closed'
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
 function close() {
   void getCurrentWindow().close()
 }
 
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
+const stop = connectOverlaySocket<Incoming>('chatwindow', receive, {
+  onConnect: () => (status.value = 'connecting'),
+  onOpen: () => (status.value = 'open'),
+  onClose: () => (status.value = 'closed'),
 })
+onBeforeUnmount(stop)
 </script>
 
 <style>

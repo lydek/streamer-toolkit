@@ -12,6 +12,7 @@
 import { followAppearance } from '../appearance'
 import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { type Incoming, stopsStage } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import type { AlertPayload } from './alerts'
 import type { components } from '../../api/schema'
 
@@ -21,7 +22,6 @@ import { stylesheetsLoaded } from '../chat/template'
 import { fadeOut, playSound, stopSounds } from '../sound'
 import { type AlertTemplate, fillAlert, loadAlertTemplate } from './template'
 
-const RETRY_MS = 2000
 // A preview replays its alert after this pause.
 const REPLAY_MS = 600
 // An alert that lasts as long as its sound stays this much longer, so a sound that started late still ends on its
@@ -54,9 +54,6 @@ let hideMedia: ReturnType<typeof setTimeout> | undefined
 let current: { p: AlertPayload; until: number } | undefined
 /** The alert's sound, until the alert ends. */
 let playing: HTMLAudioElement | undefined
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 /** Swaps in the current template once its CSS is in, so it never flashes unstyled. */
 async function applyTemplate() {
@@ -201,14 +198,6 @@ function releaseVideo() {
   video.value.load()
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=alerts`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
 // `?preview`: in a sandbox="allow-scripts" iframe its origin is `null`, so it cannot reach the Host's WebSocket;
 // the admin window posts the same messages instead (docs/architecture.md §5). location.origin is still the page
 // URL's origin, which is the admin window's.
@@ -217,16 +206,14 @@ function onPreviewMessage(e: MessageEvent) {
 }
 
 if (preview) window.addEventListener('message', onPreviewMessage)
-else connect()
+const stop = preview ? undefined : connectOverlaySocket<Incoming>('alerts', receive)
 reload()
 onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
+  stop?.()
   clearTimeout(hide)
   clearTimeout(hideMedia)
   playing = undefined
   stopSounds()
-  ws?.close()
   window.removeEventListener('message', onPreviewMessage)
 })
 </script>

@@ -20,21 +20,18 @@ import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import { KINDS, rollSeconds } from './roll'
 
 type Play = components['schemas']['CreditsPlayPayload'] & { id: string }
 
 // `/overlay/credits/`: plays the list once each time the Host says so (感謝名單 or 片尾名單), then shows nothing.
-const RETRY_MS = 2000
 
 const { t } = useI18n()
 const show = shallowRef<Play>()
 const kinds = computed(() => KINDS.filter((k) => show.value?.credits[k].length))
 const seconds = computed(() => rollSeconds(show.value!.credits))
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 function receive(msg: Incoming) {
   if (msg.type === 'snapshot') {
@@ -50,20 +47,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=credits`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('credits', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>

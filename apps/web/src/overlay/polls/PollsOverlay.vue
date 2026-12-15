@@ -32,6 +32,7 @@ import { shortClockText } from '../../clock'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import { tickWhile } from '../tick'
 
 type Contest = components['schemas']['ContestPayload']
@@ -41,15 +42,11 @@ type Prediction = components['schemas']['PredictionView']
 // `/overlay/polls/`: the running poll or prediction with its live result; once it ends, the result stays this long
 // after Twitch's end time (a result read later, e.g. from an earlier stream, never comes back on screen).
 const RESULT_MS = 10_000
-const RETRY_MS = 2000
 const { t } = useI18n()
 // The latest `twitch.contest`.
 const latest = shallowRef<Contest>()
 const now = ref(Date.now())
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 const running = (p: Prediction) => p.status === 'active' || p.status === 'locked'
 // When an ended one ended, by Twitch's clock; NaN when Twitch did not say (then it is not shown).
@@ -104,20 +101,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=polls`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('polls', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>
