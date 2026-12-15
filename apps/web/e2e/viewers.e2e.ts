@@ -19,9 +19,20 @@ const viewer = (id: string, more: Record<string, unknown> = {}) => ({
   ...more,
 })
 
-/** Serves the list, remembering the `role` of each read. */
-async function mockViewers(page: Page, items: unknown[]) {
+const details = (more: Record<string, unknown> = {}) => ({
+  ...viewer('1'),
+  first_seen_at: '2025-03-02T12:00:00.000Z',
+  groups: [],
+  checkin: { viewer_id: 'c1', total: 47, available: 12, stamps: 7, card_slots: 10, business_day: '2026-11-15' },
+  counters: [{ name: '猜中', count: 3 }],
+  history: [],
+  ...more,
+})
+
+/** Serves the list, remembering the `role` of each read, and the details of viewer 1. */
+async function mockViewers(page: Page, items: unknown[], more: Record<string, unknown> = {}) {
   await mockAdmin(page)
+  await page.route('**/api/admin/viewers/1', (r) => r.fulfill({ json: details(more) }))
   const roles: (string | null)[] = []
   await page.route('**/api/admin/viewers?*', (r) => {
     roles.push(new URL(r.request().url()).searchParams.get('role'))
@@ -73,5 +84,40 @@ for (const theme of ['lavender', 'daylight']) {
       for (const shadow of [look.ring, look.dotEdge]) expect(shadow, name).toMatch(/ \/ 0\.3\) 0px 0px 0px 1px/)
       expect(look.text, name).not.toBe(look.page)
     }
+  })
+}
+
+for (const theme of ['lavender', 'milktea']) {
+  test(`the viewer dialog's number tiles and its two forms are one step off the dialog's own colour (${theme})`, async ({ page }) => {
+    await mockViewers(page, [viewer('1')])
+    await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
+    await page.goto('/admin/viewers')
+    await page.getByRole('button', { name: zh.viewers.detailsLabel.replace('{name}', '名字 1') }).click()
+    const dialog = page.locator('dialog.viewer-dialog[open]')
+    await expect(dialog).toBeVisible()
+    const look = await dialog.evaluate((d) => {
+      const bg = (el: Element) => getComputedStyle(el).backgroundColor
+      // color-mix() comes back as `color(srgb …)`: a canvas turns any CSS colour into 0–255 channels.
+      const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+      const channels = (c: string) => {
+        paint.clearRect(0, 0, 1, 1)
+        paint.fillStyle = c
+        paint.fillRect(0, 0, 1, 1)
+        return [...paint.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }
+      const away = (a: string, b: string) => Math.max(...channels(a).map((v, i) => Math.abs(v - channels(b)[i])))
+      const tiles = [d.querySelector('.stats div')!, ...d.querySelectorAll('form.adjust')].map(bg)
+      return { dialog: bg(d), page: bg(document.body), tiles, step: tiles.map((t) => away(t, bg(d))), pageStep: tiles.map((t) => away(t, bg(document.body))) }
+    })
+    // All three the same colour, close to the dialog's and not the page's.
+    expect(new Set(look.tiles).size).toBe(1)
+    expect(look.step.length).toBe(3)
+    for (const step of look.step) expect(step).toBeGreaterThan(4)
+    for (const step of look.step) expect(step).toBeLessThan(40)
+    expect(look.tiles[0]).not.toBe(look.page)
+    // The two primary buttons are as tall as each other.
+    const heights = await dialog.locator('form.adjust button[type=submit]').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height))
+    expect(heights).toHaveLength(2)
+    expect(heights[0]).toBe(heights[1])
   })
 }

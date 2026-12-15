@@ -163,6 +163,9 @@ function askRemove() {
 
 <style scoped>
 .viewer-dialog {
+  /* One step toward the text colour from the dialog's own background: the same ramp as the main window's cards on its page,
+     whichever theme (a light theme turns the surface scale around). */
+  --tile: color-mix(in srgb, var(--p-text-color) 7%, var(--p-content-background));
   width: min(40rem, calc(100vw - 2rem));
 }
 
@@ -217,11 +220,12 @@ h3 {
   display: grid;
   padding: 0.625rem 0.75rem;
   border-radius: 6px;
-  background: var(--p-surface-800);
+  background: var(--tile);
 }
 
 .stats dt {
-  color: var(--p-text-muted-color);
+  /* The muted colour is under 4.5:1 on the tile in one theme (mocha); a step lighter is enough in all. */
+  color: var(--p-surface-300);
   font-size: 0.8125rem;
   word-break: keep-all;
 }
@@ -243,13 +247,20 @@ h3 {
   gap: 0.5rem;
   padding: 0.75rem;
   border-radius: 6px;
-  background: var(--p-surface-950);
+  background: var(--tile);
 }
 
+/* A date, a number and a text field read a few pixels apart; one height keeps the two primary buttons alike. */
 .adjust div {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.adjust :deep(input),
+.adjust :deep(button) {
+  box-sizing: border-box;
+  height: 2.5rem;
 }
 
 .count {
@@ -277,5 +288,9 @@ h3 {
 
 .muted {
   color: var(--p-text-muted-color);
+}
+
+.pick .muted {
+  color: var(--p-surface-300);
 }
 </style>

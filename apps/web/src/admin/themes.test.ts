@@ -36,6 +36,10 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
     }
   })
 
+  it('the lighter muted text on the viewer dialog tiles (7% text over the card): at least 4.5:1', () => {
+    expect(ratioOf(rgb(c.s300), mixed(c.s0, 7, c.s900))).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('field borders and the accent on cards: at least 3:1', () => {
     expect(ratio(c.s500, c.s900)).toBeGreaterThanOrEqual(3)
     expect(ratio(c.primary, c.s900)).toBeGreaterThanOrEqual(3)
