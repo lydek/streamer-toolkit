@@ -36,7 +36,7 @@ pub(crate) use config::MicConfigEvent;
 pub(crate) use detect::{MicStateEvent, STATE_EVENT};
 
 /// The largest picture accepted.
-const MAX_BYTES: usize = 5 * 1024 * 1024;
+pub(crate) const MAX_BYTES: usize = 5 * 1024 * 1024;
 const MAX_NAME_CHARS: usize = 40;
 const FILE: &str = "sets.json";
 

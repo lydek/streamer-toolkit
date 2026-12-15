@@ -511,6 +511,16 @@
               }
             }
           },
+          "400": {
+            "description": "`backup.image_too_large`: a picture larger than an upload accepts, which a restore would refuse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
           "413": {
             "description": "`backup.too_large`: more than a restore accepts (20 GB unpacked, 100,000 files)",
             "content": {
@@ -813,7 +823,7 @@
             }
           },
           "400": {
-            "description": "`backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version",
+            "description": "`backup.invalid`: damaged or not a backup; `backup.image_too_large`: a picture larger than an upload accepts; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version",
             "content": {
               "application/json": {
                 "schema": {

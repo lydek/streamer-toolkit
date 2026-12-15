@@ -8,6 +8,7 @@ use std::{
 };
 
 use sha2::{Digest, Sha256};
+use toolkit_core::image::ImageFormat;
 use zip::ZipArchive;
 
 use super::{
@@ -31,6 +32,19 @@ pub(super) fn allowed_path(path: &str) -> bool {
             [folder, _, ..] => FOLDERS.contains(folder),
             [] => false,
         }
+}
+
+/// The most a picture in `credits/` or `mic-avatar/` may hold: what an upload there accepts, since the app reads such
+/// a file whole. Other files have no cap here (the backup's own limits apply).
+pub(super) fn image_cap(path: &str) -> Option<u64> {
+    let (folder, rest) = path.split_once('/')?;
+    let name = rest.rsplit('/').next()?;
+    ImageFormat::of_file(name)?;
+    match folder {
+        "credits" => Some(crate::credits::backgrounds::MAX_BYTES as u64),
+        "mic-avatar" => Some(crate::mic_avatar::MAX_BYTES as u64),
+        _ => None,
+    }
 }
 
 /// Reads `entry` through SHA-256 into `out`, at most one byte more than the manifest says; the size and hash must
@@ -112,6 +126,9 @@ pub(super) fn validate(path: &Path, limits: Limits) -> Result<(Manifest, Archive
         // Windows file names ignore case: one of the two would overwrite the other.
         if !paths.insert(file.path.to_uppercase()) {
             return Err(DuplicateName);
+        }
+        if image_cap(&file.path).is_some_and(|cap| file.size > cap) {
+            return Err(BackupError::ImageTooLarge);
         }
         expanded = expanded.saturating_add(file.size);
     }

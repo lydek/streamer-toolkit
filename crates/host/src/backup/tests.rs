@@ -810,6 +810,71 @@ async fn nothing_replaces_the_staged_backup_once_a_restore_is_confirmed() {
 }
 
 #[tokio::test]
+async fn a_restored_picture_above_the_upload_cap_is_refused_before_anything_is_staged() {
+    let background_cap = crate::credits::backgrounds::MAX_BYTES;
+    let avatar_cap = crate::mic_avatar::MAX_BYTES;
+    for (path, cap) in [
+        (
+            "credits/0190a1b2-0000-7000-8000-0000000000f1.png",
+            background_cap,
+        ),
+        (
+            "mic-avatar/0190a1b2-0000-7000-8000-0000000000f2.gif",
+            avatar_cap,
+        ),
+    ] {
+        let (dir, pool) = sample_folder("big-picture").await;
+        let target = dir.join(path);
+        // Exactly the cap restores.
+        fs::write(&target, vec![0; cap]).unwrap();
+        let exact = export(&pool, &dir, "1.2.3").await.unwrap();
+        fs::write(&target, vec![0; cap + 1]).unwrap();
+        let big = export(&pool, &dir, "1.2.3").await.unwrap();
+        pool.close().await;
+
+        stage_bytes(&dir, exact).await.unwrap();
+        let e = stage_bytes(&dir, big).await.unwrap_err();
+        assert!(matches!(e, BackupError::ImageTooLarge), "{path}: {e}");
+        assert!(
+            !dir.join(STAGING_DIR).exists(),
+            "{path}: nothing stays staged"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_manual_export_refuses_a_picture_a_restore_would_refuse_but_the_restore_backup_does_not()
+{
+    let (dir, pool) = sample_folder("export-big-picture").await;
+    let cap = crate::credits::backgrounds::MAX_BYTES;
+    fs::write(
+        dir.join("credits/0190a1b2-0000-7000-8000-0000000000f1.png"),
+        vec![0; cap + 1],
+    )
+    .unwrap();
+    let before = cache_files(&dir);
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    for uri in ["/api/admin/backup", "/api/admin/backup?contents=media"] {
+        let (status, body) = send(&app, "GET", uri, Body::empty()).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(body["code"], "backup.image_too_large", "{uri}");
+    }
+    assert_eq!(cache_files(&dir), before, "no backup file is left");
+    // Data only holds no pictures.
+    let (status, _) = send(
+        &app,
+        "GET",
+        "/api/admin/backup?contents=data",
+        Body::empty(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // What a restore saves first still goes through.
+    export(&pool, &dir, "1.2.3").await.unwrap();
+    pool.close().await;
+}
+
+#[tokio::test]
 async fn a_database_from_a_newer_version_is_refused_even_if_the_manifest_hides_it() {
     let (dir, pool) = sample_folder("newer").await;
     sqlx::query(
