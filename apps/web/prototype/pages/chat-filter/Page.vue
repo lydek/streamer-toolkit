@@ -350,10 +350,21 @@ h2#cf-recent {
   border-bottom: 1px solid var(--p-content-border-color);
 }
 
+/* A rule with number boxes in its hint is taller than one with plain text, so every name keeps the room of the
+   tallest (label, gap and a number box) and rows come out the same height. */
 .cf-name {
   display: grid;
+  align-content: center;
   gap: 0.25rem;
+  min-height: 4.25rem;
   min-width: 0;
+}
+
+/* A touch screen's number boxes are 44px tall. */
+@media (pointer: coarse) {
+  .cf-name {
+    min-height: 4.5rem;
+  }
 }
 
 .cf-name label,
@@ -364,7 +375,6 @@ h2#cf-recent {
 .cf-row > .end {
   grid-column: 2 / -1;
   justify-self: end;
-  align-self: end;
 }
 
 @media (max-width: 600px) {
