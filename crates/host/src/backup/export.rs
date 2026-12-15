@@ -12,7 +12,7 @@ use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 use super::{
     BOTH, BackupError, Content, FOLDERS, FORMAT, FileEntry, Limits, MANIFEST, MAX_ARCHIVE_BYTES,
     MAX_ENTRIES, MAX_MANIFEST_BYTES, Manifest, Records, SETTINGS, export_failed, room,
-    validate::allowed_path,
+    validate::{allowed_path, image_cap},
 };
 use crate::db::{self, SqlitePool};
 use toolkit_core::time::{self, Timestamp};
@@ -254,6 +254,23 @@ pub(super) fn check_settings(data_dir: &Path) -> Result<(), BackupError> {
     let text = fs::read(&path).map_err(export_failed)?;
     serde_json::from_slice::<toolkit_core::settings::Settings>(&text)
         .map_err(|e| export_failed(format!("{SETTINGS} cannot be read: {e}")))?;
+    Ok(())
+}
+
+/// A manual export refuses a picture a restore would refuse (see [`image_cap`]); the backup made before a restore
+/// does not, so a restore can still replace data that holds one.
+pub(super) fn check_images(data_dir: &Path) -> Result<(), BackupError> {
+    let mut files = Vec::new();
+    for folder in ["credits", "mic-avatar"] {
+        collect(&data_dir.join(folder), folder, &mut files)?;
+    }
+    for (name, path) in files {
+        if let Some(cap) = image_cap(&name)
+            && fs::metadata(path).map_err(export_failed)?.len() > cap
+        {
+            return Err(BackupError::ImageTooLarge);
+        }
+    }
     Ok(())
 }
 

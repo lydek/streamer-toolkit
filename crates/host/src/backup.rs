@@ -211,6 +211,9 @@ pub enum BackupError {
     /// Two files with the same name, ignoring case.
     #[error("backup.duplicate_name")]
     DuplicateName,
+    /// A picture in `credits/` or `mic-avatar/` larger than an upload there accepts; those are read whole.
+    #[error("backup.image_too_large")]
+    ImageTooLarge,
     /// Made by a newer version of the app.
     #[error("backup.newer_version")]
     NewerVersion,
@@ -253,6 +256,7 @@ impl BackupError {
             Self::NoSpace(_) => unreachable!("answered above"),
             Self::TooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "backup.too_large"),
             Self::Invalid => (StatusCode::BAD_REQUEST, "backup.invalid"),
+            Self::ImageTooLarge => (StatusCode::BAD_REQUEST, "backup.image_too_large"),
             Self::DuplicateName => (StatusCode::BAD_REQUEST, "backup.duplicate_name"),
             Self::NewerVersion => (StatusCode::BAD_REQUEST, "backup.newer_version"),
             Self::NothingStaged => (StatusCode::CONFLICT, "backup.nothing_staged"),
@@ -369,6 +373,7 @@ fn room(needed: u64, free: Option<u64>) -> Result<(), BackupError> {
     params(ExportQuery),
     responses(
         (status = 200, description = "The backup file", content_type = "application/octet-stream", body = String),
+        (status = 400, description = "`backup.image_too_large`: a picture larger than an upload accepts, which a restore would refuse", body = ErrorBody),
         (status = 413, description = "`backup.too_large`: more than a restore accepts (20 GB unpacked, 100,000 files)", body = ErrorBody),
         (status = 500, description = "`backup.export_failed`", body = ErrorBody),
         (status = 507, description = "`backup.no_space`, with `needed` (bytes): not enough free disk space", body = ErrorBody),
@@ -381,6 +386,11 @@ pub(crate) async fn export_backup(
     let contents = q.contents.map_or_else(both, |c| vec![c]);
     if contents.contains(&Content::Data)
         && let Err(e) = check_settings(&s.data_dir)
+    {
+        return e.response();
+    }
+    if contents.contains(&Content::Media)
+        && let Err(e) = check_images(&s.data_dir)
     {
         return e.response();
     }
@@ -499,7 +509,7 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
-use export::{check_settings, collect, export_file};
+use export::{check_images, check_settings, collect, export_file};
 use validate::stage;
 
 pub use apply::{apply_pending, restore_pending};

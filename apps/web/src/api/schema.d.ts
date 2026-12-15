@@ -9799,6 +9799,15 @@ export interface operations {
                     "application/octet-stream": string;
                 };
             };
+            /** @description `backup.image_too_large`: a picture larger than an upload accepts, which a restore would refuse */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description `backup.too_large`: more than a restore accepts (20 GB unpacked, 100,000 files) */
             413: {
                 headers: {
@@ -10043,7 +10052,7 @@ export interface operations {
                     "application/json": components["schemas"]["RestorePreview"];
                 };
             };
-            /** @description `backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version */
+            /** @description `backup.invalid`: damaged or not a backup; `backup.image_too_large`: a picture larger than an upload accepts; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version */
             400: {
                 headers: {
                     [name: string]: unknown;
