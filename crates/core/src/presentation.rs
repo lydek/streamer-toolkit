@@ -407,25 +407,29 @@ async fn play(presenter: Arc<Presenter>) {
                     _ => Outcome::Played,
                 };
                 tokio::select! {
-                    _ = tokio::time::sleep(show + presenter.gap) => full,
+                    _ = tokio::time::sleep(show) => full,
                     _ = stops.changed() => Outcome::Stopped,
                     _ = skips.changed() => Outcome::Skipped,
                 }
             }
         };
-        // A skip keeps the gap before the next item, whether it came while playing or while getting ready.
-        if outcome == Outcome::Skipped {
-            tokio::select! {
-                _ = tokio::time::sleep(presenter.gap) => {}
-                _ = stops.changed() => {}
-            }
-        }
+        // The item is over when it ends, so a skip or stop in the gap after it cannot touch its outcome.
         {
             let mut state = presenter.state.lock().unwrap();
             state.current = None;
             presenter.publish(&state);
         }
         report(done, outcome);
+        // The gap before the next item follows a finished or skipped item, not a stopped or declined one.
+        if matches!(
+            outcome,
+            Outcome::Played | Outcome::SoundMissing | Outcome::Skipped
+        ) {
+            tokio::select! {
+                _ = tokio::time::sleep(presenter.gap) => {}
+                _ = stops.changed() => {}
+            }
+        }
     }
 }
 

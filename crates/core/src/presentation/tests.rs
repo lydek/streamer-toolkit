@@ -432,6 +432,34 @@ async fn skip_ends_the_one_playing_and_the_next_follows_after_the_gap() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_skip_in_the_gap_after_an_item_leaves_it_played() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (out_tx, mut outcomes) = mpsc::unbounded_channel();
+    for n in 0..2 {
+        let out = out_tx.clone();
+        presenter.push(Item {
+            done: Some(Box::new(move |o| out.send((n, o)).unwrap())),
+            ..item(Stage::Alerts, 1000, &tx, n)
+        });
+    }
+    rx.recv().await.unwrap();
+    tokio::time::sleep(Duration::from_millis(1050)).await;
+    assert_eq!(
+        outcomes.recv().await.unwrap(),
+        (0, Outcome::Played),
+        "it finished before the gap"
+    );
+    assert_eq!(presenter.subscribe().borrow().current, None);
+    assert!(
+        !presenter.skip(|_| panic!("nothing is playing in the gap")),
+        "nothing to skip in the gap"
+    );
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(rx.recv().await.unwrap().0, 1, "the next one still follows");
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_skip_while_getting_ready_ends_it_unseen() {
     let presenter = Presenter::start(Duration::from_millis(100), |_| true);
     let (tx, mut rx) = mpsc::unbounded_channel();
