@@ -15,6 +15,19 @@ const settings = {
   exempt: { vips: true, subscribers: true, groups: [] },
 }
 
+test('every rule row is as tall as the others, with or without number boxes', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: settings }))
+  await page.goto('/admin/chat-filter')
+  const rows = page.locator('.cf-row[data-rule]')
+  await expect(rows).toHaveCount(6)
+  for (const width of [1280, 760]) {
+    await page.setViewportSize({ width, height: 900 })
+    const heights = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+    expect(Math.max(...heights) - Math.min(...heights), `${width}px: ${heights.join(', ')}`).toBeLessThanOrEqual(1)
+  }
+})
+
 test('on a phone each rule has its switch beside its name and the action under it; wider, it stays as it was', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/chat-filter', (r) => r.fulfill({ json: settings }))
