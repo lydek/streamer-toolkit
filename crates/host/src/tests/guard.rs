@@ -234,7 +234,6 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
         "/overlay/warnings",
         "/overlay/leaderboard",
         "/overlay/credits",
-        "/overlay/health",
         "/overlay/mic-avatar",
     ] {
         let res = app
@@ -253,6 +252,18 @@ async fn overlay_gets_overlay_csp_and_assets_get_cors() {
             "{page}"
         );
     }
+
+    // The health bar overlay is gone.
+    let res = app
+        .clone()
+        .oneshot(
+            get_req("/overlay/health/", "127.0.0.1:47810")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
 
     let res = app
         .clone()

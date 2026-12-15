@@ -1,7 +1,7 @@
 //! 虛擬形象's VTuber Plus connection: runs the `integrations` client with the saved address while the `avatar` module
 //! is on, and publishes `avatar.status` (kept in the snapshot, admin only). While the module is on and an install
-//! folder is set, it also reads VTuber Plus's `hp.txt` and publishes `avatar.health` (kept in the snapshot, for the
-//! health overlay too). The admin routes read and change the address and the folder; the caller adds the token check.
+//! folder is set, it also reads VTuber Plus's `hp.txt` and publishes `avatar.health` (kept in the snapshot, admin only).
+//! The admin routes read and change the address and the folder; the caller adds the token check.
 
 use std::{
     path::{Component, Path, PathBuf, Prefix},
