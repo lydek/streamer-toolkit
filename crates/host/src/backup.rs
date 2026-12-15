@@ -359,6 +359,11 @@ pub(crate) async fn export_backup(
     Query(q): Query<ExportQuery>,
 ) -> Response {
     let contents = q.contents.map_or_else(both, |c| vec![c]);
+    if contents.contains(&Content::Data)
+        && let Err(e) = check_settings(&s.data_dir)
+    {
+        return e.response();
+    }
     let limits = Limits {
         free_space: s.free_space,
         ..Limits::REAL
@@ -392,7 +397,10 @@ pub(crate) async fn export_backup(
 pub(crate) async fn sizes(State(s): State<Arc<BackupState>>) -> Response {
     let data_dir = s.data_dir.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let size = |path: &Path| fs::metadata(path).map_or(0, |m| m.len());
+        let size = |path: &Path| match fs::symlink_metadata(path) {
+            Ok(m) if m.file_type().is_file() => m.len(),
+            _ => 0,
+        };
         let data = Content::Data
             .items()
             .iter()
@@ -461,7 +469,7 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
-use export::{collect, export_file};
+use export::{check_settings, collect, export_file};
 use validate::stage;
 
 pub use apply::{apply_pending, restore_pending};
