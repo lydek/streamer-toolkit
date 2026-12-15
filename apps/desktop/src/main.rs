@@ -35,7 +35,13 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_opener::OpenerExt;
 use tracing_appender::{non_blocking::WorkerGuard, rolling};
-use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{
+    EnvFilter, Layer,
+    filter::{LevelFilter, Targets},
+    fmt,
+    layer::SubscriberExt,
+    util::SubscriberInitExt,
+};
 
 const ADMIN: &str = "admin";
 const PORT_PAGE: &str = "port";
@@ -319,6 +325,30 @@ fn start_port(is_dev: bool, first_run: bool, saved: impl FnOnce() -> u16) -> u16
     }
 }
 
+/// Crates that print whole OBS responses (browser source URLs with overlay tokens) or socket frames at trace.
+const QUIET_AT_TRACE: [&str; 5] = [
+    "obws",
+    "tungstenite",
+    "tokio_tungstenite",
+    "hyper",
+    "reqwest",
+];
+
+/// The log filter from `RUST_LOG` (info when unset or invalid).
+fn log_filter(env: Option<&str>) -> EnvFilter {
+    env.and_then(|directives| EnvFilter::try_new(directives).ok())
+        .unwrap_or_else(|| EnvFilter::new("info"))
+}
+
+/// Keeps [`QUIET_AT_TRACE`] and every module under them at info, whatever `RUST_LOG` says (`obws::client=trace`
+/// included): a filter of its own on each output, which the user's directives never reach.
+fn quiet_at_trace() -> Targets {
+    QUIET_AT_TRACE.into_iter().fold(
+        Targets::new().with_default(LevelFilter::TRACE),
+        |t, name| t.with_target(name, LevelFilter::INFO),
+    )
+}
+
 /// JSON lines, one file per day, the last `LOG_DAYS` kept. Dev builds also print to stderr.
 fn init_logs(dir: &Path) -> Option<WorkerGuard> {
     // tracing-appender prunes old files before it creates the folder, which prints an error on first start.
@@ -331,11 +361,20 @@ fn init_logs(dir: &Path) -> Option<WorkerGuard> {
         .build(dir)
         .ok()?;
     let (writer, guard) = tracing_appender::non_blocking(appender);
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    let console = cfg!(dev).then(|| fmt::layer().with_writer(std::io::stderr));
+    let filter = log_filter(std::env::var("RUST_LOG").ok().as_deref());
+    let console = cfg!(dev).then(|| {
+        fmt::layer()
+            .with_writer(std::io::stderr)
+            .with_filter(quiet_at_trace())
+    });
     tracing_subscriber::registry()
         .with(filter)
-        .with(fmt::layer().json().with_writer(writer))
+        .with(
+            fmt::layer()
+                .json()
+                .with_writer(writer)
+                .with_filter(quiet_at_trace()),
+        )
         .with(console)
         .init();
     Some(guard)
@@ -948,6 +987,55 @@ fn show_main_window(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use tracing_subscriber::{Layer, layer::SubscriberExt};
+
+    struct Count(Arc<AtomicUsize>);
+    impl<S: tracing::Subscriber> Layer<S> for Count {
+        fn on_event(&self, _: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// How many of one trace event per quiet crate and one from the toolkit get through `RUST_LOG=env`.
+    fn passed(env: Option<&str>) -> (usize, usize) {
+        let quiet = Arc::new(AtomicUsize::new(0));
+        let other = Arc::new(AtomicUsize::new(0));
+        for (count, target) in [(&quiet, "obws::client"), (&other, "toolkit::host")] {
+            let subscriber = tracing_subscriber::registry()
+                .with(super::log_filter(env))
+                .with(Count(count.clone()).with_filter(super::quiet_at_trace()));
+            tracing::subscriber::with_default(subscriber, || match target {
+                "obws::client" => {
+                    tracing::trace!(target: "obws::client", "full response");
+                    tracing::trace!(target: "tungstenite::protocol", "frame");
+                    tracing::trace!(target: "tokio_tungstenite", "frame");
+                    tracing::trace!(target: "hyper::proto::h1", "headers");
+                    tracing::trace!(target: "reqwest::connect", "url");
+                }
+                _ => tracing::trace!(target: "toolkit::host", "detail"),
+            });
+        }
+        (quiet.load(Ordering::SeqCst), other.load(Ordering::SeqCst))
+    }
+
+    #[test]
+    fn trace_never_lifts_the_crates_that_print_tokens_or_frames() {
+        for env in [
+            "trace",
+            "obws=trace",
+            "obws::client=trace",
+            "obws=trace,tungstenite=trace,hyper::proto=trace",
+        ] {
+            assert_eq!(passed(Some(env)).0, 0, "RUST_LOG={env}");
+        }
+        assert_eq!(passed(Some("trace")).1, 1, "other modules' trace stays");
+        assert_eq!(passed(None), (0, 0), "info by default");
+    }
+
     #[test]
     fn the_release_admin_window_gets_the_dev_permissions() {
         let dev: serde_json::Value =
