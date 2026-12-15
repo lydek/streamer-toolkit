@@ -344,6 +344,54 @@ async fn a_stale_skip_does_nothing_so_a_double_click_skips_once() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn skip_plays_the_next_clip_and_the_player_idles_when_none_is_left() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    for _ in 0..3 {
+        service.add(KNOWN).await.unwrap();
+    }
+    after(1).await;
+    for waiting in [1, 0] {
+        service.skip(&session(&service));
+        after(1).await;
+        assert_eq!(service.playback().state, State::Loading);
+        assert_eq!(service.list().len(), waiting);
+    }
+
+    // The last clip: skipping it leaves nothing playing, and the next one added starts at once.
+    service.skip(&session(&service));
+    after(1).await;
+    assert_eq!(service.playback().state, State::Idle);
+    service.add(KNOWN).await.unwrap();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Loading);
+}
+
+#[tokio::test(start_paused = true)]
+async fn skip_advances_again_after_a_stop_and_a_play() {
+    let (service, _, _tmp) = service(FakeLookup::new(None));
+    for _ in 0..3 {
+        service.add(KNOWN).await.unwrap();
+    }
+    after(1).await;
+    // The emergency stop (or a mode pause) keeps the queue and does not advance by itself, skip included.
+    service.stop();
+    after(1).await;
+    service.skip(&session(&service));
+    after(1).await;
+    assert_eq!(service.playback().state, State::Stopped);
+    assert_eq!(service.list().len(), 2);
+
+    service.play();
+    after(1).await;
+    assert_eq!(service.playback().state, State::Loading);
+    assert_eq!(service.list().len(), 1);
+    service.skip(&session(&service));
+    after(1).await;
+    assert_eq!(service.playback().state, State::Loading);
+    assert_eq!(service.list().len(), 0, "skip played the last waiting clip");
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_old_deadline_never_restarts_a_stopped_or_replayed_clip() {
     let (service, _, _tmp) = service(FakeLookup::new(None));
     service.add(KNOWN).await.unwrap();

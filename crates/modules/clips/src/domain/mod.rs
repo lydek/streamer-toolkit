@@ -93,8 +93,6 @@ pub(crate) enum ChatCommand {
     Shoutout(String),
     /// `!replay`: the current or last clip again.
     Replay,
-    /// `!stop`: stops the playing clip.
-    Stop,
 }
 
 /// The command `text` starts with (ignoring case); `!so` needs a valid login after it. `None` for anything else.
@@ -104,7 +102,6 @@ pub(crate) fn chat_command(text: &str) -> Option<ChatCommand> {
     match first.as_str() {
         "so" => parse_login(words.next()?).map(ChatCommand::Shoutout),
         "replay" => Some(ChatCommand::Replay),
-        "stop" => Some(ChatCommand::Stop),
         _ => None,
     }
 }
@@ -211,14 +208,17 @@ mod tests {
             Some(ChatCommand::Shoutout("twitch".into()))
         );
         assert_eq!(chat_command("!replay"), Some(ChatCommand::Replay));
-        assert_eq!(chat_command("  !Stop now"), Some(ChatCommand::Stop));
+        assert_eq!(chat_command("  !Replay now"), Some(ChatCommand::Replay));
         for text in [
+            // There is no stop command, and `!skip` is not an alias for one.
+            "!stop",
+            "!skip",
             "!so",
             "!so bad&name",
             "so twitch",
             "!soon twitch",
             "!replaying",
-            "hello !stop",
+            "hello !replay",
             "",
         ] {
             assert_eq!(chat_command(text), None, "{text}");

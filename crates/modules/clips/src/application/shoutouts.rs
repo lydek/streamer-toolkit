@@ -27,12 +27,6 @@ pub const COMMANDS: &[Declared] = &[
         default_name: "replay",
         fixed: Some(Allowed::Moderator),
     },
-    Declared {
-        key: "clips.stop",
-        module: modules::CLIPS,
-        default_name: "stop",
-        fixed: Some(Allowed::Moderator),
-    },
 ];
 
 type Answer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -289,7 +283,7 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
         });
     }
 
-    /// `!so <login>`, `!replay` and `!stop` from the broadcaster or a moderator of this channel; anyone else, a
+    /// `!so <login>` and `!replay` from the broadcaster or a moderator of this channel; anyone else, a
     /// shared chat's other channel and chat not from Twitch (simulated) are ignored. Nothing is said back in chat, so an unknown
     /// channel only shows in the log.
     pub fn receive_chat(self: &Arc<Self>, message: &ChatMessage, source: Source) {
@@ -302,7 +296,6 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
         let key = match command {
             ChatCommand::Shoutout(_) => "clips.so",
             ChatCommand::Replay => "clips.replay",
-            ChatCommand::Stop => "clips.stop",
         };
         if self.off.contains(&key) {
             return;
@@ -324,7 +317,6 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
                     self.clips.replay(&session);
                 }
             }
-            ChatCommand::Stop => self.clips.stop(),
         }
     }
 

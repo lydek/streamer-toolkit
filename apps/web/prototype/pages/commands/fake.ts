@@ -28,7 +28,6 @@ const others = [
   other('music', 'play', 'subscriber'),
   other('clips', 'so', 'moderator', true),
   other('clips', 'replay', 'moderator', true),
-  other('clips', 'stop', 'moderator', true),
   other('counter', '死亡'),
   other('counter', '死亡 +1', 'moderator'),
   other('counter', '抓包'),

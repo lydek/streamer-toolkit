@@ -303,7 +303,7 @@ impl ClipsService {
         self.0.send(Command::Skip(session_id.into()));
     }
 
-    /// A manual stop (button, chat command, emergency stop); ends a hold.
+    /// The emergency stop; ends a hold. The admin page and chat have no stop: skip plays the next clip.
     pub fn stop(&self) {
         self.0.send(Command::Stop);
     }

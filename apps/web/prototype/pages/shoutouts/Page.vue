@@ -38,7 +38,7 @@
         <Button type="submit" :label="t('shoutouts.add')" :disabled="busy" />
       </form>
 
-      <!-- A failed reload keeps what was loaded, so the stop button stays. -->
+      <!-- A failed reload keeps what was loaded, so the controls stay. -->
       <p v-if="failed" role="alert">{{ failed }}</p>
       <p v-else-if="!clips">{{ t('app.loading') }}</p>
       <section v-if="clips" class="tbl-wrap now" aria-labelledby="so-player">
@@ -174,7 +174,7 @@
               </span>
             </FormRow>
             <p class="muted commands" data-commands>
-              {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>、<code>!stop</code>
+              {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>
             </p>
           </FormPanel>
         </div>
@@ -207,7 +207,7 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import { requestScopes } from '../../../src/admin/scopes'
 import { vFilled } from '../../../src/admin/validity'
 
-type Command = 'play' | 'replay' | 'skip' | 'stop'
+type Command = 'play' | 'replay' | 'skip'
 
 /** Sending a Twitch shoutout needs it; without it a shoutout only queues the clip. */
 const SCOPE = 'moderator:manage:shoutouts'
@@ -229,10 +229,10 @@ const seconds = (ms: number) => Math.round(ms / 1000)
 const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(seconds(ms) % 60).padStart(2, '0')}`
 const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
-// 模式 paused the clips: play and stop both end that, whatever is queued.
+// 模式 paused the clips: play ends that, whatever is queued.
 const held = computed(() => !!clips.value?.held)
 const canPlay = computed(() => held.value || (!!clips.value && !active.value && clips.value.queue.length > 0))
-// The player's four icon buttons; the label is their accessible name and tooltip.
+// The player's three icon buttons; the label is their accessible name and tooltip.
 const controls = computed(() => {
   const session = !!clips.value?.sessionId
   return (
@@ -240,7 +240,6 @@ const controls = computed(() => {
       ['play', 'pi pi-play', !canPlay.value],
       ['replay', 'pi pi-replay', !session],
       ['skip', 'pi pi-step-forward', !active.value || !session],
-      ['stop', 'pi pi-stop', !active.value && !held.value],
     ] as const
   ).map(([command, icon, disabled]) => ({ command, icon, disabled, label: t(`shoutouts.${command}`) }))
 })

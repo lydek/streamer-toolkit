@@ -357,8 +357,8 @@ fn session_command(
     }
 }
 
-/// Moves on to the next clip. Does nothing unless `sessionId` is the current, playing session, so a double click
-/// skips once.
+/// Moves on to the next clip, or to idle when the queue is empty. Does nothing unless `sessionId` is the current,
+/// playing session, so a double click skips once.
 #[utoipa::path(
     post,
     path = "/api/admin/clips/skip",
@@ -388,7 +388,8 @@ pub(crate) async fn replay_clip(
     session_command(body, |id| s.replay(id))
 }
 
-/// Stops the current clip; nothing more plays until play or replay.
+/// Stops the current clip; nothing more plays until play or replay. For the emergency stop and the mode pause: the
+/// admin page has no stop button, since skip plays the next clip.
 #[utoipa::path(
     post,
     path = "/api/admin/clips/stop",

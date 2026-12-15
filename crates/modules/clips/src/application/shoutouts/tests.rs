@@ -264,7 +264,7 @@ fn chat(text: &str, badges: Vec<toolkit_core::events::ChatBadge>) -> ChatMessage
 }
 
 #[tokio::test(start_paused = true)]
-async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
+async fn moderators_use_so_and_replay_from_chat_and_viewers_cannot() {
     use toolkit_core::events::{ChatBadge, SharedChannel};
     let s = setup();
     let so = |badges| chat("!so @twitch", badges);
@@ -307,19 +307,18 @@ async fn moderators_use_so_replay_and_stop_from_chat_and_viewers_cannot() {
     let first = s.clips.playback();
     assert_eq!(first.clip.as_ref().unwrap().id, KNOWN);
 
-    let mut broadcaster = chat("!stop", Vec::new());
-    broadcaster.user_id = "1".into();
-    s.service
-        .receive_chat(&chat("!stop", Vec::new()), Source::Twitch);
-    settle().await;
-    assert_eq!(
-        s.clips.playback().state,
-        crate::application::State::Loading,
-        "a viewer cannot stop"
-    );
-    s.service.receive_chat(&broadcaster, Source::Twitch);
-    settle().await;
-    assert_eq!(s.clips.playback().state, crate::application::State::Stopped);
+    // There is no stop or skip command: not even the broadcaster's changes the player.
+    for text in ["!stop", "!skip"] {
+        let mut broadcaster = chat(text, Vec::new());
+        broadcaster.user_id = "1".into();
+        s.service.receive_chat(&broadcaster, Source::Twitch);
+        settle().await;
+        assert_eq!(
+            s.clips.playback().state,
+            crate::application::State::Loading,
+            "{text} does nothing"
+        );
+    }
 
     s.service
         .receive_chat(&chat("!replay", vec![ChatBadge::Moderator]), Source::Twitch);
