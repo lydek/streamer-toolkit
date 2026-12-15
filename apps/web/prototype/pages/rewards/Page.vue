@@ -18,7 +18,7 @@
               <th scope="col">{{ t('rewards.reward') }}</th>
               <th scope="col" class="num">{{ t('rewards.cost') }}</th>
               <th scope="col">{{ t('rewards.cooldown') }}</th>
-              <th scope="col">{{ t('rewards.usedBy') }}</th>
+              <th scope="col">{{ t('rewards.drawer.heading') }}</th>
               <th scope="col">{{ t('rewards.state.heading') }}</th>
               <th scope="col"><span class="sr-only">{{ t('rewards.actions') }}</span></th>
             </tr>
@@ -26,20 +26,25 @@
           <tbody>
             <tr v-for="r in rewards" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
               <th scope="row" :data-label="t('rewards.reward')">
-                <span class="name">
+                <button type="button" class="name" :aria-label="t('rewards.drawer.open', { name: r.title })" @click="openDrawer(r)">
                   <span class="swatch" :style="{ background: r.background_color }" aria-hidden="true"></span>
                   <span>
                     <b>{{ r.title }}</b>
                     <small>{{ detail(r) }}</small>
                   </span>
-                </span>
+                </button>
               </th>
               <td :data-label="t('rewards.cost')" class="num">{{ n(r.cost) }}</td>
               <td :data-label="t('rewards.cooldown')">{{ cooldown(r.cooldown_seconds) }}</td>
-              <td :data-label="t('rewards.usedBy')">
-                <span v-if="usedBy(r.id).length" class="used">
-                  <span v-for="u in usedBy(r.id)" :key="u">{{ u }}</span>
-                </span>
+              <td :data-label="t('rewards.drawer.heading')">
+                <Button
+                  v-if="bindings.count(r.id)"
+                  :label="t('rewards.drawer.count', { count: bindings.count(r.id) })"
+                  :aria-label="t('rewards.drawer.countLabel', { name: r.title, count: bindings.count(r.id) })"
+                  text
+                  class="count"
+                  @click="openDrawer(r)"
+                />
                 <span v-else class="muted">{{ t('rewards.unused') }}</span>
               </td>
               <template v-if="r.manageable">
@@ -68,6 +73,7 @@
         <p class="note">{{ t('rewards.note') }}</p>
       </section>
     </div>
+    <RewardDrawer ref="drawer" :rewards="rewards ?? []" :store="bindings" :catalog="catalog" :saving="busy" @state="setState" @edit="edit" />
     <RewardDialog ref="dialog" @saved="reload" />
     <TakeoverDialog ref="takeover" @done="reloadAll" />
   </FullPage>
@@ -87,6 +93,8 @@ import { errorToast } from '../../../src/admin/toasts'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import RewardDialog from '../../../src/admin/RewardDialog.vue'
 import TakeoverDialog from '../../../src/admin/TakeoverDialog.vue'
+import RewardDrawer from './RewardDrawer.vue'
+import { type Binding, type Catalog, SAMPLES, SAMPLE_COMBOS, useBindings } from './bindings'
 
 type Reward = Schemas['ChannelReward']
 // Twitch's limit of custom rewards per channel.
@@ -103,9 +111,11 @@ const library = shallowRef<Schemas['SoundLibrary']>()
 const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
 const interactions = shallowRef<Schemas['InteractionBody'][]>([])
+const counters = shallowRef<Schemas['CounterBody'][]>([])
 
 const full = computed(() => (rewards.value?.length ?? 0) >= MAX_REWARDS)
 const dialog = ref<InstanceType<typeof RewardDialog>>()
+const drawer = ref<InstanceType<typeof RewardDrawer>>()
 const takeover = ref<InstanceType<typeof TakeoverDialog>>()
 const titles = computed(() => rewards.value?.map((x) => x.title) ?? [])
 const status = computed(() => {
@@ -153,6 +163,37 @@ async function load() {
   rewards.value = list
 }
 
+// Every action bound to a reward, for its drawer: read from what the pages already say, kept in memory when changed.
+const bindings = useBindings((id): Binding[] => {
+  const seeds: Binding[] = []
+  if (checkinReward.value === id) seeds.push({ id: `${id}:checkin`, kind: 'checkin', enabled: true })
+  if (songRewards.value.reward_id === id) seeds.push({ id: `${id}:song`, kind: 'song', enabled: true, value: 'request' })
+  if (songRewards.value.random_reward_id === id) seeds.push({ id: `${id}:song-random`, kind: 'song', enabled: true, value: 'random' })
+  const sound = [library.value?.slots[`reward.${id}`]].flat()[0]
+  if (sound && sound !== 'silent') seeds.push({ id: `${id}:sound`, kind: 'sound', enabled: true, value: sound })
+  const rule = rules.value.find((r) => r.reward_id === id)
+  if (rule) seeds.push({ id: `${id}:media`, kind: 'media', enabled: true, value: rule.media_id })
+  for (const i of interactions.value) {
+    if (i.triggers.some((tr) => tr.kind === 'reward' && tr.reward_id === id)) seeds.push({ id: `${id}:avatar:${i.id}`, kind: 'avatar', enabled: true, value: i.id })
+  }
+  return [...seeds, ...(SAMPLES[id] ?? [])]
+})
+
+const catalog = computed<Catalog>(() => ({
+  sound: (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })),
+  soundCombo: SAMPLE_COMBOS,
+  media: media.value.map((m) => ({ value: m.id, label: m.title })),
+  avatar: interactions.value.map((i) => ({ value: i.id, label: i.name })),
+  checkin: [],
+  song: [
+    { value: 'request', label: t('rewards.used.songs') },
+    { value: 'random', label: t('rewards.used.random_song') },
+  ],
+  counter: counters.value.map((c) => ({ value: c.id, label: c.name })),
+}))
+
+const openDrawer = (r: Reward) => drawer.value?.open(r.id)
+
 function edit(r?: Reward) {
   dialog.value?.open(r, titles.value, r ? usedBy(r.id) : [])
 }
@@ -189,6 +230,7 @@ function loadUses() {
   void api(client.GET('/api/admin/screen-tools/media')).then((m) => (media.value = m), () => {})
   void api(client.GET('/api/admin/screen-tools/media-rules')).then((r) => (rules.value = r), () => {})
   void api(client.GET('/api/admin/avatar/interactions')).then((i) => (interactions.value = i), () => {})
+  void api(client.GET('/api/admin/counters')).then((c) => (counters.value = c), () => {})
 }
 
 // A takeover also moves what used the original.
@@ -229,11 +271,27 @@ small {
   font-size: 0.8125rem;
 }
 
+/* The reward's name opens its drawer: a button that reads as the plain name. */
 .name {
   display: inline-flex;
   gap: 0.625rem;
   align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+
+.name:hover b {
+  text-decoration: underline;
+}
+
+.count {
+  padding-inline: 0.5rem;
 }
 
 .name > span:last-child {
