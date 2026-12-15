@@ -1,7 +1,7 @@
 //! Admin routes for the OBS connection, scenes, items and inputs, and the remote console's part; the caller adds
 //! the token check.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 use axum::{
     Json, Router,
@@ -514,6 +514,7 @@ pub(crate) async fn update_obs(
     if !valid_host(&host) || body.port == 0 {
         return error(StatusCode::BAD_REQUEST, "obs.invalid_address");
     }
+    let _saving = link.saving.lock().unwrap_or_else(PoisonError::into_inner);
     if settings::update(&link.data_dir, |s| {
         s.obs.host = host;
         s.obs.port = body.port;
