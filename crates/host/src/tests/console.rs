@@ -1024,6 +1024,47 @@ async fn next_json(socket: &mut Socket) -> serde_json::Value {
 }
 
 #[tokio::test]
+async fn a_page_that_stops_reading_is_dropped_instead_of_holding_the_stream() {
+    let dir = folder();
+    let bus = Arc::new(EventBus::default());
+    let (console, port) = start(dir.path(), None, bus.clone()).await;
+    let cookie = paired(&console, port, "OBS").await;
+    let h = host(port);
+    let mut req = format!("ws://{h}/ws/console")
+        .into_client_request()
+        .unwrap();
+    req.headers_mut()
+        .insert(header::ORIGIN, format!("http://{h}").parse().unwrap());
+    req.headers_mut()
+        .insert(header::COOKIE, cookie.parse().unwrap());
+    let (mut socket, _) = tokio_tungstenite::connect_async(req).await.unwrap();
+    assert_eq!(next_json(&mut socket).await["type"], "snapshot");
+    // The page reads nothing from here on, while events keep coming until its buffers are full.
+    let filler = "x".repeat(512 * 1024);
+    for n in 0..100 {
+        bus.publish(toolkit_core::bus::Event {
+            id: format!("e{n}"),
+            event_type: "chat.message",
+            version: 1,
+            occurred_at: String::new(),
+            source: toolkit_core::events::Source::System,
+            payload: serde_json::json!({ "text": filler }),
+        });
+    }
+    // Past the send timeout the Host has dropped the socket, so reading what was buffered ends.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let ended = tokio::time::timeout(Duration::from_secs(10), async {
+        while let Some(Ok(message)) = futures_util::StreamExt::next(&mut socket).await {
+            if matches!(message, tungstenite::Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(ended.is_ok(), "the stream still holds the stuck page");
+}
+
+#[tokio::test]
 async fn the_event_stream_sends_only_the_listed_events_and_no_twitch_details() {
     let (_app, port, cookie) = host_with_console().await;
     let h = host(port);
