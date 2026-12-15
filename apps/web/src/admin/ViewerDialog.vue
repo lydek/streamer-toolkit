@@ -96,7 +96,7 @@ const addGroup = ref<{ $el: HTMLElement }>()
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const fail = (e: unknown) => toast.add(errorToast(message(e)))
-const twitchRoles = computed(() => (['moderator', 'vip', 'subscriber'] as const).filter((r) => viewer.value?.[r]))
+const twitchRoles = computed(() => (['broadcaster', 'moderator', 'vip', 'subscriber'] as const).filter((r) => viewer.value?.[r]))
 const mine = computed(() => viewer.value?.groups?.filter((g) => g.member) ?? [])
 const rest = computed(() => viewer.value?.groups?.filter((g) => !g.member) ?? [])
 // The button names the day: a wrong check-in cannot be removed.

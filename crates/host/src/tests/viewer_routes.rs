@@ -93,28 +93,29 @@ async fn fake_helix(channel: Channel) -> String {
     url
 }
 
-/// A signed-in Host whose directory holds viewers 1–5 (1 seen longest ago), viewer 5 an old VIP.
+/// A signed-in Host whose directory holds viewers 1–5 (1 seen longest ago), viewer 5 an old VIP and viewer 2 the broadcaster.
 async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) -> Router {
     let tmp = db_tempdir();
     let dir = tmp.path().to_path_buf();
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
     let mut config = test_config();
     config.db = db::open(&dir).await.unwrap();
-    for (id, login, name, vip) in [
-        ("1", "mod_one", "阿凱", false),
-        ("2", "mod_two", "Berry", false),
-        ("3", "vip_one", "小魚", false),
-        ("4", "sub_one", "橘子", false),
-        ("5", "old_vip", "old_vip", true),
+    for (id, login, name, vip, broadcaster) in [
+        ("1", "mod_one", "阿凱", false, false),
+        ("2", "mod_two", "Berry", false, true),
+        ("3", "vip_one", "小魚", false, false),
+        ("4", "sub_one", "橘子", false, false),
+        ("5", "old_vip", "old_vip", true, false),
     ] {
         sqlx::query(
-            "INSERT INTO viewers (twitch_user_id, login, display_name, vip, first_seen_at, last_seen_at) \
-             VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO viewers (twitch_user_id, login, display_name, vip, broadcaster, first_seen_at, last_seen_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(id)
         .bind(login)
         .bind(name)
         .bind(vip)
+        .bind(broadcaster)
         .bind(format!("2026-11-0{id}T10:00:00.000000Z"))
         .bind(format!("2026-11-0{id}T10:00:00.000000Z"))
         .execute(&config.db)
@@ -214,12 +215,16 @@ async fn the_list_searches_filters_and_pages_together_most_recently_seen_first()
     assert_eq!(ids(&get_list("?search=d%25").await), Vec::<&str>::new());
 
     assert_eq!(ids(&get_list("?role=vip").await), ["5"]);
+    let broadcaster = get_list("?role=broadcaster").await;
+    assert_eq!(ids(&broadcaster), ["2"]);
+    assert_eq!(broadcaster["items"][0]["broadcaster"], true);
+    assert_eq!(all["items"][0]["broadcaster"], false);
     assert_eq!(
         ids(&get_list("?role=vip&search=mod").await),
         Vec::<&str>::new()
     );
 
-    for bad in ["?role=broadcaster", "?limit=0", "?limit=201", "?offset=-1"] {
+    for bad in ["?role=admin", "?limit=0", "?limit=201", "?offset=-1"] {
         let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{bad}")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
         assert_eq!(body["code"], "viewers.invalid_query", "{bad}");
@@ -276,6 +281,8 @@ async fn a_back_fill_and_a_deduction_show_in_the_details_and_the_histories() {
     };
     let before = details("1").await;
     assert_eq!(before["first_seen_at"], "2026-11-01T10:00:00.000Z");
+    assert_eq!(before["broadcaster"], false);
+    assert_eq!(details("2").await["broadcaster"], true);
     assert_eq!(before["checkin"]["viewer_id"], serde_json::Value::Null);
     assert_eq!(before["checkin"]["total"], 0);
     assert_eq!(before["history"], serde_json::json!([]));

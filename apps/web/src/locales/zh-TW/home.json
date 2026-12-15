@@ -359,6 +359,7 @@
     "role": "身分",
     "roles": {
       "all": "全部",
+      "broadcaster": "實況主",
       "subscriber": "訂閱者",
       "moderator": "管理員",
       "vip": "VIP",

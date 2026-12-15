@@ -13,8 +13,8 @@ export interface Viewer {
   name: string
   login: string
   color: string
-  /** Twitch's own role: `subscriber`, `moderator` or `vip`. */
-  twitch?: 'subscriber' | 'moderator' | 'vip'
+  /** Twitch's own role: `broadcaster`, `subscriber`, `moderator` or `vip`. */
+  twitch?: 'broadcaster' | 'subscriber' | 'moderator' | 'vip'
   groups: Group[]
   test: boolean
   checkins: number
@@ -32,6 +32,7 @@ export const groups = reactive<Group[]>([
 ])
 
 export const viewers = reactive<Viewer[]>([
+  { name: '示範實況主', login: 'demo_streamer', color: '#5a4f3f', twitch: 'broadcaster', groups: [], test: false, checkins: 0, stamps: 0, card: '0 / 10', guessed: 0, firstSeen: '2025/01/05', lastSeen: '今天' },
   { name: '小魚', login: 'fish_tw', color: '#3a3f6b', twitch: 'subscriber', groups: [groups[0]!], test: false, checkins: 47, stamps: 12, card: '7 / 10', guessed: 3, firstSeen: '2025/03/02', lastSeen: '今天' },
   { name: '阿凱', login: 'kai_0921', color: '#3f5a4a', twitch: 'moderator', groups: [], test: false, checkins: 30, stamps: 8, card: '0 / 10', guessed: 0, firstSeen: '2025/04/11', lastSeen: '今天' },
   { name: '莓莓', login: 'berry_b', color: '#5a3f4f', twitch: 'vip', groups: [groups[1]!], test: false, checkins: 13, stamps: 3, card: '3 / 10', guessed: 1, firstSeen: '2025/06/20', lastSeen: '11/16' },

@@ -19,6 +19,7 @@ const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Sche
   login: `login_${id}`,
   display_name: `名字 ${id}`,
   avatar_url: null,
+  broadcaster: false,
   moderator: false,
   vip: false,
   subscriber: false,
@@ -63,6 +64,21 @@ describe('觀眾清單', () => {
     expect(first.findAll('.role').map((r) => r.text())).toEqual([t('viewers.roles.moderator'), t('viewers.roles.subscriber')])
     expect(first.text()).toContain(t('viewers.today'))
     expect(second.text()).toContain('2020/3/2')
+  })
+
+  it('shows the broadcaster role, and the filter says 全部 until a role is picked', async () => {
+    answer = { ...answer, items: [viewer('1', { broadcaster: true, subscriber: true })] }
+    const w = await page()
+    expect(w.find('tbody tr').findAll('.role').map((r) => r.text())).toEqual([t('viewers.roles.broadcaster'), t('viewers.roles.subscriber')])
+    expect(w.findComponent(Select).text()).toBe(t('viewers.roles.all'))
+    w.findComponent(Select).vm.$emit('update:modelValue', 'broadcaster')
+    await button(w, t('viewers.searchButton')).trigger('submit')
+    await flushPromises()
+    expect(query()).toMatchObject({ role: 'broadcaster' })
+    w.findComponent(Select).vm.$emit('update:modelValue', 'all')
+    await button(w, t('viewers.searchButton')).trigger('submit')
+    await flushPromises()
+    expect(query()).toMatchObject({ role: undefined })
   })
 
   it('leaves out the check-in and counter columns when there is nothing for them', async () => {
@@ -124,6 +140,7 @@ describe('觀眾詳細', () => {
     login: 'login_1',
     display_name: '名字 1',
     avatar_url: null,
+    broadcaster: false,
     moderator: false,
     vip: true,
     subscriber: false,
@@ -188,6 +205,12 @@ describe('觀眾詳細', () => {
       ['/api/admin/checkin/viewers/{id}/check-ins', { id: 'c9' }, { date: null }],
       ['/api/admin/checkin/viewers/{id}/deductions', { id: 'c9' }, { amount: 1, reason: '' }],
     ])
+  })
+
+  it('shows the broadcaster role of a viewer', async () => {
+    shown = details({ broadcaster: true })
+    const w = await open()
+    expect(w.find('.viewer-dialog .roles').text()).toContain(t('viewers.roles.broadcaster'))
   })
 
   it('leaves out every check-in block with check-ins off', async () => {

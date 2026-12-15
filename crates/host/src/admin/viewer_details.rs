@@ -19,6 +19,7 @@ pub(crate) struct ViewerDetails {
     display_name: String,
     #[schema(nullable)]
     avatar_url: Option<String>,
+    broadcaster: bool,
     moderator: bool,
     vip: bool,
     subscriber: bool,
@@ -248,6 +249,7 @@ async fn details(s: &AdminState, id: &str) -> Result<Option<ViewerDetails>, sqlx
         login: v.login,
         display_name: v.display_name,
         avatar_url: v.avatar_url,
+        broadcaster: v.broadcaster,
         moderator: v.moderator,
         vip: v.vip,
         subscriber: v.subscriber,

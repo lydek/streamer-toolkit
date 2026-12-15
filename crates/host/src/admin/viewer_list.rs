@@ -38,6 +38,7 @@ pub(crate) fn routes(state: Arc<AdminState>) -> Router {
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ViewerRole {
+    Broadcaster,
     Moderator,
     Vip,
     Subscriber,
@@ -67,6 +68,7 @@ pub(crate) struct ViewerListItem {
     display_name: String,
     #[schema(nullable)]
     avatar_url: Option<String>,
+    broadcaster: bool,
     moderator: bool,
     vip: bool,
     subscriber: bool,
@@ -131,6 +133,7 @@ pub(super) async fn list_viewer_directory(
     let listing = viewers::Listing {
         search: q.search.as_deref().unwrap_or_default(),
         role: q.role.map(|r| match r {
+            ViewerRole::Broadcaster => viewers::RoleFilter::Broadcaster,
             ViewerRole::Moderator => viewers::RoleFilter::Moderator,
             ViewerRole::Vip => viewers::RoleFilter::Vip,
             ViewerRole::Subscriber => viewers::RoleFilter::Subscriber,
@@ -189,6 +192,7 @@ pub(super) async fn list_viewer_directory(
             login: v.login,
             display_name: v.display_name,
             avatar_url: v.avatar_url,
+            broadcaster: v.broadcaster,
             moderator: v.moderator,
             vip: v.vip,
             subscriber: v.subscriber,

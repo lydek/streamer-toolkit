@@ -9179,6 +9179,7 @@ export interface components {
         /** @description Names are raw viewer text: escape them when rendering. */
         ViewerDetails: {
             avatar_url?: string | null;
+            broadcaster: boolean;
             checkin?: components["schemas"]["ViewerCheckin"] | null;
             /** @description Every per-viewer counter; empty with counters off. */
             counters: components["schemas"]["ViewerCounterCount"][];
@@ -9259,6 +9260,7 @@ export interface components {
         /** @description One viewer of the list. Names are viewer text: render them as text. */
         ViewerListItem: {
             avatar_url?: string | null;
+            broadcaster: boolean;
             /**
              * Format: int64
              * @description Lifetime check-ins; 0 while check-ins are off.
@@ -20663,7 +20665,7 @@ export interface operations {
             query?: {
                 /** @description Part of the login or display name. */
                 search?: string;
-                role?: "moderator" | "vip" | "subscriber" | "test";
+                role?: "broadcaster" | "moderator" | "vip" | "subscriber" | "test";
                 /** @description A custom group's ID; ignored with custom groups off. */
                 group?: string;
                 offset?: number;
