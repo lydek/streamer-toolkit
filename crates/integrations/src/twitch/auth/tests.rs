@@ -343,6 +343,69 @@ async fn a_sign_in_finishing_during_a_refresh_is_the_token_kept() {
     );
 }
 
+/// A store whose writes take a while and say when one starts, to cancel a sign-in in the middle of its write.
+struct SlowStore {
+    inner: MemoryStore,
+    writing: std::sync::atomic::AtomicBool,
+}
+
+impl crate::secrets::SecretStore for SlowStore {
+    fn read(&self) -> Result<Option<String>, crate::secrets::SecretStoreError> {
+        self.inner.read()
+    }
+    fn write(&self, value: &str) -> Result<(), crate::secrets::SecretStoreError> {
+        self.writing.store(true, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(300));
+        self.inner.write(value)
+    }
+    fn delete(&self) -> Result<(), crate::secrets::SecretStoreError> {
+        self.inner.delete()
+    }
+}
+
+#[tokio::test]
+async fn cancelling_a_sign_in_while_its_token_is_written_leaves_the_earlier_one_stored() {
+    for earlier in [Some("refresh-1"), None] {
+        let inner = MemoryStore::default();
+        if earlier.is_some() {
+            *inner.value.lock().unwrap() = signed_in_store().value.lock().unwrap().clone();
+        }
+        let store = Arc::new(SlowStore {
+            inner,
+            writing: false.into(),
+        });
+        let auth = TwitchAuth::new(
+            "client".into(),
+            &racing_oauth(Duration::ZERO).await,
+            tls::https_client(tls::client_config().unwrap()),
+            store.clone(),
+        );
+        let mut account = auth.account();
+        auth.start_login(&[]).await.unwrap();
+        until("the token write", || store.writing.load(Ordering::SeqCst)).await;
+        auth.cancel_login();
+        tokio::time::sleep(Duration::from_millis(800)).await;
+
+        let stored = store.inner.value.lock().unwrap().clone();
+        match earlier {
+            Some(refresh) => {
+                let stored = stored.expect("the earlier token stays stored");
+                assert!(stored.contains(refresh) && !stored.contains("refresh-new"));
+                assert_eq!(auth.token().unwrap().access.expose_secret(), "access-1");
+                assert_eq!(account.borrow_and_update().as_deref(), Some("42"));
+            }
+            None => {
+                assert!(
+                    stored.is_none(),
+                    "a cancelled sign-in leaves nothing stored"
+                );
+                assert!(auth.token().is_none());
+                assert_eq!(*account.borrow_and_update(), None);
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_refresh_survives_a_sign_in_started_meanwhile() {
     let store = signed_in_store();
