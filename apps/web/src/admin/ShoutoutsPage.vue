@@ -135,7 +135,13 @@
               </span>
             </FormRow>
             <FormRow :label="t('shoutouts.skipLabeled')" label-id="so-skip-labeled" end>
-              <ToggleSwitch v-model="skipLabeled" aria-labelledby="so-skip-labeled" @update:model-value="commitSkipLabeled" />
+              <ToggleSwitch
+                v-model="skipLabeled"
+                aria-labelledby="so-skip-labeled"
+                :pt="{ input: { 'aria-describedby': 'so-skip-labeled-hint' } }"
+                @update:model-value="commitSkipLabeled"
+              />
+              <template #hint><span id="so-skip-labeled-hint">{{ t('shoutouts.skipLabeledHint') }}</span></template>
             </FormRow>
             <FormRow :label="t('shoutouts.autoOnRaid')" label-id="so-auto-raid" end>
               <ToggleSwitch v-model="autoOnRaid" aria-labelledby="so-auto-raid" @update:model-value="commitAutoOnRaid" />
