@@ -245,7 +245,6 @@ use crate::{
         image_sizes::ImageKind,
         image_sizes::Fit,
         templates::TemplateChangedEvent,
-        templates::ChatTextSizeEvent,
         chat_window::ChatWindowChangedEvent,
         chat_window::ChatWindowItemEvent,
         checkin::CheckinChangedEvent,

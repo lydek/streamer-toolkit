@@ -39,7 +39,7 @@ pub(super) async fn set_general(
     }
 }
 
-/// The first-run setup: shown until it is finished or skipped (`Settings::setup_finished`).
+/// The first-run setup: shown until it is finished or skipped (`Settings::setup_done`).
 #[derive(Serialize, Deserialize, ToSchema)]
 pub(crate) struct FirstRun {
     done: bool,
@@ -48,7 +48,7 @@ pub(crate) struct FirstRun {
 #[utoipa::path(get, path = "/api/admin/first-run", tag = "admin", responses((status = 200, body = FirstRun)))]
 pub(super) async fn first_run(State(s): State<Arc<AdminState>>) -> Json<FirstRun> {
     Json(FirstRun {
-        done: settings::load(&s.data_dir).setup_finished(),
+        done: settings::load(&s.data_dir).setup_done,
     })
 }
 

@@ -5,14 +5,12 @@ import { applyAppearance, followAppearance } from './appearance'
 describe('applyAppearance', () => {
   it('sets the theme and text size as variables, and dark at 100 % as none', () => {
     const root = document.createElement('div')
-    root.style.setProperty('--chat-text-size', '32px')
     applyAppearance(root, { theme: 'cream', textSize: 120 })
     expect(root.style.getPropertyValue('--ov-fg')).toBe('#3b2a1a')
     expect(root.style.getPropertyValue('--ov-scale')).toBe('1.2')
     applyAppearance(root, { theme: 'dark', textSize: 100 })
     expect(root.style.getPropertyValue('--ov-fg')).toBe('')
     expect(root.style.getPropertyValue('--ov-scale')).toBe('')
-    expect(root.style.getPropertyValue('--chat-text-size')).toBe('32px')
   })
 })
 

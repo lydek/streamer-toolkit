@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import Select from 'openvue/select'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
@@ -181,22 +180,6 @@ describe('ChatPreview', () => {
     )
     expect(radio(wrapper, 'default').checked).toBe(true)
     expect(radio(wrapper, 'bubble').checked).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('starts previews with the text size the Host announces', async () => {
-    const wrapper = await setup()
-    const size: Incoming = { type: 'chat.text_size', id: 's', version: 1, seq: 4, occurredAt: '', source: 'system', payload: { textSize: 32 } }
-    const [frame] = frames(wrapper)
-    const post = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {})
-    calls.listener!(size)
-    await flushPromises()
-    expect(post).toHaveBeenLastCalledWith(size, '*')
-    await wrapper.get('iframe').trigger('load')
-    const reloaded = post.mock.calls.at(-1)![0] as Extract<Incoming, { type: 'snapshot' }>
-    expect(reloaded.payload['chat.text_size']).toEqual([size])
-    // The template page only picks the template: the text size is the overlays' appearance now.
-    expect(wrapper.findComponent(Select).exists()).toBe(false)
     wrapper.unmount()
   })
 

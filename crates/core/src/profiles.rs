@@ -64,7 +64,6 @@ pub fn snapshot(s: &Settings) -> Profile {
         home_tiles: s.home_tiles.clone(),
         home_tiles_before: s.home_tiles_before.clone(),
         home_tiles_after: s.home_tiles_after.clone(),
-        home_tiles_version: s.home_tiles_version,
         hotkeys: s.hotkeys.clone(),
         bgm_scene_rules: s.bgm.scene_rules.clone(),
     }
@@ -191,7 +190,6 @@ pub fn activate(
     s.home_tiles = target.home_tiles;
     s.home_tiles_before = target.home_tiles_before;
     s.home_tiles_after = target.home_tiles_after;
-    s.home_tiles_version = target.home_tiles_version;
     s.hotkeys = target.hotkeys;
     s.bgm.scene_rules = target.bgm_scene_rules;
     // `delete_playlist` only reaches the rules in use: one stored here may have lost its playlist since.

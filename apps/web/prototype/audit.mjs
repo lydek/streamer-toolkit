@@ -165,7 +165,6 @@ async function installAppMock(page) {
       'leaderboard.update': [],
       'twitch.contest': [],
       'songs.queue': [],
-      'chat.text_size': [],
     },
   }
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify(snapshot)))

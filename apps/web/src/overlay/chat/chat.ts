@@ -55,18 +55,8 @@ export type Incoming =
   | components['schemas']['CounterTestEvent']
   | components['schemas']['MarathonTestEvent']
   | components['schemas']['BgmTestEvent']
-  | components['schemas']['ChatTextSizeEvent']
   | components['schemas']['ChatWindowChangedEvent']
   | components['schemas']['ChatWindowItemEvent']
-
-/**
- * Sets the chat overlay's text size, which the templates read as the CSS variable `--chat-text-size`; `null` keeps
- * each template's own size.
- */
-export function applyTextSize(root: HTMLElement, px: number | null | undefined) {
-  if (px) root.style.setProperty('--chat-text-size', `${px}px`)
-  else root.style.removeProperty('--chat-text-size')
-}
 
 /** The emergency stop (every overlay), or a skip of the item `stage`'s overlay is playing. */
 export const stopsStage = (msg: Incoming, stage: components['schemas']['Stage']) =>

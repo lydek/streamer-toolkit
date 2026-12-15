@@ -20,17 +20,10 @@ pub struct Settings {
     /// Twitch scopes the broadcaster agreed to for features, asked for at every sign-in besides the base ones.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub twitch_scopes: Vec<String>,
-    /// Modules the broadcaster turned off; everything else is enabled.
+    /// Modules turned off; everything else is enabled. A new data folder starts with `modules::OFF_BY_DEFAULT`.
     pub disabled_modules: Vec<String>,
     /// Disabled modules that skip outbox events instead of keeping them (paused, the default, keeps them).
     pub closed_modules: Vec<String>,
-    /// The warnings, media and marathon switches were split out of screen tools and counters (once, on the first
-    /// start that has them).
-    pub modules_split: bool,
-    /// Modules that start off (`modules::OFF_BY_DEFAULT`) already put in `disabled_modules` once, so turning one
-    /// on later sticks.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub modules_defaulted: Vec<String>,
     /// 投票 saved to start again in one click, in the broadcaster's order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub poll_templates: Vec<PollTemplate>,
@@ -50,7 +43,7 @@ pub struct Settings {
     pub obs: ObsSettings,
     /// "Don't show again" on the close hint: ✕ hides the admin window without asking.
     pub skip_close_hint: bool,
-    /// The first-run setup was finished or skipped; see `Settings::setup_finished` for older data folders.
+    /// The first-run setup was finished or skipped.
     pub setup_done: bool,
     /// Admin home tile IDs in display order. `None`: never arranged, the admin UI shows its defaults (and nothing
     /// is written); `Some([])`: the broadcaster removed every tile.
@@ -61,10 +54,6 @@ pub struct Settings {
     pub home_tiles_before: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub home_tiles_after: Option<Vec<String>>,
-    /// Which home `home_tiles` was saved for (0: tiles in two groups, 1: one grid, 2: one grid with the stage
-    /// blocks, 3: the 直播中 home of three). An older list is brought up to date once, the first time it is read (`crates/host/src/home_tiles.rs`).
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub home_tiles_version: u8,
     /// The admin UI's docked chat panel. `None`: never changed, the admin UI shows its defaults (closed).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_dock: Option<ChatDock>,
@@ -107,9 +96,6 @@ pub struct Settings {
     /// The chat overlay template: a built-in ID, or `custom` for the data folder's `templates/chat/`. The Host
     /// checks it; an unknown value means the default.
     pub chat_template: String,
-    /// The chat overlay's text size in px (16–48); `None` keeps each template's own size.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub chat_text_size: Option<u16>,
     /// The alert overlay's built-in template. The Host checks it; an unknown value means the default.
     pub alert_template: String,
     /// How long each alert kind shows: kind → seconds, or `null` for as long as its sound. A missing kind has the
@@ -186,8 +172,6 @@ pub struct Profile {
     pub home_tiles_before: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub home_tiles_after: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "is_zero")]
-    pub home_tiles_version: u8,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hotkeys: Vec<Hotkey>,
     /// `bgm.scene_rules`: what plays on which OBS scene.
@@ -400,12 +384,6 @@ impl Settings {
         self.services
             .as_ref()
             .is_some_and(|s| s.unused.contains(&service))
-    }
-
-    /// Whether the first-run setup is behind the broadcaster: finished or skipped, or a data folder from before
-    /// the setup existed that already has a Twitch Client ID or OBS settings of its own.
-    pub fn setup_finished(&self) -> bool {
-        self.setup_done || !self.twitch_client_id.is_empty() || self.obs != ObsSettings::default()
     }
 }
 
@@ -676,8 +654,7 @@ impl Default for ClipsSettings {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CheckinSettings {
-    /// The chat command without its `!`. Only read: it moved to `chat_commands` (key `checkin`), and the
-    /// check-in module carries an older file's value over once.
+    /// The default chat command without its `!`. Never saved: the one in use is in `chat_commands` (key `checkin`).
     #[serde(skip_serializing)]
     pub command: String,
     /// IANA time zone the business day is judged in.
@@ -855,10 +832,11 @@ impl Default for Settings {
             twitch_scopes: Vec::new(),
             clips: ClipsSettings::default(),
             raids: RaidSettings::default(),
-            disabled_modules: Vec::new(),
+            disabled_modules: crate::modules::OFF_BY_DEFAULT
+                .iter()
+                .map(|id| (*id).to_owned())
+                .collect(),
             closed_modules: Vec::new(),
-            modules_split: false,
-            modules_defaulted: Vec::new(),
             poll_templates: Vec::new(),
             bot: BotSettings::default(),
             chat_filter: ChatFilterSettings::default(),
@@ -872,7 +850,6 @@ impl Default for Settings {
             home_tiles: None,
             home_tiles_before: None,
             home_tiles_after: None,
-            home_tiles_version: 0,
             chat_dock: None,
             chat_window: ChatWindow::default(),
             chat_display: None,
@@ -887,7 +864,6 @@ impl Default for Settings {
             console: None,
             record_retention: None,
             chat_template: "default".into(),
-            chat_text_size: None,
             alert_template: "default".into(),
             alert_seconds: BTreeMap::new(),
             checkin: CheckinSettings::default(),
@@ -987,10 +963,6 @@ pub fn save(config_dir: &Path, settings: &Settings) -> io::Result<()> {
     fs::rename(tmp, path)
 }
 
-fn is_zero(n: &u8) -> bool {
-    *n == 0
-}
-
 /// Reads, applies `change`, and saves in one step. Serialized so two callers never lose each other's change. A
 /// settings file that cannot be read or parsed is an error and stays as it is.
 pub fn update(config_dir: &Path, change: impl FnOnce(&mut Settings)) -> io::Result<Settings> {
@@ -1014,21 +986,6 @@ mod tests {
         assert_eq!(s.twitch_client_id, "");
         assert_eq!(s.obs, ObsSettings::default());
         assert_eq!((s.obs.host.as_str(), s.obs.port), ("127.0.0.1", 4455));
-    }
-
-    #[test]
-    fn setup_counts_as_finished_for_folders_set_up_before_it_existed() {
-        let fresh: Settings = serde_json::from_str("{}").unwrap();
-        assert!(!fresh.setup_finished());
-        let done: Settings = serde_json::from_str(r#"{"setup_done":true}"#).unwrap();
-        assert!(done.setup_finished());
-        // Upgraded folders: no flag yet, but a Client ID or OBS settings of their own.
-        let with_client_id: Settings =
-            serde_json::from_str(r#"{"twitch_client_id":"abc"}"#).unwrap();
-        assert!(with_client_id.setup_finished());
-        let with_obs: Settings =
-            serde_json::from_str(r#"{"obs":{"host":"192.168.1.5","port":4455}}"#).unwrap();
-        assert!(with_obs.setup_finished());
     }
 
     fn temp_dir() -> tempfile::TempDir {

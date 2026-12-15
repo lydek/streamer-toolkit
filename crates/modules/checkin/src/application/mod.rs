@@ -165,24 +165,9 @@ pub(crate) struct Config {
 }
 
 impl Config {
-    /// Values in `settings.json` that cannot be used fall back to their defaults one by one. A command saved by
-    /// an older version (in the check-in settings) moves to the command table first.
+    /// Values in `settings.json` that cannot be used fall back to their defaults one by one.
     pub(crate) fn load(data_dir: PathBuf, commands: Arc<CommandTable>) -> Self {
         let saved = settings::load(&data_dir).checkin;
-        if commands.saved(COMMAND_KEY).is_none()
-            && let Ok(command) = Command::new(&saved.command)
-        {
-            let entry = CommandEntry {
-                name: command.as_str().to_owned(),
-                allowed: Allowed::Everyone,
-                module: modules::CHECKIN.into(),
-                label: None,
-            };
-            if let Err(e) = commands.set(COMMAND_KEY, entry, |_| {}) {
-                // It keeps working with the old command; the move is tried again at the next start.
-                tracing::warn!(code = %e, "check-in command not moved to the command table");
-            }
-        }
         let rules = rules_or_defaults(&saved, &commands.get(COMMAND_KEY));
         let style = crate::domain::style::checked(saved.card).unwrap_or_default();
         Self {
@@ -889,26 +874,6 @@ pub(crate) fn parse_time(text: &str) -> Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_command_saved_by_an_older_version_moves_to_the_command_table() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().to_path_buf();
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("settings.json"),
-            r#"{"checkin":{"command":"!簽到","card_slots":12}}"#,
-        )
-        .unwrap();
-        let config = Config::load(dir.clone(), test_commands(&dir));
-        assert_eq!(config.rules().command.as_str(), "簽到");
-        let saved = settings::load(&dir);
-        assert_eq!(saved.chat_commands[COMMAND_KEY].name, "簽到");
-        assert_eq!(saved.checkin.card_slots, 12);
-        // The old place is no longer written.
-        let text = std::fs::read_to_string(dir.join("settings.json")).unwrap();
-        assert!(!text.contains("\"command\""), "{text}");
-    }
 
     #[test]
     fn unusable_saved_values_fall_back_one_by_one() {

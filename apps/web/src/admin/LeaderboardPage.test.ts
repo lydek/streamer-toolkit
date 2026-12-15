@@ -58,7 +58,7 @@ it('says it shows the boards on a socket of its own and takes them from a reconn
   const boards = { boards: [{ board: 'checkins', period: 'all', entries: [{ name: '莓莓', value: 50 }] }] }
   const update = { id: 'u', type: 'leaderboard.update', version: 1, seq: 7, occurredAt: '', source: 'system', payload: boards }
   const kinds = ['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player']
-  const more = ['counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'chat.text_size']
+  const more = ['counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance']
   const payload = { ...Object.fromEntries([...kinds, ...more].map((k) => [k, []])), 'clip.state': [], 'leaderboard.update': [update] }
   own.onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 7, payload }) })
   await flushPromises()

@@ -114,41 +114,6 @@ const MAX_ENTRY_BYTES: u64 = 1024 * 1024;
 const POLL: Duration = Duration::from_secs(1);
 const CHANGED_EVENT: &str = "template.changed";
 const CHANGED_VERSION: u32 = 1;
-const TEXT_SIZE_EVENT: &str = "chat.text_size";
-const TEXT_SIZE_VERSION: u32 = 1;
-/// The chat overlay text sizes the admin UI may choose, in px.
-const TEXT_SIZES: std::ops::RangeInclusive<u16> = 16..=48;
-
-/// A `chat.text_size` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so a reloaded
-/// overlay gets the size too.
-// The bus serializes its own envelope; a test keeps this type in step with it.
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ChatTextSizeEvent {
-    id: String,
-    #[serde(rename = "type")]
-    event_type: ChatTextSizeType,
-    version: u32,
-    seq: u64,
-    occurred_at: String,
-    source: Source,
-    payload: ChatTextSizePayload,
-}
-
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-enum ChatTextSizeType {
-    #[serde(rename = "chat.text_size")]
-    ChatTextSize,
-}
-
-/// The chat overlay sets it as the CSS variable `--chat-text-size` on its page, which the templates' sizes read.
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ChatTextSizePayload {
-    /// In px; `null` keeps each template's own size.
-    #[schema(required)]
-    text_size: Option<u16>,
-}
 
 /// A `template.changed` event exactly as `/ws/overlay` sends it; not kept in snapshots.
 // The bus serializes its own envelope; a test keeps this type in step with it.
@@ -204,7 +169,6 @@ pub(crate) struct Templates {
     dir: PathBuf,
     bus: Arc<EventBus>,
     selected: RwLock<ChatTemplate>,
-    text_size: RwLock<Option<u16>>,
     alert_selected: RwLock<AlertTemplate>,
     switching: Mutex<()>,
     /// Why the user template is not usable (an error code), or `None` when it is.
@@ -238,46 +202,16 @@ enum TemplateStatusType {
     TemplateStatus,
 }
 
-/// A built-in chat template's own text size in px; `None` for the user's template.
-fn own_text_size(template: ChatTemplate) -> Option<u16> {
-    match template {
-        ChatTemplate::Default | ChatTemplate::Bubble => Some(24),
-        ChatTemplate::Compact => Some(20),
-        ChatTemplate::Custom => None,
-    }
-}
-
-/// The overlays' text size (percent, in steps of 10 within 50-200) that the chat overlay's old size in px came to
-/// with `template`; `None` when there is nothing to carry over: no size, the template's own size, or the user's
-/// template, whose sizes are its own.
-pub(crate) fn carried_text_size(px: Option<u16>, template: &str) -> Option<u16> {
-    let own = own_text_size(ChatTemplate::from_id(template))?;
-    let px = px.filter(|&px| px != own)?;
-    let percent = (f64::from(px) * 100.0 / f64::from(own) / 10.0).round() as u16 * 10;
-    Some(percent.clamp(50, 200))
-}
-
 impl Templates {
-    /// The chat text size of settings.json is gone after the upgrade: overlays are told there is none.
-    pub(crate) fn forget_text_size(&self) {
-        *self.text_size.write().unwrap() = None;
-        publish_text_size(&self.bus, None);
-    }
-
     /// Reads the selection, checks the user template and starts watching it.
     pub(crate) fn start(data_dir: &Path, bus: Arc<EventBus>) -> Arc<Self> {
         let dir = data_dir.join("templates").join("chat");
         // Fingerprint before the check, so an edit in between is caught by the first poll.
         let seen = fingerprint(&dir);
         let saved = settings::load(data_dir);
-        // A size outside the range (an edited file) means the templates' own.
-        let text_size = saved.chat_text_size.filter(|n| TEXT_SIZES.contains(n));
-        bus.retain(TEXT_SIZE_EVENT, 1);
-        publish_text_size(&bus, text_size);
         let templates = Arc::new(Self {
             data_dir: data_dir.to_path_buf(),
             selected: RwLock::new(ChatTemplate::from_id(&saved.chat_template)),
-            text_size: RwLock::new(text_size),
             alert_selected: RwLock::new(AlertTemplate::from_id(&saved.alert_template)),
             switching: Mutex::new(()),
             error: RwLock::new(check(&dir).err()),
@@ -655,17 +589,6 @@ async fn watch(t: Arc<Templates>, mut last: Vec<FileStamp>) {
     }
 }
 
-fn publish_text_size(bus: &EventBus, text_size: Option<u16>) {
-    bus.publish(Event {
-        id: uuid::Uuid::now_v7().to_string(),
-        event_type: TEXT_SIZE_EVENT,
-        version: TEXT_SIZE_VERSION,
-        occurred_at: time::millis(Timestamp::now()),
-        source: Source::System,
-        payload: serde_json::json!({ "textSize": text_size }),
-    });
-}
-
 fn publish_changed(bus: &EventBus, overlay: &str) {
     bus.publish(Event {
         id: uuid::Uuid::now_v7().to_string(),
@@ -682,19 +605,6 @@ fn publish_changed(bus: &EventBus, overlay: &str) {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    #[test]
-    fn an_old_chat_text_size_carries_over_as_the_nearest_ten_percent() {
-        assert_eq!(super::carried_text_size(Some(36), "default"), Some(150));
-        assert_eq!(super::carried_text_size(Some(26), "compact"), Some(130));
-        assert_eq!(super::carried_text_size(Some(29), "bubble"), Some(120));
-        assert_eq!(super::carried_text_size(Some(48), "compact"), Some(200));
-        assert_eq!(super::carried_text_size(Some(16), "bubble"), Some(70));
-        // Nothing to carry over: no size, the template's own size, or the user's template.
-        assert_eq!(super::carried_text_size(None, "default"), None);
-        assert_eq!(super::carried_text_size(Some(24), "default"), None);
-        assert_eq!(super::carried_text_size(Some(32), "custom"), None);
-    }
-
     use super::*;
 
     /// A user template folder holding a copy of the built-in default.

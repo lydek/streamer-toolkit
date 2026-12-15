@@ -24,19 +24,14 @@ const BUILT_IN = Object.keys({ default: 0, compact: 0, bubble: 0 } satisfies Rec
 
 const { t } = useI18n()
 let chat: ChatState = { messages: [], lastSeq: 0 }
-// The overlay text size the Host still announces (one release; always none after the upgrade merged it into the
-// overlays' appearance); previews start from it too.
-let sizeEvent: Schemas['ChatTextSizeEvent'] | undefined
 // The overlays' appearance (theme and text size), so a preview looks as the overlay in OBS does.
 type Snapshot = Extract<Incoming, { type: 'snapshot' }>
 let appearance: Snapshot['payload']['screen.appearance'][number] | undefined
 function track(msg: Incoming) {
   chat = apply(chat, msg)
   if (msg.type === 'snapshot') {
-    sizeEvent = msg.payload['chat.text_size'].at(-1)
     appearance = msg.payload['screen.appearance']?.at(-1)
   }
-  if (msg.type === 'chat.text_size') sizeEvent = msg
   if (msg.type === 'screen.appearance') appearance = msg
 }
 
@@ -80,6 +75,6 @@ function start(): (Incoming | PreviewBadges)[] {
         sample(2, 'Someone', null, t('preview.sample.second')),
         sample(3, 'Streamer', '#9146FF', t('preview.sample.third'), 'vip'),
       ]
-  return [{ type: 'snapshot', version: 1, seq: chat.lastSeq, payload: { 'chat.removed': [], 'chat.message': messages, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': appearance ? [appearance] : [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': sizeEvent ? [sizeEvent] : [] } }, ...(badges ? [badges] : [])]
+  return [{ type: 'snapshot', version: 1, seq: chat.lastSeq, payload: { 'chat.removed': [], 'chat.message': messages, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': appearance ? [appearance] : [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] } }, ...(badges ? [badges] : [])]
 }
 </script>
