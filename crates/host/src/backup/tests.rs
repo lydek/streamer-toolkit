@@ -18,6 +18,17 @@ async fn stage_bytes(dir: &Path, bytes: Vec<u8>) -> Result<RestorePreview, Backu
     stage(dir, file.path()).await
 }
 
+/// Confirms the restore the way the admin UI does, naming the staging it previewed.
+async fn confirm(state: Arc<BackupState>, staging_id: &str) -> Response {
+    confirm_restore(
+        State(state),
+        Json(ConfirmRestore {
+            staging_id: staging_id.into(),
+        }),
+    )
+    .await
+}
+
 #[test]
 fn output_limit_rejects_writes_before_the_file_grows() {
     let mut file = tempfile::tempfile().unwrap();
@@ -449,7 +460,7 @@ async fn export_then_restore_brings_back_the_same_settings_and_rows() {
     let restarted = Arc::new(AtomicBool::new(false));
     let state = test_state(&dir, pool.clone(), restarted.clone());
     assert_eq!(
-        confirm_restore(State(state)).await.status(),
+        confirm(state, &preview.staging_id).await.status(),
         StatusCode::ACCEPTED
     );
     // The restart follows the answer after a short delay: wait for it, up to a deadline.
@@ -706,10 +717,95 @@ async fn damaged_or_foreign_files_are_refused_and_nothing_changes() {
     }
     // Nothing staged: there is nothing to confirm.
     let state = test_state(&dir, pool.clone(), Arc::default());
+    assert_eq!(confirm(state, "x").await.status(), StatusCode::CONFLICT);
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn confirming_a_backup_staged_since_the_preview_restores_nothing() {
+    let (dir, pool) = sample_folder("staging-changed").await;
+    let a = export(&pool, &dir, "1.2.3").await.unwrap();
+    let b = export_of(&pool, &dir, "1.2.3", &[Content::Media])
+        .await
+        .unwrap();
+    let previewed = stage_bytes(&dir, a).await.unwrap();
+    // Another tab uploads and checks a second backup.
+    let other = stage_bytes(&dir, b).await.unwrap();
+    assert_ne!(previewed.staging_id, other.staging_id);
+    let restarted = Arc::new(AtomicBool::new(false));
+    let state = test_state(&dir, pool.clone(), restarted.clone());
+    let response = confirm(state.clone(), &previewed.staging_id).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     assert_eq!(
-        confirm_restore(State(state)).await.status(),
-        StatusCode::CONFLICT
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()["code"],
+        "backup.staging_changed"
     );
+    assert!(!dir.join(PENDING).exists(), "nothing is confirmed");
+    assert!(!restarted.load(Ordering::SeqCst));
+    // The one now staged still confirms.
+    assert_eq!(
+        confirm(state, &other.staging_id).await.status(),
+        StatusCode::ACCEPTED
+    );
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn nothing_replaces_the_staged_backup_once_a_restore_is_confirmed() {
+    let (dir, pool) = sample_folder("pending-then-upload").await;
+    let a = export(&pool, &dir, "1.2.3").await.unwrap();
+    let b = export_of(&pool, &dir, "1.2.3", &[Content::Media])
+        .await
+        .unwrap();
+    let previewed = stage_bytes(&dir, a).await.unwrap();
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let confirmed = serde_json::json!({ "staging_id": previewed.staging_id }).to_string();
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/admin/backup/restore",
+        Body::from(confirmed),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let staged_id = fs::read_to_string(dir.join(STAGING_DIR).join(STAGING_ID)).unwrap();
+
+    // Another upload finishes while the app waits to restart.
+    let (_, started) = send(
+        &app,
+        "POST",
+        "/api/admin/backup/restore/upload",
+        Body::from(format!(r#"{{"size":{}}}"#, b.len())),
+    )
+    .await;
+    let id = started["id"].as_str().unwrap().to_owned();
+    send(
+        &app,
+        "PUT",
+        &format!("/api/admin/backup/restore/upload/{id}?offset=0"),
+        Body::from(b),
+    )
+    .await;
+    let (status, body) = send(
+        &app,
+        "POST",
+        &format!("/api/admin/backup/restore/upload/{id}/check"),
+        Body::empty(),
+    )
+    .await;
+    assert_eq!(
+        (status, body["code"].as_str()),
+        (StatusCode::CONFLICT, Some("backup.restore_pending"))
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join(STAGING_DIR).join(STAGING_ID)).unwrap(),
+        staged_id,
+        "the confirmed backup stays staged"
+    );
+    assert_eq!(uploads(&dir), 0);
     pool.close().await;
 }
 
@@ -807,10 +903,10 @@ async fn a_restore_previous_left_by_an_earlier_restore_is_never_put_back() {
     .unwrap();
     fs::write(previous.join(MOVED), "").unwrap();
     fs::write(previous.join(SETTINGS), "stale settings").unwrap();
-    stage_bytes(&dir, exported).await.unwrap();
+    let preview = stage_bytes(&dir, exported).await.unwrap();
     let state = test_state(&dir, pool.clone(), Arc::default());
     assert_eq!(
-        confirm_restore(State(state)).await.status(),
+        confirm(state, &preview.staging_id).await.status(),
         StatusCode::ACCEPTED
     );
     pool.close().await;

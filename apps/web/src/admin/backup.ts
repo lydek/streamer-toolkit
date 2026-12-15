@@ -50,6 +50,9 @@ export interface RestoreProgress {
   total: number
 }
 
+/** The staging the last check returned: confirming repeats it, so a backup staged since is never restored. */
+let stagingId = ''
+
 /**
  * Uploads a backup file in parts, then has the Host check it and stage it for a restore. `signal` cancels; on any
  * failure the Host drops what arrived. The Host refuses at the start when the disk lacks room.
@@ -72,7 +75,9 @@ export async function previewRestore(file: File, onProgress: (p: RestoreProgress
       )
     }
     onProgress({ phase: 'check', sent: file.size, total: file.size })
-    return await api(client.POST('/api/admin/backup/restore/upload/{id}/check', { params: { path }, signal }))
+    const preview = await api(client.POST('/api/admin/backup/restore/upload/{id}/check', { params: { path }, signal }))
+    stagingId = preview.staging_id
+    return preview
   } catch (e) {
     // Gone already after a check; otherwise the partial file goes now rather than at the next start.
     void client.DELETE('/api/admin/backup/restore/upload/{id}', { params: { path } }).catch(() => {})
@@ -83,5 +88,8 @@ export async function previewRestore(file: File, onProgress: (p: RestoreProgress
 /** How large the data and the media are now. */
 export const backupSizes = () => api(client.GET('/api/admin/backup/sizes'))
 
-/** Restores the staged backup: the app restarts and applies it before the database opens. */
-export const confirmRestore = () => api(client.POST('/api/admin/backup/restore'))
+/**
+ * Restores the backup the last check staged: the app restarts and applies it before the database opens. Another
+ * upload staged since fails with `backup.staging_changed`: choose and check the file again.
+ */
+export const confirmRestore = () => api(client.POST('/api/admin/backup/restore', { body: { staging_id: stagingId } }))

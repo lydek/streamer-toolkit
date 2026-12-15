@@ -91,6 +91,7 @@ const PREVIEW = {
   music: 3,
   media: 1,
   contents: ['data', 'media'],
+  staging_id: 's1',
 }
 
 /** Mocks the parted restore upload; `check` answers the last step. Returns the size of each part that arrived. */

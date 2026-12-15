@@ -49,6 +49,7 @@ it('says which kinds a backup holds and that only those are replaced', async () 
     music: 0,
     media: 0,
     contents: ['media'],
+    staging_id: 's1',
   })
   const wrapper = mount(BackupRestore, { global: { plugins: [i18n, OpenVue] } })
   const input = wrapper.get('input[type="file"]')

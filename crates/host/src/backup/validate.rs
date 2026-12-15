@@ -12,8 +12,8 @@ use zip::ZipArchive;
 
 use super::{
     BOTH, BackupError, Content, FOLDERS, FORMAT, FORMAT_VERSION, FileEntry, Limits, MANIFEST,
-    MAX_PATH_BYTES, Manifest, RestorePreview, SETTINGS, STAGING_DIR, export::hex, remove,
-    stage_failed,
+    MAX_PATH_BYTES, Manifest, RestorePreview, SETTINGS, STAGING_DIR, STAGING_ID, export::hex,
+    remove, stage_failed,
 };
 use crate::{
     db::{self},
@@ -170,10 +170,12 @@ async fn stage_into(
             db::Fit::Changed | db::Fit::Damaged => return Err(BackupError::Invalid),
         }
     }
+    let id = uuid::Uuid::now_v7().to_string();
+    fs::write(staging.join(STAGING_ID), &id).map_err(stage_failed)?;
     // Last: only a complete staging has a manifest.
     let text = serde_json::to_vec_pretty(&manifest).map_err(stage_failed)?;
     fs::write(staging.join(MANIFEST), text).map_err(stage_failed)?;
-    Ok(preview(&manifest))
+    Ok(preview(&manifest, id))
 }
 
 pub(super) fn extract(
@@ -201,7 +203,7 @@ pub(super) fn extract(
     Ok(manifest)
 }
 
-fn preview(m: &Manifest) -> RestorePreview {
+fn preview(m: &Manifest, staging_id: String) -> RestorePreview {
     let under = |folder: &'static str| {
         m.files
             .iter()
@@ -220,5 +222,6 @@ fn preview(m: &Manifest) -> RestorePreview {
         music: under("music").count(),
         media: under("media").count(),
         contents: m.contents.clone(),
+        staging_id,
     }
 }
