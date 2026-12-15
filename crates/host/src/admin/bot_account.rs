@@ -265,8 +265,30 @@ impl AdminState {
     }
 }
 
-/// Keeps the marker current, and checks the bot's token at startup and hourly while Twitch is used: nothing else
-/// spends it until the bot speaks, so a revoked grant would otherwise show only then. Needs a Tokio runtime.
+/// Asks Twitch whether the broadcaster's and the bot's tokens still work, unless Twitch is not used. Twitch wants
+/// every user token validated hourly; a revoked grant shows as 需重新登入 now, not at the next failed call. Each
+/// check runs on its own, so a slow one does not hold up the other or the watcher (a newly signed-in bot would
+/// stay unexcluded).
+async fn revalidate_tokens(
+    data_dir: &Path,
+    broadcaster: &RwLock<TwitchAuth>,
+    bot: &RwLock<TwitchAuth>,
+) {
+    if settings::load(data_dir).unused(ExternalService::Twitch) {
+        return;
+    }
+    for (who, auth) in [("broadcaster", broadcaster), ("bot", bot)] {
+        let auth = auth.read().await.clone();
+        tokio::spawn(async move {
+            if let Err(e) = auth.revalidate().await {
+                tracing::warn!(code = %e, "{who} account check failed");
+            }
+        });
+    }
+}
+
+/// Keeps the marker current, and checks both tokens at startup and hourly while Twitch is used: nothing else
+/// spends the bot's until it speaks. Needs a Tokio runtime.
 pub(crate) fn watch_bot_account(s: Arc<AdminState>) {
     tokio::spawn(async move {
         let mut due = tokio::time::interval(REVALIDATE);
@@ -278,17 +300,7 @@ pub(crate) fn watch_bot_account(s: Arc<AdminState>) {
             status.borrow_and_update();
             s.reconcile_bot().await;
             tokio::select! {
-                _ = due.tick() => {
-                    if !settings::load(&s.data_dir).unused(ExternalService::Twitch) {
-                        let auth = s.bot_auth.read().await.clone();
-                        // Not awaited here: a slow check would leave a newly signed-in bot unexcluded.
-                        tokio::spawn(async move {
-                            if let Err(e) = auth.revalidate().await {
-                                tracing::warn!(code = %e, "bot account check failed");
-                            }
-                        });
-                    }
-                }
+                _ = due.tick() => revalidate_tokens(&s.data_dir, &s.twitch, &s.bot_auth).await,
                 _ = streamer.changed() => {}
                 _ = bot.changed() => {}
                 _ = status.changed() => {}
@@ -342,6 +354,66 @@ pub(super) async fn bot_logout(State(s): State<Arc<AdminState>>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Twitch revoked every token: `/validate` and the refresh both refuse.
+    async fn revoking_twitch() -> String {
+        let app = axum::Router::new()
+            .route(
+                "/validate",
+                axum::routing::get(|| async { axum::http::StatusCode::UNAUTHORIZED }),
+            )
+            .route(
+                "/token",
+                axum::routing::post(|| async { axum::http::StatusCode::BAD_REQUEST }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        base
+    }
+
+    fn signed_in(base: &str) -> Arc<RwLock<TwitchAuth>> {
+        let stored = r#"{"client_id":"cid","access_token":"a","refresh_token":"r","user_id":"42","login":"s","scopes":[]}"#;
+        Arc::new(RwLock::new(TwitchAuth::new(
+            "cid".into(),
+            base,
+            integrations::tls::https_client(integrations::tls::client_config().unwrap()),
+            Arc::new(integrations::secrets::InMemory::with(stored.into())),
+        )))
+    }
+
+    #[tokio::test]
+    async fn the_hourly_check_signs_out_a_revoked_broadcaster_token() {
+        let base = revoking_twitch().await;
+        let dir = tempfile::tempdir().unwrap();
+        let (broadcaster, bot) = (signed_in(&base), signed_in(&base));
+        revalidate_tokens(dir.path(), &broadcaster, &bot).await;
+        for auth in [&broadcaster, &bot] {
+            let auth = auth.read().await.clone();
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while auth.token().is_some() {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("a revoked token is signed out");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_hourly_check_is_skipped_while_twitch_is_not_used() {
+        let base = revoking_twitch().await;
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("settings.json"),
+            r#"{"services":{"unused":["twitch"],"parked":[]}}"#,
+        )
+        .unwrap();
+        let broadcaster = signed_in(&base);
+        revalidate_tokens(dir.path(), &broadcaster, &signed_in(&base)).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(broadcaster.read().await.token().is_some());
+    }
 
     #[test]
     fn a_refusal_is_named_from_what_twitch_says() {
