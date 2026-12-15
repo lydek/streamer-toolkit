@@ -137,6 +137,56 @@ test('the 設定檔 comparison is not given the scroll box: its names are not pi
   expect(await wrap.evaluate((el) => getComputedStyle(el).maxHeight)).toBe('none')
 })
 
+const mixedRewards = [manyRewards[0], { ...manyRewards[1], manageable: false }, { ...manyRewards[2], is_enabled: false }]
+
+test('the 啟用 and 暫停 columns are one width with their names and switches centred; the pencil stays right', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: mixedRewards }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/rewards')
+  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(3)
+  const m = await page.evaluate(() => {
+    const box = (el: Element) => el.getBoundingClientRect()
+    const mid = (el: Element) => box(el).left + box(el).width / 2
+    const ths = [...document.querySelectorAll('thead th')]
+    const [on, paused, actions] = ths.slice(4)
+    const rows = [...document.querySelectorAll('tbody tr[data-reward]')]
+    const switchOf = (tr: Element, i: number) => tr.querySelectorAll('td')[i].querySelector('.p-toggleswitch')!
+    const readOnly = rows[1].querySelector('td[colspan="2"]')!
+    const note = document.createRange()
+    note.selectNodeContents(readOnly)
+    const pencil = rows[0].querySelector('td:last-child button')!
+    return {
+      widths: [box(on).width, box(paused).width],
+      onOffset: mid(switchOf(rows[0], 3)) - mid(on),
+      pausedOffset: mid(switchOf(rows[2], 4)) - mid(paused),
+      headings: [on, paused].map((th) => {
+        const r = document.createRange()
+        r.selectNodeContents(th)
+        return (r.getBoundingClientRect().left + r.getBoundingClientRect().right) / 2 - mid(th)
+      }),
+      note: (note.getBoundingClientRect().left + note.getBoundingClientRect().right) / 2 - mid(readOnly),
+      pencilGap: box(actions).right - parseFloat(getComputedStyle(actions).paddingRight) - box(pencil).right,
+    }
+  })
+  expect(Math.abs(m.widths[0] - m.widths[1])).toBeLessThan(1)
+  for (const off of [m.onOffset, m.pausedOffset, ...m.headings, m.note]) expect(Math.abs(off)).toBeLessThan(1.5)
+  expect(Math.abs(m.pencilGap)).toBeLessThan(1.5)
+})
+
+for (const width of [640, 320]) {
+  test(`the rewards table has no sideways scrollbar at ${width}px`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: mixedRewards }))
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/admin/rewards')
+    await expect(page.locator('tbody tr[data-reward]')).toHaveCount(3)
+    const wrap = page.locator('.tbl-wrap').first()
+    expect(await wrap.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  })
+}
+
 test('on a phone each reward is a card: its lines start at the card’s edge, and 接管 ends the card on the right', async ({ page }) => {
   await mockAdmin(page)
   const reward = (id: string, title: string, cost: number) => ({

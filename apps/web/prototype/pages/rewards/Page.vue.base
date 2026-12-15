@@ -22,8 +22,8 @@
               <th scope="col" class="num">{{ t('rewards.cost') }}</th>
               <th scope="col">{{ t('rewards.cooldown') }}</th>
               <th scope="col">{{ t('rewards.usedBy') }}</th>
-              <th scope="col" class="num">{{ t('rewards.enabled') }}</th>
-              <th scope="col" class="num">{{ t('rewards.paused') }}</th>
+              <th scope="col" class="sw">{{ t('rewards.enabled') }}</th>
+              <th scope="col" class="sw">{{ t('rewards.paused') }}</th>
               <th scope="col"><span class="sr-only">{{ t('rewards.actions') }}</span></th>
             </tr>
           </thead>
@@ -47,7 +47,7 @@
                 <span v-else class="muted">{{ t('rewards.unused') }}</span>
               </td>
               <template v-if="r.manageable">
-                <td :data-label="t('rewards.enabled')" class="num">
+                <td :data-label="t('rewards.enabled')" class="sw">
                   <ToggleSwitch
                     :model-value="r.is_enabled"
                     :disabled="busy === r.id"
@@ -55,7 +55,7 @@
                     @update:model-value="change(r, { is_enabled: $event })"
                   />
                 </td>
-                <td :data-label="t('rewards.paused')" class="num">
+                <td :data-label="t('rewards.paused')" class="sw">
                   <ToggleSwitch
                     :model-value="r.is_paused"
                     :disabled="busy === r.id || !r.is_enabled"
@@ -68,7 +68,7 @@
                 </td>
               </template>
               <template v-else>
-                <td class="num muted" colspan="2">{{ t('rewards.dashboardOnly') }}</td>
+                <td class="sw muted" colspan="2">{{ t('rewards.dashboardOnly') }}</td>
                 <td class="num">
                   <Button :label="t('rewards.takeover.button')" text :disabled="full" @click="takeover?.open(r, titles)" />
                 </td>
@@ -260,6 +260,15 @@ small {
 
 .num {
   text-align: end;
+}
+
+/* The two switch columns: one width, the name and the switch (or the read-only note over both) centred. The pencil
+   column stays at the right edge. On a narrow page each value sits under its own name, as in the other cards. */
+@container view not (max-width: 45rem) {
+  .sw {
+    width: 5.5rem;
+    text-align: center;
+  }
 }
 
 .note {

@@ -264,6 +264,15 @@ small {
   text-align: end;
 }
 
+/* The two switch columns: one width, the name and the switch (or the read-only note over both) centred. The pencil
+   column stays at the right edge. On a narrow page each value sits under its own name, as in the other cards. */
+@container view not (max-width: 45rem) {
+  .sw {
+    width: 5.5rem;
+    text-align: center;
+  }
+}
+
 .note {
   margin: 0;
   padding: 0.75rem 1.25rem 1rem;
