@@ -53,6 +53,9 @@ const MAX_PATH_BYTES: usize = 1024;
 const MAX_MANIFEST_BYTES: u64 = (MAX_ENTRIES * (MAX_PATH_BYTES + 256) + 64 * 1024) as u64;
 /// A checked backup waiting for the restart, in the data folder; its `manifest.json` is written last, once complete.
 const STAGING_DIR: &str = "restore-staging";
+/// In `restore-staging/`, written before its manifest: the ID of this staging, which a confirmation must repeat so it
+/// restores the backup the broadcaster saw, never one staged since.
+const STAGING_ID: &str = ".staging-id";
 /// Written when the broadcaster confirms, holding a new restore ID; the next start applies the staged backup.
 const PENDING: &str = "restore-pending";
 /// The data a restore replaced, kept until the restore has finished so a failure can put it back.
@@ -168,6 +171,15 @@ pub(crate) struct RestorePreview {
     pub media: usize,
     /// The kinds it holds: a restore replaces only these.
     pub contents: Vec<Content>,
+    /// Identifies this staged backup; confirming the restore sends it back.
+    pub staging_id: String,
+}
+
+/// What confirms a restore.
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub(crate) struct ConfirmRestore {
+    /// The `staging_id` of the preview the broadcaster looked at.
+    staging_id: String,
 }
 
 /// How large the data and the media in this folder are now, in bytes.
@@ -206,6 +218,12 @@ pub enum BackupError {
     Stage(String),
     #[error("backup.nothing_staged")]
     NothingStaged,
+    /// A restore is confirmed and waits for the restart: nothing may replace the staged backup meanwhile.
+    #[error("backup.restore_pending")]
+    RestorePending,
+    /// Another backup was staged since the preview that is being confirmed.
+    #[error("backup.staging_changed")]
+    StagingChanged,
     /// The restore failed; the data from before it is back in place.
     #[error("backup.restore_failed: {0}")]
     Restore(String),
@@ -238,6 +256,8 @@ impl BackupError {
             Self::DuplicateName => (StatusCode::BAD_REQUEST, "backup.duplicate_name"),
             Self::NewerVersion => (StatusCode::BAD_REQUEST, "backup.newer_version"),
             Self::NothingStaged => (StatusCode::CONFLICT, "backup.nothing_staged"),
+            Self::StagingChanged => (StatusCode::CONFLICT, "backup.staging_changed"),
+            Self::RestorePending => (StatusCode::CONFLICT, "backup.restore_pending"),
             Self::Export(_) => (StatusCode::INTERNAL_SERVER_ERROR, "backup.export_failed"),
             Self::Stage(_)
             | Self::Restore(_)
@@ -427,16 +447,26 @@ pub(crate) async fn sizes(State(s): State<Arc<BackupState>>) -> Response {
     post,
     path = "/api/admin/backup/restore",
     tag = "admin",
+    request_body = ConfirmRestore,
     responses(
         (status = 202, description = "The app restarts to restore"),
-        (status = 409, description = "`backup.nothing_staged`", body = ErrorBody),
+        (status = 409, description = "`backup.nothing_staged`; `backup.staging_changed`: another backup was staged since this preview", body = ErrorBody),
         (status = 500, description = "`backup.restore_failed`", body = ErrorBody),
     )
 )]
-pub(crate) async fn confirm_restore(State(s): State<Arc<BackupState>>) -> Response {
+pub(crate) async fn confirm_restore(
+    State(s): State<Arc<BackupState>>,
+    Json(body): Json<ConfirmRestore>,
+) -> Response {
     let _one_at_a_time = s.lock.lock().await;
-    if !s.data_dir.join(STAGING_DIR).join(MANIFEST).is_file() {
+    let staging = s.data_dir.join(STAGING_DIR);
+    if !staging.join(MANIFEST).is_file() {
         return BackupError::NothingStaged.response();
+    }
+    // An empty or missing ID never matches.
+    let staged = fs::read_to_string(staging.join(STAGING_ID)).unwrap_or_default();
+    if staged.is_empty() || staged != body.staging_id {
+        return BackupError::StagingChanged.response();
     }
     let id = uuid::Uuid::now_v7().to_string();
     if let Err(e) = fs::write(s.data_dir.join(PENDING), id) {

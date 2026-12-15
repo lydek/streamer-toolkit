@@ -5969,6 +5969,11 @@ export interface components {
             /** @description The module whose command has it. */
             module: string;
         };
+        /** @description What confirms a restore. */
+        ConfirmRestore: {
+            /** @description The `staging_id` of the preview the broadcaster looked at. */
+            staging_id: string;
+        };
         /** @description What the connection checks found just now. */
         Connections: {
             eventsub_connected: boolean;
@@ -7966,6 +7971,8 @@ export interface components {
             /** Format: int64 */
             redemptions: number;
             sounds: number;
+            /** @description Identifies this staged backup; confirming the restore sends it back. */
+            staging_id: string;
             /** @description Template folders, e.g. `templates/chat/`. */
             templates: number;
         };
@@ -9828,7 +9835,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRestore"];
+            };
+        };
         responses: {
             /** @description The app restarts to restore */
             202: {
@@ -9837,7 +9848,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `backup.nothing_staged` */
+            /** @description `backup.nothing_staged`; `backup.staging_changed`: another backup was staged since this preview */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10050,7 +10061,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description `backup.upload_offset`, with `received`: not all of it has arrived */
+            /** @description `backup.upload_offset`, with `received`: not all of it has arrived; `backup.restore_pending`: a confirmed restore waits for the restart */
             409: {
                 headers: {
                     [name: string]: unknown;

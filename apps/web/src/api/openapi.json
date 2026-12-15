@@ -551,12 +551,22 @@
         ],
         "summary": "Restores the staged backup: the app restarts, backs up the current data of the kinds it holds to `backups/`,\nthen puts the backup in place before the database opens.",
         "operationId": "confirm_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRestore"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "202": {
             "description": "The app restarts to restore"
           },
           "409": {
-            "description": "`backup.nothing_staged`",
+            "description": "`backup.nothing_staged`; `backup.staging_changed`: another backup was staged since this preview",
             "content": {
               "application/json": {
                 "schema": {
@@ -823,7 +833,7 @@
             }
           },
           "409": {
-            "description": "`backup.upload_offset`, with `received`: not all of it has arrived",
+            "description": "`backup.upload_offset`, with `received`: not all of it has arrived; `backup.restore_pending`: a confirmed restore waits for the restart",
             "content": {
               "application/json": {
                 "schema": {
@@ -18823,6 +18833,19 @@
           }
         }
       },
+      "ConfirmRestore": {
+        "type": "object",
+        "description": "What confirms a restore.",
+        "required": [
+          "staging_id"
+        ],
+        "properties": {
+          "staging_id": {
+            "type": "string",
+            "description": "The `staging_id` of the preview the broadcaster looked at."
+          }
+        }
+      },
       "Connections": {
         "type": "object",
         "description": "What the connection checks found just now.",
@@ -24806,7 +24829,8 @@
           "sounds",
           "music",
           "media",
-          "contents"
+          "contents",
+          "staging_id"
         ],
         "properties": {
           "app_version": {
@@ -24843,6 +24867,10 @@
           "sounds": {
             "type": "integer",
             "minimum": 0
+          },
+          "staging_id": {
+            "type": "string",
+            "description": "Identifies this staged backup; confirming the restore sends it back."
           },
           "templates": {
             "type": "integer",

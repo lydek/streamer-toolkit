@@ -20,7 +20,7 @@ use tokio::io::AsyncWriteExt;
 use utoipa::{IntoParams, ToSchema};
 
 use super::{
-    BackupError, BackupState, MAX_ARCHIVE_BYTES, RestorePreview, room, stage, stage_failed,
+    BackupError, BackupState, MAX_ARCHIVE_BYTES, PENDING, RestorePreview, room, stage, stage_failed,
 };
 use crate::admin::{ErrorBody, error};
 
@@ -196,7 +196,7 @@ pub(crate) async fn part(
         (status = 200, body = RestorePreview),
         (status = 400, description = "`backup.invalid`: damaged or not a backup; `backup.duplicate_name`: two files with the same name, ignoring case; `backup.newer_version`: made by a newer version", body = ErrorBody),
         (status = 404, description = "`backup.upload_gone`", body = ErrorBody),
-        (status = 409, description = "`backup.upload_offset`, with `received`: not all of it has arrived", body = ErrorBody),
+        (status = 409, description = "`backup.upload_offset`, with `received`: not all of it has arrived; `backup.restore_pending`: a confirmed restore waits for the restart", body = ErrorBody),
         (status = 413, description = "`backup.too_large`", body = ErrorBody),
         (status = 500, description = "`backup.restore_failed`: could not be staged", body = ErrorBody),
     )
@@ -225,7 +225,13 @@ pub(crate) async fn check(
         Err(e) => Err(stage_failed(e)),
         Ok(()) => {
             let _one_at_a_time = s.lock.lock().await;
-            stage(&s.data_dir, &path).await
+            // The confirmed restore applies what is staged now; a replacement in the wait for the restart would
+            // be applied instead.
+            if s.data_dir.join(PENDING).exists() {
+                Err(BackupError::RestorePending)
+            } else {
+                stage(&s.data_dir, &path).await
+            }
         }
     };
     upload.discard();

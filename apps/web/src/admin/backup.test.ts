@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, client } from './api'
-import { PART_BYTES, type RestoreProgress, backupError, backupFileName, formatSize, previewRestore } from './backup'
+import { PART_BYTES, type RestoreProgress, backupError, backupFileName, confirmRestore, formatSize, previewRestore } from './backup'
 
 const ok = (data: unknown) => Promise.resolve({ data, response: new Response(null, { status: 200 }) })
 
@@ -27,6 +27,15 @@ it('uploads the file in parts at their offsets, reports progress, then has the H
     ['upload', PART_BYTES * 2],
     ['check', file.size],
   ])
+})
+
+it('confirms the staging the last check returned', async () => {
+  vi.spyOn(client, 'POST').mockImplementation(((path: string) =>
+    ok(path.endsWith('/check') ? { staging_id: 's1' } : { id: 'u1' })) as never)
+  vi.spyOn(client, 'PUT').mockImplementation((() => ok({ received: 0 })) as never)
+  await previewRestore(new File(['x'], 'a.stbackup'))
+  await confirmRestore()
+  expect(client.POST).toHaveBeenLastCalledWith('/api/admin/backup/restore', { body: { staging_id: 's1' } })
 })
 
 it('drops the upload on the Host when it fails or is cancelled', async () => {

@@ -101,6 +101,7 @@ export default {
       redemptions: 0,
       sounds: 5,
       templates: 3,
+      staging_id: 'demo',
     }),
   },
   '/api/admin/update/check-now': { post: () => ({ result: 'up_to_date', skipped: false }) },
