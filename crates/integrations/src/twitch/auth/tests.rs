@@ -461,6 +461,23 @@ async fn a_refresh_finishes_when_its_caller_goes_away() {
 }
 
 #[tokio::test]
+async fn a_response_over_the_size_cap_is_an_invalid_response() {
+    let padding = "a".repeat(MAX_BODY + 1);
+    let app = Router::new().route(
+        "/validate",
+        get(move || {
+            let padding = padding.clone();
+            async move { Json(json!({"user_id":"42","login":"streamer","scopes":[],"pad":padding})) }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let auth = auth(&base, signed_in_store());
+    assert_eq!(auth.revalidate().await, Err(AuthError::InvalidResponse));
+}
+
+#[tokio::test]
 async fn logout_reports_a_token_it_could_not_delete() {
     let store = signed_in_store();
     let auth = auth("http://127.0.0.1:1", store.clone());
