@@ -12,19 +12,16 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 
 // `/overlay/mic-avatar/`: 跳跳's picture for talking, idle and AFK. Read-only: it gets the set in use
 // (`mic-avatar.config`) and the state (`mic-avatar.state`), never the mic levels.
-const RETRY_MS = 2000
 type Config = components['schemas']['MicConfig']
 type Look = 'talking' | 'idle' | 'afk'
 
 const config = ref<Config>()
 const look = ref<Look>('idle')
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 // Held so the browser keeps the decoded pictures: switching shows no flash.
 const preloaded: HTMLImageElement[] = []
 
@@ -54,20 +51,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=mic-avatar`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('mic-avatar', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>

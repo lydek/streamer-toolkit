@@ -16,20 +16,17 @@ import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 
 type Boards = components['schemas']['LeaderboardPayload']
 
 // `/overlay/leaderboard/?board=bits|gifts|chat|checkins&period=stream|month|all`: one board, as the Host ranks it.
-const RETRY_MS = 2000
 const params = new URLSearchParams(location.search)
 const wanted = { board: params.get('board') ?? 'chat', period: params.get('period') ?? 'stream' }
 const { t } = useI18n()
 const latest = shallowRef<Boards>()
 const board = computed(() => latest.value?.boards.find((b) => b.board === wanted.board && b.period === wanted.period))
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -45,20 +42,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=leaderboard`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('leaderboard', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>

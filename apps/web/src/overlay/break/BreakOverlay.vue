@@ -10,11 +10,11 @@
 import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import { type BreakCard, breakLeftMs, countdownText } from './breakCard'
 import { tickWhile } from '../tick'
 
 // `/overlay/break/`: the break / starting-soon card, counting down to the end the Host stored.
-const RETRY_MS = 2000
 const card = shallowRef<BreakCard>()
 const now = ref(Date.now())
 const left = computed(() => (card.value ? breakLeftMs(card.value, now.value) : 0))
@@ -22,9 +22,6 @@ tickWhile(now, () => !!card.value?.shown && left.value > 0)
 // A tick up to 250 ms old would count a card that just arrived past its length (10:01 before 10:00).
 watch(card, () => (now.value = Date.now()))
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -40,20 +37,8 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=break`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
-onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
-  ws?.close()
-})
+const stop = connectOverlaySocket<Incoming>('break', receive)
+onBeforeUnmount(stop)
 </script>
 
 <style>

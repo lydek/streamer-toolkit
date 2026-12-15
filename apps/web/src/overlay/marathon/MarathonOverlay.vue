@@ -9,11 +9,11 @@ import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { clockText } from '../../clock'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 import { type Marathon, remainingMs } from './marathon'
 import { tickWhile } from '../tick'
 
 // `/overlay/marathon/`: the sub marathon countdown, as the Host's clock says.
-const RETRY_MS = 2000
 // How long a `marathon.test` time stays; another one starts the time again.
 const TEST_MS = 3000
 const testMs = ref<number>()
@@ -25,9 +25,6 @@ const left = computed(() => (latest.value ? remainingMs(latest.value.payload, la
 const text = computed(() => (latest.value ? clockText(left.value) : ''))
 tickWhile(now, () => running.value && left.value > 0)
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -47,20 +44,10 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=marathon`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
+const stop = connectOverlaySocket<Incoming>('marathon', receive)
 onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
+  stop()
   clearTimeout(hideTest)
-  ws?.close()
 })
 </script>
 

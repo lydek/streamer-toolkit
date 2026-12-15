@@ -19,9 +19,9 @@ import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
+import { connectOverlaySocket } from '../socket'
 
 // `/overlay/counter/`: every counter's name and value, kept current by `counter.values`.
-const RETRY_MS = 2000
 // How long a `counter.test` value stays; another one starts the time again.
 const TEST_MS = 3000
 const { t } = useI18n()
@@ -29,9 +29,6 @@ const counters = shallowRef<components['schemas']['CounterValue'][]>([])
 const test = ref<number>()
 let hideTest: ReturnType<typeof setTimeout> | undefined
 let lastSeq = 0
-let ws: WebSocket | undefined
-let retry: ReturnType<typeof setTimeout> | undefined
-let stopped = false
 
 // Theme and text size from 畫面工具 (built-in look only).
 const appearance = followAppearance()
@@ -51,20 +48,10 @@ function receive(msg: Incoming) {
   }
 }
 
-function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws/overlay?kind=counter`)
-  ws.onmessage = (e) => receive(JSON.parse(e.data) as Incoming)
-  ws.onclose = () => {
-    if (!stopped) retry = setTimeout(connect, RETRY_MS)
-  }
-}
-
-connect()
+const stop = connectOverlaySocket<Incoming>('counter', receive)
 onBeforeUnmount(() => {
-  stopped = true
-  clearTimeout(retry)
+  stop()
   clearTimeout(hideTest)
-  ws?.close()
 })
 </script>
 
