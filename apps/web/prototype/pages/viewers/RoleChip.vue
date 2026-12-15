@@ -1,5 +1,6 @@
 <template>
-  <!-- A role beside a name (prototype .role). A picked colour only goes on the border, so any colour stays readable. -->
+  <!-- A role beside a name (prototype .role). A picked colour only goes on the ring and the dot, so any colour keeps the text readable;
+       a grey outer line keeps a colour close to the page's own visible. -->
   <span class="role" :class="kind" :style="color ? { '--rc': color, color: 'var(--p-text-color)' } : undefined">{{ name }}<slot /></span>
 </template>
 
@@ -10,15 +11,28 @@ defineProps<{ name: string; kind?: 'broadcaster' | 'subscriber' | 'moderator' | 
 <style scoped>
 .role {
   --rc: var(--p-text-muted-color);
+  --edge: color-mix(in srgb, var(--p-text-color) 30%, transparent);
   display: inline-flex;
   align-items: center;
   justify-self: start;
   gap: 0.25rem;
-  padding: 0 0.5rem;
+  padding: 0 0.5rem 0 0.375rem;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 55%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--rc),
+    0 0 0 1px var(--edge);
   color: color-mix(in srgb, var(--rc) 60%, var(--p-text-color));
   font-size: 0.75rem;
+}
+
+.role::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--rc);
+  box-shadow: 0 0 0 1px var(--edge);
 }
 
 .broadcaster {
