@@ -54,6 +54,10 @@
                   />
                   <InputNumber v-model="s.form.n" v-bind="{ required: true }" :input-id="`vtp-${s.key}-n`" :min="1" :max="nMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
                   <span class="unit">{{ unit(s.form) }}</span>
+                  <template v-if="isItems(s.form.act) && s.form.mode === 'for_seconds'">
+                    <InputNumber v-model="s.form.perSecond" v-bind="{ required: true }" :input-id="`vtp-${s.key}-rate`" :aria-label="t('avatar.field.perSecond')" :min="1" :max="perSecondMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
+                    <span class="unit">{{ t('avatar.unit.items') }}</span>
+                  </template>
                 </div>
               </div>
               <div v-if="isItems(s.form.act)" class="field damage">
@@ -126,6 +130,7 @@ import {
   isItems,
   isTimed,
   nMax,
+  perSecondMax,
   toForm,
   toStep,
   type Trigger,
@@ -188,9 +193,10 @@ const whatOptions = (act: Act) => choices(act).map((value) => ({ value, label: w
 const whatLabel = (act: Act) =>
   t(isItems(act) ? 'avatar.field.item' : act === 'expression' ? 'avatar.field.face' : act === 'camera' ? 'avatar.field.camera' : 'avatar.field.fx')
 const amountLabel = (f: StepForm) => t(isTimed(f.act) ? 'avatar.field.reset' : f.mode === 'for_seconds' ? 'avatar.field.time' : 'avatar.field.amount')
-const unit = (f: StepForm) => t(isTimed(f.act) ? 'avatar.unit.seconds' : f.mode === 'for_seconds' ? 'avatar.unit.perSecond' : 'avatar.unit.items')
+const unit = (f: StepForm) => t(isTimed(f.act) ? 'avatar.unit.seconds' : f.mode === 'for_seconds' ? 'avatar.unit.secondsEach' : 'avatar.unit.items')
 function setMode(f: StepForm, mode: StepForm['mode']) {
   f.mode = mode
+  f.perSecond = Math.min(f.perSecond, perSecondMax(f))
   f.n = Math.min(f.n, nMax(f))
 }
 

@@ -33,7 +33,7 @@ const rain = {
   id: 'r1',
   name: '水果雨',
   steps: [
-    { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10 }, damage: 1 },
+    { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10, per_second: 3 }, damage: 1 },
     { kind: 'expression', face: 'sorrow' },
   ],
   triggers: [{ kind: 'reward', reward_id: 'rw1', title: '丟東西' }],
@@ -91,7 +91,7 @@ describe('AvatarPage', () => {
     const w = await page()
     await flushPromises()
     const rows = w.findAll('tbody tr')
-    expect(rows.map((r) => r.get('td').text())).toEqual(['掉落 鐵砧 · 傷害 30', '食物 每個隨機 · 持續 10 秒（每秒 1 個） · 傷害 1 → 表情 難過'])
+    expect(rows.map((r) => r.get('td').text())).toEqual(['掉落 鐵砧 · 傷害 30', '食物 每個隨機 · 持續 10 秒（每秒 3 個） · 傷害 1 → 表情 難過'])
     expect(rows.map((r) => r.findAll('td')[1].text())).toEqual(['打卡、揪團', '兌換「丟東西」'])
     expect(w.get('.tbl-foot').text()).toContain(t('avatar.twice'))
     await rows[1].findAll('button').find((b) => b.text() === t('avatar.test'))!.trigger('click')
@@ -132,6 +132,24 @@ describe('AvatarPage', () => {
     const [, sent] = client.POST.mock.calls.at(-1) as unknown as [string, { body: { steps: { amount: { count: number } }[] } }]
     // Rounded, not read as 15.
     expect(sent.body.steps[0].amount.count).toBe(2)
+  })
+
+  it('sets the items a second of a rain, capped at 5 for food', async () => {
+    client.GET.mockImplementation(async () => ({ data: [rain], response: new Response(null, { status: 200 }) }) as never)
+    const w = await page()
+    await flushPromises()
+    await w.get(`[aria-label="${t('avatar.editLabel', { name: '水果雨' })}"]`).trigger('click')
+    await flushPromises()
+    const rate = w.get('.vtp-step input[id$="-rate"]')
+    expect(rate.attributes('aria-valuemax')).toBe('5')
+    expect((rate.element as HTMLInputElement).value).toBe('3')
+    await rate.setValue('9')
+    await rate.trigger('blur')
+    await w.get('#vtp-form').trigger('submit')
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/avatar/interactions/{id}', {
+      params: { path: { id: 'r1' } },
+      body: expect.objectContaining({ steps: [{ ...rain.steps[0], amount: { mode: 'for_seconds', seconds: 10, per_second: 5 } }, rain.steps[1]] }),
+    })
   })
 
   it('binds events and a reward, keeps a saved reward Twitch no longer lists, and refuses damage on health at 0', async () => {

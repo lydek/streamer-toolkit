@@ -201,3 +201,64 @@ async fn interactions_are_saved_listed_changed_deleted_and_tested() {
     .await;
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn a_per_second_rate_is_kept_and_one_beyond_what_the_kind_takes_is_refused() {
+    let pool = db::tests::pool().await;
+    let app = routes(start(pool, FakeLink::default(), |_| {}));
+    let steps = |kind: &str, per_second: u32| {
+        json!([{"kind": kind, "item": 0, "damage": 0,
+            "amount": {"mode": "for_seconds", "seconds": 10, "per_second": per_second}}])
+    };
+    for (kind, per_second) in [("throw", 20), ("drop", 5), ("food", 3)] {
+        let (status, saved) = call(
+            &app,
+            "POST",
+            "/api/admin/avatar/interactions",
+            Some(json!({"name": "雨", "steps": steps(kind, per_second)})),
+        )
+        .await;
+        assert_eq!(status, 200, "{kind}");
+        assert_eq!(saved["steps"], steps(kind, per_second));
+    }
+    // Saved without a rate (before it existed): reads as 1.
+    let (status, saved) = call(
+        &app,
+        "POST",
+        "/api/admin/avatar/interactions",
+        Some(
+            json!({"name": "舊", "steps": [{"kind": "food", "item": 0, "damage": 0,
+            "amount": {"mode": "for_seconds", "seconds": 10}}]}),
+        ),
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(saved["steps"][0]["amount"]["per_second"], 1);
+    let id = saved["id"].as_str().unwrap().to_string();
+    for (kind, per_second) in [("throw", 21), ("drop", 6), ("food", 6), ("throw", 0)] {
+        for (method, uri, body) in [
+            (
+                "POST",
+                "/api/admin/avatar/interactions".to_string(),
+                json!({"name": "雨", "steps": steps(kind, per_second)}),
+            ),
+            (
+                "POST",
+                "/api/admin/avatar/interactions/test".to_string(),
+                json!({"steps": steps(kind, per_second)}),
+            ),
+            (
+                "PUT",
+                format!("/api/admin/avatar/interactions/{id}"),
+                json!({"name": "雨", "steps": steps(kind, per_second)}),
+            ),
+        ] {
+            let (status, body) = call(&app, method, &uri, Some(body)).await;
+            assert_eq!(
+                (status, body["code"].as_str()),
+                (400, Some("avatar.invalid")),
+                "{kind} {per_second}"
+            );
+        }
+    }
+}

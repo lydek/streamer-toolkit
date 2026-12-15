@@ -168,7 +168,7 @@ function stepText(s: Step) {
   if (isItems(f.act)) {
     const item = f.what === CUSTOM ? t('avatar.item.number', { n: f.idx }) : t(`avatar.item.${f.what}`)
     const parts = [`${act} ${item}`]
-    if (f.mode === 'for_seconds') parts.push(t('avatar.summary.forSeconds', { n: f.n }))
+    if (f.mode === 'for_seconds') parts.push(t('avatar.summary.forSeconds', { n: f.n, rate: f.perSecond }))
     else if (f.n > 1) parts.push(t('avatar.summary.count', { n: f.n }))
     if (f.damage) parts.push(t('avatar.summary.damage', { n: f.damage }))
     return parts.join(' · ')

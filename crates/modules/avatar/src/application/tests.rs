@@ -71,7 +71,10 @@ fn spin() -> Vec<Step> {
 fn rain(seconds: u32) -> Vec<Step> {
     vec![Step::Throw(Items {
         item: 0,
-        amount: Amount::ForSeconds { seconds },
+        amount: Amount::ForSeconds {
+            seconds,
+            per_second: 1,
+        },
         damage: 0,
     })]
 }

@@ -457,6 +457,7 @@
       "time": "時間",
       "reset": "幾秒後恢復",
       "mode": "方式",
+      "perSecond": "每秒個數",
       "damage": "傷害"
     },
     "mode": {
@@ -466,7 +467,7 @@
     "unit": {
       "items": "個",
       "seconds": "秒",
-      "perSecond": "秒（每秒 1 個）"
+      "secondsEach": "秒，每秒"
     },
     "act": {
       "throw": "丟擲",
@@ -523,7 +524,7 @@
     },
     "summary": {
       "count": "{n} 個",
-      "forSeconds": "持續 {n} 秒（每秒 1 個）",
+      "forSeconds": "持續 {n} 秒（每秒 {rate} 個）",
       "damage": "傷害 {n}",
       "reset": "{n} 秒後恢復"
     },

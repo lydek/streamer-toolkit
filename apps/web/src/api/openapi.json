@@ -14869,7 +14869,7 @@
           },
           {
             "type": "object",
-            "description": "One every second for 1–30 seconds.",
+            "description": "`per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all. Data saved\nbefore it existed has none and reads as 1.",
             "required": [
               "seconds",
               "mode"
@@ -14880,6 +14880,11 @@
                 "enum": [
                   "for_seconds"
                 ]
+              },
+              "per_second": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
               },
               "seconds": {
                 "type": "integer",
