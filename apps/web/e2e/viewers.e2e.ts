@@ -121,3 +121,62 @@ for (const theme of ['lavender', 'milktea']) {
     expect(heights[0]).toBe(heights[1])
   })
 }
+
+test('the role picker stays inside the dialog with 20 roles of 20 characters, scrolls, searches and works by keyboard', async ({ page }) => {
+  // The Host allows at most 20 groups, each name 1 to 20 characters.
+  const groups = Array.from({ length: 20 }, (_, i) => ({
+    id: `g${i}`,
+    name: (i % 2 ? 'WWWWWWWWWWWWWWWWWWWW' : '超長名字超長名字超長名字超長名字超長').slice(0, 20 - String(i).length) + i,
+    color: '#f472b6',
+    show_in_chat: true,
+    members: 0,
+    member: i === 0,
+  }))
+  await mockViewers(page, [viewer('1')], { groups })
+  const joined: string[] = []
+  await page.route('**/api/admin/viewers/1/groups/*', (r) => {
+    joined.push(`${r.request().method()} ${r.request().url().split('/').at(-1)}`)
+    return r.fulfill({ status: 204 })
+  })
+  await page.goto('/admin/viewers')
+  await page.getByRole('button', { name: zh.viewers.detailsLabel.replace('{name}', '名字 1') }).click()
+  const dialog = page.locator('dialog.viewer-dialog[open]')
+  const width = (await dialog.boundingBox())!.width
+  const toggle = dialog.getByRole('button', { name: zh.viewers.addRole, exact: true })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  const pick = dialog.locator('#vd-pick')
+  await expect(pick).toBeVisible()
+  expect((await dialog.boundingBox())!.width).toBe(width)
+  // Nothing wider than the dialog, and the list is capped and scrolls.
+  const fit = await dialog.evaluate((d) => ({ across: d.scrollWidth - d.clientWidth, chips: [...d.querySelectorAll('.pick .role')].map((c) => c.getBoundingClientRect().right - d.getBoundingClientRect().right) }))
+  expect(fit.across).toBeLessThanOrEqual(0)
+  for (const over of fit.chips) expect(over).toBeLessThanOrEqual(0)
+  const options = pick.locator('.options')
+  const box = await options.evaluate((o) => ({ h: o.clientHeight, scrolls: o.scrollHeight > o.clientHeight, rem: parseFloat(getComputedStyle(document.documentElement).fontSize) }))
+  expect(box.scrolls).toBe(true)
+  expect(box.h).toBeLessThanOrEqual(8 * box.rem + 1)
+
+  // 19 are left to pick, so there is a search; it narrows the list, and Esc closes the picker only.
+  const search = pick.getByRole('textbox', { name: zh.viewers.pickSearch })
+  await expect(search).toBeFocused()
+  await search.fill('1')
+  await expect(pick.locator('.option')).toHaveCount(11)
+  await search.fill('不存在')
+  await expect(pick.getByText(zh.viewers.pickNone)).toBeVisible()
+  await search.fill('')
+  await page.keyboard.press('Escape')
+  await expect(pick).toBeHidden()
+  await expect(dialog).toBeVisible()
+  await expect(toggle).toBeFocused()
+
+  // Enter on an option joins it; the picker closes and the focus goes back to the button.
+  await page.keyboard.press('Enter')
+  await expect(pick).toBeVisible()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => joined).toEqual(['PUT g2'])
+})

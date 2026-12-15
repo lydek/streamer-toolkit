@@ -266,6 +266,46 @@ describe('觀眾詳細', () => {
     expect(query()).toMatchObject({ group: 'g1', role: undefined })
   })
 
+  it('opens the role list under the button, with a search only once more than eight are left', async () => {
+    const group = (i: number, member = false) => ({ id: `g${i}`, name: `身分${i}`, color: '#f472b6', show_in_chat: true, members: 0, member })
+    shown = details({ groups: [group(0, true), ...Array.from({ length: 8 }, (_, i) => group(i + 1))] })
+    const w = await open()
+    const toggle = button(w, t('viewers.addRole'))
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(w.findAll('#vd-pick .option')).toHaveLength(8)
+    expect(w.find('#vd-pick input').exists()).toBe(false)
+
+    shown = details({ groups: [group(0, true), ...Array.from({ length: 9 }, (_, i) => group(i + 1))] })
+    const again = await open()
+    await button(again, t('viewers.addRole')).trigger('click')
+    expect(again.findAll('#vd-pick .option')).toHaveLength(9)
+    await again.get('#vd-pick input').setValue('5')
+    expect(again.findAll('#vd-pick .option').map((o) => o.text())).toEqual(['身分5'])
+    await again.get('#vd-pick input').setValue('沒有')
+    expect(again.get('#vd-pick').text()).toContain(t('viewers.pickNone'))
+  })
+
+  it('Esc closes only the role list, even when the focus never went into it', async () => {
+    // Everything is joined already: the list is empty, so the focus stays on the button.
+    shown = details({ groups: [{ id: 'g1', name: '繪師', color: '#f472b6', member: true }] })
+    const w = await open()
+    const toggle = button(w, t('viewers.addRole'))
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    toggle.element.dispatchEvent(esc)
+    await flushPromises()
+    expect(esc.defaultPrevented).toBe(true)
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    // With the list shut Esc is left to the dialog, which closes itself.
+    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    toggle.element.dispatchEvent(again)
+    expect(again.defaultPrevented).toBe(false)
+  })
+
   it('lists everyone’s changes from the header', async () => {
     get.mockImplementation((path: string) =>
       ok(

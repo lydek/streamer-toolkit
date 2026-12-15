@@ -29,6 +29,14 @@ export const groups = reactive<Group[]>([
   { name: '繪師', color: '#f472b6', count: 2, show: true },
   { name: '老觀眾', color: '#facc15', count: 18, show: true },
   { name: '剪輯師', color: '#60a5fa', count: 1, show: false },
+  { name: '美術組', color: '#fb923c', count: 4, show: true },
+  { name: '音樂人', color: '#34d399', count: 3, show: true },
+  { name: '遊戲達人', color: '#a78bfa', count: 6, show: true },
+  { name: '抓寶高手', color: '#f87171', count: 2, show: false },
+  { name: '夜貓子', color: '#94a3b8', count: 9, show: true },
+  { name: '催稿組', color: '#e879f9', count: 1, show: true },
+  { name: '圖庫管理員', color: '#2dd4bf', count: 2, show: false },
+  { name: '超級無敵長長長長的身分組', color: '#ffffff', count: 1, show: true },
 ])
 
 export const viewers = reactive<Viewer[]>([
