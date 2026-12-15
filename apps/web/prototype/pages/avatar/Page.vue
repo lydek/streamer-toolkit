@@ -28,8 +28,6 @@
               </span>
               <b>{{ hp != null ? t('avatar.hpOf', { hp }) : '—' }}</b>
             </dd>
-            <dt>{{ t('avatar.healthBar') }}</dt>
-            <dd><ObsStatusLink overlay="/overlay/health/" /></dd>
           </dl>
         </section>
         <section class="tbl-wrap soon" aria-labelledby="av-vseeface">
@@ -111,7 +109,6 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AvatarInteractionDialog from '../../../src/admin/AvatarInteractionDialog.vue'
 import { CUSTOM, FACES, type Step, type Trigger, isItems, isTimed, runSeconds, toForm } from '../../../src/admin/avatarSteps'
 import FullPage from '../../../src/admin/FullPage.vue'
-import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 

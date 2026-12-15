@@ -22918,7 +22918,6 @@
           "clip",
           "credits",
           "songs",
-          "health",
           "mic-avatar",
           "other"
         ],
@@ -22952,10 +22951,6 @@
             "minimum": 0
           },
           "credits": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "health": {
             "type": "integer",
             "minimum": 0
           },
@@ -25915,7 +25910,7 @@
             "items": {
               "$ref": "#/components/schemas/AvatarHealthEvent"
             },
-            "description": "At most one: VTuber Plus's health, for the health overlay."
+            "description": "At most one: VTuber Plus's health. Admin only, so absent from overlay snapshots."
           },
           "avatar.status": {
             "type": "array",

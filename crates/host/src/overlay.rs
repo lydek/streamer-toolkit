@@ -1,5 +1,5 @@
 //! Read-only overlay channel: the first WebSocket message is a snapshot, then events follow in `seq` order.
-//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|health|mic-avatar|chatwindow`; the Host counts open sockets per kind so it
+//! Overlay pages connect with `?kind=chat|alerts|checkin|sound|bgm|counter|marathon|break|warnings|leaderboard|polls|clip|credits|songs|mic-avatar|chatwindow`; the Host counts open sockets per kind so it
 //! knows whether an overlay is in OBS (the desktop chat window is not one), and sends each kind only the events its page reads. Sockets without a known
 //! kind (old pages) count as other and get only what some built-in overlay reads, plus `obs.status` and `stream.status`, never
 //! viewers' chat, check-in, redemption or chat window events.
@@ -51,8 +51,6 @@ pub(crate) enum OverlayKind {
     Clip,
     Credits,
     Songs,
-    /// 虛擬形象's VTuber Plus health bar.
-    Health,
     /// 虛擬形象's 跳跳, the mic avatar.
     MicAvatar,
     /// 桌面置頂聊天室, the desktop app's always-on-top chat window; not an OBS overlay.
@@ -60,7 +58,7 @@ pub(crate) enum OverlayKind {
 }
 
 impl OverlayKind {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 16] = [
         Self::Chat,
         Self::Alerts,
         Self::Checkin,
@@ -75,7 +73,6 @@ impl OverlayKind {
         Self::Clip,
         Self::Credits,
         Self::Songs,
-        Self::Health,
         Self::MicAvatar,
         Self::ChatWindow,
     ];
@@ -97,7 +94,6 @@ impl OverlayKind {
             "clip" => Some(Self::Clip),
             "credits" => Some(Self::Credits),
             "songs" => Some(Self::Songs),
-            "health" => Some(Self::Health),
             "mic-avatar" => Some(Self::MicAvatar),
             "chatwindow" => Some(Self::ChatWindow),
             _ => None,
@@ -151,7 +147,6 @@ impl OverlayKind {
                 crate::song_events::HINT,
                 APPEARANCE,
             ],
-            Self::Health => &[crate::vtuber_plus::HEALTH_EVENT, APPEARANCE],
             Self::MicAvatar => &[
                 crate::mic_avatar::STATE_EVENT,
                 crate::mic_avatar::config::CONFIG_EVENT,
@@ -214,7 +209,6 @@ pub(crate) struct OverlayConnections {
     clip: AtomicUsize,
     credits: AtomicUsize,
     songs: AtomicUsize,
-    health: AtomicUsize,
     mic_avatar: AtomicUsize,
     /// The desktop chat window (not an overlay, so not in [`OverlayCounts`]).
     chat_window: AtomicUsize,
@@ -247,7 +241,6 @@ impl Default for OverlayConnections {
             clip: AtomicUsize::default(),
             credits: AtomicUsize::default(),
             songs: AtomicUsize::default(),
-            health: AtomicUsize::default(),
             mic_avatar: AtomicUsize::default(),
             chat_window: AtomicUsize::default(),
             other: AtomicUsize::default(),
@@ -276,7 +269,6 @@ impl OverlayConnections {
             Some(OverlayKind::Clip) => &self.clip,
             Some(OverlayKind::Credits) => &self.credits,
             Some(OverlayKind::Songs) => &self.songs,
-            Some(OverlayKind::Health) => &self.health,
             Some(OverlayKind::MicAvatar) => &self.mic_avatar,
             Some(OverlayKind::ChatWindow) => &self.chat_window,
             None => &self.other,
@@ -355,7 +347,6 @@ impl OverlayConnections {
             clip: load(&self.clip),
             credits: load(&self.credits),
             songs: load(&self.songs),
-            health: load(&self.health),
             mic_avatar: load(&self.mic_avatar),
             other: load(&self.other),
         }
@@ -425,7 +416,6 @@ pub(crate) struct OverlayCounts {
     clip: usize,
     credits: usize,
     songs: usize,
-    health: usize,
     #[serde(rename = "mic-avatar")]
     mic_avatar: usize,
     other: usize,
@@ -763,7 +753,7 @@ struct SnapshotPayload {
     /// At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots.
     #[serde(rename = "avatar.status", default)]
     avatar_status: Vec<crate::vtuber_plus::AvatarStatusEvent>,
-    /// At most one: VTuber Plus's health, for the health overlay.
+    /// At most one: VTuber Plus's health. Admin only, so absent from overlay snapshots.
     #[serde(rename = "avatar.health", default)]
     avatar_health: Vec<crate::vtuber_plus::AvatarHealthEvent>,
     /// At most one: 跳跳's state, published once at start.
@@ -797,9 +787,8 @@ mod tests {
             | OverlayKind::Clip
             | OverlayKind::Credits
             | OverlayKind::Songs
-            | OverlayKind::Health
             | OverlayKind::MicAvatar
-            | OverlayKind::ChatWindow => 17,
+            | OverlayKind::ChatWindow => 16,
         };
         let all = OverlayKind::ALL;
         for (i, kind) in all.iter().enumerate() {
@@ -827,6 +816,7 @@ mod tests {
                 "songs.changed",
                 "bot.returning",
                 "avatar.status",
+                "avatar.health",
                 "modes.changed",
             ] {
                 assert!(!sends(Some(kind), private), "{kind:?} gets {private}");
@@ -849,14 +839,12 @@ mod tests {
         assert!(sends(Some(Songs), "songs.queue") && sends(Some(Songs), APPEARANCE));
         assert!(sends(Some(Songs), "songs.hint") && !sends(Some(Chat), "songs.hint"));
         assert!(!sends(Some(Polls), "songs.queue"));
-        assert!(sends(Some(Health), "avatar.health") && sends(Some(Health), APPEARANCE));
-        assert!(!sends(Some(Health), "avatar.status") && !sends(Some(Songs), "avatar.health"));
         assert!(
-            sends(Some(MicAvatar), "mic-avatar.state") && !sends(Some(Health), "mic-avatar.state")
+            sends(Some(MicAvatar), "mic-avatar.state") && !sends(Some(Songs), "mic-avatar.state")
         );
         assert!(
             sends(Some(MicAvatar), "mic-avatar.config")
-                && !sends(Some(Health), "mic-avatar.config")
+                && !sends(Some(Songs), "mic-avatar.config")
                 && !sends(Some(MicAvatar), APPEARANCE)
         );
         // No kind or an unknown one: what built-in overlays show, minus viewers' chat, check-ins and redemptions.
@@ -891,6 +879,7 @@ mod tests {
             "chat_window.changed",
             "chat_window.item",
             "avatar.status",
+            "avatar.health",
             "chat_filter.changed",
             "modes.changed",
             // No built-in overlay reads these, so a page without a kind gets them neither.
@@ -977,7 +966,6 @@ mod tests {
                 clip: 0,
                 credits: 0,
                 songs: 0,
-                health: 0,
                 mic_avatar: 0,
                 other: 2
             }
@@ -1006,7 +994,6 @@ mod tests {
                 clip: 0,
                 credits: 0,
                 songs: 0,
-                health: 0,
                 mic_avatar: 0,
                 other: 0
             }

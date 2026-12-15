@@ -7363,7 +7363,6 @@ export interface components {
             clip: number;
             counter: number;
             credits: number;
-            health: number;
             leaderboard: number;
             marathon: number;
             "mic-avatar": number;
@@ -8346,7 +8345,7 @@ export interface components {
             version: number;
         };
         SnapshotPayload: {
-            /** @description At most one: VTuber Plus's health, for the health overlay. */
+            /** @description At most one: VTuber Plus's health. Admin only, so absent from overlay snapshots. */
             "avatar.health"?: components["schemas"]["AvatarHealthEvent"][];
             /** @description At most one: the VTuber Plus connection. Admin only, so absent from overlay snapshots. */
             "avatar.status"?: components["schemas"]["AvatarStatusEvent"][];
