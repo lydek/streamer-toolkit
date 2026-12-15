@@ -324,6 +324,32 @@ input[type='range'] {
   padding: 0.625rem 0.75rem;
 }
 
+/* A long table scrolls inside its card with its column names pinned at the top. `overflow-x: auto` above makes
+   `overflow-y` auto too, so `position: sticky` binds to .tbl-wrap, not to the page: the card needs a height limit
+   to scroll at all (only a card whose table is its direct child: the 設定檔 comparison scrolls inside its own `.scroll`). The names need a solid background so the rows do not show through. The corner of the pinned
+   action column sits above both the names and the pinned cells. Not on a narrow page, where the names are gone. */
+@container view not (max-width: 45rem) {
+  .tbl-wrap:has(> .table) {
+    max-height: max(18rem, 70dvh);
+    /* A row focused with Shift+Tab stops right under the pinned names; keep it out from under them. */
+    scroll-padding-top: 2.75rem;
+  }
+
+  /* `:where`: a table that pins its names itself (the scenes, OBS sources and 來源 tables) keeps its own rule. */
+  :where(.tbl-wrap > .table) thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--p-surface-900);
+    /* With `border-collapse: collapse` the heading's own bottom border stays behind when it is pinned. */
+    box-shadow: inset 0 -1px 0 var(--p-content-border-color);
+  }
+
+  .tbl-wrap > .table thead th:last-child:has(> .sr-only:only-child) {
+    z-index: 3;
+  }
+}
+
 .tbl-wrap > .table tbody:last-child tr:last-child :is(th, td) {
   border-bottom: 0;
 }

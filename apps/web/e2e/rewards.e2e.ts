@@ -78,6 +78,65 @@ for (const [width, height] of [
   })
 }
 
+const manyRewards = Array.from({ length: 40 }, (_, i) => ({
+  id: `r${i}`, title: `獎勵 ${i}`, prompt: '', cost: 100 + i, background_color: '#9146FF', is_enabled: true, is_paused: false,
+  is_user_input_required: false, skip_queue: false, cooldown_seconds: null, max_per_stream: null, max_per_user_per_stream: null, manageable: true,
+}))
+
+test('a long table scrolls inside its card with the column names pinned, the action corner on top', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/rewards')
+  const wrap = page.locator('.tbl-wrap').first()
+  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  const heads = wrap.locator('thead th')
+  await wrap.evaluate((el) => {
+    el.scrollTop = 400
+    el.scrollLeft = el.scrollWidth
+  })
+  const at = await page.evaluate(() => {
+    const el = document.querySelector('.tbl-wrap')!
+    const ths = [...el.querySelectorAll('thead th')]
+    const box = el.getBoundingClientRect()
+    const corner = ths.at(-1)!.getBoundingClientRect()
+    return {
+      scrolled: el.scrollTop,
+      page: document.scrollingElement!.scrollTop,
+      tops: ths.map((th) => Math.round(th.getBoundingClientRect().top - box.top)),
+      bg: ths.map((th) => getComputedStyle(th).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+      // What the browser draws at the corner's centre: the header itself, not a row's pinned action cell.
+      top: document.elementFromPoint(corner.left + corner.width / 2, corner.top + corner.height / 2)?.closest('th, td')?.tagName,
+    }
+  })
+  await expect(heads).toHaveCount(7)
+  expect(at.scrolled).toBeGreaterThan(0)
+  expect(at.page).toBe(0)
+  expect(at.tops.every((t) => Math.abs(t) <= 1)).toBe(true)
+  expect(at.bg.every(Boolean)).toBe(true)
+  expect(at.top).toBe('TH')
+})
+
+test('on a phone a long table is not a scroll box: its names are gone and the page scrolls', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin/rewards')
+  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  expect(await page.locator('.tbl-wrap').first().evaluate((el) => getComputedStyle(el).maxHeight)).toBe('none')
+})
+
+test('the 設定檔 comparison is not given the scroll box: its names are not pinned, so it must not scroll inside the card', async ({ page }) => {
+  await mockAdmin(page)
+  const profile = (name: string, active: boolean) => ({ name, active, disabled_modules: [], hotkeys: [], bgm_scene_rules: [] })
+  await page.route('**/api/admin/profiles', (r) => r.fulfill({ json: [profile('一般', true), profile('遊戲', false)] }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/settings/profiles')
+  const wrap = page.locator('.tbl-wrap', { has: page.locator('.pf-table') })
+  await expect(wrap).toBeVisible()
+  expect(await wrap.evaluate((el) => getComputedStyle(el).maxHeight)).toBe('none')
+})
+
 test('on a phone each reward is a card: its lines start at the card’s edge, and 接管 ends the card on the right', async ({ page }) => {
   await mockAdmin(page)
   const reward = (id: string, title: string, cost: number) => ({
