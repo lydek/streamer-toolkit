@@ -58,6 +58,7 @@ let owner: string | undefined
 let badgeRequest = 0
 /** Reads of the badge list for one account before it gives up until the account changes. */
 const BADGE_TRIES = 5
+const BADGE_RETRY_MS = 30_000
 export function loadBadges(id?: string) {
   if (id === owner) return
   owner = id
@@ -73,7 +74,7 @@ export function loadBadges(id?: string) {
     if (list.length) {
       badges.value = new Map(list.map((b) => [`${b.setId}/${b.id}`, b]))
     } else if (tries < BADGE_TRIES) {
-      setTimeout(fetchBadges, RETRY_MS)
+      setTimeout(fetchBadges, BADGE_RETRY_MS)
     }
   }
   void fetchBadges()
@@ -81,14 +82,15 @@ export function loadBadges(id?: string) {
 
 /**
  * Avatars by Twitch user ID, asked for in batches as messages show up. The Host looks a new viewer's avatar up in
- * the background, so one not found yet is asked again a little later, a few times.
+ * the background, so one not found yet is asked again a little later, up to three times.
  */
 const avatarMap = shallowRef(new Map<string, string>())
 export const avatars = computed<ReadonlyMap<string, string>>(() => avatarMap.value)
 const asked = new Set<string>()
 const tries = new Map<string, number>()
-const RETRY_MS = 30_000
-const TRIES = 3
+// Waits before the 1st, 2nd and 3rd retry of an avatar not found yet: the Host looks a new viewer's up in the background
+// right after recording them, so the first ask usually misses by a second or two.
+const RETRY_MS = [2_000, 8_000, 30_000]
 let wanted = new Set<string>()
 let timer: ReturnType<typeof setTimeout> | undefined
 const BATCH = 200
@@ -133,7 +135,7 @@ function scheduleAvatars() {
         for (const id of kept.filter((id) => !(id in found))) {
           const n = (tries.get(id) ?? 0) + 1
           tries.set(id, n)
-          if (n < TRIES) setTimeout(() => { wanted.add(id); scheduleAvatars() }, RETRY_MS)
+          if (n <= RETRY_MS.length) setTimeout(() => { wanted.add(id); scheduleAvatars() }, RETRY_MS[n - 1])
         }
         for (const id of trimOldest(asked, AVATAR_LIMIT)) {
           tries.delete(id)
