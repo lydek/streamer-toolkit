@@ -284,6 +284,13 @@ describe('ShoutoutsPage', () => {
     expect(client.PUT).toHaveBeenCalledWith('/api/admin/clips/settings', { body: { bufferSecs: 2, skipLabeled: false } })
   })
 
+  it('explains the one-time OBS confirmation next to the skip switch', async () => {
+    const wrapper = await page()
+    const hint = wrapper.get('#so-skip-labeled-hint')
+    expect(hint.text()).toBe(t('shoutouts.skipLabeledHint'))
+    expect(wrapper.get('input[role="switch"]').attributes('aria-describedby')).toBe('so-skip-labeled-hint')
+  })
+
   it('puts the switch back and says why when saving it fails', async () => {
     const wrapper = await page()
     client.PUT.mockResolvedValueOnce(fail('settings.save_failed', 500))
