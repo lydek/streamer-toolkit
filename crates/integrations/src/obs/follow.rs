@@ -17,12 +17,12 @@ use obws::{
     requests::EventSubscription,
 };
 use secrecy::{ExposeSecret, SecretString};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use toolkit_core::streaming::StreamingState;
 
 use super::{
     AUTHENTICATION_FAILED, CONNECT_TIMEOUT, ObsControl, ObsState, ObsStatus, REREAD_DELAY,
-    commands::meter_of,
+    commands::{Connection, meter_of},
     state::{Change, apply, read_state},
 };
 use crate::secrets::SecretStore;
@@ -52,7 +52,12 @@ impl Obs {
             let ended = match self.connect().await {
                 Ok(client) => {
                     let client = Arc::new(client);
-                    self.follow(&client, &mut backoff).await;
+                    let stalled = Arc::new(Notify::new());
+                    // A command that gets no answer ends the connection, so the next one starts fresh.
+                    tokio::select! {
+                        () = self.follow(&client, &stalled, &mut backoff) => {}
+                        () = stalled.notified() => {}
+                    }
                     self.unshare(&client);
                     self.set_state(&StreamingState::default());
                     ObsStatus::reconnecting(Some("obs.disconnected"))
@@ -98,17 +103,23 @@ impl Obs {
     }
 
     /// Lets commands use `client`, unless new settings replaced this connection.
-    fn share(&self, client: &Arc<Client>) {
+    fn share(&self, client: &Arc<Client>, stalled: &Arc<Notify>) {
         let mut slot = self.control.0.lock().unwrap();
         if self.live() {
-            *slot = Some(client.clone());
+            *slot = Some(Connection {
+                client: client.clone(),
+                stalled: stalled.clone(),
+            });
         }
     }
 
     /// Takes `client` back from commands; a newer connection's client stays.
     fn unshare(&self, client: &Arc<Client>) {
         let mut slot = self.control.0.lock().unwrap();
-        if slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, client)) {
+        if slot
+            .as_ref()
+            .is_some_and(|c| Arc::ptr_eq(&c.client, client))
+        {
             *slot = None;
             self.control.1.lock().unwrap().clear();
         }
@@ -150,7 +161,12 @@ impl Obs {
     /// socket drops), or a read fails, which ends the connection so the next one starts fresh. Reports connected,
     /// lets commands use `client` and marks `backoff` up only once the first read succeeds, so a read that keeps
     /// failing backs off like a failed connection.
-    async fn follow(&self, client: &Arc<Client>, backoff: &mut crate::Backoff) {
+    async fn follow(
+        &self,
+        client: &Arc<Client>,
+        stalled: &Arc<Notify>,
+        backoff: &mut crate::Backoff,
+    ) {
         // Subscribed before reading, so no change between the read and the first event is lost.
         let Ok(mut events) = client.events() else {
             return;
@@ -161,7 +177,7 @@ impl Obs {
             return;
         };
         backoff.up();
-        self.share(client);
+        self.share(client, stalled);
         self.set(ObsStatus::CONNECTED);
         self.set_state(&state);
         // When a waiting re-read starts; every change until then is read with it, so a burst is read once.
@@ -227,11 +243,11 @@ impl Obs {
         events: &mut obws::events::EventStream,
         pending: &mut VecDeque<Event>,
     ) -> Option<StreamingState> {
-        let read = read_state(client);
+        let read = tokio::time::timeout(CONNECT_TIMEOUT, read_state(client));
         tokio::pin!(read);
         loop {
             tokio::select! {
-                state = &mut read => return state.ok(),
+                state = &mut read => return state.ok().and_then(Result::ok),
                 event = events.next() => match event {
                     Some(Event::InputVolumeMeters { inputs }) => self.set_meters(&inputs),
                     Some(event) => pending.push_back(event),

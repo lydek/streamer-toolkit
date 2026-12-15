@@ -8,8 +8,8 @@ use axum::{
 };
 use obws::error::Error as ObwsError;
 use serde_json::{Value, json};
-use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 use tokio::sync::watch;
 use toolkit_core::streaming::{
@@ -39,6 +39,8 @@ struct FakeObs {
     flood: bool,
     /// Answers the scene list with an error, so reading the state always fails.
     fail_read: bool,
+    /// Reads requests and never answers them, like an OBS that hangs after connecting.
+    mute: Arc<std::sync::atomic::AtomicBool>,
     /// Answers every item as hidden.
     hidden: Arc<Mutex<bool>>,
     /// Fields that replace the scene item transform's defaults (a flip, crop or bounding box).
@@ -214,6 +216,9 @@ async fn obs_ws(ws: WebSocketUpgrade, State(fake): State<FakeObs>) -> Response {
                         let request: Value = serde_json::from_str(text.as_str()).unwrap();
                         let request_type = request["d"]["requestType"].as_str().unwrap_or_default();
                         let data = &request["d"]["requestData"];
+                        if fake.mute.load(std::sync::atomic::Ordering::SeqCst) {
+                            continue;
+                        }
                         if request_type.starts_with("Set")
                             || request_type.starts_with("Create")
                             || request_type.starts_with("Remove")
@@ -1007,6 +1012,42 @@ async fn a_state_read_that_keeps_failing_backs_off_and_never_shows_connected() {
         "{:?}",
         seen.lock().unwrap()
     );
+}
+
+#[tokio::test]
+async fn a_silent_obs_fails_the_command_and_is_reconnected() {
+    let fake = FakeObs {
+        flood: true,
+        ..FakeObs::default()
+    };
+    let (mut rx, _, control) = run_with_state(start(fake.clone()).await, None);
+    reaches(&mut rx, ObsStatus::CONNECTED).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(control.meters().len(), 1);
+    fake.mute.store(true, std::sync::atomic::Ordering::SeqCst);
+    let asked = tokio::time::Instant::now();
+    assert_eq!(
+        control.switch_scene("Live").await,
+        Err(StreamingError::Failed)
+    );
+    assert!(
+        control.meters().is_empty(),
+        "no levels of a dead connection"
+    );
+    assert!(
+        asked.elapsed() < Duration::from_secs(3),
+        "{:?}",
+        asked.elapsed()
+    );
+    assert_eq!(
+        control.switch_scene("Live").await,
+        Err(StreamingError::NotConnected),
+        "the stuck connection takes no more commands"
+    );
+    reaches(&mut rx, ObsStatus::reconnecting(Some("obs.disconnected"))).await;
+    fake.mute.store(false, std::sync::atomic::Ordering::SeqCst);
+    reaches(&mut rx, ObsStatus::CONNECTED).await;
+    assert_eq!(control.switch_scene("Live").await, Ok(()));
 }
 
 #[tokio::test]

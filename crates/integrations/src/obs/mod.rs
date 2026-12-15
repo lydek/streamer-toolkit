@@ -3,12 +3,8 @@
 //! OBS's events, and the commands features send through the same connection. OBS not running is a normal state: the
 //! status says so and only changes are logged.
 
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{sync::Mutex, time::Duration};
 
-use obws::Client;
 use serde::{Deserialize, Serialize};
 use toolkit_core::streaming::InputMeter;
 
@@ -75,7 +71,7 @@ impl ObsStatus {
 /// the browser source list last read (see [`ObsControl::recent_browser_sources`]).
 #[derive(Default)]
 pub struct ObsControl(
-    Mutex<Option<Arc<Client>>>,
+    Mutex<Option<commands::Connection>>,
     Mutex<Vec<InputMeter>>,
     commands::SourceCache,
 );
