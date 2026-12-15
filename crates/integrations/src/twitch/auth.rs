@@ -8,7 +8,7 @@ use std::{
 
 use bytes::Bytes;
 use http::{Method, Request, header};
-use http_body_util::{BodyExt, Full};
+use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -26,6 +26,20 @@ fn code_lifetime(expires_in_secs: u64) -> Duration {
 /// A Twitch request with no answer by then fails as unreachable, so a dead connection (sleep, a network switch)
 /// never holds the refresh lock or EventSub forever.
 pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+/// The most of a Twitch response body that is read; its answers are a few KB, so more is a broken or hostile peer.
+pub(super) const MAX_BODY: usize = 1024 * 1024;
+
+/// Reads a response body up to [`MAX_BODY`]: a longer one is [`AuthError::InvalidResponse`], not read into memory.
+pub(super) async fn read_body(
+    body: impl BodyExt<Data = Bytes, Error: Into<Box<dyn std::error::Error + Send + Sync>>>,
+) -> Result<Bytes, AuthError> {
+    match Limited::new(body, MAX_BODY).collect().await {
+        Ok(body) => Ok(body.to_bytes()),
+        Err(e) if e.downcast_ref::<LengthLimitError>().is_some() => Err(AuthError::InvalidResponse),
+        Err(_) => Err(AuthError::Unreachable),
+    }
+}
+
 /// How many times a finished sign-in asks whose token it got before giving up.
 const IDENTIFY_ATTEMPTS: u32 = 5;
 
@@ -688,12 +702,7 @@ impl TwitchAuth {
                 .await
                 .map_err(|_| AuthError::Unreachable)?;
             let status = res.status().as_u16();
-            let body = res
-                .into_body()
-                .collect()
-                .await
-                .map_err(|_| AuthError::Unreachable)?
-                .to_bytes();
+            let body = read_body(res.into_body()).await?;
             Ok((status, body))
         })
         .await
