@@ -1694,6 +1694,43 @@ async fn putting_back_a_media_restore_never_touches_the_data() {
 }
 
 #[tokio::test]
+async fn putting_back_again_after_a_cut_short_try_keeps_what_is_back() {
+    let (dir, pool) = sample_folder("put-back-twice").await;
+    pool.close().await;
+    let before = state_of(&dir).await;
+    let (staging, previous) = (dir.join(STAGING_DIR), dir.join(PREVIOUS_DIR));
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join(SETTINGS), "restored settings").unwrap();
+    swap(&dir, &staging, &previous, "id", &BOTH).unwrap();
+    // A first try that put the settings back and then failed.
+    fs::remove_file(dir.join(SETTINGS)).unwrap();
+    fs::rename(previous.join(SETTINGS), dir.join(SETTINGS)).unwrap();
+    put_back(&dir, &previous).unwrap();
+    assert_eq!(state_of(&dir).await, before);
+}
+
+#[tokio::test]
+async fn putting_back_with_an_unreadable_moved_marker_deletes_nothing_it_cannot_vouch_for() {
+    let (dir, pool) = sample_folder("put-back-truncated").await;
+    pool.close().await;
+    let before = state_of(&dir).await;
+    let (staging, previous) = (dir.join(STAGING_DIR), dir.join(PREVIOUS_DIR));
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join(SETTINGS), "restored settings").unwrap();
+    swap(&dir, &staging, &previous, "id", &BOTH).unwrap();
+    // The marker was cut short, and a first try had already put the settings back.
+    fs::write(previous.join(MOVED), r#"["settings.js"#).unwrap();
+    fs::remove_file(dir.join(SETTINGS)).unwrap();
+    fs::rename(previous.join(SETTINGS), dir.join(SETTINGS)).unwrap();
+    put_back(&dir, &previous).unwrap();
+    assert_eq!(
+        state_of(&dir).await,
+        before,
+        "the original settings stay, the rest comes back"
+    );
+}
+
+#[tokio::test]
 async fn sizes_count_the_data_and_the_media_apart() {
     let (dir, pool) = sample_folder("sizes").await;
     let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));

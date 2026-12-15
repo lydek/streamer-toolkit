@@ -1,7 +1,8 @@
 //! Applying a confirmed restore on start: backing up the current data, swapping the staged backup in, and putting the old data back on failure.
 
 use std::{
-    fs, io,
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -162,13 +163,21 @@ pub(super) fn swap(
     fs::create_dir_all(previous)?;
     fs::write(previous.join(CONTENTS), serde_json::to_vec(contents)?)?;
     fs::write(previous.join(RESTORE_ID), id)?;
+    let mut moved = Vec::new();
     for item in items(contents) {
         let current = data_dir.join(item);
         if fs::symlink_metadata(&current).is_ok() {
             fs::rename(&current, previous.join(item))?;
+            moved.push(item);
         }
     }
-    fs::write(previous.join(MOVED), b"")?;
+    // Whole or absent: a cut-short write must never leave a marker a retry misreads.
+    let temp = previous.join(".moved.tmp");
+    let mut file = fs::File::create(&temp)?;
+    file.write_all(&serde_json::to_vec(&moved)?)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(temp, previous.join(MOVED))?;
     for item in items(contents) {
         let staged = staging.join(item);
         if staged.exists() {
@@ -178,10 +187,19 @@ pub(super) fn swap(
     Ok(())
 }
 
-/// Undoes [`swap`], also one cut short: what came from the backup goes, the replaced items come back. Only the kinds
-/// that restore replaced.
+/// Undoes [`swap`], also one cut short or itself cut short: what came from the backup goes, the replaced items come
+/// back. Only the kinds that restore replaced.
 pub(super) fn put_back(data_dir: &Path, previous: &Path) -> io::Result<()> {
-    let all_moved = previous.join(MOVED).exists();
+    let moved = fs::read(previous.join(MOVED));
+    let all_moved = moved.is_ok();
+    // The items that had an original. An item of them without a copy in `restore-previous/` was already put back by
+    // an earlier try, so it is the original and stays. A marker that does not parse cannot say which items those
+    // are: nothing without a copy is deleted then. Only a genuinely empty marker (written by an older version)
+    // counts every item as replaced.
+    let unreadable = moved.as_ref().is_ok_and(|text| !text.is_empty());
+    let had_original = moved
+        .ok()
+        .and_then(|text| serde_json::from_slice::<Vec<String>>(&text).ok());
     let contents = fs::read(previous.join(CONTENTS))
         .ok()
         .and_then(|text| serde_json::from_slice::<Vec<Content>>(&text).ok())
@@ -190,7 +208,12 @@ pub(super) fn put_back(data_dir: &Path, previous: &Path) -> io::Result<()> {
         let (current, kept) = (data_dir.join(item), previous.join(item));
         let has_kept = fs::symlink_metadata(&kept).is_ok();
         // Before every item was moved, one without a copy is still the original.
-        if has_kept || all_moved {
+        let put_back_already = !has_kept
+            && match &had_original {
+                Some(had) => had.iter().any(|h| h == item),
+                None => unreadable,
+            };
+        if (has_kept || all_moved) && !put_back_already {
             remove(&current)?;
         }
         if has_kept {

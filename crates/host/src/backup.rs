@@ -61,7 +61,8 @@ const PREVIOUS_DIR: &str = "restore-previous";
 /// marker puts it back; one left over from an earlier restore never does.
 const RESTORE_ID: &str = ".restore-id";
 /// In `restore-previous/` once every current item is in it; from then on, items without a copy there came from
-/// the backup.
+/// the backup. Holds the items that were moved (JSON), so a put back cut short can tell an original already back
+/// in place from an item that came from the backup.
 const MOVED: &str = ".moved";
 /// In `restore-previous/` before anything moves: the kinds the restore replaces (JSON), so putting back touches only
 /// those. Absent: both.
