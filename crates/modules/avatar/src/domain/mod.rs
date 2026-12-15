@@ -11,6 +11,12 @@ pub(crate) const MAX_NAME: usize = 40;
 const MAX_STEPS: usize = 5;
 const MAX_COUNT: u32 = 50;
 const MAX_SECONDS: u32 = 30;
+/// Throws per second of a "for N seconds" throw: one command carries the count.
+const MAX_THROWS_PER_SECOND: u32 = 20;
+/// Drops or food per second: one command each, at least `BETWEEN_SENDS` apart, so 1 s fits 5.
+const MAX_SENDS_PER_SECOND: u32 = 5;
+/// Seconds times per second, over one "for N seconds" step.
+const MAX_TOTAL: u32 = 300;
 const MAX_DAMAGE: i32 = 100;
 /// The highest item number that can be typed in, for items a later VTuber Plus adds.
 const MAX_ITEM: i32 = 99;
@@ -19,9 +25,9 @@ const RANDOM: i32 = -1;
 /// Built-in items VTuber Plus numbers from 0 (the Steam build of 2026-12-10).
 const DROP_ITEMS: i32 = 4;
 const FOOD_ITEMS: i32 = 5;
-/// Between the sends of one "N at once" drop or food: VTuber Plus takes only one per command.
+/// Between the sends of one "N at once" drop or food, or of one second's: VTuber Plus takes only one per command.
 const BETWEEN_SENDS: Duration = Duration::from_millis(200);
-/// "For N seconds" sends one every second.
+/// "For N seconds" sends its per-second count within every second.
 const EVERY_SECOND: Duration = Duration::from_secs(1);
 /// `VTP_HeadPat` takes a speed; 1 is its normal one (not live-tested yet).
 const HEAD_PAT_SPEED: u32 = 1;
@@ -143,8 +149,17 @@ pub struct Items {
 pub enum Amount {
     /// 1–50 at once.
     Once { count: u32 },
-    /// One every second for 1–30 seconds.
-    ForSeconds { seconds: u32 },
+    /// `per_second` every second for 1–30 seconds: 1–20 throws, 1–5 drops or food; at most 300 in all. Data saved
+    /// before it existed has none and reads as 1.
+    ForSeconds {
+        seconds: u32,
+        #[serde(default = "one")]
+        per_second: u32,
+    },
+}
+
+fn one() -> u32 {
+    1
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -249,7 +264,8 @@ pub(crate) fn valid_triggers(triggers: &[Trigger], steps: &[Step]) -> bool {
 impl Step {
     fn valid(&self) -> bool {
         match self {
-            Self::Throw(i) | Self::Drop(i) | Self::Food(i) => i.valid(),
+            Self::Throw(i) => i.valid(true),
+            Self::Drop(i) | Self::Food(i) => i.valid(false),
             Self::Timed { seconds, .. } => (1..=MAX_SECONDS).contains(seconds),
             Self::Camera { camera } => (1..=9).contains(camera),
             Self::Expression { .. } | Self::Fx { .. } | Self::Action { .. } => true,
@@ -260,7 +276,7 @@ impl Step {
     pub fn seconds(&self) -> u32 {
         match self {
             Self::Throw(i) | Self::Drop(i) | Self::Food(i) => match i.amount {
-                Amount::ForSeconds { seconds } => seconds,
+                Amount::ForSeconds { seconds, .. } => seconds,
                 Amount::Once { .. } => 0,
             },
             _ => 0,
@@ -269,12 +285,25 @@ impl Step {
 }
 
 impl Items {
-    fn valid(&self) -> bool {
+    /// `throw`: whether these are thrown, not dropped or fed.
+    fn valid(&self, throw: bool) -> bool {
+        let per_second = if throw {
+            MAX_THROWS_PER_SECOND
+        } else {
+            MAX_SENDS_PER_SECOND
+        };
         (RANDOM..=MAX_ITEM).contains(&self.item)
             && (-MAX_DAMAGE..=MAX_DAMAGE).contains(&self.damage)
             && match self.amount {
                 Amount::Once { count } => (1..=MAX_COUNT).contains(&count),
-                Amount::ForSeconds { seconds } => (1..=MAX_SECONDS).contains(&seconds),
+                Amount::ForSeconds {
+                    seconds,
+                    per_second: n,
+                } => {
+                    (1..=MAX_SECONDS).contains(&seconds)
+                        && (1..=per_second).contains(&n)
+                        && seconds * n <= MAX_TOTAL
+                }
             }
     }
 }
@@ -315,10 +344,13 @@ pub(crate) fn plan(steps: &[Step], mut random: impl FnMut(i32) -> i32) -> Vec<Pl
                     "VTP_Throw:{count}:{}:0:{}",
                     i.item, i.damage
                 ))),
-                Amount::ForSeconds { seconds } => {
+                Amount::ForSeconds {
+                    seconds,
+                    per_second,
+                } => {
                     for _ in 0..seconds {
                         out.push(Planned::Send(format!(
-                            "VTP_Throw:1:{}:0:{}",
+                            "VTP_Throw:{per_second}:{}:0:{}",
                             i.item, i.damage
                         )));
                         out.push(Planned::Wait(EVERY_SECOND));
@@ -348,10 +380,21 @@ pub(crate) fn plan(steps: &[Step], mut random: impl FnMut(i32) -> i32) -> Vec<Pl
                             send(&mut out);
                         }
                     }
-                    Amount::ForSeconds { seconds } => {
+                    Amount::ForSeconds {
+                        seconds,
+                        per_second,
+                    } => {
+                        // The sends are spread `BETWEEN_SENDS` apart, and the rest of the second follows.
+                        let rest = EVERY_SECOND
+                            .saturating_sub(BETWEEN_SENDS * per_second.saturating_sub(1));
                         for _ in 0..seconds {
-                            send(&mut out);
-                            out.push(Planned::Wait(EVERY_SECOND));
+                            for n in 0..per_second {
+                                if n > 0 {
+                                    out.push(Planned::Wait(BETWEEN_SENDS));
+                                }
+                                send(&mut out);
+                            }
+                            out.push(Planned::Wait(rest));
                         }
                     }
                 }
@@ -407,6 +450,13 @@ mod tests {
             item,
             amount,
             damage,
+        }
+    }
+
+    fn secs(seconds: u32, per_second: u32) -> Amount {
+        Amount::ForSeconds {
+            seconds,
+            per_second,
         }
     }
 
@@ -493,10 +543,7 @@ mod tests {
 
     #[test]
     fn for_n_seconds_sends_one_every_second_and_ends_after_n_seconds() {
-        let planned = plan(
-            &[Step::Throw(items(0, Amount::ForSeconds { seconds: 3 }, 1))],
-            |_| 0,
-        );
+        let planned = plan(&[Step::Throw(items(0, secs(3, 1), 1))], |_| 0);
         let one = Planned::Send("VTP_Throw:1:0:0:1".into());
         let wait = Planned::Wait(EVERY_SECOND);
         assert_eq!(
@@ -511,16 +558,58 @@ mod tests {
             ]
         );
         assert_eq!(
-            sent(&[Step::Food(items(1, Amount::ForSeconds { seconds: 2 }, 0))]),
+            sent(&[Step::Food(items(1, secs(2, 1), 0))]),
             ["VTP_Food:1:0:0", "VTP_Food:1:0:0"]
         );
+    }
+
+    #[test]
+    fn a_throw_per_second_carries_its_count_and_drops_and_food_are_spread_over_the_second() {
+        assert_eq!(
+            plan(&[Step::Throw(items(0, secs(2, 20), 1))], |_| 0),
+            [
+                Planned::Send("VTP_Throw:20:0:0:1".into()),
+                Planned::Wait(EVERY_SECOND),
+                Planned::Send("VTP_Throw:20:0:0:1".into()),
+                Planned::Wait(EVERY_SECOND),
+            ]
+        );
+        let planned = plan(&[Step::Drop(items(3, secs(2, 5), 0))], |_| 0);
+        let send = Planned::Send("VTP_Drop:3:0:0".into());
+        let gap = Planned::Wait(BETWEEN_SENDS);
+        let second = [
+            send.clone(),
+            gap.clone(),
+            send.clone(),
+            gap.clone(),
+            send.clone(),
+            gap.clone(),
+            send.clone(),
+            gap.clone(),
+            send,
+            gap,
+        ];
+        assert_eq!(planned, [second.clone(), second].concat());
+        // Each second lasts one second, whatever the count, and no two sends are closer than `BETWEEN_SENDS`.
+        for per_second in 1..=MAX_SENDS_PER_SECOND {
+            let planned = plan(&[Step::Food(items(1, secs(1, per_second), 0))], |_| 0);
+            let waits: Vec<_> = planned
+                .iter()
+                .filter_map(|p| match p {
+                    Planned::Wait(d) => Some(*d),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(waits.iter().sum::<Duration>(), EVERY_SECOND);
+            assert!(waits.iter().all(|d| *d >= BETWEEN_SENDS), "{waits:?}");
+        }
     }
 
     #[test]
     fn limits() {
         let throw = |item, amount, damage| vec![Step::Throw(items(item, amount, damage))];
         let once = |n| Amount::Once { count: n };
-        let secs = |n| Amount::ForSeconds { seconds: n };
+        let secs = |n| secs(n, 1);
         assert_eq!(
             valid(" 砸鐵砧 ", &throw(0, once(1), 0)).as_deref(),
             Some("砸鐵砧")
@@ -571,6 +660,33 @@ mod tests {
             };
             5
         ]));
+    }
+
+    #[test]
+    fn per_second_is_1_to_20_for_throws_1_to_5_for_drops_and_food_and_300_in_all() {
+        let ok = |step: fn(Items) -> Step, seconds, per_second| {
+            valid_steps(&[step(items(0, secs(seconds, per_second), 0))])
+        };
+        assert!(ok(Step::Throw, 1, 20));
+        assert!(ok(Step::Throw, 15, 20));
+        assert!(ok(Step::Drop, 30, 5));
+        assert!(ok(Step::Food, 30, 5));
+        assert!(!ok(Step::Throw, 1, 21));
+        assert!(!ok(Step::Throw, 16, 20));
+        assert!(!ok(Step::Throw, 1, 0));
+        assert!(!ok(Step::Drop, 1, 6));
+        assert!(!ok(Step::Food, 1, 6));
+        assert!(!ok(Step::Food, 1, 0));
+        assert!(!ok(Step::Throw, 30, u32::MAX));
+    }
+
+    #[test]
+    fn an_amount_saved_without_a_per_second_reads_as_1() {
+        let old: Amount = serde_json::from_str(r#"{"mode":"for_seconds","seconds":10}"#).unwrap();
+        assert_eq!(old, secs(10, 1));
+        let now: Amount =
+            serde_json::from_str(r#"{"mode":"for_seconds","seconds":10,"per_second":4}"#).unwrap();
+        assert_eq!(now, secs(10, 4));
     }
 
     #[test]

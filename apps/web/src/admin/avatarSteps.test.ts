@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { type Step, blankStep, nMax, runSeconds, toForm, toStep, withAct } from './avatarSteps'
+import { type Step, blankStep, nMax, perSecondMax, runSeconds, toForm, toStep, withAct } from './avatarSteps'
 
 describe('VTuber Plus interaction steps', () => {
   it('turn into the steps the Host takes and back', () => {
     const steps: Step[] = [
       { kind: 'throw', item: -1, amount: { mode: 'once', count: 3 }, damage: 5 },
       { kind: 'drop', item: 3, amount: { mode: 'once', count: 1 }, damage: 30 },
-      { kind: 'food', item: 42, amount: { mode: 'for_seconds', seconds: 10 }, damage: -1 },
+      { kind: 'food', item: 42, amount: { mode: 'for_seconds', seconds: 10, per_second: 1 }, damage: -1 },
       { kind: 'timed', effect: 'big_head', seconds: 8 },
       { kind: 'expression', face: 'sorrow' },
       { kind: 'camera', camera: 4 },
@@ -31,11 +31,32 @@ describe('VTuber Plus interaction steps', () => {
     expect(nMax({ ...many, mode: 'for_seconds' })).toBe(30)
   })
 
+  it('cap the items per second by the kind of action and by 300 in all', () => {
+    const rain = (act: 'throw' | 'drop' | 'food', n: number, perSecond: number) => ({ ...blankStep(act), mode: 'for_seconds' as const, n, perSecond })
+    expect(perSecondMax(rain('throw', 10, 1))).toBe(20)
+    expect(perSecondMax(rain('drop', 10, 1))).toBe(5)
+    expect(perSecondMax(rain('food', 10, 1))).toBe(5)
+    // 20 a second leaves 15 seconds; 30 seconds leaves 10 a second, but a drop never goes past 5.
+    expect(perSecondMax(rain('throw', 30, 1))).toBe(10)
+    expect(perSecondMax(rain('drop', 30, 1))).toBe(5)
+    expect(nMax(rain('throw', 10, 20))).toBe(15)
+    expect(nMax(rain('drop', 10, 5))).toBe(30)
+    // A cleared input does not break the other one's limit.
+    expect(nMax(rain('throw', 10, null as unknown as number))).toBe(30)
+  })
+
+  it('read a rain saved without a rate as 1 a second and send the rate with it', () => {
+    const old = { kind: 'drop', item: 3, amount: { mode: 'for_seconds', seconds: 4 }, damage: 0 } as Step
+    expect(toForm(old)).toMatchObject({ mode: 'for_seconds', n: 4, perSecond: 1 })
+    expect(toStep({ ...toForm(old), perSecond: 3 })).toMatchObject({ amount: { mode: 'for_seconds', seconds: 4, per_second: 3 } })
+    expect(toStep(blankStep())).toMatchObject({ amount: { mode: 'once', count: 1 } })
+  })
+
   it('count the seconds an interaction keeps sending', () => {
     expect(runSeconds([{ kind: 'action', action: 'spin' }])).toBe(0)
     expect(
       runSeconds([
-        { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10 }, damage: 1 },
+        { kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10, per_second: 2 }, damage: 1 },
         { kind: 'timed', effect: 'fire', seconds: 5 },
         { kind: 'throw', item: 0, amount: { mode: 'for_seconds', seconds: 3 }, damage: 0 },
       ]),

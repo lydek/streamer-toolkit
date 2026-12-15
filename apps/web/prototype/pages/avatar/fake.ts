@@ -22,7 +22,7 @@ const set = (change: Partial<Schemas['AvatarStatus']>) => {
 const drop = (item: number, damage = 0): Schemas['AvatarStep'] => ({ kind: 'drop', item, amount: { mode: 'once', count: 1 }, damage })
 let interactions: Interaction[] = [
   { id: '1', name: '砸鐵砧', steps: [drop(3, 30)], triggers: [{ kind: 'checkin' }] },
-  { id: '2', name: '水果雨', steps: [{ kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10 }, damage: 1 }], triggers: [{ kind: 'song_request' }] },
+  { id: '2', name: '水果雨', steps: [{ kind: 'food', item: -1, amount: { mode: 'for_seconds', seconds: 10, per_second: 2 }, damage: 1 }], triggers: [{ kind: 'song_request' }] },
   { id: '3', name: '三連擊', steps: [drop(1), drop(3), drop(0)], triggers: [{ kind: 'reward', reward_id: 'r-pillow', title: '丟枕頭' }] },
   { id: '4', name: '倒地', steps: [{ kind: 'expression', face: 'sorrow' }, { kind: 'action', action: 'confetti' }], triggers: [{ kind: 'health_zero' }] },
 ]

@@ -4422,6 +4422,8 @@ export interface components {
             /** @enum {string} */
             mode: "for_seconds";
             /** Format: int32 */
+            per_second?: number;
+            /** Format: int32 */
             seconds: number;
         };
         /**

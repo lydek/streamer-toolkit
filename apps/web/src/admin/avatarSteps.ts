@@ -31,6 +31,10 @@ export const DAMAGE_MAX = 100
 export const ITEM_MAX = 99
 const COUNT_MAX = 50
 const SECONDS_MAX = 30
+/** The most items per second of a "for N seconds" step: a throw carries its count, a drop or food is sent one by one. */
+const PER_SECOND_MAX: Record<ItemKind, number> = { throw: 20, drop: 5, food: 5 }
+/** Seconds times items per second, over one step. */
+const TOTAL_MAX = 300
 
 /** One step as the dialog edits it. `what` is an item name, `random`, `custom`, a face, a camera or an effect. */
 export interface StepForm {
@@ -41,6 +45,8 @@ export interface StepForm {
   mode: 'once' | 'for_seconds'
   /** Items at once, or seconds. */
   n: number
+  /** Items per second, for `for_seconds`. */
+  perSecond: number
   damage: number
 }
 
@@ -57,20 +63,24 @@ export function choices(act: Act): string[] {
 }
 
 /** The most `n` can be: seconds for a timed effect or a "for N seconds" step, otherwise items at once. */
-export const nMax = (f: StepForm) => (isTimed(f.act) || f.mode === 'for_seconds' ? SECONDS_MAX : COUNT_MAX)
+export const nMax = (f: StepForm) =>
+  isTimed(f.act) ? SECONDS_MAX : f.mode === 'for_seconds' ? Math.min(SECONDS_MAX, Math.floor(TOTAL_MAX / f.perSecond)) : COUNT_MAX
+
+/** The most `perSecond` can be for an item action, by its kind and the seconds. */
+export const perSecondMax = (f: StepForm) => Math.min(PER_SECOND_MAX[f.act as ItemKind], Math.floor(TOTAL_MAX / f.n))
 
 /** `f` with another action: the first choice, items at once (a timed effect keeps its seconds), `n` in range. */
 export function withAct(f: StepForm, act: Act): StepForm {
-  const next = { ...f, act, mode: 'once' as const, what: choices(act).includes(f.what) ? f.what : (choices(act)[0] ?? '') }
+  const next = { ...f, act, mode: 'once' as const, perSecond: 1, what: choices(act).includes(f.what) ? f.what : (choices(act)[0] ?? '') }
   return { ...next, n: Math.min(next.n, nMax(next)) }
 }
 
-export const blankStep = (act: Act = 'throw'): StepForm => ({ act, what: choices(act)[0] ?? '', idx: 0, mode: 'once', n: 1, damage: 0 })
+export const blankStep = (act: Act = 'throw'): StepForm => ({ act, what: choices(act)[0] ?? '', idx: 0, mode: 'once', n: 1, perSecond: 1, damage: 0 })
 
 export function toStep(f: StepForm): Step {
   if (isItems(f.act)) {
     const item = f.what === RANDOM ? -1 : f.what === CUSTOM ? f.idx : ITEMS[f.act].indexOf(f.what)
-    const amount = f.mode === 'once' ? { mode: 'once' as const, count: f.n } : { mode: 'for_seconds' as const, seconds: f.n }
+    const amount = f.mode === 'once' ? { mode: 'once' as const, count: f.n } : { mode: 'for_seconds' as const, seconds: f.n, per_second: f.perSecond }
     return { kind: f.act, item, amount, damage: f.damage }
   }
   if (isTimed(f.act)) return { kind: 'timed', effect: f.act, seconds: f.n }
@@ -87,8 +97,12 @@ export function toForm(s: Step): StepForm {
     case 'food': {
       const name = ITEMS[s.kind][s.item]
       const what = s.item === -1 ? RANDOM : (name ?? CUSTOM)
-      const [mode, n] = s.amount.mode === 'once' ? (['once', s.amount.count] as const) : (['for_seconds', s.amount.seconds] as const)
-      return { act: s.kind, what, idx: name ? 0 : s.item, mode, n, damage: s.damage }
+      const { amount } = s
+      const form = { act: s.kind, what, idx: name ? 0 : s.item, damage: s.damage }
+      // Saved before the rate existed: 1.
+      return amount.mode === 'once'
+        ? { ...form, mode: 'once', n: amount.count, perSecond: 1 }
+        : { ...form, mode: 'for_seconds', n: amount.seconds, perSecond: amount.per_second ?? 1 }
     }
     case 'timed':
       return { ...blankStep(s.effect), n: s.seconds }
