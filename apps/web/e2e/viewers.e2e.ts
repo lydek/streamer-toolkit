@@ -43,3 +43,35 @@ test('the role filter says 全部 at first, and 實況主 narrows the list', asy
   await expect.poll(() => roles.at(-1)).toBe('broadcaster')
   await expect(filter).toContainText(zh.viewers.roles.broadcaster)
 })
+
+for (const theme of ['lavender', 'daylight']) {
+  test(`a custom role keeps its colour on a solid ring and dot, black, white, grey and magenta alike (${theme})`, async ({ page }) => {
+    await mockAdmin(page)
+    await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
+    const colors: Record<string, string> = { 黑: '#000000', 白: '#ffffff', 灰: '#808080', 洋紅: '#ff00ff' }
+    await page.route('**/api/admin/viewers/groups', (r) =>
+      r.fulfill({ json: Object.entries(colors).map(([name, color], i) => ({ id: `g${i}`, name, color, show_in_chat: true, members: 0 })) }),
+    )
+    await page.goto('/admin/roles')
+    const chips = page.locator('tbody td .role')
+    await expect(chips).toHaveCount(4)
+    for (const [name, color] of Object.entries(colors)) {
+      const chip = chips.filter({ hasText: name })
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
+      const solid = `rgb(${r}, ${g}, ${b})`
+      const look = await chip.evaluate((el) => ({
+        ring: getComputedStyle(el).boxShadow,
+        dot: getComputedStyle(el, '::before').backgroundColor,
+        dotEdge: getComputedStyle(el, '::before').boxShadow,
+        text: getComputedStyle(el).color,
+        page: getComputedStyle(document.body).backgroundColor,
+      }))
+      // A 2px ring in the colour itself, never the see-through mix it was.
+      expect(look.ring, name).toContain(`${solid} 0px 0px 0px 2px inset`)
+      expect(look.dot, name).toBe(solid)
+      // Beside it a line in the text colour at 30%, so a colour near the page's own still shows.
+      for (const shadow of [look.ring, look.dotEdge]) expect(shadow, name).toMatch(/ \/ 0\.3\) 0px 0px 0px 1px/)
+      expect(look.text, name).not.toBe(look.page)
+    }
+  })
+}
