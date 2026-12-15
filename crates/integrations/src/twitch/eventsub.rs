@@ -25,6 +25,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 /// Twitch sends something at least every keepalive interval; this much extra silence means the link is dead.
 const KEEPALIVE_GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 10 });
 const SEEN_CAPACITY: usize = 256;
+/// How long after a reconnect's welcome the old connection is still read, for notifications already in flight.
+const OLD_CONNECTION_DRAIN: Duration = Duration::from_secs(5);
 
 const REDEMPTION_ADD: &str = "channel.channel_points_custom_reward_redemption.add";
 const REDEMPTION_UPDATE: &str = "channel.channel_points_custom_reward_redemption.update";
@@ -185,8 +187,17 @@ impl EventSub {
         // Until the welcome names the real interval; Twitch sends the welcome right after connecting.
         let mut keepalive = Duration::from_secs(10);
         let mut seen = VecDeque::new();
+        let mut old = None;
         loop {
-            let message = receive(&mut socket, limit(keepalive)).await?;
+            let message = tokio::select! {
+                result = receive(&mut socket, limit(keepalive)) => result?,
+                Some(late) = drain_old(&mut old) => {
+                    if late.metadata.message_type == "notification" {
+                        self.notify(late, &mut seen).await;
+                    }
+                    continue;
+                }
+            };
             match message.metadata.message_type.as_str() {
                 "session_welcome" => {
                     let session = message
@@ -210,7 +221,9 @@ impl EventSub {
                         .move_session(&mut socket, &mut next, limit(keepalive), &mut seen)
                         .await?;
                     keepalive = welcome.keepalive()?;
-                    socket = next;
+                    // Frames the old connection already sent are still on their way: read them for a while.
+                    let closing = std::mem::replace(&mut socket, next);
+                    old = Some((closing, tokio::time::Instant::now() + OLD_CONNECTION_DRAIN));
                 }
                 "notification" => self.notify(message, &mut seen).await,
                 "revocation" => return Err(EventSubError::Revoked),
@@ -424,6 +437,20 @@ pub(super) async fn connect(url: &str, tls: &Arc<ClientConfig>) -> Result<Socket
         Ok(Ok((socket, _))) => Ok(socket),
         _ => Err(EventSubError::Connect),
     }
+}
+
+/// The next message the old connection sends after a reconnect, or `None` once it closed or its time is up. Never
+/// ready while there is no old connection.
+async fn drain_old(old: &mut Option<(Socket, tokio::time::Instant)>) -> Option<Message> {
+    let Some((socket, until)) = old else {
+        return std::future::pending().await;
+    };
+    let left = until.saturating_duration_since(tokio::time::Instant::now());
+    let message = receive(socket, left).await.ok();
+    if message.is_none() {
+        *old = None;
+    }
+    message
 }
 
 /// Next JSON message, or `Silent` after `limit` without one; tungstenite answers pings itself while reading.

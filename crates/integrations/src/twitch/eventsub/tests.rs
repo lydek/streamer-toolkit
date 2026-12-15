@@ -318,6 +318,77 @@ fn chat_removals_name_the_message_the_viewer_or_everything() {
     );
 }
 
+/// A reconnect where the old connection sends a notification (twice) only after the new one's welcome.
+#[tokio::test]
+async fn a_notification_the_old_connection_sends_after_the_new_welcome_still_arrives_once() {
+    let welcomed = Arc::new(tokio::sync::Notify::new());
+    let old = {
+        let welcomed = welcomed.clone();
+        move |ws: WebSocketUpgrade, State(f): State<Fake>| async move {
+            ws.on_upgrade(move |mut socket| async move {
+                send(&mut socket, welcome("s1")).await;
+                let base = f.base.lock().unwrap().replace("http://", "ws://");
+                send(
+                    &mut socket,
+                    json!({"metadata":{"message_type":"session_reconnect","message_id":"r1"},
+                    "payload":{"session":{"id":"s1","reconnect_url":format!("{base}/ws2")}}})
+                    .to_string(),
+                )
+                .await;
+                welcomed.notified().await;
+                // Long enough for the client to have handled the welcome and moved on.
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                send(&mut socket, chat("late", "c-late", "#1E90FF")).await;
+                send(&mut socket, chat("late", "c-late", "#1E90FF")).await;
+                hold_open(socket).await;
+            })
+        }
+    };
+    let new = move |ws: WebSocketUpgrade| {
+        let welcomed = welcomed.clone();
+        async move {
+            ws.on_upgrade(move |mut socket| async move {
+                send(&mut socket, welcome("s2")).await;
+                welcomed.notify_one();
+                hold_open(socket).await;
+            })
+        }
+    };
+    let fake = Fake::default();
+    let app = Router::new()
+        .route("/ws", any(old))
+        .route("/ws2", any(new))
+        .route("/helix/eventsub/subscriptions", post(subscribe))
+        .with_state(fake.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    *fake.base.lock().unwrap() = base.clone();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let config = tls::client_config().unwrap();
+    let http = tls::https_client(config.clone());
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let task = tokio::spawn(
+        EventSub {
+            url: format!("{}/ws", base.replace("http://", "ws://")),
+            helix: Helix::new(&format!("{base}/helix"), signed_in_auth(http.clone()), http),
+            tls: config,
+            deliver: Arc::new(move |m| tx.send(m).unwrap()),
+            deliver_alert: Arc::new(|_| {}),
+            deliver_redemption: Arc::new(|_| {}),
+            deliver_stream: Arc::new(|_| {}),
+            deliver_contest: Arc::new(|_| {}),
+            deliver_removal: Arc::new(|_, _| Box::pin(async {})),
+            connected: Arc::new(|_| {}),
+        }
+        .run(),
+    );
+    assert_eq!(next(&mut rx).await.id, "c-late");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(rx.try_recv().is_err(), "delivered once");
+    task.abort();
+}
+
 #[tokio::test]
 async fn delivers_chat_and_alerts_once_and_follows_reconnect() {
     let (base, fake) = fake_twitch().await;
