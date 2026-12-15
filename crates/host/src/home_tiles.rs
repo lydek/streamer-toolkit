@@ -22,13 +22,6 @@ use crate::admin::{ErrorBody, error};
 
 const MAX_TILES: usize = 50;
 const MAX_ID_LEN: usize = 32;
-/// The tiles of the old 「直播中」 group, which home showed before the others while it grouped its tiles.
-const OLD_LIVE_GROUP: [&str; 3] = ["chat", "alerts", "feed"];
-/// The 直播中 blocks that joined the grid in version 2, in their default order; before, they always showed above
-/// it. The saved list was the only home then, so it became the 直播中 one.
-const STAGE_BLOCKS: [&str; 3] = ["pending", "stats", "queue"];
-/// The home `home_tiles` is saved for now (`Settings::home_tiles_version`).
-const VERSION: u8 = 3;
 
 /// Which stage's home.
 #[derive(Debug, Clone, Copy, Default, Deserialize, ToSchema)]
@@ -85,56 +78,7 @@ pub(crate) async fn home_tiles(
         return error(StatusCode::BAD_REQUEST, "home.invalid_tiles");
     };
     let mut saved = settings::load(&data_dir);
-    if !matches!(stage, HomeStage::Live) {
-        return Json(saved_for(&mut saved, stage).take()).into_response();
-    }
-    if saved.home_tiles.is_none() || saved.home_tiles_version >= VERSION {
-        return Json(saved.home_tiles).into_response();
-    }
-    // A list saved for an older home: brought up to date and saved, once. If saving fails, the next read tries again.
-    let from = saved.home_tiles_version;
-    let mut shown = saved.home_tiles.map(|ids| upgraded(ids, from));
-    if let Ok(now) = settings::update(&data_dir, |s| {
-        if s.home_tiles_version < VERSION {
-            let from = s.home_tiles_version;
-            s.home_tiles = s.home_tiles.take().map(|ids| upgraded(ids, from));
-            s.home_tiles_version = VERSION;
-        }
-    }) {
-        shown = now.home_tiles;
-    }
-    Json(shown).into_response()
-}
-
-/// `ids` as the current home shows what the home of version `from` showed.
-fn upgraded(ids: Vec<String>, from: u8) -> Vec<String> {
-    let mut ids = ids;
-    if from < 1 {
-        // The grouped order: the 「直播中」 tiles first, each group keeping its saved order.
-        let (live, rest): (Vec<_>, Vec<_>) = ids
-            .into_iter()
-            .partition(|id| OLD_LIVE_GROUP.contains(&id.as_str()));
-        ids = live.into_iter().chain(rest).collect();
-    }
-    if from < 2 {
-        // The stage blocks always showed above the tiles, so they come first, even on an emptied home.
-        let mut first: Vec<String> = STAGE_BLOCKS
-            .iter()
-            .filter(|b| !ids.iter().any(|id| id == *b))
-            .map(|b| (*b).to_owned())
-            .collect();
-        first.append(&mut ids);
-        ids = first;
-        // Still a list `PUT` accepts, so what is read can be saved back: the last IDs give way to the blocks (with
-        // only 14 tiles today, those are IDs the admin UI does not know and skips anyway).
-        ids.truncate(MAX_TILES);
-    }
-    if from == 2 {
-        // Version 2 (one home for every stage) also put 開播前檢查 and 本場摘要 first; they now live in the 開播前 and
-        // 下播後 homes, so the 直播中 one drops them.
-        ids.retain(|id| id != "checklist" && id != "summary");
-    }
-    ids
+    Json(saved_for(&mut saved, stage).take()).into_response()
 }
 
 /// Saves a stage's tile order: up to 50 IDs of 1-32 characters `[a-z0-9-]`; duplicates keep their first position.
@@ -166,10 +110,6 @@ pub(crate) async fn set_home_tiles(
         Some(None) => return error(StatusCode::BAD_REQUEST, "home.invalid_tiles"),
     };
     if settings::update(&data_dir, |s| {
-        if matches!(stage, HomeStage::Live) {
-            // Defaults (`None`) have no order to mark, so restoring them still writes nothing.
-            s.home_tiles_version = if tiles.is_some() { VERSION } else { 0 };
-        }
         *saved_for(s, stage) = tiles;
     })
     .is_err()

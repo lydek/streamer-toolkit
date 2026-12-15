@@ -39,7 +39,7 @@ const obs = {
 // Once per test: routes and init scripts stack when registered again on the same page.
 async function mock(page: Page) {
   await mockAdmin(page, { modules: ALL_MODULES })
-  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [], 'chat.text_size': [] }
+  const payload: Record<string, unknown[]> = { 'chat.message': [], 'obs.status': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] }
   payload['obs.state'] = [{ id: 'o', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: obs }]
   await page.routeWebSocket(/\/ws\/admin$/, (ws) => ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload })))
 }

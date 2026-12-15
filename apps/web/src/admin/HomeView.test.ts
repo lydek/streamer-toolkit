@@ -93,7 +93,7 @@ describe('HomeView 還沒處理的兌換', () => {
     }) as never)
     await home()
     await pickStage('after')
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     await flushPromises()
     const block = () => document.getElementById('fulfill-heading')!.closest('section')!
@@ -133,7 +133,7 @@ describe('HomeView mixer tile', () => {
               : responses[path],
       )) as never)
     await home()
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: ++seq, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     obsState([mic(false), { name: 'Desktop', muted: false, global: true }])
     await flushPromises()
@@ -190,7 +190,7 @@ describe('HomeView scene tile', () => {
     vi.mocked(client.GET).mockImplementation(((path: string) =>
       ok(path === '/api/admin/modules' ? [{ id: 'scene', enabled: true, closed: false }] : path === '/api/admin/checkin/today' ? { count: 0, recent: [] } : responses[path])) as never)
     await home()
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: ++seq, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     const num = () => document.querySelector('[data-drawer-tile="scene"]')!.closest('.tile-wrap')!.querySelector('.num')?.textContent
     onAir('Game')
@@ -270,7 +270,7 @@ describe('HomeView chat tile', () => {
     let seq = 0
     const send = (msg: object) => sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify({ version: 1, occurredAt: '', source: 'twitch', seq: ++seq, ...msg }) }))
     const message = { id: 'c1', type: 'chat.message', version: 1, seq: 1, occurredAt: '', source: 'twitch', payload: { messageId: 'c1', userId: '1', userLogin: 'fan', userName: 'Fan', text: 'hi', fragments: [], badges: [] } }
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'clip.state']
     send({ id: 's', type: 'snapshot', payload: { ...Object.fromEntries(topics.map((k) => [k, []])), 'chat.message': [message] } })
     seq = 1
     await flushPromises()
@@ -478,7 +478,7 @@ describe('HomeView masked numbers and word values', () => {
       )) as never)
     setAfterNumbers({ mode: 'mask', revealed: [] })
     await home()
-    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'chat.message', 'clip.state']
+    const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.message', 'clip.state']
     socket.onmessage!({ data: JSON.stringify({ seq: 1, type: 'snapshot', payload: Object.fromEntries(topics.map((k) => [k, []])) }) })
     socket.onmessage!({ data: JSON.stringify({ seq: 2, type: 'obs.state', payload: { scene: 'Game', scenes: [{ name: 'Game', items: [] }], inputs: [{ name: 'Mic', muted: false, global: true }], streaming: false, recording: false } }) })
     await pickStage('after')
@@ -539,7 +539,7 @@ describe('HomeView stats tile after the stream', () => {
     await home()
     // A tile's line waits a few seconds between changes.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const topics = ['chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state']
+    const topics = ['chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'clip.state']
     const snapshot = { id: 's', type: 'snapshot', version: 1, occurredAt: '', source: 'twitch', seq: 1, payload: Object.fromEntries(topics.map((k) => [k, []])) }
     sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify(snapshot) }))
     await flushPromises()
@@ -606,7 +606,7 @@ describe('HomeView tiles that act in place', () => {
         seq: 1,
         payload: {
           ...Object.fromEntries(
-            ['chat.message', 'chat.removed', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.marathon', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'chat.text_size', 'clip.state'].map((k) => [k, []]),
+            ['chat.message', 'chat.removed', 'obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.marathon', 'screen.warnings', 'screen.appearance', 'leaderboard.update', 'clip.state'].map((k) => [k, []]),
           ),
           'counter.values': event('counter.values', { counters: [{ id: 'c1', name: '死亡次數', value: 12 }] }),
           'screen.break': event('screen.break', { shown: false, mode: 'minutes', minutes: 10, untilTime: '21:00', text: '', endText: '' }),

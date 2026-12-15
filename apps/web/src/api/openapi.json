@@ -17704,70 +17704,6 @@
           "custom"
         ]
       },
-      "ChatTextSizeEvent": {
-        "type": "object",
-        "description": "A `chat.text_size` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so a reloaded\noverlay gets the size too.",
-        "required": [
-          "id",
-          "type",
-          "version",
-          "seq",
-          "occurredAt",
-          "source",
-          "payload"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "occurredAt": {
-            "type": "string"
-          },
-          "payload": {
-            "$ref": "#/components/schemas/ChatTextSizePayload"
-          },
-          "seq": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "source": {
-            "$ref": "#/components/schemas/Source"
-          },
-          "type": {
-            "$ref": "#/components/schemas/ChatTextSizeType"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0
-          }
-        }
-      },
-      "ChatTextSizePayload": {
-        "type": "object",
-        "description": "The chat overlay sets it as the CSS variable `--chat-text-size` on its page, which the templates' sizes read.",
-        "required": [
-          "textSize"
-        ],
-        "properties": {
-          "textSize": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "In px; `null` keeps each template's own size.",
-            "minimum": 0
-          }
-        }
-      },
-      "ChatTextSizeType": {
-        "type": "string",
-        "enum": [
-          "chat.text_size"
-        ]
-      },
       "ChatWindowChangedEvent": {
         "type": "object",
         "description": "A `chat_window.changed` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so the\nwindow has its look as soon as it connects.",
@@ -20015,7 +19951,7 @@
       },
       "FirstRun": {
         "type": "object",
-        "description": "The first-run setup: shown until it is finished or skipped (`Settings::setup_finished`).",
+        "description": "The first-run setup: shown until it is finished or skipped (`Settings::setup_done`).",
         "required": [
           "done"
         ],
@@ -25926,7 +25862,6 @@
           "screen.appearance",
           "leaderboard.update",
           "clip.state",
-          "chat.text_size",
           "twitch.contest",
           "songs.queue"
         ],
@@ -25971,13 +25906,6 @@
               "$ref": "#/components/schemas/ChatRemovedEvent"
             },
             "description": "The latest removals, oldest first: what was taken down before this snapshot."
-          },
-          "chat.text_size": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChatTextSizeEvent"
-            },
-            "description": "At most one: the chat overlay's text size."
           },
           "chat_window.changed": {
             "type": "array",

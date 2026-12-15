@@ -104,13 +104,6 @@ pub const OFF_BY_DEFAULT: &[&str] = &[
     AVATAR,
 ];
 
-/// Modules split out of another one, with the one they came from: each starts in that one's state (off, closed).
-const SPLIT: &[(&str, &str)] = &[
-    (WARNINGS, SCREEN_TOOLS),
-    (MEDIA, SCREEN_TOOLS),
-    (MARATHON, COUNTER),
-];
-
 #[derive(Debug, thiserror::Error)]
 pub enum ModuleError {
     #[error("modules.unknown")]
@@ -153,53 +146,6 @@ pub struct Modules {
     changes: tokio::sync::watch::Sender<()>,
 }
 
-/// Brings the switches of the settings in use and of every stored profile up to date: split-out modules get the state
-/// of the one they came from, and each module that starts off and was never put off before is put off. The markers are
-/// global, so a profile not upgraded now never would be. `true` when anything changed.
-fn upgrade(s: &mut settings::Settings) -> bool {
-    let split_now = !s.modules_split;
-    // Before any is marked, so the stored profiles get the same ones.
-    let new: Vec<&str> = OFF_BY_DEFAULT
-        .iter()
-        .copied()
-        .filter(|id| !s.modules_defaulted.iter().any(|m| m == id))
-        .collect();
-    if !split_now && new.is_empty() {
-        return false;
-    }
-    let mut lists = vec![(&mut s.disabled_modules, &mut s.closed_modules)];
-    lists.extend(
-        s.profiles
-            .iter_mut()
-            .map(|p| (&mut p.disabled_modules, &mut p.closed_modules)),
-    );
-    for (disabled, closed) in lists {
-        if split_now {
-            split(disabled);
-            split(closed);
-        }
-        for id in &new {
-            if !disabled.iter().any(|m| m == id) {
-                disabled.push((*id).to_owned());
-            }
-        }
-        disabled.sort();
-    }
-    s.modules_split = true;
-    s.modules_defaulted
-        .extend(new.iter().map(|id| (*id).to_owned()));
-    true
-}
-
-fn split(list: &mut Vec<String>) {
-    for (new, old) in SPLIT {
-        if list.iter().any(|m| m == old) && !list.iter().any(|m| m == new) {
-            list.push((*new).to_owned());
-        }
-    }
-    list.sort();
-}
-
 fn sorted(set: &HashSet<String>) -> Vec<String> {
     let mut list: Vec<String> = set.iter().cloned().collect();
     list.sort();
@@ -208,15 +154,7 @@ fn sorted(set: &HashSet<String>) -> Vec<String> {
 
 impl Modules {
     pub fn load(data_dir: PathBuf) -> Self {
-        let mut s = settings::load(&data_dir);
-        if upgrade(&mut s) {
-            // Saved so it happens once; a failed save tries again next start, which gives the same states.
-            if let Err(e) = settings::update(&data_dir, |saved| {
-                upgrade(saved);
-            }) {
-                tracing::warn!(error = %e, "split or default-off module switches not saved");
-            }
-        }
+        let s = settings::load(&data_dir);
         Self {
             data_dir,
             switches: RwLock::new(Switches::of(s.disabled_modules, s.closed_modules)),
@@ -315,29 +253,10 @@ impl Modules {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn split_out_modules_start_in_the_state_of_the_one_they_came_from_once() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().to_path_buf();
-        settings::update(&dir, |s| {
-            s.disabled_modules = vec!["counter".into(), "screen-tools".into()];
-            s.closed_modules = vec!["screen-tools".into()];
-        })
-        .unwrap();
-        let m = Modules::load(dir.clone());
-        for id in [SCREEN_TOOLS, WARNINGS, MEDIA] {
-            assert!(!m.is_enabled(id) && m.is_closed(id), "{id}");
-        }
-        assert!(!m.is_enabled(MARATHON) && !m.is_closed(MARATHON));
-        // Turned back on afterwards, it stays on after a restart: the split happens once.
-        m.set_enabled(WARNINGS, true).unwrap();
-        assert!(Modules::load(dir.clone()).is_enabled(WARNINGS));
-    }
-
     use super::*;
 
     #[test]
-    fn modules_needing_a_scope_start_off_once() {
+    fn modules_needing_a_scope_start_off() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         let m = Modules::load(dir.clone());

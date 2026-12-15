@@ -79,7 +79,6 @@ const snapshot = () => ({
       'screen.appearance': [],
       'leaderboard.update': [],
       'clip.state': [],
-      'chat.text_size': [],
       'twitch.contest': [],
       'songs.queue': [],
       // A mapped type, so the contract's optional lists stay optional.

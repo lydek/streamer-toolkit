@@ -555,7 +555,7 @@ async fn a_logout_during_a_sign_in_keeps_the_saved_scopes() {
 }
 
 #[tokio::test]
-async fn first_run_setup_is_done_once_finished_or_for_an_upgraded_folder() {
+async fn first_run_setup_is_done_once_finished() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
     let mut config = test_config();
@@ -586,14 +586,6 @@ async fn first_run_setup_is_done_once_finished_or_for_an_upgraded_folder() {
         StatusCode::NO_CONTENT
     );
     assert!(settings::load(&dir).setup_done);
-    assert_eq!(done(app.clone().oneshot(get()).await.unwrap()).await, true);
-
-    // A folder from before the setup existed, with a Client ID: never sent through it.
-    settings::update(&dir, |s| {
-        s.setup_done = false;
-        s.twitch_client_id = "abc".into();
-    })
-    .unwrap();
     assert_eq!(done(app.oneshot(get()).await.unwrap()).await, true);
 }
 
@@ -676,49 +668,6 @@ async fn home_tiles_persist_and_reject_bad_bodies() {
         serde_json::from_slice::<serde_json::Value>(&body).unwrap()
     };
 
-    // A list saved while home grouped its tiles comes back once in the order it was shown: 「直播中」 first, and
-    // the stage blocks, which always showed above the tiles, before them.
-    // That list was the only home, so it is the 直播中 one and gets the 直播中 blocks.
-    let blocks = ["pending", "stats", "queue"];
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(
-        dir.join("settings.json"),
-        r#"{"home_tiles":["checkin","chat","sound","feed"]}"#,
-    )
-    .unwrap();
-    let mut expected: Vec<&str> = blocks.to_vec();
-    expected.extend(["chat", "feed", "checkin", "sound"]);
-    assert_eq!(get(app_for(&dir)).await, serde_json::json!(expected));
-    // A one-grid list (version 1), even an emptied one, only gets the blocks.
-    std::fs::write(
-        dir.join("settings.json"),
-        r#"{"home_tiles":[],"home_tiles_version":1}"#,
-    )
-    .unwrap();
-    assert_eq!(get(app_for(&dir)).await, serde_json::json!(blocks));
-    // A version 2 list (one home for all stages) drops the 開播前 and 下播後 blocks it put first.
-    std::fs::write(
-        dir.join("settings.json"),
-        r#"{"home_tiles":["pending","checklist","stats","summary","queue","chat"],"home_tiles_version":2}"#,
-    )
-    .unwrap();
-    assert_eq!(
-        get(app_for(&dir)).await,
-        serde_json::json!(["pending", "stats", "queue", "chat"])
-    );
-    // A full old list stays within what PUT takes, so it can be saved back as read.
-    let full: Vec<String> = (0..50).map(|n| format!("t{n}")).collect();
-    std::fs::write(
-        dir.join("settings.json"),
-        serde_json::json!({ "home_tiles": full, "home_tiles_version": 1 }).to_string(),
-    )
-    .unwrap();
-    let read = get(app_for(&dir)).await;
-    assert_eq!(read.as_array().unwrap().len(), 50);
-    assert_eq!(read[0], "pending");
-    assert_eq!(read[49], "t46");
-    let res = app_for(&dir).oneshot(put(&read.to_string())).await.unwrap();
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
     let res = app_for(&dir)
         .oneshot(put(r#"["checkin","chat"]"#))
         .await

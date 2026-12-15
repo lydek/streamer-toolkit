@@ -35,7 +35,7 @@ it('opens the connection drawer from the live pill on home, and its settings els
   const wrapper = mount(App, { global: { plugins: [router, i18n, OpenVue] }, attachTo: document.body })
   await router.isReady().catch(() => {})
   await router.push('/')
-  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size'].map((k) => [k, []]))
+  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest'].map((k) => [k, []]))
   const stream = { id: 's1', type: 'stream.status', version: 1, seq: 1, occurredAt: '', source: 'twitch', payload: { state: 'live' } }
   sockets[0].onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { ...empty, 'stream.status': [stream] } }) })
   await flushPromises()
@@ -100,7 +100,7 @@ it('switches modes from the bar: the one in use is lit, and nothing applies with
   expect(buttons().map((b) => [b.attributes('aria-label'), b.attributes('aria-pressed')])).toEqual([['唱歌', 'true'], ['休息', 'false']])
   expect(buttons()[1]!.attributes('disabled')).toBeDefined()
 
-  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size', 'stream.status'].map((k) => [k, []]))
+  const empty = Object.fromEntries(['chat.removed', 'chat.message', 'obs.status', 'obs.state', 'presentation.queue', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'stream.status'].map((k) => [k, []]))
   const scene = { id: 'o1', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'system', payload: { scene: 'Sing', scenes: [], inputs: [] } }
   sockets[0].onmessage!({ data: JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { ...empty, 'obs.state': [scene] } }) })
   await flushPromises()

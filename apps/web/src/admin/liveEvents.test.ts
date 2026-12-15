@@ -23,7 +23,7 @@ const responses: Record<string, unknown> = {
 let sockets: { onmessage?: (e: { data: string }) => void }[]
 let seq = 0
 const send = (msg: object) => sockets.forEach((s) => s.onmessage?.({ data: JSON.stringify({ id: `m${++seq}`, version: 1, occurredAt: '', source: 'twitch', seq, ...msg }) }))
-const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size', 'chat.message']
+const topics = ['obs.status', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.message']
 const obsState = { scene: 'Game', scenes: [{ name: 'Game', items: [] }], inputs: [], streaming: false, recording: false }
 const snapshot = (extra: Record<string, unknown> = {}) =>
   send({ type: 'snapshot', payload: { ...Object.fromEntries(topics.map((k) => [k, k === 'obs.state' ? [{ payload: obsState }] : []])), ...extra } })

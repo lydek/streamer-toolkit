@@ -5519,31 +5519,6 @@ export interface components {
          */
         ChatTemplate: "default" | "compact" | "bubble" | "custom";
         /**
-         * @description A `chat.text_size` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so a reloaded
-         *     overlay gets the size too.
-         */
-        ChatTextSizeEvent: {
-            id: string;
-            occurredAt: string;
-            payload: components["schemas"]["ChatTextSizePayload"];
-            /** Format: int64 */
-            seq: number;
-            source: components["schemas"]["Source"];
-            type: components["schemas"]["ChatTextSizeType"];
-            /** Format: int32 */
-            version: number;
-        };
-        /** @description The chat overlay sets it as the CSS variable `--chat-text-size` on its page, which the templates' sizes read. */
-        ChatTextSizePayload: {
-            /**
-             * Format: int32
-             * @description In px; `null` keeps each template's own size.
-             */
-            textSize: number | null;
-        };
-        /** @enum {string} */
-        ChatTextSizeType: "chat.text_size";
-        /**
          * @description A `chat_window.changed` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one, so the
          *     window has its look as soon as it connects.
          */
@@ -6371,7 +6346,7 @@ export interface components {
             /** @description At most 5 songs. */
             songs: components["schemas"]["LinkWanted"][];
         };
-        /** @description The first-run setup: shown until it is finished or skipped (`Settings::setup_finished`). */
+        /** @description The first-run setup: shown until it is finished or skipped (`Settings::setup_done`). */
         FirstRun: {
             done: boolean;
         };
@@ -8370,8 +8345,6 @@ export interface components {
             "chat.pinned"?: components["schemas"]["ChatPinnedEvent"][];
             /** @description The latest removals, oldest first: what was taken down before this snapshot. */
             "chat.removed": components["schemas"]["ChatRemovedEvent"][];
-            /** @description At most one: the chat overlay's text size. */
-            "chat.text_size": components["schemas"]["ChatTextSizeEvent"][];
             /** @description At most one: the chat window's look. Only the chat window reads it, so empty in other snapshots. */
             "chat_window.changed"?: components["schemas"]["ChatWindowChangedEvent"][];
             /**

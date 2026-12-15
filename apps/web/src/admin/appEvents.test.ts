@@ -9,7 +9,7 @@ import { obsConnected, servicesDown, setObsConnected, setServicesDown } from './
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 
-const SNAPSHOT_TYPES = ['chat.removed', 'chat.message', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest', 'chat.text_size']
+const SNAPSHOT_TYPES = ['chat.removed', 'chat.message', 'obs.state', 'presentation.queue', 'stream.status', 'bgm.player', 'counter.values', 'counter.marathon', 'screen.break', 'screen.warnings', 'screen.appearance', 'clip.state', 'leaderboard.update', 'twitch.contest']
 
 afterEach(() => {
   setServicesDown({ twitch: false, obs: false })

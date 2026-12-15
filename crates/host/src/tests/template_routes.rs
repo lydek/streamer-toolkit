@@ -358,44 +358,6 @@ async fn user_folder_changes_are_ignored_while_a_built_in_template_is_selected()
     assert!(event.is_err(), "no reload for an unused folder: {event:?}");
 }
 
-#[tokio::test]
-async fn an_old_chat_text_size_carries_over_into_the_overlay_text_size_once() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().to_path_buf();
-    // 36px with the default template (24px) is 150%.
-    settings::update(&dir, |s| s.chat_text_size = Some(36)).unwrap();
-    let mut config = test_config();
-    config.data_dir = dir.clone();
-    config.db = db::memory_migrated().await;
-    let app = host_app(config);
-    for _ in 0..200 {
-        if settings::load(&dir).chat_text_size.is_none() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
-    assert_eq!(
-        settings::load(&dir).chat_text_size,
-        None,
-        "cleared, so it runs once"
-    );
-    let res = app
-        .clone()
-        .oneshot(
-            get_req("/api/admin/screen-tools/appearance", "127.0.0.1:47810")
-                .header(header::AUTHORIZATION, format!("Bearer {TOKEN}"))
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    let appearance: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(appearance["textSize"], 150);
-}
-
 const ID: &str = "0190a1b2-0000-7000-8000-000000000001";
 
 /// A good template folder (`template_store::tests::write_good`) for chat in the data folder.

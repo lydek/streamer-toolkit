@@ -118,7 +118,6 @@ impl OverlayKind {
             Self::Chat => &[
                 "chat.message",
                 "chat.removed",
-                "chat.text_size",
                 "template.changed",
                 APPEARANCE,
             ],
@@ -727,9 +726,6 @@ struct SnapshotPayload {
     /// At most one: the clip player's latest state, published once at start.
     #[serde(rename = "clip.state")]
     clip_state: Vec<clips::ClipStateEvent>,
-    /// At most one: the chat overlay's text size.
-    #[serde(rename = "chat.text_size")]
-    chat_text_size: Vec<crate::templates::ChatTextSizeEvent>,
     /// At most one: the latest poll.
     #[serde(rename = "twitch.contest")]
     twitch_contest: Vec<crate::contests::ContestEvent>,
@@ -1076,7 +1072,6 @@ mod tests {
         bus.retain("bgm.player", 1);
         bus.retain("counter.values", 1);
         bus.retain("counter.marathon", 1);
-        bus.retain("chat.text_size", 1);
         bus.retain("screen.break", 1);
         bus.retain("screen.warnings", 1);
         bus.retain("screen.appearance", 1);
@@ -1235,14 +1230,6 @@ mod tests {
                 "shown": true, "text": "休息", "endText": "馬上回來", "endsAt": "2026-11-22T10:10:00.000Z",
                 "mode": "minutes", "minutes": 10, "untilTime": "20:00"
             }),
-        });
-        bus.publish(toolkit_core::bus::Event {
-            id: "t".into(),
-            event_type: "chat.text_size",
-            version: 1,
-            occurred_at: "2026-11-21T10:00:00.000Z".into(),
-            source: Source::System,
-            payload: serde_json::json!({ "textSize": 32 }),
         });
         crate::song_events::announce_changes(bus.clone())(Some(songs::Queue {
             singing: Some(songs::Shown {
@@ -1421,9 +1408,6 @@ mod tests {
         assert_required("LeaderboardPayload", &board["payload"]);
         assert_required("Board", &board["payload"]["boards"][0]);
         assert_required("BoardEntry", &board["payload"]["boards"][0]["entries"][0]);
-        let size = &wire["payload"]["chat.text_size"][0];
-        assert_required("ChatTextSizeEvent", size);
-        assert_required("ChatTextSizePayload", &size["payload"]);
         let look = &wire["payload"]["chat_window.changed"][0];
         assert_required("ChatWindowChangedEvent", look);
         assert_required("ChatWindowLook", &look["payload"]);

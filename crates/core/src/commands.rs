@@ -142,13 +142,7 @@ pub struct CommandTable {
 impl CommandTable {
     /// The table in `data_dir`, for the commands every module declared and those saved since (e.g. counters').
     pub fn load(data_dir: PathBuf, declared: Vec<Declared>) -> Self {
-        let mut saved = settings::load(&data_dir).chat_commands;
-        // Saved before entries knew their module.
-        for d in &declared {
-            if let Some(e) = saved.get_mut(d.key).filter(|e| e.module.is_empty()) {
-                e.module = d.module.into();
-            }
-        }
+        let saved = settings::load(&data_dir).chat_commands;
         Self {
             data_dir,
             declared,
@@ -518,20 +512,6 @@ mod tests {
             settings::load(&dir).chat_commands["checkin"],
             table.get("checkin")
         );
-    }
-
-    #[test]
-    fn an_entry_saved_before_modules_were_kept_gets_its_module() {
-        let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().to_path_buf();
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("settings.json"),
-            r#"{"chat_commands":{"checkin":{"name":"簽到"}}}"#,
-        )
-        .unwrap();
-        let table = CommandTable::load(dir.clone(), DECLARED.to_vec());
-        assert_eq!(table.get("checkin").module, "checkin");
     }
 
     #[test]

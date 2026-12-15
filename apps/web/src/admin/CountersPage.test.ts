@@ -119,7 +119,6 @@ describe('CountersPage', () => {
           'screen.warnings': [],
           'screen.appearance': [],
           'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [],
-          'chat.text_size': [],
         },
       }),
     })
@@ -275,7 +274,6 @@ describe('MarathonPage', () => {
           'screen.warnings': [],
           'screen.appearance': [],
           'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [],
-          'chat.text_size': [],
         },
       }),
     })
