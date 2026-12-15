@@ -52,12 +52,15 @@
                     append-to="self"
                     @update:model-value="setMode(s.form, $event)"
                   />
-                  <InputNumber v-model="s.form.n" v-bind="{ required: true }" :input-id="`vtp-${s.key}-n`" :min="1" :max="nMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
-                  <span class="unit">{{ unit(s.form) }}</span>
-                  <template v-if="isItems(s.form.act) && s.form.mode === 'for_seconds'">
+                  <span class="num">
+                    <InputNumber v-model="s.form.n" v-bind="{ required: true }" :input-id="`vtp-${s.key}-n`" :min="1" :max="nMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
+                    <span class="unit">{{ unit(s.form) }}</span>
+                  </span>
+                  <span v-if="isItems(s.form.act) && s.form.mode === 'for_seconds'" class="num">
+                    <span class="unit">{{ t('avatar.unit.each') }}</span>
                     <InputNumber v-model="s.form.perSecond" v-bind="{ required: true }" :input-id="`vtp-${s.key}-rate`" :aria-label="t('avatar.field.perSecond')" :min="1" :max="perSecondMax(s.form)" :use-grouping="false" :max-fraction-digits="0" />
                     <span class="unit">{{ t('avatar.unit.items') }}</span>
-                  </template>
+                  </span>
                 </div>
               </div>
               <div v-if="isItems(s.form.act)" class="field damage">
@@ -84,7 +87,7 @@
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
       <div class="buttons sheet-actions">
         <Button v-if="editing" :label="t('avatar.delete')" icon="pi pi-trash" severity="danger" text class="delete" @click="ask(true)" />
-        <Button v-if="running === key" :label="t('avatar.stop')" icon="pi pi-stop" severity="secondary" @click="stop" />
+        <Button v-if="running === key" :label="t('avatar.stop')" icon="pi pi-stop-circle" severity="secondary" @click="stop" />
         <Button v-else :label="t('avatar.test')" icon="pi pi-play" severity="secondary" @click="filled($event) && test()" />
         <Button :label="t('avatar.save')" type="submit" form="vtp-form" :disabled="busy" />
         <Button :label="t('features.cancel')" text @click="dialog?.close()" />
@@ -193,7 +196,7 @@ const whatOptions = (act: Act) => choices(act).map((value) => ({ value, label: w
 const whatLabel = (act: Act) =>
   t(isItems(act) ? 'avatar.field.item' : act === 'expression' ? 'avatar.field.face' : act === 'camera' ? 'avatar.field.camera' : 'avatar.field.fx')
 const amountLabel = (f: StepForm) => t(isTimed(f.act) ? 'avatar.field.reset' : f.mode === 'for_seconds' ? 'avatar.field.time' : 'avatar.field.amount')
-const unit = (f: StepForm) => t(isTimed(f.act) ? 'avatar.unit.seconds' : f.mode === 'for_seconds' ? 'avatar.unit.secondsEach' : 'avatar.unit.items')
+const unit = (f: StepForm) => t(isTimed(f.act) || f.mode === 'for_seconds' ? 'avatar.unit.seconds' : 'avatar.unit.items')
 function setMode(f: StepForm, mode: StepForm['mode']) {
   f.mode = mode
   f.perSecond = Math.min(f.perSecond, perSecondMax(f))
@@ -304,11 +307,13 @@ defineExpose({ open })
   gap: 0.5rem;
 }
 
+/* Labels share one line and the controls under them another: `start`, so a wrapped amount row does not push the
+   shorter fields down. */
 .vtp-step {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  align-items: end;
+  align-items: start;
   padding: 0.75rem;
   border: 1px solid var(--p-content-border-color);
   border-radius: var(--p-content-border-radius);
@@ -342,33 +347,44 @@ defineExpose({ open })
 
 .amount-row {
   display: flex;
-  gap: 0.375rem;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
   align-items: center;
 }
 
-.amount-row :deep(.p-inputnumber-input) {
-  max-width: 5rem;
-}
-
-.unit {
+/* A number with its unit stays on one line, so a wrapped row breaks between the groups. */
+.num {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
   white-space: nowrap;
 }
 
+.amount-row :deep(.p-inputnumber),
+.amount-row :deep(.p-inputnumber-input) {
+  width: 5rem;
+}
+
+.amount-row :deep(.p-select) {
+  flex: none;
+  width: 7rem;
+}
+
 .remove {
+  align-self: end;
   margin-inline-start: auto;
 }
 
 .vtp-on {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem 1rem;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .vtp-on legend {
-  width: 100%;
   padding: 0;
 }
 
@@ -376,6 +392,15 @@ defineExpose({ open })
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
 }
 
 .delete {

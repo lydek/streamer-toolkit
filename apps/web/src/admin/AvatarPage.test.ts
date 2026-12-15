@@ -100,7 +100,10 @@ describe('AvatarPage', () => {
     expect(document.body.textContent).toContain(t('avatar.sentFor', { name: '水果雨', n: 10 }))
     live.value = { ...live.value, avatar: { address: 'localhost:4430', connected: true, expression: 'sorrow', running: 'r1' } }
     await w.vm.$nextTick()
-    await w.get(`[aria-label="${t('avatar.stopLabel', { name: '水果雨' })}"]`).trigger('click')
+    const stopButton = w.get(`[aria-label="${t('avatar.stopLabel', { name: '水果雨' })}"]`)
+    // A plain square icon reads as a checkbox.
+    expect(stopButton.find('.pi-stop-circle').exists()).toBe(true)
+    await stopButton.trigger('click')
     expect(client.POST).toHaveBeenCalledWith('/api/admin/avatar/interactions/stop', { body: { key: 'r1' } })
   })
 

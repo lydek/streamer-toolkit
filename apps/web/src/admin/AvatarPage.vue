@@ -54,7 +54,7 @@
         <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
         <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
-        <table v-else class="table">
+        <table v-else class="table interactions">
           <thead>
             <tr>
               <th scope="col">{{ t('avatar.name') }}</th>
@@ -73,7 +73,7 @@
                 <Button
                   v-if="status?.running === i.id"
                   :label="t('avatar.stop')"
-                  icon="pi pi-stop"
+                  icon="pi pi-stop-circle"
                   severity="secondary"
                   size="small"
                   :aria-label="t('avatar.stopLabel', { name: i.name })"
@@ -185,6 +185,53 @@ async function stop(i: Interaction) {
 <style scoped>
 .end {
   text-align: end;
+}
+
+/* 測試 keeps its word on a phone (the shared narrow table leaves only icons). */
+.table.table.interactions td .p-button :deep(.p-button-label) {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+
+/* A narrow page: name and edit, what it does, then what triggers it and the test button. */
+@container view (max-width: 45rem) {
+  .table.table.interactions tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .table.table.interactions tbody td::before {
+    content: none;
+  }
+
+  .table.table.interactions tbody th {
+    grid-area: 1 / 1;
+  }
+
+  .table.table.interactions tbody td:last-child {
+    grid-area: 1 / 2;
+  }
+
+  .table.table.interactions tbody td:nth-child(2) {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+
+  .table.table.interactions tbody td:nth-child(3) {
+    grid-area: 3 / 1;
+  }
+
+  .table.table.interactions tbody td:nth-child(4) {
+    grid-area: 3 / 2;
+  }
+}
+
+/* A name or a trigger breaks between the items, not inside a word, unless one alone is wider than the card. */
+.table.interactions :is(th, td) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .health {

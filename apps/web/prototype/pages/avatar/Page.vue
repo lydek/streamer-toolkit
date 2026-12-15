@@ -76,7 +76,7 @@
                   <Button
                     v-if="status?.running === i.id"
                     :label="t('avatar.stop')"
-                    icon="pi pi-stop"
+                    icon="pi pi-stop-circle"
                     severity="secondary"
                     size="small"
                     :aria-label="t('avatar.stopLabel', { name: i.name })"
@@ -300,6 +300,12 @@ async function stop(i: Interaction) {
   .table.table.interactions tbody td:nth-child(4) {
     grid-area: 3 / 2;
   }
+}
+
+/* A name or a trigger breaks between the items, not inside a word, unless one alone is wider than the card. */
+.table.interactions :is(th, td) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .apps .tbl-top {
