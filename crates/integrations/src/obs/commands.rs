@@ -1,6 +1,7 @@
 //! The commands features send through the shared connection, and the conversions between OBS and the port.
 
 use std::{
+    future::Future,
     sync::{
         Arc, Weak,
         atomic::{AtomicU64, Ordering},
@@ -33,8 +34,18 @@ use toolkit_core::streaming::{
 
 use super::ObsControl;
 
+/// How long a command waits for OBS's answer before the connection is given up.
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+
 /// How long a browser source list serves [`ObsControl::recent_browser_sources`].
 const SOURCES_FRESH: Duration = Duration::from_secs(2);
+
+/// A live connection: its client, and what ends it when a command gets no answer.
+#[derive(Clone)]
+pub(super) struct Connection {
+    pub(super) client: Arc<Client>,
+    pub(super) stalled: Arc<tokio::sync::Notify>,
+}
 
 /// The browser source list last read, with the connection and the write count it was read under. Holding the lock
 /// across a read makes callers arriving together share it.
@@ -65,7 +76,7 @@ impl ObsControl {
         self.1.lock().unwrap().clone()
     }
 
-    fn client(&self) -> Result<Arc<Client>, StreamingError> {
+    fn client(&self) -> Result<Connection, StreamingError> {
         self.0
             .lock()
             .unwrap()
@@ -73,13 +84,45 @@ impl ObsControl {
             .ok_or(StreamingError::NotConnected)
     }
 
+    /// Runs a command on the current connection. A command that gets no answer within [`COMMAND_TIMEOUT`] fails and
+    /// ends the connection, so a silent OBS is reconnected to instead of hanging every later request.
+    async fn run<T, Fut>(
+        &self,
+        command: impl FnOnce(Arc<Client>) -> Fut,
+    ) -> Result<T, StreamingError>
+    where
+        Fut: Future<Output = Result<T, StreamingError>>,
+    {
+        let connection = self.client()?;
+        match tokio::time::timeout(COMMAND_TIMEOUT, command(connection.client.clone())).await {
+            Ok(result) => result,
+            Err(_) => {
+                tracing::warn!("OBS did not answer a command, reconnecting");
+                // Taken back at once, so commands sent before the connection task notices fail as not connected.
+                let mut slot = self.0.lock().unwrap();
+                if slot
+                    .as_ref()
+                    .is_some_and(|c| Arc::ptr_eq(&c.client, &connection.client))
+                {
+                    *slot = None;
+                    self.1.lock().unwrap().clear();
+                }
+                drop(slot);
+                connection.stalled.notify_one();
+                Err(StreamingError::Failed)
+            }
+        }
+    }
+
     pub async fn switch_scene(&self, scene: &str) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scenes()
-            .set_current_program_scene(SceneId::Name(scene))
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scenes()
+                .set_current_program_scene(SceneId::Name(scene))
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     pub async fn set_item_enabled(
@@ -88,32 +131,36 @@ impl ObsControl {
         item: i64,
         enabled: bool,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scene_items()
-            .set_enabled(SetEnabled {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                enabled,
-            })
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scene_items()
+                .set_enabled(SetEnabled {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    enabled,
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// CPU and render counters (`GetStats`), and the stream output's (`GetStreamStatus`).
     pub async fn stats(&self) -> Result<StreamingStats, StreamingError> {
-        let client = self.client()?;
-        let general = client.general().stats().await.map_err(command_error)?;
-        let stream = client.streaming().status().await.map_err(command_error)?;
-        Ok(StreamingStats {
-            cpu_percent: general.cpu_usage,
-            render_skipped: general.render_skipped_frames,
-            render_total: general.render_total_frames,
-            streaming: stream.active,
-            stream_skipped: stream.skipped_frames,
-            stream_total: stream.total_frames,
-            stream_bytes: stream.bytes,
+        self.run(|client| async move {
+            let general = client.general().stats().await.map_err(command_error)?;
+            let stream = client.streaming().status().await.map_err(command_error)?;
+            Ok(StreamingStats {
+                cpu_percent: general.cpu_usage,
+                render_skipped: general.render_skipped_frames,
+                render_total: general.render_total_frames,
+                streaming: stream.active,
+                stream_skipped: stream.skipped_frames,
+                stream_total: stream.total_frames,
+                stream_bytes: stream.bytes,
+            })
         })
+        .await
     }
 
     pub async fn set_item_locked(
@@ -122,39 +169,45 @@ impl ObsControl {
         item: i64,
         locked: bool,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scene_items()
-            .set_locked(SetLocked {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                locked,
-            })
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scene_items()
+                .set_locked(SetLocked {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    locked,
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// Every browser source (`GetInputList` by kind) and its `url` setting (`GetInputSettings`), read from OBS now.
     /// For a command about to change the list.
     pub async fn browser_sources(&self) -> Result<Vec<BrowserSource>, StreamingError> {
-        let client = self.client()?;
-        let mut last = self.2.last.lock().await;
-        self.read_sources(&client, &mut last).await
+        self.run(|client| async move {
+            let mut last = self.2.last.lock().await;
+            self.read_sources(&client, &mut last).await
+        })
+        .await
     }
 
     /// Like [`Self::browser_sources`], but the list read through this connection in the last 2 seconds is reused,
     /// unless a command or an OBS input event since may have changed it.
     pub async fn recent_browser_sources(&self) -> Result<Vec<BrowserSource>, StreamingError> {
-        let client = self.client()?;
-        let mut last = self.2.last.lock().await;
-        if let Some(s) = last.as_ref().filter(|s| {
-            Weak::ptr_eq(&s.client, &Arc::downgrade(&client))
-                && s.writes == self.2.writes.load(Ordering::SeqCst)
-                && s.at.elapsed() < SOURCES_FRESH
-        }) {
-            return Ok(s.list.clone());
-        }
-        self.read_sources(&client, &mut last).await
+        self.run(|client| async move {
+            let mut last = self.2.last.lock().await;
+            if let Some(s) = last.as_ref().filter(|s| {
+                Weak::ptr_eq(&s.client, &Arc::downgrade(&client))
+                    && s.writes == self.2.writes.load(Ordering::SeqCst)
+                    && s.at.elapsed() < SOURCES_FRESH
+            }) {
+                return Ok(s.list.clone());
+            }
+            self.read_sources(&client, &mut last).await
+        })
+        .await
     }
 
     async fn read_sources(
@@ -209,34 +262,40 @@ impl ObsControl {
         url: &str,
         (width, height): (u32, u32),
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let created = client
-            .inputs()
-            .create(Create {
-                scene: SceneId::Name(scene),
-                input: name,
-                kind: BROWSER_SOURCE,
-                settings: Some(serde_json::json!({"url": url, "width": width, "height": height})),
-                enabled: Some(true),
-            })
-            .await;
-        self.sources_changed();
-        created.map(drop).map_err(command_error)
+        self.run(|client| async move {
+            let created = client
+                .inputs()
+                .create(Create {
+                    scene: SceneId::Name(scene),
+                    input: name,
+                    kind: BROWSER_SOURCE,
+                    settings: Some(
+                        serde_json::json!({"url": url, "width": width, "height": height}),
+                    ),
+                    enabled: Some(true),
+                })
+                .await;
+            self.sources_changed();
+            created.map(drop).map_err(command_error)
+        })
+        .await
     }
 
     /// `CreateSceneItem`: the existing source `source` as a new item of `scene`.
     pub async fn add_source(&self, scene: &str, source: &str) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scene_items()
-            .create(CreateSceneItem {
-                scene: SceneId::Name(scene),
-                source: SourceId::Name(source),
-                enabled: Some(true),
-            })
-            .await
-            .map(drop)
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scene_items()
+                .create(CreateSceneItem {
+                    scene: SceneId::Name(scene),
+                    source: SourceId::Name(source),
+                    enabled: Some(true),
+                })
+                .await
+                .map(drop)
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetSceneItemIndex`. OBS counts from the bottom item, so the front-to-back position is turned around
@@ -247,21 +306,23 @@ impl ObsControl {
         item: i64,
         position: u32,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let count = items_of(&client, scene).await?.len();
-        let index = u32::try_from(count)
-            .ok()
-            .and_then(|count| count.checked_sub(position + 1))
-            .ok_or(StreamingError::NotFound)?;
-        client
-            .scene_items()
-            .set_index(SetIndex {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                index,
-            })
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            let count = items_of(&client, scene).await?.len();
+            let index = u32::try_from(count)
+                .ok()
+                .and_then(|count| count.checked_sub(position + 1))
+                .ok_or(StreamingError::NotFound)?;
+            client
+                .scene_items()
+                .set_index(SetIndex {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    index,
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `GetVideoSettings` for the canvas, then `GetSceneItemList` and each item's `GetSceneItemTransform`.
@@ -269,35 +330,37 @@ impl ObsControl {
         &self,
         scene: &str,
     ) -> Result<(Canvas, Vec<(i64, Placement, ItemSize)>), StreamingError> {
-        let client = self.client()?;
-        let video = client
-            .config()
-            .video_settings()
-            .await
-            .map_err(command_error)?;
-        let items = items_of(&client, scene).await?;
-        let mut placements = Vec::with_capacity(items.len());
-        for item in items {
-            let t = client
-                .scene_items()
-                .transform(SceneId::Name(scene), item.id)
+        self.run(|client| async move {
+            let video = client
+                .config()
+                .video_settings()
                 .await
                 .map_err(command_error)?;
-            placements.push((
-                item.id,
-                Placement {
-                    x: t.position_x,
-                    y: t.position_y,
-                    align: align_of(t.alignment),
-                },
-                shown_size(&t),
-            ));
-        }
-        let canvas = Canvas {
-            width: video.base_width,
-            height: video.base_height,
-        };
-        Ok((canvas, placements))
+            let items = items_of(&client, scene).await?;
+            let mut placements = Vec::with_capacity(items.len());
+            for item in items {
+                let t = client
+                    .scene_items()
+                    .transform(SceneId::Name(scene), item.id)
+                    .await
+                    .map_err(command_error)?;
+                placements.push((
+                    item.id,
+                    Placement {
+                        x: t.position_x,
+                        y: t.position_y,
+                        align: align_of(t.alignment),
+                    },
+                    shown_size(&t),
+                ));
+            }
+            let canvas = Canvas {
+                width: video.base_width,
+                height: video.base_height,
+            };
+            Ok((canvas, placements))
+        })
+        .await
     }
 
     /// `SetSceneItemTransform` with the position and alignment only; scale, rotation and crop stay.
@@ -307,23 +370,25 @@ impl ObsControl {
         item: i64,
         placement: Placement,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scene_items()
-            .set_transform(SetTransform {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                transform: SceneItemTransform {
-                    position: Some(Position {
-                        x: Some(placement.x),
-                        y: Some(placement.y),
-                    }),
-                    alignment: Some(alignment_of(placement.align)),
-                    ..Default::default()
-                },
-            })
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scene_items()
+                .set_transform(SetTransform {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    transform: SceneItemTransform {
+                        position: Some(Position {
+                            x: Some(placement.x),
+                            y: Some(placement.y),
+                        }),
+                        alignment: Some(alignment_of(placement.align)),
+                        ..Default::default()
+                    },
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `GetSceneItemTransform`, then `SetSceneItemTransform` with what sets the size on the canvas: the bounding box
@@ -335,45 +400,47 @@ impl ObsControl {
         item: i64,
         size: ItemSize,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let t = client
-            .scene_items()
-            .transform(SceneId::Name(scene), item)
-            .await
-            .map_err(command_error)?;
-        let transform = if t.bounds_type == BoundsType::None {
-            let shown_w = t.source_width - (t.crop_left + t.crop_right) as f32;
-            let shown_h = t.source_height - (t.crop_top + t.crop_bottom) as f32;
-            if shown_w <= 0.0 || shown_h <= 0.0 {
-                return Err(StreamingError::NotFound);
-            }
-            // A flip is a negative scale: the new scale keeps each side's sign.
-            SceneItemTransform {
-                scale: Some(Scale {
-                    x: Some(size.width / shown_w * t.scale_x.signum()),
-                    y: Some(size.height / shown_h * t.scale_y.signum()),
-                }),
-                ..Default::default()
-            }
-        } else {
-            SceneItemTransform {
-                bounds: Some(ObsBounds {
-                    width: Some(size.width),
-                    height: Some(size.height),
+        self.run(|client| async move {
+            let t = client
+                .scene_items()
+                .transform(SceneId::Name(scene), item)
+                .await
+                .map_err(command_error)?;
+            let transform = if t.bounds_type == BoundsType::None {
+                let shown_w = t.source_width - (t.crop_left + t.crop_right) as f32;
+                let shown_h = t.source_height - (t.crop_top + t.crop_bottom) as f32;
+                if shown_w <= 0.0 || shown_h <= 0.0 {
+                    return Err(StreamingError::NotFound);
+                }
+                // A flip is a negative scale: the new scale keeps each side's sign.
+                SceneItemTransform {
+                    scale: Some(Scale {
+                        x: Some(size.width / shown_w * t.scale_x.signum()),
+                        y: Some(size.height / shown_h * t.scale_y.signum()),
+                    }),
                     ..Default::default()
-                }),
-                ..Default::default()
-            }
-        };
-        client
-            .scene_items()
-            .set_transform(SetTransform {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                transform,
-            })
-            .await
-            .map_err(command_error)
+                }
+            } else {
+                SceneItemTransform {
+                    bounds: Some(ObsBounds {
+                        width: Some(size.width),
+                        height: Some(size.height),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }
+            };
+            client
+                .scene_items()
+                .set_transform(SetTransform {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    transform,
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `GetSceneItemTransform`: rotation, flips (negative scales), crop and bounding box type.
@@ -382,24 +449,26 @@ impl ObsControl {
         scene: &str,
         item: i64,
     ) -> Result<ItemTransform, StreamingError> {
-        let client = self.client()?;
-        let t = client
-            .scene_items()
-            .transform(SceneId::Name(scene), item)
-            .await
-            .map_err(command_error)?;
-        Ok(ItemTransform {
-            rotation: t.rotation,
-            flip_h: t.scale_x < 0.0,
-            flip_v: t.scale_y < 0.0,
-            crop: ItemCrop {
-                top: t.crop_top,
-                right: t.crop_right,
-                bottom: t.crop_bottom,
-                left: t.crop_left,
-            },
-            bounds: bounds_of(t.bounds_type),
+        self.run(|client| async move {
+            let t = client
+                .scene_items()
+                .transform(SceneId::Name(scene), item)
+                .await
+                .map_err(command_error)?;
+            Ok(ItemTransform {
+                rotation: t.rotation,
+                flip_h: t.scale_x < 0.0,
+                flip_v: t.scale_y < 0.0,
+                crop: ItemCrop {
+                    top: t.crop_top,
+                    right: t.crop_right,
+                    bottom: t.crop_bottom,
+                    left: t.crop_left,
+                },
+                bounds: bounds_of(t.bounds_type),
+            })
         })
+        .await
     }
 
     /// `SetSceneItemTransform` with only the parts `change` gives. A flip turns a scale's sign; a bounding box
@@ -410,49 +479,51 @@ impl ObsControl {
         item: i64,
         change: TransformChange,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let t = client
-            .scene_items()
-            .transform(SceneId::Name(scene), item)
-            .await
-            .map_err(command_error)?;
-        let flip = |want: Option<bool>, scale: f32| {
-            want.map(|f| if f { -scale.abs() } else { scale.abs() })
-        };
-        let scale = match (
-            flip(change.flip_h, t.scale_x),
-            flip(change.flip_v, t.scale_y),
-        ) {
-            (None, None) => None,
-            (x, y) => Some(Scale { x, y }),
-        };
-        let bounds = change.bounds.map(|b| ObsBounds {
-            r#type: Some(bounds_type_of(b)),
-            width: (b != Bounds::None).then_some(shown_size(&t).width.max(1.0)),
-            height: (b != Bounds::None).then_some(shown_size(&t).height.max(1.0)),
-            ..Default::default()
-        });
-        let crop = change.crop.map(|c| ObsCrop {
-            top: Some(c.top),
-            right: Some(c.right),
-            bottom: Some(c.bottom),
-            left: Some(c.left),
-        });
-        client
-            .scene_items()
-            .set_transform(SetTransform {
-                scene: SceneId::Name(scene),
-                item_id: item,
-                transform: SceneItemTransform {
-                    rotation: change.rotation,
-                    scale,
-                    bounds,
-                    crop,
-                    ..Default::default()
-                },
-            })
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            let t = client
+                .scene_items()
+                .transform(SceneId::Name(scene), item)
+                .await
+                .map_err(command_error)?;
+            let flip = |want: Option<bool>, scale: f32| {
+                want.map(|f| if f { -scale.abs() } else { scale.abs() })
+            };
+            let scale = match (
+                flip(change.flip_h, t.scale_x),
+                flip(change.flip_v, t.scale_y),
+            ) {
+                (None, None) => None,
+                (x, y) => Some(Scale { x, y }),
+            };
+            let bounds = change.bounds.map(|b| ObsBounds {
+                r#type: Some(bounds_type_of(b)),
+                width: (b != Bounds::None).then_some(shown_size(&t).width.max(1.0)),
+                height: (b != Bounds::None).then_some(shown_size(&t).height.max(1.0)),
+                ..Default::default()
+            });
+            let crop = change.crop.map(|c| ObsCrop {
+                top: Some(c.top),
+                right: Some(c.right),
+                bottom: Some(c.bottom),
+                left: Some(c.left),
+            });
+            client
+                .scene_items()
+                .set_transform(SetTransform {
+                    scene: SceneId::Name(scene),
+                    item_id: item,
+                    transform: SceneItemTransform {
+                        rotation: change.rotation,
+                        scale,
+                        bounds,
+                        crop,
+                        ..Default::default()
+                    },
+                })
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `GetInputSettings` over its kind's `GetInputDefaultSettings`: the input's kind and settings object, fields
@@ -461,19 +532,21 @@ impl ObsControl {
         &self,
         input: &str,
     ) -> Result<(String, serde_json::Map<String, serde_json::Value>), StreamingError> {
-        let client = self.client()?;
-        let got = client
-            .inputs()
-            .settings::<serde_json::Map<String, serde_json::Value>>(InputId::Name(input))
-            .await
-            .map_err(command_error)?;
-        let mut settings = client
-            .inputs()
-            .default_settings::<serde_json::Map<String, serde_json::Value>>(&got.kind)
-            .await
-            .map_err(command_error)?;
-        settings.extend(got.settings);
-        Ok((got.kind, settings))
+        self.run(|client| async move {
+            let got = client
+                .inputs()
+                .settings::<serde_json::Map<String, serde_json::Value>>(InputId::Name(input))
+                .await
+                .map_err(command_error)?;
+            let mut settings = client
+                .inputs()
+                .default_settings::<serde_json::Map<String, serde_json::Value>>(&got.kind)
+                .await
+                .map_err(command_error)?;
+            settings.extend(got.settings);
+            Ok((got.kind, settings))
+        })
+        .await
     }
 
     /// `SetInputSettings` with `overlay`, so fields not given keep their values.
@@ -482,17 +555,19 @@ impl ObsControl {
         input: &str,
         settings: serde_json::Map<String, serde_json::Value>,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let set = client
-            .inputs()
-            .set_settings(SetSettings {
-                input: InputId::Name(input),
-                settings: &settings,
-                overlay: Some(true),
-            })
-            .await;
-        self.sources_changed();
-        set.map_err(command_error)
+        self.run(|client| async move {
+            let set = client
+                .inputs()
+                .set_settings(SetSettings {
+                    input: InputId::Name(input),
+                    settings: &settings,
+                    overlay: Some(true),
+                })
+                .await;
+            self.sources_changed();
+            set.map_err(command_error)
+        })
+        .await
     }
 
     /// `PressInputPropertiesButton`.
@@ -501,12 +576,14 @@ impl ObsControl {
         input: &str,
         property: &str,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .inputs()
-            .press_properties_button(InputId::Name(input), property)
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .inputs()
+                .press_properties_button(InputId::Name(input), property)
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `GetInputPropertiesListPropertyItems`, the enabled items only.
@@ -515,37 +592,43 @@ impl ObsControl {
         input: &str,
         property: &str,
     ) -> Result<Vec<(String, serde_json::Value)>, StreamingError> {
-        let client = self.client()?;
-        let items = client
-            .inputs()
-            .properties_list_property_items(InputId::Name(input), property)
-            .await
-            .map_err(command_error)?;
-        Ok(items
-            .into_iter()
-            .filter(|i| i.enabled)
-            .map(|i| (i.name, i.value))
-            .collect())
+        self.run(|client| async move {
+            let items = client
+                .inputs()
+                .properties_list_property_items(InputId::Name(input), property)
+                .await
+                .map_err(command_error)?;
+            Ok(items
+                .into_iter()
+                .filter(|i| i.enabled)
+                .map(|i| (i.name, i.value))
+                .collect())
+        })
+        .await
     }
 
     /// `SetInputVolume` in dB.
     pub async fn set_input_volume(&self, input: &str, db: f32) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .inputs()
-            .set_volume(InputId::Name(input), Volume::Db(db))
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .inputs()
+                .set_volume(InputId::Name(input), Volume::Db(db))
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetInputMute`.
     pub async fn set_input_mute(&self, input: &str, muted: bool) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .inputs()
-            .set_muted(InputId::Name(input), muted)
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .inputs()
+                .set_muted(InputId::Name(input), muted)
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetInputAudioMonitorType`.
@@ -554,61 +637,71 @@ impl ObsControl {
         input: &str,
         monitor: Monitor,
     ) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let kind = match monitor {
-            Monitor::Off => MonitorType::None,
-            Monitor::MonitorOnly => MonitorType::MonitorOnly,
-            Monitor::MonitorAndOutput => MonitorType::MonitorAndOutput,
-        };
-        client
-            .inputs()
-            .set_audio_monitor_type(InputId::Name(input), kind)
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            let kind = match monitor {
+                Monitor::Off => MonitorType::None,
+                Monitor::MonitorOnly => MonitorType::MonitorOnly,
+                Monitor::MonitorAndOutput => MonitorType::MonitorAndOutput,
+            };
+            client
+                .inputs()
+                .set_audio_monitor_type(InputId::Name(input), kind)
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetStudioModeEnabled`.
     pub async fn set_studio_mode(&self, enabled: bool) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .ui()
-            .set_studio_mode_enabled(enabled)
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .ui()
+                .set_studio_mode_enabled(enabled)
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetCurrentPreviewScene`.
     pub async fn set_preview(&self, scene: &str) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        client
-            .scenes()
-            .set_current_preview_scene(SceneId::Name(scene))
-            .await
-            .map_err(command_error)
+        self.run(|client| async move {
+            client
+                .scenes()
+                .set_current_preview_scene(SceneId::Name(scene))
+                .await
+                .map_err(command_error)
+        })
+        .await
     }
 
     /// `SetCurrentSceneTransition` when one is given, then `TriggerStudioModeTransition`.
     pub async fn transition(&self, transition: Option<&str>) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        if let Some(name) = transition {
-            client
-                .transitions()
-                .set_current(name)
-                .await
-                .map_err(command_error)?;
-        }
-        client.transitions().trigger().await.map_err(command_error)
+        self.run(|client| async move {
+            if let Some(name) = transition {
+                client
+                    .transitions()
+                    .set_current(name)
+                    .await
+                    .map_err(command_error)?;
+            }
+            client.transitions().trigger().await.map_err(command_error)
+        })
+        .await
     }
 
     /// `RemoveSceneItem` (OBS drops the source with its last item).
     pub async fn remove_item(&self, scene: &str, item: i64) -> Result<(), StreamingError> {
-        let client = self.client()?;
-        let removed = client
-            .scene_items()
-            .remove(SceneId::Name(scene), item)
-            .await;
-        self.sources_changed();
-        removed.map_err(command_error)
+        self.run(|client| async move {
+            let removed = client
+                .scene_items()
+                .remove(SceneId::Name(scene), item)
+                .await;
+            self.sources_changed();
+            removed.map_err(command_error)
+        })
+        .await
     }
 }
 
