@@ -24,6 +24,35 @@ describe('chat display requests', () => {
     expect(get).toHaveBeenCalledTimes(3)
   })
 
+  it('retries a missing avatar after about 2, 8 and 30 seconds, then gives up', async () => {
+    const { wantAvatars } = await import('./chatDisplay')
+    get.mockResolvedValue({})
+    wantAvatars([{ payload: { userId: '7' } } as LoggedChat])
+    await vi.advanceTimersByTimeAsync(300)
+    expect(get).toHaveBeenCalledTimes(1)
+    // Each retry is the wait after the previous reply, plus the 300 ms batching delay.
+    await vi.advanceTimersByTimeAsync(2_000 + 300 - 1)
+    expect(get).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(get).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(8_000 + 300)
+    expect(get).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(30_000 + 300)
+    expect(get).toHaveBeenCalledTimes(4)
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(get).toHaveBeenCalledTimes(4)
+  })
+
+  it('stops asking once the avatar is found', async () => {
+    const { wantAvatars, avatars } = await import('./chatDisplay')
+    get.mockResolvedValueOnce({}).mockResolvedValue({ 7: 'u7' })
+    wantAvatars([{ payload: { userId: '7' } } as LoggedChat])
+    await vi.advanceTimersByTimeAsync(300 + 2_000 + 300)
+    expect(avatars.value.get('7')).toBe('u7')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
   it('keeps at most AVATAR_LIMIT avatars, the oldest dropped and asked again when that viewer chats', async () => {
     const { AVATAR_LIMIT, wantAvatars, avatars } = await import('./chatDisplay')
     get.mockImplementation(async (_, { params }) => Object.fromEntries(params.query.ids.split(',').map((id: string) => [id, `u${id}`])))
