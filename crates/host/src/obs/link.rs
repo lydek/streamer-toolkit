@@ -41,6 +41,9 @@ pub(crate) struct ObsLink {
     /// The current connection's client, for commands.
     control: Arc<ObsControl>,
     pub(super) task: Mutex<Option<AbortHandle>>,
+    /// Held while the address and the password are saved, so two saves never leave one's address with the other's
+    /// password.
+    pub(super) saving: Mutex<()>,
 }
 
 impl ObsLink {
@@ -87,6 +90,7 @@ impl ObsLink {
             generation: Arc::new(AtomicU64::new(0)),
             control: Arc::default(),
             task: Mutex::new(None),
+            saving: Mutex::new(()),
         });
         link.restart();
         link

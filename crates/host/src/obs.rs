@@ -47,6 +47,61 @@ mod tests {
         }
     }
 
+    /// A password slot whose write of "A" takes a while.
+    #[derive(Default)]
+    struct SlowStore(std::sync::Mutex<Option<String>>);
+    impl SecretStore for SlowStore {
+        fn read(&self) -> Result<Option<String>, SecretStoreError> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        fn write(&self, value: &str) -> Result<(), SecretStoreError> {
+            if value == "A" {
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            *self.0.lock().unwrap() = Some(value.to_owned());
+            Ok(())
+        }
+        fn delete(&self) -> Result<(), SecretStoreError> {
+            *self.0.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn two_saves_at_once_keep_one_address_and_its_own_password() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let secrets = Arc::new(SlowStore::default());
+        let link = ObsLink::start(
+            dir.clone(),
+            0,
+            secrets.clone(),
+            Arc::new(EventBus::default()),
+        );
+        let save = |host: &'static str, password: &'static str| {
+            let link = link.clone();
+            tokio::spawn(async move {
+                let body = serde_json::from_value(
+                    serde_json::json!({"host": host, "port": 4455, "password": password}),
+                )
+                .unwrap();
+                routes::update_obs(axum::extract::State(link), axum::Json(body)).await
+            })
+        };
+        let first = save("a.local", "A");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let second = save("b.local", "B");
+        first.await.unwrap();
+        second.await.unwrap();
+        let host = settings::read(&dir).unwrap().obs.host;
+        let password = secrets.read().unwrap();
+        assert_eq!(
+            (host.as_str(), password.as_deref()),
+            ("b.local", Some("B")),
+            "the later save wins as a whole"
+        );
+    }
+
     #[tokio::test]
     async fn status_reaches_the_websocket_snapshot() {
         let tmp = tempfile::tempdir().unwrap();
