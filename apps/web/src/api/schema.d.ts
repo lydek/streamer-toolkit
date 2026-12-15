@@ -1083,8 +1083,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Moves on to the next clip. Does nothing unless `sessionId` is the current, playing session, so a double click
-         *     skips once.
+         * Moves on to the next clip, or to idle when the queue is empty. Does nothing unless `sessionId` is the current,
+         *     playing session, so a double click skips once.
          */
         post: operations["skip_clip"];
         delete?: never;
@@ -1102,7 +1102,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Stops the current clip; nothing more plays until play or replay. */
+        /**
+         * Stops the current clip; nothing more plays until play or replay. For the emergency stop and the mode pause: the
+         *     admin page has no stop button, since skip plays the next clip.
+         */
         post: operations["stop_clip"];
         delete?: never;
         options?: never;

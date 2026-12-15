@@ -215,7 +215,7 @@ describe('ShoutoutsPage', () => {
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe(t('shoutouts.loadFailed'))
-    expect(control(wrapper, t('shoutouts.stop')).attributes('disabled')).toBeUndefined()
+    expect(control(wrapper, t('shoutouts.skip')).attributes('disabled')).toBeUndefined()
   })
 
   it('keeps the address box usable and adds once while an add runs', async () => {
@@ -234,33 +234,30 @@ describe('ShoutoutsPage', () => {
 
   it('names the session for skip and replay, and offers only what the state allows', async () => {
     const wrapper = await page()
+    expect(wrapper.findAll('.controls button').map((b) => b.attributes('aria-label'))).toEqual([t('shoutouts.play'), t('shoutouts.replay'), t('shoutouts.skip')])
     expect(control(wrapper, t('shoutouts.play')).attributes('disabled')).toBeDefined()
     await control(wrapper, t('shoutouts.skip')).trigger('click')
     await control(wrapper, t('shoutouts.replay')).trigger('click')
-    await control(wrapper, t('shoutouts.stop')).trigger('click')
     await flushPromises()
     expect(client.POST.mock.calls).toEqual([
       ['/api/admin/clips/skip', { body: { sessionId: 's1' } }],
       ['/api/admin/clips/replay', { body: { sessionId: 's1' } }],
-      ['/api/admin/clips/stop'],
     ])
 
     current = queue({ state: 'idle', sessionId: null, current: null, elapsedMs: null, queue: [] })
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
-    for (const label of ['shoutouts.skip', 'shoutouts.stop', 'shoutouts.play', 'shoutouts.replay']) {
+    for (const label of ['shoutouts.skip', 'shoutouts.play', 'shoutouts.replay']) {
       expect(control(wrapper, t(label)).attributes('disabled'), label).toBeDefined()
     }
     expect(wrapper.text()).toContain(t('shoutouts.emptyQueue'))
   })
 
-  it('marks a player a mode paused, and keeps play and stop to end it', async () => {
+  it('marks a player a mode paused, and keeps play to end it', async () => {
     current = queue({ state: 'idle', sessionId: null, current: null, elapsedMs: null, queue: [], held: true })
     const wrapper = await page()
     expect(wrapper.text()).toContain(t('shoutouts.modePaused'))
-    for (const label of ['shoutouts.play', 'shoutouts.stop']) {
-      expect(control(wrapper, t(label)).attributes('disabled'), label).toBeUndefined()
-    }
+    expect(control(wrapper, t('shoutouts.play')).attributes('disabled')).toBeUndefined()
   })
 
   it('removes one clip and clears the queue', async () => {
@@ -387,7 +384,7 @@ describe('ShoutoutsPage', () => {
   it('lists the moderator chat commands', async () => {
     const wrapper = await page()
     const commands = wrapper.get('[data-commands]').findAll('code').map((c) => c.text())
-    expect(commands).toEqual([`!so ${t('shoutouts.account')}`, '!replay', '!stop'])
+    expect(commands).toEqual([`!so ${t('shoutouts.account')}`, '!replay'])
   })
 
   it('shows why a labelled channel was skipped', async () => {

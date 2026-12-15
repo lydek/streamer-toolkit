@@ -58,7 +58,6 @@ export default {
   '/api/admin/clips/play': { post: () => (player.current ? change({ state: 'estimated_playing' }) : advance()) },
   '/api/admin/clips/replay': { post: () => change({ state: 'estimated_playing' }) },
   '/api/admin/clips/skip': { post: () => advance() },
-  '/api/admin/clips/stop': { post: () => change({ state: 'stopped' }) },
   '/api/admin/clips/settings': { get: () => clipSettings, put: (_id, body) => void (clipSettings = body) },
   '/api/admin/shoutouts/settings': { get: () => settings, put: (_id, body) => void (settings = body) },
   '/api/admin/shoutouts': {

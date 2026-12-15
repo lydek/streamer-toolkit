@@ -3487,7 +3487,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Moves on to the next clip. Does nothing unless `sessionId` is the current, playing session, so a double click\nskips once.",
+        "summary": "Moves on to the next clip, or to idle when the queue is empty. Does nothing unless `sessionId` is the current,\nplaying session, so a double click skips once.",
         "operationId": "skip_clip",
         "requestBody": {
           "content": {
@@ -3519,7 +3519,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Stops the current clip; nothing more plays until play or replay.",
+        "summary": "Stops the current clip; nothing more plays until play or replay. For the emergency stop and the mode pause: the\nadmin page has no stop button, since skip plays the next clip.",
         "operationId": "stop_clip",
         "responses": {
           "204": {}
