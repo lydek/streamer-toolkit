@@ -108,7 +108,8 @@ fn write_archive(
     let mut files = Vec::new();
     if let Some(snapshot) = snapshot {
         let settings = data_dir.join(SETTINGS);
-        if settings.is_file() {
+        // Not a link: it may point outside the data folder.
+        if is_plain_file(&settings) {
             files.push((SETTINGS.to_owned(), settings));
         }
         files.push((db::DB_FILE.to_owned(), snapshot.to_owned()));
@@ -238,13 +239,34 @@ pub(super) async fn export_of(
     Ok(bytes)
 }
 
-/// Every regular file under `dir`, named `<prefix>/<relative path>`. Symbolic links and junctions are skipped: they
-/// may point outside the data folder.
+/// Whether `path` is a regular file itself, not a symbolic link (or junction) to one.
+pub(super) fn is_plain_file(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
+}
+
+/// A manual export refuses settings a restore would refuse; the backup made before a restore does not, so a restore
+/// can still replace settings that no longer read.
+pub(super) fn check_settings(data_dir: &Path) -> Result<(), BackupError> {
+    let path = data_dir.join(SETTINGS);
+    if !is_plain_file(&path) {
+        return Ok(());
+    }
+    let text = fs::read(&path).map_err(export_failed)?;
+    serde_json::from_slice::<toolkit_core::settings::Settings>(&text)
+        .map_err(|e| export_failed(format!("{SETTINGS} cannot be read: {e}")))?;
+    Ok(())
+}
+
+/// Every regular file under `dir`, named `<prefix>/<relative path>`. Symbolic links and junctions are skipped, `dir`
+/// itself too: they may point outside the data folder.
 pub(super) fn collect(
     dir: &Path,
     prefix: &str,
     out: &mut Vec<(String, PathBuf)>,
 ) -> Result<(), BackupError> {
+    if dir.is_symlink() {
+        return Ok(());
+    }
     let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),

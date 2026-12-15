@@ -1709,6 +1709,106 @@ async fn putting_back_again_after_a_cut_short_try_keeps_what_is_back() {
     assert_eq!(state_of(&dir).await, before);
 }
 
+/// Makes `link` a junction (Windows) or symbolic link pointing at the folder `target`.
+fn link_dir(target: &Path, link: &Path) {
+    #[cfg(windows)]
+    {
+        let out = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+}
+
+#[tokio::test]
+async fn a_manual_export_refuses_unreadable_settings_but_the_restore_backup_does_not() {
+    let (dir, pool) = sample_folder("broken-settings").await;
+    fs::write(dir.join(SETTINGS), "{ not json").unwrap();
+    let before = cache_files(&dir);
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let (status, body) = send(&app, "GET", "/api/admin/backup", Body::empty()).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(body["code"], "backup.export_failed");
+    assert_eq!(cache_files(&dir), before, "no backup file is left");
+    // Media only holds no settings.
+    let (status, _) = send(
+        &app,
+        "GET",
+        "/api/admin/backup?contents=media",
+        Body::empty(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // What a restore saves first still goes through, so the restore can replace the broken settings.
+    let saved = export(&pool, &dir, "1.2.3").await.unwrap();
+    assert!(entries(&saved).iter().any(|(n, _)| n == SETTINGS));
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn a_linked_media_folder_is_neither_packed_nor_counted() {
+    let (dir, pool) = sample_folder("linked-root").await;
+    let outside = temp_dir("outside");
+    fs::write(outside.join("secret.mp3"), "outside").unwrap();
+    fs::remove_dir_all(dir.join("sounds")).unwrap();
+    link_dir(&outside, &dir.join("sounds"));
+    let packed = export(&pool, &dir, "1.2.3").await.unwrap();
+    assert!(
+        entries(&packed)
+            .iter()
+            .all(|(n, _)| !n.starts_with("sounds/")),
+        "the link is skipped"
+    );
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let (_, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
+    let media: u64 = [
+        "templates",
+        "music",
+        "media",
+        "checkin",
+        "credits",
+        "mic-avatar",
+    ]
+    .iter()
+    .flat_map(|f| walk(&dir.join(f)))
+    .sum();
+    assert_eq!(sizes["media"].as_u64(), Some(media));
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn a_linked_settings_file_is_neither_packed_nor_counted() {
+    let (dir, pool) = sample_folder("linked-settings").await;
+    let outside = temp_dir("outside-settings");
+    let target = outside.join("settings.json");
+    // Big enough that counting it through the link would show.
+    fs::write(&target, vec![b' '; 2 * 1024 * 1024]).unwrap();
+    fs::remove_file(dir.join(SETTINGS)).unwrap();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(&target, dir.join(SETTINGS));
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&target, dir.join(SETTINGS));
+    if linked.is_err() {
+        // Windows allows a file link only with the privilege (or Developer Mode).
+        return;
+    }
+    let packed = export(&pool, &dir, "1.2.3").await.unwrap();
+    assert!(entries(&packed).iter().all(|(n, _)| n != SETTINGS));
+    let app = routes(backup_state(&dir, pool.clone(), Arc::default(), |_| None));
+    let (_, sizes) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
+    // The link counts like a missing file: the same folder without it has the same data size (the database's own
+    // files, the WAL included, are counted either way).
+    fs::remove_file(dir.join(SETTINGS)).unwrap();
+    let (_, without) = send(&app, "GET", "/api/admin/backup/sizes", Body::empty()).await;
+    assert_eq!(sizes["data"], without["data"]);
+    pool.close().await;
+}
+
 #[tokio::test]
 async fn putting_back_with_an_unreadable_moved_marker_deletes_nothing_it_cannot_vouch_for() {
     let (dir, pool) = sample_folder("put-back-truncated").await;
