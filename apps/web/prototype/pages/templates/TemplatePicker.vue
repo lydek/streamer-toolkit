@@ -263,7 +263,7 @@ function pick(key: string) {
 const edit = (key: string) => void router.push({ path: '/template-editor', query: { t: key } })
 
 async function copy(key: string) {
-  const name = copyOf(nameFor(key))
+  const name = copyOf(props.overlay, nameFor(key))
   const made = duplicate(key, name)
   reveal(made)
   toast.add(successToast(t('tpl.copied', { name })))

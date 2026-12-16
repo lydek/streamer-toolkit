@@ -25,7 +25,7 @@ export function change(st: Draft) {
     const from = st.key
     const to = newKey(st.kind)
     st.builtin = false
-    st.name = copyOf(st.name)
+    st.name = copyOf(st.kind, st.name)
     add(to, { name: st.name, fresh: true }, from)
     library.drafts[to] = st
     // The editor follows the draft the moment its key changes, so the copy must be in place before this.
