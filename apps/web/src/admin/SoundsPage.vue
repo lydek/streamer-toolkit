@@ -15,14 +15,18 @@
       />
       <output for="sound-master">{{ master.value.value }}%</output>
     </div>
-    <div class="import">
+    <ShownList ref="list" :items="library?.sounds ?? []" :label="t('sound.search')" :text="(s) => s.label" :keep="(s) => s.id === editing">
+    <template #head>
       <span class="formats">{{ t('sound.formats') }}</span>
+    </template>
+    <template #action>
       <span class="buttons">
         <Button :label="t('sound.combo.new')" icon="pi pi-clone" severity="secondary" :disabled="!files.length || editing !== undefined" @click="editing = ''" />
         <FilePick ref="pick" input-id="sound-file" :label="t('sound.file')" icon="pi pi-plus" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" :disabled="busy" @pick="choose" />
       </span>
-      <p v-if="importError" role="alert">{{ importError }}</p>
-    </div>
+    </template>
+    <template #default="{ items }">
+    <p v-if="importError" role="alert" class="import-error">{{ importError }}</p>
 
     <div v-if="editing === ''" class="card">
       <ComboEditor :files="files" @saved="saved" @cancel="editing = undefined" />
@@ -34,12 +38,13 @@
       <div class="empty"><i class="pi pi-volume-up" aria-hidden="true"></i><b>{{ t('sound.empty') }}</b></div>
     </div>
     <ul v-else-if="library.sounds.length" class="sounds">
-      <template v-for="s in library.sounds" :key="s.id">
+      <template v-for="s in items" :key="s.id">
         <li v-if="editing === s.id && isCombo(s)">
           <ComboEditor :files="files" :combo="s" @saved="saved" @cancel="editing = undefined" />
         </li>
         <ComboRow
           v-else-if="isCombo(s)"
+          :data-sound="s.id"
           :combo="s"
           :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
           @edit="editing = s.id"
@@ -48,6 +53,7 @@
         />
         <SoundRow
           v-else
+          :data-sound="s.id"
           :sound="s"
           :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
           @deleted="deleted"
@@ -55,7 +61,8 @@
         />
       </template>
     </ul>
-
+    </template>
+    </ShownList>
   </FullPage>
 </template>
 
@@ -71,6 +78,8 @@ import FullPage from './FullPage.vue'
 import FilePick from './FilePick.vue'
 import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
+import { revealFocus } from './revealFocus'
+import ShownList from './ShownList.vue'
 import { importSound, measureUnmeasured, slotLabel } from './sounds'
 import ComboEditor from './ComboEditor.vue'
 import ComboRow from './ComboRow.vue'
@@ -80,6 +89,12 @@ import { type Combo, isCombo } from './combo'
 const { t } = useI18n()
 const toast = useToast()
 const pick = ref<InstanceType<typeof FilePick>>()
+const list = ref<{ reveal: (match: (s: { id: string }) => boolean) => void }>()
+/** A new sound may be past the rows the list draws. */
+function reveal(id: string) {
+  list.value?.reveal((s) => s.id === id)
+  void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-sound]')].find((r) => r.dataset.sound === id))
+}
 const library = shallowRef<Schemas['SoundLibrary']>()
 // Combos come in the same list as files; a combo plays files only (no nesting).
 const files = computed(() => (library.value?.sounds ?? []).filter((s) => !isCombo(s)))
@@ -117,6 +132,7 @@ async function choose(files: File[]) {
     // Its length decides how long it holds the presentation queue; a failure is retried when the window opens.
     void measureUnmeasured().catch(() => {})
     await load()
+    reveal(sound.id)
   } catch (e) {
     importError.value = message(e)
   } finally {
@@ -128,6 +144,7 @@ async function saved(combo: Combo) {
   editing.value = undefined
   toast.add(successToast(t('sound.combo.saved', { label: combo.label })))
   await load()
+  reveal(combo.id)
 }
 
 async function deleted(s: Schemas['Sound'] | Combo) {
@@ -153,18 +170,8 @@ void loadRewards()
   align-self: flex-start;
 }
 
-.import {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
-}
-
-.import p {
-  flex-basis: 100%;
-  margin: 0;
+.import-error {
+  margin: 0 0 0.75rem;
 }
 
 .formats {

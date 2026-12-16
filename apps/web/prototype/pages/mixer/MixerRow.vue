@@ -3,7 +3,7 @@
   <li class="mix-row" :class="{ muted: input.muted, 'mic-off': mic && input.muted }">
     <div class="mix-grid">
     <span class="mix-name">
-      <b><i :class="icon" :title="mic ? t('mixer.mic') : undefined" :aria-hidden="!mic"></i>{{ input.name }}</b>
+      <b :title="input.name"><i :class="icon" :title="mic ? t('mixer.mic') : undefined" :aria-hidden="!mic"></i>{{ input.name }}</b>
       <small class="muted" :title="input.global ? undefined : input.scenes?.join('、')">{{ where }}</small>
     </span>
     <span class="mix-fader">
@@ -248,9 +248,23 @@ async function setVolume(next: NonNullable<typeof pending>, send: (body: Change)
 }
 
 .mix-name b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* Too narrow for a name beside the dB box and the mute button (a phone, or large text): the name has its own line. */
+@container (max-width: 22rem) {
+  .mix-grid {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name'
+      'fader fader'
+      'db mute'
+      'monitor monitor';
+  }
 }
 
 .mix-fader {

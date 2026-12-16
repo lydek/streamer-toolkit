@@ -1,7 +1,7 @@
 <template>
   <!-- A list that grows with use: its first rows with a way to the rest, and a search box once it is longer. The
        heading row is drawn here, so the box sits in it. -->
-  <div v-if="$slots.head || searchable" class="shown-head" :class="headClass">
+  <div v-if="$slots.head || $slots.action || searchable" class="shown-head" :class="headClass">
     <slot name="head" />
     <InputText
       v-if="searchable"
@@ -12,6 +12,7 @@
       :aria-label="label"
       autocomplete="off"
     />
+    <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
   </div>
   <slot :items="shown" />
   <p v-if="needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
@@ -45,7 +46,7 @@ const props = defineProps<{
   keep?: (item: T) => boolean
   headClass?: string
 }>()
-defineSlots<{ head?: () => unknown; default: (props: { items: T[] }) => unknown }>()
+defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
 const { t } = useI18n()
 
 const query = ref('')
@@ -96,6 +97,14 @@ defineExpose({
   width: 16rem;
   max-width: 100%;
   margin-left: auto;
+}
+
+.shown-action {
+  margin-left: auto;
+}
+
+.shown-search + .shown-action {
+  margin-left: 0;
 }
 
 .shown-none {

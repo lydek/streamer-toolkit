@@ -30,17 +30,24 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <h2>{{ t('mixer.inScene', { scene }) }}</h2>
-      <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
-      <ul class="mix-list">
-        <MixerRow v-for="i in sections.on" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
-      </ul>
-      <details v-if="sections.off.length" class="mix-off">
-        <summary>{{ t('mixer.notInScene', { n: sections.off.length }) }}</summary>
-        <ul class="mix-list">
-          <MixerRow v-for="i in sections.off" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
-        </ul>
-      </details>
+      <SearchedList :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
+        <template #head>
+          <h2>{{ t('mixer.inScene', { scene }) }}</h2>
+        </template>
+        <template #default="{ items }">
+          <p v-if="!sections.on.length" class="muted">{{ t('mixer.none') }}</p>
+          <ul class="mix-list">
+            <MixerRow v-for="i in sections.on.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
+          </ul>
+          <!-- A search opens the sources outside the scene, where its match may be. -->
+          <details v-if="sections.off.length" class="mix-off" :open="items.length < sections.on.length + sections.off.length || undefined">
+            <summary>{{ t('mixer.notInScene', { n: sections.off.length }) }}</summary>
+            <ul class="mix-list">
+              <MixerRow v-for="i in sections.off.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" :scene-count="state.scenes.length" />
+            </ul>
+          </details>
+        </template>
+      </SearchedList>
     </section>
   </FullPage>
 </template>
@@ -50,6 +57,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'

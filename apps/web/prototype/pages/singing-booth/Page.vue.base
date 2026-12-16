@@ -12,10 +12,14 @@
       <RouterLink :to="{ path: '/settings/connections', hash: '#singing-booth' }">{{ t('singingBooth.checkAddress') }}</RouterLink>
     </p>
     <section class="tbl-wrap" aria-labelledby="booth-queue">
-      <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+      <ShownList head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
+      <template #head>
+        <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+      </template>
+      <template #default="{ items }">
       <div v-if="!upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
       <ol v-else class="queue">
-        <li v-for="(r, i) in upcoming" :key="r.id" :data-request="r.id">
+        <li v-for="{ r, i } in numbered(items)" :key="r.id" :data-request="r.id">
           <span class="n">{{ i === 0 && board.singing ? t('songs.now') : board.singing ? i : i + 1 }}</span>
           <span class="t copyable">
             <b>{{ r.title }}</b>
@@ -24,6 +28,8 @@
           <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare(r.id)" />
         </li>
       </ol>
+      </template>
+      </ShownList>
     </section>
   </FullPage>
 </template>
@@ -37,6 +43,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import FullPage from './FullPage.vue'
+import ShownList from './ShownList.vue'
 import { useLiveEvents } from './liveState'
 import { useSingingBooth } from './singingBooth'
 import { errorToast } from './toasts'
@@ -46,6 +53,8 @@ const toast = useToast()
 const { overview, connected, states, refresh } = useSingingBooth()
 const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
 const upcoming = computed(() => [...(board.value.singing ? [board.value.singing] : []), ...board.value.queued])
+// The rows drawn may be a part of the queue: each one is numbered by its place in all of it.
+const numbered = (rows: Schemas['RequestView'][]) => rows.map((r) => ({ r, i: upcoming.value.indexOf(r) }))
 const loadFailed = ref('')
 const busy = ref(false)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))

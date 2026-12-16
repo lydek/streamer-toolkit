@@ -1,5 +1,6 @@
 {
   "sound": {
+    "search": "搜尋音效",
     "count": "{n} 個音效",
     "empty": "還沒有音效",
     "file": "匯入音效檔",
@@ -122,6 +123,7 @@
     "download": "全部下載"
   },
   "music": {
+    "searchTracks": "搜尋音樂",
     "summary": "依 OBS 場景自動播放或停止",
     "addToScene": "加進場景",
     "currentScene": "目前場景：{scene}",
@@ -200,6 +202,8 @@
     "playlistUsedBy": "這些場景對應會停用，並顯示「歌單不見了」："
   },
   "songs": {
+    "searchReviews": "搜尋待審核",
+    "searchQueue": "搜尋待唱的歌",
     "tile": "正在唱的歌、待唱與已唱歌單",
     "summary": "待唱 {n} 首",
     "summaryReview": "待唱 {n} 首 · 待審核 {review} 首",
@@ -316,6 +320,7 @@
     }
   },
   "singingBooth": {
+    "search": "搜尋待唱的歌",
     "off": "練唱台沒有連上",
     "connected": "練唱台 已連線",
     "connectedAt": "已連線 · {address}",

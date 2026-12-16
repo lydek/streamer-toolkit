@@ -55,12 +55,16 @@
           </template>
         </FormPanel>
         <section class="tbl-wrap" aria-labelledby="raid-random">
-          <div class="tbl-top">
+          <ShownList head-class="tbl-top" :items="live?.channels ?? []" :label="t('raids.search')" :text="(c) => `${c.display_name} ${c.category ?? ''}`">
+          <template #head>
             <h3 id="raid-random" class="tbl-head">{{ t('raids.random') }}</h3>
+          </template>
+          <template #action>
             <Button :label="t('raids.pick')" icon="pi pi-sync" severity="secondary" :disabled="!canFollow || drawing" @click="pick" />
-          </div>
+          </template>
+          <template #default="{ items }">
           <ul v-if="live?.channels.length" class="live">
-            <li v-for="c in live.channels" :key="c.id">
+            <li v-for="c in items" :key="c.id">
               <span>
                 <b>{{ c.display_name }}</b>
                 <span class="muted"> · {{ c.category ? t('raids.liveLine', { category: c.category, n: c.viewers }) : t('raids.viewers', { n: c.viewers }) }}</span>
@@ -69,6 +73,8 @@
             </li>
           </ul>
           <div v-else-if="emptyText" class="empty"><i class="pi pi-send" aria-hidden="true"></i><b>{{ emptyText }}</b></div>
+          </template>
+          </ShownList>
           <div v-if="settings" class="exclude">
             <label for="raid-exclude">{{ t('raids.exclude') }}</label>
             <span class="unit-field">
@@ -105,6 +111,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { rollSeconds } from '../../../src/overlay/credits/roll'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
