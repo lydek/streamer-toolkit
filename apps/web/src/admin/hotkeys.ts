@@ -1,7 +1,8 @@
 // Global shortcuts (設定 › 快速鍵): what an action is called, which feature it belongs to, and reading and saving them.
 import { useToast } from 'openvue/usetoast'
 import { ref, watch } from 'vue'
-import { errorMessage } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
+import { soundLabel } from './combo'
 import { ApiError, type Schemas, api, client } from './api'
 import { profileWrite, useProfiles } from './profiles'
 import { errorToast } from './toasts'
@@ -75,7 +76,7 @@ export function useHotkeyTargets() {
     }
     await Promise.allSettled([
       read('mode', api(client.GET('/api/admin/modes')).then((l) => l.modes.map((m) => ({ value: m.id, label: m.name })))),
-      read('sound', api(client.GET('/api/admin/sounds')).then((l) => l.sounds.map((s) => ({ value: s.id, label: s.label })))),
+      read('sound', api(client.GET('/api/admin/sounds')).then((l) => l.sounds.map((s) => ({ value: s.id, label: soundLabel(s, i18n.global.t) })))),
       read('counter', api(client.GET('/api/admin/counters')).then((l) => l.map((c) => ({ value: c.id, label: c.name })))),
     ])
   }

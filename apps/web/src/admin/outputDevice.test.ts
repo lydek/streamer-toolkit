@@ -28,6 +28,20 @@ describe('routeToOutput', () => {
     await routeToOutput(a)
     expect(a.setSinkId).not.toHaveBeenCalled()
   })
+
+  it('sends a shared audio context back to the default device once nothing is chosen again', async () => {
+    const context = { sinkId: '', setSinkId: vi.fn(async (id: string) => void (context.sinkId = id)) }
+    chooseOutput({ id: 'headphones', label: '耳機' })
+    await routeToOutput(context)
+    expect(context.sinkId).toBe('headphones')
+    await routeToOutput(context)
+    expect(context.setSinkId).toHaveBeenCalledTimes(1)
+
+    chooseOutput(undefined)
+    await routeToOutput(context)
+    expect(context.setSinkId).toHaveBeenLastCalledWith('')
+    expect(context.sinkId).toBe('')
+  })
 })
 
 describe('listOutputs', () => {

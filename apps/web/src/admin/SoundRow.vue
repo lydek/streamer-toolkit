@@ -44,17 +44,14 @@
       <ul v-if="usedBy.length" class="used" :aria-label="t('sound.usedIn')">
         <li v-for="u in usedBy" :key="u">{{ u }}</li>
       </ul>
+      <span v-else class="used unused">{{ t('sound.unused') }}</span>
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
-      <template v-if="usedBy.length">
-        <p>{{ t('sound.usedBy') }}</p>
-        <ul>
-          <li v-for="u in usedBy" :key="u">{{ u }}</li>
-        </ul>
-      </template>
+      <p v-if="combos.length">{{ t('sound.combo.inUse', { combos: combos.map((c) => c.label).join('、') }) }}</p>
+      <p v-else-if="usedBy.length">{{ t('sound.usedBy', { uses: usedBy.join('、') }) }}</p>
       <p v-else>{{ t('sound.notUsed') }}</p>
       <div class="buttons">
-        <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy || combos.length > 0" @click="remove" />
         <Button :label="t('sound.cancel')" text @click="cancel" />
       </div>
     </div>
@@ -73,6 +70,8 @@ import { previewUrl, stopPreview, togglePreview } from './preview'
 const props = defineProps<{ sound: Schemas['Sound']; usedBy: string[] }>()
 const emit = defineEmits<{ deleted: [Schemas['Sound']]; error: [unknown] }>()
 const { t } = useI18n()
+// Combos that play this sound: deleting it waits until they are changed.
+const combos = computed(() => props.sound.used_by_combos)
 
 // PUT takes both values, so saves run one at a time from the last saved sound and never undo each other.
 let saved = { label: props.sound.label, volume: props.sound.volume }
@@ -174,6 +173,11 @@ async function remove() {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.unused {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
 }
 
 .used li {

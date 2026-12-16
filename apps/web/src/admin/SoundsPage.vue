@@ -15,31 +15,52 @@
       />
       <output for="sound-master">{{ master.value.value }}%</output>
     </div>
-    <div class="stack">
-      <FilePick ref="pick" input-id="sound-file" :label="t('sound.file')" icon="pi pi-plus" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" :disabled="busy" @pick="choose" />
+    <div class="import">
+      <span class="formats">{{ t('sound.formats') }}</span>
+      <span class="buttons">
+        <Button :label="t('sound.combo.new')" icon="pi pi-clone" severity="secondary" :disabled="!files.length || editing !== undefined" @click="editing = ''" />
+        <FilePick ref="pick" input-id="sound-file" :label="t('sound.file')" icon="pi pi-plus" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" :disabled="busy" @pick="choose" />
+      </span>
       <p v-if="importError" role="alert">{{ importError }}</p>
+    </div>
+
+    <div v-if="editing === ''" class="card">
+      <ComboEditor :files="files" @saved="saved" @cancel="editing = undefined" />
     </div>
 
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!library">{{ t('app.loading') }}</p>
-    <div v-else-if="library.sounds.length === 0" class="tbl-wrap">
+    <div v-else-if="library.sounds.length === 0 && editing !== ''" class="tbl-wrap">
       <div class="empty"><i class="pi pi-volume-up" aria-hidden="true"></i><b>{{ t('sound.empty') }}</b></div>
     </div>
-    <ul v-else class="sounds">
-      <SoundRow
-        v-for="s in library.sounds"
-        :key="s.id"
-        :sound="s"
-        :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
-        @deleted="deleted"
-        @error="report"
-      />
+    <ul v-else-if="library.sounds.length" class="sounds">
+      <template v-for="s in library.sounds" :key="s.id">
+        <li v-if="editing === s.id && isCombo(s)">
+          <ComboEditor :files="files" :combo="s" @saved="saved" @cancel="editing = undefined" />
+        </li>
+        <ComboRow
+          v-else-if="isCombo(s)"
+          :combo="s"
+          :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
+          @edit="editing = s.id"
+          @deleted="deleted"
+          @error="report"
+        />
+        <SoundRow
+          v-else
+          :sound="s"
+          :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
+          @deleted="deleted"
+          @error="report"
+        />
+      </template>
     </ul>
 
   </FullPage>
 </template>
 
 <script setup lang="ts">
+import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -51,12 +72,19 @@ import FilePick from './FilePick.vue'
 import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { importSound, measureUnmeasured, slotLabel } from './sounds'
+import ComboEditor from './ComboEditor.vue'
+import ComboRow from './ComboRow.vue'
 import SoundRow from './SoundRow.vue'
+import { type Combo, isCombo } from './combo'
 
 const { t } = useI18n()
 const toast = useToast()
 const pick = ref<InstanceType<typeof FilePick>>()
 const library = shallowRef<Schemas['SoundLibrary']>()
+// Combos come in the same list as files; a combo plays files only (no nesting).
+const files = computed(() => (library.value?.sounds ?? []).filter((s) => !isCombo(s)))
+// '' is a new combo, an ID is that combo being edited.
+const editing = ref<string>()
 const failed = ref('')
 const importError = ref('')
 const busy = ref(false)
@@ -96,7 +124,13 @@ async function choose(files: File[]) {
   }
 }
 
-async function deleted(s: Schemas['Sound']) {
+async function saved(combo: Combo) {
+  editing.value = undefined
+  toast.add(successToast(t('sound.combo.saved', { label: combo.label })))
+  await load()
+}
+
+async function deleted(s: Schemas['Sound'] | Combo) {
   toast.add(successToast(t('sound.deleted', { label: s.label })))
   await load()
   // The deleted row took the focused button with it.
@@ -119,14 +153,40 @@ void loadRewards()
   align-self: flex-start;
 }
 
-/* The import button sits above the list; the shared .stack has no bottom margin. */
-.stack {
+.import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
   margin-bottom: 0.75rem;
+}
+
+.import p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.formats {
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
+}
+
+.buttons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.card {
+  margin-bottom: 1rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
 }
 
 .master {
   display: grid;
-  grid-template-columns: 8rem minmax(4rem, 20rem) 2.75rem;
+  grid-template-columns: minmax(0, 8rem) minmax(0, 20rem) auto;
   align-items: center;
   gap: 0.5rem 1rem;
   margin-bottom: 1rem;
@@ -154,5 +214,9 @@ void loadRewards()
   border-radius: 6px;
   background: var(--p-surface-900);
   list-style: none;
+}
+
+.sounds > li + li {
+  border-top: 1px solid var(--p-surface-800);
 }
 </style>

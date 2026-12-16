@@ -45,24 +45,20 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
-import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api, client } from '../../../src/admin/api'
-import type { Combo } from './combo'
+import { api, client } from './api'
+import { type Combo, previewKey, previewTimeline } from './combo'
+import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
 
 const props = defineProps<{ combo: Combo; usedBy: string[] }>()
 const emit = defineEmits<{ deleted: [Combo]; edit: []; error: [unknown] }>()
 const { t } = useI18n()
 
-// No audio in the prototype: the preview only runs the clock for the combo's length.
-const playing = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-function toggle() {
-  clearTimeout(timer)
-  playing.value = !playing.value
-  if (playing.value) timer = setTimeout(() => (playing.value = false), props.combo.duration_ms ?? 0)
-}
-onBeforeUnmount(() => clearTimeout(timer))
+const key = previewKey(props.combo.id)
+const playing = computed(() => previewUrl.value === key)
+const toggle = () => toggleTimelinePreview(key, previewTimeline(props.combo.steps, props.combo.volume))
+onBeforeUnmount(() => stopPreview(key))
 
 const confirming = ref(false)
 const busy = ref(false)

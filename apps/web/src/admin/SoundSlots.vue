@@ -25,7 +25,7 @@
           text
           :aria-label="t(previewUrl === previewOf(i) ? 'sound.stopPreviewOf' : 'sound.previewOf', { label: s.label })"
           :disabled="fields[i].value.value === 'silent'"
-          @click="togglePreview(previewOf(i), volumeOf(i).value.value)"
+          @click="preview(i)"
         />
         <!-- Dragging changes only the number shown; letting go saves it. -->
         <input
@@ -109,7 +109,8 @@ import chimeUrl from '../overlay/alerts/chime.wav'
 import { type Schemas, api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormRow from './FormRow.vue'
-import { previewUrl, stopPreview, togglePreview } from './preview'
+import { previewUrl, stopPreview, togglePreview, toggleTimelinePreview } from './preview'
+import { isCombo, previewTimeline, soundLabel } from './combo'
 
 // Each slot is applied at once. DEFAULT is its default (the built-in sound for alerts, silence otherwise); not '',
 // which Select shows as nothing chosen.
@@ -170,6 +171,14 @@ function previewOf(i: number) {
   return `${soundVolumes.value.has(v) ? `/sounds/${v}` : chimeUrl}#${props.slots[i].slot}`
 }
 
+// A combo has no file: it plays its timeline, as on 音效; a file plays itself.
+function preview(i: number) {
+  const entry = library.value?.sounds.find((s) => s.id === fields[i].value.value)
+  const volume = volumeOf(i).value.value
+  if (entry && isCombo(entry)) toggleTimelinePreview(previewOf(i), previewTimeline(entry.steps, volume))
+  else togglePreview(previewOf(i), volume)
+}
+
 const stopRowPreview = (slot: string) => {
   if (previewUrl.value?.endsWith(`#${slot}`)) stopPreview()
 }
@@ -187,7 +196,8 @@ const options = computed(() => [
         { value: 'silent', label: t('sound.silent') },
       ]
     : [{ value: DEFAULT, label: t('sound.silent') }]),
-  ...(library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })),
+  // A combo is marked, as it is in the sound library.
+  ...(library.value?.sounds ?? []).map((s) => ({ value: s.id, label: soundLabel(s, t) })),
 ])
 
 const isFile = (v: string) => v !== DEFAULT && v !== 'silent'

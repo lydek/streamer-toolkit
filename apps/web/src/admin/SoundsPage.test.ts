@@ -50,4 +50,60 @@ describe('SoundsPage', () => {
     expect(put.mock.calls).toEqual([['/api/admin/sounds/volume', { body: { volume: 60 } }]])
     wrapper.unmount()
   })
+
+  describe('with combos', () => {
+    const file = (id: string, label: string, used_by_combos: { id: string; label: string }[] = []) => ({
+      id,
+      kind: 'file' as const,
+      label,
+      volume: 100,
+      duration_ms: 1000,
+      steps: [],
+      used_by: [],
+      used_by_combos,
+    })
+    const combo = {
+      ...file('c1', 'Claps'),
+      kind: 'combo' as const,
+      steps: [{ type: 'sound' as const, sound_id: 's1', volume: 100, repeat: 2, gap_ms: 100 }],
+    }
+    const mountWith = async (sounds: unknown[]) => {
+      stubBrowser()
+      vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({
+        data: path === '/api/admin/sounds' ? { sounds, slots: {}, built_in_volumes: {}, volume: 100 } : [],
+        response: new Response(null, { status: 200 }),
+      })) as never)
+      const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+      await flushPromises()
+      return wrapper
+    }
+    const button = (wrapper: ReturnType<typeof mount>, label: string) => wrapper.findAll('button').find((b) => b.text() === label)
+
+    it('lists a combo among the sounds, marked, and opens the editor for a new one', async () => {
+      const wrapper = await mountWith([file('s1', 'Ding', [{ id: 'c1', label: 'Claps' }]), combo])
+      expect(wrapper.findAll('.sounds > li')).toHaveLength(2)
+      expect(wrapper.get('.combo .tag').text()).toBe(i18n.global.t('sound.combo.tag'))
+      await button(wrapper, i18n.global.t('sound.combo.new'))!.trigger('click')
+      expect(wrapper.find('form.editor').exists()).toBe(true)
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    })
+
+    it('cannot start a combo before there is a file to play', async () => {
+      const wrapper = await mountWith([])
+      expect(button(wrapper, i18n.global.t('sound.combo.new'))!.attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    })
+
+    it('warns when deleting a sound a combo plays, and does not offer to', async () => {
+      const wrapper = await mountWith([file('s1', 'Ding', [{ id: 'c1', label: 'Claps' }]), combo])
+      await wrapper.get('li.sound button.delete, li.sound [aria-label="' + i18n.global.t('sound.delete') + ' Ding"]').trigger('click')
+      expect(wrapper.get('li.sound .confirm').text()).toContain(i18n.global.t('sound.combo.inUse', { combos: 'Claps' }))
+      const confirm = wrapper.findAll('li.sound .confirm button').find((b) => b.text() === i18n.global.t('sound.confirmDelete'))!
+      expect(confirm.attributes('disabled')).toBeDefined()
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    })
+  })
 })
