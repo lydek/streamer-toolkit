@@ -132,6 +132,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import { soundLabel } from './combo'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
@@ -161,7 +162,7 @@ const report = (e: unknown) => toast.add(errorToast(message(e)))
 
 const loading = computed(() => !rewards.value && !rows.value.length)
 
-const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: s.label })))
+const soundOptions = computed(() => (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: soundLabel(s, t) })))
 
 // The sounds a reward picks from: a slot holds one ID (or silent) or several; none means it plays nothing.
 const soundsOf = (rewardId: string): string[] => {

@@ -86,9 +86,10 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '../../../src/i18n'
-import { ApiError, api, client } from '../../../src/admin/api'
-import { type Combo, type Entry, type Step, MAX_GAP_MS, MAX_REPEAT, MAX_STEPS, MAX_WAIT_MS, expand, problem } from './combo'
+import { errorMessage } from '../i18n'
+import { ApiError, api, client } from './api'
+import { type Combo, type Entry, type Step, MAX_GAP_MS, MAX_REPEAT, MAX_STEPS, MAX_WAIT_MS, expand, previewKey, previewTimeline, problem } from './combo'
+import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
 
 // A step with a key of its own, so moving one keeps its fields.
 type Row = Step & { key: number }
@@ -123,15 +124,11 @@ function move(i: number, by: -1 | 1) {
   steps.value.splice(i + by, 0, step)
 }
 
-// No audio in the prototype: the preview only runs the clock for the combo's length.
-const previewing = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-function toggle() {
-  clearTimeout(timer)
-  previewing.value = !previewing.value
-  if (previewing.value) timer = setTimeout(() => (previewing.value = false), durationMs.value)
-}
-onBeforeUnmount(() => clearTimeout(timer))
+// Plays the steps as they are now, saved or not.
+const key = previewKey(props.combo?.id)
+const previewing = computed(() => previewUrl.value === key)
+const toggle = () => toggleTimelinePreview(key, previewTimeline(steps.value, volume.value))
+onBeforeUnmount(() => stopPreview(key))
 
 async function save() {
   busy.value = true

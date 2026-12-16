@@ -35,7 +35,45 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const preview = vi.hoisted(() => ({ file: vi.fn(), timeline: vi.fn() }))
+vi.mock('./preview', () => ({
+  previewUrl: { value: undefined },
+  stopPreview: vi.fn(),
+  togglePreview: preview.file,
+  toggleTimelinePreview: preview.timeline,
+}))
+
 describe('SoundSlots', () => {
+  it('previews a file as a file and a combo as its timeline, which has no file to play', async () => {
+    calls.get.mockResolvedValue({
+      sounds: [
+        { id: 'bell', label: 'Bell', volume: 80, used_by: [], duration_ms: 3000, kind: 'file' },
+        { id: 'duo', label: 'Duo', volume: 50, used_by: [], kind: 'combo', steps: [{ type: 'sound', sound_id: 'bell', volume: 100, repeat: 2, gap_ms: 300 }] },
+      ],
+      slots: { 'alert.follow': 'bell', 'alert.raid': 'duo' },
+      built_in_volumes: {},
+      volume: 100,
+    })
+    const slots = ['follow', 'raid'].map((k) => ({ slot: `alert.${k}`, label: k }))
+    const wrapper = mount(SoundSlots, {
+      props: { slots, builtIn: true, volumes: true, layout: 'table' },
+      global: { plugins: [i18n, OpenVue] },
+    })
+    await flushPromises()
+    const [file, combo] = wrapper.findAll('button.p-button-icon-only')
+    await file.trigger('click')
+    expect(preview.file).toHaveBeenCalledWith('/sounds/bell#alert.follow', 80)
+    expect(preview.timeline).not.toHaveBeenCalled()
+
+    await combo.trigger('click')
+    expect(preview.file).toHaveBeenCalledTimes(1)
+    expect(preview.timeline).toHaveBeenCalledWith('/sounds/duo#alert.raid', [
+      { url: '/sounds/bell', atMs: 0, volume: 50 },
+      { url: '/sounds/bell', atMs: 300, volume: 50 },
+    ])
+    wrapper.unmount()
+  })
+
   it('turns the OBS play button into a stop until the sound has had its length', async () => {
     const wrapper = mount(SoundSlots, {
       props: { slots: [{ slot: 'reward.r1', label: 'A' }, { slot: 'reward.r2', label: 'B' }], playable: true },

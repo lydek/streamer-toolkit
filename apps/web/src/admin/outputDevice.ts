@@ -31,11 +31,19 @@ export function chooseOutput(device: OutputDevice | undefined) {
   else localStorage.removeItem(KEY)
 }
 
-/** Sends `audio` to the chosen device; when it is gone (or the browser cannot choose), the default plays. */
-export async function routeToOutput(audio: HTMLAudioElement) {
-  const id = outputDevice.value?.id
+/** An element or the page's audio context: either may be sent to a device, in the engines that can. */
+export type Sink = { setSinkId?: (id: string) => Promise<void>; sinkId?: unknown }
+
+/**
+ * Sends `audio` (an element, or the page's audio context) to the chosen device; when it is gone (or the browser cannot
+ * choose), the default plays. The page's audio context outlives a preview, so one that was sent to a device is sent
+ * back when the default is chosen again.
+ */
+export async function routeToOutput(audio: Sink) {
+  const id = outputDevice.value?.id ?? ''
+  const now = typeof audio.sinkId === 'string' ? audio.sinkId : ''
   // Older engines cannot choose a device at all.
-  if (!id || typeof audio.setSinkId !== 'function') return
+  if (id === now || typeof audio.setSinkId !== 'function') return
   try {
     await audio.setSinkId(id)
   } catch {

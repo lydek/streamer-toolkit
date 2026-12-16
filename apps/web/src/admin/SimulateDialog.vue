@@ -66,6 +66,7 @@ import Select from 'openvue/select'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import { soundLabel } from './combo'
 import { ALERT_KINDS } from '../overlay/alerts/alerts'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
@@ -190,7 +191,7 @@ async function send(row: string, button: string, run: () => Promise<unknown>) {
 async function loadChoices() {
   try {
     const library: Schemas['SoundLibrary'] = await api(client.GET('/api/admin/sounds'))
-    sounds.value = library.sounds.map((s) => ({ id: s.id, label: s.label }))
+    sounds.value = library.sounds.map((s) => ({ id: s.id, label: soundLabel(s, t) }))
     // A sound deleted since the last time is no longer offered.
     if (!sounds.value.some((s) => s.id === soundId.value)) soundId.value = sounds.value[0]?.id
   } catch {
