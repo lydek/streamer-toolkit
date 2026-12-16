@@ -49,11 +49,13 @@ export function breakLine(card: Schemas['BreakPayload'], t: T): Line {
   return { state: 'ready', num: t('screenTools.break.shownShort'), text: card.text || t('screenTools.break.heading') }
 }
 
-/** The small 呈現佇列 tile: how many wait, and what plays. */
-export function queueLine(q: Schemas['QueueStatus'] | undefined, t: T): Line {
-  if (!q) return { state: 'loading' }
-  const text = q.current ? `${t('queue.playing')}：${subjectText(q.current.subject)}` : t('home.queueIdle')
-  return { state: 'ready', num: count(q.waiting.length), unit: t('home.units.queue'), text }
+/** The small 呈現佇列 tile: how many wait on every overlay together, and what plays. */
+export function queueLine(queues: Schemas['QueueStatus'][] | undefined, t: T): Line {
+  if (!queues) return { state: 'loading' }
+  const playing = queues.flatMap((q) => (q.current ? [subjectText(q.current.subject)] : []))
+  const text = playing.length ? `${t('queue.playing')}：${playing.join('、')}` : t('home.queueIdle')
+  const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
+  return { state: 'ready', num: count(waiting), unit: t('home.units.queue'), text }
 }
 
 export function recentLine(r: Loaded<{ items: RedemptionRecord[] }>, t: T): Line {
@@ -108,7 +110,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     summary: block,
     fulfill: block,
     stats: d.stats,
-    queue: queueLine(d.live.queue, t),
+    queue: queueLine(d.live.queues, t),
     chat:
       status === 'open'
         ? {

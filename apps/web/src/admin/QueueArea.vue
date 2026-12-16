@@ -1,9 +1,9 @@
 <template>
-  <!-- The presentation queue on home: what plays (with 跳過), how many wait and about how long, and 清空排隊. In the
-       drawer, the drawer's title names it. -->
-  <section class="queue" :aria-labelledby="inDrawer ? undefined : 'queue-heading'" :aria-label="inDrawer ? t('queue.title') : undefined">
+  <!-- One overlay's presentation queue in the 呈現佇列 drawer: what plays (with 跳過), how many wait and about how long,
+       and 清空排隊 for this overlay only. -->
+  <section class="queue" :aria-labelledby="`queue-${stage}`">
     <div class="queue-head">
-      <h2 v-if="!inDrawer" id="queue-heading">{{ t('queue.title') }}</h2>
+      <h3 :id="`queue-${stage}`">{{ t(`queue.stage.${stage}`) }}</h3>
       <span class="summary">{{ summary }}</span>
       <Button :label="t('queue.clear')" text size="small" :disabled="busy" @click="clear" />
       <slot name="actions" />
@@ -31,7 +31,7 @@ import { contentKeys } from './viewHelpers'
 import { errorToast, successToast } from './toasts'
 import { subjectText, waitMs } from './queue'
 
-const props = defineProps<{ status?: Schemas['QueueStatus']; inDrawer?: boolean }>()
+const props = defineProps<{ stage: Schemas['Stage']; status?: Schemas['QueueStatus'] }>()
 const { t } = useI18n()
 const toast = useToast()
 const busy = ref(false)
@@ -52,7 +52,7 @@ const keys = computed(() => contentKeys(items.value, (item) => JSON.stringify(it
 async function skip() {
   busy.value = true
   try {
-    const { skipped } = await api(client.POST('/api/admin/queue/skip'))
+    const { skipped } = await api(client.POST('/api/admin/queue/skip', { params: { query: { stage: props.stage } } }))
     if (!skipped) toast.add({ severity: 'info', summary: t('queue.nothingPlaying'), life: 3000 })
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
@@ -69,7 +69,7 @@ const summary = computed(() => {
 async function clear() {
   busy.value = true
   try {
-    const { cancelled } = await api(client.POST('/api/admin/queue/clear'))
+    const { cancelled } = await api(client.POST('/api/admin/queue/clear', { params: { query: { stage: props.stage } } }))
     toast.add(
       cancelled
         ? successToast(t('queue.cleared', { cancelled }))
@@ -91,7 +91,11 @@ async function clear() {
   gap: 0.25rem 0.75rem;
 }
 
-.queue-head h2 {
+.queue + .queue {
+  margin-top: 1.25rem;
+}
+
+.queue-head h3 {
   margin: 0;
 }
 

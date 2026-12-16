@@ -8351,8 +8351,18 @@
         "tags": [
           "admin"
         ],
-        "summary": "Cancels every waiting item; the one playing finishes. Records (redemptions, check-ins) are not touched.",
+        "summary": "Cancels every waiting item of one overlay's queue (`stage`) or of every queue; the ones playing finish. Records\n(redemptions, check-ins) are not touched.",
         "operationId": "clear_queue",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Stage"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8371,8 +8381,18 @@
         "tags": [
           "admin"
         ],
-        "summary": "Ends the item playing; its overlay stops picture and sound at once, and the waiting items follow after the gap.\nRecords (redemptions, check-ins) are not touched.",
+        "summary": "Ends the item playing on one overlay (`stage`) or on every overlay; the overlay stops picture and sound at once,\nand the waiting items follow after the gap. Records (redemptions, check-ins) are not touched.",
         "operationId": "skip_queue",
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Stage"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8391,7 +8411,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "Emergency stop: ends the item playing and cancels the waiting ones; overlays stop picture and sound at once.\nThe SO clip player stops too and keeps its queue. Records (redemptions, check-ins) are not touched.",
+        "summary": "Emergency stop: ends the items playing and cancels the waiting ones on every overlay; overlays stop picture and sound at once.\nThe SO clip player stops too and keeps its queue. Records (redemptions, check-ins) are not touched.",
         "operationId": "stop_queue",
         "responses": {
           "200": {
@@ -24141,8 +24161,9 @@
       },
       "QueueStatus": {
         "type": "object",
-        "description": "What the queue holds right now.",
+        "description": "What one overlay's queue holds right now.",
         "required": [
+          "stage",
           "current",
           "waiting",
           "gapMs"
@@ -24164,6 +24185,10 @@
             "format": "int64",
             "description": "The pause after each item, in ms.",
             "minimum": 0
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage",
+            "description": "The overlay this queue belongs to."
           },
           "waiting": {
             "type": "array",

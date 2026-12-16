@@ -460,6 +460,23 @@ async fn skipping_clearing_and_stopping_the_queue_need_the_token() {
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     assert_eq!(body(res).await, serde_json::json!({"skipped": false}));
+    // One overlay's queue by name; a name that is no overlay is refused, not taken as all of them.
+    for path in [
+        "/api/admin/queue/skip?stage=alerts",
+        "/api/admin/queue/clear?stage=sound",
+    ] {
+        assert_eq!(status(post(path, true)).await, StatusCode::OK, "{path}");
+    }
+    for path in [
+        "/api/admin/queue/skip?stage=nope",
+        "/api/admin/queue/clear?stage=nope",
+    ] {
+        assert_eq!(
+            status(post(path, true)).await,
+            StatusCode::BAD_REQUEST,
+            "{path}"
+        );
+    }
     for path in [
         "/api/admin/queue/skip",
         "/api/admin/queue/clear",

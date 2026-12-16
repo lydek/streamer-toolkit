@@ -68,8 +68,9 @@ describe('applyLive', () => {
     expect(s.obsState?.streaming).toBe(true)
   })
 
-  it('takes the presentation queue from the snapshot, then from newer events', () => {
-    const status = (waiting: number): Schemas['QueueStatus'] => ({
+  it('takes each overlay\'s presentation queue from the snapshot, then from newer events', () => {
+    const status = (waiting: number, stage: Schemas['Stage'] = 'alerts'): Schemas['QueueStatus'] => ({
+      stage,
       current: null,
       waiting: Array.from({ length: waiting }, () => ({
         stage: 'alerts' as const,
@@ -79,19 +80,27 @@ describe('applyLive', () => {
       })),
       gapMs: 1000,
     })
-    const queueEvent = (seq: number, waiting: number): Schemas['PresentationQueueEvent'] => ({
+    const queueEvent = (seq: number, waiting: number, stage: Schemas['Stage'] = 'alerts'): Schemas['PresentationQueueEvent'] => ({
       id: `q${seq}`,
       type: 'presentation.queue',
       version: 1,
       seq,
       occurredAt: '',
       source: 'system',
-      payload: status(waiting),
+      payload: status(waiting, stage),
     })
-    let s = applyLive(start, snapshot(2, { 'presentation.queue': [queueEvent(1, 3)] }))
-    expect(s.queue?.waiting).toHaveLength(3)
+    let s = applyLive(start, snapshot(2, { 'presentation.queue': [queueEvent(1, 3), queueEvent(2, 1, 'sound')] }))
+    expect(s.queues?.map((q) => [q.stage, q.waiting.length])).toEqual([
+      ['alerts', 3],
+      ['sound', 1],
+    ])
     s = applyLive(s, queueEvent(3, 0))
-    expect(s.queue).toEqual(status(0))
+    expect(s.queues?.map((q) => [q.stage, q.waiting.length])).toEqual([
+      ['alerts', 0],
+      ['sound', 1],
+    ])
+    s = applyLive(s, queueEvent(4, 2, 'checkin'))
+    expect(s.queues?.map((q) => q.stage)).toEqual(['alerts', 'checkin', 'sound'])
   })
 
   it('takes the live state from the snapshot, then from newer events', () => {

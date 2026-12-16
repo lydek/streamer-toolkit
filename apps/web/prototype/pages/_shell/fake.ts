@@ -42,15 +42,32 @@ const twitch: Schemas['Overview'] = {
 // To try the connected state: __fake.publish('obs.status', { state: 'connected', reason: null })
 const obsStatus: Schemas['ObsStatusPayload'] = { state: 'reconnecting', reason: null }
 
-const queue: Schemas['QueueStatus'] = {
-  current: { subject: { kind: 'alert', alert: 'subscribe', viewer: '阿凱' }, stage: 'alerts', showMs: 15000, startedAt: ago(1), problem: null },
-  waiting: [
-    { subject: { kind: 'card', viewer: '小魚', stamps: 7, slots: 10 }, stage: 'checkin', showMs: 8000, onAir: true },
-    { subject: { kind: 'sound', sound: '喝水', viewer: '橘子' }, stage: 'sound', showMs: 3000, onAir: true },
-  ],
-  gapMs: 500,
+// One queue per overlay: they play side by side, and each skips and clears on its own.
+const queues: Record<Schemas['Stage'], Schemas['QueueStatus']> = {
+  alerts: {
+    stage: 'alerts',
+    current: { subject: { kind: 'alert', alert: 'subscribe', viewer: '阿凱' }, stage: 'alerts', showMs: 15000, startedAt: ago(1), problem: null },
+    waiting: [{ subject: { kind: 'alert', alert: 'follow', viewer: '小白' }, stage: 'alerts', showMs: 6000, onAir: true }],
+    gapMs: 500,
+  },
+  checkin: {
+    stage: 'checkin',
+    current: { subject: { kind: 'card', viewer: '小魚', stamps: 7, slots: 10 }, stage: 'checkin', showMs: 8000, startedAt: ago(1), problem: null },
+    waiting: [],
+    gapMs: 500,
+  },
+  sound: {
+    stage: 'sound',
+    current: null,
+    waiting: [{ subject: { kind: 'sound', sound: '喝水', viewer: '橘子' }, stage: 'sound', showMs: 3000, onAir: true }],
+    gapMs: 500,
+  },
 }
-const queueChanged = () => publish('presentation.queue', queue)
+const stagesOf = (query: URLSearchParams) => {
+  const stage = query.get('stage') as Schemas['Stage'] | null
+  return stage ? [queues[stage]] : Object.values(queues)
+}
+const queueChanged = (stages: Schemas['QueueStatus'][]) => stages.forEach((q) => publish('presentation.queue', q))
 
 const session: Schemas['StreamSummary'] = {
   startedAt: STARTED, endedAt: null, endedSinceLaunch: false, peakViewers: 58, follows: 3, subs: 5, bits: 1200,
@@ -91,7 +108,7 @@ export function snapshot() {
     'twitch.status': [{ payload: twitch }],
     'obs.status': [{ payload: obsStatus }],
     'stream.status': [{ payload: { state: 'live', startedAt: STARTED, viewers: 42 } satisfies Schemas['StreamStatusPayload'] }],
-    'presentation.queue': [{ payload: queue }],
+    'presentation.queue': Object.values(queues).map((payload) => ({ payload })),
     'overlay.connections': [{
       payload: {
         alerts: 1, bgm: 1, break: 1, chat: 1, checkin: 1, clip: 1, counter: 1, credits: 1, leaderboard: 1, 'mic-avatar': 1,
@@ -177,28 +194,35 @@ export default {
   },
   '/api/admin/obs': { get: () => ({ host: '127.0.0.1', port: 4455, password_set: false, status: obsStatus }) },
   '/api/admin/queue/skip': {
-    post: () => {
-      const skipped = !!queue.current
-      const next = queue.waiting.shift()
-      queue.current = next ? { subject: next.subject, stage: next.stage, showMs: next.showMs, startedAt: new Date().toISOString(), problem: null } : null
-      queueChanged()
+    post: (_, __, query) => {
+      const stages = stagesOf(query)
+      const skipped = stages.some((q) => q.current)
+      for (const q of stages) {
+        const next = q.waiting.shift()
+        q.current = next ? { subject: next.subject, stage: next.stage, showMs: next.showMs, startedAt: new Date().toISOString(), problem: null } : null
+      }
+      queueChanged(stages)
       return { skipped }
     },
   },
   '/api/admin/queue/clear': {
-    post: () => {
-      const cancelled = queue.waiting.length
-      queue.waiting = []
-      queueChanged()
+    post: (_, __, query) => {
+      const stages = stagesOf(query)
+      const cancelled = stages.reduce((n, q) => n + q.waiting.length, 0)
+      for (const q of stages) q.waiting = []
+      queueChanged(stages)
       return { cancelled }
     },
   },
   '/api/admin/queue/stop': {
     post: () => {
-      const answer = { stopped: !!queue.current, cancelled: queue.waiting.length }
-      queue.current = null
-      queue.waiting = []
-      queueChanged()
+      const stages = Object.values(queues)
+      const answer = { stopped: stages.some((q) => q.current), cancelled: stages.reduce((n, q) => n + q.waiting.length, 0) }
+      for (const q of stages) {
+        q.current = null
+        q.waiting = []
+      }
+      queueChanged(stages)
       return answer
     },
   },

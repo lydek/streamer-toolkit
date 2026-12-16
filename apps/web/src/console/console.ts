@@ -56,7 +56,8 @@ export interface Live {
   twitchOn?: boolean
   obsOn?: boolean
   stream?: Schemas['StreamStatusPayload']
-  queue?: Schemas['QueueStatus']
+  /** Each overlay's queue, the latest status of each. */
+  queues?: Schemas['QueueStatus'][]
   obs?: Schemas['StreamingState']
   counters: Schemas['CounterValue'][]
   marathon?: { payload: Schemas['MarathonPayload']; occurredAt: string }
@@ -89,7 +90,7 @@ function applyEvent(live: Live, e: Message): Live {
     case 'stream.status':
       return { ...live, stream: e.payload }
     case 'presentation.queue':
-      return { ...live, queue: e.payload }
+      return { ...live, queues: [...(live.queues ?? []).filter((q) => q.stage !== e.payload.stage), e.payload] }
     case 'obs.state':
       return { ...live, obs: e.payload }
     case 'counter.values':

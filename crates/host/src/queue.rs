@@ -4,7 +4,11 @@
 
 use std::sync::Arc;
 
-use axum::{Json, Router, extract::State, routing::post};
+use axum::{
+    Json, Router,
+    extract::{Query, State},
+    routing::post,
+};
 use clips::ClipsService;
 use serde::{Deserialize, Serialize};
 use toolkit_core::time::{self, Timestamp};
@@ -13,7 +17,7 @@ use toolkit_core::{
     events::Source,
     presentation::{Presenter, QueueStatus, Stage},
 };
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 const QUEUE_EVENT: &str = "presentation.queue";
 const STOPPED_EVENT: &str = "presentation.stopped";
@@ -146,15 +150,15 @@ pub(crate) struct QueueState {
     clips: Arc<ClipsService>,
 }
 
-/// The remote console's part (docs/design/pairing.md §7): skip and the emergency stop, not clearing what waits. The
-/// console listener adds its own checks.
+/// The remote console's part (docs/design/pairing.md §7): skip and the emergency stop, not clearing what waits; both
+/// act on every overlay's queue. The console listener adds its own checks.
 pub(crate) fn console_routes(
     presenter: Arc<Presenter>,
     bus: Arc<EventBus>,
     clips: Arc<ClipsService>,
 ) -> Router {
     Router::new()
-        .route("/api/console/queue/skip", post(skip_queue))
+        .route("/api/console/queue/skip", post(skip_all))
         .route("/api/console/queue/stop", post(stop_queue))
         .with_state(QueueState {
             presenter,
@@ -199,41 +203,66 @@ pub(crate) struct Stopped {
     cancelled: usize,
 }
 
-/// Ends the item playing; its overlay stops picture and sound at once, and the waiting items follow after the gap.
-/// Records (redemptions, check-ins) are not touched.
+/// Which overlay's queue a request is about; every queue when absent.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct StageFilter {
+    stage: Option<Stage>,
+}
+
+/// Ends the item playing on one overlay (`stage`) or on every overlay; the overlay stops picture and sound at once,
+/// and the waiting items follow after the gap. Records (redemptions, check-ins) are not touched.
 #[utoipa::path(
     post,
     path = "/api/admin/queue/skip",
     tag = "admin",
+    params(StageFilter),
     responses((status = 200, body = Skipped))
 )]
-pub(crate) async fn skip_queue(State(s): State<QueueState>) -> Json<Skipped> {
+pub(crate) async fn skip_queue(
+    State(s): State<QueueState>,
+    Query(filter): Query<StageFilter>,
+) -> Json<Skipped> {
+    Json(skip(&s, filter.stage))
+}
+
+/// The console's skip: every overlay's queue, whatever the request says.
+async fn skip_all(State(s): State<QueueState>) -> Json<Skipped> {
+    Json(skip(&s, None))
+}
+
+fn skip(s: &QueueState, only: Option<Stage>) -> Skipped {
     // Published by skip() itself, under the queue's lock, like the emergency stop.
     let bus = s.bus.clone();
-    let skipped = s.presenter.skip(None, move |stage| {
+    let skipped = s.presenter.skip(only, move |stage| {
         publish(
             &bus,
             SKIPPED_EVENT,
             serde_json::to_value(SkippedPayload { stage }).expect("serializes"),
         )
     });
-    Json(Skipped { skipped })
+    Skipped { skipped }
 }
 
-/// Cancels every waiting item; the one playing finishes. Records (redemptions, check-ins) are not touched.
+/// Cancels every waiting item of one overlay's queue (`stage`) or of every queue; the ones playing finish. Records
+/// (redemptions, check-ins) are not touched.
 #[utoipa::path(
     post,
     path = "/api/admin/queue/clear",
     tag = "admin",
+    params(StageFilter),
     responses((status = 200, body = Cleared))
 )]
-pub(crate) async fn clear_queue(State(s): State<QueueState>) -> Json<Cleared> {
+pub(crate) async fn clear_queue(
+    State(s): State<QueueState>,
+    Query(filter): Query<StageFilter>,
+) -> Json<Cleared> {
     Json(Cleared {
-        cancelled: s.presenter.clear(None),
+        cancelled: s.presenter.clear(filter.stage),
     })
 }
 
-/// Emergency stop: ends the item playing and cancels the waiting ones; overlays stop picture and sound at once.
+/// Emergency stop: ends the items playing and cancels the waiting ones on every overlay; overlays stop picture and sound at once.
 /// The SO clip player stops too and keeps its queue. Records (redemptions, check-ins) are not touched.
 #[utoipa::path(
     post,
@@ -259,4 +288,55 @@ pub(crate) fn stop_all(presenter: &Presenter, bus: &Arc<EventBus>) -> Stopped {
         )
     });
     Stopped { stopped, cancelled }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn status(stage: Stage, waiting: usize) -> QueueStatus {
+        let mut status = QueueStatus::empty(stage, Duration::from_secs(1));
+        status.waiting = (0..waiting)
+            .map(|n| toolkit_core::presentation::Waiting {
+                stage,
+                subject: toolkit_core::presentation::Subject::Sound {
+                    sound: format!("s{n}"),
+                    viewer: "v".into(),
+                },
+                show_ms: 1000,
+                on_air: true,
+            })
+            .collect();
+        status
+    }
+
+    #[test]
+    fn a_snapshot_keeps_the_latest_status_of_each_stage() {
+        let bus = EventBus::default();
+        retain(&bus);
+        publish_status(&bus, &status(Stage::Alerts, 1));
+        publish_status(&bus, &status(Stage::Sound, 3));
+        publish_status(&bus, &status(Stage::Alerts, 2));
+        publish_status(&bus, &status(Stage::Alerts, 0));
+
+        let snapshot: serde_json::Value = serde_json::from_str(&bus.subscribe().0).unwrap();
+        let kept: Vec<(String, usize)> = snapshot["payload"][QUEUE_EVENT]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["payload"]["stage"].as_str().unwrap().to_owned(),
+                    e["payload"]["waiting"].as_array().unwrap().len(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            kept,
+            [("sound".to_owned(), 3), ("alerts".to_owned(), 0)],
+            "one per stage, the newest of each"
+        );
+    }
 }

@@ -405,7 +405,7 @@ describe('HomeView blocks that open in place', () => {
     await flushPromises()
     expect(drawer.current.value).toBe('queue')
     expect(document.getElementById('block-queue')).toBeNull()
-    expect(document.querySelector('.drawer-content .queue')).not.toBeNull()
+    expect([...document.querySelectorAll('.drawer-content .queue h3')].map((h) => h.textContent)).toEqual(['特效', '打卡', '音效'])
   })
 })
 

@@ -187,10 +187,12 @@ const marathonLeft = computed(() => {
   return m ? duration(remainingMs(m.payload, m.occurredAt, now.value)) : ''
 })
 const queueText = computed(() => {
-  const q = live.value.queue
-  if (!q?.current) return t('queue.empty')
-  const parts = [t('queue.playing', { what: playingText(q.current.subject) })]
-  if (q.waiting.length) parts.push(t('queue.waiting', { n: q.waiting.length }))
+  const queues = live.value.queues ?? []
+  const playing = queues.flatMap((q) => (q.current ? [playingText(q.current.subject)] : []))
+  if (!playing.length) return t('queue.empty')
+  const parts = [t('queue.playing', { what: playing.join('、') })]
+  const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
+  if (waiting) parts.push(t('queue.waiting', { n: waiting }))
   return parts.join(' · ')
 })
 
