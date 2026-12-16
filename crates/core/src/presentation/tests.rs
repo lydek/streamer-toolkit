@@ -87,8 +87,8 @@ async fn recent_items_record_every_outcome_and_keep_fifty() {
     presenter.push(recorded(Stage::Sound, Shown::Yes, &recent, 5));
     presenter.push(recorded(Stage::Sound, Shown::Yes, &recent, 6));
     tokio::time::sleep(Duration::from_millis(200)).await;
-    presenter.skip(|_| {});
-    presenter.clear();
+    presenter.skip(None, |_| {});
+    presenter.clear(None);
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(
         [outcome_of(5), outcome_of(6)],
@@ -137,12 +137,18 @@ async fn an_item_past_the_cap_is_not_played_and_reports_a_full_queue() {
     for n in 1..=u32::try_from(MAX_WAITING).unwrap() {
         presenter.push(item(Stage::Alerts, 1000, &tx, n));
     }
-    assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+    assert_eq!(
+        presenter.subscribe(Stage::Alerts).borrow().waiting.len(),
+        MAX_WAITING
+    );
 
     let recent = Recent::default();
     presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 999));
     assert_eq!(recent.list()[0].outcome, Some(Outcome::QueueFull));
-    assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+    assert_eq!(
+        presenter.subscribe(Stage::Alerts).borrow().waiting.len(),
+        MAX_WAITING
+    );
     assert_eq!(PlayResult::from(Outcome::QueueFull), PlayResult::QueueFull);
 
     // Below the cap again, an item queues as before.
@@ -150,7 +156,10 @@ async fn an_item_past_the_cap_is_not_played_and_reports_a_full_queue() {
     assert_eq!(rx.recv().await.unwrap().0, 1);
     presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 1000));
     assert_eq!(recent.list()[0].outcome, None, "queued");
-    assert_eq!(presenter.subscribe().borrow().waiting.len(), MAX_WAITING);
+    assert_eq!(
+        presenter.subscribe(Stage::Alerts).borrow().waiting.len(),
+        MAX_WAITING
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -160,12 +169,7 @@ async fn plays_in_order_one_at_a_time_up_to_the_cap() {
     let start = Instant::now();
     let cap = u32::try_from(MAX_WAITING).unwrap();
     for n in 0..cap {
-        let stage = if n % 2 == 0 {
-            Stage::Alerts
-        } else {
-            Stage::Checkin
-        };
-        presenter.push(item(stage, 1000, &tx, n));
+        presenter.push(item(Stage::Alerts, 1000, &tx, n));
     }
     for n in 0..cap {
         let (got, at) = rx.recv().await.unwrap();
@@ -198,7 +202,7 @@ async fn an_overlay_that_is_not_open_is_skipped_without_waiting() {
         ..item(Stage::Alerts, 1000, &tx, 9)
     });
     let (n, at) = rx.recv().await.unwrap();
-    assert_eq!((n, at - start), (9, Duration::from_millis(1100)));
+    assert_eq!((n, at - start), (9, Duration::ZERO), "its overlay is free");
     let start = at;
 
     alerts_open.store(true, Ordering::Relaxed);
@@ -231,23 +235,23 @@ async fn an_item_that_declines_costs_no_time() {
 #[tokio::test(start_paused = true)]
 async fn the_status_follows_what_plays_and_what_waits() {
     let presenter = Presenter::start(Duration::from_millis(100), |_| true);
-    let mut status = presenter.subscribe();
+    let mut status = presenter.subscribe(Stage::Alerts);
     let (tx, mut rx) = mpsc::unbounded_channel();
     let fan = Subject::Alert {
         alert: "follow".into(),
         viewer: Some("Fan".into()),
     };
-    let bell = Subject::Sound {
-        sound: "Bell".into(),
-        viewer: "Kai".into(),
+    let raid = Subject::Alert {
+        alert: "raid".into(),
+        viewer: Some("Kai".into()),
     };
     presenter.push(Item {
         subject: fan.clone(),
         ..item(Stage::Alerts, 1000, &tx, 0)
     });
     presenter.push(Item {
-        subject: bell.clone(),
-        ..item(Stage::Sound, 2000, &tx, 1)
+        subject: raid.clone(),
+        ..item(Stage::Alerts, 2000, &tx, 1)
     });
     rx.recv().await.unwrap();
     let now = status.borrow_and_update().clone();
@@ -264,8 +268,8 @@ async fn the_status_follows_what_plays_and_what_waits() {
     assert_eq!(
         now.waiting,
         [Waiting {
-            stage: Stage::Sound,
-            subject: bell,
+            stage: Stage::Alerts,
+            subject: raid,
             show_ms: 2000,
             on_air: true,
         }]
@@ -277,6 +281,7 @@ async fn the_status_follows_what_plays_and_what_waits() {
     assert_eq!(
         *status.borrow_and_update(),
         QueueStatus {
+            stage: Stage::Alerts,
             current: None,
             waiting: vec![],
             gap_ms: 100
@@ -294,7 +299,7 @@ async fn clear_drops_what_waits_and_the_one_playing_finishes() {
         presenter.push(item(Stage::Alerts, 1000, &tx, n));
     }
     rx.recv().await.unwrap();
-    assert_eq!(presenter.clear(), 2);
+    assert_eq!(presenter.clear(None), 2);
     presenter.push(item(Stage::Alerts, 1000, &tx, 9));
     let (n, at) = rx.recv().await.unwrap();
     assert_eq!(
@@ -313,12 +318,12 @@ async fn an_item_getting_ready_keeps_its_place_and_a_stop_ends_it() {
         ready: Some(Box::pin(tokio::time::sleep(Duration::from_millis(500)))),
         ..item(Stage::Checkin, 1000, &tx, 0)
     });
-    presenter.push(item(Stage::Alerts, 1000, &tx, 1));
+    presenter.push(item(Stage::Checkin, 1000, &tx, 1));
     let (n, at) = rx.recv().await.unwrap();
     assert_eq!(
         (n, at - start),
         (0, Duration::from_millis(500)),
-        "the alert waited behind the card"
+        "the second card waited behind the first"
     );
     assert_eq!(rx.recv().await.unwrap().0, 1);
 
@@ -332,7 +337,7 @@ async fn an_item_getting_ready_keeps_its_place_and_a_stop_ends_it() {
         (true, 0),
         "the card getting ready counts as playing"
     );
-    presenter.push(item(Stage::Alerts, 1000, &tx, 3));
+    presenter.push(item(Stage::Checkin, 1000, &tx, 3));
     assert_eq!(
         rx.recv().await.unwrap().0,
         3,
@@ -384,7 +389,7 @@ async fn stop_ends_the_one_playing_and_drops_what_waits() {
     rx.recv().await.unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(presenter.stop(|_, _| {}), (true, 2));
-    assert_eq!(presenter.subscribe().borrow().current, None);
+    assert_eq!(presenter.subscribe(Stage::Alerts).borrow().current, None);
     presenter.push(item(Stage::Alerts, 1000, &tx, 9));
     let (n, at) = rx.recv().await.unwrap();
     assert_eq!(
@@ -406,16 +411,16 @@ async fn skip_ends_the_one_playing_and_the_next_follows_after_the_gap() {
     let presenter = Presenter::start(Duration::from_millis(100), |_| true);
     let (tx, mut rx) = mpsc::unbounded_channel();
     presenter.push(item(Stage::Alerts, 5000, &tx, 0));
-    presenter.push(item(Stage::Sound, 1000, &tx, 1));
+    presenter.push(item(Stage::Alerts, 1000, &tx, 1));
     let (_, started) = rx.recv().await.unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
     let announced = Arc::new(Mutex::new(None));
     let log = announced.clone();
-    assert!(presenter.skip(move |stage| *log.lock().unwrap() = Some(stage)));
+    assert!(presenter.skip(None, move |stage| *log.lock().unwrap() = Some(stage)));
     assert_eq!(*announced.lock().unwrap(), Some(Stage::Alerts));
-    assert_eq!(presenter.subscribe().borrow().current, None);
+    assert_eq!(presenter.subscribe(Stage::Alerts).borrow().current, None);
     assert_eq!(
-        presenter.subscribe().borrow().waiting.len(),
+        presenter.subscribe(Stage::Alerts).borrow().waiting.len(),
         1,
         "what waits stays"
     );
@@ -428,7 +433,7 @@ async fn skip_ends_the_one_playing_and_the_next_follows_after_the_gap() {
     );
     // Nothing playing: nothing to skip, nothing announced.
     tokio::time::sleep(Duration::from_millis(1200)).await;
-    assert!(!presenter.skip(|_| panic!("nothing to announce")));
+    assert!(!presenter.skip(None, |_| panic!("nothing to announce")));
 }
 
 #[tokio::test(start_paused = true)]
@@ -450,9 +455,9 @@ async fn a_skip_in_the_gap_after_an_item_leaves_it_played() {
         (0, Outcome::Played),
         "it finished before the gap"
     );
-    assert_eq!(presenter.subscribe().borrow().current, None);
+    assert_eq!(presenter.subscribe(Stage::Alerts).borrow().current, None);
     assert!(
-        !presenter.skip(|_| panic!("nothing is playing in the gap")),
+        !presenter.skip(None, |_| panic!("nothing is playing in the gap")),
         "nothing to skip in the gap"
     );
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -467,10 +472,10 @@ async fn a_skip_while_getting_ready_ends_it_unseen() {
         ready: Some(Box::pin(std::future::pending())),
         ..item(Stage::Checkin, 5000, &tx, 0)
     });
-    presenter.push(item(Stage::Alerts, 1000, &tx, 1));
+    presenter.push(item(Stage::Checkin, 1000, &tx, 1));
     tokio::time::sleep(Duration::from_millis(10)).await;
     let skipped = Instant::now();
-    assert!(presenter.skip(|_| {}));
+    assert!(presenter.skip(None, |_| {}));
     let (n, at) = rx.recv().await.unwrap();
     assert_eq!(n, 1, "the card never showed");
     assert_eq!(
@@ -483,7 +488,7 @@ async fn a_skip_while_getting_ready_ends_it_unseen() {
 #[tokio::test(start_paused = true)]
 async fn a_missing_sound_file_marks_the_item_and_it_still_shows() {
     let presenter = Presenter::start(Duration::from_millis(100), |_| true);
-    let mut status = presenter.subscribe();
+    let mut status = presenter.subscribe(Stage::Alerts);
     let (tx, mut rx) = mpsc::unbounded_channel();
     let tx2 = tx.clone();
     presenter.push(Item {
@@ -512,10 +517,14 @@ async fn waiting_items_say_whether_their_overlay_is_open_and_refresh_follows_obs
     let open = Arc::new(AtomicBool::new(false));
     let on_air = open.clone();
     let presenter = Presenter::start(Duration::from_millis(100), move |stage| {
-        stage == Stage::Alerts || on_air.load(Ordering::Relaxed)
+        stage != Stage::Sound || on_air.load(Ordering::Relaxed)
     });
     let (tx, mut rx) = mpsc::unbounded_channel();
-    presenter.push(item(Stage::Alerts, 5000, &tx, 0));
+    // A simulated item holds the queue, so the next ones wait.
+    presenter.push(Item {
+        simulated: true,
+        ..item(Stage::Sound, 5000, &tx, 0)
+    });
     rx.recv().await.unwrap();
     presenter.push(item(Stage::Sound, 1000, &tx, 1));
     presenter.push(Item {
@@ -523,7 +532,7 @@ async fn waiting_items_say_whether_their_overlay_is_open_and_refresh_follows_obs
         ..item(Stage::Sound, 1000, &tx, 2)
     });
     let on_air = |p: &Presenter| -> Vec<bool> {
-        p.subscribe()
+        p.subscribe(Stage::Sound)
             .borrow()
             .waiting
             .iter()
@@ -582,10 +591,10 @@ async fn each_item_is_told_what_became_of_it() {
     rx.recv().await.unwrap();
     presenter.push(tracked(item(Stage::Alerts, 1000, &tx, 5), 5));
     presenter.push(tracked(item(Stage::Alerts, 1000, &tx, 6), 6));
-    assert!(presenter.skip(|_| {}));
+    assert!(presenter.skip(None, |_| {}));
     assert_eq!(outcomes.recv().await.unwrap(), (4, Outcome::Skipped));
     rx.recv().await.unwrap();
-    presenter.clear();
+    presenter.clear(None);
     assert_eq!(outcomes.recv().await.unwrap(), (6, Outcome::Cleared));
     presenter.push(tracked(item(Stage::Alerts, 1000, &tx, 7), 7));
     presenter.stop(|_, _| {});
@@ -648,4 +657,121 @@ async fn a_play_started_before_an_emergency_stop_never_goes_out_after_it() {
     assert!(!presenter.unless_stopped_since(seen, || ran.store(true, Ordering::SeqCst)));
     assert!(!ran.load(Ordering::SeqCst), "stopped since: dropped");
     assert!(presenter.unless_stopped_since(presenter.stops(), || ()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_stage_plays_at_once_and_its_own_items_queue_in_order() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let start = Instant::now();
+    presenter.push(item(Stage::Alerts, 1000, &tx, 0));
+    presenter.push(item(Stage::Alerts, 1000, &tx, 1));
+    presenter.push(item(Stage::Checkin, 1000, &tx, 10));
+    presenter.push(item(Stage::Sound, 1000, &tx, 20));
+    presenter.push(item(Stage::Sound, 1000, &tx, 21));
+    let mut got = Vec::new();
+    for _ in 0..5 {
+        let (n, at) = rx.recv().await.unwrap();
+        got.push((n, (at - start).as_millis()));
+    }
+    got.sort();
+    assert_eq!(
+        got,
+        [(0, 0), (1, 1100), (10, 0), (20, 0), (21, 1100)],
+        "the first of each stage starts together; the second waits for the first of its own stage only"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_cap_is_per_stage() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    presenter.push(item(Stage::Alerts, 5000, &tx, 0));
+    assert_eq!(rx.recv().await.unwrap().0, 0);
+    for n in 1..=u32::try_from(MAX_WAITING).unwrap() {
+        presenter.push(item(Stage::Alerts, 1000, &tx, n));
+    }
+    let recent = Recent::default();
+    presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 900));
+    assert_eq!(recent.list()[0].outcome, Some(Outcome::QueueFull));
+
+    presenter.push(recorded(Stage::Checkin, Shown::Yes, &recent, 901));
+    assert_eq!(
+        recent.list()[0].outcome,
+        None,
+        "a full alerts queue does not turn a card away"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn each_stage_publishes_its_own_status() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    presenter.push(item(Stage::Sound, 5000, &tx, 0));
+    presenter.push(item(Stage::Sound, 1000, &tx, 1));
+    rx.recv().await.unwrap();
+    let sound = presenter.subscribe(Stage::Sound).borrow().clone();
+    assert_eq!(sound.stage, Stage::Sound);
+    assert!(sound.current.is_some());
+    assert_eq!(sound.waiting.len(), 1);
+    for other in [Stage::Alerts, Stage::Checkin] {
+        let status = presenter.subscribe(other).borrow().clone();
+        assert_eq!(
+            status,
+            QueueStatus::empty(other, Duration::from_millis(100))
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn skip_and_clear_can_target_one_stage() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let recent = Recent::default();
+    for stage in [Stage::Alerts, Stage::Sound] {
+        presenter.push(item(stage, 5000, &tx, 0));
+        rx.recv().await.unwrap();
+    }
+    presenter.push(recorded(Stage::Alerts, Shown::Yes, &recent, 1));
+    presenter.push(recorded(Stage::Sound, Shown::Yes, &recent, 2));
+
+    let announced = Arc::new(Mutex::new(Vec::new()));
+    let log = announced.clone();
+    assert!(presenter.skip(Some(Stage::Alerts), move |s| log.lock().unwrap().push(s)));
+    assert_eq!(*announced.lock().unwrap(), [Stage::Alerts]);
+    assert!(
+        presenter.subscribe(Stage::Sound).borrow().current.is_some(),
+        "the other stage keeps playing"
+    );
+    assert!(
+        !presenter.skip(Some(Stage::Checkin), |_| panic!("nothing plays there")),
+        "nothing to skip on a quiet stage"
+    );
+
+    assert_eq!(presenter.clear(Some(Stage::Sound)), 1);
+    let outcomes: Vec<_> = recent.list().into_iter().map(|r| r.outcome).collect();
+    assert_eq!(
+        outcomes,
+        [Some(Outcome::Cleared), None],
+        "newest first: the sound item was cleared; the alerts item still waits (or already plays)"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_emergency_stop_reaches_every_stage() {
+    let presenter = Presenter::start(Duration::from_millis(100), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    for (n, stage) in (0..).zip(Stage::ALL) {
+        presenter.push(item(stage, 5000, &tx, n));
+        presenter.push(item(stage, 5000, &tx, n + 10));
+    }
+    for _ in 0..3 {
+        rx.recv().await.unwrap();
+    }
+    assert_eq!(presenter.stop(|_, _| {}), (true, 3));
+    for stage in Stage::ALL {
+        let status = presenter.subscribe(stage).borrow().clone();
+        assert_eq!((status.current, status.waiting), (None, vec![]));
+    }
+    assert_eq!(presenter.stops(), 1);
 }

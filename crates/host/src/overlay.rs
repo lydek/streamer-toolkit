@@ -1300,6 +1300,7 @@ mod tests {
         crate::queue::publish_status(
             &bus,
             &toolkit_core::presentation::QueueStatus {
+                stage: toolkit_core::presentation::Stage::Alerts,
                 current: Some(toolkit_core::presentation::Playing {
                     stage: toolkit_core::presentation::Stage::Alerts,
                     subject: toolkit_core::presentation::Subject::Alert {

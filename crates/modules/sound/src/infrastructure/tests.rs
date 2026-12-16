@@ -561,7 +561,7 @@ async fn a_reward_sound_whose_file_is_gone_is_marked_and_plays_nothing() {
     let modules = Arc::new(toolkit_core::modules::Modules::load(dir.clone()));
     let presenter =
         toolkit_core::presentation::Presenter::start(std::time::Duration::ZERO, |_| true);
-    let mut status = presenter.subscribe();
+    let mut status = presenter.subscribe(toolkit_core::presentation::Stage::Sound);
     let service = Arc::new(SoundService::new(
         dir.clone(),
         modules,
@@ -801,9 +801,9 @@ async fn reward_sounds_record_what_became_of_each() {
         service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     }
     wait(500).await;
-    presenter.skip(|_| {});
+    presenter.skip(None, |_| {});
     wait(500).await;
-    presenter.clear();
+    presenter.clear(None);
     service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     service.receive_redemption(&redemption("r-bell", Added), Source::Twitch);
     wait(500).await;

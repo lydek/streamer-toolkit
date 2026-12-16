@@ -1,7 +1,8 @@
-//! One queue for what the overlays present (alerts, stamp cards, reward sounds and videos): items play one at a time, in the
-//! order they came, so nothing overlaps. At most [`MAX_WAITING`] wait; an item past that is not played. Modules
-//! still decide what to show; the queue only paces it. The broadcaster can skip the item playing, clear what waits, or stop everything
-//! at once.
+//! The queues for what the overlays present (alerts, stamp cards, reward sounds and videos): one queue per [`Stage`], so
+//! what two different overlays show does not wait for each other, and the items of one overlay play one at a time, in
+//! the order they came, so nothing on it overlaps. At most [`MAX_WAITING`] wait per queue; an item past that is not
+//! played. Modules still decide what to show; the queues only pace it. The broadcaster can skip the item playing,
+//! clear what waits (on one overlay or on all), or stop everything at once.
 
 use std::{
     collections::VecDeque,
@@ -29,6 +30,19 @@ pub enum Stage {
     Alerts,
     Checkin,
     Sound,
+}
+
+impl Stage {
+    /// Every overlay with a queue.
+    pub const ALL: [Stage; 3] = [Stage::Alerts, Stage::Checkin, Stage::Sound];
+
+    fn index(self) -> usize {
+        match self {
+            Stage::Alerts => 0,
+            Stage::Checkin => 1,
+            Stage::Sound => 2,
+        }
+    }
 }
 
 /// What an item is, as the queue area names it; names are raw text.
@@ -117,10 +131,12 @@ fn report(done: Option<Box<dyn FnOnce(Outcome) + Send>>, outcome: Outcome) {
     }
 }
 
-/// What the queue holds right now.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+/// What one overlay's queue holds right now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct QueueStatus {
+    /// The overlay this queue belongs to.
+    pub stage: Stage,
     /// The item on its overlay now; `null` while nothing plays.
     #[schema(required)]
     pub current: Option<Playing>,
@@ -128,6 +144,18 @@ pub struct QueueStatus {
     pub waiting: Vec<Waiting>,
     /// The pause after each item, in ms.
     pub gap_ms: u64,
+}
+
+impl QueueStatus {
+    /// A queue with nothing in it.
+    pub fn empty(stage: Stage, gap: Duration) -> Self {
+        Self {
+            stage,
+            current: None,
+            waiting: Vec::new(),
+            gap_ms: millis(gap),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -155,79 +183,95 @@ pub struct Waiting {
 
 type OnAir = Box<dyn Fn(Stage) -> bool + Send + Sync>;
 
+/// One overlay's queue.
 #[derive(Default)]
-struct State {
+struct Lane {
     waiting: VecDeque<Item>,
     current: Option<Playing>,
     /// The queue turned an item away since it last took one; logged once per full spell.
     full: bool,
 }
 
+#[derive(Default)]
+struct State {
+    /// By [`Stage::index`]. One lock for all of them, so a stop reaches every queue in one step.
+    lanes: [Lane; 3],
+}
+
 pub struct Presenter {
     state: Mutex<State>,
-    ready: Notify,
+    ready: [Notify; 3],
     gap: Duration,
     on_air: OnAir,
-    status: watch::Sender<QueueStatus>,
-    /// Counts emergency stops; the item playing ends its wait when it changes.
+    status: [watch::Sender<QueueStatus>; 3],
+    /// Counts emergency stops; the items playing end their wait when it changes.
     stops: watch::Sender<u64>,
-    /// Counts skips; the item playing when it changes ends, and the next one follows after the gap.
-    skips: watch::Sender<u64>,
+    /// Counts skips of each queue; the item playing there when it changes ends, and the next one follows after the
+    /// gap.
+    skips: [watch::Sender<u64>; 3],
 }
 
 impl Presenter {
-    /// Starts the player; `on_air` says whether a stage's overlay is open in OBS right now. Needs a Tokio runtime.
+    /// Starts the players, one per overlay; `on_air` says whether a stage's overlay is open in OBS right now. Needs a
+    /// Tokio runtime.
     pub fn start(
         gap: Duration,
         on_air: impl Fn(Stage) -> bool + Send + Sync + 'static,
     ) -> Arc<Self> {
         let presenter = Arc::new(Self {
             state: Mutex::default(),
-            ready: Notify::new(),
+            ready: std::array::from_fn(|_| Notify::new()),
             gap,
             on_air: Box::new(on_air),
-            status: watch::channel(QueueStatus {
-                gap_ms: millis(gap),
-                ..QueueStatus::default()
-            })
-            .0,
+            status: Stage::ALL.map(|stage| watch::channel(QueueStatus::empty(stage, gap)).0),
             stops: watch::channel(0).0,
-            skips: watch::channel(0).0,
+            skips: std::array::from_fn(|_| watch::channel(0).0),
         });
-        tokio::spawn(play(presenter.clone()));
+        for stage in Stage::ALL {
+            tokio::spawn(play(presenter.clone(), stage));
+        }
         presenter
     }
 
-    /// Queues `item` behind everything already waiting; when [`MAX_WAITING`] already wait, it is not played and
-    /// its `done` hears [`Outcome::QueueFull`].
+    /// Queues `item` behind everything already waiting for its overlay; when [`MAX_WAITING`] already wait there, it
+    /// is not played and its `done` hears [`Outcome::QueueFull`].
     pub fn push(&self, item: Item) {
+        let stage = item.stage;
         let mut state = self.state.lock().unwrap();
-        if state.waiting.len() >= MAX_WAITING {
-            let first = !std::mem::replace(&mut state.full, true);
+        let lane = &mut state.lanes[stage.index()];
+        if lane.waiting.len() >= MAX_WAITING {
+            let first = !std::mem::replace(&mut lane.full, true);
             drop(state);
             if first {
-                tracing::warn!(stage = ?item.stage, "presentation queue full, items not played");
+                tracing::warn!(?stage, "presentation queue full, items not played");
             }
             report(item.done, Outcome::QueueFull);
             return;
         }
-        state.full = false;
-        state.waiting.push_back(item);
-        self.publish(&state);
+        lane.full = false;
+        lane.waiting.push_back(item);
+        self.publish(&state, stage);
         drop(state);
-        self.ready.notify_one();
+        self.ready[stage.index()].notify_one();
     }
 
-    /// Follows the queue: the current status, then every change.
-    pub fn subscribe(&self) -> watch::Receiver<QueueStatus> {
-        self.status.subscribe()
+    /// Follows one overlay's queue: the current status, then every change.
+    pub fn subscribe(&self, stage: Stage) -> watch::Receiver<QueueStatus> {
+        self.status[stage.index()].subscribe()
     }
 
-    /// Drops every waiting item; the one playing finishes. Returns how many were dropped.
-    pub fn clear(&self) -> usize {
+    /// Drops every waiting item of `only`'s queue, or of every queue; the ones playing finish. Returns how many were
+    /// dropped.
+    pub fn clear(&self, only: Option<Stage>) -> usize {
         let mut state = self.state.lock().unwrap();
-        let dropped: Vec<Item> = state.waiting.drain(..).collect();
-        self.publish(&state);
+        let mut dropped: Vec<Item> = Vec::new();
+        for stage in Stage::ALL
+            .into_iter()
+            .filter(|s| only.is_none_or(|o| o == *s))
+        {
+            dropped.extend(state.lanes[stage.index()].waiting.drain(..));
+            self.publish(&state, stage);
+        }
         drop(state);
         let cancelled = dropped.len();
         for item in dropped {
@@ -236,37 +280,54 @@ impl Presenter {
         cancelled
     }
 
-    /// Ends the item playing now; the waiting ones follow after the gap. Returns whether one was playing.
+    /// Ends the item playing now on `only`'s overlay, or on every overlay; the waiting ones follow after the gap.
+    /// Returns whether one was playing.
     ///
-    /// `announce` tells the overlays which stage to stop (gets the item's stage) while the queue is still locked.
-    pub fn skip(&self, announce: impl FnOnce(Stage)) -> bool {
+    /// `announce` tells the overlays which stage to stop (called with each item's stage) while the queue is still
+    /// locked.
+    pub fn skip(&self, only: Option<Stage>, mut announce: impl FnMut(Stage)) -> bool {
         let mut state = self.state.lock().unwrap();
-        let Some(playing) = state.current.take() else {
-            return false;
-        };
-        self.publish(&state);
-        self.skips.send_modify(|n| *n += 1);
-        announce(playing.stage);
-        true
+        let mut any = false;
+        for stage in Stage::ALL
+            .into_iter()
+            .filter(|s| only.is_none_or(|o| o == *s))
+        {
+            let Some(playing) = state.lanes[stage.index()].current.take() else {
+                continue;
+            };
+            any = true;
+            self.publish(&state, stage);
+            self.skips[stage.index()].send_modify(|n| *n += 1);
+            announce(playing.stage);
+        }
+        any
     }
 
-    /// Publishes the status again, e.g. after an overlay opened or closed in OBS.
+    /// Publishes every status again, e.g. after an overlay opened or closed in OBS.
     pub fn refresh(&self) {
         let state = self.state.lock().unwrap();
-        self.publish(&state);
+        for stage in Stage::ALL {
+            self.publish(&state, stage);
+        }
     }
 
-    /// Drops every waiting item and ends the one playing now; the caller tells the overlays to stop at once.
-    /// Returns whether one was playing and how many waiting ones were dropped.
+    /// Drops every waiting item of every queue and ends the ones playing now; the caller tells the overlays to stop
+    /// at once. Returns whether one was playing and how many waiting ones were dropped.
     ///
-    /// `announce` tells the overlays (gets the same two values) while the queue is still locked, so nothing taken
+    /// `announce` tells the overlays (gets the same two values) while the queues are still locked, so nothing taken
     /// after the stop can reach an overlay before the stop does.
     pub fn stop(&self, announce: impl FnOnce(bool, usize)) -> (bool, usize) {
         let mut state = self.state.lock().unwrap();
-        let dropped: Vec<Item> = state.waiting.drain(..).collect();
+        let mut dropped: Vec<Item> = Vec::new();
+        let mut playing = false;
+        for lane in &mut state.lanes {
+            dropped.extend(lane.waiting.drain(..));
+            playing |= lane.current.take().is_some();
+        }
         let cancelled = dropped.len();
-        let playing = state.current.take().is_some();
-        self.publish(&state);
+        for stage in Stage::ALL {
+            self.publish(&state, stage);
+        }
         self.stops.send_modify(|n| *n += 1);
         announce(playing, cancelled);
         drop(state);
@@ -292,10 +353,12 @@ impl Presenter {
         true
     }
 
-    fn publish(&self, state: &State) {
-        self.status.send_replace(QueueStatus {
-            current: state.current.clone(),
-            waiting: state
+    fn publish(&self, state: &State, stage: Stage) {
+        let lane = &state.lanes[stage.index()];
+        self.status[stage.index()].send_replace(QueueStatus {
+            stage,
+            current: lane.current.clone(),
+            waiting: lane
                 .waiting
                 .iter()
                 .map(|i| Waiting {
@@ -314,20 +377,21 @@ fn millis(d: Duration) -> u64 {
     u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Presents the waiting items in order, each after the previous one has shown. An item whose overlay is not open
+/// Presents one overlay's waiting items in order, each after the previous one has shown. An item whose overlay is not open
 /// is skipped without waiting: nobody would see it. An emergency stop ends the wait of the one playing; a skip
 /// ends it and keeps the gap before the next.
-async fn play(presenter: Arc<Presenter>) {
+async fn play(presenter: Arc<Presenter>, stage: Stage) {
+    let lane = stage.index();
     loop {
         // Taken, checked and marked as playing in one step under the lock stop() takes, with the stop signal read
         // there too: a stop after this ends the item, a stop before it never sees it.
         let next = {
             let mut state = presenter.state.lock().unwrap();
-            match state.waiting.pop_front() {
+            match state.lanes[lane].waiting.pop_front() {
                 None => None,
                 Some(item) => {
                     let taken = if item.simulated || (presenter.on_air)(item.stage) {
-                        state.current = Some(Playing {
+                        state.lanes[lane].current = Some(Playing {
                             stage: item.stage,
                             subject: item.subject.clone(),
                             show_ms: millis(item.show),
@@ -337,13 +401,13 @@ async fn play(presenter: Arc<Presenter>) {
                         Ok((
                             item,
                             presenter.stops.subscribe(),
-                            presenter.skips.subscribe(),
+                            presenter.skips[lane].subscribe(),
                         ))
                     } else {
                         tracing::debug!(stage = ?item.stage, "overlay not open, item skipped");
                         Err(item.done)
                     };
-                    presenter.publish(&state);
+                    presenter.publish(&state, stage);
                     Some(taken)
                 }
             }
@@ -356,7 +420,7 @@ async fn play(presenter: Arc<Presenter>) {
             }
             None => {
                 // A notify sent since the queue was found empty is kept, so nothing waits forever.
-                presenter.ready.notified().await;
+                presenter.ready[lane].notified().await;
                 continue;
             }
         };
@@ -391,10 +455,10 @@ async fn play(presenter: Arc<Presenter>) {
                 present()
             };
             if shown == Shown::WithoutSound
-                && let Some(playing) = &mut state.current
+                && let Some(playing) = &mut state.lanes[lane].current
             {
                 playing.problem = Some(Problem::SoundMissing);
-                presenter.publish(&state);
+                presenter.publish(&state, stage);
             }
             shown
         };
@@ -416,8 +480,8 @@ async fn play(presenter: Arc<Presenter>) {
         // The item is over when it ends, so a skip or stop in the gap after it cannot touch its outcome.
         {
             let mut state = presenter.state.lock().unwrap();
-            state.current = None;
-            presenter.publish(&state);
+            state.lanes[lane].current = None;
+            presenter.publish(&state, stage);
         }
         report(done, outcome);
         // The gap before the next item follows a finished or skipped item, not a stopped or declined one.
