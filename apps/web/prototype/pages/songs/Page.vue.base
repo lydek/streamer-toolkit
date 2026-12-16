@@ -91,6 +91,13 @@
         </section>
 
         <section class="sb-queue" aria-labelledby="song-queue">
+          <ShownList
+            :items="reviewsOnly ? [] : board.queued"
+            :label="t('songs.searchQueue')"
+            :text="requestText"
+            :keep="(r) => !reviewsOnly && r.id === moved"
+          >
+          <template #head>
           <div class="sq-head">
             <h2 id="song-queue">{{ t('songs.upNext') }}</h2>
             <span class="muted">{{ t('songs.count', { n: board.queued.length }) }}</span>
@@ -112,10 +119,12 @@
               />
             </div>
           </div>
-
+          </template>
+          <template #default="{ items: queueRows }">
           <!-- 待審核: requests from chat no song matched for sure. -->
+          <ShownList v-slot="{ items: reviewRows }" :items="board.reviews" :label="t('songs.searchReviews')" :text="(r) => `${r.viewer ?? ''} ${r.words}`">
           <ul v-if="board.reviews.length" class="timeline reviews" :aria-label="t('songs.review')">
-            <li v-for="r in board.reviews" :key="r.id" :data-review="r.id" data-fields>
+            <li v-for="r in reviewRows" :key="r.id" :data-review="r.id" data-fields>
               <i class="pi pi-inbox q-mark" aria-hidden="true"></i>
               <div class="q-rv">
                 <p class="review-top">
@@ -157,12 +166,13 @@
               </div>
             </li>
           </ul>
+          </ShownList>
 
           <template v-if="!reviewsOnly">
             <p v-if="!board.queued.length" class="none muted">{{ t('songs.emptyQueue') }}</p>
             <ol v-else class="timeline queue" :aria-label="t('songs.queue')">
               <li
-                v-for="(r, i) in board.queued"
+                v-for="{ r, i } in numbered(queueRows)"
                 :key="r.id"
                 :data-request="r.id"
                 :class="{ over: over === r.id, next: i === 0 }"
@@ -215,6 +225,8 @@
               </li>
             </ol>
           </template>
+          </template>
+          </ShownList>
         </section>
 
         <details class="sb-played" data-sung>
@@ -305,6 +317,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
 import FullPage from './FullPage.vue'
+import ShownList from './ShownList.vue'
 import { preparable, useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
@@ -552,6 +565,7 @@ function reorder(ids: string[]) {
 
 function move(i: number, by: number) {
   const ids = board.value.queued.map((r) => r.id)
+  moved.value = ids[i]
   ;[ids[i], ids[i + by]] = [ids[i + by], ids[i]]
   reorder(ids)
 }
@@ -568,6 +582,11 @@ function onDragover(e: DragEvent, id: string) {
   over.value = id
 }
 
+// The rows drawn may be a part of the queue: its numbers and arrows go by the place in all of it.
+const numbered = (rows: Schemas['RequestView'][]) => rows.map((r) => ({ r, i: board.value.queued.indexOf(r) }))
+const requestText = (r: Schemas['RequestView']) => [r.title, r.artist, r.viewer].filter(Boolean).join(' ')
+// Kept drawn after a move, which can take it past the first rows with the focus on its arrow.
+const moved = ref<string>()
 function onDrop(e: DragEvent, target: string) {
   const from = dragged.value
   dragged.value = over.value = null

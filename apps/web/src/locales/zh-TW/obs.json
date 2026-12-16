@@ -95,6 +95,7 @@
   "mixer": {
     "summary": "OBS 的聲音來源，調了直接套到 OBS",
     "inputs": "聲音來源",
+    "search": "搜尋音源",
     "scene": "場景",
     "mic": "麥克風",
     "micNone": "沒有指定",

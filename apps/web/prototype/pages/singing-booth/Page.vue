@@ -12,10 +12,14 @@
       <RouterLink :to="{ path: '/settings/connections', hash: '#singing-booth' }">{{ t('singingBooth.checkAddress') }}</RouterLink>
     </p>
     <section class="tbl-wrap" aria-labelledby="booth-queue">
-      <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+      <ShownList head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
+      <template #head>
+        <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
+      </template>
+      <template #default="{ items }">
       <div v-if="!upcoming.length" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('songs.emptyQueue') }}</b></div>
       <ol v-else class="queue">
-        <li v-for="(r, i) in upcoming" :key="r.id" :data-request="r.id">
+        <li v-for="{ r, i } in numbered(items)" :key="r.id" :data-request="r.id">
           <span class="n">
             <i v-if="i === 0 && board.singing" class="pi pi-microphone" role="img" :aria-label="t('songs.now')" :title="t('songs.now')"></i>
             <template v-else>{{ board.singing ? i : i + 1 }}</template>
@@ -27,6 +31,8 @@
           <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare(r)" />
         </li>
       </ol>
+      </template>
+      </ShownList>
     </section>
   </FullPage>
 </template>
@@ -40,6 +46,7 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import BoothChip from '../../../src/admin/BoothChip.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
@@ -49,6 +56,8 @@ const toast = useToast()
 const { overview, connected, states, refresh } = useSingingBooth()
 const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
 const upcoming = computed(() => [...(board.value.singing ? [board.value.singing] : []), ...board.value.queued])
+// The rows drawn may be a part of the queue: each one is numbered by its place in all of it.
+const numbered = (rows: Schemas['RequestView'][]) => rows.map((r) => ({ r, i: upcoming.value.indexOf(r) }))
 const loadFailed = ref('')
 const busy = ref(false)
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))

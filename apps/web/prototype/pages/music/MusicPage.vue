@@ -37,10 +37,14 @@
     </section>
 
     <section v-if="part === 'library'" class="section" aria-labelledby="music-library">
-      <div class="sec-head lib-head">
+      <!-- One box, so the section's gap does not space the list's own heading row a second time. -->
+      <div>
+      <ShownList ref="trackList" head-class="lib-head" :items="library?.tracks ?? []" :label="t('music.searchTracks')" :text="(track) => track.title">
+      <template #head>
         <h2 id="music-library" class="sr-only">{{ t('music.library') }}</h2>
         <span class="muted">{{ t('music.librarySummary', { n: library?.tracks.length ?? 0 }) }}</span>
-        <div class="push">
+      </template>
+      <template #action>
           <FilePick
             ref="pick"
             input-id="music-file"
@@ -51,8 +55,8 @@
             :disabled="busy"
             @pick="choose"
           />
-        </div>
-      </div>
+      </template>
+      <template #default="{ items }">
       <ul v-if="importErrors.length" role="alert" class="errors">
         <li v-for="e in importErrors" :key="e">{{ e }}</li>
       </ul>
@@ -64,7 +68,8 @@
       </div>
       <ul v-else class="sound-list">
         <MusicRow
-          v-for="track in library.tracks"
+          v-for="track in items"
+          :data-track="track.id"
           :key="track.id"
           :track="track"
           :playlists="library.playlists"
@@ -73,6 +78,9 @@
           @error="report"
         />
       </ul>
+      </template>
+      </ShownList>
+      </div>
     </section>
 
     <section v-if="part === 'playlists'" class="section" aria-labelledby="music-playlists">
@@ -142,6 +150,7 @@ import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../sr
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
+import ShownList from '../../../src/admin/ShownList.vue'
 import SceneRules from './SceneRules.vue'
 import { vFilled } from '../../../src/admin/validity'
 
@@ -149,6 +158,7 @@ withDefaults(defineProps<{ part?: 'player' | 'playlists' | 'library' }>(), { par
 const { t } = useI18n()
 const toast = useToast()
 const pick = ref<InstanceType<typeof FilePick>>()
+const trackList = ref<{ reveal: (match: (track: { id: string }) => boolean) => void }>()
 const library = shallowRef<Schemas['MusicLibrary']>()
 const failed = ref('')
 const importErrors = ref<string[]>([])
@@ -230,10 +240,11 @@ async function choose(files: File[]) {
   importErrors.value = []
   busy.value = true
   let imported = 0
+  let added: string | undefined
   // One at a time: each file is up to 50 MB.
   for (const file of files) {
     try {
-      await importMusic(file)
+      added = (await importMusic(file))?.id
       imported++
     } catch (e) {
       importErrors.value.push(t('music.importFailed', { file: file.name, reason: message(e) }))
@@ -242,6 +253,10 @@ async function choose(files: File[]) {
   busy.value = false
   if (imported) toast.add(successToast(t('music.imported', { n: imported })))
   await refresh()
+  if (added) {
+    trackList.value?.reveal((track) => track.id === added)
+    void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-track]')].find((r) => r.dataset.track === added))
+  }
 }
 
 async function create() {
