@@ -137,20 +137,26 @@
       </FormPanel>
 
       <section v-if="kind === 'poll'" class="tbl-wrap" aria-labelledby="polls-saved">
-        <h3 id="polls-saved" class="tbl-head">{{ t('polls.saved') }}</h3>
+        <ShownList ref="savedList" head-class="tbl-top" :items="templates ?? []" :label="t('polls.searchSaved')" :text="savedText">
+          <template #head>
+            <h3 id="polls-saved" class="tbl-head">{{ t('polls.saved') }}</h3>
+          </template>
+          <template #default="{ items: shownTemplates }">
         <p v-if="templatesFailed" role="alert">{{ templatesFailed }}</p>
         <template v-if="!templates">
           <p v-if="!templatesFailed" class="empty-cell">{{ t('app.loading') }}</p>
         </template>
         <div v-else-if="!templates.length" class="empty"><i class="pi pi-bookmark" aria-hidden="true"></i><b>{{ t('polls.noSaved') }}</b></div>
         <ul v-else class="saved">
-          <li v-for="(tpl, i) in templates" :key="i">
+          <li v-for="tpl in shownTemplates" :key="templates.indexOf(tpl)">
             <button type="button" class="link" :title="t('polls.fill')" @click="fill(tpl)">{{ tpl.title }}</button>
             <span class="sub">{{ tpl.choices.join(' / ') }} · {{ duration(tpl.seconds) }}</span>
             <Button :label="t('polls.start')" size="small" severity="secondary" :disabled="busy || poll?.status === 'active'" @click="start(tpl)" />
-            <Button icon="pi pi-trash" size="small" text :aria-label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @click="remove(i)" />
+            <Button icon="pi pi-trash" size="small" text :aria-label="t('polls.deleteSaved', { name: tpl.title })" :disabled="busy" @click="remove(templates.indexOf(tpl))" />
           </li>
         </ul>
+          </template>
+        </ShownList>
       </section>
     </div>
     <AppDialog ref="confirmEl" class="sheet" aria-labelledby="polls-confirm-title" @close="onConfirmClose">
@@ -179,6 +185,8 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
+import { revealFocus } from './revealFocus'
+import ShownList from './ShownList.vue'
 import { shortClockText } from '../clock'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
@@ -347,11 +355,24 @@ const endPoll = () =>
     setContest(await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } })))
   })
 
+const savedList = ref<{ reveal: (match: (tpl: Template) => boolean) => void }>()
+const savedText = (tpl: Template) => [tpl.title, ...tpl.choices].join(' ')
 const saveTemplates = (next: Template[]) =>
   run(async () => {
     setTemplates(await api(client.PUT('/api/admin/polls/templates', { body: next })))
   })
-const save = () => saveTemplates([...templates.value!, draft()])
+// A new one goes last, past the rows the list draws.
+function showSaved(had: number) {
+  const list = templates.value
+  if (!list || list.length <= had) return
+  savedList.value?.reveal((tpl) => tpl === list[list.length - 1])
+  void revealFocus(() => document.querySelector<HTMLElement>('.saved li:last-child .link'))
+}
+const save = async () => {
+  const had = templates.value!.length
+  await saveTemplates([...templates.value!, draft()])
+  showSaved(had)
+}
 const remove = (i: number) => saveTemplates(templates.value!.filter((_, n) => n !== i))
 </script>
 

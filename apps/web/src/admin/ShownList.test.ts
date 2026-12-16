@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import OpenVue from 'openvue/config'
+import { afterEach, expect, it } from 'vitest'
+import { type Component, defineComponent, nextTick, ref } from 'vue'
+import { i18n } from '../i18n'
+import ShownList from './ShownList.vue'
+
+enableAutoUnmount(afterEach)
+const t = i18n.global.t
+const names = (n: number) => Array.from({ length: n }, (_, i) => `歌${String(i).padStart(2, '0')}`)
+
+function list(n: number) {
+  const items = ref(names(n))
+  const kept = ref('')
+  const shown = ref<{ reveal: (match: (item: string) => boolean) => void }>()
+  const wrapper = mount(
+    defineComponent({
+      components: { ShownList: ShownList as unknown as Component },
+      setup: () => ({ items, kept, shown, text: (s: string) => s }),
+      template: `
+        <ShownList ref="shown" v-slot="{ items: rows }" :items="items" label="搜尋歌" :text="text" :keep="(s) => s === kept">
+          <ul><li v-for="r in rows" :key="r">{{ r }}</li></ul>
+        </ShownList>`,
+    }),
+    { global: { plugins: [i18n, OpenVue] } },
+  )
+  return { wrapper, items, kept, shown, rows: () => wrapper.findAll('li').map((li) => li.text()) }
+}
+
+it('draws a short list whole, with no button and no search box', () => {
+  const { wrapper, rows } = list(10)
+  expect(rows()).toEqual(names(10))
+  expect(wrapper.find('button').exists()).toBe(false)
+  expect(wrapper.find('input').exists()).toBe(false)
+})
+
+it('draws the first 10 of a longer list and opens the rest from a button that says how many there are', async () => {
+  const { wrapper, rows } = list(15)
+  expect(rows()).toEqual(names(10))
+  expect(wrapper.find('input').exists()).toBe(false)
+  const button = wrapper.get('button')
+  expect(button.text()).toBe(t('shownList.all', { n: 15 }))
+  expect(button.attributes('aria-expanded')).toBe('false')
+  await button.trigger('click')
+  expect(rows()).toEqual(names(15))
+  expect(button.attributes('aria-expanded')).toBe('true')
+  expect(button.text()).toBe(t('shownList.less'))
+  await button.trigger('click')
+  expect(rows()).toEqual(names(10))
+})
+
+it('adds a named search box above 15 items, which reaches the rows not drawn', async () => {
+  const { wrapper, rows } = list(25)
+  const box = wrapper.get('input[type="search"]')
+  expect(box.attributes('aria-label')).toBe('搜尋歌')
+  await box.setValue('歌24')
+  expect(rows()).toEqual(['歌24'])
+  expect(wrapper.find('button').exists()).toBe(false)
+  await box.setValue('沒有這首')
+  expect(rows()).toEqual([])
+  expect(wrapper.get('[role="status"]').text()).toBe(t('shownList.none'))
+  await box.setValue('歌1')
+  expect(rows()).toEqual(names(25).filter((s) => s.includes('歌1')))
+})
+
+it('keeps the box while it holds text, also once deletions take the list under the threshold', async () => {
+  const { wrapper, items } = list(16)
+  await wrapper.get('input').setValue('歌')
+  items.value = names(12)
+  await nextTick()
+  expect(wrapper.find('input').exists()).toBe(true)
+})
+
+it('always draws a kept item, in its place', async () => {
+  const { wrapper, kept, rows } = list(25)
+  kept.value = '歌20'
+  await nextTick()
+  expect(rows()).toEqual([...names(10), '歌20'])
+  await wrapper.get('input').setValue('歌03')
+  expect(rows()).toEqual(['歌03', '歌20'])
+})
+
+it('reveals an item past the first rows, clearing the search', async () => {
+  const { wrapper, shown, rows } = list(25)
+  shown.value!.reveal((s) => s === '歌05')
+  await nextTick()
+  expect(rows()).toEqual(names(10))
+  await wrapper.get('input').setValue('歌03')
+  shown.value!.reveal((s) => s === '歌24')
+  await nextTick()
+  expect(rows()).toEqual(names(25))
+  expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+})
