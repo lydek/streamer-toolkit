@@ -1,4 +1,4 @@
-<!-- source: docs/scope.md source-sha256: 7544e4c3e9e3fa8995e854d1251bad326cd47b0704793153df9ac7eadd16fe62 -->
+<!-- source: docs/scope.md source-sha256: 0fe301fe6e8263be204e37d44506058f76c2594781b0fe0b3f3563bc8af53215 -->
 [繁體中文](../scope.md) | **English**
 
 # Scope
@@ -50,6 +50,8 @@ Each phase depends only on earlier phases; the order within a phase follows stre
 
 ## Not doing
 General rules engine, Linux, native mobile apps, cloud services, raffles, OneComme integration.
+
+**Boundary of sound combos:** a sound combo is one kind of item in the sound library, with only fixed step types (play a sound, wait) and no conditions, variables, loops or branches. Triggering uses the existing bindings (the places that pick a sound for rewards, alerts and check-ins), with no new event-matching rules. To trigger several features at once, use the reward drawer. Steps across features (videos, counters, VTuber Plus, OBS) are not built for now.
 
 ## Three questions before adding a feature
 1. Does it solve a problem I have already hit while streaming?
