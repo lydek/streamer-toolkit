@@ -1,6 +1,6 @@
 <template>
-  <li class="counter ctr-card">
-    <div class="ctr-top">
+  <li class="counter ctr-row">
+    <div class="ctr-line">
       <div class="ctr-meta">
         <b class="ctr-name">{{ name.value.value }}</b>
         <span class="muted">
@@ -8,8 +8,24 @@
           {{ t(perStream.value.value ? 'counter.perStream' : 'counter.keepAcrossStreams') }}
         </span>
       </div>
+
+      <output class="value ctr-num" :aria-label="name.value.value">{{ value }}</output>
+
+      <div class="ctr-act">
+        <Button
+          icon="pi pi-minus"
+          size="small"
+          severity="secondary"
+          :aria-label="t('counter.minusOneFor', { name: name.value.value })"
+          @click="emit('add', -1)"
+        />
+        <Button :label="t('counter.plusOne')" icon="pi pi-plus" size="small" :aria-label="t('counter.plusOneFor', { name: name.value.value })" @click="emit('add', 1)" />
+        <Button :label="t('counter.reset')" text size="small" @click="emit('reset')" />
+      </div>
+
       <div class="ctr-tools">
         <Button
+          ref="editButton"
           icon="pi pi-pencil"
           text
           size="small"
@@ -19,32 +35,18 @@
           @click="toggleEdit"
         />
         <Button
-          ref="moreButton"
-          icon="pi pi-ellipsis-h"
+          ref="deleteButton"
+          icon="pi pi-trash"
           text
           size="small"
-          :aria-label="t('counter.more', { name: name.value.value })"
-          aria-haspopup="true"
-          @click="menu?.toggle($event)"
+          severity="danger"
+          :aria-label="t('counter.deleteFor', { name: name.value.value })"
+          @click="ask"
         />
-        <Menu ref="menu" :model="menuItems" popup />
       </div>
     </div>
 
-    <output class="value ctr-num" :aria-label="name.value.value">{{ value }}</output>
-
-    <div class="ctr-act">
-      <Button
-        icon="pi pi-minus"
-        severity="secondary"
-        :aria-label="t('counter.minusOneFor', { name: name.value.value })"
-        @click="emit('add', -1)"
-      />
-      <Button :label="t('counter.plusOne')" icon="pi pi-plus" @click="emit('add', 1)" />
-      <Button :label="t('counter.reset')" text @click="emit('reset')" />
-    </div>
-
-    <div v-show="editing" :id="`counter-edit-${counter.id}`" class="edit-box">
+    <div v-show="editing" :id="`counter-edit-${counter.id}`" class="edit-box" @keydown.esc.capture="closeEdit">
       <div class="field">
         <label :for="`counter-name-${counter.id}`">{{ t('counter.name') }}</label>
         <InputText
@@ -95,8 +97,8 @@
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('counter.delete')">
       <p>{{ t('counter.deleteNote') }}</p>
       <div class="buttons">
-        <Button ref="confirmButton" :label="t('counter.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
-        <Button :label="t('counter.cancel')" text @click="cancel" />
+        <Button :label="t('counter.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button ref="cancelButton" :label="t('counter.cancel')" text @click="cancel" />
       </div>
     </div>
   </li>
@@ -106,8 +108,6 @@
 import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
-import Menu from 'openvue/menu'
-import type { MenuItem } from 'openvue/menuitem'
 import Select from 'openvue/select'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -119,7 +119,14 @@ const props = defineProps<{
   /** The live value, newer than the one loaded with the list. */
   value: number
 }>()
-const emit = defineEmits<{ add: [delta: 1 | -1]; reset: []; deleted: [Schemas['CounterBody']]; error: [unknown] }>()
+const emit = defineEmits<{
+  add: [delta: 1 | -1]
+  reset: []
+  /** The counter as the Host saved it, so the page searches the current name and command. */
+  saved: [Schemas['CounterBody']]
+  deleted: [Schemas['CounterBody']]
+  error: [unknown]
+}>()
 const { t } = useI18n()
 
 // PUT takes every setting, so each save sends the others as last saved.
@@ -132,6 +139,7 @@ async function put(patch: Partial<Schemas['CounterInput']>) {
       body: { name, command, allowed, per_stream },
     }),
   )
+  emit('saved', saved)
 }
 const queue = settingQueue()
 const name = useDrawerSetting(ref(props.counter.name), (v) => put({ name: v }), queue)
@@ -148,7 +156,15 @@ const allowedOptions = computed(() =>
 )
 
 const editing = ref(false)
+const editButton = ref<{ $el: HTMLElement }>()
 const nameInput = useTemplateRef<{ $el: HTMLElement }>('nameInput')
+// Esc closes the box (what was typed saves on blur) unless it only closes an open list. Captured: a closed Select still stops the key.
+async function closeEdit(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).getAttribute('aria-expanded') === 'true') return
+  editing.value = false
+  await nextTick()
+  editButton.value?.$el.focus()
+}
 async function toggleEdit() {
   editing.value = !editing.value
   if (editing.value) {
@@ -156,25 +172,20 @@ async function toggleEdit() {
     nameInput.value?.$el.focus()
   }
 }
-const menu = ref<InstanceType<typeof Menu>>()
-const menuItems = computed<MenuItem[]>(() => [
-  { label: t('counter.minusOne'), icon: 'pi pi-minus', command: () => emit('add', -1) },
-  { label: t('counter.delete'), icon: 'pi pi-trash', command: () => void ask() },
-])
-
 const confirming = ref(false)
 const busy = ref(false)
-const moreButton = ref<{ $el: HTMLElement }>()
-const confirmButton = ref<{ $el: HTMLElement }>()
+const deleteButton = ref<{ $el: HTMLElement }>()
+const cancelButton = ref<{ $el: HTMLElement }>()
+// A stray Enter must not delete: the focus starts on 取消.
 async function ask() {
   confirming.value = true
   await nextTick()
-  confirmButton.value?.$el.focus()
+  cancelButton.value?.$el.focus()
 }
 async function cancel() {
   confirming.value = false
   await nextTick()
-  moreButton.value?.$el.focus()
+  deleteButton.value?.$el.focus()
 }
 async function remove() {
   busy.value = true
@@ -190,27 +201,30 @@ async function remove() {
 </script>
 
 <style scoped>
-.ctr-card {
+.ctr-row {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1rem 1.125rem;
-  border-radius: 6px;
-  background: var(--p-surface-900);
+  padding: 0.375rem 0.75rem;
 }
 
-.ctr-top {
+.ctr-row + .ctr-row {
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.ctr-line {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
 }
 
 .ctr-meta {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  flex: 1 1 8rem;
   min-width: 0;
+  line-height: 1.3;
 }
 
 .ctr-name {
@@ -221,34 +235,34 @@ async function remove() {
 .muted {
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.ctr-num {
+  min-width: 2.5rem;
+  text-align: right;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .ctr-tools {
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  flex-shrink: 0;
-}
-
-.ctr-num {
-  font-size: 2.25rem;
-  line-height: 1.1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .ctr-act {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.375rem;
 }
 
 .edit-box {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  padding-top: 0.75rem;
+  padding: 0.75rem 0 0.5rem;
   border-top: 1px solid var(--p-surface-800);
 }
 
@@ -273,7 +287,7 @@ async function remove() {
 }
 
 .confirm {
-  padding-top: 0.5rem;
+  padding: 0.5rem 0 0.25rem;
   border-top: 1px solid var(--p-surface-800);
 }
 

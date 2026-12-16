@@ -1,6 +1,6 @@
 <template>
-  <li class="counter ctr-card">
-    <div class="ctr-top">
+  <li class="counter ctr-row">
+    <div class="ctr-line">
       <div class="ctr-meta">
         <b class="ctr-name">{{ name.value.value }}</b>
         <span class="muted">
@@ -8,6 +8,21 @@
           {{ t(perStream.value.value ? 'counter.perStream' : 'counter.keepAcrossStreams') }}
         </span>
       </div>
+
+      <output class="value ctr-num" :aria-label="name.value.value">{{ value }}</output>
+
+      <div class="ctr-act">
+        <Button
+          icon="pi pi-minus"
+          size="small"
+          severity="secondary"
+          :aria-label="t('counter.minusOneFor', { name: name.value.value })"
+          @click="emit('add', -1)"
+        />
+        <Button :label="t('counter.plusOne')" icon="pi pi-plus" size="small" :aria-label="t('counter.plusOneFor', { name: name.value.value })" @click="emit('add', 1)" />
+        <Button :label="t('counter.reset')" text size="small" @click="emit('reset')" />
+      </div>
+
       <div class="ctr-tools">
         <Button
           ref="editButton"
@@ -29,19 +44,6 @@
           @click="ask"
         />
       </div>
-    </div>
-
-    <output class="value ctr-num" :aria-label="name.value.value">{{ value }}</output>
-
-    <div class="ctr-act">
-      <Button
-        icon="pi pi-minus"
-        severity="secondary"
-        :aria-label="t('counter.minusOneFor', { name: name.value.value })"
-        @click="emit('add', -1)"
-      />
-      <Button :label="t('counter.plusOne')" icon="pi pi-plus" :aria-label="`加一：${name.value.value}`" @click="emit('add', 1)" />
-      <Button :label="t('counter.reset')" text @click="emit('reset')" />
     </div>
 
     <div v-show="editing" :id="`counter-edit-${counter.id}`" class="edit-box" @keydown.esc.capture="closeEdit">
@@ -117,7 +119,14 @@ const props = defineProps<{
   /** The live value, newer than the one loaded with the list. */
   value: number
 }>()
-const emit = defineEmits<{ add: [delta: 1 | -1]; reset: []; deleted: [Schemas['CounterBody']]; error: [unknown] }>()
+const emit = defineEmits<{
+  add: [delta: 1 | -1]
+  reset: []
+  /** The counter as the Host saved it, so the page searches the current name and command. */
+  saved: [Schemas['CounterBody']]
+  deleted: [Schemas['CounterBody']]
+  error: [unknown]
+}>()
 const { t } = useI18n()
 
 // PUT takes every setting, so each save sends the others as last saved.
@@ -130,6 +139,7 @@ async function put(patch: Partial<Schemas['CounterInput']>) {
       body: { name, command, allowed, per_stream },
     }),
   )
+  emit('saved', saved)
 }
 const queue = settingQueue()
 const name = useDrawerSetting(ref(props.counter.name), (v) => put({ name: v }), queue)
@@ -191,27 +201,30 @@ async function remove() {
 </script>
 
 <style scoped>
-.ctr-card {
+.ctr-row {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 1rem 1.125rem;
-  border-radius: 6px;
-  background: var(--p-surface-900);
+  padding: 0.375rem 0.75rem;
 }
 
-.ctr-top {
+.ctr-row + .ctr-row {
+  border-top: 1px solid var(--p-surface-800);
+}
+
+.ctr-line {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
 }
 
 .ctr-meta {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  flex: 1 1 8rem;
   min-width: 0;
+  line-height: 1.3;
 }
 
 .ctr-name {
@@ -222,34 +235,34 @@ async function remove() {
 .muted {
   color: var(--p-text-muted-color);
   font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.ctr-num {
+  min-width: 2.5rem;
+  text-align: right;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .ctr-tools {
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  flex-shrink: 0;
-}
-
-.ctr-num {
-  font-size: 2.25rem;
-  line-height: 1.1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .ctr-act {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.375rem;
 }
 
 .edit-box {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  padding-top: 0.75rem;
+  padding: 0.75rem 0 0.5rem;
   border-top: 1px solid var(--p-surface-800);
 }
 
@@ -274,7 +287,7 @@ async function remove() {
 }
 
 .confirm {
-  padding-top: 0.5rem;
+  padding: 0.5rem 0 0.25rem;
   border-top: 1px solid var(--p-surface-800);
 }
 

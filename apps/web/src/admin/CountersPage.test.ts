@@ -131,8 +131,7 @@ describe('CountersPage', () => {
     expect(post).toHaveBeenCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: 1 } })
     await button(t('counter.reset')).trigger('click')
     expect(post).toHaveBeenCalledWith('/api/admin/counters/{id}/reset', { params: { path: { id: 'c1' } } })
-    const minus = wrapper.getComponent(Menu).props('model')!.find((i) => i.label === t('counter.minusOne'))!
-    minus.command!({} as never)
+    await wrapper.get(`[aria-label="${t('counter.minusOneFor', { name: '死亡次數' })}"]`).trigger('click')
     expect(post).toHaveBeenLastCalledWith('/api/admin/counters/{id}/add', { params: { path: { id: 'c1' } }, body: { delta: -1 } })
   })
 
@@ -193,10 +192,23 @@ describe('CountersPage', () => {
     expect([panel('global').style.display, panel('viewers').style.display]).toEqual(['none', ''])
   })
 
+  it('shows the first ten of a long list, and searches it by name or command', async () => {
+    counters = Array.from({ length: 16 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
+    const wrapper = await page()
+    const shown = () => wrapper.findAll('li.counter').filter((r) => (r.element as HTMLElement).style.display !== 'none').length
+    expect(shown()).toBe(10)
+    await wrapper.findAll('button').find((b) => b.text() === t('counter.showAll', { n: 16 }))!.trigger('click')
+    expect(shown()).toBe(16)
+    const search = wrapper.get(`input[aria-label="${t('counter.search')}"]`)
+    await search.setValue('!cmd16')
+    expect(shown()).toBe(1)
+    await search.setValue('沒有這個')
+    expect(wrapper.text()).toContain(t('counter.noMatch'))
+  })
+
   it('deletes a counter after confirming', async () => {
     const wrapper = await page()
-    const del = wrapper.getComponent(Menu).props('model')!.find((i) => i.label === t('counter.delete'))!
-    del.command!({} as never)
+    await wrapper.get(`[aria-label="${t('counter.deleteFor', { name: '死亡次數' })}"]`).trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain(t('counter.deleteNote'))
     counters = []

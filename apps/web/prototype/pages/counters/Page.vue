@@ -17,6 +17,16 @@
           </button>
         </div>
         <div class="tab-end">
+          <InputText
+            v-if="searchable"
+            v-show="tab === 'global'"
+            v-model="query"
+            class="search"
+            type="search"
+            autocomplete="off"
+            :placeholder="t('counter.search')"
+            :aria-label="t('counter.search')"
+          />
           <span v-show="tab === 'viewers'" class="muted">{{ t('counter.viewers.hint') }}</span>
           <!-- Where the counter overlay is in OBS (prototype). -->
           <ObsStatusLink v-show="tab === 'global'" label="計數器 Overlay" overlay="/overlay/counter/" />
@@ -62,19 +72,32 @@
         <div v-else-if="!counters.length" class="tbl-wrap">
           <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         </div>
-        <ul v-else class="ctr-grid">
+        <div v-else-if="!matches.length" class="tbl-wrap">
+          <div class="empty" role="status"><i class="pi pi-search" aria-hidden="true"></i><b>{{ t('counter.noMatch') }}</b></div>
+        </div>
+        <!-- Hidden rows stay mounted: a row holds its settings as last saved. -->
+        <ul v-show="counters?.length && matches.length" class="ctr-list">
           <CounterRow
-            v-for="c in counters"
+            v-for="c in counters ?? []"
             :key="c.id"
+            v-show="shown.has(c.id)"
             :data-id="c.id"
             :counter="c"
             :value="valueOf(c)"
+            @saved="saved"
             @add="(d) => step(c, d)"
             @reset="reset(c)"
             @deleted="deleted"
             @error="report"
           />
         </ul>
+        <Button
+          v-if="shown.size < matches.length"
+          class="show-all"
+          :label="t('counter.showAll', { n: matches.length })"
+          text
+          @click="expand"
+        />
       </section>
 
       <section v-show="tab === 'viewers'" ref="viewerPanel" class="section" aria-labelledby="counters-tab-viewers">
@@ -119,7 +142,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -167,6 +190,25 @@ async function showNew(before: { id: string }[] = [], after: { id: string }[] = 
   const row = [...(panel?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === added.id)
   row?.querySelector('button')?.focus({ preventScroll: true })
   row?.scrollIntoView?.({ block: 'center' })
+}
+
+// A long list shows its first rows until asked for all of them, and can be searched.
+const query = ref('')
+const showAll = ref(false)
+const searchable = computed(() => (counters.value?.length ?? 0) > 15 || !!query.value)
+const q = computed(() => (searchable.value ? query.value.trim().replace(/^!/, '').toLowerCase() : ''))
+const matches = computed(() =>
+  (counters.value ?? []).filter((c) => !q.value || [c.name, c.command].some((s) => s.toLowerCase().includes(q.value))),
+)
+const shown = computed(() => new Set((q.value || showAll.value ? matches.value : matches.value.slice(0, 10)).map((c) => c.id)))
+const saved = (c: Schemas['CounterBody']) => (counters.value = counters.value?.map((x) => (x.id === c.id ? c : x)))
+async function expand() {
+  const first = matches.value[10]
+  showAll.value = true
+  // The button goes away with the last hidden row; the focus moves on to that row.
+  await nextTick()
+  const rows = [...(globalPanel.value?.querySelectorAll<HTMLElement>('[data-id]') ?? [])]
+  rows.find((el) => el.dataset.id === first?.id)?.querySelector('button')?.focus()
 }
 
 const report = (e: unknown) =>
@@ -224,6 +266,8 @@ async function create() {
     newName.value = ''
     newCommand.value = ''
     addingCounter.value = false
+    query.value = ''
+    showAll.value = true
     const before = counters.value
     await load()
     await showNew(before, counters.value, globalPanel.value)
@@ -325,13 +369,21 @@ void loadViewerCounters()
   font-size: 0.875rem;
 }
 
-.ctr-grid {
+.ctr-list {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
-  gap: 0.875rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+}
+
+.search {
+  flex: 0 1 14rem;
+  min-width: 8rem;
+}
+
+.show-all {
+  align-self: center;
 }
 
 .viewer-wrap {
