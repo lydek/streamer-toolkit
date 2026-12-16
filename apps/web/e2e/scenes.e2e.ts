@@ -298,3 +298,28 @@ for (const height of [800, 700]) test(`with a notice above them (OBS reconnectin
   await expect.poll(async () => Math.max(...(await panes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom)))) - barTop).toBeLessThanOrEqual(0)
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(height)
 })
+
+test('side by side, only the scene list and the items table scroll: both headings stay', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockAdmin(page)
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, source: `Source ${i + 1}`, kind: 'image_source', enabled: true, locked: false }))
+  const scenes = Array.from({ length: 30 }, (_, i) => ({ name: `Scene ${i + 1}`, items }))
+  const state = { scene: 'Scene 1', scenes, inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] } })),
+  )
+  await page.goto('/admin/scenes')
+  for (const [heading, scroller] of [
+    ['#scene-list', '.scene-list'],
+    ['#scene-items', '.items-scroll'],
+  ]) {
+    const before = (await page.locator(heading).boundingBox())!.y
+    expect(await page.locator(scroller).evaluate((el) => ((el.scrollTop = el.scrollHeight), el.scrollTop)), scroller).toBeGreaterThan(0)
+    expect((await page.locator(heading).boundingBox())!.y, heading).toBe(before)
+  }
+  // Nothing else scrolls: neither pane, nor the page.
+  expect(
+    await page.locator('.scene-panes > .pane').evaluateAll((els) => [...els, document.scrollingElement!].map((e) => e.scrollHeight - e.clientHeight)),
+  ).toEqual([0, 0, 0])
+})
