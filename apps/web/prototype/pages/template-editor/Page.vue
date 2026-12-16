@@ -19,7 +19,7 @@
 
     <p v-if="st.builtin || copiedAs === st.key" class="banner page">
       <i class="pi pi-info-circle" aria-hidden="true"></i>
-      <span>{{ st.builtin ? `內建樣板不能直接改；第一次修改時會自動複製成「${copyOf(st.name)}」。` : `已複製成「${st.name}」，改的是這份。` }}</span>
+      <span>{{ st.builtin ? `內建樣板不能直接改；第一次修改時會自動複製成「${copyOf(st.kind, st.name)}」。` : `已複製成「${st.name}」，改的是這份。` }}</span>
     </p>
     <div v-if="st.errors" class="banner error page" role="alert">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
@@ -262,7 +262,7 @@ const items = computed(() => {
       label: '另存新樣板',
       icon: 'pi pi-clone',
       command: () =>
-        askName('另存新樣板', copyOf(s.name), (n) => {
+        askName('另存新樣板', copyOf(s.kind, s.name), (n) => {
           const made = duplicate(s.key, n)
           toast.add(successToast(`已另存成「${n}」，原樣板不變。`))
           open(made)

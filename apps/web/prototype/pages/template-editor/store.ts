@@ -68,7 +68,15 @@ export const cardContent = reactive({ title: '#觀眾# 的集點卡', sub: '集�
 export const kindOf = (key: string) => key.slice(0, key.indexOf(':')) as Kind
 export const keysOf = (kind: Kind) => library.order.filter((key) => kindOf(key) === kind)
 export const nameOfTemplate = (key: string) => library.drafts[key]?.name ?? library.entries[key]?.name ?? ''
-export const copyOf = (name: string) => `${name}${/[A-Za-z0-9]$/.test(name) ? ' ' : ''}的副本`
+/** 「X的副本」, then 「X的副本 2」, 「X的副本 3」: a copy of a copy counts on from the same X. */
+export function copyName(name: string, taken: string[]) {
+  const from = name.replace(/(?: ?的副本(?: \d+)?)+$/, '') || name
+  const first = `${from}${/[A-Za-z0-9]$/.test(from) ? ' ' : ''}的副本`
+  let out = first
+  for (let n = 2; taken.includes(out); n++) out = `${first} ${n}`
+  return out
+}
+export const copyOf = (kind: Kind, name: string) => copyName(name, keysOf(kind).map(nameOfTemplate))
 export const urlToast = (name: string, fresh: boolean) =>
   fresh
     ? { severity: 'info', summary: `「${name}」還沒套用過，先套用到 OBS，這個網址才會有內容。`, life: 5000 }
