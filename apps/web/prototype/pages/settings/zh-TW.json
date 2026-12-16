@@ -46,7 +46,6 @@
       }
     },
     "upToDate": "已經是最新版。",
-    "textSizePreview": "預覽：今天唱什麼？ 放開後套用到整個介面",
     "scopePicker": {
       "text": "勾選要用的功能，重新登入一次就全部授權。",
       "alreadyGranted": "勾選的功能權限都已授權，不用重新登入。"

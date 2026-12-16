@@ -2,25 +2,23 @@
   <section v-show="shown" aria-labelledby="general">
     <h2 id="general" tabindex="-1">{{ t('settings.general') }}</h2>
     <p v-if="unreadable" role="alert">{{ t('settings.unreadable') }}</p>
-    <!-- Dragging changes only the preview; letting go applies it to the window, so the page does not jump. -->
+    <!-- Picking a text size changes only the preview; 套用 applies it to the window. -->
     <FormPanel :heading="t('settings.appearance')">
       <FormRow :label="t('settings.theme')" label-id="theme-label" top>
         <ThemePicker labelledby="theme-label" />
       </FormRow>
       <FormRow :label="t('settings.textSize')" input-id="text-size">
-        <span class="slider">
-          <input
-            id="text-size"
-            type="range"
-            :min="TEXT_SIZE.min"
-            :max="TEXT_SIZE.max"
-            :step="TEXT_SIZE.step"
-            :value="textDraft"
-            aria-describedby="text-size-preview"
-            @input="textDraft = Number(($event.target as HTMLInputElement).value)"
-            @change="commitTextSize"
+        <span class="text-size">
+          <Select
+            v-model="textDraft"
+            input-id="text-size"
+            :aria-label="t('settings.textSize')"
+            :options="TEXT_SIZES"
+            option-label="label"
+            option-value="value"
+            :disabled="applying"
           />
-          <output for="text-size">{{ textDraft }}%</output>
+          <Button :label="t('settings.textSizeApply')" :disabled="textDraft === textSize || applying" @click="applyTextDraft" />
         </span>
         <p id="text-size-preview" class="preview" :style="{ fontSize: `${textDraft / textSize}rem` }">
           {{ t('settings.textSizePreview') }}
@@ -48,10 +46,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from 'openvue/button'
 import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, api, client } from '../../../src/admin/api'
@@ -65,7 +64,7 @@ import ThemePicker from '../../../src/admin/ThemePicker.vue'
 
 // Settings › general. The page (SettingsView.vue) runs `loads` with its other loads; whether this build can look for
 // a new version comes with the update check's setting and goes to the about section (`canCheck`).
-defineProps<{ shown: boolean; loadText: string }>()
+const props = defineProps<{ shown: boolean; loadText: string }>()
 const emit = defineEmits<{ canCheck: [boolean] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -76,15 +75,30 @@ const LANGUAGES = [
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
 const textSize = useTextSize()
-const textDraft = ref(textSize.value)
+const TEXT_SIZES = Array.from({ length: (TEXT_SIZE.max - TEXT_SIZE.min) / TEXT_SIZE.step + 1 }, (_, i) => {
+  const value = TEXT_SIZE.min + i * TEXT_SIZE.step
+  return { value, label: `${value}%` }
+})
+const textDraft = ref<number>(textSize.value)
 watch(textSize, (n) => (textDraft.value = n))
-async function commitTextSize() {
+// Leaving the section drops a choice that was not applied.
+watch(
+  () => props.shown,
+  () => (textDraft.value = textSize.value),
+)
+const applying = ref(false)
+async function applyTextDraft() {
+  applying.value = true
   try {
     await saveTextSize(textDraft.value)
   } catch (e) {
-    textDraft.value = textSize.value
     report(e)
+  } finally {
+    applying.value = false
   }
+  // The button is disabled now: focus would fall to the page.
+  await nextTick()
+  document.getElementById('text-size')?.focus()
 }
 
 // Saved values are undefined until loaded; their fields show only after that.
@@ -133,16 +147,10 @@ defineExpose({
 </script>
 
 <style scoped>
-.slider {
+.text-size {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 20rem;
-}
-
-.slider input {
-  flex: 1;
-  accent-color: var(--p-primary-color);
 }
 
 .preview {

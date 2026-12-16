@@ -116,7 +116,8 @@
     "themeScheme": { "dark": "深色", "light": "淺色", "system": "薰衣草／日光" },
     "themeSample": { "now": "正在演唱", "song": "歌曲名稱" },
     "textSize": "文字大小",
-    "textSizePreview": "預覽：今天唱什麼？放開後套用到整個視窗。",
+    "textSizePreview": "預覽：今天唱什麼？",
+    "textSizeApply": "套用",
     "sections": "設定區塊",
     "serviceState": "{service}：{state}",
     "menu": {

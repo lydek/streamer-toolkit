@@ -78,7 +78,19 @@ const session: Schemas['StreamSummary'] = {
 let theme: Schemas['AdminTheme'] = 'lavender'
 
 // The Host's own range: 90-150 in steps of 10; null until it was changed. Kept for the session, so a reload of a page keeps it.
-let textSize: number | null = null
+const TEXT_SIZE_KEY = 'prototype.textSize'
+// The sandboxed overlay previews (`allow-scripts` only) load this file too, and reading sessionStorage there throws.
+function keep(key: string, value?: string): string | null {
+  try {
+    if (value === undefined) return sessionStorage.getItem(key)
+    sessionStorage.setItem(key, value)
+  } catch {
+    // No storage here: the value just lives for this load.
+  }
+  return null
+}
+const stored = keep(TEXT_SIZE_KEY)
+let textSize: number | null = stored ? Number(stored) : null
 
 let tabBar: Schemas['TabBar'] | null = null
 let afterNumbers: Schemas['AfterNumbers'] | null = null
@@ -190,6 +202,7 @@ export default {
     put: (_, body) => {
       if (typeof body !== 'number' || !Number.isInteger(body) || body < 90 || body > 150 || body % 10) return new Fail('text_size.invalid', 400)
       textSize = body
+      keep(TEXT_SIZE_KEY, String(body))
     },
   },
   '/api/admin/obs': { get: () => ({ host: '127.0.0.1', port: 4455, password_set: false, status: obsStatus }) },
