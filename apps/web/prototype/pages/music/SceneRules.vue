@@ -1,9 +1,13 @@
 <template>
   <div class="rules-root">
+    <div class="rules-head">
+      <slot />
+      <Button class="push" :label="t('music.rules.add')" icon="pi pi-plus" :disabled="busy" @click="add" />
+    </div>
     <p v-if="!obsScenes.length" class="muted notice copyable">{{ t('scene.notConnected') }}</p>
 
-    <div class="tbl-wrap">
-      <table v-if="draft.length" class="table">
+    <div v-if="draft.length" class="tbl-wrap">
+      <table class="table">
         <thead>
           <tr>
             <th scope="col">{{ t('music.rules.name') }}</th>
@@ -138,13 +142,8 @@
         </tbody>
       </table>
 
-      <div class="tbl-foot">
-        <span class="muted">
-          <template v-if="draft.length && unmapped.length">
-            {{ unmapped.map((scene) => t('music.rules.unmapped', { scene })).join(' · ') }}
-          </template>
-        </span>
-        <Button :label="t('music.rules.add')" icon="pi pi-plus" text :disabled="busy" @click="add" />
+      <div v-if="draft.length && unmapped.length" class="tbl-foot">
+        <span class="muted">{{ unmapped.map((scene) => t('music.rules.unmapped', { scene })).join(' · ') }}</span>
       </div>
     </div>
   </div>
@@ -160,6 +159,7 @@ import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
 import { beforeSwitch } from '../../../src/admin/profiles'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
@@ -181,6 +181,17 @@ const editing = ref<number | null>(null)
 const nameInputs = useRowRefs()
 watch(() => props.rules, (rules) => (draft.value = structuredClone(rules)), { immediate: true })
 const busy = ref(false)
+// The saved rule comes back with its ID, which re-keys its row: the name box is focused again then.
+let focusNew = false
+watch(() => props.rules, () => {
+  if (!focusNew || editing.value === null || !draft.value[editing.value]?.id) return
+  focusNew = false
+  void nextTick(() => {
+    // Not when the focus has moved on to another control meanwhile.
+    if (document.activeElement && document.activeElement !== document.body) return
+    void revealFocus(() => editing.value === null ? null : nameInputs.get(editing.value)?.$el)
+  })
+})
 let saveQueue: Promise<unknown> = Promise.resolve()
 let pendingSaves = 0
 
@@ -249,6 +260,8 @@ function add() {
     enabled: playlist !== null,
   })
   editing.value = draft.value.length - 1
+  focusNew = true
+  void revealFocus(() => nameInputs.get(draft.value.length - 1)?.$el)
   void save()
 }
 
@@ -268,6 +281,21 @@ function remove(i: number) {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.rules-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.rules-head :slotted(h2) {
+  margin: 0;
+}
+
+.push {
+  margin-left: auto;
 }
 
 .notice {

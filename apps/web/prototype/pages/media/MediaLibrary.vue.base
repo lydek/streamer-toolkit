@@ -6,7 +6,23 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!items">{{ t('app.loading') }}</p>
 
-    <div v-else class="tbl-wrap media-wrap">
+    <template v-else>
+    <div class="media-head">
+      <span class="muted">{{ t('screenTools.media.fileHint') }}</span>
+      <div class="push">
+        <FilePick
+          ref="pick"
+          input-id="media-file"
+          :label="t('screenTools.media.file')"
+          icon="pi pi-upload"
+          multiple
+          :accept="MEDIA_ACCEPT"
+          :disabled="busy"
+          @pick="choose"
+        />
+      </div>
+    </div>
+    <div class="tbl-wrap media-wrap">
       <table v-if="items.length" class="table">
         <thead>
           <tr>
@@ -64,21 +80,8 @@
         </tbody>
       </table>
       <div v-else class="empty"><i class="pi pi-images" aria-hidden="true"></i><b>{{ t('screenTools.media.empty') }}</b></div>
-      <div class="tbl-foot">
-        <span class="muted">{{ t('screenTools.media.fileHint') }}</span>
-        <FilePick
-          ref="pick"
-          input-id="media-file"
-          :label="t('screenTools.media.file')"
-          icon="pi pi-upload"
-          text
-          multiple
-          :accept="MEDIA_ACCEPT"
-          :disabled="busy"
-          @pick="choose"
-        />
-      </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -94,6 +97,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from './media'
 import { formatLength } from './music'
+import { revealFocus } from './revealFocus'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()
@@ -141,9 +145,10 @@ async function choose(files: File[]) {
   busy.value = true
   importErrors.value = []
   let imported = 0
+  let added: string | undefined
   for (const file of files) {
     try {
-      await importMedia(file)
+      added = (await importMedia(file))?.id
       imported++
     } catch (e) {
       importErrors.value.push(t('screenTools.media.importFailed', { file: file.name, reason: message(e) }))
@@ -152,6 +157,7 @@ async function choose(files: File[]) {
   busy.value = false
   if (imported) emit('imported', imported)
   await refresh()
+  if (added) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === added))
 }
 
 async function setSeconds(item: Schemas['MediaItem'], seconds: number | null) {
@@ -183,6 +189,18 @@ void refresh()
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.media-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: 56rem;
+}
+
+.push {
+  margin-left: auto;
 }
 
 .media-wrap {
