@@ -1,102 +1,117 @@
 <template>
   <!-- 計數器; 訂閱馬拉松 is its own page (MarathonPage.vue). -->
   <FullPage tile="counter" :status="t('counter.summary')">
-    <section class="section" aria-labelledby="counters-heading">
-      <div class="sec-head">
-        <h2 id="counters-heading">{{ t('counter.heading') }}</h2>
-        <!-- Where the counter overlay is in OBS, at the section's end (prototype). -->
-        <ObsStatusLink class="obs" label="計數器 Overlay" overlay="/overlay/counter/" />
-        <Button
-          ref="addCounterBtn"
-          :label="t('counter.add')"
-          icon="pi pi-plus"
-          :aria-expanded="addingCounter"
-          @click="toggleAddCounter"
-        />
-      </div>
-      <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
-        <div class="field">
-          <label for="new-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
+    <div class="section">
+      <!-- The two kinds of counter are tabs of this page; the row also holds the open tab's add button. -->
+      <div class="tab-head">
+        <div class="tab-row kinds">
+          <button
+            v-for="k in KINDS"
+            :id="`counters-tab-${k.id}`"
+            :key="k.id"
+            type="button"
+            :aria-current="tab === k.id || undefined"
+            @click="tab = k.id"
+          >
+            {{ t(k.label) }}
+          </button>
         </div>
-        <div class="field">
-          <label for="new-counter-command">{{ t('counter.command') }}</label>
-          <span class="command">
-            <span aria-hidden="true">!</span>
-            <InputText id="new-counter-command" v-model="newCommand" autocomplete="off" />
-          </span>
-        </div>
-        <div class="form-actions">
-          <Button type="submit" :label="t('counter.add')" icon="pi pi-plus" :disabled="busy" />
-          <Button :label="t('counter.cancel')" text @click="closeAddCounter" />
-        </div>
-      </form>
-      <p v-if="failed" role="alert">{{ failed }}</p>
-      <p v-else-if="!counters">{{ t('app.loading') }}</p>
-      <div v-else-if="!counters.length" class="tbl-wrap">
-        <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
-      </div>
-      <ul v-else class="ctr-grid">
-        <CounterRow
-          v-for="c in counters"
-          :key="c.id"
-          :counter="c"
-          :value="valueOf(c)"
-          @add="(d) => step(c, d)"
-          @reset="reset(c)"
-          @deleted="deleted"
-          @error="report"
-        />
-      </ul>
-    </section>
-
-    <section class="section viewer-section" aria-labelledby="viewer-counters-heading">
-      <div class="sec-head">
-        <h2 id="viewer-counters-heading">{{ t('counter.viewers.heading') }}</h2>
-        <span class="muted">{{ t('counter.viewers.hint') }}</span>
-      </div>
-      <div class="tbl-wrap viewer-wrap">
-        <table v-if="viewerCounters?.length" class="table">
-          <thead>
-            <tr>
-              <th scope="col">{{ t('counter.viewers.column') }}</th>
-              <th scope="col" class="num">{{ t('counter.viewers.totalCol') }}</th>
-              <th scope="col">{{ t('counter.viewers.top') }}</th>
-              <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
-            </tr>
-          </thead>
-          <ViewerCounterRow
-            v-for="c in viewerCounters"
-            :key="c.id"
-            :counter="c"
-            @changed="loadViewerCounters"
-            @deleted="viewerCounterDeleted"
-            @error="report"
-          />
-        </table>
-        <div v-else-if="viewerCounters?.length === 0" class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
-        <div class="tbl-foot">
+        <div class="tab-end">
+          <span v-show="tab === 'viewers'" class="muted">{{ t('counter.viewers.hint') }}</span>
+          <!-- Where the counter overlay is in OBS (prototype). -->
+          <ObsStatusLink v-show="tab === 'global'" label="計數器 Overlay" overlay="/overlay/counter/" />
           <Button
-            ref="addViewerBtn"
-            :label="t('counter.viewers.addShort')"
+            v-show="tab === 'global'"
+            ref="addCounterBtn"
+            :label="t('counter.add')"
             icon="pi pi-plus"
-            text
+            :aria-expanded="addingCounter"
+            @click="toggleAddCounter"
+          />
+          <Button
+            v-show="tab === 'viewers'"
+            ref="addViewerBtn"
+            :label="t('counter.viewers.add')"
+            icon="pi pi-plus"
             :aria-expanded="addingViewer"
             @click="toggleAddViewer"
           />
         </div>
       </div>
-      <form v-show="addingViewer" class="add-panel" @submit.prevent="createViewerCounter">
-        <div class="field">
-          <label for="new-viewer-counter-name">{{ t('counter.name') }}</label>
-          <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" v-filled autocomplete="off" maxlength="100" />
+
+      <section v-show="tab === 'global'" ref="globalPanel" class="section" aria-labelledby="counters-tab-global">
+        <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
+          <div class="field">
+            <label for="new-counter-name">{{ t('counter.name') }}</label>
+            <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
+          </div>
+          <div class="field">
+            <label for="new-counter-command">{{ t('counter.command') }}</label>
+            <span class="command">
+              <span aria-hidden="true">!</span>
+              <InputText id="new-counter-command" v-model="newCommand" autocomplete="off" />
+            </span>
+          </div>
+          <div class="form-actions">
+            <Button type="submit" :label="t('counter.add')" icon="pi pi-plus" :disabled="busy" />
+            <Button :label="t('counter.cancel')" text @click="closeAddCounter" />
+          </div>
+        </form>
+        <p v-if="failed" role="alert">{{ failed }}</p>
+        <p v-else-if="!counters">{{ t('app.loading') }}</p>
+        <div v-else-if="!counters.length" class="tbl-wrap">
+          <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         </div>
-        <div class="form-actions">
-          <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="busy" />
-          <Button :label="t('counter.cancel')" text @click="closeAddViewer" />
+        <ul v-else class="ctr-grid">
+          <CounterRow
+            v-for="c in counters"
+            :key="c.id"
+            :data-id="c.id"
+            :counter="c"
+            :value="valueOf(c)"
+            @add="(d) => step(c, d)"
+            @reset="reset(c)"
+            @deleted="deleted"
+            @error="report"
+          />
+        </ul>
+      </section>
+
+      <section v-show="tab === 'viewers'" ref="viewerPanel" class="section" aria-labelledby="counters-tab-viewers">
+        <form v-show="addingViewer" class="add-panel" @submit.prevent="createViewerCounter">
+          <div class="field">
+            <label for="new-viewer-counter-name">{{ t('counter.name') }}</label>
+            <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" v-filled autocomplete="off" maxlength="100" />
+          </div>
+          <div class="form-actions">
+            <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="busy" />
+            <Button :label="t('counter.cancel')" text @click="closeAddViewer" />
+          </div>
+        </form>
+        <div v-if="viewerCounters" class="tbl-wrap viewer-wrap">
+          <table v-if="viewerCounters.length" class="table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('counter.viewers.column') }}</th>
+                <th scope="col" class="num">{{ t('counter.viewers.totalCol') }}</th>
+                <th scope="col">{{ t('counter.viewers.top') }}</th>
+                <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
+              </tr>
+            </thead>
+            <ViewerCounterRow
+              v-for="c in viewerCounters"
+              :key="c.id"
+              :data-id="c.id"
+              :counter="c"
+              @changed="loadViewerCounters"
+              @deleted="viewerCounterDeleted"
+              @error="report"
+            />
+          </table>
+          <div v-else class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         </div>
-      </form>
-    </section>
+      </section>
+    </div>
   </FullPage>
 </template>
 
@@ -135,6 +150,24 @@ const viewerCounters = shallowRef<Schemas['ViewerCounterBody'][]>()
 const newViewerName = ref('')
 const addingViewer = ref(false)
 const addViewerBtn = ref<{ $el: HTMLElement }>()
+
+const KINDS = [
+  { id: 'global', label: 'counter.heading' },
+  { id: 'viewers', label: 'counter.viewers.heading' },
+] as const
+const tab = ref<(typeof KINDS)[number]['id']>('global')
+const globalPanel = useTemplateRef<HTMLElement>('globalPanel')
+const viewerPanel = useTemplateRef<HTMLElement>('viewerPanel')
+
+/** Brings the row that was not in the list before an add into view, with the focus on its first button. */
+async function showNew(before: { id: string }[] = [], after: { id: string }[] = [], panel: HTMLElement | null) {
+  const added = after.find((c) => !before.some((b) => b.id === c.id))
+  if (!added) return
+  await nextTick()
+  const row = [...(panel?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === added.id)
+  row?.querySelector('button')?.focus({ preventScroll: true })
+  row?.scrollIntoView?.({ block: 'center' })
+}
 
 const report = (e: unknown) =>
   toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
@@ -190,8 +223,10 @@ async function create() {
     )
     newName.value = ''
     newCommand.value = ''
-    void closeAddCounter()
+    addingCounter.value = false
+    const before = counters.value
     await load()
+    await showNew(before, counters.value, globalPanel.value)
   } catch (e) {
     report(e)
   } finally {
@@ -212,8 +247,10 @@ async function createViewerCounter() {
   try {
     await api(client.POST('/api/admin/counters/viewers', { body: { name: newViewerName.value } }))
     newViewerName.value = ''
-    void closeAddViewer()
+    addingViewer.value = false
+    const before = viewerCounters.value
     await loadViewerCounters()
+    await showNew(before, viewerCounters.value, viewerPanel.value)
   } catch (e) {
     report(e)
   } finally {
@@ -253,23 +290,34 @@ void loadViewerCounters()
   gap: 0.75rem;
 }
 
-.viewer-section {
-  margin-top: 1.5rem;
-}
-
-.sec-head {
+/* The line under the tabs runs on under the buttons; they wrap below the tabs when they do not fit. */
+.tab-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--p-surface-800);
 }
 
-.sec-head h2 {
-  margin: 0;
+.kinds {
+  align-self: flex-end;
+  max-width: 100%;
+  border-bottom: 0;
 }
 
-.sec-head .obs {
-  margin-left: auto;
+.kinds > * {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+
+.tab-end {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  padding-bottom: 0.375rem;
 }
 
 .muted {
@@ -291,6 +339,7 @@ void loadViewerCounters()
 }
 
 .add-panel {
+  align-self: flex-end;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-end;
