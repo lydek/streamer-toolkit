@@ -478,7 +478,8 @@ async function change(item: ItemRow, what: ItemChange) {
       grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
       gap: 1rem;
       height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-notes-h, 0px) - var(--bottom-tabs-h, 0px) - 3rem);
-      min-height: 24rem;
+      /* Low enough that the shortest window that still pins the title fits with a notice showing. */
+      min-height: 14rem;
     }
 
     .pane {
@@ -578,6 +579,11 @@ async function change(item: ItemRow, what: ItemChange) {
 
 .items-scroll {
   margin-top: 0;
+}
+
+/* No height limit of its own (style.css caps a .tbl-wrap): two panes size it, and one column scrolls with the page. */
+.scene-panes .items-scroll {
+  max-height: none;
 }
 
 .stag {
