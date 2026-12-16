@@ -25,6 +25,11 @@
       <RouterLink v-if="note.kind === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('viewers.connect') }}</RouterLink>
       <Button v-else-if="note.kind === 'scopes'" :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
+    <div v-if="!failed && list?.matching" class="pager">
+      <span>{{ t('viewers.page', { page, n: pages }) }}</span>
+      <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
+      <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
+    </div>
     <div ref="box" class="tbl-wrap" tabindex="-1">
       <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
       <template v-else-if="list?.matching">
@@ -56,13 +61,6 @@
             </tr>
           </tbody>
         </table>
-        <div class="tbl-foot">
-          <span class="muted">{{ t('viewers.page', { page, n: pages }) }}</span>
-          <span>
-            <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
-            <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
-          </span>
-        </div>
       </template>
       <div v-else-if="list && !list.total" class="empty"><i class="pi pi-users" aria-hidden="true"></i><b>{{ t('viewers.empty') }}</b></div>
       <p v-else-if="list" class="none muted">{{ t('viewers.noMatch') }}</p>
@@ -235,6 +233,21 @@ void load()
 </script>
 
 <style scoped>
+/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.pager > span {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
 .end {
   text-align: end;
 }

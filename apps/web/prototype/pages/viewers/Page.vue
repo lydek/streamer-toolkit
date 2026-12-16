@@ -24,6 +24,11 @@
       <RouterLink v-if="syncNote === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('services.connect') }}</RouterLink>
       <Button v-else :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
+    <div v-if="shown.length" class="pager">
+      <span>{{ t('viewers.page', { page, n: pages }) }}</span>
+      <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
+      <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
+    </div>
     <div class="tbl-wrap">
       <template v-if="shown.length">
         <table class="table">
@@ -54,13 +59,6 @@
             </tr>
           </tbody>
         </table>
-        <div class="tbl-foot">
-          <span class="muted">{{ t('viewers.page', { page, n: pages }) }}</span>
-          <span>
-            <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
-            <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
-          </span>
-        </div>
       </template>
       <p v-else class="none muted">{{ t('viewers.noMatch') }}</p>
     </div>
@@ -148,6 +146,21 @@ async function afterRemoved() {
 </script>
 
 <style scoped>
+/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.pager > span {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
 .end {
   text-align: end;
 }

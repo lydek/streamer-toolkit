@@ -59,6 +59,11 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
+      <nav v-if="pages > 1" class="pager" :aria-label="t('redemption.pages')">
+        <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
+        <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
+        <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text :disabled="pageIndex + 1 >= pages" @click="go(1)" />
+      </nav>
       <RedemptionList
         layout="table"
         :records="page.items"
@@ -68,22 +73,6 @@
         <template #empty>
           <Button v-if="filtered" :label="t('redemption.clear')" text @click="clearFromEmpty" />
           <span v-else>{{ t('redemption.emptyNote') }}</span>
-        </template>
-        <template #foot>
-          <div v-if="pages > 1" class="tbl-foot">
-            <span class="note">{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
-            <nav class="pager" :aria-label="t('redemption.pages')">
-              <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
-              <Button
-                :label="t('redemption.next')"
-                icon="pi pi-angle-right"
-                icon-pos="right"
-                text
-                :disabled="pageIndex + 1 >= pages"
-                @click="go(1)"
-              />
-            </nav>
-          </div>
         </template>
       </RedemptionList>
       <!-- A page emptied by a change (its records handled elsewhere) keeps a way back. -->
@@ -229,11 +218,18 @@ useLiveEvents(2000, (msg) => {
   }
 }
 
+/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
 .pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-inline-start: auto;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.pager > span {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 </style>

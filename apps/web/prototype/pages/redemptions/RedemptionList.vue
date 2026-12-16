@@ -53,7 +53,6 @@
         </tr>
       </tbody>
     </table>
-    <slot name="foot" />
   </div>
   <ul v-else class="records" :data-list="listId">
     <li v-for="r in records" :key="r.id" class="record" :data-record="r.id" tabindex="-1">
