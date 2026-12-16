@@ -47,27 +47,33 @@ const radio = (wrapper: Awaited<ReturnType<typeof setup>>, id: string) =>
   wrapper.get(`input[value="${id}"]`).element as HTMLInputElement
 
 describe('ChatPreview', () => {
+  const eye = (wrapper: Awaited<ReturnType<typeof setup>>, id: 'default' | 'compact' | 'bubble') =>
+    wrapper.get(`button[aria-label="${i18n.global.t('preview.show', { name: i18n.global.t(`preview.templates.${id}`) })}"]`).trigger('click')
+
   it('previews each built-in template in an iframe sandboxed with allow-scripts only', async () => {
     const wrapper = await setup()
-    // Without allow-same-origin a preview has the null origin: Tauri IPC (and so `invoke`) and the admin
-    // token stay out of its reach. Any other token (allow-same-origin, allow-top-navigation...) widens that.
-    for (const frame of frames(wrapper)) {
-      expect(frame.getAttribute('sandbox')?.trim().split(/\s+/)).toEqual(['allow-scripts'])
+    // One preview at a time: the eye on a row opens that template's. Without allow-same-origin a preview has the null
+    // origin: Tauri IPC (and so `invoke`) and the admin token stay out of its reach. Any other token
+    // (allow-same-origin, allow-top-navigation...) widens that.
+    for (const id of ['default', 'compact', 'bubble'] as const) {
+      await eye(wrapper, id)
+      expect(frames(wrapper).map((f) => f.getAttribute('src'))).toEqual([`/overlay/chat/?preview&template=${id}`])
+      expect(frames(wrapper)[0].getAttribute('sandbox')?.trim().split(/\s+/)).toEqual(['allow-scripts'])
     }
-    expect(frames(wrapper).map((f) => f.getAttribute('src'))).toEqual(
-      ['default', 'compact', 'bubble'].map((id) => `/overlay/chat/?preview&template=${id}`),
-    )
     expect(document.querySelector('[data-chat-list]')).toBeNull()
+    expect(calls.put).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it('replays one preview by loading it again', async () => {
     const wrapper = await setup()
-    const [first, second] = frames(wrapper)
-    // The second one, so a click passing through to its card would pick it.
-    await wrapper.findAll(`button[aria-label="${i18n.global.t('preview.replay')}"]`)[1].trigger('click')
-    expect(frames(wrapper)[0]).toBe(first)
-    expect(frames(wrapper)[1]).not.toBe(second)
+    // Not the template in use, so a click passing through to the radio would pick it.
+    await eye(wrapper, 'compact')
+    const [first] = frames(wrapper)
+    await wrapper.get(`button[aria-label="${i18n.global.t('preview.replay')}"]`).trigger('click')
+    expect(frames(wrapper)).toHaveLength(1)
+    expect(frames(wrapper)[0]).not.toBe(first)
+    expect(frames(wrapper)[0].getAttribute('src')).toBe('/overlay/chat/?preview&template=compact')
     expect(radio(wrapper, 'default').checked).toBe(true)
     wrapper.unmount()
   })

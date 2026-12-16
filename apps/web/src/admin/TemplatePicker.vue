@@ -3,49 +3,54 @@
     <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
     <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
     <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
-    <div class="options" role="radiogroup" aria-labelledby="preview-heading">
-      <!-- Picking applies at once; clicks on a preview reach the radio because the iframe ignores the pointer. -->
-      <div v-for="id in ids" :key="id" class="option">
-        <label :id="`${overlay}-name-${id}`" class="choice">
-          <input
-            :id="`${overlay}-pick-${id}`"
-            type="radio"
-            :name="`${overlay}-template`"
-            :value="id"
-            :checked="selected === id"
-            :aria-labelledby="`${overlay}-name-${id}`"
-            @change="choose(id)"
-          />
-          {{ label(id) }}
-          <span v-if="selected === id" class="applied">{{ t('preview.applied') }}</span>
-        </label>
-        <!-- Templates never render in the admin window. Each preview is the overlay in a sandbox without
-             allow-same-origin: its origin is `null`, so it gets no IPC and no token, and data arrives by postMessage.
-             A new key reloads the preview, which replays its entrance animation. -->
-        <div class="box">
-          <label class="frame" :class="overlay" :for="`${overlay}-pick-${id}`">
-            <iframe
-              :key="runs[id] ?? 0"
-              ref="frames"
-              class="preview"
-              sandbox="allow-scripts"
-              loading="lazy"
-              tabindex="-1"
-              :src="`/overlay/${overlay}/?preview&template=${id}`"
-              :title="label(id)"
-              @load="post(start(), $event.target as HTMLIFrameElement)"
-            ></iframe>
+    <div class="picker" :class="overlay">
+      <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
+      <div class="options" role="radiogroup" aria-labelledby="preview-heading">
+        <div v-for="id in ids" :key="id" class="row" :class="{ viewing: viewing === id }">
+          <label :id="`${overlay}-name-${id}`" class="choice">
+            <input
+              :id="`${overlay}-pick-${id}`"
+              type="radio"
+              :name="`${overlay}-template`"
+              :value="id"
+              :checked="selected === id"
+              :aria-labelledby="`${overlay}-name-${id}`"
+              @change="choose(id)"
+            />
+            <span class="name">{{ label(id) }}</span>
+            <span v-if="selected === id" class="applied">{{ t('preview.applied') }}</span>
           </label>
-          <PreviewReplay @click="runs[id] = (runs[id] ?? 0) + 1" />
+          <Button icon="pi pi-eye" text severity="secondary" :aria-label="t('preview.show', { name: label(id) })" :aria-pressed="viewing === id" @click="peek = id" />
         </div>
+      </div>
+      <!-- Templates never render in the admin window. The preview is the overlay in a sandbox without
+           allow-same-origin: its origin is `null`, so it gets no IPC and no token, and data arrives by postMessage.
+           Clicks on it reach the radio because the iframe ignores the pointer. A new key reloads the preview, which
+           replays its entrance animation. -->
+      <div v-if="viewing" class="box">
+        <label class="frame" :class="overlay" :for="`${overlay}-pick-${viewing}`">
+          <iframe
+            :key="`${viewing}:${runs[viewing] ?? 0}`"
+            ref="frame"
+            class="preview"
+            sandbox="allow-scripts"
+            loading="lazy"
+            tabindex="-1"
+            :src="`/overlay/${overlay}/?preview&template=${viewing}`"
+            :title="label(viewing)"
+            @load="post(start())"
+          ></iframe>
+        </label>
+        <PreviewReplay @click="runs[viewing] = (runs[viewing] ?? 0) + 1" />
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { PreviewBadges } from '../overlay/chat/badges'
@@ -55,7 +60,7 @@ import PreviewReplay from './PreviewReplay.vue'
 import { errorToast } from './toasts'
 import { useLiveEvents } from './liveState'
 
-// The built-in template picker of an overlay's full page: one live preview per template.
+// The built-in template picker of an overlay's full page: one row per template and one live preview.
 const props = defineProps<{
   overlay: 'chat' | 'alerts'
   ids: string[]
@@ -68,10 +73,13 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const toast = useToast()
-const frames = ref<HTMLIFrameElement[]>([])
+const frame = ref<HTMLIFrameElement>()
 // How often each preview was replayed.
 const runs = reactive<Record<string, number>>({})
 const selected = ref<string>()
+// The template asked for with the eye; otherwise the preview follows the one in use.
+const peek = ref<string>()
+const viewing = computed(() => peek.value ?? (props.ids.includes(selected.value!) ? selected.value : props.ids[0]))
 const templateError = ref<string | null>(null)
 const loadFailed = ref(false)
 
@@ -79,8 +87,7 @@ let choosing = false
 let next: string | undefined
 
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
-const post = (msgs: (Incoming | PreviewBadges)[], frame?: HTMLIFrameElement) =>
-  (frame ? [frame] : frames.value).forEach((f) => msgs.forEach((m) => f.contentWindow?.postMessage(m, '*')))
+const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start()) })
 
 useLiveEvents(2000, (msg) => {
@@ -118,6 +125,7 @@ async function refresh() {
 /** Saves one pick at a time and then only the latest, so quick arrow-key moves cannot land out of order. */
 async function choose(id: string) {
   selected.value = id
+  peek.value = undefined
   next = id
   if (choosing) return
   choosing = true
@@ -152,40 +160,79 @@ onMounted(refresh)
   margin: 0;
 }
 
-.options {
+.picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr) 18rem;
   gap: 1rem;
+  align-items: start;
 }
 
-.option {
+.picker.chat {
+  grid-template-columns: minmax(0, 1fr) 14rem;
+}
+
+.options {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem 0 0;
   border: 2px solid transparent;
   border-radius: 6px;
   background: var(--p-surface-900);
 }
 
-.option:hover {
+.row:hover,
+.row.viewing {
   background: var(--p-surface-800);
 }
 
-.option:has(input:checked) {
+.row:has(input:checked) {
   border-color: var(--p-primary-color);
 }
 
-.option:has(input:focus-visible) {
+.row:has(input:focus-visible) {
   outline: 2px solid var(--p-primary-color);
   outline-offset: 2px;
 }
 
 .choice {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* No room beside the list: the preview goes above it. */
+@media (max-width: 800px) {
+  .picker,
+  .picker.chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .box {
+    order: -1;
+    width: 100%;
+    max-width: 24rem;
+  }
+
+  .picker.chat .box {
+    max-width: 14rem;
+  }
 }
 
 .box {
@@ -201,6 +248,7 @@ onMounted(refresh)
 }
 
 .choice input {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;

@@ -19,7 +19,9 @@ async function openChatPage(page: Page) {
 test('clicking a preview picks its template; arrow keys move the pick', async ({ page }) => {
   const { s, puts } = await openChatPage(page)
   // A real click on the preview: the iframe ignores the pointer, so its label gets it (what Playwright reports as
-  // "intercepts pointer events").
+  // "intercepts pointer events"). One preview shows at a time, so the eye opens bubble's first.
+  await page.getByRole('button', { name: zh.preview.show.replace('{name}', zh.preview.templates.bubble) }).click()
+  expect(puts).toEqual([])
   await page.getByTitle(zh.preview.templates.bubble).click({ force: true })
   await expect(option(page, 'bubble')).toBeChecked()
   await expect.poll(() => s.template.selected).toBe('bubble')
