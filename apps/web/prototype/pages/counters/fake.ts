@@ -5,12 +5,12 @@ import type { components } from '../../../src/api/schema'
 
 type S = components['schemas']
 let counters: S['CounterBody'][] = [
-  { id: 'c1', name: '死亡次數', command: '死亡', allowed: 'moderator', per_stream: true, value: 12 },
+  { id: 'c1', name: '抽獎次數', command: '抽獎', allowed: 'moderator', per_stream: true, value: 12 },
   { id: 'c2', name: '被抓包', command: '抓包', allowed: 'moderator', per_stream: false, value: 3 },
 ]
 const count = (display_name: string, value: number): S['ViewerCountBody'] => ({ display_name, login: display_name, twitch_user_id: display_name, value })
 const guesses = [count('小魚', 3), count('莓莓', 2), count('阿凱', 2), count('小雨', 2), count('橘子', 2)]
-let viewerCounters: { id: string; name: string; counts: S['ViewerCountBody'][] }[] = [{ id: 'w1', name: '猜中死亡次數', counts: guesses }]
+let viewerCounters: { id: string; name: string; counts: S['ViewerCountBody'][] }[] = [{ id: 'w1', name: '猜中次數', counts: guesses }]
 let next = 3
 
 const missing = () => new Fail('counter.not_found', 404)
