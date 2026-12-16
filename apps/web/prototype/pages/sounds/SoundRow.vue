@@ -47,10 +47,11 @@
       <span v-else class="used unused">{{ t('sound.unused') }}</span>
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
-      <p v-if="usedBy.length">{{ t('sound.usedBy', { uses: usedBy.join('、') }) }}</p>
+      <p v-if="combos.length">{{ t('sound.combo.inUse', { combos: combos.map((c) => c.label).join('、') }) }}</p>
+      <p v-else-if="usedBy.length">{{ t('sound.usedBy', { uses: usedBy.join('、') }) }}</p>
       <p v-else>{{ t('sound.notUsed') }}</p>
       <div class="buttons">
-        <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
+        <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy || combos.length > 0" @click="remove" />
         <Button :label="t('sound.cancel')" text @click="cancel" />
       </div>
     </div>
@@ -65,10 +66,13 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import { previewUrl, stopPreview, togglePreview } from '../../../src/admin/preview'
+import type { Entry } from './combo'
 
 const props = defineProps<{ sound: Schemas['Sound']; usedBy: string[] }>()
 const emit = defineEmits<{ deleted: [Schemas['Sound']]; error: [unknown] }>()
 const { t } = useI18n()
+// Combos that play this sound: deleting it waits until they are changed.
+const combos = computed(() => (props.sound as Entry).used_by_combos ?? [])
 
 // PUT takes both values, so saves run one at a time from the last saved sound and never undo each other.
 let saved = { label: props.sound.label, volume: props.sound.volume }
