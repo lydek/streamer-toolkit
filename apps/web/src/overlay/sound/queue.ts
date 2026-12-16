@@ -2,6 +2,8 @@ import type { components } from '../../api/schema'
 import { playSound } from '../sound'
 
 export type PlaySound = components['schemas']['PlaySound']
+/** What a `sound.play` event carries: one sound, or a combo's timeline. */
+export type PlayCue = components['schemas']['SoundCue']
 
 /** shortcut: beyond this many waiting sounds the oldest is dropped, like the alert queue; raise it if streams reach it. */
 const WAITING_MAX = 100
@@ -11,13 +13,13 @@ const WAITING_MAX = 100
  * sound from the test button. `clear` drops the waiting ones; `clearTests` drops the waiting test sounds and says
  * whether the one playing is a test sound.
  */
-export function soundQueue(play: (s: PlaySound) => Promise<void>) {
-  const waiting: { sound: PlaySound; test: boolean }[] = []
+export function soundQueue<T = PlaySound>(play: (s: T) => Promise<void>) {
+  const waiting: { sound: T; test: boolean }[] = []
   let current: (typeof waiting)[number] | undefined
   async function run() {
     for (current = waiting.shift(); current; current = waiting.shift()) await play(current.sound).catch(() => {})
   }
-  const enqueue = (sound: PlaySound, test = false) => {
+  const enqueue = (sound: T, test = false) => {
     if (waiting.length === WAITING_MAX) waiting.shift()
     waiting.push({ sound, test })
     if (!current) void run()
@@ -30,7 +32,9 @@ export function soundQueue(play: (s: PlaySound) => Promise<void>) {
 }
 
 /** Plays `s` to its end; a sound that fails or is refused ends at once, so the next one is never held up. */
-export function playToEnd(s: PlaySound): Promise<void> {
+export function playToEnd(s: PlayCue): Promise<void> {
+  // A combo's timeline is not played yet: it ends at once, so the queue goes on.
+  if ('timeline' in s) return Promise.resolve()
   return new Promise((done) => {
     // A refusal ends it (in `playSound`, after this handler is set), so the queue goes on.
     const audio = playSound(s.url, s.volume)

@@ -58,6 +58,84 @@ fn quick() -> Timing {
 }
 
 #[tokio::test]
+async fn a_full_card_sends_a_combo_as_its_whole_timeline() {
+    use toolkit_core::settings::{ComboStep, SoundEntry, SoundKind};
+    let pool = pool().await;
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let bus = Arc::new(EventBus::default());
+    let (_, mut rx) = bus.subscribe();
+    let service = start(
+        pool.clone(),
+        bus.clone(),
+        Arc::new(Modules::load(dir.clone())),
+        dir.clone(),
+        Arc::new(FixedProfile {
+            url: AVATAR,
+            lookups: Default::default(),
+        }),
+        sounds(&dir),
+        quick(),
+        presenter(),
+        crate::application::test_commands(&dir),
+        || {},
+    );
+    // The member's file is there; the combo plays it twice, 150 ms apart, at 50% of its steps' volume.
+    std::fs::create_dir_all(dir.join("sounds")).unwrap();
+    std::fs::write(dir.join("sounds").join(format!("{SOUND_ID}.ogg")), b"OggS").unwrap();
+    toolkit_core::settings::update(&dir, |s| {
+        s.sound.library.push(SoundEntry {
+            id: SOUND_ID.into(),
+            label: "Fanfare".into(),
+            volume: 40,
+            format: "ogg".into(),
+            duration_ms: Some(1000),
+            ..Default::default()
+        });
+        s.sound.library.push(SoundEntry {
+            id: "combo-1".into(),
+            label: "Fanfare twice".into(),
+            volume: 50,
+            kind: SoundKind::Combo,
+            steps: vec![ComboStep::Sound {
+                sound_id: SOUND_ID.into(),
+                volume: 100,
+                repeat: 2,
+                gap_ms: 150,
+            }],
+            ..Default::default()
+        });
+        s.sound
+            .slots
+            .insert("checkin.full".into(), "combo-1".into());
+    })
+    .unwrap();
+    service
+        .config()
+        .update(
+            &CheckinSettings {
+                card_slots: 1,
+                ..CheckinSettings::default()
+            },
+            toolkit_core::commands::Allowed::Everyone,
+        )
+        .unwrap();
+
+    service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
+    let (card, _) = next_card(&mut rx).await;
+    assert_eq!(card["payload"]["full"], true);
+    // 100% of the step × 50% of the combo, not the file's own 40%.
+    let at = |at_ms: u64| serde_json::json!({ "url": format!("/sounds/{SOUND_ID}"), "atMs": at_ms, "volume": 50 });
+    assert_eq!(
+        card["payload"]["sound"],
+        serde_json::json!({ "timeline": [at(0), at(150)], "durationMs": 1150 })
+    );
+    // The schema type reads the real event and writes it back unchanged.
+    let typed: crate::CheckinStampedEvent = serde_json::from_value(card.clone()).unwrap();
+    assert_eq!(serde_json::to_value(typed).unwrap(), card);
+}
+
+#[tokio::test]
 async fn each_check_in_shows_its_card_once_in_order() {
     let pool = pool().await;
     let tmp = tempfile::tempdir().unwrap();

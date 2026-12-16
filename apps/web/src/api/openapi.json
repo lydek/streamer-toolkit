@@ -14754,6 +14754,34 @@
                 "minimum": 0
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "A combo: every sound with its start time, played as one timeline.",
+            "required": [
+              "timeline",
+              "durationMs",
+              "kind"
+            ],
+            "properties": {
+              "durationMs": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "timeline"
+                ]
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TimelinePoint"
+                }
+              }
+            }
           }
         ],
         "description": "The sound an alert plays: the overlay's built-in one, none, or a library sound."
@@ -18572,7 +18600,7 @@
           "sound": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/PlaySound",
+                "$ref": "#/components/schemas/SoundCue",
                 "description": "Played once as the card shows; `null`: silent (the default)."
               },
               {
@@ -23589,6 +23617,29 @@
           "paused"
         ]
       },
+      "PlayTimeline": {
+        "type": "object",
+        "description": "A combo as the whole timeline: the overlay schedules every point itself, so the sounds overlap exactly as\nplanned.",
+        "required": [
+          "timeline",
+          "durationMs"
+        ],
+        "properties": {
+          "durationMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Where the last sound ends; the Host holds the presentation queue this long.",
+            "minimum": 0
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelinePoint"
+            },
+            "description": "In start order; the members still in the library, so it may be empty."
+          }
+        }
+      },
       "PlaybackState": {
         "type": "string",
         "description": "The player's state. The playing states are estimates from the clip's length: the embed reports nothing back.",
@@ -26871,6 +26922,17 @@
           }
         }
       },
+      "SoundCue": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlaySound"
+          },
+          {
+            "$ref": "#/components/schemas/PlayTimeline"
+          }
+        ],
+        "description": "What a sound payload plays: one library sound, or a combo's timeline. A single sound is `{url, volume}`, as it\nwas before combos."
+      },
       "SoundDuration": {
         "type": "object",
         "required": [
@@ -26958,7 +27020,7 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/components/schemas/PlaySound"
+            "$ref": "#/components/schemas/SoundCue"
           },
           "seq": {
             "type": "integer",
@@ -27961,6 +28023,33 @@
           "counter",
           "marathon"
         ]
+      },
+      "TimelinePoint": {
+        "type": "object",
+        "description": "One sound start of a combo's timeline.",
+        "required": [
+          "url",
+          "atMs",
+          "volume"
+        ],
+        "properties": {
+          "atMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds after the timeline begins.",
+            "minimum": 0
+          },
+          "url": {
+            "type": "string",
+            "description": "The member's file (`/sounds/{id}`)."
+          },
+          "volume": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0–100 (%): the step's volume times the combo's and the master volume (never the member's own).",
+            "minimum": 0
+          }
+        }
       },
       "Track": {
         "type": "object",

@@ -43,6 +43,24 @@ pub enum Cue {
         id: String,
         volume: u8,
     },
+    /// A combo (library entry `id`) as the timeline it plays: each member that is still there, started `at_ms`
+    /// after the cue begins. Empty `points` means every member is gone, so it plays as a missing file.
+    Timeline {
+        id: String,
+        points: Vec<CuePoint>,
+        /// Where the last sound ends; zero when `points` is empty.
+        length: Duration,
+    },
+}
+
+/// One sound start of a [`Cue::Timeline`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CuePoint {
+    /// The member's library ID.
+    pub id: String,
+    pub at_ms: u64,
+    /// 0–100: the step's volume times the combo's, and the master volume once applied.
+    pub volume: u8,
 }
 
 /// A volume (0–100) with the master volume (0–100) applied on top.
@@ -62,6 +80,17 @@ impl Cue {
             Self::File { id, volume } => Self::File {
                 id,
                 volume: scale(volume),
+            },
+            Self::Timeline { id, points, length } => Self::Timeline {
+                id,
+                points: points
+                    .into_iter()
+                    .map(|p| CuePoint {
+                        volume: scale(p.volume),
+                        ..p
+                    })
+                    .collect(),
+                length,
             },
         }
     }
@@ -179,6 +208,22 @@ mod tests {
     fn volume_is_a_percentage() {
         assert!(valid_volume(0) && valid_volume(100));
         assert!(!valid_volume(101));
+    }
+
+    #[test]
+    fn the_master_volume_scales_every_point_of_a_timeline() {
+        let point = |at_ms, volume| CuePoint {
+            id: "a".into(),
+            at_ms,
+            volume,
+        };
+        let timeline = |volume| Cue::Timeline {
+            id: "c".into(),
+            points: vec![point(0, volume), point(75, volume)],
+            length: Duration::from_millis(1000),
+        };
+        assert_eq!(timeline(80).at(50), timeline(40));
+        assert_eq!(timeline(90).at(100), timeline(90));
     }
 
     #[test]

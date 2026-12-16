@@ -6,7 +6,8 @@ mod domain;
 mod infrastructure;
 
 pub use application::{SoundError, SoundService};
-pub use domain::{Cue, MAX_BYTES};
+pub use domain::{Cue, CuePoint, MAX_BYTES};
 pub use infrastructure::{
-    AlertSound, PlaySound, SoundPlayEvent, console_routes, file_routes, openapi, routes,
+    AlertSound, PlaySound, PlayTimeline, SoundCue, SoundPlayEvent, TimelinePoint, console_routes,
+    file_routes, openapi, routes,
 };

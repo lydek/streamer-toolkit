@@ -8,7 +8,7 @@ use std::{path::PathBuf, sync::Arc};
 
 use redemption::{REDEMPTION_RECORDED, RedemptionRecorded};
 use serde::{Deserialize, Serialize};
-use sound::{PlaySound, SoundService};
+use sound::{SoundCue, SoundService};
 use sqlx::SqlitePool;
 use toolkit_core::{
     bus::{Event, EventBus},
@@ -74,7 +74,7 @@ pub struct CheckinStampedPayload {
     pub duration_ms: u64,
     /// Played once as the card shows; `null`: silent (the default).
     #[schema(required)]
-    pub sound: Option<PlaySound>,
+    pub sound: Option<SoundCue>,
     /// The style's title with its variables filled in (raw text: render it as text).
     pub title: String,
     /// The style's description with its variables filled in (raw text: render it as text).
@@ -133,7 +133,7 @@ fn publish_card(
         total: card.total,
         full: card.full(),
         duration_ms: u64::try_from(show.as_millis()).unwrap_or(u64::MAX),
-        sound: PlaySound::from_cue(sounds.checkin(card.full())),
+        sound: SoundCue::from_cue(sounds.checkin(card.full())),
     };
     bus.publish(Event {
         id: Uuid::now_v7().to_string(),

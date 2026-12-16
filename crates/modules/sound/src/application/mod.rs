@@ -24,7 +24,7 @@ use toolkit_core::{
 use uuid::Uuid;
 
 use crate::domain::{
-    self, Cue, Format, SILENT,
+    self, Cue, CuePoint, Format, SILENT,
     combo::{self, ComboProblem},
 };
 
@@ -50,8 +50,8 @@ pub enum SoundError {
     SaveFailed(#[from] io::Error),
 }
 
-/// Plays a library sound (ID, volume) on `/overlay/sound/`; `infrastructure` publishes it on the bus.
-type Play = Arc<dyn Fn(&str, u8, Source) + Send + Sync>;
+/// Plays a cue (a library sound, or a combo's timeline) on `/overlay/sound/`; `infrastructure` publishes it on the bus.
+type Play = Arc<dyn Fn(Cue, Source) + Send + Sync>;
 /// Silences the test sounds on `/overlay/sound/`; `infrastructure` publishes it on the bus.
 type StopTests = Arc<dyn Fn() + Send + Sync>;
 
@@ -104,7 +104,7 @@ impl SoundService {
         data_dir: PathBuf,
         modules: Arc<Modules>,
         presenter: Arc<Presenter>,
-        play: impl Fn(&str, u8, Source) + Send + Sync + 'static,
+        play: impl Fn(Cue, Source) + Send + Sync + 'static,
         stop_tests: impl Fn() + Send + Sync + 'static,
     ) -> Self {
         Self {
@@ -152,18 +152,23 @@ impl SoundService {
         if r.change != RedemptionChange::Added || !self.modules.is_enabled(modules::SOUND) {
             return false;
         }
-        let Cue::File { id, volume } = self.cue(&format!("reward.{}", r.reward_id)) else {
+        let cue = self.cue(&format!("reward.{}", r.reward_id));
+        let (Cue::File { id, .. } | Cue::Timeline { id, .. }) = &cue else {
             return false;
         };
-        let entry = self.list().into_iter().find(|e| e.id == id);
-        let show = entry
-            .as_ref()
-            .and_then(|e| e.duration_ms)
-            .map_or(UNMEASURED, |ms| Duration::from_millis(ms.into()));
+        let entry = self.list().into_iter().find(|e| e.id == *id);
+        // A combo holds the queue for its whole timeline.
+        let show = match &cue {
+            Cue::Timeline { length, .. } if !length.is_zero() => *length,
+            _ => entry
+                .as_ref()
+                .and_then(|e| e.duration_ms)
+                .map_or(UNMEASURED, |ms| Duration::from_millis(ms.into())),
+        };
         let (play, modules, missing) = (
             self.play.clone(),
             self.modules.clone(),
-            self.file_missing(&id),
+            self.cue_missing(&cue),
         );
         let subject = Subject::Sound {
             sound: entry.map(|e| e.label).unwrap_or_default(),
@@ -192,7 +197,7 @@ impl SoundService {
                 if missing {
                     return Shown::WithoutSound;
                 }
-                play(&id, volume, Source::Twitch);
+                play(cue.clone(), Source::Twitch);
                 Shown::Yes
             }),
             done: Some(done),
@@ -208,13 +213,15 @@ impl SoundService {
     /// The test button: plays a library sound on `/overlay/sound/` right away, as `source=simulation`, without
     /// waiting for the presentation queue; nothing is recorded.
     pub fn play_test(&self, id: &str) -> Result<(), SoundError> {
-        let entry = self
-            .list()
-            .into_iter()
+        let library = self.list();
+        let entry = library
+            .iter()
             .find(|e| e.id == id)
             .ok_or(SoundError::NotFound)?;
-        let volume = domain::scaled(entry.volume, self.volume());
-        (self.play)(&entry.id, volume, Source::Simulation);
+        (self.play)(
+            self.entry_cue(&library, entry).at(self.volume()),
+            Source::Simulation,
+        );
         Ok(())
     }
 
@@ -340,12 +347,9 @@ impl SoundService {
             None => domain::default_cue(slot),
             Some(SILENT) => Cue::Silent,
             // A sound deleted outside the app also falls back to the default.
-            Some(id) => sound.library.into_iter().find(|e| e.id == id).map_or_else(
+            Some(id) => sound.library.iter().find(|e| e.id == id).map_or_else(
                 || domain::default_cue(slot),
-                |e| Cue::File {
-                    id: e.id,
-                    volume: e.volume,
-                },
+                |e| self.entry_cue(&sound.library, e),
             ),
         };
         let cue = match cue {
@@ -377,6 +381,7 @@ impl SoundService {
             Cue::BuiltIn { .. } => Some(domain::BUILT_IN_LENGTH),
             Cue::Silent => None,
             Cue::File { id, .. } if self.file_missing(id) => None,
+            Cue::Timeline { points, length, .. } => (!points.is_empty()).then_some(*length),
             Cue::File { id, .. } => self
                 .list()
                 .into_iter()
@@ -604,9 +609,76 @@ impl SoundService {
         Ok(())
     }
 
-    /// The library lists it but its file is gone from the sounds folder (deleted outside the app).
+    /// What playing library entry `e` plays, before the master volume: its file, or a combo as its timeline. A combo
+    /// plays the members that are still there and skips the rest, so one lost file does not silence the whole.
+    fn entry_cue(&self, library: &[SoundEntry], e: &SoundEntry) -> Cue {
+        if e.kind == SoundKind::File {
+            return Cue::File {
+                id: e.id.clone(),
+                volume: e.volume,
+            };
+        }
+        let timeline = combo::expand(&e.steps, |id| length_in(library, id));
+        let mut present: HashMap<&str, bool> = HashMap::new();
+        let points: Vec<CuePoint> = timeline
+            .points
+            .iter()
+            .filter(|p| {
+                *present
+                    .entry(p.sound_id)
+                    .or_insert_with(|| self.file_present(library, p.sound_id))
+            })
+            .map(|p| CuePoint {
+                id: p.sound_id.into(),
+                at_ms: p.at_ms,
+                volume: domain::scaled(p.volume, e.volume),
+            })
+            .collect();
+        let length = points
+            .iter()
+            .map(|p| {
+                p.at_ms
+                    + length_in(library, &p.id)
+                        .unwrap_or(combo::UNMEASURED)
+                        .as_millis() as u64
+            })
+            .max()
+            .map_or(Duration::ZERO, Duration::from_millis);
+        Cue::Timeline {
+            id: e.id.clone(),
+            points,
+            length,
+        }
+    }
+
+    /// `library` lists a file sound `id` whose file is on disk.
+    fn file_present(&self, library: &[SoundEntry], id: &str) -> bool {
+        library
+            .iter()
+            .find(|e| e.id == id)
+            .and_then(|e| self.file_of(e))
+            .is_some_and(|(path, _)| path.is_file())
+    }
+
+    /// The library lists it but its file is gone from the sounds folder (deleted outside the app). A combo is
+    /// missing only when every sound it plays is.
     pub fn file_missing(&self, id: &str) -> bool {
-        !self.file(id).is_some_and(|(path, _)| path.is_file())
+        let library = self.list();
+        match library.iter().find(|e| e.id == id) {
+            Some(e) if e.kind == SoundKind::Combo => !e.steps.iter().any(|s| {
+                matches!(s, ComboStep::Sound { sound_id, .. } if self.file_present(&library, sound_id))
+            }),
+            _ => !self.file_present(&library, id),
+        }
+    }
+
+    /// Whether `cue` has nothing to play because its file is gone, or all of a combo's are.
+    pub fn cue_missing(&self, cue: &Cue) -> bool {
+        match cue {
+            Cue::File { id, .. } => self.file_missing(id),
+            Cue::Timeline { points, .. } => points.is_empty(),
+            Cue::BuiltIn { .. } | Cue::Silent => false,
+        }
     }
 
     /// Where a library sound's file is, and its format.

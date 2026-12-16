@@ -11,6 +11,7 @@ use toolkit_core::settings::SoundEntry;
 use tower::ServiceExt;
 
 mod combos;
+mod timeline;
 
 pub(crate) const WAV: &[u8] = b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0";
 
