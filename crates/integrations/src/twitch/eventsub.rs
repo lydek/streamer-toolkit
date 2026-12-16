@@ -188,12 +188,15 @@ impl EventSub {
         let mut keepalive = Duration::from_secs(10);
         let mut seen = VecDeque::new();
         let mut old = None;
+        // Removals the new connection delivered while the old one is still read. They can overtake the messages they
+        // take down, which the old connection sent first.
+        let mut overtaking = Vec::new();
         loop {
             let message = tokio::select! {
                 result = receive(&mut socket, limit(keepalive)) => result?,
                 Some(late) = drain_old(&mut old) => {
                     if late.metadata.message_type == "notification" {
-                        self.notify(late, &mut seen).await;
+                        self.notify(late, &mut seen, &overtaking).await;
                     }
                     continue;
                 }
@@ -224,8 +227,14 @@ impl EventSub {
                     // Frames the old connection already sent are still on their way: read them for a while.
                     let closing = std::mem::replace(&mut socket, next);
                     old = Some((closing, tokio::time::Instant::now() + OLD_CONNECTION_DRAIN));
+                    overtaking.clear();
                 }
-                "notification" => self.notify(message, &mut seen).await,
+                "notification" => {
+                    let removal = self.notify(message, &mut seen, &[]).await;
+                    if old.is_some() {
+                        overtaking.extend(removal);
+                    }
+                }
                 "revocation" => return Err(EventSubError::Revoked),
                 _ => {} // session_keepalive
             }
@@ -250,7 +259,7 @@ impl EventSub {
                     };
                 }
                 result = receive(old, limit), if old_open => match result {
-                    Ok(message) if message.metadata.message_type == "notification" => self.notify(message, seen).await,
+                    Ok(message) if message.metadata.message_type == "notification" => { self.notify(message, seen, &[]).await; }
                     Ok(_) => {}
                     Err(_) => old_open = false,
                 },
@@ -258,11 +267,18 @@ impl EventSub {
         }
     }
 
-    async fn notify(&self, message: Message, seen: &mut VecDeque<String>) {
+    /// Handles one notification and returns the chat removal it carried, if any. A chat message that one of
+    /// `removed` takes down is dropped.
+    async fn notify(
+        &self,
+        message: Message,
+        seen: &mut VecDeque<String>,
+        removed: &[ChatRemoval],
+    ) -> Option<ChatRemoval> {
         let id = message.metadata.message_id;
         // Twitch may deliver a notification more than once.
         if id.is_empty() || seen.contains(&id) {
-            return;
+            return None;
         }
         if seen.len() == SEEN_CAPACITY {
             seen.pop_front();
@@ -270,40 +286,42 @@ impl EventSub {
         seen.push_back(id.clone());
         let (Some(kind), Some(event)) = (message.metadata.subscription_type, message.payload.event)
         else {
-            return;
+            return None;
         };
         let sent_at = message.metadata.message_timestamp;
         if kind == "channel.chat.message" {
             match serde_json::from_value::<ChatEvent>(event) {
+                Ok(chat) if removed.iter().any(|r| chat.taken_down_by(r)) => {}
                 Ok(chat) => (self.deliver)(chat.into_message(sent_at)),
                 Err(e) => tracing::warn!(error = %e, "unreadable chat notification"),
             }
-            return;
+            return None;
         }
         if matches!(kind.as_str(), CHAT_DELETE | CHAT_CLEAR_USER | CHAT_CLEAR) {
             let channel = event["broadcaster_user_id"]
                 .as_str()
                 .unwrap_or_default()
                 .to_owned();
-            match chat_removal(&kind, event) {
-                Some(removal) => (self.deliver_removal)(channel, removal).await,
+            let removal = chat_removal(&kind, event);
+            match &removal {
+                Some(removal) => (self.deliver_removal)(channel, removal.clone()).await,
                 None => tracing::warn!(subscription = %kind, "unreadable chat removal"),
             }
-            return;
+            return removal;
         }
         if kind == STREAM_ONLINE || kind == STREAM_OFFLINE {
             match stream_change(&kind, event) {
                 Some(change) => (self.deliver_stream)(change),
                 None => tracing::debug!(subscription = %kind, "stream notification skipped"),
             }
-            return;
+            return None;
         }
         if matches!(kind.as_str(), POLL_BEGIN | POLL_PROGRESS | POLL_END) {
             match super::contests::poll_from_json(event) {
                 Some(poll) => (self.deliver_contest)(Contest::Poll(poll)),
                 None => tracing::warn!(subscription = %kind, "unreadable poll notification"),
             }
-            return;
+            return None;
         }
         if matches!(
             kind.as_str(),
@@ -313,7 +331,7 @@ impl EventSub {
                 Some(p) => (self.deliver_contest)(Contest::Prediction(p)),
                 None => tracing::warn!(subscription = %kind, "unreadable prediction notification"),
             }
-            return;
+            return None;
         }
         let change = match kind.as_str() {
             REDEMPTION_ADD => Some(RedemptionChange::Added),
@@ -325,7 +343,7 @@ impl EventSub {
                 Ok(r) => (self.deliver_redemption)(r.into_redemption(change)),
                 Err(e) => tracing::warn!(error = %e, "unreadable redemption notification"),
             }
-            return;
+            return None;
         }
         match serde_json::from_value::<AlertEvent>(event)
             .ok()
@@ -334,6 +352,7 @@ impl EventSub {
             Some(alert) => (self.deliver_alert)(alert),
             None => tracing::warn!(subscription = %kind, "unreadable alert notification"),
         }
+        None
     }
 
     /// One session subscribes once; a reconnect URL keeps its subscriptions and does not count as a new connection.
@@ -543,6 +562,16 @@ struct ChatEvent {
     source_broadcaster_user_login: Option<String>,
     #[serde(default)]
     source_broadcaster_user_name: Option<String>,
+}
+
+impl ChatEvent {
+    fn taken_down_by(&self, removal: &ChatRemoval) -> bool {
+        match removal {
+            ChatRemoval::Message { id } => self.message_id == *id,
+            ChatRemoval::User { user_id } => self.chatter_user_id == *user_id,
+            ChatRemoval::All => true,
+        }
+    }
 }
 
 #[derive(Deserialize)]
