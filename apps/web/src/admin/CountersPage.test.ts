@@ -181,6 +181,18 @@ describe('CountersPage', () => {
     expect(wrapper.findAll('li.counter')).toHaveLength(2)
   })
 
+  it('shows one kind at a time, and focuses a counter that was just added', async () => {
+    const wrapper = await page()
+    const panel = (id: string) => wrapper.get(`section[aria-labelledby="counters-tab-${id}"]`).element as HTMLElement
+    expect([panel('global').style.display, panel('viewers').style.display]).toEqual(['', 'none'])
+    await wrapper.get('#new-counter-name').setValue('被抓包')
+    await wrapper.get('#new-counter-name').element.closest('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(document.activeElement?.closest('[data-id]')?.getAttribute('data-id')).toBe('c2')
+    await wrapper.get('#counters-tab-viewers').trigger('click')
+    expect([panel('global').style.display, panel('viewers').style.display]).toEqual(['none', ''])
+  })
+
   it('deletes a counter after confirming', async () => {
     const wrapper = await page()
     const del = wrapper.getComponent(Menu).props('model')!.find((i) => i.label === t('counter.delete'))!
