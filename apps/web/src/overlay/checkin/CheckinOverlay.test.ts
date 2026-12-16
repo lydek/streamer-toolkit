@@ -7,7 +7,12 @@ import CheckinOverlay from './CheckinOverlay.vue'
 import { twitchImage } from './checkin'
 
 const played = vi.hoisted(() => [] as [string, number][])
-vi.mock('../sound', () => ({ playSound: (url: string, volume: number) => played.push([url, volume]), stopSounds: () => {} }))
+const timelines = vi.hoisted(() => [] as unknown[][])
+vi.mock('../sound', () => ({
+  playSound: (url: string, volume: number) => played.push([url, volume]),
+  playTimeline: (points: unknown[]) => timelines.push(points),
+  stopSounds: () => {},
+}))
 
 const AVATAR = 'https://static-cdn.jtvnw.net/jtv_user_pictures/x-profile_image-300x300.png'
 
@@ -246,6 +251,20 @@ describe('CheckinOverlay', () => {
     vm.receive(stamped(1))
     vm.receive(stamped(2, { full: true, sound: { url: '/sounds/s1', volume: 40 } }))
     expect(played).toEqual([['/sounds/s1', 40]])
+  })
+
+  it('plays a combo on a full card as its whole timeline, with no single sound', () => {
+    played.length = 0
+    timelines.length = 0
+    const wrapper = mount(CheckinOverlay, { global: { plugins: [i18n] } })
+    const vm = wrapper.vm as unknown as { receive: (m: unknown) => void }
+    const timeline = [
+      { url: '/sounds/s1', atMs: 0, volume: 40 },
+      { url: '/sounds/s2', atMs: 500, volume: 40 },
+    ]
+    vm.receive(stamped(1, { full: true, sound: { timeline, durationMs: 1500 } }))
+    expect(timelines).toEqual([timeline])
+    expect(played).toEqual([])
   })
 
   it('marks a full card and drops images from anywhere but Twitch', async () => {

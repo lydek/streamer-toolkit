@@ -12,7 +12,13 @@ const t = i18n.global.t
 const played = vi.hoisted(() => [] as ([string, number] & Partial<EventTarget>)[])
 // What playSound hands back is the `played` entry, so a fade names the sound it ends.
 const faded = vi.hoisted(() => [] as unknown[])
+// The timelines of combos started, and the same kind of handle for each.
+const timelines = vi.hoisted(() => [] as unknown[][])
 vi.mock('../sound', () => ({
+  playTimeline: (points: unknown[]) => {
+    timelines.push(points)
+    return Object.assign(new EventTarget(), { ended: false })
+  },
   playSound: (url: string, volume: number) => {
     const entry: [string, number] = [url, volume]
     const events = new EventTarget()
@@ -142,6 +148,44 @@ describe('AlertsOverlay', () => {
       [chimeUrl, 70],
       ['/sounds/s1', 40],
     ])
+    wrapper.unmount()
+  })
+
+  it('plays a combo as one sound for its whole timeline, and ends it with the alert', async () => {
+    vi.useFakeTimers()
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        onmessage?: (e: { data: string }) => void
+        constructor() {
+          sockets.push(this)
+        }
+        close() {}
+      },
+    )
+    history.replaceState(null, '', '/overlay/alerts/')
+    loads.length = 0
+    played.length = 0
+    timelines.length = 0
+    faded.length = 0
+    const wrapper = mount(AlertsOverlay, { global: { plugins: [i18n] }, attachTo: document.body })
+    const send = (m: unknown) => sockets[0].onmessage!({ data: JSON.stringify(m) })
+    send({ type: 'snapshot', version: 1, seq: 0, payload: {} })
+    for (const l of loads) l.release('a')
+    await vi.runAllTimersAsync()
+    const timeline = [
+      { url: '/sounds/s1', atMs: 0, volume: 40 },
+      { url: '/sounds/s2', atMs: 75, volume: 40 },
+    ]
+    const sound: AlertEvent['payload']['sound'] = { kind: 'timeline', timeline, durationMs: 1075 }
+    send({ ...alert(1, 1075), payload: { ...alert(1, 1075).payload, sound } })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(timelines).toEqual([timeline])
+    expect(played).toEqual([])
+    expect(faded).toEqual([])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(faded).toHaveLength(1)
     wrapper.unmount()
   })
 

@@ -19,7 +19,7 @@ import type { components } from '../../api/schema'
 type MediaPlay = components['schemas']['MediaPlayPayload']
 import chimeUrl from './chime.wav'
 import { stylesheetsLoaded } from '../chat/template'
-import { fadeOut, playSound, stopSounds } from '../sound'
+import { type TimelinePlayback, fadeOut, playSound, playTimeline, stopSounds } from '../sound'
 import { type AlertTemplate, fillAlert, loadAlertTemplate } from './template'
 
 // A preview replays its alert after this pause.
@@ -53,7 +53,7 @@ let hideMedia: ReturnType<typeof setTimeout> | undefined
 /** The alert on screen, kept across a template change. */
 let current: { p: AlertPayload; until: number } | undefined
 /** The alert's sound, until the alert ends. */
-let playing: HTMLAudioElement | undefined
+let playing: HTMLAudioElement | TimelinePlayback | undefined
 
 /** Swaps in the current template once its CSS is in, so it never flashes unstyled. */
 async function applyTemplate() {
@@ -90,12 +90,14 @@ async function play(p: AlertPayload) {
   const { sound } = p
   if (sound.kind === 'built_in') playing = playSound(chimeUrl, sound.volume)
   else if (sound.kind === 'file') playing = playSound(sound.url, sound.volume)
+  // A combo: every sound on its own time, as one sound that ends with the last of them.
+  else if (sound.kind === 'timeline') playing = playTimeline(sound.timeline)
   if (playing && p.fallbackDurationMs) followSound(p, playing, p.fallbackDurationMs)
   else show(p, p.durationMs)
 }
 
 /** `p` lasts as long as `audio`; if that cannot play, it shows for `fallbackMs` from its start instead. */
-function followSound(p: AlertPayload, audio: HTMLAudioElement, fallbackMs: number) {
+function followSound(p: AlertPayload, audio: HTMLAudioElement | TimelinePlayback, fallbackMs: number) {
   show(p, p.durationMs, SOUND_SLACK_MS)
   const started = Date.now()
   let failed = false
