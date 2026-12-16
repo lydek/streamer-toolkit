@@ -79,7 +79,7 @@ describe('RedemptionsPage', () => {
     expect(cells[4].element.textContent).toBe('')
     expect(wrapper.findAll('.parts .pill').map((p) => p.classes().find((c) => c !== 'pill'))).toEqual(['ok', 'bad', 'off'])
     expect(cells[5].get('.settle-error').text()).toBe(i18n.global.t('redemption.settleFailed', { reason: i18n.global.t('errors.rewards.not_ours') }))
-    expect(wrapper.get('.tbl-wrap .tbl-foot').text()).toContain(i18n.global.t('redemption.page', { page: 1, pages: 3 }))
+    expect(wrapper.get('.pager').text()).toContain(i18n.global.t('redemption.page', { page: 1, pages: 3 }))
     wrapper.unmount()
   })
 

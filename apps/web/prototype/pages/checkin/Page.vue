@@ -39,10 +39,15 @@
 
     <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
     <p role="status" class="counts">{{ counts }}</p>
+    <nav v-if="page && pages > 1" class="pager" ref="pagerEl" :aria-label="t('redemption.pages')">
+      <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
+      <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
+      <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text :disabled="pageIndex + 1 >= pages" @click="go(1)" />
+    </nav>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
-    <div v-else ref="tableCard" class="tbl-wrap card">
+    <div v-else class="tbl-wrap card">
     <table class="table viewers">
       <thead>
         <tr>
@@ -108,20 +113,6 @@
       </tr>
       </tbody>
     </table>
-    <nav v-if="pages > 1" class="tbl-foot" :aria-label="t('redemption.pages')">
-      <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
-      <span class="turn">
-        <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
-        <Button
-          :label="t('redemption.next')"
-          icon="pi pi-angle-right"
-          icon-pos="right"
-          text
-          :disabled="pageIndex + 1 >= pages"
-          @click="go(1)"
-        />
-      </span>
-    </nav>
     </div>
 
     <!-- 異動紀錄 opens from the page's header; closing it returns focus to that button (the browser's dialog). -->
@@ -274,15 +265,15 @@ function apply() {
   void load()
 }
 
-const tableCard = ref<HTMLElement>()
+const pagerEl = ref<HTMLElement>()
 async function go(step: -1 | 1) {
   pageIndex.value += step
   const shown = await load()
   await nextTick()
   // The new page starts at its top (unless a newer search took over meanwhile), and the focus stays on a button that still works.
-  if (shown) tableCard.value?.scrollIntoView({ block: 'start' })
+  if (shown) pagerEl.value?.scrollIntoView({ block: 'start' })
   const now = document.activeElement as HTMLButtonElement | null
-  if (!now || now === document.body || now.disabled) tableCard.value?.querySelector<HTMLElement>('.tbl-foot button:not(:disabled)')?.focus()
+  if (!now || now === document.body || now.disabled) pagerEl.value?.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
 }
 
 /** The check-in time zone and reset hour, so "today" is the business day; the local date until they are read. */
@@ -592,14 +583,19 @@ useLiveEvents(2000, (msg) => {
   width: 5rem;
 }
 
-.tbl-foot > span:first-child {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
+/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.5rem;
 }
 
-.turn {
-  display: flex;
-  margin-left: auto;
+.pager > span {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 .import {
