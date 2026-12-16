@@ -451,6 +451,13 @@ async function change(item: ItemRow, what: ItemChange) {
       overflow-y: auto;
     }
 
+    /* Only the list and the table scroll, so each pane's heading stays. The pane itself scrolls only when what is
+       above them (studio mode's bar) leaves them no room. */
+    .pane:first-child :deep(.scene-list) {
+      min-height: 2.75rem;
+      overflow-y: auto;
+    }
+
     .items-scroll {
       min-height: 0;
       overflow: auto;
