@@ -32,7 +32,6 @@
               <th scope="col">{{ t('viewers.viewer') }}</th>
               <th scope="col">{{ t('viewers.role') }}</th>
               <th scope="col" class="num">{{ t('viewers.checkins') }}</th>
-              <th scope="col" class="num">{{ t('viewers.guessed') }}</th>
               <th scope="col">{{ t('viewers.lastSeen') }}</th>
               <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
             </tr>
@@ -50,7 +49,6 @@
                 </span>
               </td>
               <td :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
-              <td :data-label="t('viewers.guessed')" class="num">{{ v.guessed }}</td>
               <td :data-label="t('viewers.lastSeen')" class="muted">{{ v.lastSeen }}</td>
               <td class="end"><Button :label="t('viewers.details')" text size="small" data-details :aria-label="t('viewers.detailsLabel', { name: v.name })" @click="dialog?.open(v)" /></td>
             </tr>

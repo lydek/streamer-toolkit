@@ -34,7 +34,6 @@
               <th scope="col">{{ t('viewers.viewer') }}</th>
               <th scope="col">{{ t('viewers.role') }}</th>
               <th v-if="list.show_checkins" scope="col" class="num">{{ t('viewers.checkins') }}</th>
-              <th v-if="list.counter_name != null" scope="col" class="num">{{ list.counter_name }}</th>
               <th scope="col">{{ t('viewers.lastSeen') }}</th>
               <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
             </tr>
@@ -52,7 +51,6 @@
                 </span>
               </td>
               <td v-if="list.show_checkins" :data-label="t('viewers.checkins')" class="num">{{ v.checkins }}</td>
-              <td v-if="list.counter_name != null" :data-label="list.counter_name" class="num">{{ v.count }}</td>
               <td :data-label="t('viewers.lastSeen')" class="muted">{{ seenText(v.last_seen_at) }}</td>
               <td class="end"><Button :label="t('viewers.details')" text size="small" :aria-label="t('viewers.detailsLabel', { name: v.display_name })" @click="dialog?.open(v.twitch_user_id)" /></td>
             </tr>

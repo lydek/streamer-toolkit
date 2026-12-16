@@ -10,6 +10,6 @@ mod infrastructure;
 pub use application::StreamState;
 pub use infrastructure::{
     CounterValuesEvent, Counters, MarathonEvent, console_routes,
-    db::{MIGRATOR, first_viewer_counter, viewer_counters},
+    db::{MIGRATOR, viewer_counters},
     openapi, routes, start,
 };

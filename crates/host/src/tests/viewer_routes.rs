@@ -201,7 +201,9 @@ async fn the_list_searches_filters_and_pages_together_most_recently_seen_first()
     assert_eq!(ids(&all), ["5", "4", "3", "2", "1"]);
     assert_eq!((&all["matching"], &all["total"]), (&5.into(), &5.into()));
     assert_eq!(all["show_checkins"], true);
-    assert_eq!(all["counter_name"], serde_json::Value::Null);
+    // Per-viewer counts are on the counters page only.
+    assert!(all.get("counter_name").is_none());
+    assert!(all["items"][0].get("count").is_none());
 
     let second = get_list("?limit=2&offset=2").await;
     assert_eq!(ids(&second), ["3", "2"]);

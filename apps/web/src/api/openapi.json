@@ -28748,13 +28748,6 @@
           "show_checkins"
         ],
         "properties": {
-          "counter_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The first per-viewer counter's name; `null` without one (or with counters off)."
-          },
           "groups": {
             "type": [
               "array",
@@ -28804,7 +28797,6 @@
           "test",
           "group_ids",
           "checkins",
-          "count",
           "last_seen_at"
         ],
         "properties": {
@@ -28822,11 +28814,6 @@
             "format": "int64",
             "description": "Lifetime check-ins; 0 while check-ins are off.",
             "minimum": 0
-          },
-          "count": {
-            "type": "integer",
-            "format": "int64",
-            "description": "The count in the first per-viewer counter; 0 without one."
           },
           "display_name": {
             "type": "string"

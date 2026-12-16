@@ -26,7 +26,6 @@ const viewer = (id: string, more: Partial<Schemas['ViewerListItem']> = {}): Sche
   test: false,
   group_ids: [],
   checkins: 3,
-  count: 2,
   last_seen_at: new Date().toISOString(),
   ...more,
 })
@@ -42,7 +41,7 @@ const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll
 const query = () => get.mock.lastCall![1].params.query
 
 beforeEach(() => {
-  answer = { items: [viewer('1', { moderator: true, subscriber: true }), viewer('2', { last_seen_at: '2020-03-02T12:00:00.000Z' })], matching: 120, total: 120, groups: null, show_checkins: true, counter_name: '猜中' }
+  answer = { items: [viewer('1', { moderator: true, subscriber: true }), viewer('2', { last_seen_at: '2020-03-02T12:00:00.000Z' })], matching: 120, total: 120, groups: null, show_checkins: true }
   get = vi.fn(() => ok(structuredClone(answer)))
   post = vi.fn(() => ok({ viewers: 120 }))
   vi.spyOn(client, 'GET').mockImplementation(get as never)
@@ -56,10 +55,10 @@ enableAutoUnmount(afterEach)
 afterEach(() => vi.restoreAllMocks())
 
 describe('觀眾清單', () => {
-  it('lists viewers with their roles, check-ins, the first counter and when last seen', async () => {
+  it('lists viewers with their roles, check-ins and when last seen, and no counter column', async () => {
     const w = await page()
     expect(w.text()).toContain(t('viewers.summary', { n: 120 }))
-    expect(w.findAll('thead th').map((th) => th.text())).toEqual([t('viewers.viewer'), t('viewers.role'), t('viewers.checkins'), '猜中', t('viewers.lastSeen'), t('viewers.details')])
+    expect(w.findAll('thead th').map((th) => th.text())).toEqual([t('viewers.viewer'), t('viewers.role'), t('viewers.checkins'), t('viewers.lastSeen'), t('viewers.details')])
     const [first, second] = w.findAll('tbody tr')
     expect(first.findAll('.role').map((r) => r.text())).toEqual([t('viewers.roles.moderator'), t('viewers.roles.subscriber')])
     expect(first.text()).toContain(t('viewers.today'))
@@ -81,8 +80,8 @@ describe('觀眾清單', () => {
     expect(query()).toMatchObject({ role: undefined })
   })
 
-  it('leaves out the check-in and counter columns when there is nothing for them', async () => {
-    answer = { ...answer, show_checkins: false, counter_name: null }
+  it('leaves out the check-in column when there is nothing for it', async () => {
+    answer = { ...answer, show_checkins: false }
     const w = await page()
     expect(w.findAll('thead th')).toHaveLength(4)
   })

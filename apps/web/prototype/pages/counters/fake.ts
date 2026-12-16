@@ -83,7 +83,12 @@ export default {
     delete: (id) => void (viewerCounters = viewerCounters.filter((c) => c.id !== id)),
   },
   '/api/admin/counters/viewers/{id}/counts': { get: (id) => viewerCounters.find((c) => c.id === id)?.counts ?? [] },
-  '/api/admin/counters/viewers/{id}/search': { get: (id) => viewerCounters.find((c) => c.id === id)?.counts ?? [] },
+  '/api/admin/counters/viewers/{id}/search': {
+    get: (id, _body, query) => {
+      const q = (query.get('q') ?? '').toLowerCase()
+      return (viewerCounters.find((c) => c.id === id)?.counts ?? []).filter((c) => c.display_name.toLowerCase().includes(q))
+    },
+  },
   '/api/admin/counters/viewers/{id}/add': {
     post: (id, body) => {
       const counter = viewerCounters.find((c) => c.id === id)

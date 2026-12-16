@@ -81,38 +81,33 @@
             <InputText :id="`viewer-search-${counter.id}`" ref="searchInput" v-model="query" type="search" autocomplete="off" @input="searchSoon" />
           </div>
           <p v-if="query.trim() && found?.length === 0" class="muted">{{ t('counter.viewers.noMatch') }}</p>
-          <ul v-if="found?.length" class="viewers">
-            <li v-for="v in found" :key="v.twitch_user_id">
-              <span class="who">{{ t('counter.viewers.entry', { name: v.display_name, login: v.login }) }}</span>
-              <output class="value">{{ v.value }}</output>
-              <Button :label="t('counter.plusOne')" icon="pi pi-plus" size="small" @click="step(v, 1)" />
-              <Button
-                icon="pi pi-ellipsis-h"
-                text
-                size="small"
-                :aria-label="t('counter.more', { name: v.display_name })"
-                aria-haspopup="true"
-                @click="openMenu(v, $event)"
-              />
-            </li>
-          </ul>
-
-          <ol v-if="all" class="viewers">
-            <li v-if="!all.length">{{ t('counter.viewers.none') }}</li>
-            <li v-for="v in all" :key="v.twitch_user_id">
-              <span class="who">{{ t('counter.viewers.entry', { name: v.display_name, login: v.login }) }}</span>
-              <output class="value">{{ v.value }}</output>
-              <Button :label="t('counter.plusOne')" icon="pi pi-plus" size="small" @click="step(v, 1)" />
-              <Button
-                icon="pi pi-ellipsis-h"
-                text
-                size="small"
-                :aria-label="t('counter.more', { name: v.display_name })"
-                aria-haspopup="true"
-                @click="openMenu(v, $event)"
-              />
-            </li>
-          </ol>
+          <p v-else-if="rows?.length === 0" class="muted">{{ t('counter.viewers.none') }}</p>
+          <!-- Everyone's number, or only the searched-for viewers'. Not a <table>: the outer one's styles would reach it. -->
+          <div v-if="rows?.length" class="viewers" role="table" :aria-label="name.value.value">
+            <div class="vhead" role="row">
+              <span role="columnheader">{{ t('counter.viewers.person') }}</span>
+              <span role="columnheader" class="num">{{ t('counter.viewers.value') }}</span>
+              <span role="columnheader"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></span>
+            </div>
+            <div v-for="v in rows.slice(0, limit)" :key="v.twitch_user_id" class="vrow" role="row">
+              <span class="who" role="cell">{{ t('counter.viewers.entry', { name: v.display_name, login: v.login }) }}</span>
+              <span class="num" role="cell"><output class="value">{{ v.value }}</output></span>
+              <span class="acts" role="cell">
+                <Button :label="t('counter.plusOne')" icon="pi pi-plus" size="small" @click="step(v, 1)" />
+                <Button
+                  icon="pi pi-ellipsis-h"
+                  text
+                  size="small"
+                  :aria-label="t('counter.more', { name: v.display_name })"
+                  aria-haspopup="true"
+                  @click="openMenu(v, $event)"
+                />
+              </span>
+            </div>
+          </div>
+          <div v-if="rows && rows.length > limit">
+            <Button :label="t('counter.showAll', { n: rows.length })" text @click="limit = Infinity" />
+          </div>
           <Menu ref="menu" :model="menuItems" popup />
         </div>
       </td>
@@ -193,6 +188,8 @@ async function search() {
 
 // "See everyone": loaded when opened, `undefined` while closed.
 const all = shallowRef<Count[]>()
+const rows = computed(() => found.value ?? all.value)
+const limit = ref(50)
 async function loadAll() {
   all.value = await api(client.GET('/api/admin/counters/viewers/{id}/counts', path))
 }
@@ -301,23 +298,37 @@ async function remove() {
 }
 
 .viewers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  max-width: 40rem;
 }
 
-.viewers li {
-  display: flex;
-  flex-wrap: wrap;
+.vhead,
+.vrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5rem 8.5rem;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0;
 }
 
+.vhead {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+}
+
+.vrow {
+  border-top: 1px solid var(--p-surface-800);
+}
+
 .who {
-  flex: 1 1 10rem;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .buttons {
