@@ -4,7 +4,10 @@
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-timers">
-        <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
+        <div class="tbl-top">
+          <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
+          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
+        </div>
         <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
         <table v-else class="table">
           <thead>
@@ -41,12 +44,11 @@
         </table>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
-          <Button :label="t('bot.timers.add')" icon="pi pi-plus" text :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
         </div>
       </section>
     </div>
 
-    <AppDialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title">
+    <AppDialog ref="dialog" class="sheet timer-dialog" aria-labelledby="timer-title" @close="reveal">
       <template v-if="!deleting">
         <h2 id="timer-title">{{ t(editing ? 'bot.timers.editTitle' : 'bot.timers.addTitle') }}</h2>
         <form id="timer-form" class="form-grid" @submit.prevent="submit">
@@ -110,6 +112,7 @@ import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import { revealAdded } from './revealAdded'
 import { vFilled } from './validity'
 
 type Timer = Schemas['BotTimerView']
@@ -134,6 +137,12 @@ const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Timer>()
 const deleting = ref(false)
+// The timer just added, shown once the dialog has closed.
+let added = ''
+function reveal() {
+  if (added) revealAdded(`[data-timer="${added}"] td:last-child button`)
+  added = ''
+}
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
 const blank = (): Body => ({ name: '', message: '', every_minutes: 15, min_chat_lines: 10, enabled: true })
@@ -186,12 +195,13 @@ async function save(id: string | undefined, next: Body) {
   busy.value = true
   failed.value = ''
   try {
-    await api(
+    const saved = await api(
       id
         ? client.PUT('/api/admin/bot/timers/{id}', { params: { path: { id } }, body: next })
         : client.POST('/api/admin/bot/timers', { body: next }),
     )
     await load()
+    if (!id) added = saved.id
     return true
   } catch (e) {
     if (dialog.value?.isOpen) failed.value = message(e)

@@ -11,7 +11,10 @@
       <BotRefusal v-else-if="account?.state === 'signed_in' && account.refusal" :refusal="account.refusal" :login="account.login" />
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
-        <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
+        <div class="tbl-top">
+          <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
+          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
+        </div>
         <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length || others.length" class="table">
           <thead>
@@ -61,12 +64,11 @@
         </table>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
-          <Button :label="t('bot.commands.add')" icon="pi pi-plus" text :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
         </div>
       </section>
     </div>
 
-    <AppDialog ref="dialog" class="sheet command-dialog" aria-labelledby="cmd-title">
+    <AppDialog ref="dialog" class="sheet command-dialog" aria-labelledby="cmd-title" @close="reveal">
       <template v-if="!deleting">
         <h2 id="cmd-title">{{ t(editing ? 'bot.commands.editTitle' : 'bot.commands.addTitle') }}</h2>
         <form id="cmd-form" class="form-grid" @submit.prevent="clash || submit()">
@@ -149,6 +151,7 @@ import { COMMAND_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { twitchOverview } from './status'
 import { errorToast } from './toasts'
+import { revealAdded } from './revealAdded'
 import { vFilled } from './validity'
 
 type Command = Schemas['BotCommandView']
@@ -173,6 +176,12 @@ const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Command>()
 const deleting = ref(false)
+// The command just added, shown once the dialog has closed.
+let added = ''
+function reveal() {
+  if (added) revealAdded(`[data-command="${added}"] td:last-child button`)
+  added = ''
+}
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
 const blank: Body = { name: '', reply: '', allowed: 'everyone', cooldown_seconds: 30, viewer_cooldown_seconds: 0, enabled: true }
@@ -240,12 +249,13 @@ async function save(id: string | undefined, next: Body) {
   busy.value = true
   failed.value = ''
   try {
-    await api(
+    const saved = await api(
       id
         ? client.PUT('/api/admin/bot/commands/{id}', { params: { path: { id } }, body: next })
         : client.POST('/api/admin/bot/commands', { body: next }),
     )
     await load()
+    if (!id) added = saved.id
     return true
   } catch (e) {
     if (dialog.value?.isOpen) failed.value = message(e)
