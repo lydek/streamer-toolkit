@@ -119,6 +119,11 @@ void loadRewards()
   align-self: flex-start;
 }
 
+/* The import button sits above the list; the shared .stack has no bottom margin. */
+.stack {
+  margin-bottom: 0.75rem;
+}
+
 .master {
   display: grid;
   grid-template-columns: 8rem minmax(4rem, 20rem) 2.75rem;
