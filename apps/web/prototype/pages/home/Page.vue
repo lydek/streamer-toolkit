@@ -222,10 +222,10 @@
     <AlertsDrawer v-if="seen.has('alerts')" :title="moduleName('alerts')" />
     <RedemptionDrawer v-if="seen.has('redemption')" :title="moduleName('redemption')" :recent="recent" />
     <CheckinDrawer v-if="seen.has('checkin')" :title="moduleName('checkin')" :today="checkinToday" />
-    <!-- 呈現佇列 opens a drawer like the other tiles; the queue's own heading gives way to the drawer's title. -->
+    <!-- 呈現佇列 opens a drawer like the other tiles: one queue per overlay, each with its own skip and clear. -->
     <AppDrawer id="queue" :title="moduleName('queue')">
       <template #now>
-        <QueueArea :status="live.queue" in-drawer />
+        <QueueArea v-for="queueStage in QUEUE_STAGES" :key="queueStage" :stage="queueStage" :status="queueOf(queueStage)" />
       </template>
     </AppDrawer>
     <SoundDrawer v-if="seen.has('sound')" :title="moduleName('sound')" :sounds="sounds" />
@@ -267,6 +267,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
 import QueueArea from '../../../src/admin/QueueArea.vue'
+import { QUEUE_STAGES } from '../../../src/admin/queue'
 import StageCard from '../shell/StageCard.vue'
 import { testSound } from '../../../src/admin/simulate'
 import BlockClose from '../../../src/admin/BlockClose.vue'
@@ -400,6 +401,7 @@ const FAILED_PLAYS = ['sound_missing', 'off_air', 'declined', 'queue_full']
 const failedPlay = (item: Schemas['FeedItem']) => !!item.result && FAILED_PLAYS.includes(item.result.outcome)
 // shortcut: a feed item has no id to replay by; upgrade with the Host operation.
 const replay = () => toast.add(successToast(t('appBar.feed.replayed')))
+const queueOf = (stage: Schemas['Stage']) => live.value.queues?.find((q) => q.stage === stage)
 const live = useLiveEvents(2000, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()

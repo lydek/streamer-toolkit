@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type TileData, tileLines } from './homeLines'
+import type { Schemas } from './api'
+import { type TileData, queueLine, tileLines } from './homeLines'
 import { TILES } from './tiles'
 
 describe('tileLines', () => {
@@ -31,5 +32,23 @@ describe('tileLines', () => {
     const before = tileLines(data, (key) => key)
     expect(before.alerts).toEqual({ state: 'ready', text: 'alerts.empty' })
     expect(before.chat).toEqual({ state: 'ready', text: 'home.chatEmpty' })
+  })
+})
+
+describe('queueLine', () => {
+  const status = (stage: Schemas['Stage'], waiting: number, playing?: string): Schemas['QueueStatus'] => ({
+    stage,
+    current: playing ? { stage, subject: { kind: 'sound', sound: playing, viewer: 'Kai' }, showMs: 1000, startedAt: '', problem: null } : null,
+    waiting: Array.from({ length: waiting }, () => ({ stage, subject: { kind: 'sound' as const, sound: 'x', viewer: 'Kai' }, showMs: 1000, onAir: true })),
+    gapMs: 0,
+  })
+
+  it('counts what waits on every overlay and names what plays on each', () => {
+    const line = queueLine([status('alerts', 2, 'Bell'), status('checkin', 0), status('sound', 3, 'Pop')], (key) => key)
+    expect(line).toMatchObject({ state: 'ready', num: '5' })
+    expect(line).toMatchObject({ text: expect.stringContaining('Bell') })
+    expect(line).toMatchObject({ text: expect.stringContaining('Pop') })
+    expect(queueLine([status('alerts', 0), status('sound', 0)], (key) => key)).toMatchObject({ state: 'ready', text: 'home.queueIdle' })
+    expect(queueLine(undefined, (key) => key)).toEqual({ state: 'loading' })
   })
 })

@@ -2494,7 +2494,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancels every waiting item; the one playing finishes. Records (redemptions, check-ins) are not touched. */
+        /**
+         * Cancels every waiting item of one overlay's queue (`stage`) or of every queue; the ones playing finish. Records
+         *     (redemptions, check-ins) are not touched.
+         */
         post: operations["clear_queue"];
         delete?: never;
         options?: never;
@@ -2512,8 +2515,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ends the item playing; its overlay stops picture and sound at once, and the waiting items follow after the gap.
-         *     Records (redemptions, check-ins) are not touched.
+         * Ends the item playing on one overlay (`stage`) or on every overlay; the overlay stops picture and sound at once,
+         *     and the waiting items follow after the gap. Records (redemptions, check-ins) are not touched.
          */
         post: operations["skip_queue"];
         delete?: never;
@@ -2532,7 +2535,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Emergency stop: ends the item playing and cancels the waiting ones; overlays stop picture and sound at once.
+         * Emergency stop: ends the items playing and cancels the waiting ones on every overlay; overlays stop picture and sound at once.
          *     The SO clip player stops too and keeps its queue. Records (redemptions, check-ins) are not touched.
          */
         post: operations["stop_queue"];
@@ -7725,7 +7728,7 @@ export interface components {
             /** @description Tells apart the same clip queued twice. */
             entry: string;
         };
-        /** @description What the queue holds right now. */
+        /** @description What one overlay's queue holds right now. */
         QueueStatus: {
             current: components["schemas"]["Playing"] | null;
             /**
@@ -7733,6 +7736,8 @@ export interface components {
              * @description The pause after each item, in ms.
              */
             gapMs: number;
+            /** @description The overlay this queue belongs to. */
+            stage: components["schemas"]["Stage"];
             /** @description In the order they will play. */
             waiting: components["schemas"]["Waiting"][];
         };
@@ -16430,7 +16435,9 @@ export interface operations {
     };
     clear_queue: {
         parameters: {
-            query?: never;
+            query?: {
+                stage?: components["schemas"]["Stage"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -16449,7 +16456,9 @@ export interface operations {
     };
     skip_queue: {
         parameters: {
-            query?: never;
+            query?: {
+                stage?: components["schemas"]["Stage"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

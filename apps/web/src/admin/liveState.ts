@@ -1,6 +1,7 @@
 import { type ShallowRef, onScopeDispose, shallowReactive, shallowRef } from 'vue'
 import { MAX_MESSAGES, removes, type ChatEvent, type Incoming } from '../overlay/chat/chat'
 import { adminToken, type Schemas } from './api'
+import { withStage } from './queue'
 
 /** What the home page keeps from `/ws/overlay`. `loading` until the first snapshot, `failed` while disconnected. */
 export interface LiveState {
@@ -9,8 +10,8 @@ export interface LiveState {
   obs?: Schemas['ObsStatusPayload']
   /** Scenes, inputs and outputs; empty while OBS is not connected. */
   obsState?: Schemas['StreamingState']
-  /** What the presentation queue plays and holds. */
-  queue?: Schemas['QueueStatus']
+  /** What each overlay's presentation queue plays and holds, in `QUEUE_STAGES` order. */
+  queues?: Schemas['QueueStatus'][]
   /** Whether the broadcaster is live on Twitch, since when and for how many viewers. */
   stream?: Schemas['StreamStatusPayload']
   /** The background music player, with the time its position was taken. */
@@ -56,7 +57,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
       obs: msg.payload['obs.status'].at(-1)?.payload,
       clip: msg.payload['clip.state'].at(-1)?.payload,
       obsState: msg.payload['obs.state'].at(-1)?.payload,
-      queue: msg.payload['presentation.queue'].at(-1)?.payload,
+      queues: msg.payload['presentation.queue'].reduce<Schemas['QueueStatus'][]>((all, e) => withStage(all, e.payload), []),
       stream: msg.payload['stream.status'].at(-1)?.payload,
       bgm: msg.payload['bgm.player'].at(-1),
       counters: msg.payload['counter.values'].at(-1)?.payload.counters,
@@ -81,7 +82,7 @@ export function applyLive(state: LiveState, msg: Incoming): LiveState {
   if (msg.type === 'obs.status') next.obs = msg.payload
   if (msg.type === 'clip.state') next.clip = msg.payload
   if (msg.type === 'obs.state') next.obsState = msg.payload
-  if (msg.type === 'presentation.queue') next.queue = msg.payload
+  if (msg.type === 'presentation.queue') next.queues = withStage(next.queues, msg.payload)
   if (msg.type === 'stream.status') next.stream = msg.payload
   if (msg.type === 'bgm.player') next.bgm = msg
   if (msg.type === 'counter.values') next.counters = msg.payload.counters

@@ -100,16 +100,19 @@ function alertLine(p: Schemas['AlertPayload'], t: T): string {
   return p.kind === 'subscribe' && p.tier ? t('appBar.tile.subscribed', { name: p.userName, tier: p.tier }) : alertTitle(p)
 }
 
-/** The small 呈現佇列 tile: how many wait, and what plays. */
-export function queueLine(q: Schemas['QueueStatus'] | undefined, t: T): Line {
-  if (!q) return { state: 'loading' }
+/** The small 呈現佇列 tile: how many wait on every overlay together, and what plays. */
+export function queueLine(queues: Schemas['QueueStatus'][] | undefined, t: T): Line {
+  if (!queues) return { state: 'loading' }
   // The old tile words an alert as 阿凱訂閱特效; its lists say 特效「阿凱 訂閱了」 (queue.item).
-  const playing = q.current?.subject
-  const what = playing?.kind === 'alert' && playing.alert === 'subscribe' ? t('appBar.tile.subAlert', { viewer: playing.viewer }) : playing && subjectText(playing)
-  const text = q.current
-    ? `${t('queue.playing')}：${what} · ${t('appBar.tile.seconds', { n: Math.round(q.current.showMs / 1000) })}`
-    : t('home.queueIdle')
-  return { state: 'ready', num: count(q.waiting.length), unit: t('home.units.queue'), text }
+  const playing = queues.flatMap((q) => {
+    if (!q.current) return []
+    const subject = q.current.subject
+    const what = subject.kind === 'alert' && subject.alert === 'subscribe' ? t('appBar.tile.subAlert', { viewer: subject.viewer }) : subjectText(subject)
+    return [`${what} · ${t('appBar.tile.seconds', { n: Math.round(q.current.showMs / 1000) })}`]
+  })
+  const text = playing.length ? `${t('queue.playing')}：${playing.join('、')}` : t('home.queueIdle')
+  const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
+  return { state: 'ready', num: count(waiting), unit: t('home.units.queue'), text }
 }
 
 export function recentLine(r: Loaded<{ items: RedemptionRecord[] }>, t: T): Line {
@@ -171,7 +174,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
     summary: block,
     fulfill: block,
     stats: d.stats,
-    queue: queueLine(d.live.queue, t),
+    queue: queueLine(d.live.queues, t),
     chat:
       status === 'open'
         ? {

@@ -63,6 +63,16 @@ describe('the console page', () => {
     expect(live.chat[0].id).toBe('m6')
   })
 
+  it('keeps the latest queue status of each overlay', () => {
+    const queue = (seq: number, stage: string, waiting: number) => ({ type: 'presentation.queue', seq, payload: { stage, current: null, waiting: new Array(waiting).fill({}), gapMs: 0 } })
+    let live = applyLive(emptyLive(), { type: 'snapshot', seq: 3, payload: { 'presentation.queue': [queue(1, 'alerts', 2), queue(2, 'sound', 1)] } })
+    live = applyLive(live, queue(4, 'alerts', 0))
+    expect(live.queues?.map((q) => [q.stage, q.waiting.length]).sort()).toEqual([
+      ['alerts', 0],
+      ['sound', 1],
+    ])
+  })
+
   it('says what plays, for how long, and when a break ends', () => {
     expect(playingText({ kind: 'alert', alert: 'follow', viewer: 'Kai' } as never)).toBe('Kai 的通知')
     expect(playingText({ kind: 'alert', alert: 'gift', viewer: null } as never)).toBe('一則通知')

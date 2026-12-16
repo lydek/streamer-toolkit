@@ -211,10 +211,10 @@
     <AlertsDrawer v-if="seen.has('alerts')" :title="moduleName('alerts')" />
     <RedemptionDrawer v-if="seen.has('redemption')" :title="moduleName('redemption')" :recent="recent" />
     <CheckinDrawer v-if="seen.has('checkin')" :title="moduleName('checkin')" :today="checkinToday" />
-    <!-- 呈現佇列 opens a drawer like the other tiles; the queue's own heading gives way to the drawer's title. -->
+    <!-- 呈現佇列 opens a drawer like the other tiles: one queue per overlay, each with its own skip and clear. -->
     <AppDrawer id="queue" :title="moduleName('queue')">
       <template #now>
-        <QueueArea :status="live.queue" in-drawer />
+        <QueueArea v-for="queueStage in QUEUE_STAGES" :key="queueStage" :stage="queueStage" :status="queueOf(queueStage)" />
       </template>
     </AppDrawer>
     <SoundDrawer v-if="seen.has('sound')" :title="moduleName('sound')" :sounds="sounds" />
@@ -268,6 +268,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import SelectButton from 'openvue/selectbutton'
 import { useToast } from 'openvue/usetoast'
 import QueueArea from './QueueArea.vue'
+import { QUEUE_STAGES } from './queue'
 import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
@@ -382,6 +383,7 @@ const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadChec
   (e) => drawerFailed(e),
 )
 const songsChanged = ref(0)
+const queueOf = (stage: Schemas['Stage']) => live.value.queues?.find((q) => q.stage === stage)
 const live = useLiveEvents(2000, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()

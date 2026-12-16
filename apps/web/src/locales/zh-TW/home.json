@@ -60,6 +60,11 @@
     "clear": "清空排隊",
     "playing": "播放中",
     "anonymous": "匿名觀眾",
+    "stage": {
+      "alerts": "特效",
+      "checkin": "打卡",
+      "sound": "音效"
+    },
     "item": {
       "alert": "特效：{viewer} {action}",
       "card": "打卡卡片：{viewer} {stamps}/{slots}",

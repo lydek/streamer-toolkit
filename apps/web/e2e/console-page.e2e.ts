@@ -23,7 +23,7 @@ const snapshot = (overrides: Record<string, unknown[]> = {}) => ({
     'twitch.status': [{ type: 'twitch.status', seq: 1, payload: { status: { state: 'signed_in' }, eventsub_connected: true, irc_connected: true } }],
     'obs.status': [{ type: 'obs.status', seq: 2, payload: { state: 'connected', reason: null } }],
     'stream.status': [{ type: 'stream.status', seq: 3, payload: { state: 'live', startedAt: new Date(Date.now() - 3_600_000).toISOString(), viewers: 3 } }],
-    'presentation.queue': [{ type: 'presentation.queue', seq: 4, payload: { current: null, waiting: [], gapMs: 1000 } }],
+    'presentation.queue': [{ type: 'presentation.queue', seq: 4, payload: { stage: 'alerts', current: null, waiting: [], gapMs: 1000 } }],
     'obs.state': [{ type: 'obs.state', seq: 5, payload: { scene: '遊戲', scenes: [{ name: '遊戲', items: [] }, { name: '聊天', items: [] }], inputs: [], streaming: true, recording: false, studioMode: false, preview: null, transitions: [], transition: null } }],
     'counter.values': [{ type: 'counter.values', seq: 6, payload: { counters: [{ id: 'k', name: '死亡次數', value: 12 }] } }],
     'screen.break': [{ type: 'screen.break', seq: 7, payload: { shown: false, text: '休息', endText: '', endsAt: null, mode: 'minutes', minutes: 10, untilTime: '20:00' } }],

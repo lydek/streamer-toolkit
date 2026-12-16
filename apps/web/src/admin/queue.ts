@@ -1,6 +1,15 @@
 import { i18n } from '../i18n'
 import type { Schemas } from './api'
 
+/** The overlays that have a queue, in the order the home page lists them. */
+export const QUEUE_STAGES: Schemas['Stage'][] = ['alerts', 'checkin', 'sound']
+
+/** `queues` with `status` taking its stage's place, in `QUEUE_STAGES` order. */
+export function withStage(queues: Schemas['QueueStatus'][] | undefined, status: Schemas['QueueStatus']): Schemas['QueueStatus'][] {
+  const rest = (queues ?? []).filter((q) => q.stage !== status.stage)
+  return [...rest, status].sort((a, b) => QUEUE_STAGES.indexOf(a.stage) - QUEUE_STAGES.indexOf(b.stage))
+}
+
 /** About how long until everything in the queue has played, in ms, at `now` (the Host runs on this machine). */
 export function waitMs(status: Schemas['QueueStatus'] | undefined, now: number): number {
   if (!status) return 0
