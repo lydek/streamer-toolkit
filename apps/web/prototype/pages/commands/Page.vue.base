@@ -151,7 +151,7 @@ import { COMMAND_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { twitchOverview } from './status'
 import { errorToast } from './toasts'
-import { revealAdded } from './revealAdded'
+import { revealFocus } from './revealFocus'
 import { vFilled } from './validity'
 
 type Command = Schemas['BotCommandView']
@@ -179,7 +179,7 @@ const deleting = ref(false)
 // The command just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) revealAdded(`[data-command="${added}"] td:last-child button`)
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${added}"] td:last-child button`))
   added = ''
 }
 // 試試看 starts afresh each time the dialog opens.

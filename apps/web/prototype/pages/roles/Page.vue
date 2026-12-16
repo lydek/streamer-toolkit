@@ -2,6 +2,10 @@
   <!-- 自訂身分組: the streamer's own viewer groups. Drawn ahead of its backend. -->
   <FullPage>
     <div class="tbl-wrap">
+      <div class="tbl-top">
+        <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
+        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="add" />
+      </div>
       <table class="table">
         <thead>
           <tr>
@@ -27,10 +31,9 @@
       </table>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
-        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" text @click="add" />
       </div>
     </div>
-    <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title">
+    <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title" @close="reveal">
       <form @submit.prevent="save">
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
@@ -63,6 +66,7 @@ import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
 import DangerConfirm from '../chat-log/DangerConfirm.vue'
@@ -80,6 +84,12 @@ const editing = ref<Group>()
 const name = ref('')
 const color = ref('')
 const error = ref('')
+// A group was just added: its row is last, and is shown once the dialog has closed.
+let added = false
+function reveal() {
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>('.table tbody tr:last-child [data-edit]'))
+  added = false
+}
 
 function open(group?: Group) {
   editing.value = group
@@ -109,12 +119,12 @@ async function save() {
   const edited = editing.value
   if (edited) Object.assign(edited, { name: value, color: color.value })
   else groups.push({ name: value, color: color.value, count: 0, show: true })
+  added = !edited
   const at = edited ? groups.indexOf(edited) : -1
   dialog.value?.close()
   toast.add(successToast(t('viewers.groups.saved', { name: value })))
   await nextTick()
   if (edited) document.querySelectorAll<HTMLElement>('[data-edit]')[at]?.focus()
-  else addButton.value?.$el.focus()
 }
 
 function askRemove() {

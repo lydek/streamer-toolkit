@@ -1,6 +1,6 @@
 <template>
   <!-- 虛擬形象 › an interaction: its name, 1 to 5 steps and what starts it. 測試 sends the form as it is now, saved or not. -->
-  <AppDialog ref="dialog" data-fields class="sheet vtp-dialog" aria-labelledby="vtp-title">
+  <AppDialog ref="dialog" data-fields class="sheet vtp-dialog" aria-labelledby="vtp-title" @close="onClose">
     <template v-if="!deleting">
       <h2 id="vtp-title">{{ t(editing ? 'avatar.editTitle' : 'avatar.addTitle') }}</h2>
       <form id="vtp-form" class="form-grid" @submit.prevent="submit">
@@ -147,7 +147,13 @@ import { filled, vFilled } from '../../../src/admin/validity'
 type Interaction = Schemas['InteractionBody']
 
 defineProps<{ running?: string | null }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; added: [id: string] }>()
+// A new interaction is announced once the dialog has closed and given focus back, so the page can move focus to its row.
+let added = ''
+function onClose() {
+  if (added) emit('added', added)
+  added = ''
+}
 const { t } = useI18n()
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
@@ -271,13 +277,15 @@ async function submit() {
   busy.value = true
   try {
     const id = editing.value?.id
-    await api(
+    const saved = await api(
       id
         ? client.PUT('/api/admin/avatar/interactions/{id}', { params: { path: { id } }, body: body() })
         : client.POST('/api/admin/avatar/interactions', { body: body() }),
     )
+    if (!id) added = saved?.id ?? ''
     dialog.value?.close()
-    emit('changed')
+    // A new interaction is loaded by the page's @added handler, which also brings it into view.
+    if (id) emit('changed')
   } catch (e) {
     failed.value = message(e)
   } finally {

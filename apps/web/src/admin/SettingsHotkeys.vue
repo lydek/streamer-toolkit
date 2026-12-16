@@ -1,7 +1,10 @@
 <template>
   <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. -->
   <p v-if="!view" class="muted">{{ loadText }}</p>
-  <FormPanel v-else>
+  <FormPanel v-else :heading="t('hotkeys.list')">
+    <template #aside>
+      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" :disabled="saving" @click="add" />
+    </template>
     <FormRow :label="t('hotkeys.global')" label-id="hk-global" end>
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
@@ -36,9 +39,6 @@
         </span>
       </li>
     </ul>
-    <template #foot>
-      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" text :disabled="saving" @click="add" />
-    </template>
   </FormPanel>
   <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" :targets="targets" @save="saved" />
 </template>
