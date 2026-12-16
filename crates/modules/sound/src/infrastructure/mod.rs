@@ -14,7 +14,10 @@ use toolkit_core::{
 };
 use utoipa::{OpenApi, ToSchema};
 
-use crate::{application::SoundService, domain::Cue};
+use crate::{
+    application::SoundService,
+    domain::{Cue, CuePoint},
+};
 use toolkit_core::time::{self, Timestamp};
 
 pub use http::{console_routes, file_routes, routes};
@@ -27,14 +30,70 @@ pub struct PlaySound {
 }
 
 impl PlaySound {
-    /// `None` when nothing from the library plays.
+    /// `Some` for a single library sound; `None` for anything else (see [`SoundCue::from_cue`]).
     pub fn from_cue(cue: Cue) -> Option<Self> {
         match cue {
             Cue::File { id, volume } => Some(Self {
                 url: format!("/sounds/{id}"),
                 volume,
             }),
+            _ => None,
+        }
+    }
+}
+
+/// One sound start of a combo's timeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TimelinePoint {
+    /// The member's file (`/sounds/{id}`).
+    pub url: String,
+    /// Milliseconds after the timeline begins.
+    pub at_ms: u64,
+    /// 0–100 (%): the step's volume times the combo's and the master volume (never the member's own).
+    pub volume: u8,
+}
+
+/// A combo as the whole timeline: the overlay schedules every point itself, so the sounds overlap exactly as
+/// planned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayTimeline {
+    /// In start order; the members still in the library, so it may be empty.
+    pub timeline: Vec<TimelinePoint>,
+    /// Where the last sound ends; the Host holds the presentation queue this long.
+    pub duration_ms: u64,
+}
+
+/// What a sound payload plays: one library sound, or a combo's timeline. A single sound is `{url, volume}`, as it
+/// was before combos.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(untagged)]
+pub enum SoundCue {
+    Sound(PlaySound),
+    Timeline(PlayTimeline),
+}
+
+impl SoundCue {
+    /// `None` when nothing from the library plays.
+    pub fn from_cue(cue: Cue) -> Option<Self> {
+        match cue {
+            file @ Cue::File { .. } => PlaySound::from_cue(file).map(Self::Sound),
+            Cue::Timeline { points, length, .. } => Some(Self::Timeline(PlayTimeline {
+                timeline: points.into_iter().map(Into::into).collect(),
+                duration_ms: u64::try_from(length.as_millis()).unwrap_or(u64::MAX),
+            })),
             Cue::BuiltIn { .. } | Cue::Silent => None,
+        }
+    }
+}
+
+impl From<CuePoint> for TimelinePoint {
+    fn from(p: CuePoint) -> Self {
+        Self {
+            url: format!("/sounds/{}", p.id),
+            at_ms: p.at_ms,
+            volume: p.volume,
         }
     }
 }
@@ -57,7 +116,7 @@ pub struct SoundPlayEvent {
     seq: u64,
     occurred_at: String,
     source: Source,
-    payload: PlaySound,
+    payload: SoundCue,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -105,7 +164,7 @@ impl SoundService {
             data_dir,
             modules,
             presenter,
-            move |id, volume, source| publish_play(&bus, id, volume, source),
+            move |cue, source| publish_play(&bus, cue, source),
             move || publish_stopped(&stopping),
         )
     }
@@ -122,11 +181,8 @@ fn publish_stopped(bus: &EventBus) {
     });
 }
 
-fn publish_play(bus: &EventBus, id: &str, volume: u8, source: Source) {
-    let payload = PlaySound::from_cue(Cue::File {
-        id: id.into(),
-        volume,
-    });
+fn publish_play(bus: &EventBus, cue: Cue, source: Source) {
+    let payload = SoundCue::from_cue(cue);
     bus.publish(Event {
         id: uuid::Uuid::now_v7().to_string(),
         event_type: PLAY,
@@ -150,6 +206,12 @@ pub enum AlertSound {
         url: String,
         volume: u8,
     },
+    /// A combo: every sound with its start time, played as one timeline.
+    #[serde(rename_all = "camelCase")]
+    Timeline {
+        timeline: Vec<TimelinePoint>,
+        duration_ms: u64,
+    },
 }
 
 impl From<Cue> for AlertSound {
@@ -160,6 +222,10 @@ impl From<Cue> for AlertSound {
             Cue::File { id, volume } => Self::File {
                 url: format!("/sounds/{id}"),
                 volume,
+            },
+            Cue::Timeline { points, length, .. } => Self::Timeline {
+                timeline: points.into_iter().map(Into::into).collect(),
+                duration_ms: u64::try_from(length.as_millis()).unwrap_or(u64::MAX),
             },
         }
     }

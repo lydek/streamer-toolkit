@@ -4375,6 +4375,12 @@ export interface components {
             url: string;
             /** Format: int32 */
             volume: number;
+        } | {
+            /** Format: int64 */
+            durationMs: number;
+            /** @enum {string} */
+            kind: "timeline";
+            timeline: components["schemas"]["TimelinePoint"][];
         };
         /**
          * @description Which built-in template the alert overlay shows.
@@ -5850,7 +5856,7 @@ export interface components {
             full: boolean;
             /** Format: int32 */
             slots: number;
-            sound: components["schemas"]["PlaySound"] | null;
+            sound: components["schemas"]["SoundCue"] | null;
             /**
              * Format: int32
              * @description Stamps on the current card, out of `slots`.
@@ -7585,6 +7591,19 @@ export interface components {
         /** @enum {string} */
         PlayStateName: "stopped" | "playing" | "paused";
         /**
+         * @description A combo as the whole timeline: the overlay schedules every point itself, so the sounds overlap exactly as
+         *     planned.
+         */
+        PlayTimeline: {
+            /**
+             * Format: int64
+             * @description Where the last sound ends; the Host holds the presentation queue this long.
+             */
+            durationMs: number;
+            /** @description In start order; the members still in the library, so it may be empty. */
+            timeline: components["schemas"]["TimelinePoint"][];
+        };
+        /**
          * @description The player's state. The playing states are estimates from the clip's length: the embed reports nothing back.
          * @enum {string}
          */
@@ -8741,6 +8760,11 @@ export interface components {
              */
             volume: number;
         };
+        /**
+         * @description What a sound payload plays: one library sound, or a combo's timeline. A single sound is `{url, volume}`, as it
+         *     was before combos.
+         */
+        SoundCue: components["schemas"]["PlaySound"] | components["schemas"]["PlayTimeline"];
         SoundDuration: {
             /**
              * Format: int32
@@ -8780,7 +8804,7 @@ export interface components {
         SoundPlayEvent: {
             id: string;
             occurredAt: string;
-            payload: components["schemas"]["PlaySound"];
+            payload: components["schemas"]["SoundCue"];
             /** Format: int64 */
             seq: number;
             source: components["schemas"]["Source"];
@@ -9132,6 +9156,21 @@ export interface components {
          * @enum {string}
          */
         TestOverlay: "counter" | "marathon";
+        /** @description One sound start of a combo's timeline. */
+        TimelinePoint: {
+            /**
+             * Format: int64
+             * @description Milliseconds after the timeline begins.
+             */
+            atMs: number;
+            /** @description The member's file (`/sounds/{id}`). */
+            url: string;
+            /**
+             * Format: int32
+             * @description 0–100 (%): the step's volume times the combo's and the master volume (never the member's own).
+             */
+            volume: number;
+        };
         /** @description One imported track. `title` is broadcaster text: render it as text. Its file is `GET /music/{id}`. */
         Track: {
             /**

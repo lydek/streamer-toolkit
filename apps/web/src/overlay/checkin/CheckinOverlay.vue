@@ -146,7 +146,8 @@ async function show(p: Stamped, messageId?: string) {
   // A preview keeps its card on screen, silently.
   if (preview) return
   hide = setTimeout(clearCards, p.durationMs)
-  if (p.sound) playSound(p.sound.url, p.sound.volume)
+  // A combo's timeline is not played yet.
+  if (p.sound && 'url' in p.sound) playSound(p.sound.url, p.sound.volume)
 }
 
 function clearCards() {

@@ -748,6 +748,69 @@ mod tests {
         assert_eq!(payload["sound"]["kind"], "built_in");
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn an_alert_timed_by_a_combo_shows_for_its_timeline_and_sends_all_of_it() {
+        use toolkit_core::settings::{ComboStep, SoundEntry, SoundKind};
+        let (tmp, _, alerts, mut rx) = setup();
+        alerts.set_seconds("follow", None).unwrap();
+        // The member's file is there; the combo plays it 3 times, 200 ms apart.
+        std::fs::create_dir_all(tmp.path().join("sounds")).unwrap();
+        std::fs::write(
+            tmp.path().join("sounds").join(format!("{SOUND_ID}.wav")),
+            b"RIFF",
+        )
+        .unwrap();
+        toolkit_core::settings::update(tmp.path(), |s| {
+            s.sound.library.push(SoundEntry {
+                id: SOUND_ID.into(),
+                label: "Ding".into(),
+                volume: 40,
+                format: "wav".into(),
+                duration_ms: Some(1000),
+                ..Default::default()
+            });
+            s.sound.library.push(SoundEntry {
+                id: "combo-1".into(),
+                label: "Ding x3".into(),
+                volume: 100,
+                kind: SoundKind::Combo,
+                steps: vec![ComboStep::Sound {
+                    sound_id: SOUND_ID.into(),
+                    volume: 100,
+                    repeat: 3,
+                    gap_ms: 200,
+                }],
+                ..Default::default()
+            });
+            s.sound
+                .slots
+                .insert("alert.follow".into(), "combo-1".into());
+        })
+        .unwrap();
+
+        alerts.receive(
+            alert("follow", Some("Fan"), AlertKind::Follow),
+            Source::Twitch,
+        );
+        let event = next(&mut rx).await;
+        let payload = &event["payload"];
+        // The last of three starts at 400 ms and ends at 1400 ms; the alert shows that long, not as a missing file.
+        assert_eq!(payload["durationMs"], 1400);
+        // As for any library sound: the alert's own time is the fallback if the sound cannot play.
+        assert_eq!(payload["fallbackDurationMs"], 6000);
+        let at = |at_ms: u64| serde_json::json!({ "url": format!("/sounds/{SOUND_ID}"), "atMs": at_ms, "volume": 100 });
+        assert_eq!(
+            payload["sound"],
+            serde_json::json!({ "kind": "timeline", "timeline": [at(0), at(200), at(400)], "durationMs": 1400 })
+        );
+        let typed: crate::AlertEvent = serde_json::from_value(event.clone()).unwrap();
+        assert_eq!(
+            serde_json::to_value(typed).unwrap(),
+            event,
+            "the schema type matches the bus"
+        );
+    }
+
     #[tokio::test]
     async fn a_display_time_update_without_seconds_is_refused() {
         use tower::ServiceExt;

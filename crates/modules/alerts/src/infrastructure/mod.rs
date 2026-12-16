@@ -61,7 +61,7 @@ impl AlertsService {
             move |alert, source, length, cue| {
                 let now = sounds.alert(alert.kind.name());
                 let cue = cue.map_or(now.clone(), |timed| timed_cue(timed, now));
-                let missing = matches!(&cue, Cue::File { id, .. } if sounds.file_missing(id));
+                let missing = sounds.cue_missing(&cue);
                 bus.publish(Event {
                     id: alert.id.clone(),
                     event_type: ALERT,
@@ -251,6 +251,27 @@ fn timed_cue(timed: Cue, now: Cue) -> Cue {
     let same = match (&timed, &now) {
         (Cue::BuiltIn { .. }, Cue::BuiltIn { .. }) | (_, Cue::Silent) => true,
         (Cue::File { id: a, .. }, Cue::File { id: b, .. }) => a == b,
+        // A combo edited since it was queued is another sound: its steps may now outlast the time the alert shows.
+        (
+            Cue::Timeline {
+                id: a,
+                points: pa,
+                length: la,
+            },
+            Cue::Timeline {
+                id: b,
+                points: pb,
+                length: lb,
+            },
+        ) => {
+            a == b
+                && la == lb
+                && pa.len() == pb.len()
+                && pa
+                    .iter()
+                    .zip(pb)
+                    .all(|(x, y)| (&x.id, x.at_ms) == (&y.id, y.at_ms))
+        }
         _ => false,
     };
     if same { now } else { timed }
@@ -345,5 +366,35 @@ mod tests {
         // Another sound may be longer than the alert shows.
         assert_eq!(timed_cue(file("a", 60), file("b", 30)), file("a", 60));
         assert_eq!(timed_cue(built_in(60), file("b", 30)), built_in(60));
+    }
+
+    #[test]
+    fn a_combo_edited_after_the_alert_queued_keeps_the_timeline_it_was_timed_by() {
+        let combo = |points: &[(&str, u64)], volume, length_ms| Cue::Timeline {
+            id: "duo".into(),
+            points: points
+                .iter()
+                .map(|(id, at_ms)| sound::CuePoint {
+                    id: (*id).into(),
+                    at_ms: *at_ms,
+                    volume,
+                })
+                .collect(),
+            length: std::time::Duration::from_millis(length_ms),
+        };
+        let queued = combo(&[("a", 0), ("a", 300)], 60, 1000);
+        // Only the volume changed: the volume set now is used.
+        let louder = combo(&[("a", 0), ("a", 300)], 90, 1000);
+        assert_eq!(timed_cue(queued.clone(), louder.clone()), louder);
+        // Steps edited so it runs longer, or starts sounds elsewhere: the one the alert was timed by plays.
+        assert_eq!(
+            timed_cue(queued.clone(), combo(&[("a", 0), ("a", 9000)], 60, 10_000)),
+            queued
+        );
+        assert_eq!(
+            timed_cue(queued.clone(), combo(&[("a", 0), ("b", 300)], 60, 1000)),
+            queued
+        );
+        assert_eq!(timed_cue(queued.clone(), Cue::Silent), Cue::Silent);
     }
 }
