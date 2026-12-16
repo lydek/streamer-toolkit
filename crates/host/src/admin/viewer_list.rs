@@ -1,5 +1,4 @@
-//! 觀眾清單: the viewer directory's list, with each module's own numbers put beside it (check-in totals, the first
-//! per-viewer counter), and the sync of Twitch roles from the channel's moderator, VIP and subscriber lists.
+//! 觀眾清單: the viewer directory's list, with check-in totals put beside it, and the sync of Twitch roles from the channel's moderator, VIP and subscriber lists.
 
 use super::rewards::broadcaster_with;
 use super::stream_info::urlencode;
@@ -78,8 +77,6 @@ pub(crate) struct ViewerListItem {
     group_ids: Vec<String>,
     /// Lifetime check-ins; 0 while check-ins are off.
     checkins: u64,
-    /// The count in the first per-viewer counter; 0 without one.
-    count: i64,
     last_seen_at: String,
 }
 
@@ -96,9 +93,6 @@ pub(crate) struct ViewerList {
     groups: Option<Vec<ViewerGroupTag>>,
     /// Whether check-ins are on, so their totals are worth a column.
     show_checkins: bool,
-    /// The first per-viewer counter's name; `null` without one (or with counters off).
-    #[schema(nullable)]
-    counter_name: Option<String>,
 }
 
 pub(super) fn storage_error(e: impl std::fmt::Display) -> Response {
@@ -170,24 +164,12 @@ pub(super) async fn list_viewer_directory(
         },
         false => Default::default(),
     };
-    let counter = match s.modules.is_enabled(modules::COUNTER) {
-        true => match counter::first_viewer_counter(&s.db, &ids).await {
-            Ok(counter) => counter,
-            Err(e) => return storage_error(e),
-        },
-        false => None,
-    };
-    let (counter_name, counts) = counter.map_or_else(
-        || (None, Default::default()),
-        |(name, counts)| (Some(name), counts),
-    );
     let items = page
         .items
         .into_iter()
         .map(|v| ViewerListItem {
             group_ids: memberships.remove(&v.twitch_user_id).unwrap_or_default(),
             checkins: totals.get(&v.twitch_user_id).copied().unwrap_or(0),
-            count: counts.get(&v.twitch_user_id).copied().unwrap_or(0),
             twitch_user_id: v.twitch_user_id,
             login: v.login,
             display_name: v.display_name,
@@ -206,7 +188,6 @@ pub(super) async fn list_viewer_directory(
         total: page.all,
         groups,
         show_checkins,
-        counter_name,
     })
     .into_response()
 }

@@ -372,7 +372,6 @@
     },
     "searchButton": "搜尋",
     "empty": "還沒有觀眾資料；觀眾聊天、追隨或兌換後會列在這裡。",
-    "guessed": "死亡次數猜中",
     "noMatch": "找不到符合的觀眾",
     "summary": "{n} 位觀眾",
     "summaryGroups": "{n} 位觀眾 · {groups} 個自訂身分組",

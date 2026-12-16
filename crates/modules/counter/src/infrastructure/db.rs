@@ -16,35 +16,6 @@ const SEARCH_LIMIT: u32 = 20;
 
 pub static MIGRATOR: Migrator = sqlx::migrate!();
 
-/// The first per-viewer counter (by creation) and what these Twitch users have in it; `None` without one.
-pub async fn first_viewer_counter(
-    pool: &SqlitePool,
-    twitch_user_ids: &[String],
-) -> Result<Option<(String, std::collections::HashMap<String, i64>)>, sqlx::Error> {
-    let Some((id, name)): Option<(String, String)> =
-        sqlx::query_as("SELECT id, name FROM counter_viewer_counters ORDER BY id LIMIT 1")
-            .fetch_optional(pool)
-            .await?
-    else {
-        return Ok(None);
-    };
-    if twitch_user_ids.is_empty() {
-        return Ok(Some((name, Default::default())));
-    }
-    let mut q = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-        "SELECT twitch_user_id, value FROM counter_viewer_counts WHERE counter_id = ",
-    );
-    q.push_bind(id);
-    q.push(" AND twitch_user_id IN (");
-    let mut list = q.separated(", ");
-    for user in twitch_user_ids {
-        list.push_bind(user);
-    }
-    q.push(")");
-    let rows: Vec<(String, i64)> = q.build_query_as().fetch_all(pool).await?;
-    Ok(Some((name, rows.into_iter().collect())))
-}
-
 /// Every per-viewer counter (oldest first) with what this Twitch user has in it, 0 when nothing.
 pub async fn viewer_counters(
     pool: &SqlitePool,

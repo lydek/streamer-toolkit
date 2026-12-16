@@ -9399,8 +9399,6 @@ export interface components {
             user_name: string;
         };
         ViewerList: {
-            /** @description The first per-viewer counter's name; `null` without one (or with counters off). */
-            counter_name?: string | null;
             /** @description Every custom group, for the tags and the filter; `null` with custom groups off. */
             groups?: components["schemas"]["ViewerGroupTag"][] | null;
             /** @description Most recently seen first. */
@@ -9427,11 +9425,6 @@ export interface components {
              * @description Lifetime check-ins; 0 while check-ins are off.
              */
             checkins: number;
-            /**
-             * Format: int64
-             * @description The count in the first per-viewer counter; 0 without one.
-             */
-            count: number;
             display_name: string;
             /** @description The custom groups they are in; empty with custom groups off. */
             group_ids: string[];

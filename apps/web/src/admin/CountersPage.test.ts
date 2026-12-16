@@ -230,7 +230,7 @@ describe('CountersPage per-viewer counts', () => {
     await row().get('#viewer-search-v1').setValue('fish')
     await vi.advanceTimersByTimeAsync(300)
     await flushPromises()
-    const results = row().findAll('ul.viewers li')
+    const results = row().findAll('.viewers .vrow')
     expect(results.map((r) => r.get('.who').text())).toEqual([
       t('counter.viewers.entry', { name: '小魚', login: 'fish' }),
       t('counter.viewers.entry', { name: '魚骨', login: 'fishbone' }),
@@ -243,7 +243,7 @@ describe('CountersPage per-viewer counts', () => {
     })
     expect(get).toHaveBeenCalledWith('/api/admin/counters/viewers')
 
-    await row().findAll('ul.viewers li')[0].get(`[aria-label="${t('counter.more', { name: '小魚' })}"]`).trigger('click')
+    await row().findAll('.viewers .vrow')[0].get(`[aria-label="${t('counter.more', { name: '小魚' })}"]`).trigger('click')
     const minus = row().getComponent(Menu).props('model')!.find((i) => i.label === t('counter.minusOne'))!
     minus.command!({} as never)
     await flushPromises()
@@ -258,7 +258,7 @@ describe('CountersPage per-viewer counts', () => {
     const wrapper = await page()
     await wrapper.findAll('button').find((b) => b.text() === t('counter.viewers.showAll'))!.trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('ol.viewers li').map((r) => r.get('.value').text())).toEqual(['3', '2'])
+    expect(wrapper.findAll('.viewers .vrow').map((r) => r.get('.value').text())).toEqual(['3', '2'])
 
     await wrapper.get('#new-viewer-counter-name').setValue('猜中')
     await wrapper.get('#new-viewer-counter-name').element.closest('form')!.dispatchEvent(new Event('submit'))

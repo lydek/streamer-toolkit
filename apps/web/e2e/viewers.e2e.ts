@@ -36,7 +36,7 @@ async function mockViewers(page: Page, items: unknown[], more: Record<string, un
   const roles: (string | null)[] = []
   await page.route('**/api/admin/viewers?*', (r) => {
     roles.push(new URL(r.request().url()).searchParams.get('role'))
-    return r.fulfill({ json: { items, matching: items.length, total: items.length, groups: null, show_checkins: false, counter_name: null } })
+    return r.fulfill({ json: { items, matching: items.length, total: items.length, groups: null, show_checkins: false } })
   })
   return roles
 }

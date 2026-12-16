@@ -209,6 +209,8 @@
       "add": "新增每人計數",
       "addShort": "新增",
       "column": "計數",
+      "person": "觀眾",
+      "value": "數字",
       "totalCol": "總和",
       "total": "總和 {n}",
       "top": "前三名",
