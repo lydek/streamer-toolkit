@@ -331,21 +331,29 @@ input[type='range'] {
   padding: 0.625rem 0.75rem;
 }
 
-/* A long table scrolls inside its card with its column names pinned at the top. `overflow-x: auto` above makes
-   `overflow-y` auto too, so `position: sticky` binds to .tbl-wrap, not to the page: the card needs a height limit
-   to scroll at all (only a card whose table is its direct child: the 設定檔 comparison scrolls inside its own `.scroll`). The names need a solid background so the rows do not show through. The corner of the pinned
-   action column sits above both the names and the pinned cells. Not on a narrow page, where the names are gone. */
+/* A long table has no scrollbar of its own: the page scrolls, and the column names pin under the app bar and the
+   page's title. `overflow-x: auto` above makes a scroll box, which `position: sticky` would bind to, so a card whose
+   table fits it (`data-fits`, fitTables.ts) clips instead. A wider table keeps scrolling sideways and its names scroll
+   away with the page. `:where`: a card that scrolls by its own rule (the scenes' two panes) keeps it. The names need a
+   solid background so the rows do not show through. The corner of the pinned action column sits above both the names
+   and the pinned cells. Not on a narrow page, where the names are gone. */
 @container view not (max-width: 45rem) {
-  .tbl-wrap:has(> .table) {
-    max-height: max(18rem, 70dvh);
-    /* A row focused with Shift+Tab stops right under the pinned names; keep it out from under them. */
-    scroll-padding-top: 2.75rem;
+  .tbl-wrap:where([data-fits]) {
+    overflow-x: clip;
+    /* Keeps the names' and pinned cells' z-indexes inside the card: names pushed out by the table's end slide under
+       the page's title, not over it. */
+    isolation: isolate;
   }
 
-  /* `:where`: a table that pins its names itself (the scenes, OBS sources and 來源 tables) keeps its own rule. */
-  :where(.tbl-wrap > .table) thead th {
+  /* A row focused with Shift+Tab stops under the pinned names, not behind them. */
+  :where(.tbl-wrap > .table) tbody * {
+    scroll-margin-top: 2.75rem;
+  }
+
+  /* `:where`: a table that pins its names itself (the scenes and 來源 tables) keeps its own rule. */
+  :where(.tbl-wrap[data-fits] > .table) thead th {
     position: sticky;
-    top: 0;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
     z-index: 2;
     background: var(--p-surface-900);
     /* With `border-collapse: collapse` the heading's own bottom border stays behind when it is pinned. */

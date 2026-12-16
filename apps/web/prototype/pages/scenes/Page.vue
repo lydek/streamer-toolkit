@@ -687,10 +687,6 @@ tbody th,
   white-space: nowrap;
 }
 
-.items-scroll {
-  overflow-x: auto;
-}
-
 /* The scene list and the items table fill their card's width (the card is a .stack, which keeps children to their
    own width). */
 .pane > :deep(.scene-list),

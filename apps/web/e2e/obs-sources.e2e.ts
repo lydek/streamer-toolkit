@@ -16,17 +16,33 @@ async function open(page: Page, tabs?: 'bottom') {
   await expect(page.locator('tbody th[scope="row"]').first()).toHaveCSS('user-select', 'none')
 }
 
-/** Whether the page itself (not the table) scrolls. */
+/** Whether the page itself scrolls. */
 const pageScrolls = (page: Page) => page.evaluate(() => document.scrollingElement!.scrollHeight > document.scrollingElement!.clientHeight + 1)
+
+/** What scrolls up and down inside the page: nothing should, the page's scrollbar is the only one. */
+const innerScrollers = (page: Page) =>
+  page.locator('main, main *').evaluateAll((els) =>
+    els
+      .filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
+      .map((e) => `${e.tagName}.${e.className}`),
+  )
+
+/** How far the table's end is below the bottom tab bar's top, with the page scrolled to its end. */
+async function tableEndPastBar(page: Page) {
+  await page.evaluate(() => scrollTo(0, document.scrollingElement!.scrollHeight))
+  const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
+  return table!.y + table!.height - bar!.y
+}
 
 for (const [width, height] of [
   [1440, 900],
   [800, 900],
 ] as const) {
-  test(`at ${width}×${height} only the table scrolls, and its head and buttons stay on one line`, async ({ page }) => {
+  test(`at ${width}×${height} only the page scrolls, and the table's head and buttons stay on one line`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await open(page)
-    expect(await pageScrolls(page)).toBe(false)
+    expect(await pageScrolls(page)).toBe(true)
+    expect(await innerScrollers(page)).toEqual([])
     const oneLine = await page.locator('thead th, tbody .end button').evaluateAll((els) =>
       els.filter((e) => e.getBoundingClientRect().height > 0).every((e) => {
         const line = parseFloat(getComputedStyle(e).lineHeight) || 20
@@ -37,27 +53,23 @@ for (const [width, height] of [
   })
 }
 
-test('with the tab bar at the bottom the table still ends above it and only the table scrolls', async ({ page }) => {
+test('with the tab bar at the bottom the table ends above it and only the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await open(page, 'bottom')
-  const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
-  expect(table!.y + table!.height).toBeLessThanOrEqual(bar!.y)
-  expect(await pageScrolls(page)).toBe(false)
+  await expect.poll(() => tableEndPastBar(page)).toBeLessThanOrEqual(0)
+  expect(await pageScrolls(page)).toBe(true)
+  expect(await innerScrollers(page)).toEqual([])
 })
 
-test('with a notice above it (OBS reconnecting) the table still ends above the bottom tab bar and only the table scrolls', async ({ page }) => {
+test('with a notice above it (OBS reconnecting) the table still ends above the bottom tab bar and only the page scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await open(page, 'bottom')
   // The notice comes after the page laid out, as when OBS drops mid-session.
   await pushAdmin(page, { id: 'o', type: 'obs.status', version: 1, seq: 50, occurredAt: '', source: 'obs', payload: { state: 'reconnecting', reason: null } })
   await expect(page.locator('main > .banner.page')).toBeVisible()
-  await expect
-    .poll(async () => {
-      const [table, bar] = await Promise.all([page.locator('.table-scroll').boundingBox(), page.locator('#bottom-tabs').boundingBox()])
-      return table!.y + table!.height - bar!.y
-    })
-    .toBeLessThanOrEqual(0)
-  expect(await pageScrolls(page)).toBe(false)
+  await expect.poll(() => tableEndPastBar(page)).toBeLessThanOrEqual(0)
+  expect(await pageScrolls(page)).toBe(true)
+  expect(await innerScrollers(page)).toEqual([])
 })
 
 test('a short window scrolls the whole page instead', async ({ page }) => {

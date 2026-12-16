@@ -81,6 +81,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
 import { useDrawer } from '../../../src/admin/drawer'
+import { useFittingTables } from '../../../src/admin/fitTables'
 import { featureOfPage, servicesOf, useModules } from '../../../src/admin/features'
 import { TILES } from '../../../src/admin/tiles'
 import { servicesDown, twitchOverview } from '../../../src/admin/status'
@@ -117,6 +118,7 @@ const NO_CHIP = new Set(['/card-style', '/checkin-rules'])
 const showChip = computed(() => !!props.overlay && props.intro == null && !NO_CHIP.has(route.path))
 const { error } = useDrawer()
 const root = ref<HTMLElement>()
+useFittingTables(root)
 const look = computed(() => TILES.find((tile) => tile.id === props.tile))
 const page = computed(() => tabPage(route.path))
 // Two pages the old prototype titles after their section, not their own tab.
