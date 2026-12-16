@@ -188,8 +188,33 @@ type OnAir = Box<dyn Fn(Stage) -> bool + Send + Sync>;
 struct Lane {
     waiting: VecDeque<Item>,
     current: Option<Playing>,
+    /// Set while `current` is on its overlay.
+    show: Option<Show>,
     /// The queue turned an item away since it last took one; logged once per full spell.
     full: bool,
+}
+
+/// The show time of an item. What ends the item is decided here, under the lock: its player may wake up late, with
+/// its timer and a skip or stop both ready.
+struct Show {
+    ends: tokio::time::Instant,
+    /// The skip or stop that came before `ends`; `None`: it shows for its whole time.
+    cut: Option<Outcome>,
+}
+
+impl Lane {
+    /// The item's show time has passed, whether or not its player has noticed yet.
+    fn time_is_up(&self) -> bool {
+        self.show
+            .as_ref()
+            .is_some_and(|show| show.ends <= tokio::time::Instant::now())
+    }
+
+    fn cut(&mut self, by: Outcome) {
+        if let Some(show) = &mut self.show {
+            show.cut.get_or_insert(by);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -292,9 +317,14 @@ impl Presenter {
             .into_iter()
             .filter(|s| only.is_none_or(|o| o == *s))
         {
-            let Some(playing) = state.lanes[stage.index()].current.take() else {
+            let lane = &mut state.lanes[stage.index()];
+            if lane.time_is_up() {
+                continue;
+            }
+            let Some(playing) = lane.current.take() else {
                 continue;
             };
+            lane.cut(Outcome::Skipped);
             any = true;
             self.publish(&state, stage);
             self.skips[stage.index()].send_modify(|n| *n += 1);
@@ -322,7 +352,11 @@ impl Presenter {
         let mut playing = false;
         for lane in &mut state.lanes {
             dropped.extend(lane.waiting.drain(..));
-            playing |= lane.current.take().is_some();
+            let current = lane.current.take();
+            if !lane.time_is_up() {
+                playing |= current.is_some();
+                lane.cut(Outcome::Stopped);
+            }
         }
         let cancelled = dropped.len();
         for stage in Stage::ALL {
@@ -454,6 +488,12 @@ async fn play(presenter: Arc<Presenter>, stage: Stage) {
             } else {
                 present()
             };
+            if shown != Shown::No {
+                state.lanes[lane].show = Some(Show {
+                    ends: tokio::time::Instant::now() + show,
+                    cut: None,
+                });
+            }
             if shown == Shown::WithoutSound
                 && let Some(playing) = &mut state.lanes[lane].current
             {
@@ -462,7 +502,7 @@ async fn play(presenter: Arc<Presenter>, stage: Stage) {
             }
             shown
         };
-        let outcome = match (ended, shown) {
+        let mut outcome = match (ended, shown) {
             (Some(outcome), _) => outcome,
             (None, Shown::No) => Outcome::Declined,
             (None, shown) => {
@@ -470,17 +510,28 @@ async fn play(presenter: Arc<Presenter>, stage: Stage) {
                     Shown::WithoutSound => Outcome::SoundMissing,
                     _ => Outcome::Played,
                 };
+                let ends = presenter.state.lock().unwrap().lanes[lane]
+                    .show
+                    .as_ref()
+                    .map(|show| show.ends);
+                // Only wakes the player; the outcome is read under the lock below. The stop is watched on a clone, so
+                // the gap still sees it.
+                let mut stopped = stops.clone();
                 tokio::select! {
-                    _ = tokio::time::sleep(show) => full,
-                    _ = stops.changed() => Outcome::Stopped,
-                    _ = skips.changed() => Outcome::Skipped,
+                    _ = tokio::time::sleep_until(ends.expect("set when it was shown")) => {}
+                    _ = stopped.changed() => {}
+                    _ = skips.changed() => {}
                 }
+                full
             }
         };
         // The item is over when it ends, so a skip or stop in the gap after it cannot touch its outcome.
         {
             let mut state = presenter.state.lock().unwrap();
             state.lanes[lane].current = None;
+            if let Some(cut) = state.lanes[lane].show.take().and_then(|show| show.cut) {
+                outcome = cut;
+            }
             presenter.publish(&state, stage);
         }
         report(done, outcome);

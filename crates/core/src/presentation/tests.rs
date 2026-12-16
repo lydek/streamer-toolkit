@@ -606,6 +606,45 @@ async fn each_item_is_told_what_became_of_it() {
     assert_eq!(rest, [(5, Outcome::Stopped), (7, Outcome::Stopped)]);
 }
 
+/// Blocking the thread of this single-threaded runtime lets the show time pass while the player cannot run, so
+/// what ends the item is decided by when the skip or stop came, not by which wake the player sees first.
+#[tokio::test]
+async fn a_skip_or_stop_after_the_show_time_is_up_does_not_end_the_item() {
+    let show = Duration::from_millis(200);
+    let skip: fn(&Presenter) -> bool = |p| p.skip(None, |_| panic!("nothing to announce"));
+    let stop: fn(&Presenter) -> bool = |p| p.stop(|playing, _| assert!(!playing)).0;
+    for end in [skip, stop] {
+        let presenter = Presenter::start(Duration::from_millis(1), |_| true);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let (out_tx, mut outcomes) = mpsc::unbounded_channel();
+        presenter.push(Item {
+            show,
+            done: Some(Box::new(move |o| out_tx.send(o).unwrap())),
+            ..item(Stage::Sound, 0, &tx, 0)
+        });
+        rx.recv().await.unwrap();
+        std::thread::sleep(show + Duration::from_millis(50));
+        assert!(!end(&presenter), "it had finished");
+        assert_eq!(outcomes.recv().await.unwrap(), Outcome::Played);
+    }
+}
+
+/// The other way round: the skip came in time and only the player is late.
+#[tokio::test]
+async fn a_skip_before_the_show_time_is_up_counts_even_when_the_player_runs_late() {
+    let presenter = Presenter::start(Duration::from_millis(1), |_| true);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (out_tx, mut outcomes) = mpsc::unbounded_channel();
+    presenter.push(Item {
+        done: Some(Box::new(move |o| out_tx.send(o).unwrap())),
+        ..item(Stage::Sound, 500, &tx, 0)
+    });
+    rx.recv().await.unwrap();
+    assert!(presenter.skip(None, |_| {}));
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(outcomes.recv().await.unwrap(), Outcome::Skipped);
+}
+
 #[test]
 fn reporting_records_the_outcome_then_reports_what_played_once_connected() {
     let reporter = PlayedReporter::default();
