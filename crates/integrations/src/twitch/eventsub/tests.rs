@@ -389,6 +389,92 @@ async fn a_notification_the_old_connection_sends_after_the_new_welcome_still_arr
     task.abort();
 }
 
+/// The new connection's removal is handled first; the message it takes down arrives from the old one afterwards.
+#[tokio::test]
+async fn a_message_the_old_connection_sends_after_the_new_one_removed_it_is_dropped() {
+    let removals = [
+        (
+            CHAT_DELETE,
+            json!({"broadcaster_user_id":"42","message_id":"c-late"}),
+        ),
+        (
+            CHAT_CLEAR_USER,
+            json!({"broadcaster_user_id":"42","target_user_id":"7"}),
+        ),
+        (CHAT_CLEAR, json!({"broadcaster_user_id":"42"})),
+    ];
+    for (kind, event) in removals {
+        let removed = Arc::new(tokio::sync::Notify::new());
+        let old = {
+            let removed = removed.clone();
+            move |ws: WebSocketUpgrade, State(f): State<Fake>| async move {
+                ws.on_upgrade(move |mut socket| async move {
+                    send(&mut socket, welcome("s1")).await;
+                    let base = f.base.lock().unwrap().replace("http://", "ws://");
+                    send(
+                        &mut socket,
+                        json!({"metadata":{"message_type":"session_reconnect","message_id":"r1"},
+                        "payload":{"session":{"id":"s1","reconnect_url":format!("{base}/ws2")}}})
+                        .to_string(),
+                    )
+                    .await;
+                    removed.notified().await;
+                    send(&mut socket, chat("late", "c-late", "#1E90FF")).await;
+                    // Read after the message, so its delivery says the message has been handled.
+                    let raid = json!({"from_broadcaster_user_id":"9","from_broadcaster_user_login":"raider",
+                                      "from_broadcaster_user_name":"Raider","viewers":42});
+                    send(&mut socket, notification("after", "channel.raid", raid)).await;
+                    hold_open(socket).await;
+                })
+            }
+        };
+        let new = move |ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(move |mut socket| async move {
+                send(&mut socket, welcome("s2")).await;
+                send(&mut socket, notification("removal", kind, event)).await;
+                hold_open(socket).await;
+            })
+        };
+        let fake = Fake::default();
+        let app = Router::new()
+            .route("/ws", any(old))
+            .route("/ws2", any(new))
+            .route("/helix/eventsub/subscriptions", post(subscribe))
+            .with_state(fake.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        *fake.base.lock().unwrap() = base.clone();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let config = tls::client_config().unwrap();
+        let http = tls::https_client(config.clone());
+        let (chat_tx, mut chats) = mpsc::unbounded_channel();
+        let (alert_tx, mut alerts) = mpsc::unbounded_channel();
+        let task = tokio::spawn(
+            EventSub {
+                url: format!("{}/ws", base.replace("http://", "ws://")),
+                helix: Helix::new(&format!("{base}/helix"), signed_in_auth(http.clone()), http),
+                tls: config,
+                deliver: Arc::new(move |m| chat_tx.send(m.id).unwrap()),
+                deliver_alert: Arc::new(move |_| alert_tx.send(()).unwrap()),
+                deliver_redemption: Arc::new(|_| {}),
+                deliver_stream: Arc::new(|_| {}),
+                deliver_contest: Arc::new(|_| {}),
+                deliver_removal: Arc::new(move |_, _| {
+                    removed.notify_one();
+                    Box::pin(async {})
+                }),
+                connected: Arc::new(|_| {}),
+            }
+            .run(),
+        );
+        next(&mut alerts).await;
+        assert_eq!(chats.try_recv().ok(), None, "{kind}");
+        task.abort();
+        server.abort();
+    }
+}
+
 #[tokio::test]
 async fn delivers_chat_and_alerts_once_and_follows_reconnect() {
     let (base, fake) = fake_twitch().await;
