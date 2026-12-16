@@ -94,6 +94,10 @@
 
     <AppDialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title">
       <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
+      <form class="add-category" @submit.prevent="addCategory">
+        <InputText v-model="newCategory" v-filled :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
+        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
+      </form>
       <ul class="categories">
         <li v-for="c in categories" :key="c.id" :data-category="c.id">
           <InputText
@@ -106,10 +110,6 @@
           <Button icon="pi pi-trash" text data-delete-category :aria-label="t('songList.deleteCategory', { name: c.name })" @click="askDeleteCategory($event, c)" />
         </li>
       </ul>
-      <form class="add-category" @submit.prevent="addCategory">
-        <InputText v-model="newCategory" v-filled :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
-        <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
-      </form>
       <div class="buttons sheet-actions">
         <Button :label="t('songList.done')" @click="categoryDialog?.close()" />
       </div>
@@ -172,6 +172,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { lastSungText } from '../../../src/admin/lastSung'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import DangerConfirm from '../chat-log/DangerConfirm.vue'
@@ -374,11 +375,14 @@ function askDeleteCategory(e: Event, c: Category) {
     },
   })
 }
-const addCategory = () =>
-  run(async () => {
-    await api(client.POST('/api/admin/song-list/categories', { body: { name: newCategory.value.trim(), requestable: true } }))
+async function addCategory() {
+  let id: string | undefined
+  await run(async () => {
+    id = (await api(client.POST('/api/admin/song-list/categories', { body: { name: newCategory.value.trim(), requestable: true } })))?.id
     newCategory.value = ''
   })
+  if (id) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('.categories li')].find((li) => li.dataset.category === id)?.querySelector('input'))
+}
 
 function edit(s?: Song) {
   editing.value = s
@@ -581,7 +585,7 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 }
 
 .add-category {
-  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
 }
 
 .unsure {

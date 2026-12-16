@@ -22,10 +22,7 @@
     </section>
 
     <section v-if="part === 'player'" class="section rules-section" aria-labelledby="music-rules">
-      <div class="sec-head">
-        <h2 id="music-rules" class="sr-only">{{ t('music.rules.heading') }}</h2>
-        <span class="muted">{{ t('music.rules.hint') }}</span>
-      </div>
+      <h2 id="music-rules" class="sr-only">{{ t('music.rules.heading') }}</h2>
       <SceneRules
         v-if="library"
         :rules="library.scene_rules"
@@ -34,7 +31,9 @@
         :playing-rule="playingRule"
         @saved="load"
         @error="report"
-      />
+      >
+        <span class="muted">{{ t('music.rules.hint') }}</span>
+      </SceneRules>
     </section>
 
     <section v-if="part === 'library'" class="section" aria-labelledby="music-library">
@@ -77,8 +76,29 @@
     </section>
 
     <section v-if="part === 'playlists'" class="section" aria-labelledby="music-playlists">
-      <h2 id="music-playlists" class="sr-only">{{ t('music.playlists') }}</h2>
-      <div class="tbl-wrap playlists-wrap">
+      <div class="sec-head lib-head playlists-head">
+        <h2 id="music-playlists" class="sr-only">{{ t('music.playlists') }}</h2>
+        <span class="muted">{{ t('music.playlistFootHint') }}</span>
+        <Button
+          ref="addPlaylistBtn"
+          class="push"
+          :label="t('music.addPlaylist')"
+          icon="pi pi-plus"
+          :aria-expanded="addingPlaylist"
+          @click="toggleAddPlaylist"
+        />
+      </div>
+      <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
+        <div class="field">
+          <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
+          <InputText id="new-playlist" ref="nameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
+        </div>
+        <div class="form-actions">
+          <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="creating" />
+          <Button :label="t('music.cancel')" text @click="closeAddPlaylist" />
+        </div>
+      </form>
+      <div v-if="library" class="tbl-wrap playlists-wrap">
         <table v-if="library?.playlists.length" class="table">
           <thead>
             <tr>
@@ -97,29 +117,8 @@
             @error="report"
           />
         </table>
-        <div v-else-if="library" class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('music.noPlaylists') }}</b></div>
-        <div class="tbl-foot">
-          <span class="muted">{{ t('music.playlistFootHint') }}</span>
-          <Button
-            ref="addPlaylistBtn"
-            :label="t('music.addPlaylist')"
-            icon="pi pi-plus"
-            text
-            :aria-expanded="addingPlaylist"
-            @click="toggleAddPlaylist"
-          />
-        </div>
+        <div v-else class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('music.noPlaylists') }}</b></div>
       </div>
-      <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
-        <div class="field">
-          <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
-          <InputText id="new-playlist" ref="nameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
-        </div>
-        <div class="form-actions">
-          <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="creating" />
-          <Button :label="t('music.cancel')" text @click="closeAddPlaylist" />
-        </div>
-      </form>
     </section>
   </FullPage>
 </template>
@@ -142,6 +141,7 @@ import MusicRow from '../../../src/admin/MusicRow.vue'
 import { addOverlay, obsProblems, overlayRows, useObsSources } from '../../../src/admin/obsSources'
 import { keepFocus } from '../../../src/admin/page'
 import PlaylistRow from '../../../src/admin/PlaylistRow.vue'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import SceneRules from './SceneRules.vue'
 import { vFilled } from '../../../src/admin/validity'
 
@@ -247,10 +247,11 @@ async function choose(files: File[]) {
 async function create() {
   creating.value = true
   try {
-    await api(client.POST('/api/admin/music/playlists', { body: { name: newName.value } }))
+    const made = await api(client.POST('/api/admin/music/playlists', { body: { name: newName.value } }))
     newName.value = ''
-    void closeAddPlaylist()
+    await closeAddPlaylist()
     await load()
+    void revealFocus(() => document.querySelector<HTMLElement>(`[aria-controls="playlist-detail-${made?.id}"]`))
   } catch (e) {
     report(e)
   } finally {
@@ -319,6 +320,10 @@ void refresh()
 
 .push {
   margin-left: auto;
+}
+
+.playlists-head {
+  max-width: 56rem;
 }
 
 .scene-pill {

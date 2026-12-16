@@ -18,6 +18,7 @@
           <Checkbox v-model="open" input-id="mr-open" binary />
           <label for="mr-open">{{ t('musicRequests.open') }}</label>
         </span>
+        <Button data-settings :label="t('musicRequests.settings')" icon="pi pi-cog" severity="secondary" @click="toast.add(infoToast(t('musicRequests.settingsHint')))" />
       </div>
       <div class="tbl-wrap">
         <table v-if="preview && requests.length" class="table">
@@ -65,7 +66,6 @@
         <div v-else class="empty"><i class="pi pi-youtube" aria-hidden="true"></i><b>{{ t('musicRequests.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
-          <Button :label="t('musicRequests.settings')" icon="pi pi-cog" text @click="toast.add(infoToast(t('musicRequests.settingsHint')))" />
         </div>
       </div>
     </div>
@@ -106,7 +106,7 @@ const root = ref<HTMLElement>()
 const focusAct = (act: string, from: number) =>
   nextTick(() => {
     const acts = [...(root.value?.querySelectorAll<HTMLElement>(`[data-act="${act}"]`) ?? [])]
-    const target = acts[from] ?? acts[acts.length - 1] ?? root.value?.querySelector<HTMLElement>('.tbl-foot button')
+    const target = acts[from] ?? acts[acts.length - 1] ?? root.value?.querySelector<HTMLElement>('[data-settings]')
     target?.focus()
   })
 function remove(r: Songs['musicRequests'][number]) {

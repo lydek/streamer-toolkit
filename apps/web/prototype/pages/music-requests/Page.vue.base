@@ -14,6 +14,7 @@
           <Checkbox input-id="mr-open" binary disabled />
           <label for="mr-open">{{ t('musicRequests.open') }}</label>
         </span>
+        <Button class="push" :label="t('musicRequests.settings')" severity="secondary" disabled />
       </div>
       <div class="tbl-wrap">
         <table v-if="preview" class="table">
@@ -49,7 +50,6 @@
         <div v-else class="empty"><i class="pi pi-youtube" aria-hidden="true"></i><b>{{ t('musicRequests.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
-          <Button :label="t('musicRequests.settings')" text disabled />
         </div>
       </div>
     </div>
@@ -88,6 +88,10 @@ if (import.meta.env.DEV) void import('./preview/songs').then((m) => (preview.val
 
 .acts {
   text-align: end;
+}
+
+.push {
+  margin-left: auto;
 }
 
 .check {
