@@ -37,6 +37,10 @@ export default {
       const has = (value: string, key: string) => value.toLowerCase().includes(query.get(key)?.toLowerCase() ?? '')
       const status = query.get('status')
       const found = items.filter((r) => has(r.user_name, 'viewer') && has(r.reward_title, 'reward') && (!status || r.status === status))
+      const keys = { time: 'redeemed_at', viewer: 'user_name', reward: 'reward_title', cost: 'reward_cost', status: 'status' } as const
+      const key = keys[(query.get('sort') ?? 'time') as keyof typeof keys]
+      const way = query.get('order') === 'asc' ? 1 : -1
+      found.sort((a, b) => way * (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0))
       const offset = Number(query.get('offset') ?? 0)
       const limit = Number(query.get('limit') ?? 50)
       return { items: found.slice(offset, offset + limit), total: found.length, failed_writes: 2 }

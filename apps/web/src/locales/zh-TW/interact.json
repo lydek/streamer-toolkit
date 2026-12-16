@@ -1,4 +1,12 @@
 {
+  "pager": {
+    "sortBy": "排序欄位",
+    "asc": "由小到大",
+    "desc": "由大到小",
+    "size": "每頁筆數",
+    "rows": "{n} 筆",
+    "jump": "跳到頁"
+  },
   "redemption": {
     "fulfil": "標成完成",
     "line": "{name}・{reward}",

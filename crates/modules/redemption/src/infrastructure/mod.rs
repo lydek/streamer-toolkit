@@ -814,6 +814,81 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sorts_by_each_column_in_both_directions() {
+        let pool = seeded().await;
+        for (id, cost) in [
+            ("r-1", 300),
+            ("r-2", 100),
+            ("r-3", 500),
+            ("r-4", 200),
+            ("r-5", 400),
+        ] {
+            sqlx::query(
+                "UPDATE redemption_records SET reward_cost = ? WHERE twitch_redemption_id = ?",
+            )
+            .bind(cost)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let cases = [
+            // Without parameters, and with the defaults spelled out: the order the list always had.
+            ("", ["Carol", "Al_ice", "小明", "Bob", "Alice"]),
+            (
+                "?sort=time&order=desc",
+                ["Carol", "Al_ice", "小明", "Bob", "Alice"],
+            ),
+            ("?order=asc", ["Alice", "Bob", "小明", "Al_ice", "Carol"]),
+            // Names ignore ASCII case.
+            (
+                "?sort=viewer&order=asc",
+                ["Al_ice", "Alice", "Bob", "Carol", "小明"],
+            ),
+            (
+                "?sort=viewer&order=desc",
+                ["小明", "Carol", "Bob", "Alice", "Al_ice"],
+            ),
+            // Equal values are newest first, in either direction.
+            (
+                "?sort=reward&order=asc",
+                ["Al_ice", "Carol", "Bob", "Alice", "小明"],
+            ),
+            (
+                "?sort=reward&order=desc",
+                ["小明", "Carol", "Bob", "Alice", "Al_ice"],
+            ),
+            (
+                "?sort=cost&order=asc",
+                ["Bob", "Al_ice", "Alice", "Carol", "小明"],
+            ),
+            ("?sort=cost", ["小明", "Carol", "Alice", "Al_ice", "Bob"]),
+            (
+                "?sort=status&order=asc",
+                ["小明", "Bob", "Al_ice", "Alice", "Carol"],
+            ),
+            (
+                "?sort=status&order=desc",
+                ["Carol", "Al_ice", "Alice", "Bob", "小明"],
+            ),
+        ];
+        for (query, expected) in cases {
+            let (status, page) = get(&pool, query).await;
+            assert_eq!(status, 200, "{query}");
+            assert_eq!(names(&page), expected, "{query}");
+        }
+        // The order is over all records, not within a page.
+        let (_, page) = get(&pool, "?sort=cost&order=asc&limit=2&offset=2").await;
+        assert_eq!(names(&page), ["Alice", "Carol"]);
+    }
+
+    #[tokio::test]
+    async fn the_largest_page_is_100() {
+        let (status, _) = get(&pool().await, "?limit=100").await;
+        assert_eq!(status, 200);
+    }
+
+    #[tokio::test]
     async fn empty_database_lists_nothing() {
         let (status, page) = get(&pool().await, "").await;
         assert_eq!(status, 200);
@@ -833,6 +908,9 @@ mod tests {
             "?limit=0",
             "?limit=101",
             "?offset=-1",
+            "?sort=user_input",
+            "?sort=redeemed_at;DROP",
+            "?order=sideways",
         ] {
             let (status, body) = get(&pool, query).await;
             assert_eq!(status, 400, "{query}");

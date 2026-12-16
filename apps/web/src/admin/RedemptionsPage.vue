@@ -59,13 +59,11 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
-      <nav v-if="pages > 1" class="pager" :aria-label="t('redemption.pages')">
-        <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
-        <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
-        <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text :disabled="pageIndex + 1 >= pages" @click="go(1)" />
-      </nav>
+      <TablePager :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
       <RedemptionList
         layout="table"
+        :sort="sort"
+        @sort="resort"
         :records="page.items"
         :empty="filtered ? t('redemption.noMatch') : t('redemption.empty')"
         :empty-icon="filtered ? 'pi-filter-slash' : 'pi-gift'"
@@ -76,7 +74,7 @@
         </template>
       </RedemptionList>
       <!-- A page emptied by a change (its records handled elsewhere) keeps a way back. -->
-      <Button v-if="!page.items.length && pageIndex > 0" :label="t('redemption.previous')" icon="pi pi-angle-left" text @click="go(-1)" />
+      <Button v-if="!page.items.length && pageIndex > 0" :label="t('redemption.previous')" icon="pi pi-angle-left" text @click="turn(pageIndex - 1)" />
     </template>
   </FullPage>
 </template>
@@ -93,7 +91,9 @@ import { useAppEventsState } from './appEvents'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import RedemptionList from './RedemptionList.vue'
-import { type Filters, type RedemptionStatus, STATUSES, changesRecords, noFilters, pageCount, redemptionQuery } from './redemptions'
+import { DEFAULT_SORT, type Filters, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS, STATUSES, changesRecords, noFilters, redemptionQuery } from './redemptions'
+import TablePager from './TablePager.vue'
+import { DEFAULT_PAGE_SIZE, sortQuery } from './tableSort'
 
 const { t } = useI18n()
 const { pending } = useAppEventsState()
@@ -110,6 +110,9 @@ const form = reactive<Filters>(noFilters())
 /** The filters of the list shown; the form applies on submit. */
 const applied = ref<Filters>(noFilters())
 const pageIndex = ref(0)
+const size = ref(DEFAULT_PAGE_SIZE)
+const sort = shallowRef(DEFAULT_SORT)
+const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()
 const failed = ref('')
 const filtersOpen = ref(false)
@@ -125,7 +128,6 @@ const statusOptions = computed(() => [
   { label: t('redemption.allStatuses'), value: ALL },
   ...STATUSES.map((s) => ({ label: t(`redemption.status.${s}`), value: s })),
 ])
-const pages = computed(() => pageCount(page.value?.total ?? 0))
 const filtered = computed(() => JSON.stringify(applied.value) !== JSON.stringify(noFilters()))
 
 async function load() {
@@ -133,7 +135,7 @@ async function load() {
   try {
     const unfiltered = !filtered.value
     const [result, count] = await Promise.all([
-      api(client.GET('/api/admin/redemptions', { params: { query: redemptionQuery(applied.value, pageIndex.value) } })),
+      api(client.GET('/api/admin/redemptions', { params: { query: { ...redemptionQuery(applied.value, pageIndex.value, size.value), ...sortQuery(sort.value, DEFAULT_SORT) } } })),
       unfiltered ? undefined : api(client.GET('/api/admin/redemptions', { params: { query: { limit: 1 } } })),
     ])
     // A slower earlier answer never replaces a newer one.
@@ -168,9 +170,19 @@ async function clearFromEmpty() {
   total.value?.focus()
 }
 
-function go(step: -1 | 1) {
-  pageIndex.value += step
+function turn(to: number) {
+  pageIndex.value = to
   void load()
+}
+
+function resort(to: RedemptionSort) {
+  sort.value = to
+  turn(0)
+}
+
+function resize(to: number) {
+  size.value = to
+  turn(0)
 }
 
 // Loaded right away, and again on every change and reconnect.
@@ -216,20 +228,5 @@ useLiveEvents(2000, (msg) => {
   .field :deep(.p-select) {
     width: 100%;
   }
-}
-
-/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.5rem;
-  margin-block: 0.5rem;
-}
-
-.pager > span {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 </style>

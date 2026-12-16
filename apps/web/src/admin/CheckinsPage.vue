@@ -39,11 +39,7 @@
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
-    <nav v-if="page && pages > 1" class="pager" :aria-label="t('redemption.pages')">
-      <span>{{ t('redemption.page', { page: pageIndex + 1, pages }) }}</span>
-      <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text :disabled="pageIndex === 0" @click="go(-1)" />
-      <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text :disabled="pageIndex + 1 >= pages" @click="go(1)" />
-    </nav>
+    <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
@@ -51,11 +47,11 @@
     <table class="table viewers">
       <thead>
         <tr>
-          <th scope="col">{{ t('checkin.page.cols.viewer') }}</th>
-          <th scope="col" class="num">{{ t('checkin.page.cols.total') }}</th>
-          <th scope="col" class="num">{{ t('checkin.page.cols.available') }}</th>
+          <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('checkin.page.cols.viewer') }}</SortTh>
+          <SortTh column="total" first="desc" class="num" :sort="sort" @sort="resort">{{ t('checkin.page.cols.total') }}</SortTh>
+          <SortTh column="available" first="desc" class="num" :sort="sort" @sort="resort">{{ t('checkin.page.cols.available') }}</SortTh>
           <th scope="col">{{ t('checkin.page.cols.card') }}</th>
-          <th scope="col">{{ t('checkin.page.cols.last') }}</th>
+          <SortTh column="last" first="desc" :sort="sort" @sort="resort">{{ t('checkin.page.cols.last') }}</SortTh>
           <th scope="col"><span class="sr-only">{{ t('checkin.page.cols.actions') }}</span></th>
         </tr>
       </thead>
@@ -167,12 +163,14 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import CheckinDeductions from './CheckinDeductions.vue'
 import CheckinImport from './CheckinImport.vue'
-import { businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
+import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from './checkins'
+import SortTh from './SortTh.vue'
+import TablePager from './TablePager.vue'
+import { DEFAULT_PAGE_SIZE, sortQuery } from './tableSort'
 import FullPage from './FullPage.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
-import { pageCount } from './redemptions'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -195,6 +193,9 @@ const today = ref(localDate())
 /** Day the buttons register: today, or a past day to back-fill. */
 const date = ref(today.value)
 const pageIndex = ref(0)
+const size = ref(DEFAULT_PAGE_SIZE)
+const sort = shallowRef(DEFAULT_SORT)
+const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
 const failed = ref('')
 const busy = ref(false)
@@ -220,7 +221,6 @@ const moreItems = computed(() => [
 /** Up to this many slots the card shows a dot each; more show a bar (docs/modules/checkin.md allows 1–100). */
 const DOT_LIMIT = 20
 
-const pages = computed(() => pageCount(page.value?.total ?? 0))
 
 // Today's check-ins as the Host counts them (simulated ones left out); unknown until read, or while the read fails.
 const todayCount = ref<number>()
@@ -241,7 +241,7 @@ async function load() {
   const mine = ++request
   try {
     const result = await api(
-      client.GET('/api/admin/checkin/viewers', { params: { query: viewerQuery(applied.value, pageIndex.value) } }),
+      client.GET('/api/admin/checkin/viewers', { params: { query: { ...viewerQuery(applied.value, pageIndex.value, size.value), ...sortQuery(sort.value, DEFAULT_SORT) } } }),
     )
     // A slower earlier answer never replaces a newer one.
     if (mine !== request) return
@@ -259,9 +259,19 @@ function apply() {
   void load()
 }
 
-function go(step: -1 | 1) {
-  pageIndex.value += step
+function turn(to: number) {
+  pageIndex.value = to
   void load()
+}
+
+function resort(to: CheckinSort) {
+  sort.value = to
+  turn(0)
+}
+
+function resize(to: number) {
+  size.value = to
+  turn(0)
 }
 
 /** The check-in time zone and reset hour, so "today" is the business day; the local date until they are read. */
@@ -533,21 +543,6 @@ useLiveEvents(2000, (msg) => {
 
 .deduct :deep(.p-inputnumber-input) {
   width: 5rem;
-}
-
-/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.5rem;
-  margin-block: 0.5rem;
-}
-
-.pager > span {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 
 .import {

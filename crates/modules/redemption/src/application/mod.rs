@@ -220,6 +220,24 @@ pub(crate) async fn record<R: RedemptionRepository>(
     }
 }
 
+/// The column the record list is ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum SortBy {
+    #[default]
+    Time,
+    Viewer,
+    Reward,
+    Cost,
+    Status,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum SortOrder {
+    Asc,
+    #[default]
+    Desc,
+}
+
 /// Filters and page of the record list; `to` is exclusive. Text filters match part of the name, ignoring case.
 #[derive(Debug, Default)]
 pub(crate) struct ListFilter {
@@ -231,6 +249,8 @@ pub(crate) struct ListFilter {
     pub(crate) status: Option<Status>,
     /// Only redemptions of these rewards (none when empty); `None`: every reward.
     pub(crate) rewards: Option<HashSet<String>>,
+    pub(crate) sort: SortBy,
+    pub(crate) order: SortOrder,
     pub(crate) offset: u32,
     pub(crate) limit: u32,
 }

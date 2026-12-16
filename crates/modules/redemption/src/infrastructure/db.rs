@@ -10,7 +10,9 @@ use toolkit_core::{
 use uuid::Uuid;
 
 use crate::{
-    application::{ListFilter, RedemptionRepository, RepositoryError, SettleRequest},
+    application::{
+        ListFilter, RedemptionRepository, RepositoryError, SettleRequest, SortBy, SortOrder,
+    },
     domain::{
         Redemption, RedemptionId, Reward, Settlement, Status, TwitchRedemptionId, Viewer,
         settlement,
@@ -90,7 +92,23 @@ impl SqliteRedemptions {
     }
 }
 
-/// One page of records, newest first, and how many match in total.
+/// The `ORDER BY` of the list. Only these fixed texts reach the SQL.
+fn order_by(sort: SortBy, order: SortOrder) -> String {
+    let dir = match order {
+        SortOrder::Asc => "ASC",
+        SortOrder::Desc => "DESC",
+    };
+    let column = match sort {
+        SortBy::Time => return format!(" ORDER BY redeemed_at {dir}, id {dir}"),
+        SortBy::Viewer => "user_name COLLATE NOCASE",
+        SortBy::Reward => "reward_title COLLATE NOCASE",
+        SortBy::Cost => "reward_cost",
+        SortBy::Status => "status",
+    };
+    format!(" ORDER BY {column} {dir}, redeemed_at DESC, id DESC")
+}
+
+/// One page of records in the filter's order, and how many match in total.
 pub(crate) async fn list(
     pool: &SqlitePool,
     filter: &ListFilter,
@@ -105,7 +123,8 @@ pub(crate) async fn list(
 
     let mut page = QueryBuilder::<Sqlite>::new("SELECT * FROM redemption_records");
     push_filter(&mut page, filter);
-    page.push(" ORDER BY redeemed_at DESC, id DESC LIMIT ")
+    page.push(order_by(filter.sort, filter.order))
+        .push(" LIMIT ")
         .push_bind(i64::from(filter.limit))
         .push(" OFFSET ")
         .push_bind(i64::from(filter.offset));

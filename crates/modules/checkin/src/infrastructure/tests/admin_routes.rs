@@ -204,6 +204,61 @@ fn names(page: &serde_json::Value) -> Vec<&str> {
 }
 
 #[tokio::test]
+async fn viewers_sort_by_each_column_in_both_directions() {
+    let a = api().await;
+    // Ann: 3 check-ins, 2 spent, last on the 12th. bob: 2, last on the 14th. Cat: 1, last on the 1st.
+    for (user, name, at) in [
+        ("1", "Ann", "2026-11-10T01:00:00Z"),
+        ("1", "Ann", "2026-11-11T01:00:00Z"),
+        ("1", "Ann", "2026-11-12T01:00:00Z"),
+        ("2", "bob", "2026-11-13T01:00:00Z"),
+        ("2", "bob", "2026-11-14T01:00:00Z"),
+        ("3", "Cat", "2026-11-01T01:00:00Z"),
+    ] {
+        seed(&a.pool, user, name, at).await;
+    }
+    sqlx::query(
+        "INSERT INTO checkin_deductions (id, viewer_id, amount, reason, deducted_at) \
+         SELECT 'd1', id, 2, '', '2026-11-15T00:00:00Z' FROM checkin_viewers WHERE user_name = 'Ann'",
+    )
+    .execute(&a.pool)
+    .await
+    .unwrap();
+    // No check-in at all: last in either direction of `last`.
+    sqlx::query(
+        "INSERT INTO checkin_viewers (id, twitch_user_id, user_login, user_name, created_at, updated_at) \
+         VALUES ('v4', '4', 'login4', 'Dee', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
+    )
+    .execute(&a.pool)
+    .await
+    .unwrap();
+    for (query, expected) in [
+        ("", ["bob", "Ann", "Cat", "Dee"]),
+        ("?sort=last&order=desc", ["bob", "Ann", "Cat", "Dee"]),
+        ("?sort=last&order=asc", ["Cat", "Ann", "bob", "Dee"]),
+        // Names ignore ASCII case.
+        ("?sort=viewer&order=asc", ["Ann", "bob", "Cat", "Dee"]),
+        ("?sort=viewer&order=desc", ["Dee", "Cat", "bob", "Ann"]),
+        ("?sort=total&order=asc", ["Dee", "Cat", "bob", "Ann"]),
+        ("?sort=total&order=desc", ["Ann", "bob", "Cat", "Dee"]),
+        // Equal values keep the default order.
+        ("?sort=available&order=asc", ["Dee", "Ann", "Cat", "bob"]),
+        ("?sort=available&order=desc", ["bob", "Ann", "Cat", "Dee"]),
+    ] {
+        let path = format!("/api/admin/checkin/viewers{query}");
+        let (status, page) = call(&a.app, "GET", &path, None).await;
+        assert_eq!(status, 200, "{query}");
+        assert_eq!(names(&page), expected, "{query}");
+    }
+    // The order is over all viewers, not within a page.
+    let path = "/api/admin/checkin/viewers?sort=total&order=desc&limit=2&offset=2";
+    let (_, page) = call(&a.app, "GET", path, None).await;
+    assert_eq!(names(&page), ["Cat", "Dee"]);
+    let (status, _) = call(&a.app, "GET", "/api/admin/checkin/viewers?limit=100", None).await;
+    assert_eq!(status, 200);
+}
+
+#[tokio::test]
 async fn viewers_are_listed_with_totals_cards_and_search() {
     let a = api().await;
     // Ann checks in on three days, Bob once (latest), <b>Cat</b> once (earliest).
@@ -254,7 +309,13 @@ async fn viewers_are_listed_with_totals_cards_and_search() {
     )
     .await;
     assert_eq!((names(&page), &page["total"]), (vec!["Ann"], &3.into()));
-    for bad in ["?limit=0", "?limit=101", "?offset=-1"] {
+    for bad in [
+        "?limit=0",
+        "?limit=101",
+        "?offset=-1",
+        "?sort=card",
+        "?order=up",
+    ] {
         let (status, body) = call(
             &a.app,
             "GET",

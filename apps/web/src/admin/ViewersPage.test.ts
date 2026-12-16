@@ -102,6 +102,25 @@ describe('觀眾清單', () => {
     expect(w.get('.none').text()).toBe(t('viewers.noMatch'))
   })
 
+  it('sorts by a heading and takes a page size, each going back to the first page', async () => {
+    const w = await page()
+    await button(w, t('viewers.next')).trigger('click')
+    await flushPromises()
+    await button(w, t('viewers.checkins')).trigger('click')
+    await flushPromises()
+    expect(query()).toMatchObject({ offset: 0, sort: 'checkins', order: 'desc' })
+    expect(w.get('th[aria-sort]').attributes('aria-sort')).toBe('descending')
+    await button(w, t('viewers.checkins')).trigger('click')
+    await flushPromises()
+    expect(query()).toMatchObject({ sort: 'checkins', order: 'asc' })
+
+    await button(w, t('viewers.next')).trigger('click')
+    await flushPromises()
+    w.findAllComponents(Select).find((s) => s.attributes('data-page-size') !== undefined)!.vm.$emit('update:modelValue', 100)
+    await flushPromises()
+    expect(query()).toMatchObject({ offset: 0, limit: 100 })
+  })
+
   it('says why it cannot sync while Twitch is down or a permission is missing, asking Twitch nothing', async () => {
     setServicesDown({ twitch: true, obs: false })
     const w = await page()

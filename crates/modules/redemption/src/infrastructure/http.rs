@@ -16,7 +16,7 @@ use std::sync::Arc;
 use toolkit_core::presentation::{PlayResult, PlayedKind};
 
 use crate::{
-    application::{ListFilter, ManagedRewards, RedemptionService},
+    application::{ListFilter, ManagedRewards, RedemptionService, SortBy, SortOrder},
     domain::{Redemption, Status},
     infrastructure::db,
 };
@@ -54,6 +54,44 @@ impl From<RedemptionStatusName> for Status {
             RedemptionStatusName::Fulfilled => Self::Fulfilled,
             RedemptionStatusName::Canceled => Self::Canceled,
             RedemptionStatusName::Unknown => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RedemptionSort {
+    Time,
+    Viewer,
+    Reward,
+    Cost,
+    Status,
+}
+
+impl From<RedemptionSort> for SortBy {
+    fn from(s: RedemptionSort) -> Self {
+        match s {
+            RedemptionSort::Time => Self::Time,
+            RedemptionSort::Viewer => Self::Viewer,
+            RedemptionSort::Reward => Self::Reward,
+            RedemptionSort::Cost => Self::Cost,
+            RedemptionSort::Status => Self::Status,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RedemptionSortOrder {
+    Asc,
+    Desc,
+}
+
+impl From<RedemptionSortOrder> for SortOrder {
+    fn from(o: RedemptionSortOrder) -> Self {
+        match o {
+            RedemptionSortOrder::Asc => Self::Asc,
+            RedemptionSortOrder::Desc => Self::Desc,
         }
     }
 }
@@ -114,7 +152,7 @@ impl From<Redemption> for RedemptionRecord {
     }
 }
 
-/// `GET /api/admin/redemptions`: one page, newest first.
+/// `GET /api/admin/redemptions`: one page, newest first unless `sort` or `order` says otherwise.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct RedemptionPage {
     pub items: Vec<RedemptionRecord>,
@@ -140,6 +178,12 @@ pub struct RedemptionQuery {
     /// `true`: only redemptions of rewards the toolkit made, which it can fulfill or refund; every reward while that
     /// is unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.
     managed: Option<bool>,
+    /// Column to order by; default `time`. Records equal in it are newest first.
+    #[param(inline)]
+    sort: Option<RedemptionSort>,
+    /// Direction of `sort`; default `desc`.
+    #[param(inline)]
+    order: Option<RedemptionSortOrder>,
     /// Records to skip; default 0.
     offset: Option<u32>,
     /// Page size, 1 to 100; default 50.
@@ -195,6 +239,8 @@ fn filter(q: RedemptionQuery) -> Result<ListFilter, ()> {
         reward: text(q.reward),
         status: q.status.map(Status::from),
         rewards: None,
+        sort: q.sort.map_or_else(SortBy::default, SortBy::from),
+        order: q.order.map_or_else(SortOrder::default, SortOrder::from),
         offset: q.offset.unwrap_or(0),
         limit,
     })
@@ -207,7 +253,7 @@ fn filter(q: RedemptionQuery) -> Result<ListFilter, ()> {
     params(RedemptionQuery),
     responses(
         (status = 200, body = RedemptionPage),
-        (status = 400, description = "`redemption.invalid_filter`: a bad time, status or page size", body = ErrorBody),
+        (status = 400, description = "`redemption.invalid_filter`: a bad time, status, sort, order or page size", body = ErrorBody),
         (status = 500, description = "`redemption.storage_failed`", body = ErrorBody),
     )
 )]

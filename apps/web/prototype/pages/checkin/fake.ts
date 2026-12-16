@@ -41,7 +41,11 @@ export default {
   '/api/admin/checkin/viewers': {
     get: (_id, _body, query) => {
       const search = query.get('search')?.toLowerCase()
-      const found = search ? viewers.filter((v) => `${v.user_name} ${v.user_login}`.toLowerCase().includes(search)) : viewers
+      const found = (search ? viewers.filter((v) => `${v.user_name} ${v.user_login}`.toLowerCase().includes(search)) : [...viewers])
+      const keys = { viewer: 'user_name', total: 'total', available: 'available', last: 'last_check_in' } as const
+      const key = keys[(query.get('sort') ?? 'last') as keyof typeof keys]
+      const way = query.get('order') === 'asc' ? 1 : -1
+      found.sort((a, b) => way * ((a[key] ?? '') < (b[key] ?? '') ? -1 : (a[key] ?? '') > (b[key] ?? '') ? 1 : 0))
       const offset = Number(query.get('offset') ?? 0)
       const limit = Number(query.get('limit') ?? 50)
       return { items: found.slice(offset, offset + limit), total: found.length, failed_writes: failedWrites }

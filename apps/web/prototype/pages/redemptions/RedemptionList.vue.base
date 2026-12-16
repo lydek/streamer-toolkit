@@ -22,7 +22,10 @@
     <table class="table" :data-list="listId">
       <thead>
         <tr>
-          <th v-for="c in COLUMNS" :key="c" scope="col" :class="{ num: c === 'cost' }">{{ t(`redemption.cols.${c}`) }}</th>
+          <template v-for="c in COLUMNS" :key="c">
+            <SortTh v-if="sort && sortable(c)" :column="sortable(c)!.value" :sort="sort" :first="sortable(c)!.first" :class="{ num: c === 'cost' }" @sort="(s) => emit('sort', s as RedemptionSort)">{{ t(`redemption.cols.${c}`) }}</SortTh>
+            <th v-else scope="col" :class="{ num: c === 'cost' }">{{ t(`redemption.cols.${c}`) }}</th>
+          </template>
           <th scope="col"><span class="sr-only">{{ t('redemption.cols.actions') }}</span></th>
         </tr>
       </thead>
@@ -99,7 +102,8 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { twitchOverview } from './status'
-import type { RedemptionRecord, RedemptionStatus } from './redemptions'
+import { type RedemptionRecord, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS } from './redemptions'
+import SortTh from './SortTh.vue'
 import { requestScopes } from './scopes'
 import RedemptionActions from './RedemptionActions.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
@@ -112,7 +116,11 @@ const props = defineProps<{
   layout?: 'rows' | 'table'
   /** The table's empty state icon (a `pi-*` class). */
   emptyIcon?: string
+  /** How the table is sorted. Without it the headings are plain text. */
+  sort?: RedemptionSort
 }>()
+const emit = defineEmits<{ sort: [RedemptionSort] }>()
+const sortable = (c: string) => SORT_COLUMNS.find((s) => s.value === c)
 const { t, locale } = useI18n()
 const toast = useToast()
 const router = useRouter()

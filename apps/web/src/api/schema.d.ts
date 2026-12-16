@@ -5915,7 +5915,7 @@ export interface components {
             user_login: string;
             user_name: string;
         };
-        /** @description `GET /api/admin/checkin/viewers`: latest check-in first. */
+        /** @description `GET /api/admin/checkin/viewers`: latest check-in first unless `sort` or `order` says otherwise. */
         CheckinViewerPage: {
             /**
              * Format: int64
@@ -7951,7 +7951,7 @@ export interface components {
          * @enum {string}
          */
         RedemptionOutcome: "fulfilled" | "canceled";
-        /** @description `GET /api/admin/redemptions`: one page, newest first. */
+        /** @description `GET /api/admin/redemptions`: one page, newest first unless `sort` or `order` says otherwise. */
         RedemptionPage: {
             /**
              * Format: int64
@@ -9401,7 +9401,7 @@ export interface components {
         ViewerList: {
             /** @description Every custom group, for the tags and the filter; `null` with custom groups off. */
             groups?: components["schemas"]["ViewerGroupTag"][] | null;
-            /** @description Most recently seen first. */
+            /** @description Most recently seen first unless `sort` or `order` says otherwise. */
             items: components["schemas"]["ViewerListItem"][];
             /**
              * Format: int64
@@ -12111,6 +12111,10 @@ export interface operations {
             query?: {
                 /** @description Part of the login or display name; ASCII letters ignore case. */
                 search?: string;
+                /** @description Column to order by; default `last`. */
+                sort?: "last" | "viewer" | "total" | "available";
+                /** @description Direction of `sort`; default `desc`. */
+                order?: "asc" | "desc";
                 /** @description Viewers to skip; default 0. */
                 offset?: number;
                 /** @description Page size, 1 to 100; default 50. */
@@ -12130,7 +12134,7 @@ export interface operations {
                     "application/json": components["schemas"]["CheckinViewerPage"];
                 };
             };
-            /** @description `checkin.invalid_query`: a bad page size */
+            /** @description `checkin.invalid_query`: a bad sort, order or page size */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -17008,6 +17012,10 @@ export interface operations {
                  *     is unknown (signed out, `channel:manage:redemptions` missing, Twitch failing). Default `false`.
                  */
                 managed?: boolean;
+                /** @description Column to order by; default `time`. Records equal in it are newest first. */
+                sort?: "time" | "viewer" | "reward" | "cost" | "status";
+                /** @description Direction of `sort`; default `desc`. */
+                order?: "asc" | "desc";
                 /** @description Records to skip; default 0. */
                 offset?: number;
                 /** @description Page size, 1 to 100; default 50. */
@@ -17027,7 +17035,7 @@ export interface operations {
                     "application/json": components["schemas"]["RedemptionPage"];
                 };
             };
-            /** @description `redemption.invalid_filter`: a bad time, status or page size */
+            /** @description `redemption.invalid_filter`: a bad time, status, sort, order or page size */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -20923,6 +20931,10 @@ export interface operations {
     list_viewer_directory: {
         parameters: {
             query?: {
+                /** @description Column to order by; default `last_seen`. Viewers equal in it are most recently seen first. */
+                sort?: "last_seen" | "viewer" | "checkins";
+                /** @description Direction of `sort`; default `desc`. */
+                order?: "asc" | "desc";
                 /** @description Part of the login or display name. */
                 search?: string;
                 role?: "broadcaster" | "moderator" | "vip" | "subscriber" | "test";
@@ -20946,7 +20958,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewerList"];
                 };
             };
-            /** @description `viewers.invalid_query`: a bad role or page size */
+            /** @description `viewers.invalid_query`: a bad role, sort, order or page size */
             400: {
                 headers: {
                     [name: string]: unknown;

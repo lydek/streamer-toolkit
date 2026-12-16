@@ -45,9 +45,33 @@ pub(crate) enum ViewerRole {
     Test,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ViewerSort {
+    #[default]
+    LastSeen,
+    Viewer,
+    /// Lifetime check-ins; the default order while check-ins are off.
+    Checkins,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ViewerSortOrder {
+    Asc,
+    #[default]
+    Desc,
+}
+
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(crate) struct ViewerListQuery {
+    /// Column to order by; default `last_seen`. Viewers equal in it are most recently seen first.
+    #[param(inline)]
+    sort: Option<ViewerSort>,
+    /// Direction of `sort`; default `desc`.
+    #[param(inline)]
+    order: Option<ViewerSortOrder>,
     /// Part of the login or display name.
     search: Option<String>,
     #[param(inline)]
@@ -82,7 +106,7 @@ pub(crate) struct ViewerListItem {
 
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ViewerList {
-    /// Most recently seen first.
+    /// Most recently seen first unless `sort` or `order` says otherwise.
     items: Vec<ViewerListItem>,
     /// How many match the search and filter, over all pages.
     matching: u64,
@@ -107,7 +131,7 @@ pub(super) fn storage_error(e: impl std::fmt::Display) -> Response {
     params(ViewerListQuery),
     responses(
         (status = 200, body = ViewerList),
-        (status = 400, description = "`viewers.invalid_query`: a bad role or page size", body = ErrorBody),
+        (status = 400, description = "`viewers.invalid_query`: a bad role, sort, order or page size", body = ErrorBody),
         (status = 500, description = "`viewers.storage_failed`", body = ErrorBody),
     )
 )]
@@ -124,7 +148,19 @@ pub(super) async fn list_viewer_directory(
         return invalid();
     }
     let show_groups = s.modules.is_enabled(modules::ROLES);
+    let show_checkins = s.modules.is_enabled(modules::CHECKIN);
+    // Without check-ins there is nothing to order by: the default order.
+    let sort = match q.sort.unwrap_or_default() {
+        ViewerSort::Checkins if !show_checkins => ViewerSort::LastSeen,
+        sort => sort,
+    };
+    let ascending = q.order.unwrap_or_default() == ViewerSortOrder::Asc;
     let listing = viewers::Listing {
+        sort: match sort {
+            ViewerSort::Viewer => viewers::SortBy::Name,
+            ViewerSort::LastSeen | ViewerSort::Checkins => viewers::SortBy::LastSeen,
+        },
+        ascending: ascending && sort != ViewerSort::Checkins,
         search: q.search.as_deref().unwrap_or_default(),
         role: q.role.map(|r| match r {
             ViewerRole::Broadcaster => viewers::RoleFilter::Broadcaster,
@@ -137,7 +173,11 @@ pub(super) async fn list_viewer_directory(
         offset: q.offset.unwrap_or(0),
         limit,
     };
-    let page = match viewers::list(&s.db, &listing).await {
+    let page = match sort {
+        ViewerSort::Checkins => by_checkins(&s.db, listing, ascending).await,
+        _ => viewers::list(&s.db, &listing).await,
+    };
+    let page = match page {
         Ok(page) => page,
         Err(e) => return storage_error(e),
     };
@@ -156,7 +196,6 @@ pub(super) async fn list_viewer_directory(
         },
         false => (None, Default::default()),
     };
-    let show_checkins = s.modules.is_enabled(modules::CHECKIN);
     let totals = match show_checkins {
         true => match checkin::totals_of(&s.db, &ids).await {
             Ok(totals) => totals,
@@ -190,6 +229,46 @@ pub(super) async fn list_viewer_directory(
         show_checkins,
     })
     .into_response()
+}
+
+/// The page of `listing` with the viewers ordered by their lifetime check-ins, which another module keeps: every
+/// match is read, ordered here, then cut to the page.
+// shortcut: reads every matching viewer for each page, fine for tens of thousands; keep a total on the directory if a
+// channel outgrows that.
+async fn by_checkins(
+    db: &sqlx::SqlitePool,
+    listing: viewers::Listing<'_>,
+    ascending: bool,
+) -> Result<viewers::ViewerPage, sqlx::Error> {
+    let everyone = viewers::Listing {
+        offset: 0,
+        limit: u32::MAX,
+        ..listing.clone()
+    };
+    let mut page = viewers::list(db, &everyone).await?;
+    let ids: Vec<String> = page
+        .items
+        .iter()
+        .map(|v| v.twitch_user_id.clone())
+        .collect();
+    let mut totals = std::collections::HashMap::new();
+    // One bound parameter per ID, and SQLite takes about 32,000.
+    for chunk in ids.chunks(10_000) {
+        totals.extend(checkin::totals_of(db, chunk).await?);
+    }
+    let total = |v: &viewers::ViewerRow| totals.get(&v.twitch_user_id).copied().unwrap_or(0);
+    // Stable, so equal totals stay most recently seen first.
+    match ascending {
+        true => page.items.sort_by_key(total),
+        false => page.items.sort_by_key(|v| std::cmp::Reverse(total(v))),
+    }
+    page.items = page
+        .items
+        .into_iter()
+        .skip(listing.offset as usize)
+        .take(listing.limit as usize)
+        .collect();
+    Ok(page)
 }
 
 fn invalid_answer() -> HelixError {
