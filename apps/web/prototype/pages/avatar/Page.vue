@@ -51,7 +51,10 @@
       </section>
 
       <section aria-labelledby="av-interactions">
-        <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
+        <div class="sec-top">
+          <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
+          <Button :label="t('avatar.add')" icon="pi pi-plus" @click="dialog?.open()" />
+        </div>
         <div class="tbl-wrap">
           <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
           <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
@@ -66,7 +69,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="i in interactions" :key="i.id">
+              <tr v-for="i in interactions" :key="i.id" :data-interaction="i.id">
                 <th scope="row">{{ i.name }}</th>
                 <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
                 <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || '—' }}</td>
@@ -90,19 +93,18 @@
           </table>
           <div class="tbl-foot">
             <span class="note">{{ t('avatar.twice') }}</span>
-            <Button :label="t('avatar.add')" icon="pi pi-plus" text @click="dialog?.open()" />
           </div>
         </div>
       </section>
     </div>
-    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" />
+    <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" @added="showAdded" />
   </FullPage>
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -110,6 +112,7 @@ import AvatarInteractionDialog from '../../../src/admin/AvatarInteractionDialog.
 import { CUSTOM, FACES, type Step, type Trigger, isItems, isTimed, runSeconds, toForm } from '../../../src/admin/avatarSteps'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 
 type Interaction = Schemas['InteractionBody']
@@ -153,6 +156,11 @@ async function load() {
   } catch (e) {
     loadFailed.value = message(e)
   }
+}
+async function showAdded(id: string) {
+  await load()
+  await nextTick()
+  void revealFocus(() => document.querySelector<HTMLElement>(`[data-interaction="${id}"] td:last-child button`))
 }
 void load()
 
@@ -376,7 +384,16 @@ async function stop(i: Interaction) {
   gap: 1rem;
 }
 
-section > .tbl-head {
+.sec-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+section > .tbl-head,
+.sec-top .tbl-head {
   padding: 0;
 }
 

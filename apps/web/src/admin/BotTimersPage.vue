@@ -112,7 +112,7 @@ import BotVarBar from './BotVarBar.vue'
 import { TIMER_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
-import { revealAdded } from './revealAdded'
+import { revealFocus } from './revealFocus'
 import { vFilled } from './validity'
 
 type Timer = Schemas['BotTimerView']
@@ -140,7 +140,7 @@ const deleting = ref(false)
 // The timer just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) revealAdded(`[data-timer="${added}"] td:last-child button`)
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${added}"] td:last-child button`))
   added = ''
 }
 // 試試看 starts afresh each time the dialog opens.

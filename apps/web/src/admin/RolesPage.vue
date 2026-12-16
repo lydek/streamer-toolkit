@@ -2,6 +2,10 @@
   <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
   <FullPage without-twitch>
     <div class="tbl-wrap roles">
+      <div class="tbl-top">
+        <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
+        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="open()" />
+      </div>
       <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
       <template v-else-if="list">
         <table v-if="list.length" class="table">
@@ -30,10 +34,9 @@
       </template>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
-        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" text @click="open()" />
       </div>
     </div>
-    <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title">
+    <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title" @close="reveal">
       <form @submit.prevent="save">
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
@@ -70,6 +73,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FeatureConfirm from './FeatureConfirm.vue'
 import FullPage from './FullPage.vue'
 import RoleChip from './RoleChip.vue'
+import { revealFocus } from './revealFocus'
 import { errorToast, successToast } from './toasts'
 
 type Group = Schemas['ViewerGroup']
@@ -86,6 +90,12 @@ const name = ref('')
 const color = ref('')
 const error = ref('')
 const busy = ref(false)
+// The group just added, shown once the dialog has closed.
+let added = ''
+function reveal() {
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-edit="${added}"]`))
+  added = ''
+}
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -129,7 +139,12 @@ async function save() {
   const body = { name: name.value.trim(), color: color.value }
   try {
     if (edited) await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(edited), body: { ...body, show_in_chat: edited.show_in_chat } }))
-    else await api(client.POST('/api/admin/viewers/groups', { body }))
+    else {
+      const created = await api(client.POST('/api/admin/viewers/groups', { body }))
+      // Before the dialog closes, so the row is there to take the focus.
+      await load()
+      added = created?.id ?? ''
+    }
   } catch (e) {
     // The Host's rules are the only ones: what it refuses is said in the dialog.
     error.value = message(e)
@@ -139,11 +154,10 @@ async function save() {
   }
   dialog.value?.close()
   toast.add(successToast(t('viewers.groups.saved', { name: body.name })))
-  await load()
+  if (edited) await load()
   await nextTick()
   // The row was drawn again: the focus goes back to it by ID.
   if (edited) document.querySelector<HTMLElement>(`[data-edit="${edited.id}"]`)?.focus()
-  else addButton.value?.$el.focus()
 }
 
 function askRemove() {

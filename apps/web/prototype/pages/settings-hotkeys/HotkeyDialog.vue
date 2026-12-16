@@ -1,7 +1,7 @@
 <template>
   <!-- 新增／變更快速鍵 (prototype dlg-hotkey). `label` names the shortcut to change (the always-on-top chat passes its
        unlock row); without it the dialog adds one. -->
-  <AppDialog ref="dialog" class="sheet hotkey-dialog" aria-labelledby="hk-title" @close="emit('update:visible', false)" @keydown="capture" @keydown.escape.capture="escape">
+  <AppDialog ref="dialog" class="sheet hotkey-dialog" aria-labelledby="hk-title" @close="closed" @keydown="capture" @keydown.escape.capture="escape">
     <h2 id="hk-title">{{ editing ? t('hotkeys.changeTitle', { name: hotkeyLabel(t, editing) }) : t('hotkeys.add') }}</h2>
     <div class="form-grid">
       <template v-if="!editing">
@@ -59,6 +59,13 @@ const target = ref<string>()
 const combo = ref('')
 const error = ref('')
 const said = ref('')
+let added: Hotkey | undefined
+// A new row is announced once the dialog has given focus back, so the page can move focus to it.
+function closed() {
+  emit('update:visible', false)
+  if (added) emit('saved', added)
+  added = undefined
+}
 
 const off = (module: string) => modules.value?.find((m) => m.id === module)?.enabled === false
 const actions = computed(() =>
@@ -127,9 +134,10 @@ function save() {
     hotkeys.splice(hotkeys.length - 1, 0, { action: action.value, target: target.value, combo: combo.value })
     saved = hotkeys[hotkeys.length - 2]
   }
+  if (editing.value) emit('saved', saved)
+  else added = saved
   dialog.value?.close()
   toast.add(successToast(t('hotkeys.saved')))
-  emit('saved', saved)
 }
 </script>
 

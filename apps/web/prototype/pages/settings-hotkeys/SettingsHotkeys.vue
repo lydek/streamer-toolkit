@@ -1,6 +1,9 @@
 <template>
   <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. Drawn ahead of its backend. -->
-  <FormPanel>
+  <FormPanel :heading="t('hotkeys.list')">
+    <template #aside>
+      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" @click="add" />
+    </template>
     <FormRow :label="profiles.list.length > 1 ? `${t('hotkeys.global')} · ${profiles.active}` : t('hotkeys.global')" label-id="hk-global" end>
       <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
       <template #hint>{{ t('hotkeys.globalHint') }}</template>
@@ -33,9 +36,6 @@
         </span>
       </li>
     </ul>
-    <template #foot>
-      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" text @click="add" />
-    </template>
   </FormPanel>
   <HotkeyDialog v-model:visible="visible" :entry="editing" @saved="focusRow" />
 </template>

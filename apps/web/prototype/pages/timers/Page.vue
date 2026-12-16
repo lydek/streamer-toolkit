@@ -115,7 +115,7 @@ import BotVarBar from '../../../src/admin/BotVarBar.vue'
 import { TIMER_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast } from '../../../src/admin/toasts'
-import { revealAdded } from '../../../src/admin/revealAdded'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { vFilled } from '../../../src/admin/validity'
 
 type Timer = Schemas['BotTimerView']
@@ -143,7 +143,7 @@ const deleting = ref(false)
 // The timer just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) revealAdded(`[data-timer="${added}"] td:last-child button`)
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${added}"] td:last-child button`))
   added = ''
 }
 // The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.

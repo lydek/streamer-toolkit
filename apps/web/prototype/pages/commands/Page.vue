@@ -157,7 +157,7 @@ import BotVarBar from '../../../src/admin/BotVarBar.vue'
 import { COMMAND_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
-import { revealAdded } from '../../../src/admin/revealAdded'
+import { revealFocus } from '../../../src/admin/revealFocus'
 import { vFilled } from '../../../src/admin/validity'
 
 // The English line is not in the contract yet.
@@ -190,7 +190,7 @@ const deleting = ref(false)
 // The command just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) revealAdded(`[data-command="${added}"] td:last-child button`)
+  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${added}"] td:last-child button`))
   added = ''
 }
 // 試試看 starts afresh each time the dialog opens.
