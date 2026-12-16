@@ -34,7 +34,12 @@
 
     <div class="wrap">
       <div class="te">
-        <section class="card side" aria-label="圖層">
+        <!-- Stacked, the list is below the preview and the parts: its add buttons lead the page instead. -->
+        <div class="adds adds-top" role="group" aria-label="加圖層">
+          <Button label="圖片" icon="pi pi-plus" size="small" severity="secondary" aria-label="加圖片" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
+          <Button label="文字" icon="pi pi-plus" size="small" severity="secondary" aria-label="加文字" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
+        </div>
+        <section ref="side" class="card side" aria-label="圖層">
           <ul class="layers">
             <li class="layer">
               <button type="button" class="pick" :aria-pressed="!st.sel" @click="select(st, null)"><i class="pi pi-sliders-h" aria-hidden="true"></i><span>整體</span></button>
@@ -47,23 +52,22 @@
               <button type="button" class="icon" :aria-pressed="shown(p)" :aria-label="`顯示「${p.label}」`" @click="eye(p)"><i :class="['pi', shown(p) ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
             </li>
           </ul>
-          <template v-if="st.layers.length">
-            <h2 id="tpl-custom">圖層</h2>
-            <ul class="layers" aria-labelledby="tpl-custom">
-              <!-- Later in the list is further front, so the list shows them reversed. -->
-              <li v-for="{ l, i } in st.layers.map((l, i) => ({ l, i })).reverse()" :key="l.id" class="layer" :class="{ off: !l.visible }">
-                <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'l', id: l.id })" @click="select(st, { t: 'l', id: l.id })"><i :class="['pi', l.type === 'image' ? 'pi-image' : 'pi-pencil']" aria-hidden="true"></i><span>{{ layerName(l) }}</span></button>
-                <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="`顯示「${layerName(l)}」`" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
-                <button type="button" class="icon" :aria-label="`「${layerName(l)}」往前`" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
-                <button type="button" class="icon" :aria-label="`「${layerName(l)}」往後`" :disabled="i === 0" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
-                <button type="button" class="icon" :aria-label="`刪除「${layerName(l)}」`" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
-              </li>
-            </ul>
-          </template>
+          <!-- The add buttons sit with the heading, so they stay put as the list grows. -->
           <div class="adds">
-            <Button label="圖片" icon="pi pi-plus" severity="secondary" aria-label="加圖片" :disabled="st.layers.length >= MAX_LAYERS" @click="addLayer(st, 'image')" />
-            <Button label="文字" icon="pi pi-plus" severity="secondary" aria-label="加文字" :disabled="st.layers.length >= MAX_LAYERS" @click="addLayer(st, 'text')" />
+            <h2 id="tpl-custom">圖層</h2>
+            <Button label="圖片" icon="pi pi-plus" size="small" severity="secondary" aria-label="加圖片" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
+            <Button label="文字" icon="pi pi-plus" size="small" severity="secondary" aria-label="加文字" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
           </div>
+          <ul v-if="st.layers.length" class="layers" aria-labelledby="tpl-custom">
+            <!-- Later in the list is further front, so the list shows them reversed. -->
+            <li v-for="{ l, i } in st.layers.map((l, i) => ({ l, i })).reverse()" :key="l.id" class="layer" :class="{ off: !l.visible }">
+              <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'l', id: l.id })" @click="select(st, { t: 'l', id: l.id })"><i :class="['pi', l.type === 'image' ? 'pi-image' : 'pi-pencil']" aria-hidden="true"></i><span :title="layerName(l)">{{ layerName(l) }}</span></button>
+              <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="`顯示「${layerName(l)}」`" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="`「${layerName(l)}」往前`" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="`「${layerName(l)}」往後`" :disabled="i === 0" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="`刪除「${layerName(l)}」`" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+            </li>
+          </ul>
         </section>
         <TemplateStage ref="stage" class="stage-col" :state="st" @words="openWords" @tall="tall = $event" />
         <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @help="helpEl?.open()" @replay="stage?.replay()" />
@@ -143,7 +147,7 @@ import InputText from 'openvue/inputtext'
 import Menu from 'openvue/menu'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { setOpen, useDock } from '../../../src/admin/dock'
@@ -204,6 +208,12 @@ function eye(p: Part) {
   if (p.show) s.vals[p.show] = !s.vals[p.show]
   else s.hide[p.id] = !s.hide[p.id]
   change(s)
+}
+const side = useTemplateRef('side')
+async function newLayer(type: Layer['type']) {
+  addLayer(st.value, type)
+  await nextTick()
+  side.value?.querySelector('.pick[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
 }
 function toggleLayer(l: Layer) {
   l.visible = !l.visible
@@ -413,6 +423,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', keys))
   min-width: 0;
 }
 
+.te > .adds-top {
+  display: none;
+}
+
 /* Sticky would float over the panel below. */
 @container (max-width: 960px) {
   .te {
@@ -435,6 +449,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', keys))
 
   .stage-col {
     order: -1;
+  }
+
+  .te > .adds-top {
+    display: flex;
+    order: -2;
+    justify-content: flex-end;
+    padding: 0;
+  }
+
+  .side .adds > .p-button {
+    display: none;
   }
 }
 
@@ -539,6 +564,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', keys))
   color: var(--p-text-color);
 }
 
+/* Moving and deleting wait for the row to be pointed at, focused or picked: all the time, they left the name no
+   room. */
+.layer:not(:hover, :focus-within, :has(.pick[aria-pressed='true'])) > .icon.more {
+  display: none;
+}
+
 .icon:disabled {
   opacity: 0.35;
   cursor: default;
@@ -546,12 +577,20 @@ onBeforeUnmount(() => document.removeEventListener('keydown', keys))
 
 .adds {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0 0.25rem;
 }
 
-.adds > * {
+.adds h2 {
   flex: 1;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.adds > .p-button {
+  gap: 0.25rem;
+  padding: 0.25rem 0.375rem;
   white-space: nowrap;
 }
 
