@@ -24,20 +24,16 @@
       <RouterLink v-if="syncNote === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('services.connect') }}</RouterLink>
       <Button v-else :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
-    <div v-if="shown.length" class="pager">
-      <span>{{ t('viewers.page', { page, n: pages }) }}</span>
-      <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
-      <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
-    </div>
+    <TablePager :page="page" :size="size" :total="total" :sort="sort" :columns="sortColumns" @page="(n) => (page = n)" @size="resize" @sort="resort" />
     <div class="tbl-wrap">
       <template v-if="shown.length">
         <table class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('viewers.viewer') }}</th>
+              <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('viewers.viewer') }}</SortTh>
               <th scope="col">{{ t('viewers.role') }}</th>
-              <th scope="col" class="num">{{ t('viewers.checkins') }}</th>
-              <th scope="col">{{ t('viewers.lastSeen') }}</th>
+              <SortTh column="checkins" first="desc" class="num" :sort="sort" @sort="resort">{{ t('viewers.checkins') }}</SortTh>
+              <SortTh column="last_seen" first="desc" :sort="sort" @sort="resort">{{ t('viewers.lastSeen') }}</SortTh>
               <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
             </tr>
           </thead>
@@ -78,11 +74,14 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { FEATURES } from '../../../src/admin/features'
+import SortTh from '../../../src/admin/SortTh.vue'
+import TablePager from '../../../src/admin/TablePager.vue'
+import { DEFAULT_PAGE_SIZE, type SortColumn, type TableSort } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { missingScopes, requestScopes } from '../../../src/admin/scopes'
 import { servicesDown } from '../../../src/admin/status'
@@ -108,27 +107,36 @@ const name = ref('')
 const role = ref(all.value)
 // The list follows 搜尋, not each keystroke.
 const applied = ref({ name: '', role: all.value })
-// The demo list holds a few rows; the pages only count (312 viewers, 50 to a page).
-const PAGES = Math.ceil(TOTAL_VIEWERS / 50)
-// A search narrows it to the demo rows that match: one page.
-const pages = computed(() => (applied.value.name || applied.value.role !== all.value ? 1 : PAGES))
-const page = ref(1)
-async function go(by: number) {
-  page.value += by
-  await nextTick()
-  // The button pressed is disabled at the first or last page: the other one takes the focus.
-  const a = document.activeElement as HTMLButtonElement | null
-  if (!a || a === document.body || a.disabled) document.querySelector<HTMLElement>(`[data-page="${-by}"]`)?.focus()
+// The demo list holds a few rows; the pages only count the 312 viewers. A search narrows it to the demo rows that match.
+const total = computed(() => (applied.value.name || applied.value.role !== all.value ? shown.value.length : TOTAL_VIEWERS))
+const page = ref(0)
+const size = ref(DEFAULT_PAGE_SIZE)
+type ViewerSort = TableSort<'last_seen' | 'viewer' | 'checkins'>
+const sort = shallowRef<ViewerSort>({ by: 'last_seen', order: 'desc' })
+const sortColumns = computed((): SortColumn<ViewerSort['by']>[] => [
+  { value: 'viewer', label: t('viewers.viewer'), first: 'asc' },
+  { value: 'checkins', label: t('viewers.checkins'), first: 'desc' },
+  { value: 'last_seen', label: t('viewers.lastSeen'), first: 'desc' },
+])
+function resort(to: ViewerSort) {
+  sort.value = to
+  page.value = 0
+}
+function resize(to: number) {
+  size.value = to
+  page.value = 0
 }
 const search = () => {
   applied.value = { name: name.value.trim().toLowerCase(), role: role.value }
-  page.value = 1
+  page.value = 0
 }
-const shown = computed(() =>
-  viewers.filter(
-    (v) => `${v.name} ${v.login}`.toLowerCase().includes(applied.value.name) && (applied.value.role === all.value || rolesOf(v).includes(applied.value.role)),
-  ),
-)
+const shown = computed(() => {
+  const found = viewers.filter((v) => `${v.name} ${v.login}`.toLowerCase().includes(applied.value.name) && (applied.value.role === all.value || rolesOf(v).includes(applied.value.role)))
+  // The store lists the most recently seen first.
+  if (sort.value.by === 'last_seen') return sort.value.order === 'desc' ? found : found.reverse()
+  const way = sort.value.order === 'asc' ? 1 : -1
+  return found.sort((a, b) => way * (sort.value.by === 'checkins' ? a.checkins - b.checkins : a.name.localeCompare(b.name)))
+})
 
 const syncNote = ref<'offline' | 'scopes'>()
 const feature = FEATURES.find((f) => f.id === 'viewers')!
@@ -146,20 +154,6 @@ async function afterRemoved() {
 </script>
 
 <style scoped>
-/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.5rem;
-  margin-block: 0.5rem;
-}
-
-.pager > span {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
-}
 
 .end {
   text-align: end;

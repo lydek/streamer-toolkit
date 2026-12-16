@@ -95,6 +95,14 @@ async fn fake_helix(channel: Channel) -> String {
 
 /// A signed-in Host whose directory holds viewers 1–5 (1 seen longest ago), viewer 5 an old VIP and viewer 2 the broadcaster.
 async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) -> Router {
+    app_with_viewers_db(channel, scopes).await.0
+}
+
+/// [`app_with_viewers`] with its database, for a test that stores more.
+async fn app_with_viewers_db(
+    channel: &Channel,
+    scopes: &'static [&'static str],
+) -> (Router, sqlx::SqlitePool) {
     let tmp = db_tempdir();
     let dir = tmp.path().to_path_buf();
     toolkit_core::settings::update(&dir, |s| s.twitch_client_id = "cid".into()).unwrap();
@@ -140,7 +148,8 @@ async fn app_with_viewers(channel: &Channel, scopes: &'static [&'static str]) ->
     keep_alive(&mut config, tmp);
     config.twitch_secrets = Arc::new(SignedIn(scopes));
     config.twitch.helix = fake_helix(channel.clone()).await;
-    host_app(config)
+    let db = config.db.clone();
+    (host_app(config), db)
 }
 
 async fn call(app: &Router, method: Method, uri: &str) -> (StatusCode, serde_json::Value) {
@@ -226,11 +235,56 @@ async fn the_list_searches_filters_and_pages_together_most_recently_seen_first()
         Vec::<&str>::new()
     );
 
-    for bad in ["?role=admin", "?limit=0", "?limit=201", "?offset=-1"] {
+    for bad in [
+        "?role=admin",
+        "?limit=0",
+        "?limit=201",
+        "?offset=-1",
+        "?sort=counter",
+        "?order=up",
+    ] {
         let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{bad}")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{bad}");
         assert_eq!(body["code"], "viewers.invalid_query", "{bad}");
     }
+}
+
+#[tokio::test]
+async fn the_list_sorts_by_each_column_in_both_directions() {
+    let (app, db) = app_with_viewers_db(&Channel::default(), SCOPES).await;
+    // Viewer 2 checked in three times, viewer 4 once, the rest never.
+    for (id, total) in [("2", 3), ("4", 1)] {
+        sqlx::query(
+            "INSERT INTO checkin_viewers (id, twitch_user_id, user_login, user_name, created_at, updated_at, baseline_total) \
+             VALUES (?1, ?1, ?1, ?1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', ?2)",
+        )
+        .bind(id)
+        .bind(total)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+    for (query, expected) in [
+        ("", ["5", "4", "3", "2", "1"]),
+        ("?sort=last_seen&order=desc", ["5", "4", "3", "2", "1"]),
+        ("?sort=last_seen&order=asc", ["1", "2", "3", "4", "5"]),
+        // Berry, old_vip, 小魚, 橘子, 阿凱: ASCII letters ignoring case, then by code point.
+        ("?sort=viewer&order=asc", ["2", "5", "3", "4", "1"]),
+        ("?sort=viewer&order=desc", ["1", "4", "3", "5", "2"]),
+        ("?sort=checkins", ["2", "4", "5", "3", "1"]),
+        ("?sort=checkins&order=asc", ["5", "3", "1", "4", "2"]),
+    ] {
+        let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{query}")).await;
+        assert_eq!(status, StatusCode::OK, "{query}");
+        assert_eq!(ids(&body), expected, "{query}");
+        assert_eq!(body["matching"], 5, "{query}");
+    }
+    // The order is over all viewers, not within a page.
+    let path = "/api/admin/viewers?sort=checkins&order=desc&limit=2&offset=1";
+    let (_, body) = call(&app, Method::GET, path).await;
+    assert_eq!(ids(&body), ["4", "5"]);
+    let (status, _) = call(&app, Method::GET, "/api/admin/viewers?limit=200").await;
+    assert_eq!(status, StatusCode::OK);
 }
 
 #[tokio::test]

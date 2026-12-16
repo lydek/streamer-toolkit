@@ -134,7 +134,7 @@ pub struct CheckinViewer {
     pub last_check_in: Option<String>,
 }
 
-/// `GET /api/admin/checkin/viewers`: latest check-in first.
+/// `GET /api/admin/checkin/viewers`: latest check-in first unless `sort` or `order` says otherwise.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct CheckinViewerPage {
     pub items: Vec<CheckinViewer>,
@@ -150,6 +150,12 @@ pub struct CheckinViewerPage {
 pub struct CheckinViewerQuery {
     /// Part of the login or display name; ASCII letters ignore case.
     search: Option<String>,
+    /// Column to order by; default `last`.
+    #[param(inline)]
+    sort: Option<db::SortBy>,
+    /// Direction of `sort`; default `desc`.
+    #[param(inline)]
+    order: Option<db::SortOrder>,
     /// Viewers to skip; default 0.
     offset: Option<u32>,
     /// Page size, 1 to 100; default 50.
@@ -391,7 +397,7 @@ fn storage_error(e: impl std::fmt::Display) -> Response {
     params(CheckinViewerQuery),
     responses(
         (status = 200, body = CheckinViewerPage),
-        (status = 400, description = "`checkin.invalid_query`: a bad page size", body = ErrorBody),
+        (status = 400, description = "`checkin.invalid_query`: a bad sort, order or page size", body = ErrorBody),
         (status = 500, description = "`checkin.storage_failed`", body = ErrorBody),
     )
 )]
@@ -411,7 +417,9 @@ pub(crate) async fn list_viewers(
         .map(|t| t.trim().to_owned())
         .filter(|t| !t.is_empty());
     let slots = s.service.config().rules().slots;
-    match db::list_viewers(&s.pool, search.as_deref(), q.offset.unwrap_or(0), limit).await {
+    let (sort, order) = (q.sort.unwrap_or_default(), q.order.unwrap_or_default());
+    let offset = q.offset.unwrap_or(0);
+    match db::list_viewers(&s.pool, search.as_deref(), sort, order, offset, limit).await {
         Ok((rows, total)) => Json(CheckinViewerPage {
             items: rows
                 .into_iter()

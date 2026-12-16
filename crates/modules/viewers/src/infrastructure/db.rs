@@ -187,9 +187,21 @@ pub enum RoleFilter {
     Test,
 }
 
+/// The column the viewer list is ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SortBy {
+    #[default]
+    LastSeen,
+    /// The display name, ASCII letters ignoring case.
+    Name,
+}
+
 /// Which page of the viewer list to read.
 #[derive(Debug, Clone, Default)]
 pub struct Listing<'a> {
+    pub sort: SortBy,
+    /// `false`: descending, so the default is most recently seen first.
+    pub ascending: bool,
     /// Part of the login or display name (ASCII letters ignoring case); blank lists everyone.
     pub search: &'a str,
     pub role: Option<RoleFilter>,
@@ -590,7 +602,7 @@ pub struct ViewerRow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ViewerPage {
-    /// Most recently seen first.
+    /// In the listing's order.
     pub items: Vec<ViewerRow>,
     /// How many match the search and filter, over all pages.
     pub matching: u64,
@@ -632,7 +644,18 @@ pub async fn list(pool: &SqlitePool, listing: &Listing<'_>) -> Result<ViewerPage
          last_seen_at FROM viewers",
     );
     narrow(&mut q, listing);
-    q.push(" ORDER BY last_seen_at DESC, twitch_user_id LIMIT ");
+    // Only these fixed texts reach the SQL.
+    q.push(match (listing.sort, listing.ascending) {
+        (SortBy::LastSeen, false) => " ORDER BY last_seen_at DESC, twitch_user_id",
+        (SortBy::LastSeen, true) => " ORDER BY last_seen_at ASC, twitch_user_id",
+        (SortBy::Name, false) => {
+            " ORDER BY display_name COLLATE NOCASE DESC, last_seen_at DESC, twitch_user_id"
+        }
+        (SortBy::Name, true) => {
+            " ORDER BY display_name COLLATE NOCASE ASC, last_seen_at DESC, twitch_user_id"
+        }
+    });
+    q.push(" LIMIT ");
     q.push_bind(listing.limit);
     q.push(" OFFSET ");
     q.push_bind(listing.offset);

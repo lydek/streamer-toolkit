@@ -25,21 +25,17 @@
       <RouterLink v-if="note.kind === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('viewers.connect') }}</RouterLink>
       <Button v-else-if="note.kind === 'scopes'" :label="t('features.scopes.choose')" size="small" @click="grant" />
     </p>
-    <div v-if="!failed && list?.matching" class="pager">
-      <span>{{ t('viewers.page', { page, n: pages }) }}</span>
-      <Button :label="t('viewers.previous')" icon="pi pi-angle-left" text size="small" data-page="-1" :disabled="page <= 1" @click="go(-1)" />
-      <Button :label="t('viewers.next')" icon="pi pi-angle-right" icon-pos="right" text size="small" data-page="1" :disabled="page >= pages" @click="go(1)" />
-    </div>
+    <TablePager v-if="!failed && list" :page="page" :size="size" :total="list.matching" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     <div ref="box" class="tbl-wrap" tabindex="-1">
       <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
       <template v-else-if="list?.matching">
         <table class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('viewers.viewer') }}</th>
+              <SortTh column="viewer" :sort="sort" @sort="resort">{{ t('viewers.viewer') }}</SortTh>
               <th scope="col">{{ t('viewers.role') }}</th>
-              <th v-if="list.show_checkins" scope="col" class="num">{{ t('viewers.checkins') }}</th>
-              <th scope="col">{{ t('viewers.lastSeen') }}</th>
+              <SortTh v-if="list.show_checkins" column="checkins" first="desc" class="num" :sort="sort" @sort="resort">{{ t('viewers.checkins') }}</SortTh>
+              <SortTh column="last_seen" first="desc" :sort="sort" @sort="resort">{{ t('viewers.lastSeen') }}</SortTh>
               <th scope="col"><span class="sr-only">{{ t('viewers.details') }}</span></th>
             </tr>
           </thead>
@@ -91,6 +87,9 @@ import { dayText } from './chatLogView'
 import { FEATURES } from './features'
 import FullPage from './FullPage.vue'
 import RoleChip from './RoleChip.vue'
+import SortTh from './SortTh.vue'
+import TablePager from './TablePager.vue'
+import { DEFAULT_PAGE_SIZE, type SortColumn, type TableSort, limitQuery, sortQuery } from './tableSort'
 import { missingScopes, requestScopes } from './scopes'
 import { servicesDown } from './status'
 import { errorToast, successToast } from './toasts'
@@ -98,7 +97,9 @@ import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerDialog from './ViewerDialog.vue'
 import ViewerHistory from './ViewerHistory.vue'
 
-const PAGE_SIZE = 50
+type ViewerSort = TableSort<'last_seen' | 'viewer' | 'checkins'>
+/** The Host's own order. */
+const DEFAULT_SORT: ViewerSort = { by: 'last_seen', order: 'desc' }
 type Item = Schemas['ViewerListItem']
 type Role = 'broadcaster' | 'moderator' | 'vip' | 'subscriber' | 'test'
 /** The filter's value: `all`, a Twitch role or test accounts, or a custom group as `group:<id>`. Never empty: the Select shows nothing for ''. */
@@ -136,10 +137,18 @@ const name = ref('')
 const role = ref<Filter>('all')
 // The list follows 搜尋, not each keystroke.
 const applied = ref<{ search: string; role: Filter }>({ search: '', role: 'all' })
-const page = ref(1)
+// 0 for the first page.
+const page = ref(0)
+const size = ref(DEFAULT_PAGE_SIZE)
+const sort = shallowRef(DEFAULT_SORT)
 const list = shallowRef<Schemas['ViewerList']>()
 const failed = ref('')
-const pages = computed(() => Math.max(1, Math.ceil((list.value?.matching ?? 0) / PAGE_SIZE)))
+const pages = computed(() => Math.max(1, Math.ceil((list.value?.matching ?? 0) / size.value)))
+const sortColumns = computed((): SortColumn<ViewerSort['by']>[] => [
+  { value: 'viewer', label: t('viewers.viewer'), first: 'asc' },
+  ...(list.value?.show_checkins ? [{ value: 'checkins' as const, label: t('viewers.checkins'), first: 'desc' as const }] : []),
+  { value: 'last_seen', label: t('viewers.lastSeen'), first: 'desc' },
+])
 
 // Only the latest read counts: a slow one must not replace what a newer search shows.
 let reads = 0
@@ -154,7 +163,9 @@ async function load() {
             search: search || undefined,
             role: role !== 'all' && !role.startsWith('group:') ? (role as Role) : undefined,
             group: role.startsWith('group:') ? role.slice('group:'.length) : undefined,
-            offset: (page.value - 1) * PAGE_SIZE,
+            offset: page.value * size.value,
+            limit: limitQuery(size.value),
+            ...sortQuery(sort.value, DEFAULT_SORT),
           },
         },
       }),
@@ -163,8 +174,8 @@ async function load() {
     list.value = read
     failed.value = ''
     // The viewers on the page are gone (deleted, or their role changed): back to the last page that has any.
-    if (!read.items.length && read.matching && page.value > pages.value) {
-      page.value = pages.value
+    if (!read.items.length && read.matching && page.value >= pages.value) {
+      page.value = pages.value - 1
       await load()
     }
   } catch (e) {
@@ -174,17 +185,23 @@ async function load() {
 
 function search() {
   applied.value = { search: name.value.trim(), role: role.value }
-  page.value = 1
+  page.value = 0
   void load()
 }
 
-async function go(by: number) {
-  page.value += by
-  await load()
-  await nextTick()
-  // The button pressed is disabled at the first or last page: the other one takes the focus.
-  const a = document.activeElement as HTMLButtonElement | null
-  if (!a || a === document.body || a.disabled) document.querySelector<HTMLElement>(`[data-page="${-by}"]`)?.focus()
+function turn(to: number) {
+  page.value = to
+  void load()
+}
+
+function resort(to: ViewerSort) {
+  sort.value = to
+  turn(0)
+}
+
+function resize(to: number) {
+  size.value = to
+  turn(0)
 }
 
 const note = ref<{ kind: 'offline' | 'scopes' | 'failed'; text: string }>()
@@ -233,21 +250,6 @@ void load()
 </script>
 
 <style scoped>
-/* The pager sits above the table, so turning a page never needs a scroll to the table's end. */
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.25rem 0.5rem;
-  margin-block: 0.5rem;
-}
-
-.pager > span {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
-}
-
 .end {
   text-align: end;
 }

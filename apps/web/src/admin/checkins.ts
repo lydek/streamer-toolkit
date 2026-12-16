@@ -1,6 +1,17 @@
+import type { TableSort } from './tableSort'
 import type { Incoming } from '../overlay/chat/chat'
 
 export const PAGE_SIZE = 50
+/** The columns the list sorts by, each with the direction its first press gives. */
+export const SORT_COLUMNS = [
+  { value: 'viewer', first: 'asc' },
+  { value: 'total', first: 'desc' },
+  { value: 'available', first: 'desc' },
+  { value: 'last', first: 'desc' },
+] as const
+export type CheckinSort = TableSort<(typeof SORT_COLUMNS)[number]['value']>
+/** The Host's own order. */
+export const DEFAULT_SORT: CheckinSort = { by: 'last', order: 'desc' }
 
 /** Query of `GET /api/admin/checkin/viewers`. */
 export const viewerQuery = (search: string, page = 0, pageSize = PAGE_SIZE) => ({

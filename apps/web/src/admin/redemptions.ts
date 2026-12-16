@@ -1,11 +1,23 @@
 import type { Incoming } from '../overlay/chat/chat'
 import type { Schemas } from './api'
+import type { TableSort } from './tableSort'
 
 export type RedemptionRecord = Schemas['RedemptionRecord']
 export type RedemptionStatus = Schemas['RedemptionStatusName']
 
 export const STATUSES: RedemptionStatus[] = ['unfulfilled', 'fulfilled', 'canceled', 'unknown']
 export const PAGE_SIZE = 50
+/** The columns the list sorts by, each with the direction its first press gives. */
+export const SORT_COLUMNS = [
+  { value: 'time', first: 'desc' },
+  { value: 'viewer', first: 'asc' },
+  { value: 'reward', first: 'asc' },
+  { value: 'cost', first: 'desc' },
+  { value: 'status', first: 'asc' },
+] as const
+export type RedemptionSort = TableSort<(typeof SORT_COLUMNS)[number]['value']>
+/** The Host's own order. */
+export const DEFAULT_SORT: RedemptionSort = { by: 'time', order: 'desc' }
 /** Records the drawer shows. */
 export const RECENT = 5
 

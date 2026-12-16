@@ -3022,6 +3022,35 @@
             }
           },
           {
+            "name": "sort",
+            "in": "query",
+            "description": "Column to order by; default `last`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The column the viewer list is ordered by.",
+              "enum": [
+                "last",
+                "viewer",
+                "total",
+                "available"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Direction of `sort`; default `desc`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "description": "Viewers to skip; default 0.",
@@ -3055,7 +3084,7 @@
             }
           },
           "400": {
-            "description": "`checkin.invalid_query`: a bad page size",
+            "description": "`checkin.invalid_query`: a bad sort, order or page size",
             "content": {
               "application/json": {
                 "schema": {
@@ -8880,6 +8909,35 @@
             }
           },
           {
+            "name": "sort",
+            "in": "query",
+            "description": "Column to order by; default `time`. Records equal in it are newest first.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "time",
+                "viewer",
+                "reward",
+                "cost",
+                "status"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Direction of `sort`; default `desc`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "description": "Records to skip; default 0.",
@@ -8913,7 +8971,7 @@
             }
           },
           "400": {
-            "description": "`redemption.invalid_filter`: a bad time, status or page size",
+            "description": "`redemption.invalid_filter`: a bad time, status, sort, order or page size",
             "content": {
               "application/json": {
                 "schema": {
@@ -13389,6 +13447,33 @@
         "operationId": "list_viewer_directory",
         "parameters": [
           {
+            "name": "sort",
+            "in": "query",
+            "description": "Column to order by; default `last_seen`. Viewers equal in it are most recently seen first.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "last_seen",
+                "viewer",
+                "checkins"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Direction of `sort`; default `desc`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
             "name": "search",
             "in": "query",
             "description": "Part of the login or display name.",
@@ -13454,7 +13539,7 @@
             }
           },
           "400": {
-            "description": "`viewers.invalid_query`: a bad role or page size",
+            "description": "`viewers.invalid_query`: a bad role, sort, order or page size",
             "content": {
               "application/json": {
                 "schema": {
@@ -18728,7 +18813,7 @@
       },
       "CheckinViewerPage": {
         "type": "object",
-        "description": "`GET /api/admin/checkin/viewers`: latest check-in first.",
+        "description": "`GET /api/admin/checkin/viewers`: latest check-in first unless `sort` or `order` says otherwise.",
         "required": [
           "items",
           "total",
@@ -24760,7 +24845,7 @@
       },
       "RedemptionPage": {
         "type": "object",
-        "description": "`GET /api/admin/redemptions`: one page, newest first.",
+        "description": "`GET /api/admin/redemptions`: one page, newest first unless `sort` or `order` says otherwise.",
         "required": [
           "items",
           "total",
@@ -28763,7 +28848,7 @@
             "items": {
               "$ref": "#/components/schemas/ViewerListItem"
             },
-            "description": "Most recently seen first."
+            "description": "Most recently seen first unless `sort` or `order` says otherwise."
           },
           "matching": {
             "type": "integer",

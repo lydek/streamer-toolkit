@@ -82,11 +82,48 @@ pub(crate) async fn deductions(
         .collect())
 }
 
-/// One page of viewers, latest check-in first, and how many match in total. `search` matches part of the login
+/// The column the viewer list is ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SortBy {
+    /// The latest check-in day; viewers without one are last in either direction.
+    #[default]
+    Last,
+    Viewer,
+    Total,
+    Available,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SortOrder {
+    Asc,
+    #[default]
+    Desc,
+}
+
+/// The `ORDER BY` of the list, over its result columns. Only these fixed texts reach the SQL.
+fn order_by(sort: SortBy, order: SortOrder) -> String {
+    let dir = match order {
+        SortOrder::Asc => "ASC",
+        SortOrder::Desc => "DESC",
+    };
+    let column = match sort {
+        SortBy::Last => return format!("last_day {dir} NULLS LAST, user_login, user_name, id"),
+        SortBy::Viewer => "user_name COLLATE NOCASE",
+        SortBy::Total => "total",
+        SortBy::Available => "MAX(total - deducted, 0)",
+    };
+    format!("{column} {dir}, last_day DESC NULLS LAST, user_login, user_name, id")
+}
+
+/// One page of viewers in the given order, and how many match in total. `search` matches part of the login
 /// or display name; `%`, `_` and `!` in it are literal.
 pub(crate) async fn list_viewers(
     pool: &SqlitePool,
     search: Option<&str>,
+    sort: SortBy,
+    order: SortOrder,
     offset: u32,
     limit: u32,
 ) -> Result<(Vec<ViewerTotals>, u64), RepositoryError> {
@@ -103,20 +140,24 @@ pub(crate) async fn list_viewers(
     .fetch_one(pool)
     .await
     .map_err(storage)?;
-    let rows: Vec<(String, String, String, i64, i64, Option<String>)> = sqlx::query_as(
-        "SELECT v.id, v.user_login, v.user_name, v.baseline_total + COUNT(r.id) AS total, \
+    // Ordered outside the grouped query, where the computed columns have names.
+    let sql = format!(
+        "SELECT * FROM (SELECT v.id, v.user_login, v.user_name, v.baseline_total + COUNT(r.id) AS total, \
          (SELECT COALESCE(SUM(d.amount), 0) FROM checkin_deductions d WHERE d.viewer_id = v.id) AS deducted, \
          MAX(COALESCE(MAX(r.business_day), v.baseline_last_day), COALESCE(v.baseline_last_day, MAX(r.business_day))) AS last_day \
          FROM checkin_viewers v LEFT JOIN checkin_records r ON r.viewer_id = v.id \
          WHERE (?1 IS NULL OR v.user_login LIKE ?1 ESCAPE '!' OR v.user_name LIKE ?1 ESCAPE '!') \
-         GROUP BY v.id ORDER BY last_day DESC NULLS LAST, v.user_login, v.user_name, v.id LIMIT ?2 OFFSET ?3",
-    )
-    .bind(&pattern)
-    .bind(i64::from(limit))
-    .bind(i64::from(offset))
-    .fetch_all(pool)
-    .await
-    .map_err(storage)?;
+         GROUP BY v.id) ORDER BY {} LIMIT ?2 OFFSET ?3",
+        order_by(sort, order)
+    );
+    let rows: Vec<(String, String, String, i64, i64, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(&pattern)
+            .bind(i64::from(limit))
+            .bind(i64::from(offset))
+            .fetch_all(pool)
+            .await
+            .map_err(storage)?;
     let items = rows
         .into_iter()
         .map(
