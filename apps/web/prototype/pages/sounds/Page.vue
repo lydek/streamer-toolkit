@@ -75,15 +75,14 @@ import { importSound, measureUnmeasured, slotLabel } from '../../../src/admin/so
 import ComboEditor from './ComboEditor.vue'
 import ComboRow from './ComboRow.vue'
 import SoundRow from './SoundRow.vue'
-import { type Combo, type Entry, isCombo } from './combo'
+import { type Combo, isCombo } from './combo'
 
 const { t } = useI18n()
 const toast = useToast()
 const pick = ref<InstanceType<typeof FilePick>>()
 const library = shallowRef<Schemas['SoundLibrary']>()
 // Combos come in the same list as files; a combo plays files only (no nesting).
-const entries = computed(() => (library.value?.sounds ?? []) as Entry[])
-const files = computed(() => entries.value.filter((s) => !isCombo(s)))
+const files = computed(() => (library.value?.sounds ?? []).filter((s) => !isCombo(s)))
 // '' is a new combo, an ID is that combo being edited.
 const editing = ref<string>()
 const failed = ref('')

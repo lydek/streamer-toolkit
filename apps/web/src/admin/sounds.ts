@@ -39,7 +39,8 @@ export function measureSound(url: string): Promise<number | undefined> {
  */
 export async function measureUnmeasured() {
   const library = await api(client.GET('/api/admin/sounds'))
-  for (const s of library.sounds.filter((s) => s.duration_ms === null)) {
+  // A combo has no file to measure (its length comes from its steps), and the Host refuses a length for one.
+  for (const s of library.sounds.filter((s) => s.kind !== 'combo' && s.duration_ms === null)) {
     // One sound that cannot be measured or saved never holds up the others.
     try {
       const ms = await measureSound(`/sounds/${s.id}`)

@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use toolkit_core::settings::SoundEntry;
 use tower::ServiceExt;
 
+mod combos;
+
 pub(crate) const WAV: &[u8] = b"RIFF\x24\0\0\0WAVEfmt \x10\0\0\0";
 
 fn app(dir: &std::path::Path) -> Router {
@@ -143,7 +145,10 @@ async fn rename_change_volume_and_delete() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         json(res).await,
-        serde_json::json!({ "id": id, "label": "Ding", "volume": 40, "used_by": [], "duration_ms": null })
+        serde_json::json!({
+            "id": id, "label": "Ding", "volume": 40, "kind": "file", "steps": [], "used_by": [],
+            "used_by_combos": [], "duration_ms": null
+        })
     );
     for bad in [
         serde_json::json!({ "label": " ", "volume": 40 }),
@@ -193,6 +198,7 @@ async fn the_file_route_serves_library_sounds_only() {
             volume: 100,
             format: "json".into(),
             duration_ms: None,
+            ..Default::default()
         })
     })
     .unwrap();

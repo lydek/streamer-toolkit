@@ -1,15 +1,10 @@
-// Prototype-only: what a sound combo is and how its steps expand into a timeline. The Host's contract has no combos
-// yet (the data and API issue adds them), so the types are written by hand here and the fake answers them.
+// How a sound combo's steps expand into a timeline, and the limits the Host checks (crates/modules/sound).
 import type { components } from '../../../src/api/schema'
 
-export type Step =
-  | { type: 'sound'; sound_id: string; volume: number; repeat: number; gap_ms: number }
-  | { type: 'wait'; ms: number }
-
-export type Sound = components['schemas']['Sound']
+export type Step = components['schemas']['ComboStep']
 /** A library entry: a file, or a combo (no file, `steps` instead). */
-export type Entry = Sound & { kind?: 'file' | 'combo'; steps?: Step[]; used_by_combos?: { id: string; label: string }[] }
-export type Combo = Entry & { kind: 'combo'; steps: Step[] }
+export type Entry = components['schemas']['Sound']
+export type Combo = Entry & { kind: 'combo' }
 
 export const isCombo = (s: Entry): s is Combo => s.kind === 'combo'
 

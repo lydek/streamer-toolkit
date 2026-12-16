@@ -110,7 +110,7 @@ import { type Schemas, api, client } from '../../../src/admin/api'
 import { settingQueue, useDrawerSetting } from '../../../src/admin/drawer'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { previewUrl, stopPreview, togglePreview } from '../../../src/admin/preview'
-import { type Entry, isCombo } from './combo'
+import { isCombo } from './combo'
 
 // Each slot is applied at once. DEFAULT is its default (the built-in sound for alerts, silence otherwise); not '',
 // which Select shows as nothing chosen.
@@ -189,7 +189,7 @@ const options = computed(() => [
       ]
     : [{ value: DEFAULT, label: t('sound.silent') }]),
   // A combo is marked, as it is in the sound library.
-  ...(library.value?.sounds ?? []).map((s) => ({ value: s.id, label: isCombo(s as Entry) ? `${s.label}（${t('sound.combo.tag')}）` : s.label })),
+  ...(library.value?.sounds ?? []).map((s) => ({ value: s.id, label: isCombo(s) ? `${s.label}（${t('sound.combo.tag')}）` : s.label })),
 ])
 
 const isFile = (v: string) => v !== DEFAULT && v !== 'silent'

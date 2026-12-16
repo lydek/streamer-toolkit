@@ -479,6 +479,7 @@ mod tests {
                 volume: 40,
                 format: "wav".into(),
                 duration_ms: None,
+                ..Default::default()
             });
             s.sound.slots.insert("alert.follow".into(), SOUND_ID.into());
         })
@@ -660,6 +661,7 @@ mod tests {
                 volume: 40,
                 format: "wav".into(),
                 duration_ms: None,
+                ..Default::default()
             });
             s.sound.slots.insert("alert.cheer".into(), SOUND_ID.into());
             s.sound.slots.insert("alert.gift".into(), "silent".into());
@@ -736,6 +738,7 @@ mod tests {
                 volume: 40,
                 format: "wav".into(),
                 duration_ms: Some(5000),
+                ..Default::default()
             });
             s.sound.slots.insert("alert.raid".into(), SOUND_ID.into());
         })
@@ -813,6 +816,7 @@ mod tests {
                 volume: 40,
                 format: "wav".into(),
                 duration_ms: None,
+                ..Default::default()
             });
             s.sound.slots.insert("alert.follow".into(), SOUND_ID.into());
             s.sound.slots.insert("alert.cheer".into(), "silent".into());

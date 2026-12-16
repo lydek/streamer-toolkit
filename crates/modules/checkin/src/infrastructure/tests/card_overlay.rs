@@ -12,6 +12,7 @@ fn full_card_sound(dir: &std::path::Path) {
             volume: 40,
             format: "ogg".into(),
             duration_ms: None,
+            ..Default::default()
         });
         s.sound.slots.insert("checkin.full".into(), SOUND_ID.into());
     })

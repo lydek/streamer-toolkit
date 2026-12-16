@@ -351,7 +351,15 @@
       "not_found": "找不到這個音效，可能已經刪除。",
       "invalid": "名稱不能空白，音量是 0 到 100%。",
       "save_failed": "無法儲存音效。",
-      "unknown_slot": "這裡不能選音效。"
+      "unknown_slot": "這裡不能選音效。",
+      "in_use_by_combo": "有組合在用這個音效，要先改組合才能刪除。",
+      "combo_too_many_steps": "組合最多 20 步。",
+      "combo_no_sound": "組合至少要有一個播放音效的步驟。",
+      "combo_invalid_step": "步驟的音量是 0 到 100%，重複 1 到 20 次，間隔最多 5000 毫秒，等待最多 10000 毫秒。",
+      "combo_too_many_points": "組合展開後最多 100 個播放點。",
+      "combo_too_long": "組合的總長度最多 60 秒。",
+      "combo_nested": "組合裡不能放組合。",
+      "combo_unknown_sound": "組合裡有音效已經不在音效庫了。"
     },
     "counter": {
       "invalid": "名稱不能空白，聊天指令只能是一個詞（最多 25 字）。",

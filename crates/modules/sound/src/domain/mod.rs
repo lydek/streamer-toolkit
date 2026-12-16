@@ -1,6 +1,8 @@
-//! What a sound file may be (thin module: simple checks, no aggregates).
+//! What a sound file may be, and what a combo may hold (thin module: simple checks, no aggregates).
 
 use std::time::Duration;
+
+pub(crate) mod combo;
 
 pub(crate) use toolkit_core::audio::{Format, clean_label};
 

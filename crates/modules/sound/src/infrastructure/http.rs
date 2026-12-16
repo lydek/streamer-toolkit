@@ -15,11 +15,11 @@ use axum::{
     routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
-use toolkit_core::settings::{SlotValue, SoundEntry};
+use toolkit_core::settings::{ComboStep, SlotValue, SoundEntry, SoundKind};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
-    application::{self, SoundError, SoundService},
+    application::{self, SoundError, SoundService, combo_length, used_by_combos},
     domain::MAX_BYTES,
 };
 
@@ -35,9 +35,11 @@ fn error(status: StatusCode, code: &str) -> Response {
 
 fn sound_error(e: SoundError) -> Response {
     let status = match &e {
-        SoundError::UnsupportedType | SoundError::Invalid | SoundError::UnknownSlot => {
-            StatusCode::BAD_REQUEST
-        }
+        SoundError::UnsupportedType
+        | SoundError::Invalid
+        | SoundError::UnknownSlot
+        | SoundError::Combo(_) => StatusCode::BAD_REQUEST,
+        SoundError::InUseByCombo => StatusCode::CONFLICT,
         SoundError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
         SoundError::NotFound => StatusCode::NOT_FOUND,
         SoundError::SaveFailed(io) => {
@@ -48,31 +50,63 @@ fn sound_error(e: SoundError) -> Response {
     error(status, &e.to_string())
 }
 
-/// One imported sound. `label` is broadcaster text: render it as text. Its file is `GET /sounds/{id}`.
+/// A combo, named for the list of combos that play a sound. `label` is broadcaster text: render it as text.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ComboRef {
+    pub id: String,
+    pub label: String,
+}
+
+/// One library entry: an imported sound file (`kind` `file`, its file is `GET /sounds/{id}`) or a combo (`kind`
+/// `combo`, no file: `GET /sounds/{id}` is 404). `label` is broadcaster text: render it as text.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct Sound {
     pub id: String,
     pub label: String,
-    /// 0–100 (%).
+    /// 0–100 (%). A combo's volume applies on top of each step's, and not of its members' own volumes.
     pub volume: u8,
+    pub kind: SoundKind,
+    /// A combo's steps in order; empty for a file.
+    pub steps: Vec<ComboStep>,
     /// Slots that play it; deleting it puts them back to their defaults.
     pub used_by: Vec<String>,
-    /// How long it plays; `null` until the admin window has measured it (`PUT /api/admin/sounds/{id}/duration`).
+    /// The combos that play this sound, so it cannot be deleted before they change (`409 sound.in_use_by_combo`).
+    /// Always empty for a combo. Kept apart from `used_by`, which holds slot keys only.
+    pub used_by_combos: Vec<ComboRef>,
+    /// How long it plays. A file: `null` until the admin window has measured it
+    /// (`PUT /api/admin/sounds/{id}/duration`). A combo: where its last sound ends, counting a member not measured
+    /// yet as 5 s (always a number).
     #[schema(required)]
     pub duration_ms: Option<u32>,
 }
 
-fn sound(e: SoundEntry, slots: &BTreeMap<String, SlotValue>) -> Sound {
+/// `library` is every entry, for the combos that play `e` and a combo's length.
+fn sound(e: SoundEntry, slots: &BTreeMap<String, SlotValue>, library: &[SoundEntry]) -> Sound {
+    let duration_ms = match e.kind {
+        SoundKind::File => e.duration_ms,
+        SoundKind::Combo => {
+            Some(u32::try_from(combo_length(library, &e).as_millis()).unwrap_or(u32::MAX))
+        }
+    };
     Sound {
         used_by: slots
             .iter()
             .filter(|(_, chosen)| chosen.contains(&e.id))
             .map(|(slot, _)| slot.clone())
             .collect(),
+        used_by_combos: used_by_combos(library, &e.id)
+            .into_iter()
+            .map(|(id, label)| ComboRef {
+                id: id.into(),
+                label: label.into(),
+            })
+            .collect(),
         id: e.id,
         label: e.label,
         volume: e.volume,
-        duration_ms: e.duration_ms,
+        kind: e.kind,
+        steps: e.steps,
+        duration_ms,
     }
 }
 
@@ -120,6 +154,18 @@ pub struct SoundDuration {
     pub duration_ms: u32,
 }
 
+/// A combo to create or replace.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ComboBody {
+    /// 1–100 characters after trimming.
+    pub label: String,
+    /// 0–100 (%).
+    pub volume: u8,
+    /// At most 20 steps, at least one of them a sound step: at most 100 sound starts once repeats are expanded, a
+    /// total length of at most 60 s, sounds from the library that are files (not combos).
+    pub steps: Vec<ComboStep>,
+}
+
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct SoundUpdate {
     /// 1–100 characters after trimming.
@@ -137,6 +183,8 @@ pub fn routes(service: Arc<SoundService>) -> Router {
                 .post(import_sound)
                 .layer(DefaultBodyLimit::max(MAX_BYTES)),
         )
+        .route("/api/admin/sounds/combos", post(create_combo))
+        .route("/api/admin/sounds/combos/{id}", put(update_combo))
         .route(
             "/api/admin/sounds/{id}",
             put(update_sound).delete(delete_sound),
@@ -174,8 +222,12 @@ pub fn file_routes(service: Arc<SoundService>) -> Router {
 )]
 pub(crate) async fn list_sounds(State(s): State<Arc<SoundService>>) -> Json<SoundLibrary> {
     let slots = s.slots();
+    let library = s.list();
     Json(SoundLibrary {
-        sounds: s.list().into_iter().map(|e| sound(e, &slots)).collect(),
+        sounds: library
+            .iter()
+            .map(|e| sound(e.clone(), &slots, &library))
+            .collect(),
         slots,
         built_in_volumes: s.built_in_volumes(),
         volume: s.volume(),
@@ -279,12 +331,12 @@ pub(crate) async fn import_sound(
         Err(_) => return error(StatusCode::BAD_REQUEST, "sound.unsupported_type"),
     };
     match s.import(&q.name, &bytes) {
-        Ok(entry) => Json(sound(entry, &BTreeMap::new())).into_response(),
+        Ok(entry) => Json(sound(entry, &BTreeMap::new(), &[])).into_response(),
         Err(e) => sound_error(e),
     }
 }
 
-/// Renames a sound or changes its volume.
+/// Renames a sound or changes its volume; a combo too (its steps change on `PUT /api/admin/sounds/combos/{id}`).
 #[utoipa::path(
     put,
     path = "/api/admin/sounds/{id}",
@@ -307,7 +359,64 @@ pub(crate) async fn update_sound(
         return error(StatusCode::BAD_REQUEST, "sound.invalid");
     };
     match s.update(&id, &b.label, b.volume) {
-        Ok(entry) => Json(sound(entry, &s.slots())).into_response(),
+        Ok(entry) => Json(sound(entry, &s.slots(), &s.list())).into_response(),
+        Err(e) => sound_error(e),
+    }
+}
+
+const COMBO_LIMITS: &str = "`sound.invalid` (an empty label, a volume over 100), or a combo the limits refuse: `sound.combo_too_many_steps` (over 20), `sound.combo_no_sound` (no play-sound step), `sound.combo_invalid_step` (a volume over 100, a repeat outside 1–20, a gap over 5000 ms, a wait over 10000 ms), `sound.combo_too_many_points` (over 100 sound starts), `sound.combo_too_long` (over 60 s; a member not measured yet counts as 5 s), `sound.combo_nested` (a step plays a combo), `sound.combo_unknown_sound` (a step plays a sound not in the library)";
+
+/// Creates a combo: steps over library sounds, played as a timeline (a sound starts at the cursor without waiting
+/// for the one before to end; a wait moves the cursor on).
+#[utoipa::path(
+    post,
+    path = "/api/admin/sounds/combos",
+    tag = "admin",
+    request_body = ComboBody,
+    responses(
+        (status = 200, body = Sound),
+        (status = 400, description = COMBO_LIMITS, body = ErrorBody),
+        (status = 500, description = "`sound.save_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn create_combo(
+    State(s): State<Arc<SoundService>>,
+    body: Result<Json<ComboBody>, JsonRejection>,
+) -> Response {
+    let Ok(Json(b)) = body else {
+        return error(StatusCode::BAD_REQUEST, "sound.invalid");
+    };
+    match s.create_combo(&b.label, b.volume, b.steps) {
+        Ok(entry) => Json(sound(entry, &BTreeMap::new(), &s.list())).into_response(),
+        Err(e) => sound_error(e),
+    }
+}
+
+/// Replaces a combo's name, volume and steps. The limits are checked now, not again later: a member measured
+/// longer afterwards does not invalidate a saved combo.
+#[utoipa::path(
+    put,
+    path = "/api/admin/sounds/combos/{id}",
+    tag = "admin",
+    params(("id" = String, Path)),
+    request_body = ComboBody,
+    responses(
+        (status = 200, body = Sound),
+        (status = 400, description = COMBO_LIMITS, body = ErrorBody),
+        (status = 404, description = "`sound.not_found`: no such combo", body = ErrorBody),
+        (status = 500, description = "`sound.save_failed`", body = ErrorBody),
+    )
+)]
+pub(crate) async fn update_combo(
+    State(s): State<Arc<SoundService>>,
+    Path(id): Path<String>,
+    body: Result<Json<ComboBody>, JsonRejection>,
+) -> Response {
+    let Ok(Json(b)) = body else {
+        return error(StatusCode::BAD_REQUEST, "sound.invalid");
+    };
+    match s.update_combo(&id, &b.label, b.volume, b.steps) {
+        Ok(entry) => Json(sound(entry, &s.slots(), &s.list())).into_response(),
         Err(e) => sound_error(e),
     }
 }
@@ -321,7 +430,7 @@ pub(crate) async fn update_sound(
     request_body = SoundDuration,
     responses(
         (status = 204),
-        (status = 400, description = "`sound.invalid`: not between 1 ms and 6 hours", body = ErrorBody),
+        (status = 400, description = "`sound.invalid`: not between 1 ms and 6 hours, or the entry is a combo (its length comes from its steps)", body = ErrorBody),
         (status = 404, description = "`sound.not_found`", body = ErrorBody),
         (status = 500, description = "`sound.save_failed`", body = ErrorBody),
     )
@@ -365,7 +474,7 @@ pub(crate) async fn set_volume(
     }
 }
 
-/// Deletes a sound and its file.
+/// Deletes a sound and its file, or a combo.
 #[utoipa::path(
     delete,
     path = "/api/admin/sounds/{id}",
@@ -374,6 +483,7 @@ pub(crate) async fn set_volume(
     responses(
         (status = 204),
         (status = 404, description = "`sound.not_found`", body = ErrorBody),
+        (status = 409, description = "`sound.in_use_by_combo`: a combo plays this sound; the combos are in `used_by_combos` of the library", body = ErrorBody),
         (status = 500, description = "`sound.save_failed`", body = ErrorBody),
     )
 )]

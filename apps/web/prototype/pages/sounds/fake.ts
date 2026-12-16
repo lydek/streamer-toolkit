@@ -1,11 +1,11 @@
 // 音效: the single-file prototype's four sounds and where each is used.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
-import type { Combo, Entry, Step } from './combo'
 
 type Schemas = components['schemas']
 
-let sounds: (Pick<Schemas['Sound'], 'id' | 'label' | 'volume' | 'duration_ms'> & { kind?: 'combo'; steps?: Step[] })[] = [
+type Stored = Pick<Schemas['Sound'], 'id' | 'label' | 'volume' | 'duration_ms'> & { kind?: 'combo'; steps?: Schemas['ComboStep'][] }
+let sounds: Stored[] = [
   { id: 'ding', label: '叮咚', volume: 80, duration_ms: 1200 },
   { id: 'cheer', label: '歡呼', volume: 65, duration_ms: 3000 },
   { id: 'water', label: '喝水', volume: 100, duration_ms: 2000 },
@@ -40,12 +40,16 @@ const usedBy = (id: string) => Object.entries(slots).flatMap(([slot, chosen]) =>
 // Combos that play a sound, kept apart from `used_by` (which holds slot keys).
 const combosUsing = (id: string) =>
   sounds.flatMap((c) => (c.steps?.some((st) => st.type === 'sound' && st.sound_id === id) ? [{ id: c.id, label: c.label }] : []))
-// The contract has no combos yet, so what they add to a sound is typed by hand (combo.ts) and cast to the contract's.
-const soundOf = (s: (typeof sounds)[number]): Schemas['Sound'] =>
-  ({ ...s, used_by: usedBy(s.id), used_by_combos: combosUsing(s.id) }) satisfies Entry as Schemas['Sound']
+const soundOf = (s: Stored): Schemas['Sound'] => ({
+  ...s,
+  kind: s.kind ?? 'file',
+  steps: s.steps ?? [],
+  used_by: usedBy(s.id),
+  used_by_combos: combosUsing(s.id),
+})
 
 /** As the Host: a combo's length is where its last sound ends; a member not measured yet counts as 5 s. */
-function lengthOfCombo(steps: Step[]) {
+function lengthOfCombo(steps: Schemas['ComboStep'][]) {
   let cursor = 0
   let end = 0
   for (const s of steps) {
@@ -59,28 +63,7 @@ function lengthOfCombo(steps: Step[]) {
   return end
 }
 
-type ComboBody = { label: string; volume: number; steps: Step[] }
-// Not in the contract yet, so typed here; the spread below casts them in. Listed first: `/combos` must be tried before `/{id}`.
-const comboHandlers = {
-  '/api/admin/sounds/combos': {
-    post: (_id: string, body: ComboBody): Entry => {
-      const combo: Combo = { id: `c${++nextCombo}`, kind: 'combo', label: body.label.trim(), volume: body.volume, duration_ms: lengthOfCombo(body.steps), steps: body.steps, used_by: [] }
-      sounds = [...sounds, combo]
-      return combo
-    },
-  },
-  '/api/admin/sounds/combos/{id}': {
-    put: (id: string, body: ComboBody): Entry | Fail => {
-      const combo = sounds.find((s) => s.id === id && s.kind === 'combo')
-      if (!combo) return new Fail('sound.not_found', 404)
-      Object.assign(combo, { label: body.label.trim(), volume: body.volume, steps: body.steps, duration_ms: lengthOfCombo(body.steps) })
-      return soundOf(combo)
-    },
-  },
-}
-
 export default {
-  ...(comboHandlers as unknown as Handlers),
   '/api/admin/sounds': {
     get: () => ({ sounds: sounds.map(soundOf), slots: slots as Record<string, never>, built_in_volumes: builtInVolumes, volume }),
     // The file's name does not reach the fake.
@@ -88,6 +71,21 @@ export default {
       const sound = { id: `s${++nextId}`, label: `匯入的音效 ${nextId}`, volume: 100, duration_ms: 1500 }
       sounds = [...sounds, sound]
       return soundOf(sound)
+    },
+  },
+  '/api/admin/sounds/combos': {
+    post: (_id, body) => {
+      const combo = { id: `c${++nextCombo}`, kind: 'combo' as const, label: body.label.trim(), volume: body.volume, duration_ms: lengthOfCombo(body.steps), steps: body.steps }
+      sounds = [...sounds, combo]
+      return soundOf(combo)
+    },
+  },
+  '/api/admin/sounds/combos/{id}': {
+    put: (id, body) => {
+      const combo = sounds.find((s) => s.id === id && s.kind === 'combo')
+      if (!combo) return new Fail('sound.not_found', 404)
+      Object.assign(combo, { label: body.label.trim(), volume: body.volume, steps: body.steps, duration_ms: lengthOfCombo(body.steps) })
+      return soundOf(combo)
     },
   },
   '/api/admin/sounds/{id}': {
