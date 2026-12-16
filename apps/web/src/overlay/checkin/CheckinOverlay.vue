@@ -35,7 +35,7 @@ import type { components } from '../../api/schema'
 import { type Incoming, stopsStage } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
 import { stylesheetsLoaded } from '../chat/template'
-import { playSound, stopSounds } from '../sound'
+import { playSound, playTimeline, stopSounds } from '../sound'
 import { twitchImage } from './checkin'
 import { type CardPack, fillPack, loadPack, packOf, paintCard } from './pack'
 
@@ -146,8 +146,8 @@ async function show(p: Stamped, messageId?: string) {
   // A preview keeps its card on screen, silently.
   if (preview) return
   hide = setTimeout(clearCards, p.durationMs)
-  // A combo's timeline is not played yet.
-  if (p.sound && 'url' in p.sound) playSound(p.sound.url, p.sound.volume)
+  if (p.sound && 'timeline' in p.sound) playTimeline(p.sound.timeline)
+  else if (p.sound) playSound(p.sound.url, p.sound.volume)
 }
 
 function clearCards() {

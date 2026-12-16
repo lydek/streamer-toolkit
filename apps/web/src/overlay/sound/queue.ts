@@ -1,5 +1,5 @@
 import type { components } from '../../api/schema'
-import { playSound } from '../sound'
+import { playSound, playTimeline } from '../sound'
 
 export type PlaySound = components['schemas']['PlaySound']
 /** What a `sound.play` event carries: one sound, or a combo's timeline. */
@@ -33,9 +33,13 @@ export function soundQueue<T = PlaySound>(play: (s: T) => Promise<void>) {
 
 /** Plays `s` to its end; a sound that fails or is refused ends at once, so the next one is never held up. */
 export function playToEnd(s: PlayCue): Promise<void> {
-  // A combo's timeline is not played yet: it ends at once, so the queue goes on.
-  if ('timeline' in s) return Promise.resolve()
   return new Promise((done) => {
+    if ('timeline' in s) {
+      // Ends with its last sound, or at once when it cannot start (like a refused sound).
+      const playing = playTimeline(s.timeline)
+      for (const event of ['ended', 'error']) playing.addEventListener(event, () => done(), { once: true })
+      return
+    }
     // A refusal ends it (in `playSound`, after this handler is set), so the queue goes on.
     const audio = playSound(s.url, s.volume)
     audio.onended = audio.onerror = () => done()
