@@ -99,32 +99,44 @@ fn publish(bus: &EventBus, event_type: &'static str, payload: serde_json::Value)
     });
 }
 
-/// Keeps the latest queue status in snapshots.
+/// Keeps the latest queue status of each stage in snapshots.
 pub(crate) fn retain(bus: &EventBus) {
-    bus.retain(QUEUE_EVENT, 1);
+    bus.retain(QUEUE_EVENT, Stage::ALL.len());
 }
 
+/// Publishes one stage's queue status; a snapshot keeps only the latest one of each stage.
 pub(crate) fn publish_status(bus: &EventBus, status: &QueueStatus) {
-    publish(
-        bus,
+    let stage = status.stage;
+    bus.publish_changing(
+        Event {
+            id: uuid::Uuid::now_v7().to_string(),
+            event_type: QUEUE_EVENT,
+            version: VERSION,
+            occurred_at: time::millis(Timestamp::now()),
+            source: Source::System,
+            payload: serde_json::to_value(status).expect("status serializes"),
+        },
         QUEUE_EVENT,
-        serde_json::to_value(status).expect("status serializes"),
+        |recent| recent.retain(|e| e.payload["stage"] != serde_json::json!(stage)),
     );
 }
 
-/// Keeps the latest queue status in snapshots and publishes every change.
+/// Keeps the latest queue status of each stage in snapshots and publishes every change.
 pub(crate) fn follow(presenter: &Presenter, bus: Arc<EventBus>) {
     retain(&bus);
-    let mut status = presenter.subscribe();
-    tokio::spawn(async move {
-        loop {
-            let current = status.borrow_and_update().clone();
-            publish_status(&bus, &current);
-            if status.changed().await.is_err() {
-                return;
+    for stage in Stage::ALL {
+        let mut status = presenter.subscribe(stage);
+        let bus = bus.clone();
+        tokio::spawn(async move {
+            loop {
+                let current = status.borrow_and_update().clone();
+                publish_status(&bus, &current);
+                if status.changed().await.is_err() {
+                    return;
+                }
             }
-        }
-    });
+        });
+    }
 }
 
 #[derive(Clone)]
@@ -198,7 +210,7 @@ pub(crate) struct Stopped {
 pub(crate) async fn skip_queue(State(s): State<QueueState>) -> Json<Skipped> {
     // Published by skip() itself, under the queue's lock, like the emergency stop.
     let bus = s.bus.clone();
-    let skipped = s.presenter.skip(move |stage| {
+    let skipped = s.presenter.skip(None, move |stage| {
         publish(
             &bus,
             SKIPPED_EVENT,
@@ -217,7 +229,7 @@ pub(crate) async fn skip_queue(State(s): State<QueueState>) -> Json<Skipped> {
 )]
 pub(crate) async fn clear_queue(State(s): State<QueueState>) -> Json<Cleared> {
     Json(Cleared {
-        cancelled: s.presenter.clear(),
+        cancelled: s.presenter.clear(None),
     })
 }
 

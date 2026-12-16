@@ -341,8 +341,8 @@ async fn stamp_cards_record_what_became_of_each() {
     until(&service, |o| o.len() == 5).await;
     assert_eq!(&outcomes()[2..], [None, None, None], "queued");
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    presenter.skip(|_| {});
-    presenter.clear();
+    presenter.skip(None, |_| {});
+    presenter.clear(None);
     check_in("6");
     until(&service, |o| o.len() == 6).await;
     tokio::time::sleep(std::time::Duration::from_millis(250)).await;

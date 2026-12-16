@@ -392,7 +392,7 @@ mod tests {
             "newest first, waiting"
         );
         tokio::time::sleep(Duration::from_millis(500)).await;
-        presenter.clear();
+        presenter.clear(None);
         tokio::time::sleep(Duration::from_secs(7)).await;
         assert_eq!(
             outcomes(&alerts),
@@ -456,7 +456,7 @@ mod tests {
         let bus = Arc::new(EventBus::default());
         let modules = Arc::new(Modules::load(dir.clone()));
         let presenter = Presenter::start(Duration::ZERO, |_| true);
-        let mut status = presenter.subscribe();
+        let mut status = presenter.subscribe(toolkit_core::presentation::Stage::Alerts);
         let sounds = Arc::new(SoundService::new(
             dir.clone(),
             modules.clone(),
