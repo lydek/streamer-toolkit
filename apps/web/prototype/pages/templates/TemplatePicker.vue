@@ -2,62 +2,67 @@
   <section class="preview-section" aria-labelledby="preview-heading">
     <div class="head">
       <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
-      <span class="hint">{{ t('tpl.hint') }}</span>
+      <InputText v-if="searchable" :model-value="query" class="search" type="search" :placeholder="t('tpl.search')" :aria-label="t('tpl.search')" @update:model-value="query = $event ?? ''" />
       <Button class="first-end" :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
       <Button :label="t('tpl.import')" icon="pi pi-upload" severity="secondary" @click="openImport" />
     </div>
     <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
     <p v-if="templateError" role="alert">{{ errorMessage(templateError) }}</p>
-    <div ref="grid" class="options" role="radiogroup" aria-labelledby="preview-heading">
-      <div v-for="key in keys" :key="key" class="cell">
-        <!-- Picking applies at once; clicks on a preview reach the radio because the iframe ignores the pointer. -->
-        <div class="option">
-          <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
-            <input
-              :id="`${domId(key)}-pick`"
-              type="radio"
-              :name="`${overlay}-template`"
-              :value="key"
-              :checked="selected === key"
-              :disabled="library.entries[key]!.fresh"
-              :aria-labelledby="`${domId(key)}-name`"
-              @change="pick(key)"
-            />
-            {{ nameFor(key) }}
-            <span v-if="!library.entries[key]!.builtin" class="tag">{{ t('tpl.mine') }}</span>
-            <span v-if="library.entries[key]!.errors" class="tag bad">{{ t('tpl.broken') }}</span>
-            <span v-if="selected === key" class="applied">{{ t('preview.applied') }}</span>
-          </label>
-          <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
-               sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
-               check-in card's exist in the prototype only and draw in TemplateCanvas, sandboxed the same way.
-               A new run replays the entrance animation. -->
-          <div class="box">
-            <label class="frame" :class="overlay" :for="`${domId(key)}-pick`">
-              <iframe
-                v-if="isOverlay(key)"
-                :key="runs[key] ?? 0"
-                ref="frames"
-                class="preview"
-                sandbox="allow-scripts"
-                loading="lazy"
-                tabindex="-1"
-                :src="`/overlay/${overlay}/?preview&template=${key.split(':')[1]}`"
-                :title="nameFor(key)"
-                @load="post(start!(), $event.target as HTMLIFrameElement)"
-              ></iframe>
-              <TemplateCanvas v-else :state="looks.get(key)!" :title="nameFor(key)" :replay="runs[key]" />
+    <div class="picker" :class="overlay">
+      <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
+      <div class="list">
+        <div ref="list" class="options" role="radiogroup" aria-labelledby="preview-heading">
+          <div v-for="key in rows" :key="key" class="row" :class="{ viewing: viewing === key }">
+            <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
+              <input
+                :id="`${domId(key)}-pick`"
+                type="radio"
+                :name="`${overlay}-template`"
+                :value="key"
+                :checked="selected === key"
+                :disabled="library.entries[key]!.fresh"
+                :aria-labelledby="`${domId(key)}-name`"
+                @change="pick(key)"
+              />
+              <span class="name">{{ nameFor(key) }}</span>
+              <span class="tag">{{ t(library.entries[key]!.builtin ? 'tpl.builtin' : 'tpl.mine') }}</span>
+              <span v-if="library.entries[key]!.errors" class="tag bad">{{ t('tpl.broken') }}</span>
+              <span v-if="selected === key" class="applied">{{ t('preview.applied') }}</span>
             </label>
-            <PreviewReplay @click="runs[key] = (runs[key] ?? 0) + 1" />
+            <div class="acts">
+              <Button icon="pi pi-eye" text severity="secondary" :aria-label="t('preview.show', { name: nameFor(key) })" :aria-pressed="viewing === key" @click="peek = key" />
+              <Button class="edit" :data-edit="key" :label="t('tpl.edit')" icon="pi pi-pencil" text @click="edit(key)" />
+              <Button icon="pi pi-copy" text severity="secondary" :aria-label="t('tpl.copy', { name: nameFor(key) })" @click="copy(key)" />
+              <Button icon="pi pi-link" text severity="secondary" :aria-label="t('tpl.url', { name: nameFor(key) })" @click="toast.add(urlToast(nameFor(key), !!library.entries[key]!.fresh))" />
+              <Button icon="pi pi-download" text severity="secondary" :aria-label="t('tpl.export', { name: nameFor(key) })" @click="toast.add(successToast(t('tpl.exported', { name: nameFor(key) })))" />
+              <Button v-if="!library.entries[key]!.builtin" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
+            </div>
           </div>
         </div>
-        <div class="acts">
-          <Button class="edit" :data-edit="key" :label="t('tpl.edit')" icon="pi pi-pencil" text @click="edit(key)" />
-          <Button icon="pi pi-copy" text severity="secondary" :aria-label="t('tpl.copy', { name: nameFor(key) })" @click="copy(key)" />
-          <Button icon="pi pi-link" text severity="secondary" :aria-label="t('tpl.url', { name: nameFor(key) })" @click="toast.add(urlToast(nameFor(key), !!library.entries[key]!.fresh))" />
-          <Button icon="pi pi-download" text severity="secondary" :aria-label="t('tpl.export', { name: nameFor(key) })" @click="toast.add(successToast(t('tpl.exported', { name: nameFor(key) })))" />
-          <Button v-if="!library.entries[key]!.builtin" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
-        </div>
+        <p v-if="!matches.length" role="status">{{ t('tpl.noMatch') }}</p>
+        <Button v-if="rows.length < matches.length" class="more" :label="t('tpl.showAll', { n: matches.length })" text @click="all = true" />
+      </div>
+      <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
+           sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
+           check-in card's exist in the prototype only and draw in TemplateCanvas, sandboxed the same way. Clicks on a
+           preview reach the radio because the iframe ignores the pointer. A new run replays the entrance animation. -->
+      <div v-if="viewing" class="box">
+        <label class="frame" :class="overlay" :for="`${domId(viewing)}-pick`">
+          <iframe
+            v-if="isOverlay(viewing)"
+            :key="`${viewing}:${runs[viewing] ?? 0}`"
+            ref="frame"
+            class="preview"
+            sandbox="allow-scripts"
+            loading="lazy"
+            tabindex="-1"
+            :src="`/overlay/${overlay}/?preview&template=${viewing.split(':')[1]}`"
+            :title="nameFor(viewing)"
+            @load="post(start!())"
+          ></iframe>
+          <TemplateCanvas v-else :key="viewing" :state="look" :title="nameFor(viewing)" :replay="runs[viewing]" />
+        </label>
+        <PreviewReplay @click="runs[viewing] = (runs[viewing] ?? 0) + 1" />
       </div>
     </div>
 
@@ -136,7 +141,7 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import TemplateCanvas from '../template-editor/TemplateCanvas.vue'
 import { add, blank, copyOf, duplicate, keysOf, library, lookOf, nameOfTemplate, newKey, remove, urlToast } from '../template-editor/store'
 
-// The template library of an overlay's full page: one live preview per template.
+// The template library of an overlay's full page: one row per template and one live preview.
 const props = defineProps<{
   overlay: 'chat' | 'alerts' | 'checkin'
   /** The built-in templates the Host has; none for the check-in card, whose templates exist in the prototype only. */
@@ -151,7 +156,7 @@ const props = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 const router = useRouter()
-const grid = ref<HTMLElement>()
+const list = ref<HTMLElement>()
 // How often each preview was replayed.
 const runs = reactive<Record<string, number>>({})
 const templateError = ref<string | null>(null)
@@ -163,15 +168,35 @@ const domId = (key: string) => key.replace(':', '-')
 const isOverlay = (key: string) => !!library.entries[key]?.builtin && !!props.ids?.includes(key.split(':')[1]!)
 const nameFor = (key: string) => (isOverlay(key) ? props.label!(key.split(':')[1]!) : nameOfTemplate(key))
 const SAMPLE = { chat: '3', alerts: 'subscribe', checkin: 'new' }
-const looks = computed(() => new Map(keys.value.map((k) => [k, { ...lookOf(k), sample: SAMPLE[props.overlay], fill: true }])))
+// The template asked for with the eye; otherwise the preview follows the one in use.
+const peek = ref('')
+const viewing = computed(() => [peek.value, selected.value].find((k) => keys.value.includes(k)) ?? keys.value[0] ?? '')
+const look = computed(() => ({ ...lookOf(viewing.value), sample: SAMPLE[props.overlay], fill: true }))
+
+// The first rows until asked for all; the one in use and the one in the preview always show. A search box once long.
+const LIMIT = 10
+const all = ref(false)
+const query = ref('')
+const searchable = computed(() => keys.value.length > 15)
+const matches = computed(() => {
+  const q = searchable.value ? query.value.trim().toLowerCase() : ''
+  return q ? keys.value.filter((k) => nameFor(k).toLowerCase().includes(q)) : keys.value
+})
+const rows = computed(() =>
+  all.value ? matches.value : matches.value.filter((k, i) => i < LIMIT || k === selected.value || k === viewing.value),
+)
+/** A new template shows at once, wherever it landed in the list. */
+function reveal(key: string) {
+  query.value = ''
+  peek.value = key
+}
 
 let choosing = false
 let next: string | undefined
 
-const frames = ref<HTMLIFrameElement[]>([])
+const frame = ref<HTMLIFrameElement>()
 // The iframes' origin is `null`, which no targetOrigin can name; what goes in is public overlay data only.
-const post = (msgs: (Incoming | PreviewBadges)[], frame?: HTMLIFrameElement) =>
-  (frame ? [frame] : frames.value).forEach((f) => msgs.forEach((m) => f.contentWindow?.postMessage(m, '*')))
+const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start?.() ?? []) })
 
 useLiveEvents(2000, (msg) => {
@@ -231,6 +256,7 @@ async function choose(id: string) {
 
 function pick(key: string) {
   library.defaults[props.overlay] = key
+  peek.value = ''
   if (isOverlay(key)) void choose(key.split(':')[1]!)
 }
 
@@ -239,9 +265,10 @@ const edit = (key: string) => void router.push({ path: '/template-editor', query
 async function copy(key: string) {
   const name = copyOf(nameFor(key))
   const made = duplicate(key, name)
+  reveal(made)
   toast.add(successToast(t('tpl.copied', { name })))
   await nextTick()
-  grid.value?.querySelector<HTMLElement>(`[data-edit="${made}"]`)?.focus()
+  list.value?.querySelector<HTMLElement>(`[data-edit="${made}"]`)?.focus()
 }
 
 const newEl = ref<InstanceType<typeof AppDialog>>()
@@ -268,7 +295,9 @@ function openImport() {
 }
 function doImport() {
   importEl.value?.close()
-  add(newKey(props.overlay), { name: importName.value, fresh: true }, keys.value[keys.value.length - 1]!)
+  const made = newKey(props.overlay)
+  add(made, { name: importName.value, fresh: true }, keys.value[keys.value.length - 1]!)
+  reveal(made)
   toast.add(successToast(t('tpl.imported', { name: importName.value })))
 }
 
@@ -316,70 +345,118 @@ onMounted(refresh)
   font-size: 0.875rem;
 }
 
+.search {
+  width: min(16rem, 100%);
+}
+
 .first-end {
   margin-left: auto;
 }
 
-.options {
+.picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr) 18rem;
   gap: 1rem;
+  align-items: start;
 }
 
-.cell {
+.picker.chat {
+  grid-template-columns: minmax(0, 1fr) 14rem;
+}
+
+.list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
-  align-content: start;
+  justify-items: start;
+  min-width: 0;
 }
 
-.acts {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
+.list p {
+  margin: 0.5rem 0;
 }
 
-.acts .edit {
-  margin-right: auto;
-  white-space: nowrap;
-}
-
-.option {
+.options {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.75rem;
+  gap: 0.25rem;
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0 0.25rem 0 0;
   border: 2px solid transparent;
   border-radius: 6px;
   background: var(--p-surface-900);
 }
 
-.option:hover {
+.row:hover,
+.row.viewing {
   background: var(--p-surface-800);
 }
 
-.option:has(input:checked) {
+.row:has(input:checked) {
   border-color: var(--p-primary-color);
 }
 
-.option:has(input:focus-visible) {
+.row:has(input:focus-visible) {
   outline: 2px solid var(--p-primary-color);
   outline-offset: 2px;
 }
 
-.choice {
+.acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.acts .edit {
+  white-space: nowrap;
+}
+
+.choice {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* No room beside the list: the preview goes above it. */
+@media (max-width: 800px) {
+  .picker,
+  .picker.chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .box {
+    order: -1;
+    width: 100%;
+    max-width: 24rem;
+  }
+
+  .picker.chat .box {
+    max-width: 14rem;
+  }
 }
 
 .tag {
   padding: 0 0.375rem;
   border-radius: 4px;
-  background: var(--p-surface-800);
+  background: var(--p-surface-700);
   font-size: 0.75rem;
   font-weight: 400;
 }
@@ -397,7 +474,6 @@ onMounted(refresh)
 }
 
 .applied {
-  margin-left: auto;
   /* On a light theme the primary on the hover fill (surface-800) falls under 4.5:1; one step darker reads. */
   color: light-dark(var(--p-primary-600), var(--p-primary-color));
   font-size: 0.8125rem;
@@ -405,6 +481,7 @@ onMounted(refresh)
 }
 
 .choice input {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;

@@ -93,13 +93,15 @@ test('the alerts page picks a template; each preview plays the sample alert', as
   await page.goto('/admin/alerts')
   const option = (id: keyof typeof zh.alerts.templates) => page.getByRole('radio', { name: zh.alerts.templates[id] })
   await expect(option('default')).toBeChecked()
-  // The sample is a resub with a message, in every preview.
+  // The sample is a resub with a message, in every preview. One preview shows at a time: the eye opens each.
   for (const id of ['default', 'banner', 'text'] as const) {
+    await page.getByRole('button', { name: zh.preview.show.replace('{name}', zh.alerts.templates[id]) }).click()
     const frame = page.frameLocator(`iframe[title="${zh.alerts.templates[id]}"]`)
     await expect(frame.locator('[data-field="title"]')).toHaveText('Viewer 續訂了 12 個月！')
     await expect(frame.locator('[data-field="message"]')).toHaveText(zh.alerts.sample)
   }
   // The iframe ignores the pointer, so a click on the preview reaches its radio.
+  await page.getByRole('button', { name: zh.preview.show.replace('{name}', zh.alerts.templates.banner) }).click()
   await page.getByTitle(zh.alerts.templates.banner).click({ force: true })
   await expect(option('banner')).toBeChecked()
   await expect.poll(() => s.alertTemplate.selected).toBe('banner')

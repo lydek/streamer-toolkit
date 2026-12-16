@@ -3,11 +3,14 @@
     "applied": "預設"
   },
   "tpl": {
-    "hint": "點一下設成預設",
+    "search": "搜尋樣板",
     "new": "新增樣板",
     "newName": "新樣板",
     "import": "匯入",
     "mine": "我的",
+    "builtin": "內建",
+    "noMatch": "找不到樣板",
+    "showAll": "顯示全部（{n}）",
     "broken": "檔案有錯",
     "afterApply": "套用到 OBS 之後才能設成預設",
     "edit": "編輯",
