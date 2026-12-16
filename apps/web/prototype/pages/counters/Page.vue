@@ -27,7 +27,6 @@
             :placeholder="t('counter.search')"
             :aria-label="t('counter.search')"
           />
-          <span v-show="tab === 'viewers'" class="muted">{{ t('counter.viewers.hint') }}</span>
           <!-- Where the counter overlay is in OBS (prototype). -->
           <ObsStatusLink v-show="tab === 'global'" label="計數器 Overlay" overlay="/overlay/counter/" />
           <Button
@@ -362,11 +361,6 @@ void loadViewerCounters()
   justify-content: flex-end;
   gap: 0.5rem 0.75rem;
   padding-bottom: 0.375rem;
-}
-
-.muted {
-  color: var(--p-text-muted-color);
-  font-size: 0.875rem;
 }
 
 .ctr-list {
