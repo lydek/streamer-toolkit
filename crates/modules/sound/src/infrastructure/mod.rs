@@ -171,6 +171,8 @@ impl From<Cue> for AlertSound {
         http::list_sounds,
         http::import_sound,
         http::update_sound,
+        http::create_combo,
+        http::update_combo,
         http::delete_sound,
         http::set_slot,
         http::play_sound,

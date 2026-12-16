@@ -87,12 +87,11 @@ import Select from 'openvue/select'
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
-import { ApiError } from '../../../src/admin/api'
+import { ApiError, api, client } from '../../../src/admin/api'
 import { type Combo, type Entry, type Step, MAX_GAP_MS, MAX_REPEAT, MAX_STEPS, MAX_WAIT_MS, expand, problem } from './combo'
-import { saveCombo } from './comboApi'
 
 // A step with a key of its own, so moving one keeps its fields.
-type Row = ({ type: 'sound'; sound_id: string; volume: number; repeat: number; gap_ms: number } | { type: 'wait'; ms: number }) & { key: number }
+type Row = Step & { key: number }
 
 const props = defineProps<{ files: Entry[]; combo?: Combo }>()
 const emit = defineEmits<{ saved: [Combo]; cancel: [] }>()
@@ -139,7 +138,10 @@ async function save() {
   failure.value = ''
   try {
     const body = { label: label.value, volume: volume.value, steps: steps.value.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'key')) as Step) }
-    emit('saved', await saveCombo(props.combo?.id, body))
+    const saved = props.combo
+      ? await api(client.PUT('/api/admin/sounds/combos/{id}', { params: { path: { id: props.combo.id } }, body }))
+      : await api(client.POST('/api/admin/sounds/combos', { body }))
+    emit('saved', saved as Combo)
   } catch (e) {
     failure.value = e instanceof ApiError ? errorMessage(e.code) : String(e)
   } finally {

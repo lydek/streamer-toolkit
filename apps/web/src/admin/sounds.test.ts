@@ -57,6 +57,24 @@ describe('measureUnmeasured', () => {
     })
   })
 
+  it('never measures a combo, which has no file', async () => {
+    vi.stubGlobal('Audio', fakeAudio({ '/sounds/file': 2, '/sounds/combo': 9 }))
+    client.GET.mockResolvedValue({
+      sounds: [
+        { id: 'combo', kind: 'combo', duration_ms: null },
+        { id: 'file', kind: 'file', duration_ms: null },
+      ],
+      slots: {},
+    })
+    client.PUT.mockResolvedValue(undefined)
+    await measureUnmeasured()
+    expect(client.PUT).toHaveBeenCalledTimes(1)
+    expect(client.PUT).toHaveBeenCalledWith('/api/admin/sounds/{id}/duration', {
+      params: { path: { id: 'file' } },
+      body: { duration_ms: 2000 },
+    })
+  })
+
   it('goes on after a sound whose length the Host refuses', async () => {
     vi.stubGlobal('Audio', fakeAudio({ '/sounds/first': 2, '/sounds/second': 3 }))
     client.GET.mockResolvedValue({

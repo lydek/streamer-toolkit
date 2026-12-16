@@ -146,7 +146,7 @@ import { useModules } from '../../../src/admin/features'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
-import { type Entry, isCombo } from '../sounds/combo'
+import { isCombo } from '../sounds/combo'
 
 type Position = Schemas['MediaPosition']
 type Rule = Schemas['MediaRuleBody']
@@ -174,7 +174,7 @@ const loading = computed(() => !rewards.value && !rows.value.length)
 
 // A combo is marked, as it is in the sound library.
 const soundOptions = computed(() =>
-  (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: isCombo(s as Entry) ? `${s.label}（${t('sound.combo.tag')}）` : s.label })),
+  (library.value?.sounds ?? []).map((s) => ({ value: s.id, label: isCombo(s) ? `${s.label}（${t('sound.combo.tag')}）` : s.label })),
 )
 
 // The sounds a reward picks from: a slot holds one ID (or silent) or several; none means it plays nothing.

@@ -19,11 +19,14 @@ use toolkit_core::{
         Item, PlayResult, PlayedKind, PlayedReporter, Presenter, Recent, RecentItem, Shown, Stage,
         Subject, reporting,
     },
-    settings::{self, SlotValue, SoundEntry},
+    settings::{self, ComboStep, SlotValue, SoundEntry, SoundKind},
 };
 use uuid::Uuid;
 
-use crate::domain::{self, Cue, Format, SILENT};
+use crate::domain::{
+    self, Cue, Format, SILENT,
+    combo::{self, ComboProblem},
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SoundError {
@@ -37,6 +40,12 @@ pub enum SoundError {
     Invalid,
     #[error("sound.unknown_slot")]
     UnknownSlot,
+    /// A combo's steps break a limit or name a bad sound; the code says which.
+    #[error("{}", .0.code())]
+    Combo(ComboProblem),
+    /// A combo plays this sound, so it stays until the combo is changed.
+    #[error("sound.in_use_by_combo")]
+    InUseByCombo,
     #[error("sound.save_failed")]
     SaveFailed(#[from] io::Error),
 }
@@ -47,7 +56,7 @@ type Play = Arc<dyn Fn(&str, u8, Source) + Send + Sync>;
 type StopTests = Arc<dyn Fn() + Send + Sync>;
 
 /// How long a reward sound holds the presentation queue before the admin window has measured it.
-const UNMEASURED: Duration = Duration::from_secs(5);
+const UNMEASURED: Duration = combo::UNMEASURED;
 
 /// The longest length the admin window may report: 6 hours, more than any file within the 10 MB import limit can
 /// hold even at a low bitrate, so every importable sound can have its length.
@@ -412,6 +421,7 @@ impl SoundService {
             volume: 100,
             format: format.extension().into(),
             duration_ms: None,
+            ..Default::default()
         };
         fs::create_dir_all(self.folder())?;
         let path = file_path(&self.folder(), &entry.id, format);
@@ -445,20 +455,33 @@ impl SoundService {
             return Err(SoundError::Invalid);
         }
         let mut found = false;
+        let mut refused = false;
         settings::update(&self.data_dir, |s| {
+            // A combo has no file to measure: its length comes from its steps.
             if let Some(e) = s.sound.library.iter_mut().find(|e| e.id == id) {
-                e.duration_ms = Some(duration_ms);
-                found = true;
+                if e.kind == SoundKind::Combo {
+                    refused = true;
+                } else {
+                    e.duration_ms = Some(duration_ms);
+                    found = true;
+                }
             }
         })?;
+        if refused {
+            return Err(SoundError::Invalid);
+        }
         found.then_some(()).ok_or(SoundError::NotFound)
     }
 
-    /// Removes the sound from the library and the slots that play it, then its file.
+    /// Removes the sound from the library and the slots that play it, then its file. A file a combo plays is kept
+    /// (`InUseByCombo`) until the combo no longer uses it.
     pub fn delete(&self, id: &str) -> Result<(), SoundError> {
         let mut removed = None;
+        let mut in_use = false;
         settings::update(&self.data_dir, |s| {
-            if let Some(i) = s.sound.library.iter().position(|e| e.id == id) {
+            if !used_by_combos(&s.sound.library, id).is_empty() {
+                in_use = true;
+            } else if let Some(i) = s.sound.library.iter().position(|e| e.id == id) {
                 removed = Some(s.sound.library.remove(i));
                 // Slots that played it go back to their defaults; a multi-sound slot just loses it.
                 s.sound.slots.retain(|_, chosen| match chosen {
@@ -470,6 +493,9 @@ impl SoundService {
                 });
             }
         })?;
+        if in_use {
+            return Err(SoundError::InUseByCombo);
+        }
         let entry = removed.ok_or(SoundError::NotFound)?;
         if let Some((path, _)) = self.file_of(&entry)
             && let Err(e) = fs::remove_file(&path)
@@ -477,6 +503,103 @@ impl SoundService {
         {
             // The library no longer lists it, so nothing plays it; the file only takes space.
             tracing::warn!(code = "sound.file_not_removed", error = %e, "left a sound file behind");
+        }
+        Ok(())
+    }
+
+    /// Adds a combo to the library. See [`Self::check_combo`] for what is refused.
+    pub fn create_combo(
+        &self,
+        label: &str,
+        volume: u8,
+        steps: Vec<ComboStep>,
+    ) -> Result<SoundEntry, SoundError> {
+        let label = Self::checked_label(label, volume)?;
+        let entry = SoundEntry {
+            id: Uuid::now_v7().to_string(),
+            label,
+            volume,
+            kind: SoundKind::Combo,
+            steps,
+            ..Default::default()
+        };
+        // Checked against the library as it is when saved, under the lock a delete takes too, so a member cannot go
+        // between the check and the save.
+        let mut refused = None;
+        settings::update(&self.data_dir, |s| {
+            match Self::check_combo(&s.sound.library, &entry.steps) {
+                Ok(()) => s.sound.library.push(entry.clone()),
+                Err(e) => refused = Some(e),
+            }
+        })?;
+        refused.map_or(Ok(entry), Err)
+    }
+
+    /// Replaces a combo's name, volume and steps; `NotFound` when `id` is not a combo.
+    pub fn update_combo(
+        &self,
+        id: &str,
+        label: &str,
+        volume: u8,
+        steps: Vec<ComboStep>,
+    ) -> Result<SoundEntry, SoundError> {
+        let label = Self::checked_label(label, volume)?;
+        let mut found = None;
+        let mut refused = None;
+        settings::update(&self.data_dir, |s| {
+            // Checked against the library as it is when saved, under the lock a delete takes too.
+            if !s
+                .sound
+                .library
+                .iter()
+                .any(|e| e.id == id && e.kind == SoundKind::Combo)
+            {
+                return;
+            }
+            if let Err(e) = Self::check_combo(&s.sound.library, &steps) {
+                refused = Some(e);
+                return;
+            }
+            if let Some(e) = s.sound.library.iter_mut().find(|e| e.id == id) {
+                e.label = label;
+                e.volume = volume;
+                e.steps = steps;
+                found = Some(e.clone());
+            }
+        })?;
+        if let Some(e) = refused {
+            return Err(e);
+        }
+        found.ok_or(SoundError::NotFound)
+    }
+
+    /// The cleaned label, once the name and volume pass.
+    fn checked_label(label: &str, volume: u8) -> Result<String, SoundError> {
+        let label = domain::clean_label(label).ok_or(SoundError::Invalid)?;
+        if !domain::valid_volume(volume) {
+            return Err(SoundError::Invalid);
+        }
+        Ok(label)
+    }
+
+    /// The limits (domain), then that every sound the steps play is a file in the library, then the total length
+    /// (members not measured yet count as 5 s). Checked when a combo is saved, never again: a later measurement
+    /// that makes a saved combo longer does not invalidate it.
+    fn check_combo(library: &[SoundEntry], steps: &[ComboStep]) -> Result<(), SoundError> {
+        combo::check_shape(steps).map_err(SoundError::Combo)?;
+        for step in steps {
+            if let ComboStep::Sound { sound_id, .. } = step {
+                match library.iter().find(|e| e.id == *sound_id) {
+                    None => return Err(SoundError::Combo(ComboProblem::UnknownSound)),
+                    Some(e) if e.kind == SoundKind::Combo => {
+                        return Err(SoundError::Combo(ComboProblem::Nested));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+        if combo::expand(steps, |id| length_in(library, id)).length > combo::MAX_LENGTH {
+            return Err(SoundError::Combo(ComboProblem::TooLong));
         }
         Ok(())
     }
@@ -497,6 +620,9 @@ impl SoundService {
     /// The path is built from our own UUID and format only, so even an edited `settings.json` cannot point
     /// outside `sounds/`.
     fn file_of(&self, entry: &SoundEntry) -> Option<(PathBuf, Format)> {
+        if entry.kind == SoundKind::Combo {
+            return None;
+        }
         let id = Uuid::try_parse(&entry.id).ok()?;
         let format = Format::from_extension(&entry.format)?;
         Some((file_path(&self.folder(), &id.to_string(), format), format))
@@ -511,4 +637,32 @@ fn built_in_volume(set: &BTreeMap<String, u8>, slot: &str) -> u8 {
 
 fn file_path(folder: &Path, id: &str, format: Format) -> PathBuf {
     folder.join(format!("{id}.{}", format.extension()))
+}
+
+/// A library file sound's measured length; `None` for one not measured yet, or not a file.
+pub(crate) fn length_in(library: &[SoundEntry], id: &str) -> Option<Duration> {
+    library
+        .iter()
+        .find(|e| e.id == id && e.kind == SoundKind::File)
+        .and_then(|e| e.duration_ms)
+        .map(|ms| Duration::from_millis(ms.into()))
+}
+
+/// The combos (ID, name) whose steps play sound `id`.
+pub(crate) fn used_by_combos<'a>(library: &'a [SoundEntry], id: &str) -> Vec<(&'a str, &'a str)> {
+    library
+        .iter()
+        .filter(|e| {
+            e.kind == SoundKind::Combo
+                && e.steps
+                    .iter()
+                    .any(|s| matches!(s, ComboStep::Sound { sound_id, .. } if sound_id == id))
+        })
+        .map(|e| (e.id.as_str(), e.label.as_str()))
+        .collect()
+}
+
+/// How long a combo lasts, from its members' lengths (5 s for one not measured).
+pub(crate) fn combo_length(library: &[SoundEntry], entry: &SoundEntry) -> Duration {
+    combo::expand(&entry.steps, |id| length_in(library, id)).length
 }

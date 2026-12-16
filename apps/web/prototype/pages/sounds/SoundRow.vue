@@ -66,13 +66,12 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import { previewUrl, stopPreview, togglePreview } from '../../../src/admin/preview'
-import type { Entry } from './combo'
 
 const props = defineProps<{ sound: Schemas['Sound']; usedBy: string[] }>()
 const emit = defineEmits<{ deleted: [Schemas['Sound']]; error: [unknown] }>()
 const { t } = useI18n()
 // Combos that play this sound: deleting it waits until they are changed.
-const combos = computed(() => (props.sound as Entry).used_by_combos ?? [])
+const combos = computed(() => props.sound.used_by_combos)
 
 // PUT takes both values, so saves run one at a time from the last saved sound and never undo each other.
 let saved = { label: props.sound.label, volume: props.sound.volume }

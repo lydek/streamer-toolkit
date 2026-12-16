@@ -775,6 +775,7 @@ async fn a_dashboard_reward_is_taken_over_and_what_used_it_moves_to_the_new_one(
                 volume: 80,
                 format: "mp3".into(),
                 duration_ms: None,
+                ..Default::default()
             });
             s.sound.slots.insert("reward.r-dash".into(), "s1".into());
         },

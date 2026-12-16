@@ -3480,6 +3480,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/sounds/combos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates a combo: steps over library sounds, played as a timeline (a sound starts at the cursor without waiting
+         *     for the one before to end; a wait moves the cursor on).
+         */
+        post: operations["create_combo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sounds/combos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replaces a combo's name, volume and steps. The limits are checked now, not again later: a member measured
+         *     longer afterwards does not invalidate a saved combo.
+         */
+        put: operations["update_combo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sounds/slots/{slot}": {
         parameters: {
             query?: never;
@@ -3542,10 +3582,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Renames a sound or changes its volume. */
+        /** Renames a sound or changes its volume; a combo too (its steps change on `PUT /api/admin/sounds/combos/{id}`). */
         put: operations["update_sound"];
         post?: never;
-        /** Deletes a sound and its file. */
+        /** Deletes a sound and its file, or a combo. */
         delete: operations["delete_sound"];
         options?: never;
         head?: never;
@@ -5968,6 +6008,61 @@ export interface components {
         };
         /** @enum {string} */
         ClipStateType: "clip.state";
+        /** @description A combo to create or replace. */
+        ComboBody: {
+            /** @description 1–100 characters after trimming. */
+            label: string;
+            /**
+             * @description At most 20 steps, at least one of them a sound step: at most 100 sound starts once repeats are expanded, a
+             *     total length of at most 60 s, sounds from the library that are files (not combos).
+             */
+            steps: components["schemas"]["ComboStep"][];
+            /**
+             * Format: int32
+             * @description 0–100 (%).
+             */
+            volume: number;
+        };
+        /** @description A combo, named for the list of combos that play a sound. `label` is broadcaster text: render it as text. */
+        ComboRef: {
+            id: string;
+            label: string;
+        };
+        /**
+         * @description One step of a combo. A sound step starts its sound at the cursor without waiting for it to end; a wait moves the
+         *     cursor on. `repeat` plays a sound step again `repeat - 1` more times, each `gap_ms` after the start of the one
+         *     before (the cursor ends at the last start).
+         */
+        ComboStep: {
+            /**
+             * Format: int32
+             * @description 0–5000 ms from one start to the next, used when `repeat` is above 1; left out, 100.
+             */
+            gap_ms: number;
+            /**
+             * Format: int32
+             * @description 1–20; left out, 1.
+             */
+            repeat: number;
+            /** @description A file sound of the library (a combo cannot hold a combo). */
+            sound_id: string;
+            /** @enum {string} */
+            type: "sound";
+            /**
+             * Format: int32
+             * @description 0–100 (%); left out, 100. Played at this volume times the combo's and the master volume, never the
+             *     member's own.
+             */
+            volume: number;
+        } | {
+            /**
+             * Format: int32
+             * @description 0–10000 ms.
+             */
+            ms: number;
+            /** @enum {string} */
+            type: "wait";
+        };
         /** @description The admin API's answer to `commands.taken` (409): which command already has the name. */
         CommandTakenBody: {
             /** @description `commands.taken`. */
@@ -8616,20 +8711,33 @@ export interface components {
         };
         /** @enum {string} */
         SongsQueueType: "songs.queue";
-        /** @description One imported sound. `label` is broadcaster text: render it as text. Its file is `GET /sounds/{id}`. */
+        /**
+         * @description One library entry: an imported sound file (`kind` `file`, its file is `GET /sounds/{id}`) or a combo (`kind`
+         *     `combo`, no file: `GET /sounds/{id}` is 404). `label` is broadcaster text: render it as text.
+         */
         Sound: {
             /**
              * Format: int32
-             * @description How long it plays; `null` until the admin window has measured it (`PUT /api/admin/sounds/{id}/duration`).
+             * @description How long it plays. A file: `null` until the admin window has measured it
+             *     (`PUT /api/admin/sounds/{id}/duration`). A combo: where its last sound ends, counting a member not measured
+             *     yet as 5 s (always a number).
              */
             duration_ms: number | null;
             id: string;
+            kind: components["schemas"]["SoundKind"];
             label: string;
+            /** @description A combo's steps in order; empty for a file. */
+            steps: components["schemas"]["ComboStep"][];
             /** @description Slots that play it; deleting it puts them back to their defaults. */
             used_by: string[];
             /**
+             * @description The combos that play this sound, so it cannot be deleted before they change (`409 sound.in_use_by_combo`).
+             *     Always empty for a combo. Kept apart from `used_by`, which holds slot keys only.
+             */
+            used_by_combos: components["schemas"]["ComboRef"][];
+            /**
              * Format: int32
-             * @description 0–100 (%).
+             * @description 0–100 (%). A combo's volume applies on top of each step's, and not of its members' own volumes.
              */
             volume: number;
         };
@@ -8640,6 +8748,11 @@ export interface components {
              */
             duration_ms: number;
         };
+        /**
+         * @description A library entry is a sound file, or a combo of other entries (no file of its own).
+         * @enum {string}
+         */
+        SoundKind: "file" | "combo";
         SoundLibrary: {
             /** @description The built-in sound's volume of each alert slot (`alert.<kind>`), 0–100 (%). */
             built_in_volumes: {
@@ -19604,6 +19717,99 @@ export interface operations {
             };
         };
     };
+    create_combo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComboBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sound"];
+                };
+            };
+            /** @description `sound.invalid` (an empty label, a volume over 100), or a combo the limits refuse: `sound.combo_too_many_steps` (over 20), `sound.combo_no_sound` (no play-sound step), `sound.combo_invalid_step` (a volume over 100, a repeat outside 1–20, a gap over 5000 ms, a wait over 10000 ms), `sound.combo_too_many_points` (over 100 sound starts), `sound.combo_too_long` (over 60 s; a member not measured yet counts as 5 s), `sound.combo_nested` (a step plays a combo), `sound.combo_unknown_sound` (a step plays a sound not in the library) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `sound.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_combo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComboBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sound"];
+                };
+            };
+            /** @description `sound.invalid` (an empty label, a volume over 100), or a combo the limits refuse: `sound.combo_too_many_steps` (over 20), `sound.combo_no_sound` (no play-sound step), `sound.combo_invalid_step` (a volume over 100, a repeat outside 1–20, a gap over 5000 ms, a wait over 10000 ms), `sound.combo_too_many_points` (over 100 sound starts), `sound.combo_too_long` (over 60 s; a member not measured yet counts as 5 s), `sound.combo_nested` (a step plays a combo), `sound.combo_unknown_sound` (a step plays a sound not in the library) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `sound.not_found`: no such combo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description `sound.save_failed` */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     set_slot: {
         parameters: {
             query?: never;
@@ -19789,6 +19995,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description `sound.in_use_by_combo`: a combo plays this sound; the combos are in `used_by_combos` of the library */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description `sound.save_failed` */
             500: {
                 headers: {
@@ -19821,7 +20036,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `sound.invalid`: not between 1 ms and 6 hours */
+            /** @description `sound.invalid`: not between 1 ms and 6 hours, or the entry is a combo (its length comes from its steps) */
             400: {
                 headers: {
                     [name: string]: unknown;
