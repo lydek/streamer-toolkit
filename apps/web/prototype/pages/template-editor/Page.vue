@@ -345,6 +345,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', keys))
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
 }
 
 .badge {
