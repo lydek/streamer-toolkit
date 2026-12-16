@@ -69,6 +69,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError } from './api'
 import { useDrawer } from './drawer'
+import { useFittingTables } from './fitTables'
 import { featureOfPage, servicesOf, useModules } from './features'
 import { TILES } from './tiles'
 import { servicesDown, twitchOverview } from './status'
@@ -101,6 +102,7 @@ const { t } = useI18n()
 const route = useRoute()
 const { error } = useDrawer()
 const root = ref<HTMLElement>()
+useFittingTables(root)
 const look = computed(() => TILES.find((tile) => tile.id === props.tile))
 const page = computed(() => tabPage(route.path))
 const heading = computed(() => (page.value ? t(page.value.label) : props.title))

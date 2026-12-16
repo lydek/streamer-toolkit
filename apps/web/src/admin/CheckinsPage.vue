@@ -422,9 +422,8 @@ useLiveEvents(2000, (msg) => {
   }
 }
 
-/* A card holding the table, as the prototype; narrow windows scroll the table, never the page. */
+/* A card holding the table, as the prototype; a table too wide for it scrolls sideways (style.css). */
 .card {
-  overflow-x: auto;
   border: 1px solid var(--p-surface-500);
   border-radius: 6px;
   background: var(--p-surface-900);

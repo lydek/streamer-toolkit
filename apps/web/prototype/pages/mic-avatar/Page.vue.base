@@ -222,15 +222,12 @@ async function focusAdd() {
 </script>
 
 <style scoped>
-/* More sets than fit scroll inside the card. */
 .list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  max-height: 26rem;
   margin: 0;
   padding: 0.75rem;
-  overflow-y: auto;
   list-style: none;
 }
 

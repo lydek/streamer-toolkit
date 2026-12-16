@@ -83,38 +83,58 @@ const manyRewards = Array.from({ length: 40 }, (_, i) => ({
   is_user_input_required: false, skip_queue: false, cooldown_seconds: null, max_per_stream: null, max_per_user_per_stream: null, manageable: true,
 }))
 
-test('a long table scrolls inside its card with the column names pinned, the action corner on top', async ({ page }) => {
+test('a long table scrolls with the page, its column names pinned under the page title, the action corner on top', async ({ page }) => {
   await mockAdmin(page)
   await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/admin/rewards')
   const wrap = page.locator('.tbl-wrap').first()
   await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
-  const heads = wrap.locator('thead th')
-  await wrap.evaluate((el) => {
-    el.scrollTop = 400
-    el.scrollLeft = el.scrollWidth
-  })
-  const at = await page.evaluate(() => {
-    const el = document.querySelector('.tbl-wrap')!
+  await expect(wrap.locator('thead th')).toHaveCount(7)
+  await expect(wrap).toHaveCSS('overflow-x', 'clip')
+  await page.evaluate(() => scrollTo(0, 900))
+  const at = await wrap.evaluate((el) => {
     const ths = [...el.querySelectorAll('thead th')]
-    const box = el.getBoundingClientRect()
+    const under = document.querySelector('.page-top')!.getBoundingClientRect().bottom
     const corner = ths.at(-1)!.getBoundingClientRect()
     return {
       scrolled: el.scrollTop,
+      inner: el.scrollHeight - el.clientHeight,
       page: document.scrollingElement!.scrollTop,
-      tops: ths.map((th) => Math.round(th.getBoundingClientRect().top - box.top)),
+      tops: ths.map((th) => Math.round(th.getBoundingClientRect().top - under)),
       bg: ths.map((th) => getComputedStyle(th).backgroundColor !== 'rgba(0, 0, 0, 0)'),
       // What the browser draws at the corner's centre: the header itself, not a row's pinned action cell.
       top: document.elementFromPoint(corner.left + corner.width / 2, corner.top + corner.height / 2)?.closest('th, td')?.tagName,
     }
   })
-  await expect(heads).toHaveCount(7)
-  expect(at.scrolled).toBeGreaterThan(0)
-  expect(at.page).toBe(0)
+  expect(at.scrolled).toBe(0)
+  expect(at.inner).toBeLessThanOrEqual(1)
+  expect(at.page).toBeGreaterThan(0)
   expect(at.tops.every((t) => Math.abs(t) <= 1)).toBe(true)
   expect(at.bg.every(Boolean)).toBe(true)
   expect(at.top).toBe('TH')
+})
+
+test('a table wider than its card scrolls sideways with its actions pinned, and pins its names again once it fits', async ({ page }) => {
+  await mockAdmin(page)
+  await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: manyRewards }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/admin/rewards')
+  await expect(page.locator('tbody tr[data-reward]')).toHaveCount(40)
+  const wrap = page.locator('.tbl-wrap').first()
+  const table = wrap.locator(':scope > .table')
+  await expect(wrap).toHaveCSS('overflow-x', 'clip')
+  await table.evaluate((el) => (el.style.minWidth = '2400px'))
+  await expect(wrap).toHaveCSS('overflow-x', 'auto')
+  const at = await wrap.evaluate((el) => {
+    el.scrollLeft = 400
+    const cell = el.querySelector('tbody td:last-child')!
+    return { left: el.scrollLeft, actions: el.getBoundingClientRect().right - cell.getBoundingClientRect().right }
+  })
+  expect(at.left).toBe(400)
+  expect(Math.abs(at.actions)).toBeLessThanOrEqual(1)
+  await table.evaluate((el) => (el.style.minWidth = ''))
+  await expect(wrap).toHaveCSS('overflow-x', 'clip')
 })
 
 test('on a phone a long table is not a scroll box: its names are gone and the page scrolls', async ({ page }) => {

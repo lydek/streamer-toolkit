@@ -330,23 +330,4 @@ tbody th[scope='row'] {
   }
 }
 
-/* Wide and tall enough: the page fits the window; the table's rows scroll under its fixed head. When the title is not
-   pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
-@media (min-width: 601px) and (min-height: 560px) {
-  .table-scroll {
-    /* Also the containing block of the rows' screen-reader-only text: absolutely placed against the page, it
-       escaped this scroll box and stretched the page, giving it a second scrollbar. */
-    position: relative;
-    /* A floor, like the scenes panes': a short window with notices and a large text size leaves more than the head. */
-    max-height: max(12rem, calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-notes-h, 0px) - var(--bottom-tabs-h, 0px) - 8rem));
-    overflow: auto;
-  }
-
-  .table-scroll thead th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--p-surface-900);
-  }
-}
 </style>
