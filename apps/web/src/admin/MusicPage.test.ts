@@ -328,6 +328,19 @@ describe('MusicPage scene rules', () => {
     },
   })
 
+  const edit = (wrapper: Awaited<ReturnType<typeof page>>, name = '聊天') =>
+    wrapper.get(`[aria-label="${t('music.rules.editFor', { name })}"]`).trigger('click')
+
+  it('draws the edit form of the rule being edited only', async () => {
+    library.scene_rules = [rule(), rule({ id: 'r2', name: '遊戲' }), rule({ id: 'r3', name: '唱歌' })]
+    const wrapper = await page()
+    expect(wrapper.findAll('.edit-row')).toHaveLength(0)
+    await edit(wrapper, '遊戲')
+    expect(wrapper.findAll('.edit-row').map((r) => r.attributes('id'))).toEqual(['rule-edit-1'])
+    await edit(wrapper, '遊戲')
+    expect(wrapper.findAll('.edit-row')).toHaveLength(0)
+  })
+
   it('names the scene on air in the page head, following OBS', async () => {
     const wrapper = await page()
     expect(wrapper.find('.scene-pill').exists()).toBe(false)
@@ -347,6 +360,7 @@ describe('MusicPage scene rules', () => {
     put.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({ response: new Response(null, { status: 204 }) }))))
     post.mockImplementation(() => ok({ previous: 'A', held: [], unlinked: [], profiles: [] }))
     const wrapper = await page()
+    await edit(wrapper)
     const volume = wrapper.get<HTMLInputElement>('#rule-volume-0')
     for (const value of [35, 40]) {
       await volume.setValue(value)
@@ -377,6 +391,7 @@ describe('MusicPage scene rules', () => {
     expect(wrapper.text()).toContain(t('music.rules.unmapped', { scene: 'Singing' }))
     expect(wrapper.text()).not.toContain(t('music.rules.unmapped', { scene: 'Chat' }))
 
+    await edit(wrapper)
     const volume = wrapper.get<HTMLInputElement>('#rule-volume-0')
     await volume.setValue(35)
     await volume.trigger('change')

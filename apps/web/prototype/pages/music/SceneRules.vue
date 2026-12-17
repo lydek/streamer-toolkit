@@ -74,12 +74,12 @@
                 size="small"
                 :aria-label="t('music.rules.editFor', { name: rule.name })"
                 :aria-expanded="editing === i"
-                :aria-controls="`rule-edit-${i}`"
+                :aria-controls="editing === i ? `rule-edit-${i}` : undefined"
                 @click="toggleEdit(i)"
               />
             </td>
           </tr>
-          <tr v-show="editing === i" :id="`rule-edit-${i}`" class="edit-row">
+          <tr v-if="editing === i" :id="`rule-edit-${i}`" class="edit-row">
             <td colspan="9">
               <div class="edit-grid">
                 <div class="field">
@@ -387,11 +387,22 @@ function remove(i: number) {
   }
 }
 
-/* A wide table keeps each cell on one line, as the prototype; the scene chips wrap on their own. */
+/* A wide table never gets wider than its card, so the column names stay pinned: long names wrap. */
 @container view (min-width: 45.0625rem) {
-  thead th,
-  tbody tr:not(.edit-row) > * {
-    white-space: nowrap;
+  .table thead th,
+  .table tbody tr:not(.edit-row) > * {
+    padding-inline: 0.375rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .chips,
+  .chips :deep(.p-tag),
+  .chips :deep(.p-tag-label) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 </style>
