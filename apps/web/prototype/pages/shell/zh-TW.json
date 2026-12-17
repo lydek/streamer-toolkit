@@ -143,6 +143,7 @@
       "card": "打卡卡片「{viewer} {stamps}/{slots}」",
       "sound": "音效「{sound}」",
       "media": "影片「{media}」"
-    }
+    },
+    "stopLabel": "緊急停止"
   }
 }

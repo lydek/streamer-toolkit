@@ -1,6 +1,6 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled, compact: compactAt !== null }" :style="compactAt === null ? undefined : { '--appbar-cut': `${compactAt}px` }">
+  <header ref="bar" class="app-bar" :class="{ scrolled, tucks: cut !== null }" :style="cut === null ? undefined : { '--appbar-cut': `${cut}px` }">
     <div ref="barTop" class="bar-top">
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
@@ -157,8 +157,8 @@
         <Button
           class="estop"
           icon="pi pi-stop-circle"
+          :label="t('queue.stopLabel')"
           text
-          rounded
           :aria-label="t('queue.stop')"
           :disabled="stopping"
           @click="stop"
@@ -231,6 +231,18 @@
       </template>
     </nav>
     </Teleport>
+    <!-- The emergency stop never scrolls away: with the first row gone it is at the end of the tabs' row. -->
+    <Button
+      v-if="tucked"
+      class="estop-tucked"
+      icon="pi pi-stop-circle"
+      :label="t('queue.stopLabel')"
+      text
+      severity="danger"
+      :aria-label="t('queue.stop')"
+      :disabled="stopping"
+      @click="stop"
+    />
   </header>
 </template>
 
@@ -256,7 +268,6 @@ import StatusLight from '../../../src/admin/StatusLight.vue'
 import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from '../../../src/admin/dock'
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
-import { canPinTop } from '../../../src/admin/pinTop'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
@@ -620,25 +631,20 @@ watch([pinned, () => tabBar.position, pending.counts], () => void fit())
 
 const bar = ref<HTMLElement>()
 const scrolled = ref(false)
-// A large text size, in a window that would pin a page's title at 100%, keeps only the first row while the page is
-// scrolled: the tabs are clipped away, not removed, so nothing moves. A phone's tabs are the bottom bar.
-const compactAt = ref<number | null>(null)
+// The first row (name, modes, status) scrolls away with the page and the nav tabs stay: the bar is stuck that much
+// above the top. A phone's tabs are the bottom bar, so there the whole bar stays.
+const cut = ref<number | null>(null)
+const tucked = ref(false)
 function setBarHeight() {
-  document.documentElement.style.setProperty('--appbar-h', `${compactAt.value ?? bar.value?.offsetHeight ?? 0}px`)
+  // What of the bar is on screen, for the parts that stick under it.
+  const off = Math.min(Math.max(window.scrollY, 0), cut.value ?? 0)
+  document.documentElement.style.setProperty('--appbar-h', `${(bar.value?.offsetHeight ?? 0) - off}px`)
 }
 function onScroll() {
   scrolled.value = window.scrollY > 0
-  const el = bar.value
   const tabs = tabsEl.value
-  const compact =
-    !!el &&
-    !!tabs &&
-    !canPinTop() &&
-    innerHeight >= 42 * 16 &&
-    !phone.matches &&
-    tabBar.position !== 'bottom' &&
-    window.scrollY > el.offsetHeight
-  compactAt.value = compact ? tabs.offsetTop : null
+  cut.value = tabs && !phone.matches && tabBar.position !== 'bottom' ? tabs.offsetTop : null
+  tucked.value = cut.value !== null && window.scrollY >= cut.value
   setBarHeight()
 }
 let barObserver: ResizeObserver | undefined
@@ -711,9 +717,32 @@ onBeforeUnmount(() => {
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
-/* The tabs come back while the keyboard is on them. */
-.app-bar.compact:not(:has(:is(.tabs, .sub-tabs) :focus-visible)) {
-  clip-path: inset(0 0 calc(100% - var(--appbar-cut)) 0);
+/* The first row comes back while the keyboard is on it. */
+.app-bar.tucks:not(:has(.bar-top :focus-visible)) {
+  top: calc(-1 * var(--appbar-cut));
+}
+
+.estop-tucked {
+  position: absolute;
+  top: calc(var(--appbar-cut) + 0.25rem);
+  right: var(--gutter);
+  color: var(--p-red-400, #f87171);
+}
+
+.app-bar:has(.estop-tucked) .tabs {
+  padding-right: 8rem;
+}
+
+/* A phone keeps the icon alone. */
+@container top (max-width: 37.5rem) {
+  .estop :deep(.p-button-label),
+  .estop-tucked :deep(.p-button-label) {
+    display: none;
+  }
+
+  .app-bar:has(.estop-tucked) .tabs {
+    padding-right: 2.75rem;
+  }
 }
 
 .bar-top {
