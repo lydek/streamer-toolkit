@@ -269,6 +269,7 @@
     "import": "匯入",
     "add": "新增歌曲",
     "openCategories": "可以點的分類：",
+    "searchCategories": "搜尋分類",
     "chip": "{name} {n}",
     "empty": "還沒有歌。新增一首，或從 Excel／CSV 匯入。",
     "title": "歌名",

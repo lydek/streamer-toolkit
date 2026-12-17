@@ -14,20 +14,24 @@
           </div>
         </div>
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
-        <div v-if="categories.length" class="chips" role="group" :aria-label="t('songList.openCategories')">
-          <span class="muted">{{ t('songList.openCategories') }}</span>
-          <Button
-            v-for="c in categories"
-            :key="c.id"
-            :label="t('songList.chip', { name: c.name, n: c.songs })"
-            :icon="c.requestable ? 'pi pi-check' : undefined"
-            size="small"
-            :severity="c.requestable ? undefined : 'secondary'"
-            :aria-pressed="c.requestable"
-            :data-category="c.id"
-            @click="saveCategory(c, c.name, !c.requestable)"
-          />
-        </div>
+        <ShownList v-if="categories.length" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
+          <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
+          <template #default="{ items: shownCategories }">
+            <div class="chips" role="group" :aria-label="t('songList.openCategories')">
+              <Button
+                v-for="c in shownCategories"
+                :key="c.id"
+                :label="t('songList.chip', { name: c.name, n: c.songs })"
+                :icon="c.requestable ? 'pi pi-check' : undefined"
+                size="small"
+                :severity="c.requestable ? undefined : 'secondary'"
+                :aria-pressed="c.requestable"
+                :data-category="c.id"
+                @click="saveCategory(c, c.name, !c.requestable)"
+              />
+            </div>
+          </template>
+        </ShownList>
         <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
@@ -181,6 +185,7 @@ import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
 import BulkBar from './BulkBar.vue'
 import { useRowSelection } from './rowSelection'
+import ShownList from './ShownList.vue'
 import SortTh from './SortTh.vue'
 import TablePager from './TablePager.vue'
 import { sortSongs, type SongSort } from './songSort'
@@ -511,6 +516,10 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 .chips {
   padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.chips-head {
+  padding: 0.5rem 1rem 0;
 }
 
 .categories li,
