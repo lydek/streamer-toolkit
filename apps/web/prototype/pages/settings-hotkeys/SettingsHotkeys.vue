@@ -8,7 +8,7 @@
       <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
       <template #hint>{{ t('hotkeys.globalHint') }}</template>
     </FormRow>
-    <ShownList whole skip ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
+    <ShownList skip ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
     <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
       <li v-for="(k, i) in items" :key="hotkeys.indexOf(k)">
         <span class="what">
@@ -24,7 +24,7 @@
         </span>
         <KeyCombo :combo="k.combo" />
         <span class="acts">
-          <Button :label="t('hotkeys.change')" text size="small" data-hk-edit :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
+          <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="hotkeys.indexOf(k)" :aria-label="t('hotkeys.changeLabel', { name: hotkeyLabel(t, k) })" @click="change(k)" />
           <Button
             :class="{ gone: k.action === 'unlock' }"
             :disabled="k.action === 'unlock'"
@@ -62,7 +62,7 @@ import { ACTIONS, type Hotkey, hotkeyLabel, hotkeys, hotkeysOn, moduleOf } from 
 // What the app's settings page passes; the demo shortcuts here need none of it.
 defineProps<{ shown?: boolean; loadText?: string; scenes?: string[] }>()
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (k: Hotkey) => boolean) => void }>('found')
 const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
@@ -88,9 +88,9 @@ function add() {
 }
 const editButtons = () => document.querySelectorAll<HTMLElement>('[data-hk-edit]')
 async function focusRow(saved: Hotkey) {
-  found.value?.reveal()
+  found.value?.reveal((k) => k === saved)
   await nextTick()
-  editButtons()[hotkeys.indexOf(saved)]?.focus()
+  ;[...editButtons()].find((b) => b.dataset.hkEdit === String(hotkeys.indexOf(saved)))?.focus()
 }
 async function remove(k: Hotkey, i: number) {
   const name = hotkeyLabel(t, k)
