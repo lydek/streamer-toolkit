@@ -12,10 +12,18 @@
         <Button :label="t('checkin.outbox.switchToClose')" severity="secondary" :disabled="busy" @click="emit('close', outbox?.pending ?? 0)" />
       </template>
     </template>
-    <template v-if="outbox?.dead_letters.length">
-      <h3 id="checkin-dead-letters">{{ t('checkin.outbox.deadLetters') }}</h3>
+    <ShownList
+      v-if="outbox?.dead_letters.length"
+      :items="outbox.dead_letters"
+      :label="t('checkin.outbox.search')"
+      :text="(d) => `${d.user_name ?? ''} ${d.reward_title ?? ''} ${d.error}`"
+    >
+      <template #head>
+        <h3 id="checkin-dead-letters">{{ t('checkin.outbox.deadLetters') }}</h3>
+      </template>
+      <template #default="{ items }">
       <ul class="plain" aria-labelledby="checkin-dead-letters">
-        <li v-for="d in outbox.dead_letters" :key="d.event_id" class="dead">
+        <li v-for="d in items" :key="d.event_id" class="dead">
           <span class="copyable">
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? `「${d.reward_title}」` : '' }}
@@ -27,7 +35,8 @@
           </span>
         </li>
       </ul>
-    </template>
+      </template>
+    </ShownList>
   </div>
 </template>
 
@@ -35,6 +44,7 @@
 import Button from 'openvue/button'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from './ShownList.vue'
 import { type Schemas, api, client } from './api'
 import { loadOutbox, useCheckinOutbox } from './checkinOutbox'
 
