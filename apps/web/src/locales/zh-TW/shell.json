@@ -516,7 +516,7 @@
     "check": "檢查新版"
   },
   "filePick": { "choose": "選擇檔案" },
-  "shownList": { "all": "顯示全部（{n}）", "less": "收合", "none": "找不到符合的項目" },
+  "shownList": { "all": "顯示全部（{n}）", "more": "再顯示 {n} 筆", "less": "收合", "none": "找不到符合的項目" },
   "port": {
     "heading": "連接埠被佔用",
     "explain": "Host 無法使用目前的連接埠。請輸入新的連接埠，OBS 裡的網址也要一起更新。",

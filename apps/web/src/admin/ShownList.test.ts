@@ -81,6 +81,41 @@ it('always draws a kept item, in its place', async () => {
   expect(rows()).toEqual(['歌03', '歌20'])
 })
 
+it('opens a long list a step at a time, and collapses from the heading row', async () => {
+  const { wrapper, rows } = list(130)
+  const more = wrapper.get('.shown-more button')
+  expect(more.text()).toBe(t('shownList.more', { n: 50 }))
+  expect(wrapper.find('.shown-less').exists()).toBe(false)
+  await more.trigger('click')
+  expect(rows()).toHaveLength(60)
+  await more.trigger('click')
+  expect(rows()).toHaveLength(110)
+  expect(more.text()).toBe(t('shownList.all', { n: 130 }))
+  await more.trigger('click')
+  expect(rows()).toHaveLength(130)
+  expect(more.text()).toBe(t('shownList.less'))
+  await wrapper.get('.shown-head .shown-less').trigger('click')
+  expect(rows()).toHaveLength(10)
+  expect(wrapper.find('.shown-less').exists()).toBe(false)
+})
+
+it('offers to collapse a partly opened list, and starts over on a new search', async () => {
+  const { wrapper, rows } = list(130)
+  await wrapper.get('.shown-more button').trigger('click')
+  expect(wrapper.findAll('.shown-more button').map((b) => b.text())).toEqual([t('shownList.more', { n: 50 }), t('shownList.less')])
+  await wrapper.get('input').setValue('歌')
+  expect(rows()).toHaveLength(10)
+})
+
+it('reveals an item far down on its own, without drawing the rows above it', async () => {
+  const { wrapper, shown, rows } = list(130)
+  shown.value!.reveal((s) => s === '歌125')
+  await nextTick()
+  expect(rows()).toEqual([...names(10), '歌125'])
+  await wrapper.get('input').setValue('歌')
+  expect(rows()).toEqual(names(10))
+})
+
 it('reveals an item past the first rows, clearing the search', async () => {
   const { wrapper, shown, rows } = list(25)
   shown.value!.reveal((s) => s === '歌05')
