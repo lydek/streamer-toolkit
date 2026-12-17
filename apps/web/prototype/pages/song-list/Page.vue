@@ -30,9 +30,13 @@
         </div>
         <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
+        <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
         <table v-if="songs.length" class="table">
           <thead>
             <tr>
+              <th scope="col" class="pick">
+                <Checkbox binary :model-value="selection.all.value" :indeterminate="!selection.all.value && selection.picked.value.length > 0" :aria-label="t('bulk.all')" data-select-all @update:model-value="selection.setAll" />
+              </th>
               <SortTh column="title" :sort="sort" @sort="resort">{{ t('songList.title') }}</SortTh>
               <SortTh column="artist" :sort="sort" @sort="resort">{{ t('songList.artist') }}</SortTh>
               <SortTh column="category" :sort="sort" @sort="resort">{{ t('songList.category') }}</SortTh>
@@ -43,6 +47,9 @@
           </thead>
           <tbody>
             <tr v-for="s in rows" :key="s.id" :data-song="s.id">
+              <td class="pick">
+                <Checkbox binary :model-value="selection.has(s.id)" :aria-label="t('bulk.row', { name: s.title })" @update:model-value="(on: boolean) => selection.toggle(s.id, on)" />
+              </td>
               <th scope="row" :data-label="t('songList.title')">
                 {{ s.title }}
                 <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
@@ -162,6 +169,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
@@ -178,6 +186,8 @@ import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import type { Library, Song } from '../songs/extra'
+import BulkBar from '../../../src/admin/BulkBar.vue'
+import { useRowSelection } from '../../../src/admin/rowSelection'
 import SortTh from '../../../src/admin/SortTh.vue'
 import TablePager from '../../../src/admin/TablePager.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
@@ -335,6 +345,14 @@ const sorted = computed(() =>
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
+const selection = useRowSelection(() => rows.value)
+async function deleteSelected() {
+  await selection.removeEach(
+    (id) => api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } })),
+    (n, e) => toast.add(errorToast(t('bulk.failed', { n, reason: message(e) }))),
+  )
+  await load().catch((e: unknown) => toast.add(errorToast(message(e))))
+}
 function resort(next: SongSort) {
   sort.value = next
   page.value = 0
@@ -686,6 +704,10 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 .list-pager {
   padding-inline: 0.75rem;
+}
+
+.pick {
+  width: 2.5rem;
 }
 
 .num {

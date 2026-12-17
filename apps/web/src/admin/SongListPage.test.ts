@@ -72,8 +72,8 @@ it('lists each song with its category, when it was last sung and how often it wa
   const w = await open()
   const rows = w.findAll('tbody tr').map((r) => r.findAll('th, td').map((c) => c.text()))
   expect(rows).toEqual([
-    ['晴天', '周杰倫', '華語', t('songList.never'), '14', ''],
-    ['Lemon', '米津玄師', '待練勿點', t('songList.daysAgo', { n: 3 }), '0', ''],
+    ['', '晴天', '周杰倫', '華語', t('songList.never'), '14', ''],
+    ['', 'Lemon', '米津玄師', '待練勿點', t('songList.daysAgo', { n: 3 }), '0', ''],
   ])
   expect(w.find('[data-song="s1"] .pi-youtube').exists()).toBe(true)
   expect(w.text()).toContain(t('songList.links', { n: 2, linked: 1 }))
@@ -318,4 +318,21 @@ it('draws a long list a page at a time, and sorts it by a column before paging',
   await w.get('[data-page="1"]').trigger('click')
   await w.get('input[type="search"]').setValue('歌00')
   expect(ids()).toEqual(Array.from({ length: 10 }, (_, i) => `p${9 - i}`))
+})
+
+it('deletes the ticked songs one by one after a second press', async () => {
+  const del = vi.spyOn(client, 'DELETE').mockImplementation(((_: string, init: { params: { path: { id: string } } }) => {
+    library.songs = (library.songs as { id: string }[]).filter((s) => s.id !== init.params.path.id)
+    return ok()
+  }) as never)
+  const w = await open()
+  expect(w.find('.bulk').exists()).toBe(false)
+  await w.get('[data-select-all] input').setValue(true)
+  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selected', { n: 2 }))
+  await w.get('[data-bulk-delete]').trigger('click')
+  expect(del).not.toHaveBeenCalled()
+  await w.get('[data-bulk-confirm]').trigger('click')
+  await flushPromises()
+  expect(del.mock.calls.map((c) => (c[1] as { params: { path: { id: string } } }).params.path.id)).toEqual(['s1', 's2'])
+  expect(w.findAll('[data-song]')).toHaveLength(0)
 })

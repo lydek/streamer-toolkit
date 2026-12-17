@@ -517,6 +517,16 @@
   },
   "filePick": { "choose": "選擇檔案" },
   "shownList": { "all": "顯示全部（{n}）", "more": "再顯示 {n} 筆", "less": "收合", "none": "找不到符合的項目" },
+  "bulk": {
+    "selected": "已選 {n} 筆",
+    "all": "全選",
+    "clear": "取消選取",
+    "delete": "刪除",
+    "confirm": "確定刪除 {n} 筆",
+    "cancel": "取消",
+    "row": "選取「{name}」",
+    "failed": "{n} 筆沒刪掉：{reason}"
+  },
   "port": {
     "heading": "連接埠被佔用",
     "explain": "Host 無法使用目前的連接埠。請輸入新的連接埠，OBS 裡的網址也要一起更新。",

@@ -92,6 +92,8 @@ async function collapse() {
 }
 
 defineExpose({
+  /** The items drawn now, for an action on the rows on screen. */
+  shown,
   /** Makes the item drawn: clears the search, and opens the list when the item is past the first rows. */
   reveal(match: (item: T) => boolean) {
     query.value = ''
