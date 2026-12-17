@@ -57,7 +57,7 @@
           <h2 id="hotkeys" tabindex="-1">
             {{ t('settings.menu.hotkeys') }}<span v-if="profiles.list.length > 1" class="of-profile"> · {{ profiles.active }}</span>
           </h2>
-          <SettingsHotkeys :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
+          <SettingsHotkeys v-if="hotkeysSeen" :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
         </section>
 
         <section v-show="section === 'profiles'" aria-labelledby="profiles">
@@ -154,6 +154,9 @@ const connectionDot = computed(() => {
     text: down.map((s) => t('settings.serviceState', { service: s.service, state: t(s.light.key) })).join('、'),
   }
 })
+// 快速鍵 draws a row per shortcut, so it waits for its first visit; from then on it stays, like the other sections.
+const hotkeysSeen = ref(false)
+watch(section, (s) => (hotkeysSeen.value ||= s === 'hotkeys'), { immediate: true })
 const general = ref<InstanceType<typeof SettingsGeneral>>()
 const connections = ref<InstanceType<typeof SettingsConnections>>()
 // Whether this build can look for a new version (the update check's read, in 一般); 關於 shows it.

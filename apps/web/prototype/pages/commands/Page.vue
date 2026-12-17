@@ -55,7 +55,12 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in items" :key="c.id" :data-command="c.id">
+            <tr
+              v-for="c in items"
+              :key="c.id"
+              v-memo="[c.name, c.reply, c.reply_en, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, c.enabled, picked.has(c.id), saving === c.id]"
+              :data-command="c.id"
+            >
               <th scope="row">
                 <span class="pick">
                   <Checkbox :model-value="picked.has(c.id)" binary :aria-label="t('bulkRows.pick', { name: `!${c.name}` })" @update:model-value="(on: boolean) => pick(c.id, on)" />
@@ -71,9 +76,9 @@
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="c.enabled"
-                  :disabled="busy"
+                  :disabled="saving === c.id"
                   :aria-label="t('bot.commands.enableLabel', { name: c.name })"
-                  @update:model-value="save(c.id, { ...body(c), enabled: $event })"
+                  @update:model-value="(on: boolean) => toggle(c, on)"
                 />
               </td>
               <td class="num">
@@ -233,6 +238,8 @@ const others = ref<Schemas['OtherCommandView'][]>([])
 const dropped = ref(0)
 const loadFailed = ref('')
 const busy = ref(false)
+// The row whose save is under way: only its switch is greyed, so the other rows are not drawn again.
+const saving = ref('')
 const picked = ref(new Set<string>())
 const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
 const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
@@ -312,6 +319,7 @@ function edit(c?: Command) {
 
 async function save(id: string | undefined, next: Body) {
   busy.value = true
+  saving.value = id ?? ''
   failed.value = ''
   try {
     const saved = await api(
@@ -328,7 +336,12 @@ async function save(id: string | undefined, next: Body) {
     return false
   } finally {
     busy.value = false
+    saving.value = ''
   }
+}
+
+function toggle(c: Command, on: boolean) {
+  if (!busy.value) void save(c.id, { ...body(c), enabled: on })
 }
 
 async function submit() {

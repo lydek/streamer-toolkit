@@ -57,7 +57,7 @@
           <h2 id="hotkeys" tabindex="-1">
             {{ t('settings.menu.hotkeys') }}<span v-if="(profiles.list?.length ?? 0) > 1" class="of-profile"> · {{ activeName() }}</span>
           </h2>
-          <SettingsHotkeys :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
+          <SettingsHotkeys v-if="hotkeysSeen" :shown="section === 'hotkeys'" :load-text="loadText" :scenes="liveScenes" />
         </section>
 
         <section v-show="section === 'profiles'" aria-labelledby="profiles">
@@ -154,6 +154,9 @@ const connectionDot = computed(() => {
     text: down.map((s) => t('settings.serviceState', { service: s.service, state: t(s.light.key) })).join('、'),
   }
 })
+// 快速鍵 draws a row per shortcut, so it waits for its first visit; from then on it stays, like the other sections.
+const hotkeysSeen = ref(false)
+watch(section, (s) => (hotkeysSeen.value ||= s === 'hotkeys'), { immediate: true })
 // 快速鍵's title names the profile in use, when there is more than one.
 const profiles = useProfiles()
 watch(section, (s) => s === 'hotkeys' && loadProfiles().catch(() => {}), { immediate: true })

@@ -76,6 +76,21 @@ describe('SettingsView', () => {
     await vi.waitFor(() => expect(wrapper.get('#general ~ [role="alert"]').text()).toBe(i18n.global.t('settings.unreadable')))
   })
 
+  it('draws 快速鍵 on its first visit and keeps it from then on', async () => {
+    const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
+    await router.push('/settings/features')
+    const wrapper = mount(SettingsView, { global: { plugins: [router, i18n, OpenVue, ToastService] }, attachTo: document.body })
+    const drawn = () => wrapper.findComponent({ name: 'SettingsHotkeys' }).exists()
+    expect(drawn()).toBe(false)
+    await router.push('/settings/hotkeys')
+    await flushPromises()
+    expect(drawn()).toBe(true)
+    await router.push('/settings/features')
+    await flushPromises()
+    expect(drawn()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('expands OBS fields on Edit focusing host, keeps open on invalid port, and returns focus to Edit on Done', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')

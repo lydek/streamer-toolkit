@@ -44,7 +44,12 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="tm in items" :key="tm.id" :data-timer="tm.id">
+            <tr
+              v-for="tm in items"
+              :key="tm.id"
+              v-memo="[tm.name, tm.message, tm.every_minutes, tm.min_chat_lines, tm.enabled, nextText(tm), picked.has(tm.id), saving === tm.id]"
+              :data-timer="tm.id"
+            >
               <th scope="row" :data-label="t('bot.timers.name')">
                 <span class="pick">
                   <Checkbox :model-value="picked.has(tm.id)" binary :aria-label="t('bulkRows.pick', { name: tm.name })" @update:model-value="(on: boolean) => pick(tm.id, on)" />
@@ -58,9 +63,9 @@
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
                   :model-value="tm.enabled"
-                  :disabled="busy"
+                  :disabled="saving === tm.id"
                   :aria-label="t('bot.timers.enableLabel', { name: tm.name })"
-                  @update:model-value="save(tm.id, { ...body(tm), enabled: $event })"
+                  @update:model-value="(on: boolean) => toggle(tm, on)"
                 />
               </td>
               <td class="num">
@@ -169,6 +174,8 @@ const timers = ref<Timer[]>([])
 const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
 const loadFailed = ref('')
 const busy = ref(false)
+// The row whose save is under way: only its switch is greyed, so the other rows are not drawn again.
+const saving = ref('')
 const picked = ref(new Set<string>())
 const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
 const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
@@ -231,6 +238,7 @@ function edit(tm?: Timer) {
 
 async function save(id: string | undefined, next: Body) {
   busy.value = true
+  saving.value = id ?? ''
   failed.value = ''
   try {
     const saved = await api(
@@ -247,7 +255,12 @@ async function save(id: string | undefined, next: Body) {
     return false
   } finally {
     busy.value = false
+    saving.value = ''
   }
+}
+
+function toggle(tm: Timer, on: boolean) {
+  if (!busy.value) void save(tm.id, { ...body(tm), enabled: on })
 }
 
 async function submit() {

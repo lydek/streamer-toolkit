@@ -21,7 +21,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="g in items" :key="g.name">
+          <tr v-for="g in items" :key="g.name" v-memo="[g.name, g.color, g.count, g.show]">
             <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
             <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
             <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
