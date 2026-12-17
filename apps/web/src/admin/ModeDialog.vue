@@ -19,7 +19,7 @@
         </div>
         <div class="field two">
           <label for="mode-scene">{{ t('mixer.scene') }}</label>
-          <Select v-model="scene" input-id="mode-scene" :aria-label="t('mixer.scene')" :options="sceneOptions" :disabled="!connected" append-to="self" />
+          <Select v-model="scene" input-id="mode-scene" :aria-label="t('mixer.scene')" :options="sceneOptions" :disabled="!connected" append-to="self" :filter="sceneOptions.length > 15" />
         </div>
         <div class="span2">
           <p class="section-label">{{ t('modes.sources') }}</p>
@@ -99,7 +99,7 @@
         </div>
         <div class="field">
           <label for="mode-music">{{ t('modules.names.bgm') }}</label>
-          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="off('bgm')" append-to="self" />
+          <Select v-model="music" input-id="mode-music" :aria-label="t('modules.names.bgm')" :options="musicOptions" option-label="label" option-value="value" :disabled="off('bgm')" append-to="self" :filter="musicOptions.length > 15" />
         </div>
         <fieldset class="span2 acts">
           <legend class="section-label">{{ t('modes.actions') }}</legend>
@@ -536,6 +536,18 @@ async function remove() {
 
 .delete {
   margin-inline-end: auto;
+}
+
+/* Save stays in reach however long the form is, over the dialog's own bottom padding. A phone's sheet does this in style.css. */
+@media (min-width: 600px) {
+  .mode-dialog .buttons {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 3;
+    margin-bottom: -1rem;
+    padding: 0.75rem 0 1rem;
+    background: var(--p-content-background);
+  }
 }
 
 .failed {

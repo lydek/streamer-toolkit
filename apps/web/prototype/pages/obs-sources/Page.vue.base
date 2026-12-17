@@ -7,7 +7,7 @@
     <div class="bar">
       <div v-if="data?.connected && data.scenes.length" class="field">
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
-        <Select v-model="scene" input-id="obs-scene" :aria-label="t('obsSources.scene')" :options="sceneOptions" option-label="label" option-value="value" />
+        <Select v-model="scene" input-id="obs-scene" :aria-label="t('obsSources.scene')" :options="sceneOptions" option-label="label" option-value="value" :filter="sceneOptions.length > 15" />
       </div>
       <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
       <span

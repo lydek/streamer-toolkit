@@ -75,3 +75,27 @@ for (const [width, height] of [
     await expect(more).toBeFocused()
   })
 }
+
+test('Save is in reach in a mode dialog taller than the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await mockAdmin(page)
+  const mode = {
+    id: 'm0',
+    name: 'long',
+    icon: 'star',
+    scene: 'Main',
+    sources: [],
+    audio: Array.from({ length: 30 }, (_, i) => ({ input: `input ${i}`, volume_db: null })),
+    music: null,
+    chat: null,
+  }
+  await page.route('**/api/admin/modes', (r) => r.fulfill({ json: { modes: [mode], active: null } }))
+  await page.goto('/admin/modes')
+  await page.getByRole('button', { name: zh.modes.editOf.replace('{name}', 'long') }).click()
+  const dialog = page.locator('dialog.mode-dialog')
+  expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(200)
+  const save = dialog.getByRole('button', { name: zh.modes.save })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await expect(save).toBeInViewport({ ratio: 1 })
+})
