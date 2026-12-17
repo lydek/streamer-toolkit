@@ -252,6 +252,11 @@ async function remove() {
   gap: 0.125rem;
 }
 
+/* Delete stands apart from the button before it, so a near miss does not land on it. */
+.ctr-tools > :last-child {
+  margin-inline-start: 12px;
+}
+
 .ctr-act {
   display: flex;
   align-items: center;
