@@ -50,11 +50,29 @@
             :aria-expanded="modesMoreOpen"
             :aria-label="t('nav.more')"
             :title="t('nav.more')"
-            @click="modesMenu?.toggle($event)"
+            ref="modesMoreEl"
+            @click="toggleModesMenu"
           >
             <i class="pi pi-ellipsis-h" aria-hidden="true"></i>
           </button>
-          <Menu id="modes-more" ref="modesMenu" :model="modeItems" popup @show="modesMoreOpen = true" @hide="modesMoreOpen = false" />
+          <!-- Never taller than the room under its button: the items scroll inside it, under the search of a long list. -->
+          <Menu id="modes-more" ref="modesMenu" class="modes-more" :model="modeItems" :style="{ maxHeight: modesMenuMax }" :pt="modesMenuPt" popup @show="onModesShow" @hide="onModesHide">
+            <template v-if="modes.length > 15" #start>
+              <InputText
+                ref="modesSearchEl"
+                :model-value="modesQuery"
+                class="modes-search"
+                type="search"
+                size="small"
+                :placeholder="t('nav.searchModes')"
+                :aria-label="t('nav.searchModes')"
+                autocomplete="off"
+                @update:model-value="(v) => (modesQuery = v ?? '')"
+                @keydown="onModesSearchKey"
+              />
+              <p v-if="!modeItems.length" class="modes-none" role="status">{{ t('shownList.none') }}</p>
+            </template>
+          </Menu>
         </div>
         <!-- One pill. Twitch's view: live since when and for how many viewers, or ended; nothing until Twitch has
              answered. Then what OBS is sending out, which can start before Twitch reports live; nothing while idle. -->
@@ -218,6 +236,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import InputText from 'openvue/inputtext'
 import Menu from 'openvue/menu'
 import type { MenuItem } from 'openvue/menuitem'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
@@ -263,19 +282,75 @@ const shownModes = computed(() => firstKeeping(modes.value, modesShown.value, (m
 const moreModes = computed(() => modes.value.filter((m) => !shownModes.value.includes(m)))
 const modesMenu = ref<InstanceType<typeof Menu>>()
 const modesMoreOpen = ref(false)
+const modesQuery = ref('')
+const modesMoreEl = ref<HTMLElement>()
+const modesSearchEl = ref<{ $el: HTMLElement }>()
+const modesMenuMax = ref('')
+const modesList = () => document.getElementById('modes-more_list')
+function toggleModesMenu(event: MouseEvent) {
+  if (!modesMoreOpen.value) {
+    modesQuery.value = ''
+    // From under the button to the window's edge; a button too low for that leaves the whole window.
+    const below = innerHeight - (event.currentTarget as HTMLElement).getBoundingClientRect().bottom - 8
+    modesMenuMax.value = `${Math.floor(below >= 160 ? below : innerHeight - 16)}px`
+  }
+  modesMenu.value?.toggle(event)
+}
+function onModesShow() {
+  modesMoreOpen.value = true
+  modesSearchEl.value?.$el.focus({ preventScroll: true })
+}
+// Esc from anywhere in the menu removes what had the focus; an outside click on another control keeps its own.
+async function onModesHide() {
+  modesMoreOpen.value = false
+  modesFocus = true
+  if (modesStale) await fitModes()
+  else await focusModesMore()
+}
+// Measuring draws "More" anew, so the focus it has, or is owed, goes back to it after the last run.
+let modesFocus = false
+async function focusModesMore() {
+  await nextTick()
+  if (!modesFocus || modesMoreOpen.value) return
+  modesFocus = false
+  const at = document.activeElement
+  if (!at || at === document.body || document.getElementById('modes-more')?.contains(at)) modesMoreEl.value?.focus()
+}
+function onModesSearchKey(event: KeyboardEvent) {
+  if (event.isComposing) return
+  if (event.key === 'Escape') modesMenu.value?.hide()
+  else if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    modesList()?.focus()
+  }
+}
+// The arrow keys move a highlight, not the focus, so the list does not scroll to it by itself.
+const revealMode = () => void requestAnimationFrame(() => modesList()?.querySelector('.p-focus')?.scrollIntoView({ block: 'nearest' }))
+const modesMenuPt = { list: { onKeydown: revealMode } }
 const modeItems = computed<MenuItem[]>(() =>
-  moreModes.value.map((m) => ({
-    label: m.name,
-    icon: `pi pi-${m.icon}`,
-    disabled: live.value.obsState?.scene == null || !!applying.value,
-    command: () => void apply(m),
-  })),
+  moreModes.value
+    .filter((m) => m.name.toLowerCase().includes(modesQuery.value.trim().toLowerCase()))
+    .map((m) => ({
+      label: m.name,
+      icon: `pi pi-${m.icon}`,
+      disabled: live.value.obsState?.scene == null || !!applying.value,
+      command: () => void apply(m),
+    })),
 )
 let modesRun = 0
+let modesStale = false
 async function fitModes() {
   const row = barTop.value
   if (!row) return
+  // Measuring takes the buttons and the menu's items away for a moment, which would scroll an open menu to the top.
+  modesStale = modesMoreOpen.value
+  if (modesStale) return
   const run = ++modesRun
+  if (modesMoreEl.value && document.activeElement === modesMoreEl.value) modesFocus = true
+  await measureModes(row, run)
+  if (run === modesRun) await focusModesMore()
+}
+async function measureModes(row: HTMLElement, run: number) {
   // Nothing paints between the tries: each await is a microtask.
   const height = async (n: number) => {
     modesShown.value = n
@@ -1234,6 +1309,37 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(3, auto);
   max-width: calc(100vw - 1rem);
+}
+
+.modes-more.p-menu {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 1rem);
+}
+
+.modes-more .p-menu-start {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.375rem 0.375rem 0;
+}
+
+.modes-more .modes-search {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.modes-more .modes-none {
+  margin: 0;
+  padding: 0.375rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.modes-more .p-menu-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .tabs-more .p-menu-item-label {

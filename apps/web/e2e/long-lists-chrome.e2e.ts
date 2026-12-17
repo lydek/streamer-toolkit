@@ -1,0 +1,77 @@
+// What the shell does when its own lists get long: modes behind "More", and failures piling up as toasts
+// (API and `/ws/admin` mocked).
+import { type Page, expect, test } from '@playwright/test'
+import { mockAdmin, pushAdmin, zh } from './fixtures'
+
+async function withModes(page: Page, n: number) {
+  await mockAdmin(page)
+  const modes = Array.from({ length: n }, (_, i) => ({
+    id: `m${i}`,
+    name: `mode ${i}`,
+    icon: 'star',
+    scene: 'Main',
+    sources: [],
+    audio: [],
+    music: null,
+    chat: null,
+    rest: null,
+    warnings: null,
+  }))
+  await page.route('**/api/admin/modes', (r) => r.fulfill({ json: { modes, active: null } }))
+  await page.goto('/admin/settings/general')
+  // The page is a lazy chunk and takes the focus when it mounts, which must not come after the menu's.
+  await expect(page.locator('main h1')).toBeAttached()
+  // The buttons need OBS to name a scene.
+  await pushAdmin(page, {
+    id: 'obs-1',
+    type: 'obs.state',
+    version: 1,
+    seq: 1,
+    occurredAt: '2026-12-17T10:00:00.000Z',
+    source: 'obs',
+    payload: { scene: 'Main', scenes: [], inputs: [], streaming: false, recording: false },
+  })
+}
+
+for (const [width, height] of [
+  [1280, 500],
+  [375, 768],
+]) {
+  test(`thirty modes all fit behind "More" at ${width}x${height}, and Esc gives the focus back`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await withModes(page, 30)
+    const more = page.locator('[aria-controls="modes-more"]')
+    await more.click()
+    const menu = page.locator('#modes-more')
+    await expect(menu.getByRole('searchbox', { name: zh.nav.searchModes })).toBeFocused()
+    // Measured once it has finished growing in.
+    await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    const box = (await menu.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+    // The last one is reached by scrolling inside the menu.
+    const last = menu.getByRole('menuitem').last()
+    await last.evaluate((el) => (el.parentElement!.scrollTop = el.parentElement!.scrollHeight))
+    const item = (await last.boundingBox())!
+    expect(item.y + item.height).toBeLessThanOrEqual(box.y + box.height + 1)
+
+    await menu.getByRole('searchbox').fill('mode 29')
+    await expect(menu.getByRole('menuitem')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(more).toBeFocused()
+
+    // A later measurement draws "More" anew: the focus stays on it.
+    await pushAdmin(page, {
+      id: 'obs-2',
+      type: 'obs.status',
+      version: 1,
+      seq: 2,
+      occurredAt: '2026-12-17T10:00:01.000Z',
+      source: 'obs',
+      payload: { state: 'reconnecting', reason: null },
+    })
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await expect(more).toBeFocused()
+  })
+}

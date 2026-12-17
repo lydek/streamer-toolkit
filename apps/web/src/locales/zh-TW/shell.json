@@ -23,6 +23,7 @@
     "label": "功能分頁",
     "sub": "子分頁",
     "more": "更多",
+    "searchModes": "搜尋模式",
     "pending": "，{n} 項待處理",
     "edit": "編輯分頁",
     "editDirect": "編輯",
