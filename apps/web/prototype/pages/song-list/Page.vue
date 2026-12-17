@@ -15,7 +15,7 @@
       </div>
       <section class="tbl-wrap" aria-labelledby="list-head">
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
-        <ShownList v-if="categories.length" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
+        <ShownList v-if="categories.length" :sizes="[30, 60, 120]" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
             <div class="chips" role="group" :aria-label="t('songList.openCategories')">
@@ -207,11 +207,11 @@ import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import type { Library, Song } from '../songs/extra'
 import BulkBar from '../../../src/admin/BulkBar.vue'
 import { useRowSelection } from '../../../src/admin/rowSelection'
-import ShownList from '../../../src/admin/ShownList.vue'
+import ShownList from '../shell/ShownList.vue'
 import SortTh from '../../../src/admin/SortTh.vue'
-import TablePager from '../../../src/admin/TablePager.vue'
+import TablePager from '../shell/TablePager.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
-import { DEFAULT_PAGE_SIZE, type SortColumn } from '../../../src/admin/tableSort'
+import { type SortColumn } from '../../../src/admin/tableSort'
 import { vFilled } from '../../../src/admin/validity'
 
 type Category = Schemas['CategoryView']
@@ -359,7 +359,7 @@ const visible = computed(() => {
 const DEFAULT_SORT: SongSort = { by: 'title', order: 'asc' }
 const sort = shallowRef(DEFAULT_SORT)
 const page = ref(0)
-const size = ref(DEFAULT_PAGE_SIZE)
+const size = ref(10)
 const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
   { value: 'title', label: t('songList.title'), first: 'asc' },
   { value: 'artist', label: t('songList.artist'), first: 'asc' },

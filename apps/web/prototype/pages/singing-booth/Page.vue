@@ -12,7 +12,7 @@
       <RouterLink :to="{ path: '/settings/connections', hash: '#singing-booth' }">{{ t('singingBooth.checkAddress') }}</RouterLink>
     </p>
     <section class="tbl-wrap" aria-labelledby="booth-queue">
-      <ShownList head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
+      <ShownList more head-class="tbl-top" :items="upcoming" :label="t('singingBooth.search')" :text="(r) => `${r.title} ${r.artist ?? ''}`">
       <template #head>
         <h3 id="booth-queue" class="tbl-head">{{ t('singingBooth.queue') }} <span class="count">{{ upcoming.length }}</span></h3>
       </template>
@@ -46,7 +46,7 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import BoothChip from '../../../src/admin/BoothChip.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
-import ShownList from '../../../src/admin/ShownList.vue'
+import ShownList from '../shell/ShownList.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast } from '../../../src/admin/toasts'

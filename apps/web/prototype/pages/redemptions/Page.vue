@@ -95,8 +95,8 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import RedemptionList from '../../../src/admin/RedemptionList.vue'
 import { DEFAULT_SORT, type Filters, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS, STATUSES, changesRecords, noFilters, redemptionQuery } from '../../../src/admin/redemptions'
-import TablePager from '../../../src/admin/TablePager.vue'
-import { DEFAULT_PAGE_SIZE, sortQuery } from '../../../src/admin/tableSort'
+import TablePager from '../shell/TablePager.vue'
+import { sortQuery } from '../../../src/admin/tableSort'
 
 const { t } = useI18n()
 const { pending } = useAppEventsState()
@@ -113,7 +113,7 @@ const form = reactive<Filters>(noFilters())
 /** The filters of the list shown; the form applies on submit. */
 const applied = ref<Filters>(noFilters())
 const pageIndex = ref(0)
-const size = ref(DEFAULT_PAGE_SIZE)
+const size = ref(10)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()

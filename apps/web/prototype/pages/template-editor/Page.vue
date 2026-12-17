@@ -60,7 +60,7 @@
           </div>
           <ul v-if="st.layers.length" class="layers" aria-labelledby="tpl-custom">
             <!-- Later in the list is further front, so the list shows them reversed. -->
-            <li v-for="{ l, i } in st.layers.map((l, i) => ({ l, i })).reverse()" :key="l.id" class="layer" :class="{ off: !l.visible }">
+            <li v-for="{ l, i } in shownLayers" :key="l.id" class="layer" :class="{ off: !l.visible }">
               <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'l', id: l.id })" @click="select(st, { t: 'l', id: l.id })"><i :class="['pi', l.type === 'image' ? 'pi-image' : 'pi-pencil']" aria-hidden="true"></i><span :title="layerName(l)">{{ layerName(l) }}</span></button>
               <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="`顯示「${layerName(l)}」`" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
               <button type="button" class="icon more" :aria-label="`「${layerName(l)}」往前`" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
@@ -68,6 +68,7 @@
               <button type="button" class="icon more" :aria-label="`刪除「${layerName(l)}」`" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
             </li>
           </ul>
+          <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
         </section>
         <TemplateStage ref="stage" class="stage-col" :state="st" @words="openWords" @tall="tall = $event" />
         <TemplatePanel class="panel-col" :state="st" :frame="() => stage?.frame()" @words="openWords" @help="helpEl?.open()" @replay="stage?.replay()" />
@@ -148,6 +149,7 @@ import Menu from 'openvue/menu'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { setOpen, useDock } from '../../../src/admin/dock'
@@ -209,7 +211,17 @@ function eye(p: Part) {
   else s.hide[p.id] = !s.hide[p.id]
   change(s)
 }
+const { t } = useI18n()
 const side = useTemplateRef('side')
+// The front layers until asked for all; the selected one always shows.
+const LAYERS_FIRST = 10
+const allLayers = ref(false)
+const shownLayers = computed(() =>
+  st.value.layers
+    .map((l, i) => ({ l, i }))
+    .reverse()
+    .filter(({ l }, n) => allLayers.value || n < LAYERS_FIRST || sameSel(st.value.sel, { t: 'l', id: l.id })),
+)
 async function newLayer(type: Layer['type']) {
   addLayer(st.value, type)
   await nextTick()

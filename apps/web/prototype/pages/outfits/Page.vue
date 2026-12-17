@@ -11,7 +11,7 @@
               <span class="muted"><span class="dot" aria-hidden="true"></span>{{ t('avatar.outfits.connected') }}</span>
             </div>
           </div>
-          <ShownList whole v-slot="{ items }" :items="outfits" :label="t('shownList.search.outfits')" :text="(name) => name">
+          <ShownList v-slot="{ items }" :items="outfits" :label="t('shownList.search.outfits')" :text="(name) => name">
           <div class="tiles">
             <button v-for="name in items" :key="name" type="button" :aria-pressed="outfits.indexOf(name) === current" @click="wear(outfits.indexOf(name))">
               <span :style="{ background: SWATCHES[outfits.indexOf(name) % SWATCHES.length] }"></span>
