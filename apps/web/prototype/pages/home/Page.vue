@@ -272,7 +272,7 @@ import StageCard from '../shell/StageCard.vue'
 import { testSound } from '../../../src/admin/simulate'
 import BlockClose from '../../../src/admin/BlockClose.vue'
 import { STAGES, useStage } from '../shell/stage'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -316,24 +316,37 @@ import { tileLines, tileName } from '../shell/homeLines'
 import { canPinTop } from '../../../src/admin/pinTop'
 import UpdateNotice from '../shell/UpdateNotice.vue'
 
-// Each drawer's code loads when it first opens (`seen`); it stays mounted from then on, keeping its state.
-const AlertsDrawer = defineAsyncComponent(() => import('../../../src/admin/AlertsDrawer.vue'))
-const BgmDrawer = defineAsyncComponent(() => import('../../../src/admin/BgmDrawer.vue'))
-const ChatDrawer = defineAsyncComponent(() => import('../../../src/admin/ChatDrawer.vue'))
-const CheckinDrawer = defineAsyncComponent(() => import('../../../src/admin/CheckinDrawer.vue'))
-const CommandsDrawer = defineAsyncComponent(() => import('../../../src/admin/CommandsDrawer.vue'))
-const ConnectionsDrawer = defineAsyncComponent(() => import('../../../src/admin/ConnectionsDrawer.vue'))
-const CounterDrawer = defineAsyncComponent(() => import('../../../src/admin/CounterDrawer.vue'))
-const CreditsDrawer = defineAsyncComponent(() => import('../../../src/admin/CreditsDrawer.vue'))
-const ImageSizesDrawer = defineAsyncComponent(() => import('../../../src/admin/ImageSizesDrawer.vue'))
-const MixerDrawer = defineAsyncComponent(() => import('../../../src/admin/MixerDrawer.vue'))
-const RedemptionDrawer = defineAsyncComponent(() => import('../../../src/admin/RedemptionDrawer.vue'))
-const RehearsalDrawer = defineAsyncComponent(() => import('../../../src/admin/RehearsalDrawer.vue'))
-const RewardsDrawer = defineAsyncComponent(() => import('../../../src/admin/RewardsDrawer.vue'))
-const SceneDrawer = defineAsyncComponent(() => import('../../../src/admin/SceneDrawer.vue'))
-const ScreenToolsDrawer = defineAsyncComponent(() => import('../../../src/admin/ScreenToolsDrawer.vue'))
-const SongsDrawer = defineAsyncComponent(() => import('../../../src/admin/SongsDrawer.vue'))
-const SoundDrawer = defineAsyncComponent(() => import('../../../src/admin/SoundDrawer.vue'))
+// A drawer mounts when it first opens (`seen`) and stays mounted from then on, keeping its state. Its code loads once
+// home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.
+const drawerCode: (() => Promise<unknown>)[] = []
+function lazy<T extends Component>(load: () => Promise<{ default: T }>) {
+  drawerCode.push(load)
+  return defineAsyncComponent(load)
+}
+let preload: number | undefined
+onMounted(() => {
+  preload = window.requestIdleCallback?.(() => drawerCode.forEach((load) => void load().catch(() => {})))
+})
+onBeforeUnmount(() => {
+  if (preload !== undefined) window.cancelIdleCallback(preload)
+})
+const AlertsDrawer = lazy(() => import('../../../src/admin/AlertsDrawer.vue'))
+const BgmDrawer = lazy(() => import('../../../src/admin/BgmDrawer.vue'))
+const ChatDrawer = lazy(() => import('../../../src/admin/ChatDrawer.vue'))
+const CheckinDrawer = lazy(() => import('../../../src/admin/CheckinDrawer.vue'))
+const CommandsDrawer = lazy(() => import('../../../src/admin/CommandsDrawer.vue'))
+const ConnectionsDrawer = lazy(() => import('../../../src/admin/ConnectionsDrawer.vue'))
+const CounterDrawer = lazy(() => import('../../../src/admin/CounterDrawer.vue'))
+const CreditsDrawer = lazy(() => import('../../../src/admin/CreditsDrawer.vue'))
+const ImageSizesDrawer = lazy(() => import('../../../src/admin/ImageSizesDrawer.vue'))
+const MixerDrawer = lazy(() => import('../../../src/admin/MixerDrawer.vue'))
+const RedemptionDrawer = lazy(() => import('../../../src/admin/RedemptionDrawer.vue'))
+const RehearsalDrawer = lazy(() => import('../../../src/admin/RehearsalDrawer.vue'))
+const RewardsDrawer = lazy(() => import('../../../src/admin/RewardsDrawer.vue'))
+const SceneDrawer = lazy(() => import('../../../src/admin/SceneDrawer.vue'))
+const ScreenToolsDrawer = lazy(() => import('../../../src/admin/ScreenToolsDrawer.vue'))
+const SongsDrawer = lazy(() => import('../../../src/admin/SongsDrawer.vue'))
+const SoundDrawer = lazy(() => import('../../../src/admin/SoundDrawer.vue'))
 
 const { t, te, locale } = useI18n()
 const toast = useToast()

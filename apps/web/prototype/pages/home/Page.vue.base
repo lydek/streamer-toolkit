@@ -273,7 +273,7 @@ import StageCard from './StageCard.vue'
 import { testSound } from './simulate'
 import BlockClose from './BlockClose.vue'
 import { STAGES, useStage } from './stage'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
+import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -311,24 +311,37 @@ import UpdateNotice from './UpdateNotice.vue'
 import ProfileDone from './ProfileDone.vue'
 import { profileWrite, switchProfile, useProfiles } from './profiles'
 
-// Each drawer's code loads when it first opens (`seen`); it stays mounted from then on, keeping its state.
-const AlertsDrawer = defineAsyncComponent(() => import('./AlertsDrawer.vue'))
-const BgmDrawer = defineAsyncComponent(() => import('./BgmDrawer.vue'))
-const ChatDrawer = defineAsyncComponent(() => import('./ChatDrawer.vue'))
-const CheckinDrawer = defineAsyncComponent(() => import('./CheckinDrawer.vue'))
-const CommandsDrawer = defineAsyncComponent(() => import('./CommandsDrawer.vue'))
-const ConnectionsDrawer = defineAsyncComponent(() => import('./ConnectionsDrawer.vue'))
-const CounterDrawer = defineAsyncComponent(() => import('./CounterDrawer.vue'))
-const CreditsDrawer = defineAsyncComponent(() => import('./CreditsDrawer.vue'))
-const ImageSizesDrawer = defineAsyncComponent(() => import('./ImageSizesDrawer.vue'))
-const MixerDrawer = defineAsyncComponent(() => import('./MixerDrawer.vue'))
-const RedemptionDrawer = defineAsyncComponent(() => import('./RedemptionDrawer.vue'))
-const RehearsalDrawer = defineAsyncComponent(() => import('./RehearsalDrawer.vue'))
-const RewardsDrawer = defineAsyncComponent(() => import('./RewardsDrawer.vue'))
-const SceneDrawer = defineAsyncComponent(() => import('./SceneDrawer.vue'))
-const ScreenToolsDrawer = defineAsyncComponent(() => import('./ScreenToolsDrawer.vue'))
-const SongsDrawer = defineAsyncComponent(() => import('./SongsDrawer.vue'))
-const SoundDrawer = defineAsyncComponent(() => import('./SoundDrawer.vue'))
+// A drawer mounts when it first opens (`seen`) and stays mounted from then on, keeping its state. Its code loads once
+// home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.
+const drawerCode: (() => Promise<unknown>)[] = []
+function lazy<T extends Component>(load: () => Promise<{ default: T }>) {
+  drawerCode.push(load)
+  return defineAsyncComponent(load)
+}
+let preload: number | undefined
+onMounted(() => {
+  preload = window.requestIdleCallback?.(() => drawerCode.forEach((load) => void load().catch(() => {})))
+})
+onBeforeUnmount(() => {
+  if (preload !== undefined) window.cancelIdleCallback(preload)
+})
+const AlertsDrawer = lazy(() => import('./AlertsDrawer.vue'))
+const BgmDrawer = lazy(() => import('./BgmDrawer.vue'))
+const ChatDrawer = lazy(() => import('./ChatDrawer.vue'))
+const CheckinDrawer = lazy(() => import('./CheckinDrawer.vue'))
+const CommandsDrawer = lazy(() => import('./CommandsDrawer.vue'))
+const ConnectionsDrawer = lazy(() => import('./ConnectionsDrawer.vue'))
+const CounterDrawer = lazy(() => import('./CounterDrawer.vue'))
+const CreditsDrawer = lazy(() => import('./CreditsDrawer.vue'))
+const ImageSizesDrawer = lazy(() => import('./ImageSizesDrawer.vue'))
+const MixerDrawer = lazy(() => import('./MixerDrawer.vue'))
+const RedemptionDrawer = lazy(() => import('./RedemptionDrawer.vue'))
+const RehearsalDrawer = lazy(() => import('./RehearsalDrawer.vue'))
+const RewardsDrawer = lazy(() => import('./RewardsDrawer.vue'))
+const SceneDrawer = lazy(() => import('./SceneDrawer.vue'))
+const ScreenToolsDrawer = lazy(() => import('./ScreenToolsDrawer.vue'))
+const SongsDrawer = lazy(() => import('./SongsDrawer.vue'))
+const SoundDrawer = lazy(() => import('./SoundDrawer.vue'))
 
 const { t, te, locale } = useI18n()
 const toast = useToast()
