@@ -1,7 +1,7 @@
 // 聊天機器人: the old prototype's commands, timed messages and automatic replies. One fake serves the three pages.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
-import { at, grow, line, name, word } from '../../many'
+import { MAX_AMOUNT, at, grow, line, name, word } from '../../many'
 
 type Schemas = components['schemas']
 type Command = Schemas['BotCommandView'] & { reply_en?: string }
@@ -37,7 +37,7 @@ const others = [
   other('counter', '抓包 +1', 'moderator'),
 ]
 
-others.push(...grow<Schemas['OtherCommandView']>([], Infinity, (i) => other(at(['counter', 'music', 'songs', 'clips'], i), word(i + 60))))
+others.push(...grow<Schemas['OtherCommandView']>([], Infinity, (i) => other(at(['counter', 'music', 'songs', 'clips'], i), word(i + MAX_AMOUNT))))
 
 const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
 let timers: Schemas['BotTimerView'][] = [
