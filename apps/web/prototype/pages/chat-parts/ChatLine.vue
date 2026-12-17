@@ -18,7 +18,8 @@
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
     <template v-if="display.badges">
-      <RoleChip v-for="g in roles" :key="g.name" class="role-chip" :name="g.name" :color="g.color" />
+      <RoleChip v-for="g in roles.slice(0, 3)" :key="g.name" class="role-chip" :name="g.name" :color="g.color" />
+      <span v-if="roles.length > 3" class="more-roles" :title="roles.slice(3).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ roles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: roles.length - 3 }) }}</span></span>
     </template>
     <span v-if="message.source === 'simulation'" class="tag" data-simulated>{{ t('chat.simulated') }}</span>
     <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
@@ -116,6 +117,13 @@ const ownBadge = computed(
 </script>
 
 <style scoped>
+.more-roles {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .from {
   display: inline-flex;
   align-items: center;

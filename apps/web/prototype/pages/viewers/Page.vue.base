@@ -47,7 +47,8 @@
               <td :data-label="t('viewers.role')">
                 <span class="roles">
                   <RoleChip v-for="r in twitchRoles(v)" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
-                  <RoleChip v-for="g in groupsOf(v)" :key="g.id" :name="g.name" :color="g.color" />
+                  <RoleChip v-for="g in groupsOf(v).slice(0, 4)" :key="g.id" :name="g.name" :color="g.color" />
+                  <span v-if="groupsOf(v).length > 4" class="more-roles" :title="groupsOf(v).slice(4).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ groupsOf(v).length - 4 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: groupsOf(v).length - 4 }) }}</span></span>
                   <RoleChip v-if="v.test" kind="test" :name="t('viewers.roles.test')" />
                 </span>
               </td>
@@ -263,6 +264,13 @@ void load()
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.more-roles {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .roles {

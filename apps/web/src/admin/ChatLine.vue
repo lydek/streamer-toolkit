@@ -10,7 +10,8 @@
         <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
         <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
-      <RoleChip v-for="role in p.customRoles" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
+      <RoleChip v-for="role in p.customRoles?.slice(0, 3)" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
+      <span v-if="p.customRoles && p.customRoles.length > 3" class="more-roles" :title="p.customRoles.slice(3).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ p.customRoles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - 3 }) }}</span></span>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
@@ -88,6 +89,13 @@ const ownBadge = computed(
 </script>
 
 <style scoped>
+.more-roles {
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .line {
   position: relative;
   overflow-wrap: anywhere;
