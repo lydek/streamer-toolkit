@@ -69,22 +69,31 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import MultiSelect from 'openvue/multiselect'
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { previewUrl, stopPreview, togglePreview } from './preview'
 import { formatLength } from './music'
 
-const props = defineProps<{ track: Schemas['Track']; playlists: Schemas['MusicPlaylist'][] }>()
-const emit = defineEmits<{ changed: []; deleted: [Schemas['Track']]; error: [unknown] }>()
+// Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
+// while its save is on the way.
+const props = defineProps<{
+  track: Schemas['Track']
+  playlists: Schemas['MusicPlaylist'][]
+  onChanged: () => unknown
+  onDeleted: (track: Schemas['Track']) => unknown
+  onError: (e: unknown) => unknown
+}>()
 const { t } = useI18n()
 
 const titleSaved = ref(props.track.title)
+// A row drawn again before the reload after its save arrived.
+watch(() => props.track.title, (v) => (titleSaved.value = v))
 const title = useDrawerSetting(titleSaved, async (v) => {
   await api(client.PUT('/api/admin/music/{id}', { params: { path: { id: props.track.id } }, body: { title: v } }))
   // The page's list (and its search) holds the track's title.
-  emit('changed')
+  void props.onChanged()
 })
 
 const inPlaylists = computed(() => props.playlists.filter((p) => p.tracks.includes(props.track.id)).map((p) => p.id))
@@ -92,10 +101,10 @@ async function choose(ids: string[]) {
   try {
     await api(client.PUT('/api/admin/music/{id}/playlists', { params: { path: { id: props.track.id } }, body: { playlists: ids } }))
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   }
   // Either way the list shows what the Host has.
-  emit('changed')
+  void props.onChanged()
 }
 
 // The read-only music route; the admin window is on the Host's origin. One preview plays at a time.
@@ -121,9 +130,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/music/{id}', { params: { path: { id: props.track.id } } }))
-    emit('deleted', props.track)
+    void props.onDeleted(props.track)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }

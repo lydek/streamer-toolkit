@@ -133,6 +133,60 @@ describe('MusicPage', () => {
     expect(added.text()).toContain('2:05')
   })
 
+  // Vue drops the emits of an unmounted component, and the search unmounts a row.
+  it.each([true, false])('shows a track\'s new name when the search took its row away (saved while away: %s)', async (whileAway) => {
+    library.tracks.push(...Array.from({ length: 20 }, (_, i) => ({ id: `x${i}`, title: `Filler ${i}`, duration_ms: 1000, missing: false, used_by: [] })))
+    let save!: () => void
+    put.mockImplementation(
+      (path: string, init: { params: { path: { id: string } }; body: { title: string } }) =>
+        new Promise((resolve) => {
+          save = () => {
+            library.tracks.find((t) => t.id === init.params.path.id)!.title = init.body.title
+            resolve(ok())
+          }
+        }),
+    )
+    const wrapper = await page('library')
+    const input = wrapper.get('li.track input')
+    await input.setValue('Renamed')
+    await input.trigger('blur')
+    await flushPromises()
+    const search = wrapper.get('.shown-search')
+    await search.setValue('zzzz')
+    expect(wrapper.findAll('li.track')).toHaveLength(0)
+    if (!whileAway) await search.setValue('')
+    save()
+    await flushPromises()
+    if (whileAway) await search.setValue('')
+    expect((wrapper.get('li.track input').element as HTMLInputElement).value).toBe('Renamed')
+  })
+
+  it('shows a playlist\'s new name when the search took its row away before the save finished', async () => {
+    library.playlists.push(...Array.from({ length: 20 }, (_, i) => ({ id: `q${i}`, name: `Filler ${i}`, tracks: [], used_by: [] })))
+    let save!: () => void
+    put.mockImplementation(
+      (path: string, init: { body: { name: string } }) =>
+        new Promise((resolve) => {
+          save = () => {
+            library.playlists[0]!.name = init.body.name
+            resolve(ok())
+          }
+        }),
+    )
+    const wrapper = await page('playlists')
+    await wrapper.get('tbody.playlist .row-actions button').trigger('click')
+    const input = wrapper.get('#playlist-name-p1')
+    await input.setValue('Renamed')
+    await input.trigger('blur')
+    await flushPromises()
+    const search = wrapper.get('.shown-search')
+    await search.setValue('zzzz')
+    save()
+    await flushPromises()
+    await search.setValue('')
+    expect(wrapper.get('tbody.playlist b').text()).toBe('Renamed')
+  })
+
   it('shows why the Host refused a file', async () => {
     post.mockImplementation(() => fail('music.unsupported_type', 400))
     const wrapper = await page('library')

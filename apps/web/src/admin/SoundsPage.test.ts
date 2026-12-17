@@ -34,6 +34,39 @@ describe('SoundsPage', () => {
     vi.restoreAllMocks()
   })
 
+  // Vue drops the emits of an unmounted component, and the search unmounts a row.
+  it('shows a sound\'s new name when the search took its row away before the save finished', async () => {
+    stubBrowser()
+    let sounds = Array.from({ length: 20 }, (_, i) => ({ id: `s${i}`, label: `Ding ${i}`, volume: 80, used_by: [], used_by_combos: [] }))
+    vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({
+      data: path === '/api/admin/sounds' ? { sounds: structuredClone(sounds), slots: {}, built_in_volumes: {}, volume: 100 } : [],
+      response: new Response(null, { status: 200 }),
+    })) as never)
+    let save!: () => void
+    vi.spyOn(client, 'PUT').mockImplementation(((_path: string, init: { body: { label: string } }) =>
+      new Promise((resolve) => {
+        save = () => {
+          sounds = [{ ...sounds[0]!, label: init.body.label }, ...sounds.slice(1)]
+          resolve({ data: structuredClone(sounds[0]), response: new Response(null, { status: 200 }) })
+        }
+      })) as never)
+    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
+    await flushPromises()
+    const input = wrapper.get('li.sound .name')
+    await input.setValue('Renamed')
+    await input.trigger('blur')
+    await flushPromises()
+    const search = wrapper.get('.shown-search')
+    await search.setValue('zzzz')
+    expect(wrapper.findAll('li.sound')).toHaveLength(0)
+    save()
+    await flushPromises()
+    await search.setValue('')
+    expect((wrapper.get('li.sound .name').element as HTMLInputElement).value).toBe('Renamed')
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
+
   it('shows the master volume and saves it on release', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     vi.spyOn(client, 'GET').mockImplementation((async (path: string) => ({
