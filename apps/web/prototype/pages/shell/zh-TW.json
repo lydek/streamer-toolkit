@@ -145,5 +145,10 @@
       "media": "影片「{media}」"
     },
     "stopLabel": "緊急停止"
+  },
+  "pages": {
+    "commandsOther": {
+      "name": "其他功能的指令"
+    }
   }
 }

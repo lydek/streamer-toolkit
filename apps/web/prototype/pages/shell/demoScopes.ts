@@ -6,6 +6,7 @@ const bot = { name: '聊天機器人', scopes: ['user:write:chat'] }
 export const DEMO_NEEDS: Record<string, { name: string; scopes: string[] }> = {
   '/chat-filter': { name: '聊天過濾', scopes: ['moderator:manage:chat_messages'] },
   '/commands': bot,
+  '/commands-other': bot,
   '/timers': bot,
   '/greetings': bot,
   '/polls': { name: '投票與預測', scopes: ['channel:manage:polls', 'channel:manage:predictions'] },

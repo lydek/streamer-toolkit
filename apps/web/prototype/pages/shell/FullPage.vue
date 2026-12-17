@@ -122,7 +122,7 @@ useFittingTables(root)
 const look = computed(() => TILES.find((tile) => tile.id === props.tile))
 const page = computed(() => tabPage(route.path))
 // Two pages the old prototype titles after their section, not their own tab.
-const SECTION_TITLES: Record<string, string> = { '/chat-log': 'modules.names.chat', '/commands': 'modules.names.bot' }
+const SECTION_TITLES: Record<string, string> = { '/chat-log': 'modules.names.chat', '/commands': 'modules.names.bot', '/commands-other': 'modules.names.bot' }
 const heading = computed(() => (SECTION_TITLES[route.path] ? t(SECTION_TITLES[route.path]!) : page.value ? t(page.value.label) : props.title))
 const icon = computed(() => page.value?.icon ?? page.value?.soon?.icon ?? look.value?.icon)
 // The page's own color first (the prototype's page header can differ from its home tile); grey while not built.

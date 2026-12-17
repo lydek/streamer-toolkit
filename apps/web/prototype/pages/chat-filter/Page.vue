@@ -85,9 +85,9 @@
                   </span>
                 </p>
                 <p v-else class="empty-cell">{{ t(list.empty) }}</p>
-              </template>
-            </ShownList>
             <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
+            </template>
+            </ShownList>
           </section>
         </div>
         <!-- Under the rules, beside the lists: however long those get, this stays where it is. -->

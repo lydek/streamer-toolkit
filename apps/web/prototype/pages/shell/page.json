@@ -2,6 +2,7 @@
   "fate": "app",
   "copies": {
     "AppBar.vue": "apps/web/src/admin/AppBar.vue",
+    "tabs.ts": "apps/web/src/admin/tabs.ts",
     "ShownList.vue": "apps/web/src/admin/ShownList.vue",
     "TablePager.vue": "apps/web/src/admin/TablePager.vue",
     "FullPage.vue": "apps/web/src/admin/FullPage.vue",

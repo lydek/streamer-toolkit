@@ -232,18 +232,25 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   }
 }
 
+/* Stacked, the switch stays on the line of the name it switches, at the end of it. */
 @media (max-width: 900px) {
-  .greet {
-    flex-direction: column;
-    align-items: flex-start;
+  .fields {
+    min-width: 0;
   }
 
-  .fields {
-    align-self: stretch;
+  .greet > .p-toggleswitch {
+    position: absolute;
+    top: 1rem;
+    right: 0;
   }
 
   .greetings :deep(.form-row.top) {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .greetings :deep(.form-row.top .label) {
+    padding-right: 3.5rem;
   }
 
   .greetings :deep(.form-row.top .field) {

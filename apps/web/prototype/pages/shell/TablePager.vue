@@ -90,12 +90,20 @@ async function turn(by: -1 | 1) {
 
 <style scoped>
 .pager {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.25rem 0.5rem;
   margin-block: 0.5rem;
+}
+
+/* A narrow card keeps the four controls on one line: previous and next are their arrows. */
+@container (max-width: 28rem) {
+  .pager [data-page] :deep(.p-button-label) {
+    display: none;
+  }
 }
 
 .sorter {

@@ -76,11 +76,11 @@
             </tr>
           </tbody>
         </table>
-        </template>
-        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
         </div>
+        </template>
+        </ShownList>
       </section>
     </div>
 

@@ -11,6 +11,7 @@
     <div class="picker" :class="overlay">
       <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
       <div class="list">
+        <TablePager class="list-pager" :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
         <div ref="list" class="options" role="radiogroup" aria-labelledby="preview-heading">
           <div v-for="key in rows" :key="key" class="row" :class="{ viewing: viewing === key }">
             <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
@@ -40,7 +41,6 @@
           </div>
         </div>
         <p v-if="!matches.length" role="status">{{ t('tpl.noMatch') }}</p>
-        <TablePager class="list-pager" :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
       </div>
       <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
            sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
