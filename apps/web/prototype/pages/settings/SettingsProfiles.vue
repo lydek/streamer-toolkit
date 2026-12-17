@@ -205,6 +205,8 @@ async function remove() {
 }
 
 .pf-table th:first-child {
+  min-width: 4em;
+  white-space: normal;
   color: var(--p-text-muted-color);
   font-weight: 400;
   text-align: left;
@@ -250,6 +252,17 @@ async function remove() {
   .pf-table th,
   .pf-table td {
     padding-inline: 0.1875rem;
+  }
+
+  /* The menu button goes under a profile's name, so three columns fit a phone. */
+  .col > span:first-child {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .col b {
+    max-width: 4.5em;
   }
 
   .col b {

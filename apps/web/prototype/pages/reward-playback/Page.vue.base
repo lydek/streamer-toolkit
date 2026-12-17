@@ -409,4 +409,26 @@ if (showMedia.value) {
   text-align: right;
   white-space: nowrap;
 }
+
+.playback-table td[colspan] .muted {
+  white-space: normal;
+}
+
+/* Six columns of controls: closer together, with the play button's words on two lines, before the card scrolls. */
+@container view (max-width: 60rem) {
+  .tbl-wrap > .playback-table thead th,
+  .tbl-wrap > .playback-table tbody :is(th, td) {
+    padding-inline: 0.25rem;
+  }
+
+  .playback-table td.media-cell {
+    min-width: 0;
+  }
+
+  .playback-table .end :deep(.p-button) {
+    max-width: 6.5rem;
+    padding-inline: 0.375rem;
+    white-space: normal;
+  }
+}
 </style>

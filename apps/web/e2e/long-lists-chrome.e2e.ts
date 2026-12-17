@@ -31,6 +31,9 @@ async function withModes(page: Page, n: number) {
     source: 'obs',
     payload: { scene: 'Main', scenes: [], inputs: [], streaming: false, recording: false },
   })
+  // The bar measures its buttons again for the new state; a click during that could land on a button being replaced.
+  await expect(page.locator('.modes button[aria-pressed]').first()).toBeEnabled()
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 
 for (const [width, height] of [
@@ -98,4 +101,29 @@ test('Save is in reach in a mode dialog taller than the window', async ({ page }
   await expect(save).toBeInViewport({ ratio: 1 })
   await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight))
   await expect(save).toBeInViewport({ ratio: 1 })
+})
+
+test('the search box of a long list inside a settings card does not widen a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 768 })
+  await mockAdmin(page, { modules: [{ id: 'checkin', enabled: true, closed: false }] })
+  const dead = Array.from({ length: 20 }, (_, i) => ({
+    event_id: `d${i}`,
+    reward_title: `reward ${i}`,
+    user_name: `viewer ${i}`,
+    occurred_at: '2026-12-17T10:00:00Z',
+    failed_at: '2026-12-17T10:05:00Z',
+    error: 'e2e',
+    attempts: 5,
+  }))
+  await page.route('**/api/admin/checkin/outbox', (r) => r.fulfill({ json: { pending: 0, oldest_pending_at: null, dead_letters: dead } }))
+  await page.goto('/admin/settings/features')
+  const search = page.getByRole('searchbox', { name: zh.checkin.outbox.search })
+  await search.waitFor({ state: 'attached' })
+  // The list sits in the feature's folded settings.
+  await search.evaluate((el) => {
+    for (let at = el.parentElement; at; at = at.parentElement) if (at instanceof HTMLDetailsElement) at.open = true
+  })
+  if (!(await search.isVisible())) await page.locator('[aria-controls]').filter({ hasText: zh.modules.names.checkin }).first().click()
+  await expect(search).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
 })

@@ -119,6 +119,7 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 .queue li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 1rem;
@@ -131,9 +132,10 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
   font-variant-numeric: tabular-nums;
 }
 
+/* Takes its own line under the number once the chip would leave it a few characters. */
 .t {
   display: grid;
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 

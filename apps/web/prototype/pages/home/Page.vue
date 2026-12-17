@@ -834,6 +834,19 @@ onBeforeUnmount(() => {
   gap: 0.375rem;
 }
 
+/* A large text size on a phone: each stage's icon goes over its name, so the three still fit. */
+@container view (max-width: 16rem) {
+  .stage-tabs {
+    flex-wrap: wrap;
+  }
+
+  .stage-tabs > button {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-inline: 0.25rem;
+  }
+}
+
 @media (max-width: 360px) {
   .stage-tabs > button {
     padding-inline: 0.5rem;
