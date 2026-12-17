@@ -49,7 +49,7 @@
 - Hook：lefthook，設定在 `lefthook.yml`，已開啟 `assert_lefthook_installed`，找不到 lefthook 時 commit 會失敗，不會默默跳過檢查。
   - lefthook 是 pnpm 開發相依套件；根目錄 `package.json` 的 `prepare` script 執行 `lefthook install`，`pnpm install` 後自動啟用，不依賴套件的 postinstall。
   - Hook 檢查的是工作目錄，不是暫存區；CI 會在推上去的 commit 上再跑一次。
-  - `pre-push` 依 CI 的順序跑檢查（哪些步驟會跳過見下；翻譯、script 測試、前端授權、前端 lint／test／build、原型 app 的檢查（要先裝好 Playwright 的 Chromium，見「原型 app」）、API 契約是否最新、`cargo fmt`、兩次 `cargo clippy`、`cargo test`、假服務控制面板（`fakes` 的 `ui` feature）的 clippy 與測試、`cargo deny check`；不跑 UI E2E），任一步失敗就擋下 push，避免推上去才在 CI 失敗。`lefthook.yml` 的 `pre-push` 步驟要和 `.github/workflows/ci.yml` 保持一致，改一邊就要改另一邊。
+  - `pre-push` 跑和 CI 相同的檢查（哪些步驟會跳過見下；翻譯、script 測試、前端授權、前端建置、API 契約是否最新，這幾步依序跑；之後前端 lint／test、原型 app 的檢查（要先裝好 Playwright 的 Chromium，見「原型 app」）、Rust（`cargo fmt`、兩次 `cargo clippy`、`cargo test`、假服務控制面板（`fakes` 的 `ui` feature）的 clippy 與測試、`cargo deny check`）三條線同時跑，線內依序；不跑 UI E2E）。任一步失敗，那一條線就停下，其他線跑完後整體擋下 push，避免推上去才在 CI 失敗。有裝 `cargo-nextest` 時 `cargo test` 那一步改用它（和 CI 一樣），沒裝就用 `cargo test`。`lefthook.yml` 的 `pre-push` 步驟要和 `.github/workflows/ci.yml` 保持一致，改一邊就要改另一邊。
   - `pre-push` 只跑受這次推送檔案影響的步驟。規則和 CI 相同（見「每次提交前」），但排除清單寫不出例外，所以可能比 CI 多跑，不會少跑：
     - 只改文件（根目錄的 `*.md`、`docs/`）：只檢查翻譯；改到 `docs/decisions.md` 時另跑 script 測試與前端授權檢查（授權允許清單在這份文件裡）。
     - 只改前端（`apps/web/`）：跳過 `cargo fmt`、兩次 `cargo clippy`、假服務控制面板與 `cargo deny check`，其餘照跑。只改管理 UI（`apps/web/src/admin/`）、介面文字（`apps/web/src/locales/`）或 E2E（`apps/web/e2e/`）時也跳過 `cargo test`；改到前端其他地方時照跑，因為 Host 內嵌 `apps/web/dist`，Rust 測試也會檢查 Overlay 頁面與內建樣板（`apps/web/src/overlay/chat/templates/`、`apps/web/src/overlay/alerts/templates/`）。

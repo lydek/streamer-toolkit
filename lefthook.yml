@@ -12,8 +12,8 @@ pre-commit:
     translations:
       run: node scripts/check-translations.mjs
 
-# Same steps as .github/workflows/ci.yml's web, rust, fakes-ui and prototype jobs, run in a row; stops at the first failure to catch red
-# pushes before CI.
+# Same steps as .github/workflows/ci.yml's web, rust, fakes-ui and prototype jobs: the first few in a row, then the app, prototype and Rust
+# lines side by side (see `checks`); a line stops at its first failure, the others finish. Catches red pushes before CI.
 # shortcut: checks the working tree, not the pushed commits; CI re-runs on the pushed commit.
 # Keep this list in sync with ci.yml. The frontend must build first: the host embeds apps/web/dist.
 #
@@ -57,23 +57,7 @@ pre-push:
     - name: frontend-licenses
       run: pnpm check:licenses
       exclude: *docs-but-decisions-and-rust
-    - name: web-lint
-      run: pnpm web:lint
-      exclude: &docs-and-rust
-        - "*.md"
-        - "docs/**"
-        - "prototype/**"
-        - "apps/web/prototype/**"
-        - ".agents/**"
-        - ".claude/**"
-        - "crates/{arch-tests,core,fakes,integrations,modules}/**"
-        - "Cargo.{toml,lock}"
-        - "rust-toolchain.toml"
-        - "deny.toml"
-    - name: web-test
-      run: pnpm web:test
-      exclude: *docs-and-rust
-    # The Rust steps need dist, so the build skips only docs.
+    # The Rust steps need dist, so the build skips only docs. It comes before the parallel part: the Host embeds dist.
     - name: web-build
       run: pnpm web:build
       exclude: &docs
@@ -83,72 +67,140 @@ pre-push:
         - "apps/web/prototype/**"
         - ".agents/**"
         - ".claude/**"
-    - name: prototype
-      run: pnpm --filter web proto:check
-      exclude:
-        - "*.md"
-        - "docs/**"
-        - "prototype/**"
-        - ".agents/**"
-        - ".claude/**"
-        - "apps/web/e2e/**"
-        - "crates/{arch-tests,core,fakes,integrations,modules}/**"
-        - "Cargo.{toml,lock}"
-        - "rust-toolchain.toml"
-        - "deny.toml"
-    # proto:check only lists copies behind their app file; a push that changes the prototype must have caught up.
-    - name: prototype-copies-current
-      run: node apps/web/prototype/upstream.mjs
-      glob: "apps/web/prototype/**"
+    # api-gen rewrites apps/web/src/api, which the frontend checks read, so it finishes before they start.
     - name: api-gen
       run: pnpm api:gen
       exclude: *docs
     - name: api-fresh
       run: git diff --exit-code HEAD -- apps/web/src/api
       exclude: *docs
-    - name: cargo-fmt
-      run: cargo fmt --all --check
-      exclude: &docs-and-web
-        - "*.md"
-        - "docs/**"
-        - "prototype/**"
-        - ".agents/**"
-        - ".claude/**"
-        - "apps/web/**"
-    - name: clippy
-      run: cargo clippy --workspace --all-targets -- -D warnings
-      exclude: *docs-and-web
-    - name: clippy-release
-      run: cargo clippy --workspace --all-targets --features tauri/custom-protocol -- -D warnings
-      exclude: *docs-and-web
-    - name: cargo-test
-      run: cargo test --workspace
-      exclude:
-        - "*.md"
-        - "docs/**"
-        - "apps/web/src/admin/**"
-        - "apps/web/src/locales/**"
-        - "apps/web/e2e/**"
-        - "prototype/**"
-        - "apps/web/prototype/**"
-        - ".agents/**"
-        - ".claude/**"
-    - name: fakes-panel
-      run: cargo clippy -p fakes --all-targets --features ui -- -D warnings && cargo test -p fakes --features ui --lib --bins
-      exclude:
-        - "*.md"
-        - "docs/**"
-        - "prototype/**"
-        - ".agents/**"
-        - ".claude/**"
-        - "apps/**"
-        - "crates/{host,modules,arch-tests}/**"
-        - "scripts/**"
-        - "assets/**"
-        - "deny.toml"
-        - "package.json"
-        - "pnpm-{lock,workspace}.yaml"
-        - ".nvmrc"
-    - name: cargo-deny
-      run: cargo deny check
-      exclude: *docs-and-web
+    # Three lines run side by side, as CI's jobs do; a step in a line waits for the one before it.
+    # - app: lint and tests, read-only.
+    # - prototype: the build and the browser checks share prototype/dist, so they stay in order; accept.mjs builds into it too.
+    # - rust: cargo holds a lock on target/, so two cargo commands never overlap anyway.
+    - name: checks
+      group:
+        parallel: true
+        jobs:
+          - name: app
+            group:
+              piped: true
+              jobs:
+                - name: web-lint
+                  run: pnpm web:lint
+                  exclude: &docs-and-rust
+                    - "*.md"
+                    - "docs/**"
+                    - "prototype/**"
+                    - "apps/web/prototype/**"
+                    - ".agents/**"
+                    - ".claude/**"
+                    - "crates/{arch-tests,core,fakes,integrations,modules}/**"
+                    - "Cargo.{toml,lock}"
+                    - "rust-toolchain.toml"
+                    - "deny.toml"
+                - name: web-test
+                  run: pnpm web:test
+                  exclude: *docs-and-rust
+          - name: prototype
+            group:
+              piped: true
+              jobs:
+                # The same steps as `pnpm proto:check`, which a developer runs by hand; keep them in step with it and ci.yml.
+                - name: prototype-static
+                  group:
+                    parallel: true
+                    jobs:
+                      - name: proto-eslint
+                        run: pnpm --filter web exec eslint prototype
+                        exclude: &prototype-skip
+                          - "*.md"
+                          - "docs/**"
+                          - "prototype/**"
+                          - ".agents/**"
+                          - ".claude/**"
+                          - "apps/web/e2e/**"
+                          - "crates/{arch-tests,core,fakes,integrations,modules}/**"
+                          - "Cargo.{toml,lock}"
+                          - "rust-toolchain.toml"
+                          - "deny.toml"
+                      - name: proto-typecheck
+                        run: pnpm --filter web proto:typecheck
+                        exclude: *prototype-skip
+                      - name: proto-test
+                        run: pnpm --filter web proto:test
+                        exclude: *prototype-skip
+                      # Copies behind their app file fail only a push that changes the prototype, so that push also runs
+                      # the strict check below.
+                      - name: proto-copies
+                        run: node apps/web/prototype/upstream.mjs --allow-behind
+                        exclude: *prototype-skip
+                      - name: prototype-copies-current
+                        run: node apps/web/prototype/upstream.mjs
+                        glob: "apps/web/prototype/**"
+                - name: proto-build
+                  run: pnpm --filter web proto:build
+                  exclude: *prototype-skip
+                - name: proto-smoke
+                  run: node apps/web/prototype/smoke.mjs
+                  exclude: *prototype-skip
+                - name: proto-deny
+                  run: node apps/web/prototype/deny.mjs
+                  exclude: *prototype-skip
+                - name: proto-accept
+                  run: node apps/web/prototype/accept.mjs
+                  exclude: *prototype-skip
+                - name: proto-site
+                  run: node apps/web/prototype/site.mjs
+                  exclude: *prototype-skip
+          - name: rust
+            group:
+              piped: true
+              jobs:
+                - name: cargo-fmt
+                  run: cargo fmt --all --check
+                  exclude: &docs-and-web
+                    - "*.md"
+                    - "docs/**"
+                    - "prototype/**"
+                    - ".agents/**"
+                    - ".claude/**"
+                    - "apps/web/**"
+                - name: clippy
+                  run: cargo clippy --workspace --all-targets -- -D warnings
+                  exclude: *docs-and-web
+                - name: clippy-release
+                  run: cargo clippy --workspace --all-targets --features tauri/custom-protocol -- -D warnings
+                  exclude: *docs-and-web
+                # nextest is what CI runs and takes about a third of the time; without it, plain cargo test.
+                - name: cargo-test
+                  run: if cargo nextest --version >/dev/null 2>&1; then cargo nextest run --workspace; else cargo test --workspace; fi
+                  exclude:
+                    - "*.md"
+                    - "docs/**"
+                    - "apps/web/src/admin/**"
+                    - "apps/web/src/locales/**"
+                    - "apps/web/e2e/**"
+                    - "prototype/**"
+                    - "apps/web/prototype/**"
+                    - ".agents/**"
+                    - ".claude/**"
+                - name: fakes-panel
+                  run: cargo clippy -p fakes --all-targets --features ui -- -D warnings && cargo test -p fakes --features ui --lib --bins
+                  exclude:
+                    - "*.md"
+                    - "docs/**"
+                    - "prototype/**"
+                    - ".agents/**"
+                    - ".claude/**"
+                    - "apps/**"
+                    - "crates/{host,modules,arch-tests}/**"
+                    - "scripts/**"
+                    - "assets/**"
+                    - "deny.toml"
+                    - "package.json"
+                    - "pnpm-{lock,workspace}.yaml"
+                    - ".nvmrc"
+                - name: cargo-deny
+                  run: cargo deny check
+                  exclude: *docs-and-web

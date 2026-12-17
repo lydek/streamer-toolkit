@@ -104,23 +104,34 @@ async function allRoutes(t) {
   })
 }
 
-async function flow(t, name) {
+// The routes are shared out among a few browser contexts of their own: each page load waits for the network to go
+// quiet, so one after the other they take most of the run. What every context saw is added up.
+const FLOW_WORKERS = 4
+
+async function flow(t, name, origin) {
   const routes = await allRoutes(t)
   let clicks = 0
-  for (const route of routes) {
-    await t.go(route)
-    if (!full) continue
-    const buttons = t.page.locator('button:visible:not([disabled])')
-    for (let i = 0; i < Math.min(await buttons.count(), 12); i++) {
-      await buttons.nth(i).click({ timeout: 400 }).then(() => clicks++, () => {})
-      await t.page.keyboard.press('Escape')
+  const seen = { outside: new Set(t.seen.outside), errors: new Set(t.seen.errors) }
+  const walk = async (mine) => {
+    const w = await open(origin)
+    for (const route of mine) {
+      await w.go(route)
+      if (!full) continue
+      const buttons = w.page.locator('button:visible:not([disabled])')
+      for (let i = 0; i < Math.min(await buttons.count(), 12); i++) {
+        await buttons.nth(i).click({ timeout: 400 }).then(() => clicks++, () => {})
+        await w.page.keyboard.press('Escape')
+      }
+      // A click may start a lazy page: let it finish, or leaving the route aborts its import and reads as a page error.
+      await w.page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {})
     }
-    // A click may start a lazy page: let it finish, or leaving the route aborts its import and reads as a page error.
-    await t.page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {})
+    for (const k of ['outside', 'errors']) w.seen[k].forEach((v) => seen[k].add(v))
+    await w.context.close()
   }
+  await Promise.all(Array.from({ length: FLOW_WORKERS }, (_, i) => walk(routes.filter((_, j) => j % FLOW_WORKERS === i))))
   check(routes.length > 20, `${name}: ${routes.length} routes found`)
-  check(t.seen.outside.size === 0, `${name}: ${routes.length} routes, ${clicks} clicks, no request to another origin ${[...t.seen.outside].slice(0, 5).join(' ')}`)
-  check(t.seen.errors.size === 0, `${name}: no uncaught page error ${[...t.seen.errors].slice(0, 5).join(' | ')}`)
+  check(seen.outside.size === 0, `${name}: ${routes.length} routes, ${clicks} clicks, no request to another origin ${[...seen.outside].slice(0, 5).join(' ')}`)
+  check(seen.errors.size === 0, `${name}: no uncaught page error ${[...seen.errors].slice(0, 5).join(' | ')}`)
 }
 
 // Runs the probes in the page and in each preview frame; returns what reached the canary.
@@ -176,7 +187,7 @@ try {
   const canvases = canvasFrames(t.page)
   const painted = await Promise.all(canvases.map((f) => f.evaluate(() => document.body.innerText.trim().length > 0).catch(() => false)))
   check(canvas === 'allow-scripts' && painted.some(Boolean), `build: /template-editor canvas is sandboxed (${canvas}) and draws (${painted.filter(Boolean).length}/${canvases.length})`)
-  await flow(t, 'build')
+  await flow(t, 'build', site.origin)
   await noneOut(t, 'build')
   // A link or window.open is a navigation, which CSP does not restrict: recorded, not a failure.
   await t.go('/setup')
@@ -191,7 +202,7 @@ try {
   const dev = await createServer({ configFile })
   await dev.listen()
   t = await open(dev.resolvedUrls.local[0].replace(/\/$/, ''))
-  if (full) await flow(t, 'dev')
+  if (full) await flow(t, 'dev', dev.resolvedUrls.local[0].replace(/\/$/, ''))
   await noneOut(t, 'dev')
   await t.context.close()
   await dev.close()
