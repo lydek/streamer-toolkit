@@ -393,3 +393,12 @@ it('shows how far a bulk delete is, can stop it, and gives the focus to the sear
   expect(w.find('[data-bulk-stop]').exists()).toBe(false)
   expect(document.activeElement).toBe(w.get('input[type="search"]').element)
 })
+
+it('lets the keyboard pass a long page of songs', async () => {
+  library.songs = Array.from({ length: 20 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`))
+  const w = await open()
+  await w.get('.skip-list').trigger('click')
+  expect(document.activeElement?.textContent).toBe(t('shownList.end'))
+  // The page's own search box is the only one over the songs.
+  expect(w.findAll('.shown-search')).toHaveLength(0)
+})

@@ -37,7 +37,9 @@
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="selection.clear" @stop="selection.stop" @delete="deleteSelected" />
-        <table v-if="songs.length" class="table">
+        <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
+        <template #default="{ items: shownSongs }">
+        <table class="table">
           <thead>
             <tr>
               <th scope="col" class="pick">
@@ -52,7 +54,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in rows" :key="s.id" :data-song="s.id">
+            <tr v-for="s in shownSongs" :key="s.id" :data-song="s.id">
               <td class="pick">
                 <Checkbox binary :model-value="selection.has(s.id)" :aria-label="t('bulk.row', { name: s.title })" @update:model-value="(on: boolean) => selection.toggle(s.id, on)" />
               </td>
@@ -73,6 +75,8 @@
             </tr>
           </tbody>
         </table>
+        </template>
+        </ShownList>
       </section>
 
       <!-- YouTube 連結: 練唱台 prepares accompaniments from them; it can also search YouTube for the songs without one. -->
