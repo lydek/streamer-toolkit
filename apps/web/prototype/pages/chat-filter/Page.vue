@@ -134,8 +134,12 @@
 
     <AppDialog ref="exemptDialog" class="sheet" aria-labelledby="cf-exempt-title">
       <h2 id="cf-exempt-title">{{ t('chatFilter.exempt') }}</h2>
+      <div class="pick-head">
+        <InputText v-if="draft.length > 15" :model-value="pickFilter" type="search" autocomplete="off" :placeholder="t('viewers.pickSearch')" :aria-label="t('viewers.pickSearch')" @update:model-value="(v) => (pickFilter = v ?? '')" />
+        <span role="status">{{ t('chatFilter.picked', { n: draft.filter((p) => p.on && !p.fixed).length }) }}</span>
+      </div>
       <div class="picks">
-        <span v-for="(p, i) in draft" :key="p.name" class="pick">
+        <span v-for="(p, i) in draft" v-show="matches(p.name)" :key="p.name" class="pick">
           <Checkbox v-model="p.on" binary :input-id="`cf-pick-${i}`" :disabled="p.fixed" />
           <label :for="`cf-pick-${i}`">{{ p.name }}</label>
         </span>
@@ -264,8 +268,12 @@ const exempt = reactive<Record<string, boolean>>({ VIP: true, 訂閱者: true })
 const fixedWho = computed(() => [t('chatFilter.broadcaster'), t('chatFilter.mods')])
 const exemptSummary = computed(() => [...fixedWho.value, ...Object.keys(exempt).filter((k) => exempt[k])].join('、'))
 const exemptDialog = ref<InstanceType<typeof AppDialog>>()
+// Hidden, not left out: the ticks and their ids stay with their rows.
+const pickFilter = ref('')
+const matches = (name: string) => name.toLowerCase().includes(pickFilter.value.trim().toLowerCase())
 const draft = ref<{ name: string; on: boolean; fixed?: boolean }[]>([])
 function editExempt() {
+  pickFilter.value = ''
   draft.value = [
     { name: fixedWho.value.join('、'), on: true, fixed: true },
     ...['VIP', '訂閱者', ...groups.map((g) => g.name)].map((name) => ({ name, on: !!exempt[name] })),
@@ -316,6 +324,17 @@ function jump() {
 </script>
 
 <style scoped>
+.pick-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
 .chat-filter {
   display: grid;
   gap: 1rem;
