@@ -22,7 +22,7 @@
 | Host 生命週期 | 與 Tauri 同程序，關視窗隱藏到系統匣，單一實例 |
 | 架構強制 | crate 相依性＋架構測試（CI 執行） |
 | 測試 | 首版：Unit＋Integration（真 SQLite）＋Contract（產物是否最新）＋UI E2E（Playwright＋Chromium） |
-| CI | GitHub Actions，skeleton 就建，只跑 Windows，只在 PR 上跑；另跑 `cargo clippy --features tauri/custom-protocol` 檢查正式版才編譯的程式碼；UI E2E 是另一個 workflow，手動觸發與發布前跑；Rust 測試用 `cargo-nextest` 跑（每個測試一個 process），本機 pre-push 照樣用 `cargo test`；nextest 不跑 doc-test，目前也沒有，有了再補 `cargo test --doc` |
+| CI | GitHub Actions，skeleton 就建，只跑 Windows，只在 PR 上跑；另跑 `cargo clippy --features tauri/custom-protocol` 檢查正式版才編譯的程式碼；UI E2E 是另一個 workflow，手動觸發與發布前跑；Rust 測試用 `cargo-nextest` 跑（每個測試一個 process），本機 pre-push 有裝 nextest 就用它，沒裝才退回 `cargo test`；nextest 不跑 doc-test，目前也沒有，有了再補 `cargo test --doc` |
 | 正式發布 | 一律用 `tauri build`；不得散布沒有開啟 `tauri/custom-protocol` 的建置產物 |
 | Overlay 自訂 | 初版只開放 HTML／CSS 樣板；聊天室與特效樣板在管理 UI 從內建款式選擇（特效沒有資料夾樣板），不做線上編輯、上傳，也不做字型與顏色調整；聊天室的資料夾自訂樣板（`custom`）管理 UI 不提供入口，要手動在 `settings.json` 指定，重新啟動後生效 |
 | 平台 | Windows 優先；macOS 之後再評估；Linux 不支援 |
@@ -161,3 +161,4 @@
 | 2026-12-10 | VTuber Plus 安裝資料夾的「選擇」加 `tauri-plugin-dialog`：只在 Rust 端使用，包在沒有參數的 `pick_vtuber_plus_folder` 指令後面，不授權 plugin 自己的 `dialog:*` 指令 | Host 要讀那個資料夾，網頁的 `showDirectoryPicker` 拿不到完整路徑；2026-11-17「不加 Tauri dialog plugin」只為這個用途改變，另存新檔仍用 `showSaveFilePicker` |
 | 2026-12-11 | 介面原型逐頁改成分化的 Vue 原型 app（`apps/web/prototype/`）：沒改的頁面直接用 app 的程式，改到哪頁才複製哪頁，Host 用假的；單檔 `prototype/ui-v2.html` 的畫面已全部搬進原型 app，單檔只在每個畫面確認兩邊一致後才標明「已移到原型 app」，標明之後只改原型 app | 一頁一個資料夾，平行開發少衝突；定稿後同一套 Vue 程式移回 app，不用重畫 |
 | 2026-12-13 | 單檔原型 `prototype/ui-v2.html` 凍結：開頭標明所有畫面已搬到原型 app，之後不再修改，設計只改原型 app | 畫面已逐一對照過；逐畫面標記沒有額外價值，兩份並存只會讓人改錯邊 |
+| 2026-12-18 | 本機 `pre-push` 的前端、原型、Rust 三條線同時跑，線內依序；Rust 測試有裝 nextest 就用它；`accept.mjs` 的路由走訪分給 4 個瀏覽器 context | 整輪從約 464 秒降到約 185 秒，檢查項目一個沒少；Rust 線內仍依序，因為 cargo 共用 `target/` 的鎖，原型的建置與瀏覽器檢查共用 `prototype/dist`，也不能同時跑 |
