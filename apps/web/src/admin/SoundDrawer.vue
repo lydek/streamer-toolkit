@@ -11,10 +11,11 @@
         <p v-if="!sounds.items.length">{{ t('sound.empty') }}</p>
         <!-- Each sound plays in OBS at once, as from the sound page; a failure shows above. -->
         <ul v-else class="sound-list">
-          <li v-for="s in sounds.items" :key="s.id">
+          <li v-for="s in sounds.items.slice(0, DRAWER_ROWS)" :key="s.id">
             <Button :label="s.label" icon="pi pi-play" size="small" severity="secondary" @click="testSound(s.id).catch(failed)" />
           </li>
         </ul>
+        <DrawerMore :total="sounds.items.length" to="/sounds" />
       </template>
     </template>
   </AppDrawer>
@@ -23,6 +24,8 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
+import { DRAWER_ROWS } from './drawer'
+import DrawerMore from './DrawerMore.vue'
 import type { Schemas } from './api'
 import AppDrawer from './AppDrawer.vue'
 import DrawerNotice from './DrawerNotice.vue'

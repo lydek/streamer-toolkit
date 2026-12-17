@@ -12,10 +12,11 @@
         <!-- Each sound plays in OBS at once, as from the sound page; a failure shows above. -->
         <p v-if="sounds.items.length" class="hint">{{ t('appBar.drawer.soundHint') }}</p>
         <ul v-if="sounds.items.length" class="sound-list" :aria-label="t('appBar.drawer.soundHint')">
-          <li v-for="s in sounds.items" :key="s.id">
+          <li v-for="s in sounds.items.slice(0, DRAWER_ROWS)" :key="s.id">
             <Button :label="s.label" icon="pi pi-play" size="small" severity="secondary" @click="play(s)" />
           </li>
         </ul>
+        <DrawerMore :total="sounds.items.length" to="/sounds" />
       </template>
     </template>
   </AppDrawer>
@@ -24,6 +25,8 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
+import { DRAWER_ROWS } from '../../../src/admin/drawer'
+import DrawerMore from '../../../src/admin/DrawerMore.vue'
 import type { Schemas } from '../../../src/admin/api'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'

@@ -3,7 +3,8 @@
     "close": "關閉",
     "now": "現在",
     "settings": "常改的設定",
-    "fullPage": "開啟完整頁"
+    "fullPage": "開啟完整頁",
+    "showAll": "顯示全部（{n}）"
   },
   "stage": {
     "manual": "手動選的",

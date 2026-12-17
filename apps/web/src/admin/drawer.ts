@@ -147,3 +147,6 @@ export function useDrawerSetting<T>(saved: Ref<T>, save: (value: T) => Promise<u
   })
   return { value, commit }
 }
+
+/** How many rows a list in a drawer shows: a drawer is for a quick look, the rest is on the full page. */
+export const DRAWER_ROWS = 10

@@ -256,11 +256,11 @@ export function firstPage(g: TabGroup, hidden: Set<string> = new Set()): string 
  * How many tabs fit in `available` pixels, given each tab's width and the gap between items. The last slot holds
  * 「編輯分頁」 (`editWidth`) when every tab fits, else "More" (`moreWidth`) in place of the ones that do not.
  */
-/** The first `n` modes, with the one in use (`active`) taking the last place when it is not among them. */
-export function visibleModes<T extends { id: unknown }>(modes: readonly T[], n: number, active: unknown): readonly T[] {
-  if (n >= modes.length) return modes
-  const first = modes.slice(0, n)
-  const on = modes.find((m) => m.id === active)
+/** The first `n` items; the one in use (`keep`) takes the last place when it is not among them. */
+export function firstKeeping<T>(items: readonly T[], n: number, keep: (item: T) => boolean): readonly T[] {
+  if (n >= items.length) return items
+  const first = items.slice(0, n)
+  const on = items.find(keep)
   if (on && !first.includes(on)) first[n - 1] = on
   return first
 }

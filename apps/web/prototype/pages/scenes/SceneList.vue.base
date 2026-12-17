@@ -19,7 +19,7 @@
     </li>
   </ul>
   <ul v-else class="scenes">
-    <li v-for="s in state.scenes" :key="s.name">
+    <li v-for="s in limit ? firstKeeping(state.scenes, limit, (x) => x.name === picked) : state.scenes" :key="s.name">
       <Button
         :label="s.name"
         :severity="s.name !== picked ? 'secondary' : undefined"
@@ -37,9 +37,10 @@
 import Button from 'openvue/button'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { firstKeeping } from './tabs'
 import { type StreamingState, previewScene, switchScene } from './scenes'
 
-const props = defineProps<{ state: StreamingState & { scene: string }; list?: boolean }>()
+const props = defineProps<{ state: StreamingState & { scene: string }; list?: boolean; limit?: number }>()
 const emit = defineEmits<{ error: [e: unknown] }>()
 const { t } = useI18n()
 const busy = ref(false)

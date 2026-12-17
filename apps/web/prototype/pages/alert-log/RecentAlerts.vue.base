@@ -143,6 +143,62 @@ async function replay(id: string) {
   margin-top: 0;
 }
 
+/* The drawer is too narrow for four columns: each event is two lines, its result under it. */
+.compact .table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.compact .table tbody {
+  display: block;
+}
+
+.compact .table tr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'when what end'
+    'when outcome end';
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+.compact .table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.compact .table tbody tr td {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.compact .table td::before {
+  content: none;
+}
+
+.compact .table td:nth-child(1) {
+  grid-area: when;
+}
+
+.compact .table td:nth-child(2) {
+  grid-area: what;
+}
+
+.compact .table td:nth-child(3) {
+  grid-area: outcome;
+}
+
+.compact .table td.end {
+  grid-area: end;
+}
+
 .muted,
 time {
   color: var(--p-text-muted-color);

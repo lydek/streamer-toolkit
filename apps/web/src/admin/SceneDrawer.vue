@@ -5,13 +5,14 @@
     </template>
     <template #now>
       <template v-if="obsReady(live.obsState)">
-        <SceneList :state="live.obsState" @error="failed" />
+        <SceneList :state="live.obsState" :limit="DRAWER_ROWS" @error="failed" />
+        <DrawerMore :total="live.obsState.scenes.length" to="/scenes" />
         <!-- The edited scene's items (the preview in studio mode, as on the scene page): show or hide each. -->
         <template v-if="current">
           <h3 class="items-head">{{ t('scene.items', { scene: current.name }) }}</h3>
           <p v-if="!current.items.length" class="muted">{{ t('scene.noItems') }}</p>
           <ul v-else :key="resets" class="items">
-            <li v-for="item in current.items" :key="item.id">
+            <li v-for="item in current.items.slice(0, DRAWER_ROWS)" :key="item.id">
               <i :class="kindIcon(item.kind)" class="kind" aria-hidden="true"></i>
               <span class="name">{{ item.source }}</span>
               <ToggleSwitch
@@ -22,6 +23,7 @@
               />
             </li>
           </ul>
+          <DrawerMore :total="current.items.length" to="/scenes" />
         </template>
       </template>
       <p v-else>{{ t('scene.notConnected') }}</p>
@@ -34,7 +36,9 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDrawer from './AppDrawer.vue'
+import DrawerMore from './DrawerMore.vue'
 import DrawerNotice from './DrawerNotice.vue'
+import { DRAWER_ROWS } from './drawer'
 import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'
 import SceneList from './SceneList.vue'

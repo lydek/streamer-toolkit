@@ -19,9 +19,10 @@
       </div>
       <h4>{{ t('appBar.drawer.interactions') }}</h4>
       <div class="board">
-        <Button v-for="i in interactions" :key="i.id ?? i.name" :label="i.name" severity="secondary" size="small" :disabled="!live.avatar?.connected" @click="test(i)" />
+        <Button v-for="i in interactions.slice(0, DRAWER_ROWS)" :key="i.id ?? i.name" :label="i.name" severity="secondary" size="small" :disabled="!live.avatar?.connected" @click="test(i)" />
         <Button v-if="running" :label="t('appBar.drawer.stop')" icon="pi pi-stop-circle" severity="danger" size="small" @click="stop" />
       </div>
+      <DrawerMore :total="interactions.length" to="/avatar" />
     </template>
   </AppDrawer>
 </template>
@@ -32,7 +33,8 @@ import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
-import { useDrawer } from '../../../src/admin/drawer'
+import { DRAWER_ROWS, useDrawer } from '../../../src/admin/drawer'
+import DrawerMore from '../../../src/admin/DrawerMore.vue'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
 import { useHomeDrawer } from '../../../src/admin/homeDrawer'
 import type { LiveState } from '../../../src/admin/liveState'
