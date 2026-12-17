@@ -1,6 +1,7 @@
 <template>
   <!-- A list that grows with use: its first rows with a way to the rest, and a search box once it is longer. The
-       heading row is drawn here, so the box sits in it. -->
+       heading row is drawn here, so the box sits in it. `whole` draws every row (a table that pins its column names)
+       and keeps the search; `skip` adds a link over a long list that moves keyboard focus past the rows. -->
   <div v-if="$slots.head || $slots.action || searchable || expanded" class="shown-head" :class="headClass">
     <slot name="head" />
     <InputText
@@ -17,9 +18,11 @@
     <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
   </div>
+  <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
   <slot :items="shown" />
   <p v-if="needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
-  <div v-if="matched.length > FIRST" ref="more" class="shown-more">
+  <span v-if="skippable" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
+  <div v-if="!whole && matched.length > FIRST" ref="more" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
     <Button v-if="expanded && rest > 0" :label="t('shownList.less')" text size="small" @click="collapse" />
   </div>
@@ -28,7 +31,7 @@
 <script setup lang="ts" generic="T">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const FIRST = 10
@@ -45,6 +48,10 @@ const props = defineProps<{
   /** Items drawn whatever the limit and the search say, e.g. the one being edited. */
   keep?: (item: T) => boolean
   headClass?: string
+  /** Draws every row: no first ten, no "show all". The search stays. */
+  whole?: boolean
+  /** A link over a long list that moves the keyboard focus past it. */
+  skip?: boolean
 }>()
 defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
 const { t } = useI18n()
@@ -54,6 +61,8 @@ const limit = ref(FIRST)
 // An item revealed far down the list, drawn on its own instead of with every row above it.
 const revealed = shallowRef<(item: T) => boolean>()
 const more = ref<HTMLElement>()
+const end = ref<HTMLElement>()
+const endId = useId()
 const needle = computed(() => query.value.trim().toLowerCase())
 // The box stays while it holds text, also when deletions take the list under the threshold.
 const searchable = computed(() => props.items.length > SEARCH_ABOVE || !!query.value)
@@ -61,10 +70,12 @@ const matched = computed(() =>
   needle.value ? props.items.filter((i) => props.text(i).toLowerCase().includes(needle.value)) : props.items,
 )
 const shown = computed(() => {
+  if (props.whole) return [...matched.value]
   const open = new Set(matched.value.slice(0, limit.value))
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
-const expanded = computed(() => limit.value > FIRST && matched.value.length > FIRST)
+const expanded = computed(() => !props.whole && limit.value > FIRST && matched.value.length > FIRST)
+const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
 const rest = computed(() => matched.value.length - limit.value)
 const moreLabel = computed(() => {
   if (rest.value > STEP) return t('shownList.more', { n: STEP })
@@ -94,9 +105,10 @@ async function collapse() {
 defineExpose({
   /** The items drawn now, for an action on the rows on screen. */
   shown,
-  /** Makes the item drawn: clears the search, and opens the list when the item is past the first rows. */
-  reveal(match: (item: T) => boolean) {
+  /** Clears the search, so an item just added is drawn; and opens a capped list when the item (`match`) is past the first rows. */
+  reveal(match?: (item: T) => boolean) {
     query.value = ''
+    if (!match || props.whole) return
     const at = props.items.findIndex(match)
     if (at < Math.max(FIRST, limit.value)) return
     if (at < FIRST + STEP) limit.value = FIRST + STEP
@@ -138,6 +150,22 @@ defineExpose({
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   text-align: center;
+}
+
+/* Out of sight until it has the keyboard focus. */
+.skip-list {
+  display: table;
+  margin: 0.5rem 0.75rem 0;
+}
+
+.skip-list:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .shown-more {

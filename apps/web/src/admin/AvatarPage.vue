@@ -49,7 +49,7 @@
       </section>
 
       <section class="tbl-wrap" aria-labelledby="av-interactions">
-        <SearchedList ref="found" :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <ShownList whole ref="found" :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
@@ -93,7 +93,7 @@
           </tbody>
         </table>
         </template>
-        </SearchedList>
+        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('avatar.twice') }}</span>
         </div>
@@ -108,7 +108,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from './SearchedList.vue'
+import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AvatarInteractionDialog from './AvatarInteractionDialog.vue'

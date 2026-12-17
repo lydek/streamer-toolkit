@@ -9,7 +9,7 @@
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
-    <SearchedList ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
+    <ShownList whole ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
     <ul class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
       <li v-for="(row, i) in items" :key="row.id">
         <span class="what">
@@ -40,7 +40,7 @@
         </span>
       </li>
     </ul>
-    </SearchedList>
+    </ShownList>
   </FormPanel>
   <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" :targets="targets" @save="saved" />
 </template>
@@ -51,7 +51,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, ref, watch, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from './SearchedList.vue'
+import ShownList from './ShownList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { FEATURES, useModules } from './features'

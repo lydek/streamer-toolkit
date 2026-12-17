@@ -5,7 +5,7 @@
     <div class="rewards">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="rw-heading">
-        <SearchedList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
+        <ShownList whole ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
           <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
           <span v-if="full" class="sub">{{ t('rewards.full', { max: MAX_REWARDS }) }}</span>
@@ -75,7 +75,7 @@
           </tbody>
         </table>
         </template>
-        </SearchedList>
+        </ShownList>
         <p class="note">{{ t('rewards.note') }}</p>
       </section>
     </div>
@@ -91,7 +91,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from '../../../src/admin/SearchedList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'

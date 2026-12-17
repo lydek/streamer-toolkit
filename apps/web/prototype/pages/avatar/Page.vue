@@ -51,7 +51,7 @@
       </section>
 
       <section aria-labelledby="av-interactions">
-        <SearchedList ref="found" :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <ShownList whole ref="found" :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
@@ -100,7 +100,7 @@
           </div>
         </div>
         </template>
-        </SearchedList>
+        </ShownList>
       </section>
     </div>
     <AvatarInteractionDialog ref="dialog" :running="status?.running" @changed="load" @added="showAdded" />
@@ -112,7 +112,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from '../../../src/admin/SearchedList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AvatarInteractionDialog from '../../../src/admin/AvatarInteractionDialog.vue'

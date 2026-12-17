@@ -30,7 +30,7 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <SearchedList :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
+      <ShownList whole :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
         <template #head>
           <h2>{{ t('mixer.inScene', { scene }) }}</h2>
         </template>
@@ -47,7 +47,7 @@
             </ul>
           </details>
         </template>
-      </SearchedList>
+      </ShownList>
     </section>
   </FullPage>
 </template>
@@ -57,7 +57,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from '../../../src/admin/SearchedList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'

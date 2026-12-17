@@ -8,7 +8,7 @@
       <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
       <template #hint>{{ t('hotkeys.globalHint') }}</template>
     </FormRow>
-    <SearchedList ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
+    <ShownList whole ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
     <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
       <li v-for="(k, i) in items" :key="hotkeys.indexOf(k)">
         <span class="what">
@@ -37,7 +37,7 @@
         </span>
       </li>
     </ul>
-    </SearchedList>
+    </ShownList>
   </FormPanel>
   <HotkeyDialog v-model:visible="visible" :entry="editing" @saved="focusRow" />
 </template>
@@ -48,7 +48,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from '../../../src/admin/SearchedList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { useRouter } from 'vue-router'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
