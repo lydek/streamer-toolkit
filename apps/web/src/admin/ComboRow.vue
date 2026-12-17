@@ -124,6 +124,8 @@ async function remove() {
 
 .actions {
   display: inline-flex;
+  /* Delete stays clear of the button used all the time. */
+  gap: 0.75rem;
 }
 
 .used {

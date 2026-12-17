@@ -216,6 +216,7 @@
                   />
                   <Button v-if="r.random" icon="pi pi-sync" text :aria-label="t('songs.redrawLabel', { title: r.title })" @click="redraw(r.id)" />
                   <Button
+                    class="remove"
                     icon="pi pi-times"
                     text
                     :aria-label="t('songs.removeLabel', { title: r.title })"
@@ -884,6 +885,11 @@ p {
 
 .acts {
   display: flex;
+}
+
+/* Remove stays clear of the buttons used all the time. */
+.acts .remove {
+  margin-inline-start: 0.75rem;
 }
 
 /* Narrow: the title keeps a readable width; the state and buttons go to a second line. */
