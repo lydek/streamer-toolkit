@@ -359,6 +359,7 @@ void loadViewerCounters()
   display: flex;
   flex-wrap: wrap;
   flex: 1;
+  min-width: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 0.75rem;
@@ -375,7 +376,12 @@ void loadViewerCounters()
 
 .search {
   flex: 0 1 14rem;
-  min-width: 8rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tab-end > * {
+  max-width: 100%;
 }
 
 .viewer-wrap {
