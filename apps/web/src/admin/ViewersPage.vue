@@ -13,7 +13,7 @@
       </div>
       <div class="field">
         <label for="vw-role">{{ t('viewers.role') }}</label>
-        <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="roles" option-label="label" option-value="value" />
+        <Select v-model="role" input-id="vw-role" :aria-label="t('viewers.role')" :options="roles" option-label="label" option-value="value" :filter="roles.length > 15" />
       </div>
       <div class="buttons">
         <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />

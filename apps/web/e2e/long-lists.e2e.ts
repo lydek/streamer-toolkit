@@ -177,3 +177,27 @@ test.describe('a long list is one Tab from being behind you', () => {
     await skips(page)
   })
 })
+
+test.describe('a dropdown of more than fifteen choices can be typed into', () => {
+  test('the role filter on /viewers, with many custom groups', async ({ page }) => {
+    await open(page, 'viewers', 1280)
+    const groups = rows((i) => ({ id: `g${i}`, name: `身分組${i}`, color: '#a78bfa', show_in_chat: true, members: 1 }))
+    await page.route(/\/api\/admin\/viewers(\?.*)?$/, (r) => r.fulfill({ json: { items: [], total: 0, groups } }))
+    await page.reload()
+    await page.getByRole('combobox', { name: zh.viewers.role }).click()
+    await expect(page.locator('.p-select-overlay input')).toBeVisible()
+  })
+
+  test('the action of a new interaction on /avatar, and not its short lists', async ({ page }) => {
+    await open(page, 'avatar', 1280)
+    await page.getByRole('button', { name: zh.avatar.add }).click()
+    const filter = page.locator('.p-select-overlay input')
+    await page.getByRole('combobox', { name: zh.avatar.field.mode }).click()
+    await expect(page.locator('.p-select-overlay')).toBeVisible()
+    await expect(filter).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.p-select-overlay')).toHaveCount(0)
+    await page.getByRole('combobox', { name: zh.avatar.field.act }).click()
+    await expect(filter).toBeVisible()
+  })
+})
