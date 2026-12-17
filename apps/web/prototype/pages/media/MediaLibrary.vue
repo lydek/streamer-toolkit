@@ -3,7 +3,7 @@
     <ul v-if="importErrors.length" role="alert" class="errors">
       <li v-for="e in importErrors" :key="e">{{ e }}</li>
     </ul>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="refresh" />
     <p v-else-if="!items">{{ t('app.loading') }}</p>
 
     <div v-else class="media-box">
@@ -25,7 +25,7 @@
     </template>
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
-      <BulkBar :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
+      <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
       <table v-if="items.length" class="table">
         <thead>
           <tr>
@@ -104,6 +104,7 @@ import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import Tag from 'openvue/tag'
 import { nextTick, ref, shallowRef } from 'vue'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
 import FilePick from '../../../src/admin/FilePick.vue'

@@ -10,7 +10,7 @@
         <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), open()" />
       </template>
       <template #default="{ items }">
-      <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
+      <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <template v-else-if="list">
         <table v-if="list.length" class="table">
           <thead>
@@ -23,12 +23,12 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="g in items" :key="g.id" v-memo="[g.name, g.color, g.members, g.show_in_chat]">
+            <tr v-for="g in items" :key="g.id" v-memo="[g.name, g.color, g.members, switches.of(g.id, g.show_in_chat)]">
               <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
               <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
               <td :data-label="t('viewers.groups.count')" class="num">{{ g.members }}</td>
               <td :data-label="t('viewers.groups.inChat')">
-                <ToggleSwitch :model-value="g.show_in_chat" :aria-label="t('viewers.groups.show', { name: g.name })" @update:model-value="(on: boolean) => show(g, on)" />
+                <ToggleSwitch :model-value="switches.of(g.id, g.show_in_chat)" :aria-label="t('viewers.groups.show', { name: g.name })" @update:model-value="(on: boolean) => show(g, on)" />
               </td>
               <td class="end"><Button icon="pi pi-pencil" text :data-edit="g.id" :aria-label="t('viewers.groups.editLabel', { name: g.name })" @click="open(g)" /></td>
             </tr>
@@ -73,6 +73,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -81,7 +82,7 @@ import FeatureConfirm from './FeatureConfirm.vue'
 import FullPage from './FullPage.vue'
 import RoleChip from './RoleChip.vue'
 import { revealFocus } from './revealFocus'
-import { switchBack } from './switchBack'
+import { useSwitchValues } from './switchValues'
 import { errorToast, successToast } from './toasts'
 
 type Group = Schemas['ViewerGroup']
@@ -122,16 +123,17 @@ async function load() {
 
 const path = (g: Group) => ({ params: { path: { group_id: g.id } } })
 
-async function show(g: Group, on: boolean) {
-  try {
-    await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(g), body: { name: g.name, color: g.color, show_in_chat: on } }))
-  } catch (e) {
-    toast.add(errorToast(message(e)))
-  }
-  // Either way the switch shows what is stored.
-  await load()
-  await switchBack(document.querySelector(`[data-edit="${g.id}"]`)?.closest('tr'), list.value?.find((x) => x.id === g.id)?.show_in_chat)
-}
+const switches = useSwitchValues()
+const show = (g: Group, on: boolean) =>
+  switches.click(g.id, on, async () => {
+    try {
+      await api(client.PUT('/api/admin/viewers/groups/{group_id}', { ...path(g), body: { name: g.name, color: g.color, show_in_chat: on } }))
+    } catch (e) {
+      toast.add(errorToast(message(e)))
+    }
+    // Either way the switch shows what is stored.
+    await load()
+  })
 
 function open(group?: Group) {
   editing.value = group

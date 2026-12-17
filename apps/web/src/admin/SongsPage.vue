@@ -8,7 +8,7 @@
     "
     overlay="songs"
   >
-    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
 
     <!-- As the prototype's own layout: the stage, what comes next and what was sung on the left; adding a song and
          練唱台 on the right; one column in a narrow window. -->
@@ -58,7 +58,7 @@
               />
             </p>
           </div>
-          <p v-else class="muted">{{ t('songs.nothingNow') }}</p>
+          <p v-else-if="boardLoaded" class="muted">{{ t('songs.nothingNow') }}</p>
           <div class="st-act">
             <Button
               class="st-done"
@@ -169,8 +169,8 @@
           </ShownList>
 
           <template v-if="!reviewsOnly">
-            <p v-if="!board.queued.length" class="none muted">{{ t('songs.emptyQueue') }}</p>
-            <ol v-else class="timeline queue" :aria-label="t('songs.queue')">
+            <p v-if="boardLoaded && !board.queued.length" class="none muted">{{ t('songs.emptyQueue') }}</p>
+            <ol v-else-if="board.queued.length" class="timeline queue" :aria-label="t('songs.queue')">
               <li
                 v-for="{ r, i } in numbered(queueRows)"
                 :key="r.id"
@@ -235,8 +235,8 @@
             <i class="pi pi-history" aria-hidden="true"></i>{{ t('songs.sungSummary', { n: board.sung.length }) }}
             <span v-if="board.sung.length" class="muted">{{ board.sung.slice(0, 3).map((r) => r.title).join('、') }}</span>
           </summary>
-          <p v-if="!board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
-          <ol v-else class="queue sung">
+          <p v-if="boardLoaded && !board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
+          <ol v-else-if="board.sung.length" class="queue sung">
             <li v-for="r in board.sung" :key="r.id">
               <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
               <span class="t copyable">
@@ -314,6 +314,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import BoothChip from './BoothChip.vue'
 import BoothStatus from './BoothStatus.vue'
@@ -353,6 +354,7 @@ async function copyTitle(title: string) {
   }
 }
 const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
+const boardLoaded = ref(false)
 // What each review would queue: the suggested song until the streamer types or picks another.
 const edits = reactive(new Map<string, { title: string; artist: string }>())
 const songs = shallowRef<Song[]>([])
@@ -479,6 +481,7 @@ async function load() {
   for (const id of edits.keys()) if (!next.reviews.some((r) => r.id === id)) edits.delete(id)
   for (const r of next.reviews) if (!edits.has(r.id)) edits.set(r.id, { title: r.song?.title ?? '', artist: r.song?.artist ?? '' })
   board.value = next
+  boardLoaded.value = true
 }
 
 // Filled in by load() before a review shows.
@@ -607,8 +610,12 @@ useLiveEvents(2000, (msg) => {
     void refreshBooth()
   }
 })
-load().catch((e: unknown) => (loadFailed.value = message(e)))
-loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
+function retry() {
+  loadFailed.value = ''
+  load().catch((e: unknown) => (loadFailed.value = message(e)))
+  loadSongs().catch((e: unknown) => (loadFailed.value = message(e)))
+}
+retry()
 api(client.GET('/api/admin/song-rules'))
   .then((r) => (randomDays.value = r.rules.random_days))
   .catch(() => {})

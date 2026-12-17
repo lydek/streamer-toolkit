@@ -63,7 +63,7 @@
         <li v-for="e in importErrors" :key="e">{{ e }}</li>
       </ul>
 
-      <p v-if="failed" role="alert">{{ failed }}</p>
+      <LoadFailed v-if="failed" :message="failed" @retry="refresh" />
       <p v-else-if="!library">{{ t('app.loading') }}</p>
       <div v-else-if="library.tracks.length === 0" class="tbl-wrap">
         <div class="empty"><i class="pi pi-headphones" aria-hidden="true"></i><b>{{ t('music.empty') }}</b></div>
@@ -148,6 +148,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import FilePick from './FilePick.vue'

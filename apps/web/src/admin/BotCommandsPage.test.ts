@@ -51,6 +51,28 @@ async function open() {
 }
 const button = (w: Awaited<ReturnType<typeof open>>, label: string) => w.findAll('button').find((b) => b.text() === label)!
 
+it('shows no empty list while the commands are being read, and a retry when they cannot be', async () => {
+  const pending: ((v: unknown) => void)[] = []
+  const refused = { error: { code: 'internal' }, response: new Response(null, { status: 500 }) }
+  const get = vi.spyOn(client, 'GET').mockImplementation((() => new Promise((r) => pending.push(r))) as never)
+  const w = mount(BotCommandsPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  expect(w.text()).toContain(t('app.loading'))
+  expect(w.find('.empty').exists()).toBe(false)
+
+  for (const answer of pending) answer(refused)
+  await flushPromises()
+  const retry = w.get('[role="alert"] button')
+  expect(retry.text()).toBe(t('loadFailed.retry'))
+  expect(w.find('.empty').exists()).toBe(false)
+
+  get.mockImplementation(((path: string) => ok(path === '/api/admin/bot/other-commands' ? [] : path === '/api/admin/bot/status' ? { dropped: 0 } : [command])) as never)
+  await retry.trigger('click')
+  await flushPromises()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
+  expect(w.find('[data-command="c1"]').exists()).toBe(true)
+})
+
 it('lists the commands with their reply as text, and says how many messages were dropped', async () => {
   const w = await open()
   const row = w.get('[data-command="c1"]')
@@ -114,6 +136,8 @@ it('puts a switch back to what is saved when the save fails', async () => {
   await input.setValue(false)
   await flushPromises()
   expect(input.element.checked).toBe(true)
+  // What the switch draws and announces, not only the checkbox under it.
+  expect(input.attributes('aria-checked')).toBe('true')
 })
 
 it('puts a switch back when it was pressed while another row was saving', async () => {
@@ -129,6 +153,19 @@ it('puts a switch back when it was pressed while another row was saving', async 
   release({ data: command, response: new Response(null, { status: 200 }) })
   await flushPromises()
   expect(other.element.checked).toBe(true)
+  expect(other.attributes('aria-checked')).toBe('true')
+})
+
+it('keeps the focus in the bulk bar when every command is ticked from it', async () => {
+  list = [command, { ...command, id: 'c2', name: 'lurk' }]
+  const w = await open()
+  await w.get('[data-command="c1"] input[type="checkbox"]').setValue(true)
+  const all = w.findAll('.bulk button').find((b) => b.text() === t('bulkRows.all'))!
+  ;(all.element as HTMLElement).focus()
+  await all.trigger('click')
+  await flushPromises()
+  expect(w.findAll('.bulk button').some((b) => b.text() === t('bulkRows.all'))).toBe(false)
+  expect(document.activeElement).toBe(w.get('[data-bulk-clear]').element)
 })
 
 it('turns a command off from its switch, and deletes one after asking', async () => {

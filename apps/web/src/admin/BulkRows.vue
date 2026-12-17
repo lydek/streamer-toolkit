@@ -85,8 +85,11 @@ function clear() {
   void moveFocus()
 }
 
-function pickAll() {
+async function pickAll() {
   for (const x of props.items) selected.value.add(x.id)
+  // The pressed button is gone once every row is ticked: the focus goes to the next one.
+  await nextTick()
+  if (document.activeElement === document.body) root.value?.querySelector<HTMLElement>('[data-bulk-clear]')?.focus()
 }
 
 /** One request per row. A row that fails stays ticked, and the rest still go. */

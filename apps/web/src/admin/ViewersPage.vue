@@ -27,7 +27,7 @@
     </p>
     <TablePager v-if="!failed && list" :page="page" :size="size" :total="list.matching" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     <div ref="box" class="tbl-wrap" tabindex="-1">
-      <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
+      <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <template v-else-if="list?.matching">
         <table class="table">
           <thead>
@@ -82,6 +82,7 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { dayText } from './chatLogView'

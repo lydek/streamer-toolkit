@@ -60,9 +60,10 @@
         </template>
         <template #default="{ items }">
         <div class="tbl-wrap">
-          <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
-          <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
-          <table v-else class="table interactions">
+          <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="load" />
+          <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
+          <div v-else-if="loaded && !interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
+          <table v-else-if="loaded" class="table interactions">
             <thead>
               <tr>
                 <th scope="col">{{ t('avatar.name') }}</th>
@@ -112,6 +113,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -156,10 +158,12 @@ async function express(expression: Schemas['Expression']) {
 
 const interactions = ref<Interaction[]>([])
 const loadFailed = ref('')
+const loaded = ref(false)
 const dialog = ref<InstanceType<typeof AvatarInteractionDialog>>()
 async function load() {
   try {
     interactions.value = await api(client.GET('/api/admin/avatar/interactions'))
+    loaded.value = true
     loadFailed.value = ''
   } catch (e) {
     loadFailed.value = message(e)

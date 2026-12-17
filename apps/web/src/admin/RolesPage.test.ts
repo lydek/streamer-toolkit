@@ -67,6 +67,7 @@ describe('自訂身分組', () => {
     await input.setValue(false)
     await flushPromises()
     expect(input.element.checked).toBe(true)
+    expect(input.attributes('aria-checked')).toBe('true')
   })
 
   it('draws the first ten of a long list, and a group just added past them', async () => {

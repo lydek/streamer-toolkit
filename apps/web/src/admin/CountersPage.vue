@@ -66,7 +66,7 @@
             <Button :label="t('counter.cancel')" text @click="closeAddCounter" />
           </div>
         </form>
-        <p v-if="failed" role="alert">{{ failed }}</p>
+        <LoadFailed v-if="failed" :message="failed" @retry="load" />
         <p v-else-if="!counters">{{ t('app.loading') }}</p>
         <div v-else-if="!counters.length" class="tbl-wrap">
           <div class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
@@ -142,6 +142,7 @@ import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'

@@ -12,7 +12,7 @@ import { servicesDown, twitchOverview } from './status'
 export function useReloadOnTwitchReady<T>(
   read: () => Promise<T>,
   apply: (value: T) => unknown,
-): { failed: Readonly<Ref<string>>; invalidate: () => void } {
+): { failed: Readonly<Ref<string>>; invalidate: () => void; reload: () => Promise<void> } {
   const failure = shallowRef<{ error: unknown }>()
   // Answers can come back out of order; only the latest read counts, and none sent before a write.
   let seq = 0
@@ -53,5 +53,5 @@ export function useReloadOnTwitchReady<T>(
     // The page holds a value newer than any read: an earlier read's failure no longer says anything.
     failure.value = undefined
   }
-  return { failed, invalidate }
+  return { failed, invalidate, reload: load }
 }

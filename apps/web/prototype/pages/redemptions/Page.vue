@@ -118,6 +118,8 @@ const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()
 const failed = ref('')
+// A filter the Host refused is answered the same again: the streamer changes it instead.
+const rejected = ref(false)
 const filtersOpen = ref(false)
 let request = 0
 
@@ -146,8 +148,10 @@ async function load() {
     page.value = result
     all.value = unfiltered ? result.total : count!.total
     failed.value = ''
+    rejected.value = false
   } catch (e) {
     if (mine !== request) return
+    rejected.value = e instanceof ApiError && e.code === 'redemption.invalid_filter'
     failed.value = e instanceof ApiError ? errorMessage(e.code) : t('redemption.loadFailed')
   }
 }

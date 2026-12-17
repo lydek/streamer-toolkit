@@ -40,7 +40,7 @@
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
     <TablePager v-if="page" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
     <!-- Only for its link past a long page of rows: the page has its own search and pages. -->
@@ -162,6 +162,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import CheckinDeductions from './CheckinDeductions.vue'
@@ -202,6 +203,8 @@ const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
 const failed = ref('')
+// A filter the Host refused is answered the same again: the streamer changes it instead.
+const rejected = ref(false)
 const busy = ref(false)
 let request = 0
 // The viewer whose deduction form is open.
@@ -251,8 +254,10 @@ async function load() {
     if (mine !== request) return
     page.value = result
     failed.value = ''
+    rejected.value = false
   } catch (e) {
     if (mine !== request) return
+    rejected.value = e instanceof ApiError && e.code === 'checkin.invalid_query'
     failed.value = e instanceof ApiError ? errorMessage(e.code) : t('checkin.page.loadFailed')
   }
 }

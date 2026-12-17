@@ -3,7 +3,7 @@
        `twitch.contest`. -->
   <FullPage :status="liveLine" overlay="polls">
     <div class="polls">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="reloadContest" />
       <div class="current">
         <section class="tbl-wrap" aria-labelledby="polls-poll">
           <div class="tbl-top">
@@ -142,7 +142,7 @@
             <h3 id="polls-saved" class="tbl-head">{{ t('polls.saved') }}</h3>
           </template>
           <template #default="{ items: shownTemplates }">
-        <p v-if="templatesFailed" role="alert">{{ templatesFailed }}</p>
+        <LoadFailed v-if="templatesFailed" :message="templatesFailed" @retry="reloadTemplates" />
         <template v-if="!templates">
           <p v-if="!templatesFailed" class="empty-cell">{{ t('app.loading') }}</p>
         </template>
@@ -180,6 +180,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import type { Incoming } from '../overlay/chat/chat'
+import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
@@ -267,11 +268,11 @@ const predictionState = computed(() => {
 })
 const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= MIN_CHOICES)
 
-const { failed: loadFailed, invalidate: contestWritten } = useReloadOnTwitchReady(
+const { failed: loadFailed, invalidate: contestWritten, reload: reloadContest } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls')),
   (c) => (contest.value = c),
 )
-const { failed: templatesFailed, invalidate: templatesWritten } = useReloadOnTwitchReady(
+const { failed: templatesFailed, invalidate: templatesWritten, reload: reloadTemplates } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls/templates')),
   (list) => (templates.value = list),
 )

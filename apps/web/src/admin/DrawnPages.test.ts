@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // Pages drawn ahead of their backend (UI-G): they render the prototype's layout empty, with backend actions disabled.
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { client } from './api'
 import type { Component } from 'vue'
 import { i18n } from '../i18n'
 import AvatarPage from './AvatarPage.vue'
@@ -28,13 +29,16 @@ const button = (w: Awaited<ReturnType<typeof page>>, label: string) => w.findAll
 
 describe('虛擬形象', () => {
   it('3D: shows VTuber Plus not connected with its settings link, VSeeFace and the faces disabled, and no interactions', async () => {
+    const get = vi.spyOn(client, 'GET').mockImplementation((() => Promise.resolve({ data: [], response: new Response(null, { status: 200 }) })) as never)
     const w = await page(AvatarPage, '/avatar')
+    await flushPromises()
     expect(w.get('h1').text()).toBe(t('pages.avatar.name'))
     expect(w.findAll('.empty-cell').map((e) => e.text())).toEqual([t('avatar.notConnected')])
     expect(w.get('a[href$="/settings/connections#vtuber-plus"]').text()).toBe(t('avatar.setup'))
     expect(button(w, t('avatar.setup')).attributes('disabled')).toBeDefined()
     expect(w.get('.empty').text()).toBe(t('avatar.noInteractions'))
     expect(button(w, t('avatar.face.joy')).attributes('disabled')).toBeDefined()
+    get.mockRestore()
   })
 
   it('換裝: shows no outfits and no reward to pick', async () => {
