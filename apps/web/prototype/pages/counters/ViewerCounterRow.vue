@@ -285,6 +285,11 @@ async function remove() {
   gap: 0.25rem;
 }
 
+/* Delete stands apart from the button before it, so a near miss does not land on it. */
+.row-actions > :last-child {
+  margin-inline-start: 12px;
+}
+
 .detail {
   display: flex;
   flex-direction: column;

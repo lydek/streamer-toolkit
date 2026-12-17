@@ -196,6 +196,11 @@ async function remove(k: Hotkey, i: number) {
   align-items: center;
 }
 
+/* Delete stands apart from the button before it, so a near miss does not land on it. */
+.acts > :last-child {
+  margin-inline-start: 12px;
+}
+
 .gone {
   visibility: hidden;
 }
