@@ -16,7 +16,7 @@
       <header class="drawer-header">
         <span class="drawer-icon" :class="`tint-${look.tint}`" aria-hidden="true"><i :class="look.icon"></i></span>
         <h2 :id="titleId">{{ title }}</h2>
-        <Button data-drawer-close icon="pi pi-times" text rounded :aria-label="t('drawer.close')" autofocus @click="close" />
+        <Button data-drawer-close icon="pi pi-times" text :aria-label="t('drawer.close')" autofocus @click="close" />
       </header>
       <div v-if="$slots.actions" class="drawer-actions"><slot name="actions" /></div>
       <section v-if="$slots.now || error" :aria-labelledby="`${titleId}-now`">
@@ -150,7 +150,8 @@ onUnmounted(() => {
   width: 380px;
   position: sticky;
   top: var(--appbar-h, 0px);
-  max-height: calc(100vh - var(--appbar-h, 0px) - var(--bottom-tabs-h, 0px));
+  /* Full height whatever the content, so the footer stays on the same line. */
+  height: calc(100vh - var(--appbar-h, 0px) - var(--bottom-tabs-h, 0px));
   display: flex;
   border-left: 1px solid var(--p-surface-700);
   background: var(--p-surface-900);
@@ -204,8 +205,8 @@ onUnmounted(() => {
   background: var(--p-surface-900);
 }
 
-.drawer-header h2 {
-  margin-right: auto;
+.drawer-header .p-button {
+  flex: none;
 }
 
 .drawer-icon {
@@ -225,7 +226,7 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
   margin: auto -1rem -1rem;
-  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  padding: 0.5rem 1rem calc(1rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--p-surface-800);
   background: var(--p-surface-900);
 }
@@ -233,22 +234,35 @@ onUnmounted(() => {
 .drawer-foot a {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  color: var(--p-primary-color);
-  font-weight: 600;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: var(--p-button-border-radius);
+  color: var(--p-button-text-primary-color);
+  font-weight: var(--p-button-label-font-weight);
   text-decoration: none;
+  transition: background var(--p-button-transition-duration);
+}
+
+/* The close button's text style, on a link. */
+.drawer-foot a:hover {
+  background: var(--p-button-text-primary-hover-background);
+}
+
+.drawer-foot a:active {
+  background: var(--p-button-text-primary-active-background);
 }
 
 .drawer-foot .full-page {
   margin-left: auto;
 }
 
-.drawer-header h2,
-.drawer-content h3 {
-  margin: 0;
+.drawer-header h2 {
+  margin: 0 auto 0 0;
 }
 
 .drawer-content h3 {
+  margin: 0;
   font-size: 1rem;
 }
 

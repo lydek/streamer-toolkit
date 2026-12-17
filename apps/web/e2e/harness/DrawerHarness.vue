@@ -23,7 +23,7 @@
         <div class="filler"></div>
       </template>
     </AppDrawer>
-    <AppDrawer id="b" title="Drawer B">
+    <AppDrawer id="b" title="Drawer B" full-page="/full">
       <template #now><p>B</p></template>
     </AppDrawer>
   </div>

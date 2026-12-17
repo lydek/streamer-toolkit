@@ -60,6 +60,26 @@ test('lays out side by side above 900px and as a modal bottom sheet up to 900px'
   expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, SHEET.width, SHEET.height])
 })
 
+test('✕ and the full-page link sit in the same corners whatever the content height', async ({ page }) => {
+  // Offsets from the aside's right edge and from its top (✕) or bottom (link); A scrolls, B is a few lines.
+  const corners = async () => {
+    const box = (await aside(page).boundingBox())!
+    const x = (await closeButton(page).boundingBox())!
+    const link = (await page.getByRole('link', { name: zh.drawer.fullPage }).boundingBox())!
+    return [
+      box.x + box.width - (x.x + x.width),
+      x.y - box.y,
+      box.x + box.width - (link.x + link.width),
+      box.y + box.height - (link.y + link.height),
+    ].map(Math.round)
+  }
+  await openHarness(page, SIDE)
+  await expect.poll(corners).toEqual([16, 16, 16, 16])
+  await page.getByRole('button', { name: 'Tile B' }).click()
+  await expect(page.locator('#drawer-b')).toBeVisible()
+  await expect.poll(corners).toEqual([16, 16, 16, 16])
+})
+
 test('crossing 900px keeps the drawer open with focus, typed value and scroll position', async ({ page }) => {
   await openHarness(page, SIDE)
   const name = page.getByLabel('Name')
