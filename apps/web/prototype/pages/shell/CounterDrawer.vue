@@ -8,13 +8,14 @@
       <p v-if="!counters">{{ t('app.loading') }}</p>
       <p v-else-if="!counters.length">{{ t('counter.empty') }}</p>
       <ul v-else class="counter-list">
-        <li v-for="c in counters" :key="c.id">
+        <li v-for="c in counters.slice(0, DRAWER_ROWS)" :key="c.id">
           <span>{{ c.name }}</span>
           <output class="counter-value">{{ c.value }}</output>
           <Button icon="pi pi-minus" :aria-label="t('counter.minusOneFor', { name: c.name })" severity="secondary" @click="stepCounter(c.id, -1).catch(failed)" />
           <Button icon="pi pi-plus" :aria-label="`${t('counter.plusOne')}：${c.name}`" severity="secondary" @click="stepCounter(c.id, 1).catch(failed)" />
         </li>
       </ul>
+      <DrawerMore v-if="counters" :total="counters.length" to="/counters" />
       <p v-if="command" class="hint">{{ t('appBar.drawer.counterHint', { command }) }}</p>
     </template>
   </AppDrawer>
@@ -24,8 +25,9 @@
 import Button from 'openvue/button'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import DrawerMore from '../../../src/admin/DrawerMore.vue'
 import { api, client } from '../../../src/admin/api'
-import { useDrawer } from '../../../src/admin/drawer'
+import { DRAWER_ROWS, useDrawer } from '../../../src/admin/drawer'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import { stepCounter } from '../../../src/admin/counters'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'

@@ -9,7 +9,7 @@
       <slot name="actions" />
     </div>
     <ol v-if="items.length" class="queue-list">
-      <li v-for="(item, i) in items" :key="keys[i]" :class="{ playing: item.playing }">
+      <li v-for="(item, i) in items.slice(0, DRAWER_ROWS)" :key="keys[i]" :class="{ playing: item.playing }">
         <span class="tag">{{ item.playing ? t('queue.playing') : i + 1 }}</span>
         <span class="copyable">{{ subjectText(item.subject) }}</span>
         <span v-if="item.problem" class="problem">{{ t(`queue.problem.${item.problem}`) }}</span>
@@ -17,6 +17,7 @@
         <Button v-if="item.playing" :label="t('queue.skip')" text size="small" class="skip" :disabled="busy" @click="skip" />
       </li>
     </ol>
+    <DrawerMore :total="items.length" />
   </section>
 </template>
 
@@ -30,6 +31,8 @@ import { ApiError, type Schemas, api, client } from './api'
 import { contentKeys } from './viewHelpers'
 import { errorToast, successToast } from './toasts'
 import { subjectText, waitMs } from './queue'
+import { DRAWER_ROWS } from './drawer'
+import DrawerMore from './DrawerMore.vue'
 
 const props = defineProps<{ stage: Schemas['Stage']; status?: Schemas['QueueStatus'] }>()
 const { t } = useI18n()

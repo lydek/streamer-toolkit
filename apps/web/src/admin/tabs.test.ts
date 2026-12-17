@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FEATURES, closedFeature, featureOfPage, shareModules, useModules } from './features'
 import { UNBUILT_TILES } from './tiles'
-import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab, visibleModes } from './tabs'
+import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from './tabs'
 import { DRAWN, router } from './router'
 
 // The alerts feature's pages: turning it off hides all of them.
@@ -214,9 +214,9 @@ describe('revealCurrentTab', () => {
   })
 })
 
-describe('visibleModes', () => {
+describe('firstKeeping', () => {
   const modes = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
-  const ids = (n: number, active: string | null) => visibleModes(modes, n, active).map((m) => m.id)
+  const ids = (n: number, active: string | null) => firstKeeping(modes, n, (m) => m.id === active).map((m) => m.id)
 
   it('keeps the first ones, with the one in use in the last place when it is further on', () => {
     expect(ids(4, 'd')).toEqual(['a', 'b', 'c', 'd'])

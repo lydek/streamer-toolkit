@@ -8,13 +8,14 @@
       <p v-if="!counters">{{ t('app.loading') }}</p>
       <p v-else-if="!counters.length">{{ t('counter.empty') }}</p>
       <ul v-else class="counter-list">
-        <li v-for="c in counters" :key="c.id">
+        <li v-for="c in counters.slice(0, DRAWER_ROWS)" :key="c.id">
           <span>{{ c.name }}</span>
           <output class="counter-value">{{ c.value }}</output>
           <Button icon="pi pi-minus" :aria-label="t('counter.minusOneFor', { name: c.name })" severity="secondary" @click="stepCounter(c.id, -1).catch(failed)" />
           <Button icon="pi pi-plus" :aria-label="`${t('counter.plusOne')}：${c.name}`" severity="secondary" @click="stepCounter(c.id, 1).catch(failed)" />
         </li>
       </ul>
+      <DrawerMore v-if="counters" :total="counters.length" to="/counters" />
     </template>
   </AppDrawer>
 </template>
@@ -22,8 +23,10 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useI18n } from 'vue-i18n'
+import DrawerMore from './DrawerMore.vue'
 import AppDrawer from './AppDrawer.vue'
 import { stepCounter } from './counters'
+import { DRAWER_ROWS } from './drawer'
 import DrawerNotice from './DrawerNotice.vue'
 import type { LiveState } from './liveState'
 import { useHomeDrawer } from './homeDrawer'

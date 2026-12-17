@@ -19,7 +19,7 @@
     </li>
   </ul>
   <ul v-else class="scenes">
-    <li v-for="s in state.scenes" :key="s.name">
+    <li v-for="s in limit ? firstKeeping(state.scenes, limit, (x) => x.name === picked) : state.scenes" :key="s.name">
       <Button
         :label="s.name"
         :severity="s.name !== picked ? 'secondary' : undefined"
@@ -40,9 +40,10 @@ import { useToast } from 'openvue/usetoast'
 import { useI18n } from 'vue-i18n'
 import { successToast } from '../../../src/admin/toasts'
 import { servicesDown } from '../../../src/admin/status'
+import { firstKeeping } from '../../../src/admin/tabs'
 import { type StreamingState, previewScene, switchScene } from '../../../src/admin/scenes'
 
-const props = defineProps<{ state: StreamingState & { scene: string }; list?: boolean }>()
+const props = defineProps<{ state: StreamingState & { scene: string }; list?: boolean; limit?: number }>()
 const emit = defineEmits<{ error: [e: unknown] }>()
 const { t } = useI18n()
 const toast = useToast()

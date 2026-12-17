@@ -242,7 +242,7 @@ import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
-import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab, visibleModes } from '../../../src/admin/tabs'
+import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from '../../../src/admin/tabs'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -259,7 +259,7 @@ const { applying, apply } = useApplyMode()
 const barTop = ref<HTMLElement>()
 const brandEl = ref<HTMLElement>()
 const modesShown = ref(Infinity)
-const shownModes = computed(() => visibleModes(modes.value, modesShown.value, activeMode.value))
+const shownModes = computed(() => firstKeeping(modes.value, modesShown.value, (m) => m.id === activeMode.value))
 const moreModes = computed(() => modes.value.filter((m) => !shownModes.value.includes(m)))
 const modesMenu = ref<InstanceType<typeof Menu>>()
 const modesMoreOpen = ref(false)

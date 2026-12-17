@@ -22,3 +22,29 @@ import ObsStatusLink from './ObsStatusLink.vue'
 defineProps<{ title: string; live: LiveState; playlists: Schemas['MusicPlaylist'][] }>()
 const { failed } = useHomeDrawer()
 </script>
+
+<style scoped>
+/* The player lays itself out by the page's width; a drawer is narrow however wide the page is. */
+.player-card :deep(.player) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.player-card :deep(.player > :is(.controls, .pl-vol)) {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.player-card :deep(.pl-title) {
+  flex: 1 1 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.player-card :deep(:is(.now, .where)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>
