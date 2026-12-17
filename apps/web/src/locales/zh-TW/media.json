@@ -143,6 +143,7 @@
     "missing": "檔案不見了",
     "playlists": "歌單",
     "noPlaylist": "不在歌單裡",
+    "playlistCount": "{n} 張歌單",
     "newPlaylist": "新歌單名稱",
     "addPlaylist": "新增歌單",
     "playlistName": "歌單名稱",

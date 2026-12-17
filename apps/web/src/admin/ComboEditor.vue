@@ -25,6 +25,7 @@
             v-model="step.sound_id"
             class="pick"
             :options="options"
+            :filter="options.length > 15"
             option-label="label"
             option-value="value"
             :aria-label="t('sound.combo.pick', { n: i + 1 })"

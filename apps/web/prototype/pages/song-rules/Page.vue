@@ -87,6 +87,7 @@
           <Select
             :model-value="form.rules[key] ?? NONE"
             :options="rewardOptions(key)"
+            :filter="rewardOptions(key).length > 15"
             option-label="label"
             option-value="value"
             :aria-label="t(`songRules.${key}`)"

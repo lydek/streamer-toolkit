@@ -92,6 +92,7 @@
                     v-model="rule.scenes"
                     :input-id="`rule-scenes-${i}`" :aria-label="t('music.rules.scenes')"
                     :options="sceneOptions"
+                    :filter="sceneOptions.length > 15"
                     display="chip"
                     @update:model-value="save"
                   />
@@ -102,6 +103,7 @@
                     v-model="rule.playlist"
                     :input-id="`rule-playlist-${i}`" :aria-label="t('music.rules.playlist')"
                     :options="playlists"
+                    :filter="playlists.length > 15"
                     option-label="name"
                     option-value="id"
                     :placeholder="t('music.player.choosePlaylist')"
