@@ -314,7 +314,14 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
 /* The box takes its own line under the tags, as the old prototype's. */
 .tags > .p-inputtext {
   flex: 0 1 100%;
-  max-width: 20rem;
+  min-width: 0;
+  max-width: min(20rem, 100%);
+}
+
+/* The note names a Twitch scope, one long word. */
+.tbl-foot .note {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tag {

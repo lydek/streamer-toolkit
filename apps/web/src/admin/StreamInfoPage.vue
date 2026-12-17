@@ -224,6 +224,17 @@ const { failed: loadFailed, invalidate: infoWritten } = useReloadOnTwitchReady(
   gap: 0.375rem;
 }
 
+.tags > .p-inputtext {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The note names a Twitch scope, one long word. */
+.tbl-foot .note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .tag {
   display: inline-flex;
   align-items: center;

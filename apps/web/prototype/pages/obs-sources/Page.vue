@@ -325,6 +325,11 @@ tbody th[scope='row'] {
   text-align: end;
 }
 
+.bar > .field {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -362,6 +367,14 @@ tbody th[scope='row'] {
 .others summary,
 .end :deep(.p-button) {
   white-space: nowrap;
+}
+
+/* Just above the width where rows become lines, the heads wrap before the card scrolls sideways. Narrower than a
+   47rem view only: from there they fit on one line. */
+@container view (45rem < width <= 47rem) {
+  .table th[scope='col'] {
+    white-space: normal;
+  }
 }
 
 /* A narrow window: three lines a row, no column names. Name and switch; what it shows across the row; other scenes,

@@ -120,6 +120,8 @@ defineExpose({
 <style scoped>
 .shown-head {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -132,6 +134,7 @@ defineExpose({
 
 .shown-search {
   width: 16rem;
+  min-width: 0;
   max-width: 100%;
   margin-left: auto;
 }

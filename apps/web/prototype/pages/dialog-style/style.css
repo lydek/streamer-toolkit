@@ -241,8 +241,18 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   flex-wrap: wrap;
 }
 
+/* An option longer than the line it has (large text on a phone) wraps inside itself instead of being cut. */
 .p-selectbutton .p-togglebutton {
+  min-width: 0;
+  max-width: 100%;
   word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.p-selectbutton .p-togglebutton-content,
+.p-selectbutton .p-togglebutton-label {
+  min-width: 0;
+  white-space: normal;
 }
 
 /* A segmented choice in a frame, the chosen option raised inside it (prototype `.seg`). */
