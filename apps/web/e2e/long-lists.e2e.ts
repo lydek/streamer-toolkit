@@ -2,7 +2,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { mockAdmin, pushAdmin, scrollsSideways, zh } from './fixtures'
 
-const modules = ['chat', 'bot', 'counter', 'mixer', 'scene', 'avatar'].map((id) => ({ id, enabled: true, closed: false }))
+const modules = ['chat', 'bot', 'counter', 'mixer', 'scene', 'avatar', 'checkin'].map((id) => ({ id, enabled: true, closed: false }))
 const rows = <T>(make: (i: number) => T) => Array.from({ length: 20 }, (_, i) => make(i))
 
 async function open(page: Page, path: string, width: number, textSize = 100) {
@@ -132,5 +132,48 @@ test.describe('ticked commands', () => {
     expect(input.height).toBeGreaterThanOrEqual(24)
     const drawn = (await page.locator('tr[data-command="c0"] .p-checkbox-box').boundingBox())!
     expect(Math.round(drawn.width)).toBeLessThan(24)
+  })
+})
+
+test.describe('a long list is one Tab from being behind you', () => {
+  async function skips(page: Page) {
+    const link = page.getByRole('link', { name: zh.shownList.skip })
+    await link.focus()
+    await expect(link).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(zh.shownList.end)).toBeFocused()
+  }
+
+  test('/mixer', async ({ page }) => {
+    await open(page, 'mixer', 1280)
+    await expect(async () => {
+      await pushAdmin(page, obsState)
+      await expect(page.getByRole('searchbox', { name: zh.mixer.search })).toBeVisible({ timeout: 500 })
+    }).toPass()
+    await skips(page)
+  })
+
+  test('/avatar, once opened past its first rows', async ({ page }) => {
+    await open(page, 'avatar', 1280)
+    await expect(page.getByRole('link', { name: zh.shownList.skip })).toHaveCount(0)
+    await page.getByRole('button', { name: zh.shownList.all.replace('{n}', '20') }).click()
+    await skips(page)
+  })
+
+  test('/checkin', async ({ page }) => {
+    await open(page, 'checkin', 1280)
+    await page.route('**/api/admin/checkin/viewers**', (r) =>
+      r.fulfill({
+        json: {
+          total: 20,
+          today: 0,
+          today_date: '2026-12-17',
+          failed_writes: 0,
+          items: rows((i) => ({ id: `v${i}`, user_id: `${i}`, user_name: `觀眾${i}`, user_login: `viewer${i}`, total: 3, available: 1, stamps: 3, card_slots: 10, last_check_in: '2026-12-16' })),
+        },
+      }),
+    )
+    await page.reload()
+    await skips(page)
   })
 })

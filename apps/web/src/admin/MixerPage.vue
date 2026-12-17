@@ -28,7 +28,7 @@
         />
         <span v-if="mic && !state.inputs.some((i) => i.name === mic)" class="muted">{{ t('mixer.micMissing', { input: mic }) }}</span>
       </div>
-      <ShownList whole :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
+      <ShownList whole skip :items="[...sections.on, ...sections.off]" :label="t('mixer.search')" :text="(i) => i.name">
         <template #head>
           <h2>{{ t('mixer.inScene', { scene }) }}</h2>
         </template>
