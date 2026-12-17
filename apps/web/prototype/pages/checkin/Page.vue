@@ -43,7 +43,9 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
-    <div v-else class="tbl-wrap card">
+    <!-- Only for its link past a long page of rows: the page has its own search and pages. -->
+    <ShownList v-else whole skip find="" :items="page.items" label="" :text="() => ''">
+    <div class="tbl-wrap card">
     <table class="table viewers">
       <thead>
         <tr>
@@ -110,6 +112,7 @@
       </tbody>
     </table>
     </div>
+    </ShownList>
 
     <!-- 異動紀錄 opens from the page's header; closing it returns focus to that button (the browser's dialog). -->
     <AppDialog ref="historyEl" class="sheet history" aria-labelledby="deductions-heading">
@@ -167,6 +170,7 @@ import CheckinDeductions from '../../../src/admin/CheckinDeductions.vue'
 import CheckinImport from '../../../src/admin/CheckinImport.vue'
 import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from '../../../src/admin/checkins'
 import SortTh from '../../../src/admin/SortTh.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import TablePager from '../../../src/admin/TablePager.vue'
 import { DEFAULT_PAGE_SIZE, sortQuery } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'

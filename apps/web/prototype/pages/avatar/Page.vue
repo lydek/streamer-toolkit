@@ -51,7 +51,7 @@
       </section>
 
       <section aria-labelledby="av-interactions">
-        <ShownList ref="found" :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <ShownList ref="found" skip :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
