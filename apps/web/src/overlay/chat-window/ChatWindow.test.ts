@@ -105,6 +105,14 @@ it('tags custom groups beside the badges, as text, under the same switch', async
   expect(w.find('li .chat-role').exists()).toBe(false)
 })
 
+it('tags at most three custom groups, then how many more', async () => {
+  const w = mount(ChatWindow, { global: { plugins: [i18n] } })
+  const customRoles = Array.from({ length: 5 }, (_, i) => ({ id: `g${i}`, name: `組${i + 1}`, color: '#ff8800' }))
+  FakeSocket.last.send({ type: 'snapshot', version: 1, seq: 2, payload: { 'chat.message': [chat(1, 'hi', { customRoles })], 'chat_window.changed': [look(2, 70, 100)] } })
+  await flushPromises()
+  expect(w.findAll('li .chat-role').map((c) => c.text())).toEqual(['組1', '組2', '組3', '+2'])
+})
+
 it('draws the style the look names, without a restart', async () => {
   const w = mount(ChatWindow, { global: { plugins: [i18n] } })
   const socket = FakeSocket.last

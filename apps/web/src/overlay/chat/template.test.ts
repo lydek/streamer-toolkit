@@ -287,6 +287,17 @@ describe('badges', () => {
     expect(tag.style.backgroundColor).toBe('')
   })
 
+  it.each([
+    [3, ['組1', '組2', '組3']],
+    [5, ['組1', '組2', '組3', '+2']],
+  ])('tags at most three of %i custom groups, then how many more', (n, shown) => {
+    const host = document.createElement('div')
+    const m = worn([])
+    m.payload.customRoles = Array.from({ length: n }, (_, i) => ({ id: `g${i}`, name: `組${i + 1}`, color: '#ff8800' }))
+    mount(host, parseTemplate(MARKED, BASE, '1')!)([m], badgeTable([]))
+    expect([...host.querySelectorAll('.chat-role')].map((el) => el.textContent)).toEqual(shown)
+  })
+
   it('leaves a user template without the built-in mark alone', () => {
     const host = document.createElement('div')
     mount(host, parseTemplate(TEMPLATE, BASE, '1')!)([worn(['moderator'])], badgeTable([moderator]))
