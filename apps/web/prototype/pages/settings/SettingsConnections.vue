@@ -543,6 +543,22 @@ defineExpose({
   }
 }
 
+/* Large text in a phone: the state goes under the name instead of squeezing it. */
+@container view (max-width: 20rem) {
+  .table.table-keep.perm-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .perm-table td:last-child {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+
+  .perm-table .scopes {
+    grid-row: 3;
+  }
+}
+
 /* Plain paragraphs under a card's rows, as in the single-file prototype's .help. */
 .perm-help {
   margin: 0;

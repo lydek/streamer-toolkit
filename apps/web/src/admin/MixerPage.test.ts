@@ -109,6 +109,21 @@ describe('MixerPage', () => {
     await flushPromises()
   })
 
+  it('adds a filter box to the scene and mic lists once they hold more than 15 entries', async () => {
+    const wrapper = await page()
+    snapshot(state('Game'))
+    await flushPromises()
+    const filters = () => wrapper.findAllComponents(Select).filter((s) => ['mix-scene', 'mix-mic'].includes(s.props('inputId') as string)).map((s) => s.props('filter'))
+    expect(filters()).toEqual([false, false])
+    snapshot({
+      ...state('Game'),
+      scenes: Array.from({ length: 20 }, (_, i) => ({ name: `Scene ${i}`, items: [] })),
+      inputs: Array.from({ length: 20 }, (_, i) => input(`Input ${i}`, [])),
+    })
+    await flushPromises()
+    expect(filters()).toEqual([true, true])
+  })
+
   it('draws each source kind, and reddens the row of the chosen mic while it is muted', async () => {
     const wrapper = await page()
     const obs = state('Game')
