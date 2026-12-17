@@ -304,3 +304,18 @@ it('keeps a pick when the Host refuses its link, and says why', async () => {
   expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: expect.stringContaining('新歌練習中') }))
   expect(w.find('[data-unsure="s3"]').exists()).toBe(true)
 })
+
+it('draws a long list a page at a time, and sorts it by a column before paging', async () => {
+  library.songs = Array.from({ length: 120 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`, { request_count: i }))
+  const w = await open()
+  const ids = () => w.findAll('tbody tr').map((r) => r.attributes('data-song'))
+  expect(ids()).toHaveLength(50)
+  expect(ids()[0]).toBe('p0')
+  await w.get('[data-page="1"]').trigger('click')
+  expect(ids()[0]).toBe('p50')
+  await w.findAll('.sort-th').find((b) => b.text() === t('songList.requested'))!.trigger('click')
+  expect(ids()[0]).toBe('p119')
+  await w.get('[data-page="1"]').trigger('click')
+  await w.get('input[type="search"]').setValue('歌00')
+  expect(ids()).toEqual(Array.from({ length: 10 }, (_, i) => `p${9 - i}`))
+})
