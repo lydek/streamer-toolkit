@@ -232,6 +232,15 @@ void refresh()
   width: 2.5rem;
 }
 
+/* The box stays its size; what takes a press is a touch target. */
+.pick :deep(.p-checkbox-input) {
+  inset: 50% auto auto 50%;
+  width: max(100%, 24px);
+  max-width: none;
+  height: max(100%, 24px);
+  translate: -50% -50%;
+}
+
 .media-wrap {
   margin-top: 0;
 }
