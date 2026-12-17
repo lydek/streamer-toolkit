@@ -9,7 +9,7 @@
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
-    <ShownList whole skip ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
+    <ShownList skip ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
     <ul class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
       <li v-for="(row, i) in items" :key="row.id">
         <span class="what">
@@ -26,7 +26,7 @@
         </span>
         <KeyCombo :combo="row.combo" />
         <span class="acts">
-          <Button :label="t('hotkeys.change')" text size="small" data-hk-edit :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
+          <Button :label="t('hotkeys.change')" text size="small" :data-hk-edit="row.id" :disabled="saving" :aria-label="t('hotkeys.changeLabel', { name: row.name })" @click="dialog?.open(row)" />
           <!-- The unlock row cannot go; its hidden button keeps the columns in line. -->
           <Button
             :class="{ gone: !row.hotkey }"
@@ -65,7 +65,7 @@ import { errorToast, infoToast, successToast } from './toasts'
 const props = defineProps<{ shown: boolean; loadText: string; scenes?: string[] }>()
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (row: { id: string }) => boolean) => void }>('found')
 const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
@@ -131,9 +131,12 @@ async function saved(id: string | undefined, combo: string, action: HotkeyAction
   }
   if (!(await save(id === UNLOCK ? { unlock: combo } : { bindings: list }))) return
   toast.add(successToast(t('hotkeys.saved')))
-  found.value?.reveal()
+  // A new one got its ID from the Host: it is the last binding, before the unlock row.
+  const row = id === undefined ? rows.value[list.length - 1] : rows.value.find((r) => r.id === id)
+  if (!row) return
+  found.value?.reveal((r) => r.id === row.id)
   await nextTick()
-  editButtons()[id === undefined ? list.length - 1 : rows.value.findIndex((r) => r.id === id)]?.focus()
+  ;[...editButtons()].find((b) => b.dataset.hkEdit === row.id)?.focus()
 }
 
 async function remove(k: Hotkey, i: number) {

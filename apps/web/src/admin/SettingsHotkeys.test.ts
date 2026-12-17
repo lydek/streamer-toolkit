@@ -103,6 +103,23 @@ describe('設定 › 快速鍵', () => {
     expect(invoke).toHaveBeenLastCalledWith('capture_hotkeys', { on: false })
   })
 
+  it('draws the first ten of a long list, and a shortcut added past them with its row focused', async () => {
+    bindings = Array.from({ length: 25 }, (_, i) => ({ ...scene, id: `k${i}`, combo: `Ctrl+Alt+F${i + 1}` }))
+    client.PUT.mockImplementation(async (_path: string, { body }: { body: { bindings: { id: string }[] } }) =>
+      answer({ enabled: true, bindings: body.bindings.map((b) => ({ taken: false, ...b, id: b.id || 'new' })), unlock }),
+    )
+    const w = await page()
+    expect(w.findAll('.keys li')).toHaveLength(10)
+    expect(w.get('input[type="search"]').attributes('aria-label')).toBe(t('shownList.search.hotkeys'))
+    expect(button(w, t('shownList.all', { n: 26 }))).toBeTruthy()
+
+    await button(w, t('hotkeys.add')).trigger('click')
+    await press(w, { code: 'Digit9', key: '9', ctrlKey: true, shiftKey: true })
+    await press(w, { code: 'Enter', key: 'Enter' })
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('data-hk-edit')).toBe('new')
+  })
+
   it('changes and deletes a shortcut, saying which one went', async () => {
     const w = await page()
     await w.get(`[aria-label="${t('hotkeys.changeLabel', { name: t('hotkeys.withTarget', { action: t('hotkeys.actions.scene'), target: '休息中' }) })}"]`).trigger('click')
