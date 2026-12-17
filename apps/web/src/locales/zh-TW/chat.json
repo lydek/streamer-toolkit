@@ -208,6 +208,8 @@
       "others": "其他功能的指令",
       "fixed": "名稱固定",
       "editThere": "到{feature}修改",
+      "feature": "功能",
+      "searchOthers": "搜尋其他功能的指令",
       "takenBy": "「{name}」已被{feature}使用",
       "takenFixed": "「{name}」已被 {feature} 使用，名稱固定",
       "takenHere": "「{name}」已被這裡的另一個指令使用",

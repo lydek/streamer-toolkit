@@ -25,7 +25,7 @@
         </template>
         <template #default="{ items }">
         <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
-        <table v-if="commands.length || others.length" class="table cmd">
+        <table v-if="commands.length" class="table cmd">
           <thead>
             <tr>
               <th scope="col">{{ t('bot.commands.name') }}</th>
@@ -58,27 +58,43 @@
               </td>
             </tr>
           </tbody>
-          <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
-          <tbody v-if="others.length" data-others>
-            <tr>
-              <th scope="colgroup" colspan="6" class="group">{{ t('bot.commands.others') }}</th>
-            </tr>
-            <tr v-for="o in others" :key="`${o.module}:${o.name}`" :data-other="o.name">
-              <th scope="row"><code>!{{ o.name }}</code></th>
-              <td class="note">{{ owner(o.module).name }}</td>
-              <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${o.allowed}`) }}</td>
-              <td class="num" colspan="3">
-                <span v-if="o.fixed" class="note">{{ t('bot.commands.fixed') }}</span>
-                <RouterLink v-else-if="owner(o.module).to" :to="owner(o.module).to!">{{ t('bot.commands.editThere', { feature: owner(o.module).name }) }}</RouterLink>
-              </td>
-            </tr>
-          </tbody>
         </table>
         </template>
         </SearchedList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
         </div>
+      </section>
+      <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
+      <section v-if="others.length" class="tbl-wrap others" aria-labelledby="bot-others" data-others>
+        <ShownList :items="others" head-class="tbl-top" :label="t('bot.commands.searchOthers')" :text="(o) => `!${o.name} ${owner(o.module).name}`">
+          <template #head>
+            <h3 id="bot-others" class="tbl-head">{{ t('bot.commands.others') }}</h3>
+          </template>
+          <template #default="{ items }">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t('bot.commands.name') }}</th>
+                  <th scope="col">{{ t('bot.commands.feature') }}</th>
+                  <th scope="col">{{ t('bot.commands.allowed') }}</th>
+                  <th scope="col"><span class="sr-only">{{ t('bot.commands.actions') }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="o in items" :key="`${o.module}:${o.name}`" :data-other="o.name">
+                  <th scope="row"><code>!{{ o.name }}</code></th>
+                  <td class="note">{{ owner(o.module).name }}</td>
+                  <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${o.allowed}`) }}</td>
+                  <td class="num">
+                    <span v-if="o.fixed" class="note">{{ t('bot.commands.fixed') }}</span>
+                    <RouterLink v-else-if="owner(o.module).to" :to="owner(o.module).to!">{{ t('bot.commands.editThere', { feature: owner(o.module).name }) }}</RouterLink>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+        </ShownList>
       </section>
     </div>
 
@@ -153,6 +169,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from '../../../src/admin/ShownList.vue'
 import SearchedList from '../../../src/admin/SearchedList.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -414,11 +431,8 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
   text-decoration: none;
 }
 
-.group {
-  padding-top: 1.25rem;
-  color: var(--p-text-muted-color);
-  font-size: 0.8125rem;
-  text-align: start;
+.others {
+  margin-top: 1rem;
 }
 
 .clash {
