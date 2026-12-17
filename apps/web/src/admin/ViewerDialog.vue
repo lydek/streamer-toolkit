@@ -11,9 +11,10 @@
       </div>
       <div class="roles" @keydown.esc="onEsc">
         <RoleChip v-for="r in twitchRoles" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
-        <RoleChip v-for="g in mine" :key="g.id" :name="g.name" :color="g.color">
+        <RoleChip v-for="g in allRoles ? mine : mine.slice(0, HELD_SHOWN)" :key="g.id" :name="g.name" :color="g.color">
           <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" :disabled="busy" @click="member(g.id, false)">×</button>
         </RoleChip>
+        <Button v-if="mine.length > HELD_SHOWN" :label="allRoles ? t('shownList.less') : t('shownList.all', { n: mine.length })" text size="small" :aria-expanded="allRoles" @click="allRoles = !allRoles" />
         <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
         <Button v-if="viewer.groups" ref="addGroup" :label="t('viewers.addRole')" :icon="picking ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" icon-pos="right" text size="small" aria-controls="vd-pick" :aria-expanded="picking" @click="togglePick" />
       </div>
@@ -77,7 +78,7 @@ import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -111,6 +112,10 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 const fail = (e: unknown) => toast.add(errorToast(message(e)))
 const twitchRoles = computed(() => (['broadcaster', 'moderator', 'vip', 'subscriber'] as const).filter((r) => viewer.value?.[r]))
 const mine = computed(() => viewer.value?.groups?.filter((g) => g.member) ?? [])
+// About three lines of chips; the rest open from a button.
+const HELD_SHOWN = 8
+const allRoles = ref(false)
+watch(() => viewer.value?.twitch_user_id, () => (allRoles.value = false))
 const rest = computed(() => viewer.value?.groups?.filter((g) => !g.member) ?? [])
 const listed = computed(() => {
   const word = pickFilter.value.trim().toLowerCase()

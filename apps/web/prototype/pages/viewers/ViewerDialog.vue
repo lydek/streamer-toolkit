@@ -11,9 +11,10 @@
       </div>
       <div class="roles" @keydown.esc="onEsc">
         <RoleChip v-if="viewer.twitch" :kind="viewer.twitch" :name="t(`viewers.roles.${viewer.twitch}`)" />
-        <RoleChip v-for="g in viewer.groups" :key="g.name" :name="g.name" :color="g.color">
+        <RoleChip v-for="g in allRoles ? viewer.groups : viewer.groups.slice(0, HELD_SHOWN)" :key="g.name" :name="g.name" :color="g.color">
           <button type="button" class="x" :aria-label="t('viewers.removeRole', { name: g.name })" @click="member(g, false)">×</button>
         </RoleChip>
+        <Button v-if="viewer.groups.length > HELD_SHOWN" :label="allRoles ? t('shownList.less') : t('shownList.all', { n: viewer.groups.length })" text size="small" :aria-expanded="allRoles" @click="allRoles = !allRoles" />
         <RoleChip v-if="viewer.test" kind="test" :name="t('viewers.roles.test')" />
         <Button ref="add" :label="t('viewers.addRole')" :icon="picking ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" icon-pos="right" text size="small" aria-controls="vd-pick" :aria-expanded="picking" @click="togglePick" />
       </div>
@@ -73,7 +74,7 @@ import Button from 'openvue/button'
 import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FeatureConfirm from '../../../src/admin/FeatureConfirm.vue'
@@ -105,6 +106,10 @@ const backfilled = reactive(new Map<string, Set<string>>())
 
 const today = () => new Date().toLocaleDateString('sv')
 const day = () => date.value.slice(5).replace('-', '/')
+// About three lines of chips; the rest open from a button.
+const HELD_SHOWN = 8
+const allRoles = ref(false)
+watch(() => viewer.value?.login, () => (allRoles.value = false))
 const rest = computed(() => groups.filter((g) => !viewer.value?.groups.includes(g)))
 const listed = computed(() => {
   const word = pickFilter.value.trim().toLowerCase()

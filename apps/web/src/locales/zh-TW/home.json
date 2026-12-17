@@ -380,6 +380,7 @@
     "removeRole": "移除身分組：{name}",
     "inAll": "已經在所有身分組裡",
     "addRoleLabel": "加入身分組：{name}",
+    "moreRoles": "還有 {n} 個身分組",
     "pickSearch": "搜尋身分組",
     "pickNone": "找不到符合的身分組",
     "noGroups": "還沒有身分組",
