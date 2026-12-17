@@ -27,8 +27,9 @@ export function useRowSelection(rows: () => readonly { id: string }[]) {
     if (busy.value) return
     busy.value = true
     const failed: string[] = []
+    const acted = new Set(picked.value)
     let first: unknown
-    for (const id of picked.value) {
+    for (const id of acted) {
       try {
         await remove(id)
       } catch (e) {
@@ -36,7 +37,8 @@ export function useRowSelection(rows: () => readonly { id: string }[]) {
         failed.push(id)
       }
     }
-    ticked.value = new Set(failed)
+    // What was acted on is no longer ticked, except what was refused; ticks on other pages stay.
+    ticked.value = new Set([...[...ticked.value].filter((id) => !acted.has(id)), ...failed])
     busy.value = false
     if (failed.length) onFailure(failed.length, first)
   }

@@ -38,7 +38,7 @@
             <MixerRow v-for="i in sections.on.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
           </ul>
           <!-- A search opens the sources outside the scene, where its match may be. -->
-          <details v-if="sections.off.length" class="mix-off" :open="items.length < sections.on.length + sections.off.length || undefined">
+          <details v-if="sections.off.length" class="mix-off" :open="items.length < allCount || offOpen || undefined" @toggle="toggleOff($event, items.length === allCount)">
             <summary>{{ t('mixer.notInScene', { n: sections.off.length }) }}</summary>
             <ul class="mix-list">
               <MixerRow v-for="i in sections.off.filter((x) => items.some((y) => y.name === x.name))" :key="i.name" :input="i" :level="meters.get(i.name)" :mic="i.name === mic" :kind="kinds.get(i.name)" />
@@ -53,7 +53,7 @@
 <script setup lang="ts">
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
@@ -81,6 +81,12 @@ async function pickMic(input: string | null) {
 }
 const scene = computed(() => (state.value ? mixScene(state.value, mixPick.value) : undefined))
 const sections = computed(() => (state.value ? mixSections(state.value, scene.value) : { on: [], off: [] }))
+const allCount = computed(() => sections.value.on.length + sections.value.off.length)
+// Whether the user opened the sources outside the scene; a search opens them without changing this.
+const offOpen = ref(false)
+function toggleOff(e: Event, whole: boolean) {
+  if (whole) offOpen.value = (e.target as HTMLDetailsElement).open
+}
 const kinds = computed(() => (state.value ? sourceKinds(state.value) : new Map<string, string>()))
 const pickOptions = computed(() => {
   const s = state.value

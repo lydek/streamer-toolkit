@@ -82,7 +82,8 @@ async function run(rows: T[], act: (item: T) => Promise<unknown>) {
   running.value = false
   if (failures) toast.add(errorToast(t('bulkRows.failed', { n: failures, why })))
   else if (why) toast.add(errorToast(why))
-  else selected.value.clear()
+  // The rows on screen are done; ticks on rows a search hides are not touched.
+  else for (const x of props.items) selected.value.delete(x.id)
   // The button that was pressed goes away with the bar.
   await nextTick()
   if (!picked.value.length) root.value?.focus()

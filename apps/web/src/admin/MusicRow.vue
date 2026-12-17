@@ -81,9 +81,11 @@ const emit = defineEmits<{ changed: []; deleted: [Schemas['Track']]; error: [unk
 const { t } = useI18n()
 
 const titleSaved = ref(props.track.title)
-const title = useDrawerSetting(titleSaved, (v) =>
-  api(client.PUT('/api/admin/music/{id}', { params: { path: { id: props.track.id } }, body: { title: v } })),
-)
+const title = useDrawerSetting(titleSaved, async (v) => {
+  await api(client.PUT('/api/admin/music/{id}', { params: { path: { id: props.track.id } }, body: { title: v } }))
+  // The page's list (and its search) holds the track's title.
+  emit('changed')
+})
 
 const inPlaylists = computed(() => props.playlists.filter((p) => p.tracks.includes(props.track.id)).map((p) => p.id))
 async function choose(ids: string[]) {

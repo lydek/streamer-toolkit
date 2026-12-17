@@ -34,7 +34,7 @@
         </ShownList>
         <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
-        <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
+        <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
         <table v-if="songs.length" class="table">
           <thead>
             <tr>
@@ -357,6 +357,9 @@ async function deleteSelected() {
     (n, e) => toast.add(errorToast(t('bulk.failed', { n, reason: message(e) }))),
   )
   await load().catch((e: unknown) => toast.add(errorToast(message(e))))
+  // The bar and its buttons are gone: the focus goes back to the top of the list.
+  await nextTick()
+  if (document.activeElement === document.body) searchBox.value?.$el.focus()
 }
 function resort(next: SongSort) {
   sort.value = next
