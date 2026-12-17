@@ -132,7 +132,7 @@
                     {{ r.viewer ? t('songs.typed', { viewer: r.viewer, words: r.words }) : t('songs.typedNoViewer', { words: r.words }) }}
                     <template v-if="r.points"> · {{ t('songs.points') }}</template>
                   </span>
-                  <span class="score" :class="{ none: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
+                  <span class="score" :class="{ unmatched: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
                 </p>
                 <div class="review-edit">
                   <InputText v-model="edit(r).title" v-filled :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
@@ -840,7 +840,7 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.score.none {
+.score.unmatched {
   color: var(--p-text-muted-color);
 }
 
