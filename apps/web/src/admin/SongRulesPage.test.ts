@@ -241,3 +241,14 @@ it('turns hints off, with a preview of how the overlay says one', async () => {
   await flushPromises()
   expect(put).toHaveBeenLastCalledWith('/api/admin/song-rules', { body: { rules: { ...rules, hints: false }, replies } })
 })
+
+it('lets the keyboard pass a long row of categories', async () => {
+  const categories = Array.from({ length: 20 }, (_, i) => ({ id: `k${i}`, name: `分類${i}`, requestable: true, songs: 0 }))
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    ok(path === '/api/admin/song-list' ? { songs: [], categories } : path === '/api/admin/rewards' ? rewards : { rules, replies })) as never)
+  const w = mount(SongRulesPage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  expect(w.findAll('[data-category]')).toHaveLength(20)
+  await w.get('.skip-list').trigger('click')
+  expect(document.activeElement?.textContent).toBe(t('shownList.end'))
+})

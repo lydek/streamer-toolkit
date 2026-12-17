@@ -55,9 +55,12 @@
           </div>
         </FormRow>
         <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open">
+          <div class="open-categories">
+          <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
+          <template #default="{ items: shownCategories }">
           <div class="chips" role="group" aria-labelledby="sr-open">
             <Button
-              v-for="c in categories"
+              v-for="c in shownCategories"
               :key="c.id"
               :label="c.name"
               :icon="c.requestable ? 'pi pi-check' : undefined"
@@ -67,6 +70,9 @@
               :data-category="c.id"
               @click="toggleCategory(c)"
             />
+          </div>
+          </template>
+          </ShownList>
           </div>
         </FormRow>
         <FormRow v-for="key in REWARDS" :key="key" :label="t(`songRules.${key}`)" :label-id="`sr-${key}`">
@@ -148,6 +154,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { hintText } from '../overlay/songs/hint'
 import FullPage from './FullPage.vue'
+import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
 import { vFilled } from './validity'
 
@@ -318,6 +325,14 @@ api(client.GET('/api/admin/rewards')).then(
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
+}
+
+.open-categories {
+  min-width: 0;
+}
+
+.open-categories :deep(.skip-list) {
+  margin: 0 0 0.375rem;
 }
 
 .reply {
