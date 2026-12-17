@@ -155,15 +155,23 @@ function badgeNodes(m: ChatEvent, table: BadgeTable): Node[] {
   })
 }
 
-/** The sender's custom groups. The group's colour only goes on the border, so any colour stays readable. */
+/** The sender's first three custom groups, then how many more, as in the admin's chat. The group's colour only goes on the border, so any colour stays readable. */
 function roleNodes(m: ChatEvent): Node[] {
-  return (m.payload.customRoles ?? []).map((role) => {
+  const roles = m.payload.customRoles ?? []
+  const chips = roles.slice(0, 3).map((role) => {
     const chip = document.createElement('span')
     chip.className = 'chat-role'
     chip.textContent = role.name
     chip.style.borderColor = role.color
     return chip
   })
+  if (roles.length > 3) {
+    const more = document.createElement('span')
+    more.className = 'chat-role'
+    more.textContent = `+${roles.length - 3}`
+    chips.push(more)
+  }
+  return chips
 }
 
 /** Resolves once the stylesheets under `root` have loaded or failed, or after `timeoutMs`. */
