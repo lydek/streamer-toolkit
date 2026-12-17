@@ -263,6 +263,8 @@ it('shows reviews only while there are some, with the suggested song filled in',
   expect((first.get(`input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).value).toBe('晴天')
   expect((first.get(`input[aria-label="${t('songList.artist')}"]`).element as HTMLInputElement).value).toBe('周杰倫')
   expect(second.text()).toContain(t('songs.noMatch'))
+  // `.none` is the empty lists' box: on the score it makes this card taller than a matched one.
+  expect(second.get('.score').classes()).not.toContain('none')
   // Nothing to queue until a title is typed or picked.
   expect((second.get(`input[aria-label="${t('songList.title')}"]`).element as HTMLInputElement).validationMessage).toBe(t('app.required'))
 })
