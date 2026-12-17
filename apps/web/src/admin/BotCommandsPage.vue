@@ -19,11 +19,29 @@
           <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
+        <BulkRows
+          v-model:selected="picked"
+          :items="items"
+          :disable="(c) => api(client.PUT('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } }, body: { ...body(c), enabled: false } }))"
+          :remove="(c) => api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } } }))"
+          :reload="load"
+        />
         <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length" class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('bot.commands.name') }}</th>
+              <th scope="col">
+                <span class="pick">
+                  <Checkbox
+                    :model-value="items.length > 0 && items.every((x) => picked.has(x.id))"
+                    :indeterminate="items.some((x) => picked.has(x.id)) && !items.every((x) => picked.has(x.id))"
+                    binary
+                    :aria-label="t('bulkRows.all')"
+                    @update:model-value="(on: boolean) => pickAll(items, on)"
+                  />
+                  {{ t('bot.commands.name') }}
+                </span>
+              </th>
               <th scope="col">{{ t('bot.commands.reply') }}</th>
               <th scope="col">{{ t('bot.commands.allowed') }}</th>
               <th scope="col">{{ t('bot.commands.cooldown') }}</th>
@@ -33,7 +51,12 @@
           </thead>
           <tbody>
             <tr v-for="c in items" :key="c.id" :data-command="c.id">
-              <th scope="row"><code>!{{ c.name }}</code></th>
+              <th scope="row">
+                <span class="pick">
+                  <Checkbox :model-value="picked.has(c.id)" binary :aria-label="t('bulkRows.pick', { name: `!${c.name}` })" @update:model-value="(on: boolean) => pick(c.id, on)" />
+                  <code>!{{ c.name }}</code>
+                </span>
+              </th>
               <td :data-label="t('bot.commands.reply')" class="reply">{{ c.reply }}</td>
               <td :data-label="t('bot.commands.allowed')">{{ t(`commands.allowed.${c.allowed}`) }}</td>
               <td :data-label="t('bot.commands.cooldown')">{{ cooldowns(c) }}</td>
@@ -154,6 +177,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
@@ -162,6 +186,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
+import BulkRows from './BulkRows.vue'
 import SearchedList from './SearchedList.vue'
 import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
@@ -197,6 +222,9 @@ const dropped = ref(0)
 const loadFailed = ref('')
 const account = computed(() => twitchOverview.value?.bot_account)
 const busy = ref(false)
+const picked = ref(new Set<string>())
+const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
+const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
 const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Command>()
@@ -313,6 +341,13 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
 <style scoped>
 .bot {
   max-width: 72rem;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .reply {

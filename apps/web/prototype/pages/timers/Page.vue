@@ -12,11 +12,29 @@
           <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
+        <BulkRows
+          v-model:selected="picked"
+          :items="items"
+          :disable="(tm) => api(client.PUT('/api/admin/bot/timers/{id}', { params: { path: { id: tm.id } }, body: { ...body(tm), enabled: false } }))"
+          :remove="(tm) => api(client.DELETE('/api/admin/bot/timers/{id}', { params: { path: { id: tm.id } } }))"
+          :reload="load"
+        />
         <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
-        <table v-else class="table">
+        <table v-if="timers.length" class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('bot.timers.name') }}</th>
+              <th scope="col">
+                <span class="pick">
+                  <Checkbox
+                    :model-value="items.length > 0 && items.every((x) => picked.has(x.id))"
+                    :indeterminate="items.some((x) => picked.has(x.id)) && !items.every((x) => picked.has(x.id))"
+                    binary
+                    :aria-label="t('bulkRows.all')"
+                    @update:model-value="(on: boolean) => pickAll(items, on)"
+                  />
+                  {{ t('bot.timers.name') }}
+                </span>
+              </th>
               <th scope="col">{{ t('bot.timers.message') }}</th>
               <th scope="col">{{ t('bot.timers.every') }}</th>
               <th scope="col">{{ t('bot.timers.minLines') }}</th>
@@ -27,7 +45,12 @@
           </thead>
           <tbody>
             <tr v-for="tm in items" :key="tm.id" :data-timer="tm.id">
-              <th scope="row" :data-label="t('bot.timers.name')">{{ tm.name }}</th>
+              <th scope="row" :data-label="t('bot.timers.name')">
+                <span class="pick">
+                  <Checkbox :model-value="picked.has(tm.id)" binary :aria-label="t('bulkRows.pick', { name: tm.name })" @update:model-value="(on: boolean) => pick(tm.id, on)" />
+                  {{ tm.name }}
+                </span>
+              </th>
               <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
               <td :data-label="t('bot.timers.every')" class="quiet">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
               <td :data-label="t('bot.timers.minLines')" class="quiet">{{ t('bot.timers.lines', { n: tm.min_chat_lines }) }}</td>
@@ -105,6 +128,7 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
@@ -112,6 +136,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BulkRows from '../../../src/admin/BulkRows.vue'
 import SearchedList from '../../../src/admin/SearchedList.vue'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
@@ -144,6 +169,9 @@ const timers = ref<Timer[]>([])
 const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
 const loadFailed = ref('')
 const busy = ref(false)
+const picked = ref(new Set<string>())
+const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
+const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))
 const failed = ref('')
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const editing = ref<Timer>()
@@ -245,6 +273,13 @@ onBeforeUnmount(() => window.clearInterval(refresh))
 <style scoped>
 .bot {
   max-width: 72rem;
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .message {
