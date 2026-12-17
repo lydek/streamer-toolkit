@@ -45,6 +45,8 @@
           <Checkbox :model-value="chatDisplay[k] !== false" :input-id="`${id}-${k}`" binary @update:model-value="(v: boolean) => save({ [k]: v })" />
           <label :for="`${id}-${k}`">{{ t(`chat.display.${k}`) }}</label>
         </span>
+        <!-- A view's own switches, with the shared ones. -->
+        <slot name="checks" />
       </div>
       <div class="group">
         <label :for="`${id}-size`" class="group-label">{{ t('chat.display.textSize') }}</label>

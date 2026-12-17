@@ -8,7 +8,10 @@
       "cheer": "{name} 送出 {bits} 小奇點！",
       "raid": "{name} 帶著 {viewers} 人揪團來了！"
     },
-    "period": "顯示哪一場"
+    "period": "顯示哪一場",
+    "gapsChip": "紀錄不完整（{n}）",
+    "sharedChip": "共享聊天（{n}）",
+    "sharedOwn": "共享聊天：只看本頻道"
   },
   "chat": {
     "sharedTitle": "共享聊天中",

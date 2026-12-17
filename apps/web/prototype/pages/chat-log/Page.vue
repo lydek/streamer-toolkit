@@ -10,39 +10,55 @@
         <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.searchLabel')" :placeholder="t('chatLog.search')" />
         <label for="chat-period" class="sr-only">{{ t('chatLog.period') }}</label>
         <Select v-model="periodKey" input-id="chat-period" :aria-label="t('chatLog.period')" :options="periodOptions" option-label="label" option-value="value" />
-        <span class="check">
-          <Checkbox v-model="hideBots" input-id="hide-bots" binary />
-          <label for="hide-bots">{{ t('chatLog.hideBots') }}</label>
-        </span>
-        <span class="count">{{ t('chatLog.count', { n: total }) }}</span>
-        <ChatDisplayMenu popover />
+        <Select v-model="filter" class="filter" :aria-label="t('chatLog.filters')" :options="filterOptions" option-label="label" option-value="value" />
+        <ChatDisplayMenu popover>
+          <template #checks>
+            <span class="check">
+              <Checkbox v-model="hideBots" input-id="hide-bots" binary />
+              <label for="hide-bots">{{ t('chatLog.hideBots') }}</label>
+            </span>
+          </template>
+        </ChatDisplayMenu>
         <Button
-          :label="t('chatLog.openTwitch')"
+          :aria-label="t('chatLog.openTwitch')"
+          :title="t('chatLog.openTwitch')"
           icon="pi pi-external-link"
           severity="secondary"
           :disabled="!broadcaster"
           @click="openTwitch"
         />
+        <span class="count">{{ t('chatLog.count', { n: total }) }}</span>
       </div>
-      <div class="filters" role="group" :aria-label="t('chatLog.filters')">
+      <!-- One line for what is only sometimes read: each opens under it when asked for. -->
+      <div v-if="shownGaps.length || partners.length" class="notices">
         <Button
-          v-for="f in LOG_FILTERS"
-          :key="f"
-          :label="t(`chatLog.filter.${f}`)"
-          :icon="FILTER_ICONS[f]"
+          v-if="shownGaps.length"
+          class="warn"
+          :label="t('chatLog.gapsChip', { n: shownGaps.length })"
+          icon="pi pi-exclamation-triangle"
+          text
           size="small"
-          :severity="filter === f ? undefined : 'secondary'"
-          :aria-pressed="filter === f"
-          @click="filter = f"
+          :aria-expanded="notice === 'gaps'"
+          @click="notice = notice === 'gaps' ? '' : 'gaps'"
+        />
+        <Button
+          v-if="partners.length"
+          :label="ownOnly ? t('chatLog.sharedOwn') : t('chatLog.sharedChip', { n: partners.length })"
+          icon="pi pi-link"
+          text
+          size="small"
+          severity="secondary"
+          :aria-expanded="notice === 'shared'"
+          @click="notice = notice === 'shared' ? '' : 'shared'"
         />
       </div>
-      <ul v-if="shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
+      <ul v-if="notice === 'gaps' && shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
         <li v-for="(g, i) in shownGaps" :key="i">
           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
           <span>{{ gapText(g) }}</span>
         </li>
       </ul>
-      <div v-if="partners.length" class="shared">
+      <div v-if="notice === 'shared' && partners.length" class="shared">
         <i class="pi pi-link" aria-hidden="true"></i>
         <span
           ><b>{{ t('chat.sharedTitle') }}</b
@@ -112,7 +128,6 @@ import {
   type LogEvent,
   type LogFilter,
   EVENT_LOOKS,
-  FILTER_ICONS,
   LOG_FILTERS,
   clockText,
   dayText,
@@ -123,7 +138,7 @@ import {
   usePastLog,
 } from '../../../src/admin/chatLogView'
 import { chatDisplay, loadBadges, loadChatDisplay, sharedChannels, wantAvatars } from '../../../src/admin/chatDisplay'
-import ChatDisplayMenu from '../../../src/admin/ChatDisplayMenu.vue'
+import ChatDisplayMenu from '../chat-parts/ChatDisplayMenu.vue'
 import ChatLine from '../chat-parts/ChatLine.vue'
 import type { LoggedChat } from '../../../src/admin/chatLog'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
@@ -140,6 +155,8 @@ const LIVE = 'live'
 const { t } = useI18n()
 const toast = useToast()
 const filter = ref<LogFilter>('all')
+const filterOptions = computed(() => LOG_FILTERS.map((value) => ({ value, label: t(`chatLog.filter.${value}`) })))
+const notice = ref<'' | 'gaps' | 'shared'>('')
 const query = ref('')
 // What the lines are filtered by: the search text once typing pauses.
 const search = ref('')
@@ -405,8 +422,7 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   background: var(--p-surface-900);
 }
 
-.controls,
-.filters {
+.controls {
   position: relative;
   display: flex;
   flex-wrap: wrap;
@@ -416,48 +432,30 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   border-bottom: 1px solid var(--p-surface-800);
 }
 
-/* The old prototype's spacing. */
 .controls {
-  gap: 0.625rem 0.875rem;
-  padding: 0.875rem 1rem;
-}
-
-.filters {
-  gap: 0.375rem;
-  padding: 0.625rem 1rem;
-}
-
-/* The old filter chips: small outlined pills, the chosen one filled. */
-.filters :deep(.p-button) {
-  gap: 0.375rem;
-  min-height: 0;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--p-surface-700);
-  border-radius: 999px;
-  font-size: 0.8125rem;
-}
-
-.filters :deep(.p-button[aria-pressed='false']) {
-  background: transparent;
-  color: var(--p-surface-300);
-}
-
-.filters :deep(.p-button[aria-pressed='true']) {
-  font-weight: 600;
-}
-
-.filters :deep(.p-button .p-button-label),
-.filters :deep(.p-button .p-button-icon) {
-  font-size: inherit;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
 }
 
 .controls .p-select {
-  min-width: 8.75rem;
+  min-width: 6.5rem;
 }
 
 .controls .search {
-  flex: 1 1 16rem;
-  min-width: 10rem;
+  flex: 1 1 9rem;
+  min-width: 7rem;
+}
+
+.notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-bottom: 1px solid var(--p-surface-800);
+}
+
+.notices .warn {
+  color: var(--p-yellow-400);
 }
 
 .controls .check {
@@ -508,18 +506,6 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
 /* Where the lines go, so the composer stays put when there are none. */
 .note.blank {
   flex: 1 0 14rem;
-}
-
-/* Narrow: the filter chips scroll sideways in one row instead of taking four. */
-@container view (max-width: 45rem) {
-  .filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .filters :deep(.p-button) {
-    flex: none;
-  }
 }
 
 /* What chat may be missing; many scroll instead of pushing the log away. */
