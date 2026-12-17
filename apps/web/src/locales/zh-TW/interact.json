@@ -160,6 +160,7 @@
       "closed": "已關閉：停用期間的兌換不會補打卡。",
       "switchToClose": "改為關閉",
       "deadLetters": "一直無法處理的兌換",
+      "search": "搜尋一直無法處理的兌換",
       "retry": "重試",
       "skip": "略過"
     }
