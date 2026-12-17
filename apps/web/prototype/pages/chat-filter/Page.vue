@@ -68,14 +68,20 @@
 
         <div class="side">
           <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
-            <p v-if="list.items.length" class="chips">
-              <span v-for="(item, i) in list.items" :key="item" class="chip">
-                {{ item }}
-                <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, i, $event)">×</button>
-              </span>
-            </p>
-            <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+              <template #head>
+                <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
+              </template>
+              <template #default="{ items: rows }">
+                <p v-if="list.items.length" class="chips">
+                  <span v-for="item in rows" :key="item" class="chip">
+                    {{ item }}
+                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)">×</button>
+                  </span>
+                </p>
+                <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+              </template>
+            </ShownList>
             <form class="cf-add" @submit.prevent="add(list)">
               <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
               <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
@@ -87,6 +93,7 @@
 
       <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
+        <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
         <table class="table">
           <thead>
             <tr>
@@ -99,7 +106,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in recent" :key="r.at + r.viewer">
+            <tr v-for="r in rows" :key="r.at + r.viewer">
               <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
               <td :data-label="t('chatFilter.viewer')">{{ r.viewer }}</td>
               <td class="msg" :data-label="t('chatFilter.message')">{{ r.message }}</td>
@@ -121,6 +128,7 @@
             </tr>
           </tbody>
         </table>
+        </ShownList>
       </section>
     </div>
 
@@ -150,6 +158,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from '../../../src/admin/ShownList.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -226,6 +235,8 @@ const lists = reactive([
   ),
 ])
 type List = (typeof lists)[number]
+type Revealer = { reveal: (match: (item: string) => boolean) => void } | null
+const shownLists: Record<string, Revealer> = {}
 const terms = computed(() => lists[0]!.items)
 function add(to: List) {
   const item = to.clean(to.typed)
@@ -233,15 +244,19 @@ function add(to: List) {
   if (to.items.some((x) => x.toLowerCase() === item.toLowerCase())) return info(t('chatFilter.listed', { item }))
   to.items.push(item)
   to.typed = ''
+  shownLists[to.id]?.reveal((x) => x === item)
   toast.add(successToast(t(to.added, { item })))
 }
 // Focus goes to the chip that took its place, else to the card's input.
-async function remove(from: List, i: number, event: Event) {
-  const card = (event.target as HTMLElement).closest('section')!
-  const [item] = from.items.splice(i, 1)
+async function remove(from: List, item: string, event: Event) {
+  const button = event.currentTarget as HTMLElement
+  const card = button.closest('section')!
+  const at = [...card.querySelectorAll('.chip button')].indexOf(button)
+  from.items.splice(from.items.indexOf(item), 1)
   info(t(from.removed, { item }))
   await nextTick()
-  ;(card.querySelectorAll<HTMLElement>('.chip button')[i] ?? card.querySelector('input'))?.focus()
+  const left = card.querySelectorAll<HTMLElement>('.chip button')
+  ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
 }
 
 // 不受影響的人: the broadcaster and mods always; the others, custom roles included, as ticked.

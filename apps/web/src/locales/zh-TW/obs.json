@@ -562,6 +562,7 @@
         "afk": "AFK"
       },
       "required": "待機（必填）",
+      "searchSets": "搜尋組合",
       "noSets": "還沒有圖片組合",
       "edit": "編輯",
       "useLabel": "使用：{name}",

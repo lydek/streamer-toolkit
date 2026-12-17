@@ -61,10 +61,14 @@
       <div class="split">
         <div class="column">
           <section v-if="clips" class="tbl-wrap" aria-labelledby="so-queue">
-            <div class="tbl-top">
+            <ShownList :items="clips.queue" head-class="tbl-top" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+            <template #head>
               <h3 id="so-queue" class="tbl-head">{{ t('shoutouts.queue', { n: clips.queue.length }) }}</h3>
-              <Button v-if="clips.queue.length" :label="t('shoutouts.clear')" text size="small" @click="clear" />
-            </div>
+            </template>
+            <template v-if="clips.queue.length" #action>
+              <Button :label="t('shoutouts.clear')" text size="small" @click="clear" />
+            </template>
+            <template #default="{ items }">
             <table v-if="clips.queue.length" class="table">
               <thead>
                 <tr>
@@ -75,7 +79,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="c in clips.queue" :key="c.entry">
+                <tr v-for="c in items" :key="c.entry">
                   <td class="text" :data-label="t('shoutouts.clip')">{{ c.title }} <Tag v-if="c.labels.length" :value="t('shoutouts.labeledHint')" severity="warn" /></td>
                   <td class="text" :data-label="t('shoutouts.channel')">{{ c.broadcasterName }}</td>
                   <td :data-label="t('shoutouts.length')">{{ t('shoutouts.secondsOf', { s: seconds(c.durationMs) }) }}</td>
@@ -86,10 +90,16 @@
               </tbody>
             </table>
             <div v-else class="empty"><i class="pi pi-video" aria-hidden="true"></i><b>{{ t('shoutouts.emptyQueue') }}</b></div>
+            </template>
+            </ShownList>
           </section>
 
           <section class="tbl-wrap" aria-labelledby="so-history">
-            <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
+            <ShownList :items="history" head-class="tbl-top" :label="t('shoutouts.searchHistory')" :text="(s) => `${s.channelName} ${s.clip?.title ?? ''}`">
+            <template #head>
+              <h3 id="so-history" class="tbl-head">{{ t('shoutouts.history') }}</h3>
+            </template>
+            <template #default="{ items }">
             <!-- Channel names and clip titles are Twitch text: text interpolation only. -->
             <table v-if="history.length" class="table">
               <thead>
@@ -101,7 +111,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="s in history" :key="s.id">
+                <tr v-for="s in items" :key="s.id">
                   <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
                     {{ s.channelName }}
@@ -123,6 +133,8 @@
               </tbody>
             </table>
             <div v-else class="empty"><i class="pi pi-history" aria-hidden="true"></i><b>{{ t('shoutouts.emptyHistory') }}</b></div>
+            </template>
+            </ShownList>
           </section>
         </div>
 
@@ -188,6 +200,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from './ShownList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'

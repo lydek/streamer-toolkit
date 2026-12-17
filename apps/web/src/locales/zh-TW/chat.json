@@ -280,6 +280,11 @@
     }
   },
   "chatFilter": {
+    "search": {
+      "terms": "搜尋封鎖的字詞",
+      "urls": "搜尋允許的網址",
+      "recent": "搜尋最近的處理"
+    },
     "rules": "規則",
     "rule": {
       "terms": {

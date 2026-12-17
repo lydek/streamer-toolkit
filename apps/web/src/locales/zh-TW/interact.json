@@ -228,6 +228,7 @@
       "entry": "{name}（{login}）",
       "showAll": "看每個人",
       "hideAll": "收起",
+      "searchCounters": "搜尋計數器",
       "deleteNote": "這個計數和每位觀眾的數字都會移除。"
     }
   },
@@ -457,6 +458,8 @@
     "tile": "開投票、預測，看即時結果"
   },
   "shoutouts": {
+    "searchQueue": "搜尋佇列",
+    "searchHistory": "搜尋紀錄",
     "summary": "推薦頻道（Shoutout）時在畫面播對方的 Clip",
     "soChannel": "要推薦的頻道",
     "soHint": "Twitch 帳號",
