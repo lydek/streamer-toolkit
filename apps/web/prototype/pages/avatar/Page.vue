@@ -51,7 +51,7 @@
       </section>
 
       <section aria-labelledby="av-interactions">
-        <ShownList whole ref="found" :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <ShownList ref="found" :items="interactions" head-class="sec-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
@@ -136,7 +136,7 @@ const FACE_ICONS = {
 const FACE_NAMES = { joy: 'Joy', angry: 'Angry', sorrow: 'Sorrow', fun: 'Fun', surprised: 'Surprised', neutral: 'Neutral' }
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (i: Interaction) => boolean) => void }>('found')
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
 const hp = computed(() => live.value.hp)
@@ -167,6 +167,7 @@ async function load() {
 }
 async function showAdded(id: string) {
   await load()
+  found.value?.reveal((i) => i.id === id)
   await nextTick()
   void revealFocus(() => document.querySelector<HTMLElement>(`[data-interaction="${id}"] td:last-child button`))
 }
