@@ -127,10 +127,10 @@
           </tr>
         </tbody>
       </table>
-      </ShownList>
       <div class="tbl-foot">
         <span class="muted">{{ t('rewardPlayback.filesHint') }}</span>
       </div>
+      </ShownList>
     </div>
   </FullPage>
 </template>

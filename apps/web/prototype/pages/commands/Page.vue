@@ -1,6 +1,6 @@
 <template>
   <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
-  <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
+  <FullPage :status="!onOthers && commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
       <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <!-- The bot account's trouble. The fake has no bot account, so ?bot=expired|refused shows each state. -->
@@ -14,8 +14,8 @@
         <span>{{ t('bot.account.refused') }}</span>
         <Button :label="t('bot.account.copyMod')" icon="pi pi-copy" text size="small" @click="copyMod" />
       </p>
-      <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
-      <section class="tbl-wrap" aria-labelledby="bot-commands">
+      <p v-if="dropped && !onOthers" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
+      <section v-if="!onOthers" class="tbl-wrap" aria-labelledby="bot-commands">
         <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
         <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
@@ -89,14 +89,14 @@
             </tr>
           </tbody>
         </table>
-        </template>
-        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
         </div>
+        </template>
+        </ShownList>
       </section>
       <!-- 其他功能的指令: read-only here; each is changed on its own feature's page. -->
-      <section v-if="others.length" class="tbl-wrap others" aria-labelledby="bot-others" data-others>
+      <section v-if="onOthers && others.length" class="tbl-wrap others" aria-labelledby="bot-others" data-others>
         <ShownList :items="others" head-class="tbl-top" :label="t('bot.commands.searchOthers')" :text="(o) => `!${o.name} ${owner(o.module).name}`">
           <template #head>
             <h3 id="bot-others" class="tbl-head">{{ t('bot.commands.others') }}</h3>
@@ -232,6 +232,8 @@ const { t } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (c: Command) => boolean) => void }>('found')
 const toast = useToast()
 const route = useRoute()
+// The commands of other features have a tab of their own; both tabs are this component.
+const onOthers = computed(() => route.path === '/commands-other')
 async function copyMod() {
   await navigator.clipboard.writeText('/mod streamer_demo_bot').catch(() => {})
   toast.add(successToast(t('bot.account.copied')))

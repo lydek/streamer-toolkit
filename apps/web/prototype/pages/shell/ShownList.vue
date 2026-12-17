@@ -19,11 +19,12 @@
     <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
   </div>
+  <!-- Over the rows, so previous and next stay where they are whatever the height of the page turned to. -->
+  <TablePager v-if="paged" class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
   <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
   <slot :items="shown" />
   <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
   <span v-if="skippable" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
-  <TablePager v-if="paged" class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
   <div v-if="more && matched.length > FIRST" ref="moreEl" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
     <Button v-if="expanded && rest > 0" :label="t('shownList.less')" text size="small" @click="collapse" />

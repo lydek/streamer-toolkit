@@ -74,9 +74,9 @@
             </tr>
           </tbody>
         </table>
+        <p class="note">{{ t('rewards.note') }}</p>
         </template>
         </ShownList>
-        <p class="note">{{ t('rewards.note') }}</p>
       </section>
     </div>
     <RewardDrawer ref="drawer" :rewards="rewards ?? []" :store="bindings" :catalog="catalog" :saving="busy" @state="setState" @edit="edit" />

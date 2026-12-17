@@ -33,11 +33,11 @@
           </tr>
         </tbody>
       </table>
-      </template>
-      </ShownList>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
       </div>
+      </template>
+      </ShownList>
     </div>
     <AppDialog ref="dialog" class="sheet group-dialog" aria-labelledby="gr-title" @close="reveal">
       <form @submit.prevent="save">
