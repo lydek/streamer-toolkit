@@ -172,6 +172,8 @@ async function remove() {
 .volume input {
   flex: 1;
   min-width: 0;
+  /* The track looks the same; the box that takes a press is a touch target. */
+  min-height: 24px;
   accent-color: var(--p-primary-color);
 }
 

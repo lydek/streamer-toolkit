@@ -180,6 +180,7 @@ async function save() {
 .volume input {
   flex: 1;
   min-width: 0;
+  min-height: 24px;
   accent-color: var(--p-primary-color);
 }
 
