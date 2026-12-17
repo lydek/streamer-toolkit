@@ -3,13 +3,15 @@
     <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="data && !data.connected && !servicesDown.obs">{{ t('obsSources.notConnected') }}</p>
     <p v-else-if="data && !data.local">{{ t('obsSources.notLocal') }}</p>
-    <!-- The scene picker and the duplicate warnings stay on one line above the table; only the rows scroll. -->
     <div class="bar">
       <div v-if="data?.connected && data.scenes.length" class="field">
         <label for="obs-scene">{{ t('obsSources.scene') }}</label>
         <Select v-model="scene" input-id="obs-scene" :aria-label="t('obsSources.scene')" :options="sceneOptions" option-label="label" option-value="value" :filter="sceneOptions.length > 15" />
       </div>
       <span v-if="scene && data?.local" class="muted">{{ t('obsSources.switchHint') }}</span>
+    </div>
+    <!-- The duplicate warnings have their own grid: beside the picker they wrapped to a different place each. -->
+    <div v-if="duplicates.length" class="dups">
       <span
         v-for="d in duplicates"
         :key="d.key"
@@ -315,8 +317,15 @@ tbody th[scope='row'] {
   margin-bottom: 0.75rem;
 }
 
+.dups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
 .dup-tag {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.625rem;
