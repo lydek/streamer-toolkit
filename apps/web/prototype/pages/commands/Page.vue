@@ -27,6 +27,7 @@
         <BulkRows
           v-model:selected="picked"
           :items="items"
+          :all="commands"
           :disable="(c) => api(client.PUT('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } }, body: { ...body(c), enabled: false } }))"
           :remove="(c) => api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } } }))"
           :reload="load"

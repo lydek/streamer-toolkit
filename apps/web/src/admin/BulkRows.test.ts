@@ -35,6 +35,61 @@ function open(picked: string[], items = [row('a'), row('b', false), row('c')]) {
   return { w, selected, disable, remove, reload }
 }
 
+it('stays while a ticked row is hidden by the search, and says how many are', async () => {
+  const items = [row('a'), row('b', false), row('c')]
+  const t = i18n.global.t
+  const some = mount(BulkRows, {
+    props: { items: items.slice(0, 1), all: items, disable: vi.fn(), remove: vi.fn(), reload: vi.fn(), selected: new Set(['a', 'c']) },
+    global: { plugins: [i18n, OpenVue] },
+  })
+  expect(some.get('[role="status"]').text()).toBe(t('bulkRows.pickedHidden', { n: 2, m: 1 }))
+  const selected = new Set(['a', 'c'])
+  const none = mount(BulkRows, {
+    props: { items: [], all: items, disable: vi.fn(), remove: vi.fn(), reload: vi.fn(), selected },
+    global: { plugins: [i18n, OpenVue] },
+  })
+  expect(none.get('[role="status"]').text()).toBe(t('bulkRows.pickedHidden', { n: 2, m: 2 }))
+  // Nothing on screen to act on; clearing still works.
+  expect(none.get('[data-bulk-delete]').attributes('disabled')).toBeDefined()
+  expect(none.get('[data-bulk-disable]').attributes('disabled')).toBeDefined()
+  await none.get('[data-bulk-clear]').trigger('click')
+  expect(selected.size).toBe(0)
+})
+
+it('counts the requests as they finish', async () => {
+  const { w, remove } = open(['a', 'c'])
+  const answers: (() => void)[] = []
+  remove.mockImplementation(() => new Promise<void>((done) => answers.push(done)))
+  await w.get('[data-bulk-delete]').trigger('click')
+  await flushPromises()
+  await w.get('[data-bulk-confirm]').trigger('click')
+  await flushPromises()
+  const progress = () => w.get('[data-bulk-progress]').text()
+  expect(progress()).toBe(i18n.global.t('bulkRows.progress', { done: 0, total: 2 }))
+  answers.shift()!()
+  await flushPromises()
+  expect(progress()).toBe(i18n.global.t('bulkRows.progress', { done: 1, total: 2 }))
+  answers.shift()!()
+  await flushPromises()
+  expect(w.find('[data-bulk-progress]').exists()).toBe(false)
+})
+
+it('stops before the next row when cancelled, and leaves the rest ticked', async () => {
+  const { w, selected, remove, reload } = open(['a', 'c'])
+  let answer = () => {}
+  remove.mockImplementationOnce(() => new Promise<void>((done) => (answer = done)))
+  await w.get('[data-bulk-delete]').trigger('click')
+  await flushPromises()
+  await w.get('[data-bulk-confirm]').trigger('click')
+  await flushPromises()
+  await w.get('[data-bulk-stop]').trigger('click')
+  answer()
+  await flushPromises()
+  expect(remove).toHaveBeenCalledTimes(1)
+  expect([...selected]).toEqual(['c'])
+  expect(reload).toHaveBeenCalledTimes(1)
+})
+
 it('shows nothing until a row on screen is ticked', () => {
   expect(open([]).w.find('.bulk').exists()).toBe(false)
   expect(open(['hidden']).w.find('.bulk').exists()).toBe(false)
