@@ -183,3 +183,12 @@ it('whole: moves the focus past the rows from the skip link', async () => {
   expect(end?.textContent).toBe(t('shownList.end'))
   expect(end!.compareDocumentPosition(wrapper.get('ul').element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
 })
+
+it('draws no search box with `noSearch`, and keeps the skip link', () => {
+  const wrapper = mount(ShownList as unknown as Component, {
+    props: { items: names(25), label: '列', text: (s: string) => s, whole: true, skip: true, noSearch: true },
+    global: { plugins: [i18n, OpenVue] },
+  })
+  expect(wrapper.find('input').exists()).toBe(false)
+  expect(wrapper.get('.skip-list').text()).toBe(t('shownList.skip'))
+})

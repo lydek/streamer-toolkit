@@ -8,7 +8,7 @@
       <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
       <template #hint>{{ t('hotkeys.globalHint') }}</template>
     </FormRow>
-    <ShownList whole ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
+    <ShownList whole skip ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
     <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
       <li v-for="(k, i) in items" :key="hotkeys.indexOf(k)">
         <span class="what">
