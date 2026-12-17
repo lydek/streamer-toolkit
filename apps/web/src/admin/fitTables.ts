@@ -22,6 +22,12 @@ function keepShortColumns(card: HTMLElement, table: HTMLTableElement) {
   if (table.offsetWidth > card.clientWidth) cells.forEach((cell) => cell.removeAttribute('data-short'))
 }
 
+/** What a measurement depends on besides the rows: the room, and the widths the table and its columns came out at. */
+function widths(card: HTMLElement, table: HTMLElement) {
+  const columns = [...(table.querySelector('tr')?.children ?? [])].map((cell) => (cell as HTMLElement).offsetWidth)
+  return [card.clientWidth, table.offsetWidth, ...columns].join()
+}
+
 /**
  * Marks each table card under `root` whose table fits it with `data-fits`. Only a marked card drops `overflow-x: auto`
  * (style.css), which would bind the sticky column names to the card instead of the page; a wider table keeps it and
@@ -29,23 +35,40 @@ function keepShortColumns(card: HTMLElement, table: HTMLTableElement) {
  */
 export function useFittingTables(root: Ref<HTMLElement | undefined>) {
   if (typeof ResizeObserver === 'undefined') return
-  const mark = () =>
+  // Measuring takes the marks off every row and lays the table out twice, so a table is measured again only when
+  // nodes changed inside it, or a resize moved its widths. A change outside it is not measured for at all: even reading
+  // a width then would lay the whole table out, and one that does move the table comes back as a resize.
+  const measured = new WeakMap<HTMLElement, string>()
+  const changed = new Set<Node>()
+  let frame = 0
+  const mark = (resized = false) => {
+    cancelAnimationFrame(frame)
+    frame = 0
     root.value?.querySelectorAll<HTMLElement>('.tbl-wrap').forEach((card) => {
       const table = card.querySelector<HTMLElement>(':scope > .table')
       if (table) {
         // Observing an element twice does nothing. The table too: rows that grow past the card resize only it.
         sizes.observe(card)
         sizes.observe(table)
+        const known = measured.get(table)
+        if (known && ![...changed].some((node) => table.contains(node)) && (!resized || known === widths(card, table))) return
       }
       // Measured without the marks, or a table they once fitted in would keep them as its own width.
       table?.querySelectorAll('[data-short]').forEach((cell) => cell.removeAttribute('data-short'))
       const fits = !!table && table.offsetWidth <= card.clientWidth
       card.toggleAttribute('data-fits', fits)
       if (fits && table instanceof HTMLTableElement) keepShortColumns(card, table)
+      if (table) measured.set(table, widths(card, table))
     })
-  const sizes = new ResizeObserver(mark)
+    changed.clear()
+  }
+  const sizes = new ResizeObserver(() => mark(true))
   // Tables that arrive after the page does (loaded rows, a v-if).
-  const added = new MutationObserver(mark)
+  // Once a frame, however many changes a render makes.
+  const added = new MutationObserver((records) => {
+    for (const record of records) changed.add(record.target)
+    frame ||= requestAnimationFrame(() => mark())
+  })
   onMounted(() => {
     if (!root.value) return
     added.observe(root.value, { childList: true, subtree: true })
@@ -54,5 +77,6 @@ export function useFittingTables(root: Ref<HTMLElement | undefined>) {
   onBeforeUnmount(() => {
     sizes.disconnect()
     added.disconnect()
+    cancelAnimationFrame(frame)
   })
 }

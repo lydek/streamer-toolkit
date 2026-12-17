@@ -74,10 +74,10 @@
         <div v-else-if="!matches.length" class="tbl-wrap">
           <div class="empty" role="status"><i class="pi pi-search" aria-hidden="true"></i><b>{{ t('counter.noMatch') }}</b></div>
         </div>
-        <!-- Hidden rows stay mounted: a row holds its settings as last saved. -->
-        <ul v-show="counters?.length && matches.length" class="ctr-list">
+        <!-- Only the rows on screen are mounted, and those that were used: a row holds what is typed in it and the saves under way. -->
+        <ul v-show="counters?.length && matches.length" class="ctr-list" @focusin="touch">
           <CounterRow
-            v-for="c in counters ?? []"
+            v-for="c in mounted"
             :key="c.id"
             v-show="shown.has(c.id)"
             :data-id="c.id"
@@ -143,7 +143,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
@@ -205,6 +205,12 @@ const matches = computed(() =>
   (counters.value ?? []).filter((c) => !q.value || [c.name, c.command].some((s) => s.toLowerCase().includes(q.value))),
 )
 const shown = computed(() => new Set((q.value || showAll.value ? matches.value : matches.value.slice(0, 10)).map((c) => c.id)))
+const touched = reactive(new Set<string>())
+const mounted = computed(() => (counters.value ?? []).filter((c) => shown.value.has(c.id) || touched.has(c.id)))
+function touch(e: FocusEvent) {
+  const id = (e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
+  if (id) touched.add(id)
+}
 const saved = (c: Schemas['CounterBody']) => (counters.value = counters.value?.map((x) => (x.id === c.id ? c : x)))
 async function expand() {
   const first = matches.value[10]

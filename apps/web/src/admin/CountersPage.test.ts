@@ -206,6 +206,16 @@ describe('CountersPage', () => {
     expect(wrapper.text()).toContain(t('counter.noMatch'))
   })
 
+  it('mounts only the rows on screen, and keeps a row that was used', async () => {
+    counters = Array.from({ length: 30 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
+    const w = await page()
+    expect(w.findAll('li.counter')).toHaveLength(10)
+    await w.get('[data-id="c2"]').trigger('focusin')
+    await w.get('input[type="search"]').setValue('cmd30')
+    expect(w.findAll('li.counter').map((r) => r.attributes('data-id'))).toEqual(['c2', 'c30'])
+    expect(w.get('[data-id="c2"]').isVisible()).toBe(false)
+  })
+
   it('deletes a counter after confirming', async () => {
     const wrapper = await page()
     await wrapper.get(`[aria-label="${t('counter.deleteFor', { name: '死亡次數' })}"]`).trigger('click')
