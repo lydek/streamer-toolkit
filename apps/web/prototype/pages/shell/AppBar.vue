@@ -1,8 +1,8 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled }">
-    <div class="bar-top">
-      <span class="brand">
+  <header ref="bar" class="app-bar" :class="{ scrolled, compact: compactAt !== null }" :style="compactAt === null ? undefined : { '--appbar-cut': `${compactAt}px` }">
+    <div ref="barTop" class="bar-top">
+      <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
         <span class="brand-text">
@@ -26,10 +26,11 @@
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
       <div class="bar-status">
-        <!-- 模式, one button each. A narrower bar names only the one in use; a phone shows icons only. -->
+        <!-- 模式, one button each; those that would add a line to the bar wait behind "More". A narrower bar names only
+             the one in use; a phone shows icons only. -->
         <div v-if="modes.length && !hidden.has('/modes')" class="modes" role="group" :aria-label="t('pages.modes.name')">
           <button
-            v-for="m in modes"
+            v-for="m in shownModes"
             :key="m.id"
             type="button"
             :aria-pressed="activeMode === m.id"
@@ -41,6 +42,19 @@
           >
             <i :class="`pi pi-${m.icon}`" aria-hidden="true"></i><span>{{ m.name }}</span>
           </button>
+          <button
+            v-if="moreModes.length"
+            type="button"
+            aria-haspopup="menu"
+            aria-controls="modes-more"
+            :aria-expanded="modesMoreOpen"
+            :aria-label="t('nav.more')"
+            :title="t('nav.more')"
+            @click="modesMenu?.toggle($event)"
+          >
+            <i class="pi pi-ellipsis-h" aria-hidden="true"></i>
+          </button>
+          <Menu id="modes-more" ref="modesMenu" :model="modeItems" popup @show="modesMoreOpen = true" @hide="modesMoreOpen = false" />
         </div>
         <!-- One pill. Twitch's view: live since when and for how many viewers, or ended; nothing until Twitch has
              answered. Then what OBS is sending out, which can start before Twitch reports live; nothing while idle. -->
@@ -223,11 +237,12 @@ import StatusLight from '../../../src/admin/StatusLight.vue'
 import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from '../../../src/admin/dock'
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
+import { canPinTop } from '../../../src/admin/pinTop'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
-import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from '../../../src/admin/tabs'
+import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab, visibleModes } from '../../../src/admin/tabs'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -239,6 +254,49 @@ const toast = useToast()
 const { live, pending, twitch, obs, unused } = useAppEventsState()
 const { modes, active: activeMode } = useModes()
 const { applying, apply } = useApplyMode()
+
+// As many mode buttons as add no line to the bar; the one in use always keeps its button.
+const barTop = ref<HTMLElement>()
+const brandEl = ref<HTMLElement>()
+const modesShown = ref(Infinity)
+const shownModes = computed(() => visibleModes(modes.value, modesShown.value, activeMode.value))
+const moreModes = computed(() => modes.value.filter((m) => !shownModes.value.includes(m)))
+const modesMenu = ref<InstanceType<typeof Menu>>()
+const modesMoreOpen = ref(false)
+const modeItems = computed<MenuItem[]>(() =>
+  moreModes.value.map((m) => ({
+    label: m.name,
+    icon: `pi pi-${m.icon}`,
+    disabled: live.value.obsState?.scene == null || !!applying.value,
+    command: () => void apply(m),
+  })),
+)
+let modesRun = 0
+async function fitModes() {
+  const row = barTop.value
+  if (!row) return
+  const run = ++modesRun
+  // Nothing paints between the tries: each await is a microtask.
+  const height = async (n: number) => {
+    modesShown.value = n
+    await nextTick()
+    return row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight
+  }
+  const base = await height(1)
+  if (run !== modesRun) return
+  const fits = async (n: number) => (await height(n)) <= base
+  let low = 1
+  let high = modes.value.length
+  // All of them first: without "More" they can fit where one fewer with it does not.
+  if (await fits(high)) return
+  high--
+  while (low < high && run === modesRun) {
+    const mid = (low + high + 1) >> 1
+    if (await fits(mid)) low = mid
+    else high = mid - 1
+  }
+  if (run === modesRun) modesShown.value = low
+}
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
 const now = ref(Date.now())
@@ -487,9 +545,36 @@ watch([pinned, () => tabBar.position, pending.counts], () => void fit())
 
 const bar = ref<HTMLElement>()
 const scrolled = ref(false)
-const onScroll = () => (scrolled.value = window.scrollY > 0)
+// A large text size, in a window that would pin a page's title at 100%, keeps only the first row while the page is
+// scrolled: the tabs are clipped away, not removed, so nothing moves. A phone's tabs are the bottom bar.
+const compactAt = ref<number | null>(null)
+function setBarHeight() {
+  document.documentElement.style.setProperty('--appbar-h', `${compactAt.value ?? bar.value?.offsetHeight ?? 0}px`)
+}
+function onScroll() {
+  scrolled.value = window.scrollY > 0
+  const el = bar.value
+  const tabs = tabsEl.value
+  const compact =
+    !!el &&
+    !!tabs &&
+    !canPinTop() &&
+    innerHeight >= 42 * 16 &&
+    !phone.matches &&
+    tabBar.position !== 'bottom' &&
+    window.scrollY > el.offsetHeight
+  compactAt.value = compact ? tabs.offsetTop : null
+  setBarHeight()
+}
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
+let modesObserver: ResizeObserver | undefined
+// Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use.
+watch(
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused],
+  () => void fitModes(),
+  { flush: 'post' },
+)
 
 onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -497,7 +582,7 @@ onMounted(() => {
   // The bar at the bottom (App.vue) too: --bottom-tabs-h, 0 while the tabs are at the top.
   const bottomTabs = document.getElementById('bottom-tabs')
   barObserver = new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--appbar-h', `${bar.value?.offsetHeight ?? 0}px`)
+    onScroll()
     document.documentElement.style.setProperty('--bottom-tabs-h', `${bottomTabs?.offsetHeight ?? 0}px`)
   })
   if (bar.value) barObserver.observe(bar.value)
@@ -508,6 +593,17 @@ onMounted(() => {
     revealSubTab()
   })
   if (tabsEl.value) tabsObserver.observe(tabsEl.value)
+  // The row's width, and the name's size for a new text size; the row's height follows the fit itself.
+  let size = ''
+  modesObserver = new ResizeObserver(() => {
+    const next = `${barTop.value?.clientWidth} ${brandEl.value?.offsetHeight} ${getComputedStyle(document.documentElement).fontSize}`
+    if (next === size) return
+    size = next
+    modesMenu.value?.hide()
+    void fitModes()
+  })
+  if (barTop.value) modesObserver.observe(barTop.value)
+  if (brandEl.value) modesObserver.observe(brandEl.value)
   void nextTick(revealSubTab)
 })
 onBeforeUnmount(() => {
@@ -516,6 +612,7 @@ onBeforeUnmount(() => {
   wideQuery.removeEventListener('change', onWide)
   barObserver?.disconnect()
   tabsObserver?.disconnect()
+  modesObserver?.disconnect()
   document.documentElement.style.removeProperty('--appbar-h')
   document.documentElement.style.removeProperty('--bottom-tabs-h')
 })
@@ -537,6 +634,11 @@ onBeforeUnmount(() => {
   box-shadow:
     0 1px 0 var(--p-surface-800),
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
+}
+
+/* The tabs come back while the keyboard is on them. */
+.app-bar.compact:not(:has(:is(.tabs, .sub-tabs) :focus-visible)) {
+  clip-path: inset(0 0 calc(100% - var(--appbar-cut)) 0);
 }
 
 .bar-top {

@@ -2,9 +2,9 @@
   <!-- The layout of every full page (usage in page.ts). -->
   <main ref="root">
     <!-- Title and page tabs stay under the app bar while the page scrolls (wide and tall enough windows). -->
-    <div ref="top" class="page-top">
+    <div ref="top" class="page-top" :class="{ pinned, 'head-focus': headFocus }">
     <!-- The page tab's name and icon; home is the 首頁 tab or Alt+←, so there is no back button. -->
-    <header class="page-header">
+    <header class="page-header" @focusin="onHeadFocus" @focusout="headFocus = false">
       <!-- Icon and title stay side by side; a long status line wraps under the title, not the title under the icon. -->
       <div class="title">
         <span v-if="icon" class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
@@ -141,13 +141,24 @@ async function grant() {
 // elements and anchor targets land below it instead of under it. The height needed is counted in text sizes (672px at
 // 100%, 1008px at 150%), which a media query cannot see; a new text size resizes the block, so the observer runs this.
 const top = ref<HTMLElement>()
+const pinned = ref(false)
+// Only focus the user moves: the page's own focus on opening would hold the title out for the whole visit.
+const headFocus = ref(false)
+let opened = false
+function onHeadFocus(e: FocusEvent) {
+  headFocus.value = opened && (e.target as Element).matches(':focus-visible')
+}
+onMounted(() => setTimeout(() => (opened = true)))
 const setTopHeight = () => {
   const el = top.value
   if (!el) return
   const root = document.documentElement
-  const pinned = canPinTop()
-  el.classList.toggle('pinned', pinned)
-  root.style.setProperty('--page-top-h', `${pinned ? el.offsetHeight : 0}px`)
+  pinned.value = canPinTop()
+  // With page tabs, only they stay pinned: the title above them slides under the app bar (--page-head-h).
+  const tabs = el.querySelector<HTMLElement>('.page-tabs')
+  const head = pinned.value && tabs ? Math.max(0, tabs.getBoundingClientRect().top - el.getBoundingClientRect().top - 8) : 0
+  root.style.setProperty('--page-head-h', `${head}px`)
+  root.style.setProperty('--page-top-h', `${pinned.value ? el.offsetHeight - head : 0}px`)
 }
 // The notices under it (a service down, missing scopes) are --page-notes-h, so a page sized to the window (ScenesPage,
 // ObsSourcesPage) leaves room for them. They come and go with the services, which resizes neither the pinned block nor
@@ -184,6 +195,7 @@ onBeforeUnmount(() => {
   removeEventListener('resize', setTopHeight)
   removeEventListener('resize', setNotesHeight)
   document.documentElement.style.removeProperty('--page-top-h')
+  document.documentElement.style.removeProperty('--page-head-h')
   document.documentElement.style.removeProperty('--page-notes-h')
 })
 
@@ -218,11 +230,16 @@ onMounted(() => {
 /* Short or narrow windows (setTopHeight) let it scroll away to keep room for the page. */
 .page-top.pinned {
   position: sticky;
-  top: var(--appbar-h, 0px);
+  top: calc(var(--appbar-h, 0px) - var(--page-head-h, 0px));
   z-index: 2;
   margin-top: -0.5rem;
   padding-top: 0.5rem;
   background: var(--p-surface-950);
+}
+
+/* A keyboard user on a header control sees it: the title comes back out from under the app bar. */
+.page-top.pinned.head-focus {
+  top: var(--appbar-h, 0px);
 }
 
 .page-header {

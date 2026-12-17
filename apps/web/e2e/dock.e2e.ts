@@ -49,8 +49,16 @@ async function open(page: Page, saved: { open: boolean; width: number } | null =
 const chatButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: zh.dock.title, exact: true })
 const panel = (page: Page) => page.getByRole('complementary', { name: zh.dock.title })
 
-test('docked by default, and the pages still fit; closing saves it, and opening docks it again', async ({ page }) => {
+test('a panel never saved starts closed under 1440px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
+  const puts = await open(page)
+  await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(panel(page)).toHaveCount(0)
+  expect(puts).toEqual([])
+})
+
+test('docked by default, and the pages still fit; closing saves it, and opening docks it again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
   const puts = await open(page)
   await expect(panel(page)).toBeVisible()
   await expect(chatButton(page)).toHaveAttribute('aria-expanded', 'true')
