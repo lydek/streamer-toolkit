@@ -361,3 +361,35 @@ it('deletes the ticked songs one by one after a second press', async () => {
   expect(del.mock.calls.map((c) => (c[1] as { params: { path: { id: string } } }).params.path.id)).toEqual(['s1', 's2'])
   expect(w.findAll('[data-song]')).toHaveLength(0)
 })
+
+it('keeps the bar over ticks that a page turn or a search took off screen, and deletes none of them', async () => {
+  library.songs = Array.from({ length: 120 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`))
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const w = await open()
+  await w.get('[data-select-all] input').setValue(true)
+  await w.get('[data-page="1"]').trigger('click')
+  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
+  expect(w.get('[data-bulk-delete]').attributes('disabled')).toBeDefined()
+  await w.get('input[type="search"]').setValue('不存在的歌')
+  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
+  expect(del).not.toHaveBeenCalled()
+})
+
+it('shows how far a bulk delete is, can stop it, and gives the focus to the search box after', async () => {
+  const answers: (() => void)[] = []
+  const del = vi.spyOn(client, 'DELETE').mockImplementation(
+    (() => new Promise((r) => answers.push(() => r({ response: new Response(null, { status: 204 }) })))) as never,
+  )
+  const w = await open()
+  await w.get('[data-select-all] input').setValue(true)
+  await w.get('[data-bulk-delete]').trigger('click')
+  await w.get('[data-bulk-confirm]').trigger('click')
+  await flushPromises()
+  expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.progress', { done: 0, total: 2 }))
+  await w.get('[data-bulk-stop]').trigger('click')
+  answers.shift()!()
+  await flushPromises()
+  expect(del).toHaveBeenCalledTimes(1)
+  expect(w.find('[data-bulk-stop]').exists()).toBe(false)
+  expect(document.activeElement).toBe(w.get('input[type="search"]').element)
+})
