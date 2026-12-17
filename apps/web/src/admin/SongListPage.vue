@@ -29,19 +29,20 @@
           />
         </div>
         <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
-        <table v-else class="table">
+        <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
+        <table v-if="songs.length" class="table">
           <thead>
             <tr>
-              <th scope="col">{{ t('songList.title') }}</th>
-              <th scope="col">{{ t('songList.artist') }}</th>
-              <th scope="col">{{ t('songList.category') }}</th>
-              <th scope="col">{{ t('songList.lastSung') }}</th>
-              <th scope="col" class="num">{{ t('songList.requested') }}</th>
+              <SortTh column="title" :sort="sort" @sort="resort">{{ t('songList.title') }}</SortTh>
+              <SortTh column="artist" :sort="sort" @sort="resort">{{ t('songList.artist') }}</SortTh>
+              <SortTh column="category" :sort="sort" @sort="resort">{{ t('songList.category') }}</SortTh>
+              <SortTh column="last_sung" first="desc" :sort="sort" @sort="resort">{{ t('songList.lastSung') }}</SortTh>
+              <SortTh column="requested" first="desc" class="num" :sort="sort" @sort="resort">{{ t('songList.requested') }}</SortTh>
               <th scope="col"><span class="sr-only">{{ t('songList.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in visible" :key="s.id" :data-song="s.id">
+            <tr v-for="s in rows" :key="s.id" :data-song="s.id">
               <th scope="row">
                 {{ s.title }}
                 <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
@@ -159,7 +160,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, shallowRef, watch, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -170,6 +171,10 @@ import { lastSungText } from './lastSung'
 import { revealFocus } from './revealFocus'
 import { useSingingBooth } from './singingBooth'
 import { errorToast, successToast } from './toasts'
+import SortTh from './SortTh.vue'
+import TablePager from './TablePager.vue'
+import { sortSongs, type SongSort } from './songSort'
+import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import { vFilled } from './validity'
 
 type Song = Schemas['SongView']
@@ -297,6 +302,34 @@ const visible = computed(() => {
   return q ? songs.value.filter((s) => `${s.title} ${s.artist} ${categoryName(s.category_id)}`.toLowerCase().includes(q)) : songs.value
 })
 
+// The Host gives the whole list, in its own order (by title): sorting and paging happen here.
+const DEFAULT_SORT: SongSort = { by: 'title', order: 'asc' }
+const sort = shallowRef(DEFAULT_SORT)
+const page = ref(0)
+const size = ref(DEFAULT_PAGE_SIZE)
+const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
+  { value: 'title', label: t('songList.title'), first: 'asc' },
+  { value: 'artist', label: t('songList.artist'), first: 'asc' },
+  { value: 'category', label: t('songList.category'), first: 'asc' },
+  { value: 'last_sung', label: t('songList.lastSung'), first: 'desc' },
+  { value: 'requested', label: t('songList.requested'), first: 'desc' },
+])
+const sorted = computed(() =>
+  sort.value.by === DEFAULT_SORT.by && sort.value.order === DEFAULT_SORT.order ? visible.value : sortSongs(visible.value, sort.value, categoryName),
+)
+// Deleting the last row of the last page leaves the page before it.
+const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
+const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
+watch(query, () => (page.value = 0))
+function resort(next: SongSort) {
+  sort.value = next
+  page.value = 0
+}
+function resize(n: number) {
+  size.value = n
+  page.value = 0
+}
+
 function skipText(s: Schemas['ImportSkipped']) {
   const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
   return `${where}：${t(`songList.skip.${s.reason}`)}`
@@ -352,20 +385,31 @@ async function saveSong() {
   busy.value = true
   failed.value = ''
   const body = { title: draft.title, artist: draft.artist, category_id: draft.category_id || null, youtube_url: draft.youtube_url }
+  let added: string | undefined
   try {
     const id = editing.value?.id
-    await api(
-      id
-        ? client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body })
-        : client.POST('/api/admin/song-list/songs', { body }),
-    )
+    if (id) await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
+    else added = (await api(client.POST('/api/admin/song-list/songs', { body })))?.id
     songDialog.value?.close()
     await load()
+    if (added) reveal(added)
   } catch (e) {
     failed.value = message(e)
   } finally {
     busy.value = false
   }
+}
+
+/** Turns to the page a new song landed on. */
+function reveal(id: string) {
+  if (!visible.value.some((s) => s.id === id)) query.value = ''
+  // After the query's watcher has gone back to the first page.
+  void nextTick(() => {
+    const at = sorted.value.findIndex((s) => s.id === id)
+    if (at < 0) return
+    page.value = Math.floor(at / size.value)
+    void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-song]')].find((r) => r.dataset.song === id))
+  })
 }
 
 async function deleteSong() {
@@ -506,6 +550,10 @@ load().catch((e: unknown) => (loadFailed.value = message(e)))
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+.list-pager {
+  padding-inline: 0.75rem;
 }
 
 .num {
