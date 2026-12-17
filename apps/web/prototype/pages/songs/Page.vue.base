@@ -950,12 +950,14 @@ p {
 /* Side column */
 .add-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 0.75rem 1rem 1rem;
 }
 
 .results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.125rem;
   margin: 0;
   padding: 0;
@@ -964,10 +966,19 @@ p {
 
 .results li {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.25rem 0.25rem 0.5rem;
   border-radius: 6px;
+}
+
+/* A long title wraps, and with no room left the add button goes under it; it stays inside the card. */
+.results .t {
+  flex: 1 1 6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .results li:hover {

@@ -277,12 +277,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* The button stays beside the sentence; the sentence wraps (old prototype .notice). */
-.banner.perm > span {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
 /* Room between the title or tabs and the page. Padding, not margin: --page-top-h is this block's offsetHeight,
    which counts padding only, so a pinned block still covers what scrolls under it. */
 .page-top {

@@ -31,6 +31,21 @@ test('adding a song by keyboard: type, tab to its + button, press Enter', async 
   }
 })
 
+test('at 320px and the largest text the add button of a match stays inside its card', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 768 })
+  await mockAdmin(page, { modules })
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
+  const songs = [{ id: 's1', title: '如果很多年以後我們在小小便當底下再次遇見', artist: '雨天製作所與深夜合唱團', category_id: null, youtube_url: null, last_sung_at: null, request_count: 0 }]
+  await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
+  await page.goto('/admin/songs')
+  const add = page.getByRole('region', { name: zh.songs.add })
+  await add.getByRole('searchbox', { name: zh.songs.search }).fill('如果')
+  await page.evaluate(() => (document.documentElement.style.fontSize = '150%'))
+  const plus = await add.locator('.results button').boundingBox()
+  const card = (await add.boundingBox())!
+  expect(plus!.x + plus!.width).toBeLessThanOrEqual(card.x + card.width)
+})
+
 test('two columns on a wide window, one from 800px down', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))

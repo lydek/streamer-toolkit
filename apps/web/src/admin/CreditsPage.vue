@@ -123,6 +123,8 @@ useLiveEvents(2000, (msg) => {
 
 .kinds {
   display: grid;
+  /* A kind with many names does not stretch the cards beside it. */
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: 1rem;
 }

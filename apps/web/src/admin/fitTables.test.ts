@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, it, test, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useFittingTables } from './fitTables'
+import { shortColumns, useFittingTables } from './fitTables'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -35,4 +35,18 @@ test('marks a card while its table fits, and unmarks it when the table outgrows 
   expect(card.attributes('data-fits')).toBeUndefined()
   page.unmount()
   vi.restoreAllMocks()
+})
+
+describe('shortColumns', () => {
+  it('names the columns whose longest value is short, and leaves out columns with no text', () => {
+    const rows = [
+      ['!discord', '歡迎加入 Discord：discord.gg/xxx', '所有人', ''],
+      ['!歌單', '歌單在這裡', ' 訂閱者 ', ''],
+    ]
+    expect([...shortColumns(rows)]).toEqual([0, 2])
+  })
+
+  it('is empty for a table with no rows', () => {
+    expect(shortColumns([]).size).toBe(0)
+  })
 })

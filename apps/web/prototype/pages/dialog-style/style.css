@@ -371,6 +371,13 @@ input[type='range'] {
   }
 }
 
+/* Columns of short values (fitTables.ts), where the columns are columns. */
+@container view not (max-width: 45rem) {
+  .tbl-wrap > .table [data-short] {
+    white-space: nowrap;
+  }
+}
+
 .tbl-wrap > .table tbody:last-child tr:last-child :is(th, td) {
   border-bottom: 0;
 }

@@ -832,6 +832,12 @@ onBeforeUnmount(() => {
   gap: 0.375rem;
 }
 
+@media (max-width: 360px) {
+  .stage-tabs > button {
+    padding-inline: 0.5rem;
+  }
+}
+
 .stage-tabs > button:focus-visible {
   outline-offset: -2px;
 }
