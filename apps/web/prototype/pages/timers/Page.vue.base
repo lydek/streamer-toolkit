@@ -15,6 +15,7 @@
         <BulkRows
           v-model:selected="picked"
           :items="items"
+          :all="timers"
           :disable="(tm) => api(client.PUT('/api/admin/bot/timers/{id}', { params: { path: { id: tm.id } }, body: { ...body(tm), enabled: false } }))"
           :remove="(tm) => api(client.DELETE('/api/admin/bot/timers/{id}', { params: { path: { id: tm.id } } }))"
           :reload="load"
