@@ -3,6 +3,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { controls, publish } from '../../world'
+import { before, grow, name, person } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -103,6 +104,9 @@ const feed: Schemas['FeedItem'][] = [
   { at: at('21:34'), viewer: '橘子', simulated: false, event: { kind: 'redemption', reward: '喝水提醒' }, result: { triggered: 'sound', sound: '喝水', media: null, outcome: 'queued', reason: null } },
   { at: at('21:31'), viewer: '莓莓', simulated: false, event: { kind: 'alert', alert: 'cheer', amount: 100 }, result: { triggered: 'alert', sound: null, media: null, outcome: 'sound_missing', reason: null } },
 ]
+
+feed.push(...grow<Schemas['FeedItem']>([], Infinity, (i) => ({ at: before(i + 1, 3), viewer: person(i), simulated: false, event: { kind: 'redemption', reward: name(i) }, result: null })))
+queues.alerts.waiting.push(...grow<Schemas['Waiting']>([], Infinity, (i) => ({ subject: { kind: 'alert', alert: 'follow', viewer: person(i) }, stage: 'alerts', showMs: 6000, onAir: true })))
 
 let alertSent = false
 

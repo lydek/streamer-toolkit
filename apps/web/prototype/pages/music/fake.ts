@@ -2,6 +2,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
+import { grow, name, song } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -14,6 +15,8 @@ let tracks = [
   ...named,
   ...Array.from({ length: 20 }, (_, i) => [`t${i + 4}`, `BGM ${String(i + 4).padStart(2, '0')}`, 150 + ((i * 17) % 90)] as const),
 ].map(([id, title, seconds]) => ({ id: id as string, title: title as string, duration_ms: seconds * 1000 }))
+
+tracks = grow(tracks, Infinity, (i) => ({ id: `tm${i}`, title: `${song(i).title} - ${song(i).artist}`, duration_ms: 150_000 + i * 1000 }))
 
 const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `t${from + i}`)
 let playlists: { id: string; name: string; tracks: string[] }[] = [
@@ -31,6 +34,9 @@ let rules: Schemas['SceneRuleBody'][] = [
   rule('opening', '開場音樂', ['開場', '結尾'], 'opening', false, 80),
   rule('game', '遊戲 BGM', ['遊戲畫面'], 'game', true, 35),
 ]
+
+playlists = grow(playlists, Infinity, (i) => ({ id: `pm${i}`, name: name(i), tracks: ids(4, 4 + (i % 18)) }))
+rules = grow(rules, Infinity, (i) => rule(`rm${i}`, name(i + 2), [name(i)], playlists[i % playlists.length]!.id, i % 2 === 0, 20 + i))
 
 const playlistOf = (p: (typeof playlists)[number]): Schemas['MusicPlaylist'] => ({
   ...p,

@@ -38,7 +38,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="v in shown" :key="v.login">
+            <tr v-for="v in rows" :key="v.login">
               <td :data-label="t('viewers.viewer')">
                 <span class="who"><ViewerAvatar :name="v.test ? t('viewers.roles.test') : v.name" :color="v.color" />{{ v.name }} <small class="muted">{{ v.login }}</small></span>
               </td>
@@ -91,6 +91,7 @@ import AuditList from './AuditList.vue'
 import RoleChip from './RoleChip.vue'
 import { TOTAL_VIEWERS, type Viewer, audit, groups, viewers } from './store'
 import ViewerDialog from './ViewerDialog.vue'
+import { many } from '../../many'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -137,6 +138,9 @@ const shown = computed(() => {
   const way = sort.value.order === 'asc' ? 1 : -1
   return found.sort((a, b) => way * (sort.value.by === 'checkins' ? a.checkins - b.checkins : a.name.localeCompare(b.name)))
 })
+
+// Only `?many` has more viewers than a page holds.
+const rows = computed(() => (many ? shown.value.slice(page.value * size.value, (page.value + 1) * size.value) : shown.value))
 
 const syncNote = ref<'offline' | 'scopes'>()
 const feature = FEATURES.find((f) => f.id === 'viewers')!

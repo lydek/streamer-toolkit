@@ -1,6 +1,7 @@
 // 聊天機器人: the old prototype's commands, timed messages and automatic replies. One fake serves the three pages.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
+import { at, grow, line, name, word } from '../../many'
 
 type Schemas = components['schemas']
 type Command = Schemas['BotCommandView'] & { reply_en?: string }
@@ -21,6 +22,8 @@ let commands = [
   command('歌單', '歌單在這裡：example.com/songs', { allowed: 'subscriber', cooldown_seconds: 60, enabled: false }),
 ]
 
+commands = grow(commands, Infinity, (i) => command(word(i), line(i), { allowed: at(['everyone', 'subscriber', 'moderator'] as const, i) }))
+
 const other = (module: string, name: string, allowed: Schemas['Allowed'] = 'everyone', fixed = false): Schemas['OtherCommandView'] => ({ module, name, allowed, fixed })
 const others = [
   other('checkin', '打卡'),
@@ -34,11 +37,15 @@ const others = [
   other('counter', '抓包 +1', 'moderator'),
 ]
 
+others.push(...grow<Schemas['OtherCommandView']>([], Infinity, (i) => other(at(['counter', 'music', 'songs', 'clips'], i), word(i + 60))))
+
 const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
 let timers: Schemas['BotTimerView'][] = [
   { id: 't1', name: 'Discord 宣傳', message: '還沒加入 Discord 嗎？輸入 !discord 看連結', every_minutes: 15, min_chat_lines: 10, enabled: true, next_at: soon(4) },
   { id: 't2', name: '喝水提醒', message: '大家記得喝水 💧', every_minutes: 30, min_chat_lines: 5, enabled: true, next_at: soon(12) },
 ]
+
+timers = grow(timers, Infinity, (i) => ({ id: `tm${i}`, name: name(i), message: line(i), every_minutes: 5 + (i % 12) * 5, min_chat_lines: i % 20, enabled: i % 4 > 0, next_at: soon(i) }))
 
 let greetings: Schemas['BotGreetings'] = {
   follow: { enabled: true, message: '謝謝 {觀眾} 的追隨，歡迎！' },

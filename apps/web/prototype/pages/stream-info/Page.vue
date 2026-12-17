@@ -110,6 +110,7 @@ import { servicesDown } from '../../../src/admin/status'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { filled, vFilled } from '../../../src/admin/validity'
+import { grow, line, name } from '../../many'
 
 // Twitch's limits, checked again by the Host.
 const TITLE_MAX = 140
@@ -118,11 +119,11 @@ const TAG_MAX_CHARS = 25
 const LANGUAGES = ['zh', 'en', 'ja', 'ko']
 
 // Per-mode templates have no contract yet: the old prototype's demo rows, memory only.
-const modes = reactive([
+const modes = reactive(grow([
   { name: '唱歌', icon: 'pi pi-microphone', title: '【唱歌】週二點歌夜 🎤 !點歌 開放中', category: 'Music', on: true },
   { name: '聊天', icon: 'pi pi-comments', title: '【雜談】今天聊什麼', category: 'Just Chatting', on: true },
   { name: '休息', icon: 'pi pi-moon', title: '', category: '', on: false },
-])
+], 8, (i) => ({ name: name(i), icon: 'pi pi-comments', title: line(i), category: 'Just Chatting', on: true })))
 
 const { t, te } = useI18n()
 const toast = useToast()

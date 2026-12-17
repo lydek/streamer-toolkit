@@ -155,6 +155,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { groups } from '../viewers/store'
+import { grow, line, login, person, word } from '../../many'
 
 const RULES = ['terms', 'links', 'repeats', 'emotes', 'caps', 'chars'] as const
 type Rule = (typeof RULES)[number]
@@ -212,13 +213,13 @@ const list = (id: 'terms' | 'urls', items: string[], clean: (v: string) => strin
 const lists = reactive([
   list(
     'terms',
-    ['廣告字詞', '買粉', '*爆雷*', '代刷', '加我好友', '點我領取', '免費小奇點', '刷觀看', 'follow4follow', '出售帳號', '私訊價格', '代練'],
+    grow(['廣告字詞', '買粉', '*爆雷*', '代刷', '加我好友', '點我領取', '免費小奇點', '刷觀看', 'follow4follow', '出售帳號', '私訊價格', '代練'], Infinity, word),
     (v) => v.trim(),
     (v) => v.replaceAll('*', '').trim() !== '',
   ),
   list(
     'urls',
-    ['twitch.tv', 'clips.twitch.tv', 'youtube.com', 'youtu.be'],
+    grow(['twitch.tv', 'clips.twitch.tv', 'youtube.com', 'youtu.be'], Infinity, (i) => `${login(i).replaceAll('_', '-')}.example.com`),
     // Down to the domain.
     (v) => v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0]!,
     (v) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v),
@@ -276,13 +277,13 @@ interface Handled {
   undo?: 'newer'
   undone?: 'done' | 'newer'
 }
-const recent = reactive<Handled[]>([
+const recent = reactive<Handled[]>(grow<Handled>([
   { at: '11/18 21:35', viewer: 'spam_bot_9', message: '便宜買粉 加我…', rule: 'terms', action: 'ban' },
   { at: '11/18 21:12', viewer: '小雨', message: '哈哈哈哈哈哈哈哈哈哈哈哈', rule: 'chars', action: 'timeout', duration: 30, unit: 's' },
   { at: '11/18 20:58', viewer: '路人甲', message: '看這裡 abc-shop.com', rule: 'links', action: 'delete' },
   { at: '11/18 20:41', viewer: '橘子', message: '晚安晚安', rule: 'repeats', action: 'timeout', duration: 1, unit: 'm', undo: 'newer' },
   { at: '11/17 22:03', viewer: 'spam_bot_3', message: '代刷找我', rule: 'terms', action: 'ban', failed: true },
-])
+], Infinity, (i) => ({ at: '11/16 21:00', viewer: person(i), message: line(i), rule: 'links', action: 'delete' })))
 const actionText = (r: Handled) =>
   r.action === 'timeout'
     ? t('chatFilter.timeoutFor', { action: t('chatFilter.actions.timeout'), n: r.duration, unit: t(`chatFilter.units.${r.unit}`) })

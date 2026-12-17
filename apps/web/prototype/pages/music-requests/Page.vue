@@ -82,6 +82,7 @@ import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { infoToast } from '../../../src/admin/toasts'
+import { grow, person, song } from '../../many'
 
 const MODES = ['audio', 'video']
 
@@ -96,7 +97,7 @@ const requests = ref<Songs['musicRequests']>([])
 if (import.meta.env.DEV) {
   void import('../../../src/admin/preview/songs').then((m) => {
     preview.value = m
-    requests.value = m.musicRequests.map((r) => ({ ...r }))
+    requests.value = grow(m.musicRequests.map((r) => ({ ...r })), Infinity, (i) => ({ title: `${song(i).title} - ${song(i).artist}`, viewer: person(i), length: '4:12', playing: false, tooLong: i % 7 === 3 }))
   })
 }
 

@@ -2,6 +2,7 @@
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
+import { before, grow, login, name, person } from '../../many'
 
 type S = components['schemas']
 const clip = (id: string, title: string, broadcasterName: string, seconds: number, labels: string[] = []): S['ClipInfo'] =>
@@ -21,6 +22,8 @@ const shoutout = (id: string, channelName: string, time: string, raid: boolean, 
   clip: title ? { id: `${id}-clip`, title, durationMs: 30_000 } : null,
 })
 let history = [shoutout('h1', 'nightowl_tw', at(21, 37), true, '神操作'), shoutout('h2', 'pianocat', at(20, 15), false)]
+player.queue.push(...grow<(typeof player.queue)[number]>([], Infinity, (i) => ({ entry: `qm${i}`, ...clip(`km${i}`, name(i), login(i), 15 + i) })))
+history = grow(history, Infinity, (i) => shoutout(`hm${i}`, login(i), before(i, 4), i % 3 === 0, i % 2 ? name(i) : undefined))
 let clipSettings: S['ClipSettings'] = { bufferSecs: 2, skipLabeled: true }
 let settings: S['ShoutoutSettings'] = { autoOnRaid: true, clipDays: 90, maxClipSecs: 60 }
 let next = 3
@@ -77,8 +80,8 @@ export default {
   },
   '/api/admin/shoutouts/suggestions': {
     get: () => ({
-      raiders: [{ login: 'momo_0802', name: 'momo_0802', viewers: 12 }],
-      past: [{ login: 'pianocat', name: 'pianocat', count: 2, lastAt: at(20, 15) }],
+      raiders: grow([{ login: 'momo_0802', name: 'momo_0802', viewers: 12 }], Infinity, (i) => ({ login: login(i), name: person(i), viewers: 40 - i })),
+      past: grow([{ login: 'pianocat', name: 'pianocat', count: 2, lastAt: at(20, 15) }], Infinity, (i) => ({ login: login(i + 20), name: person(i + 20), count: 1 + (i % 5), lastAt: before(i, 60) })),
     }),
   },
 } satisfies Handlers

@@ -1,6 +1,7 @@
 // 打卡名單 and its dialogs, with the old file's four demo viewers and 308 filler ones (312 in all, as its pager showed).
 import { Fail, type Handlers } from '../../contract'
 import type { components } from '../../../src/api/schema'
+import { amount, before, grow, login, many, name, person } from '../../many'
 
 type S = components['schemas']
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -15,8 +16,8 @@ const viewers = [
   viewer('v2', '阿凱', 'kai_0921', 30, 5, 10, businessDay()),
   viewer('v3', '莓莓', 'berry_b', 13, 3, 3, '2026-11-16'),
   viewer('v4', '橘子', 'orange_juice', 1, 1, 1, '2026-10-02'),
-  ...Array.from({ length: 308 }, (_, i) =>
-    viewer(`v${i + 5}`, `觀眾${i + 5}`, `viewer_${i + 5}`, 1 + (i % 9), i % 3, 1 + (i % 10), '2026-10-02'),
+  ...Array.from({ length: amount === null ? 308 : Math.max(0, amount - 4) }, (_, i) =>
+    viewer(`v${i + 5}`, many ? person(i) : `觀眾${i + 5}`, many ? login(i) : `viewer_${i + 5}`, 1 + (i % 9), i % 3, 1 + (i % 10), '2026-10-02'),
   ),
 ]
 let today = 24
@@ -28,10 +29,11 @@ const deductions: S['CheckinDeduction'][] = [
 let settings: S['CheckinSettingsBody'] = {
   allowed: 'everyone', card_slots: 10, command: '打卡', reset_hour: 6, time_zone: 'Asia/Taipei', reward_id: 'r-checkin',
 }
+deductions.push(...grow<S['CheckinDeduction']>([], Infinity, (i) => ({ id: `dm${i}`, viewer_id: `v${i + 5}`, user_name: person(i), amount: 1 + (i % 3), reason: name(i), deducted_at: before(i, 90) })))
 const at = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).toISOString()
 const failed = (event_id: string, user_name: string, time: string): S['CheckinDeadLetter'] =>
   ({ event_id, attempts: 5, error: 'database is locked', failed_at: time, occurred_at: time, user_name, reward_title: '每日打卡' })
-let dead = [failed('e1', '小雨', at(21, 5)), failed('e2', '路人甲', at(20, 47))]
+let dead = grow([failed('e1', '小雨', at(21, 5)), failed('e2', '路人甲', at(20, 47))], Infinity, (i) => failed(`em${i}`, person(i), before(i)))
 const recent = (viewer_id: string, user_name: string, stamps: number, minutes: number): S['CheckinRecent'] =>
   ({ viewer_id, user_name, stamps, card_slots: 10, occurred_at: new Date(Date.now() - minutes * 60_000).toISOString() })
 const find = (id: string) => viewers.find((v) => v.id === id)
@@ -85,6 +87,7 @@ export default {
   '/api/admin/checkin/settings': { get: () => settings, put: (_id, body) => (settings = body) },
   '/api/admin/checkin/rewards': {
     get: () => [
+      ...grow([], 44, (i) => ({ id: `r-many${i}`, title: name(i) })),
       { id: 'r-checkin', title: '每日打卡' },
       { id: 'r-song', title: '點歌' },
       { id: 'r-water', title: '喝水提醒' },

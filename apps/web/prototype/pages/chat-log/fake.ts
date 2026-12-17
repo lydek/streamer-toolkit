@@ -3,6 +3,7 @@
 import type { components } from '../../../src/api/schema'
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { grow, line, person } from '../../many'
 
 type Schemas = components['schemas']
 type Payload = Schemas['ChatMessagePayload'] & { returningDays?: number; demo?: 'log' | 'dock' | 'earlier'; demoEmote?: boolean; initial?: string }
@@ -116,6 +117,7 @@ let history = [
   ...panel,
   ...lines,
 ].sort((a, b) => a.sentAt.localeCompare(b.sentAt))
+history = grow(history, Infinity, (i) => message(person(i % 60), line(i), at(20 + (i % 3), i % 60, 16, i % 59), { demo: 'earlier' })).sort((a, b) => a.sentAt.localeCompare(b.sentAt))
 
 function event(kind: Schemas['LogEvent']['kind'], userName: string, sentAt: string, extra: Partial<Schemas['LogEvent']> & { cost?: number }, id = `ev-${kind}`) {
   return { id, kind, userName, at: sentAt, ...extra }
@@ -126,6 +128,8 @@ const events = [
   event('cheer', '阿凱', at(21, 35), { bits: 100, message: '加油' }),
   event('raid', 'nightowl_tw', at(21, 37), { viewers: 12 }),
 ]
+
+events.push(...grow<(typeof events)[number]>([], Infinity, (i) => event('redemption', person(i), at(20 + (i % 3), i % 60), { reward: line(i), cost: 200 }, `ev-many${i}`)))
 
 let pinned: Schemas['PinnedMessage'] | null = { messageId: 'pin-0', userName: 'streamer_demo', text: '今天唱歌回！點歌用頻道點數「點歌」' }
 const pin = (next: Schemas['PinnedMessage'] | null) => {
@@ -148,7 +152,7 @@ export default {
     },
   },
   '/api/admin/chat/periods': {
-    get: () => [16, 14].map((day) => ({ kind: 'stream' as const, from: at(20, 0, day), to: at(23, 30, day), firstAt: at(20, 0, day), messages: 128 })),
+    get: () => grow([16, 14], 120, (i) => 14 - i).map((day) => ({ kind: 'stream' as const, from: at(20, 0, day), to: at(23, 30, day), firstAt: at(20, 0, day), messages: 128 })),
   },
   '/api/admin/chat/gaps': {
     get: () => [

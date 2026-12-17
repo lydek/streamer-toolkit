@@ -1,6 +1,7 @@
 // 直播資訊: the old prototype's demo values.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
+import { grow, name, word } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -9,7 +10,8 @@ const known: Schemas['Category'][] = [
   { id: '509658', name: 'Just Chatting' },
   { id: '27471', name: 'Minecraft' },
 ]
-let info: Schemas['StreamInfo'] = { title: '【唱歌】週二點歌夜 🎤 !點歌 開放中', category: known[0]!, tags: ['中文', '唱歌', '點歌'], language: 'zh' }
+known.push(...grow<Schemas['Category']>([], Infinity, (i) => ({ id: `many-${i}`, name: name(i) })))
+let info: Schemas['StreamInfo'] = { title: '【唱歌】週二點歌夜 🎤 !點歌 開放中', category: known[0]!, tags: grow(['中文', '唱歌', '點歌'], 10, word), language: 'zh' }
 
 export default {
   '/api/admin/stream-info': {

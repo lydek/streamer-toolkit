@@ -3,6 +3,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
+import { at, grow, name } from '../../many'
 
 type Schemas = components['schemas']
 type Transform = Schemas['ItemTransform']
@@ -60,6 +61,8 @@ const BASE: Row[] = [
 ]
 
 const SCENES = ['開場', '遊戲畫面', '遊戲畫面（小窗）', '聊天', '唱歌', '唱歌（無鏡頭）', '畫畫', '合作連線', '比賽畫面', '休息中', '技術問題', '結尾', '結尾名單', '測試用']
+SCENES.push(...grow<string>([], 100, (i) => name(i + 30)))
+BASE.push(...grow<Row>([], 200, (i) => [name(i), at([BROWSER, TEXT, IMAGE], i), i % 3 > 0, i % 5 === 0, 40 + i * 20, 40 + i * 15, 320, 120]))
 const flat = () => ({ rotation: 0, flip_h: false, flip_v: false, crop: { top: 0, right: 0, bottom: 0, left: 0 }, bounds: 'none' }) satisfies Transform
 
 let nextId = 0
@@ -92,6 +95,7 @@ const inputs: (Schemas['Input'] & { kind?: string })[] = [
   { ...SOUNDING('音效', SCENES), kind: '瀏覽器', volumeDb: -8, muted: false, monitor: 'monitor_and_output' },
   { ...SOUNDING('Discord', ['合作連線', '比賽畫面']), kind: '應用程式音訊', volumeDb: -10, muted: true, monitor: 'monitor_only' },
 ]
+inputs.push(...grow<(typeof inputs)[number]>([], 100, (i) => ({ ...SOUNDING(name(i + 8), SCENES), kind: '應用程式音訊', volumeDb: -6 - i, muted: i % 4 === 1, monitor: 'off' })))
 const LEVELS = [-14, -16, -10, -8, -30, -40, -18]
 
 const itemOf = (i: Item): Schemas['SceneItem'] => ({
@@ -234,6 +238,8 @@ const placed: Placed[] = [
   { name: '排行榜', overlay: '/overlay/leaderboard/?board=bits&period=stream', scenes: ['遊戲畫面', '聊天'] },
 ]
 
+placed.push(...grow<Placed>([], 100, (i) => ({ name: name(i), overlay: at(placed, i).overlay, scenes: SCENES.slice(i % 20, (i % 20) + 6) })))
+
 let metering = false
 
 export function snapshot() {
@@ -242,7 +248,7 @@ export function snapshot() {
     metering = true
     // Like the Host, outside the event sequence: seq 0.
     setInterval(
-      () => publish('obs.meters', inputs.map((i, n) => ({ name: i.name, peakDb: LEVELS[n] })) satisfies Schemas['InputMeter'][], { seq: 0 }),
+      () => publish('obs.meters', inputs.map((i, n) => ({ name: i.name, peakDb: LEVELS[n % LEVELS.length] })) satisfies Schemas['InputMeter'][], { seq: 0 }),
       500,
     )
   }

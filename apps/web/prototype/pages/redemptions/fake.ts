@@ -2,6 +2,7 @@
 import { Fail, type Handlers } from '../../contract'
 import { publish } from '../../world'
 import type { components } from '../../../src/api/schema'
+import { amount, line, login, many, name, person } from '../../many'
 
 type Schemas = components['schemas']
 type Record_ = Schemas['RedemptionRecord']
@@ -25,11 +26,13 @@ const items: Record_[] = [
   row(5, at(20, 41), '小雨', 'r-checkin', '每日打卡', 100, '', 'fulfilled', [{ what: 'card', result: 'played' }]),
   row(6, at(20, 35), '路人甲', 'r-pillow', '丟枕頭', 300, '', 'fulfilled', [{ what: 'media', result: 'file_missing' }]),
   row(7, at(20, 20), '阿凱', 'r-song', '點歌', 500, '告白氣球 - 周杰倫', 'unfulfilled'),
-  ...Array.from({ length: 121 }, (_, i) => {
+  ...Array.from({ length: amount === null ? 121 : Math.max(0, amount - 7) }, (_, i) => {
     const [id, title, cost] = FILLER[i % FILLER.length]!
-    return row(8 + i, at(20, 13 - i * 7), `觀眾${8 + i}`, id, title, cost, '', i % 5 ? 'fulfilled' : 'canceled')
+    return row(8 + i, at(20, 13 - i * 7), many ? person(i) : `觀眾${8 + i}`, id, many && i % 11 === 5 ? name(i) : title, cost, many && i % 3 === 0 ? line(i) : '', i % 5 ? 'fulfilled' : 'canceled')
   }),
 ]
+
+if (many) for (const [i, r] of items.slice(7).entries()) r.user_login = login(i)
 
 export default {
   '/api/admin/redemptions': {

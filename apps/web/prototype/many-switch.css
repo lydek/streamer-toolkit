@@ -1,0 +1,83 @@
+.proto-amount {
+  position: fixed;
+  left: 2px;
+  bottom: 2px;
+  z-index: 900;
+  font-size: 0.75rem;
+  color: var(--p-text-color);
+}
+.proto-amount summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  min-width: 1.5rem;
+  padding: 0 0.25rem;
+  line-height: 1.5rem;
+  text-align: center;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 999px;
+  background: var(--p-content-background);
+  opacity: 0.6;
+}
+.proto-amount summary::-webkit-details-marker {
+  display: none;
+}
+.proto-amount[open] summary,
+.proto-amount summary:hover,
+.proto-amount summary:focus-visible {
+  opacity: 1;
+}
+.proto-amount > div {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  display: grid;
+  gap: 2px;
+  width: 9rem;
+  padding: 4px;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 8px;
+  background: var(--p-content-background);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}
+.proto-amount button,
+.proto-amount input {
+  font: inherit;
+  color: inherit;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+.proto-amount button {
+  cursor: pointer;
+  text-align: left;
+}
+.proto-amount button:hover {
+  border-color: var(--p-content-border-color);
+}
+.proto-amount button[aria-pressed='true'] {
+  color: var(--p-primary-color);
+  border-color: var(--p-primary-color);
+}
+.proto-amount form {
+  display: flex;
+  gap: 2px;
+}
+.proto-amount input {
+  min-width: 0;
+  flex: 1;
+  border-color: var(--p-content-border-color);
+}
+/* Above the tab bar, which is at the bottom on a phone. */
+@media (max-width: 600px) {
+  .proto-amount {
+    bottom: 4.75rem;
+  }
+}
+@media print {
+  .proto-amount {
+    display: none;
+  }
+}

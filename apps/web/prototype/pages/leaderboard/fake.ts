@@ -1,6 +1,7 @@
 // 排行榜: the old file's four boards, the same for every period.
 import type { Handlers } from '../../contract'
 import type { components } from '../../../src/api/schema'
+import { grow, person } from '../../many'
 
 type S = components['schemas']
 const rows: [S['BoardKind'], [string, number][]][] = [
@@ -11,7 +12,7 @@ const rows: [S['BoardKind'], [string, number][]][] = [
 ]
 const payload: S['LeaderboardPayload'] = {
   boards: (['stream', 'month', 'all'] as const).flatMap((period) =>
-    rows.map(([board, entries]) => ({ board, period, entries: entries.map(([name, value]) => ({ name, value })) })),
+    rows.map(([board, entries]) => ({ board, period, entries: [...entries, ...grow<[string, number]>([], 10 - entries.length, (i) => [person(i + 6), 10 - i])].map(([name, value]) => ({ name, value })) })),
   ),
 }
 

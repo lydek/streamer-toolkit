@@ -1,5 +1,6 @@
 // The old prototype's demo shortcuts. The contract has no hotkey operation yet, so they live here, in memory.
 import { reactive, ref } from 'vue'
+import { at, grow, word } from '../../many'
 
 /** [target group, targets] and the module the action needs, as the old prototype's ACTIONS. */
 export const ACTIONS = {
@@ -28,7 +29,7 @@ export interface Hotkey {
   failed?: boolean
 }
 
-export const hotkeys = reactive<Hotkey[]>([
+export const hotkeys = reactive<Hotkey[]>(grow<Hotkey>([
   { action: 'scene', target: '休息中', combo: 'Ctrl+Alt+1' },
   { action: 'bgmToggle', combo: 'Ctrl+Alt+P' },
   { action: 'bgmNext', combo: 'Ctrl+Alt+N', taken: true },
@@ -37,7 +38,7 @@ export const hotkeys = reactive<Hotkey[]>([
   { action: 'soundPlay', target: '歡呼', combo: 'Ctrl+Alt+S' },
   { action: 'rewardsPause', combo: 'Ctrl+Alt+R' },
   { action: 'unlock', combo: 'Ctrl+Shift+L' },
-])
+], Infinity, (i) => ({ action: at(['scene', 'soundPlay', 'counterUp', 'counterDown'] as const, i), target: word(i), combo: `Ctrl+Alt+Shift+F${i}` })))
 
 export const hotkeysOn = ref(true)
 

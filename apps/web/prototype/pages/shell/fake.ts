@@ -1,6 +1,7 @@
 // 模式: the old file's three modes, on the fake scenes' names.
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { grow, line, name } from '../../many'
 import type { components } from '../../../src/api/schema'
 
 type S = components['schemas']
@@ -40,6 +41,8 @@ let modes: S['Mode'][] = [
   },
   { id: 'break', name: '休息', icon: 'moon', scene: '休息中', sources: [], audio: [{ input: '麥克風', volume_db: null }], music: null, break_card: { action: 'show', minutes: 10 }, chat: '休息一下，馬上回來', clips: null, rewards: null },
 ]
+// Eight already wraps the app bar; more would cover every other page's list.
+modes = grow(modes, 8,(i) => ({ ...modes[2]!, id: `many-${i}`, name: name(i), chat: line(i) }))
 let next = 0
 let active: string | null = 'sing'
 const answer = () => ({ modes, active })
