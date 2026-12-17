@@ -4,7 +4,7 @@
     <div class="bot">
       <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <section class="tbl-wrap" aria-labelledby="bot-timers">
-        <ShownList whole ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
+        <ShownList ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
         <template #head>
           <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
         </template>
@@ -172,7 +172,7 @@ const EVERY = [5, 10, 15, 30, 60]
 const LINES = [3, 5, 10, 20]
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (tm: Timer) => boolean) => void }>('found')
 const toast = useToast()
 const timers = ref<Timer[]>([])
 const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)
@@ -193,7 +193,9 @@ function reveal() {
   // Read before the reset: revealFocus looks the row up only after the next tick.
   const id = added
   added = ''
-  if (id) void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${id}"] td:last-child button`))
+  if (!id) return
+  found.value?.reveal((tm) => tm.id === id)
+  void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${id}"] td:last-child button`))
 }
 // The dialog stays open while its content swaps, so `autofocus` does not fire again: the confirmation opens on 取消, going back lands on 刪除.
 function ask(on: boolean) {

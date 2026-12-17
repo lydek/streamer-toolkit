@@ -61,7 +61,7 @@
       <div class="split">
         <div class="column">
           <section v-if="clips" aria-labelledby="so-queue">
-            <ShownList :items="clips.queue" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
+            <ShownList more :items="clips.queue" head-class="sec-head" :label="t('shoutouts.searchQueue')" :text="(c) => `${c.title} ${c.broadcasterName}`">
             <template #head>
               <h3 id="so-queue">{{ t('shoutouts.queueHeading') }} <span class="count">{{ clips.queue.length }}</span></h3>
             </template>
@@ -203,7 +203,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
-import ShownList from '../../../src/admin/ShownList.vue'
+import ShownList from '../shell/ShownList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'

@@ -69,7 +69,7 @@
         </FormRow>
         <FormRow v-if="categories.length" :label="t('songRules.open')" label-id="sr-open" end>
           <div class="open-categories">
-          <ShownList :items="categories" whole skip no-search :label="t('songRules.open')" :text="(c) => c.name">
+          <ShownList :items="categories" skip no-search :label="t('songRules.open')" :text="(c) => c.name">
           <template #default="{ items: shownCategories }">
           <div class="chips" role="group" aria-labelledby="sr-open">
             <Button

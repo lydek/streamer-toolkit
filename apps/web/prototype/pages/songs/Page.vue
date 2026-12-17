@@ -87,7 +87,7 @@
         </section>
 
         <section class="sb-queue" aria-labelledby="song-queue">
-          <ShownList
+          <ShownList more
             :items="reviewsOnly ? [] : board.queued"
             :label="t('songs.searchQueue')"
             :text="requestText"
@@ -330,7 +330,7 @@ import BoothChip from '../../../src/admin/BoothChip.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import type { Board, Library, Request, Song } from './extra'
 import FullPage from '../../../src/admin/FullPage.vue'
-import ShownList from '../../../src/admin/ShownList.vue'
+import ShownList from '../shell/ShownList.vue'
 import { preparable, useSingingBooth } from '../../../src/admin/singingBooth'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'

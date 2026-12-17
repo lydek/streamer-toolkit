@@ -172,8 +172,8 @@ import CheckinImport from '../../../src/admin/CheckinImport.vue'
 import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from '../../../src/admin/checkins'
 import SortTh from '../../../src/admin/SortTh.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
-import TablePager from '../../../src/admin/TablePager.vue'
-import { DEFAULT_PAGE_SIZE, sortQuery } from '../../../src/admin/tableSort'
+import TablePager from '../shell/TablePager.vue'
+import { sortQuery } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
@@ -200,7 +200,7 @@ const today = ref(localDate())
 /** Day the buttons register: today, or a past day to back-fill. */
 const date = ref(today.value)
 const pageIndex = ref(0)
-const size = ref(DEFAULT_PAGE_SIZE)
+const size = ref(10)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()

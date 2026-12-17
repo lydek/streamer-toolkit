@@ -1,0 +1,119 @@
+<template>
+  <!-- The bar above a paged table: page size, the page (a list to jump by), previous and next. On a narrow page the
+       table's headings are gone, so the bar also holds the sort. Nothing to page or sort: nothing is drawn. -->
+  <nav v-if="total > 0" ref="root" class="pager" :class="{ 'sort-only': !paged }" :aria-label="t('redemption.pages')">
+    <span class="sorter">
+      <Select
+        :model-value="sort.by"
+        :options="columns"
+        option-label="label"
+        option-value="value"
+        :aria-label="t('pager.sortBy')"
+        data-sort-by
+        @update:model-value="sortBy"
+      />
+      <Button
+        :icon="sort.order === 'asc' ? 'pi pi-sort-amount-up' : 'pi pi-sort-amount-down'"
+        text
+        :aria-label="t(sort.order === 'asc' ? 'pager.asc' : 'pager.desc')"
+        data-sort-order
+        @click="emit('sort', nextSort(sort, sort.by, sort.order))"
+      />
+    </span>
+    <template v-if="paged">
+      <Select
+        :model-value="size"
+        :options="sizeOptions"
+        option-label="label"
+        option-value="value"
+        :aria-label="t('pager.size')"
+        data-page-size
+        @update:model-value="(n: number) => emit('size', n)"
+      />
+      <Select
+        :model-value="page"
+        :options="pageOptions"
+        option-label="label"
+        option-value="value"
+        :aria-label="t('pager.jump')"
+        data-page-jump
+        @update:model-value="(n: number) => emit('page', n)"
+      />
+      <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text data-page="-1" :disabled="page <= 0" @click="turn(-1)" />
+      <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text data-page="1" :disabled="page + 1 >= pages" @click="turn(1)" />
+    </template>
+  </nav>
+</template>
+
+<script setup lang="ts" generic="C extends string">
+import Button from 'openvue/button'
+import Select from 'openvue/select'
+import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { PAGE_SIZES, type SortColumn, type TableSort, nextSort } from './tableSort'
+
+const props = defineProps<{
+  /** 0 for the first page. */
+  page: number
+  size: number
+  /** Rows over all pages. */
+  total: number
+  sort: TableSort<C>
+  columns: SortColumn<C>[]
+}>()
+const emit = defineEmits<{ page: [number]; size: [number]; sort: [TableSort<C>] }>()
+const { t } = useI18n()
+const root = ref<HTMLElement>()
+
+// Up to the smallest size there is one page whatever is chosen.
+const paged = computed(() => props.total > PAGE_SIZES[0]!)
+const pages = computed(() => Math.max(1, Math.ceil(props.total / props.size)))
+const sizeOptions = computed(() => PAGE_SIZES.map((value) => ({ value, label: t('pager.rows', { n: value }) })))
+const pageOptions = computed(() =>
+  Array.from({ length: pages.value }, (_, value) => ({ value, label: t('redemption.page', { page: value + 1, pages: pages.value }) })),
+)
+
+function sortBy(by: C) {
+  emit('sort', { by, order: props.columns.find((c) => c.value === by)!.first })
+}
+
+async function turn(by: -1 | 1) {
+  emit('page', props.page + by)
+  await nextTick()
+  // The button pressed is disabled at the first or last page: the other one takes the focus.
+  const a = document.activeElement as HTMLButtonElement | null
+  if (!a || a === document.body || a.disabled) root.value?.querySelector<HTMLElement>(`[data-page="${-by}"]`)?.focus()
+}
+</script>
+
+<style scoped>
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.sorter {
+  display: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sort-only {
+  display: none;
+}
+
+/* The card layout of a narrow page (style.css) has no column headings. */
+@container view (max-width: 45rem) {
+  .sorter {
+    display: flex;
+  }
+
+  .sort-only {
+    display: flex;
+  }
+}
+</style>

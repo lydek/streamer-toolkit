@@ -40,7 +40,7 @@
           </div>
         </div>
         <p v-if="!matches.length" role="status">{{ t('tpl.noMatch') }}</p>
-        <Button v-if="rows.length < matches.length" class="more" :label="t('tpl.showAll', { n: matches.length })" text @click="all = true" />
+        <TablePager class="list-pager" :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
       </div>
       <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
            sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
@@ -127,7 +127,7 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -135,6 +135,7 @@ import type { PreviewBadges } from '../../../src/overlay/chat/badges'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AppDialog from '../../../src/admin/AppDialog.vue'
+import TablePager from '../shell/TablePager.vue'
 import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
@@ -173,22 +174,29 @@ const peek = ref('')
 const viewing = computed(() => [peek.value, selected.value].find((k) => keys.value.includes(k)) ?? keys.value[0] ?? '')
 const look = computed(() => ({ ...lookOf(viewing.value), sample: SAMPLE[props.overlay], fill: true }))
 
-// The first rows until asked for all; the one in use and the one in the preview always show. A search box once long.
-const LIMIT = 10
-const all = ref(false)
+// One page of rows, so the list is as tall however many there are. A search box once long.
+const page = ref(0)
+const size = ref(10)
+function resize(n: number) {
+  size.value = n
+  page.value = 0
+}
 const query = ref('')
+watch(query, () => (page.value = 0))
 const searchable = computed(() => keys.value.length > 15)
 const matches = computed(() => {
   const q = searchable.value ? query.value.trim().toLowerCase() : ''
   return q ? keys.value.filter((k) => nameFor(k).toLowerCase().includes(q)) : keys.value
 })
-const rows = computed(() =>
-  all.value ? matches.value : matches.value.filter((k, i) => i < LIMIT || k === selected.value || k === viewing.value),
-)
+// Deleting the last row of the last page leaves the page before it.
+const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(matches.value.length / size.value) - 1)))
+const rows = computed(() => matches.value.slice(current.value * size.value, (current.value + 1) * size.value))
 /** A new template shows at once, wherever it landed in the list. */
 function reveal(key: string) {
   query.value = ''
   peek.value = key
+  // After the query's watcher has gone back to the first page.
+  void nextTick(() => (page.value = Math.floor(Math.max(0, keys.value.indexOf(key)) / size.value)))
 }
 
 let choosing = false
@@ -376,6 +384,10 @@ onMounted(refresh)
   margin: 0.5rem 0;
 }
 
+.list-pager {
+  justify-self: stretch;
+}
+
 .options {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -474,8 +486,17 @@ onMounted(refresh)
   color: var(--p-green-400);
 }
 
+/* The preview stays in view while the rows beside it scroll. */
 .box {
-  position: relative;
+  position: sticky;
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.75rem);
+}
+
+@media (max-width: 800px) {
+  .box {
+    position: relative;
+    top: auto;
+  }
 }
 
 .applied {

@@ -16,7 +16,7 @@
       </p>
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
-        <ShownList whole ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
+        <ShownList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
         <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
@@ -229,7 +229,7 @@ const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
 const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (c: Command) => boolean) => void }>('found')
 const toast = useToast()
 const route = useRoute()
 async function copyMod() {
@@ -256,7 +256,9 @@ function reveal() {
   // Read before the reset: revealFocus looks the row up only after the next tick.
   const id = added
   added = ''
-  if (id) void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${id}"] td:last-child button`))
+  if (!id) return
+  found.value?.reveal((c) => c.id === id)
+  void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${id}"] td:last-child button`))
 }
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)

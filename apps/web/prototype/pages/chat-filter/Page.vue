@@ -68,11 +68,16 @@
 
         <div class="side">
           <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :sizes="[30, 60, 120]" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
               <template #head>
                 <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
               </template>
               <template #default="{ items: rows }">
+                <!-- Above the chips: adding does not mean going past them first. -->
+                <form class="cf-add" @submit.prevent="add(list)">
+                  <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
+                  <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
+                </form>
                 <p v-if="list.items.length" class="chips">
                   <span v-for="item in rows" :key="item" class="chip">
                     {{ item }}
@@ -82,15 +87,11 @@
                 <p v-else class="empty-cell">{{ t(list.empty) }}</p>
               </template>
             </ShownList>
-            <form class="cf-add" @submit.prevent="add(list)">
-              <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
-              <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
-            </form>
             <p v-if="list.note" class="note below">{{ t(list.note) }}</p>
           </section>
         </div>
-      </div>
-
+        <!-- Under the rules, beside the lists: however long those get, this stays where it is. -->
+        <div class="log">
       <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
@@ -130,6 +131,8 @@
         </table>
         </ShownList>
       </section>
+        </div>
+      </div>
     </div>
 
     <AppDialog ref="exemptDialog" class="sheet" aria-labelledby="cf-exempt-title">
@@ -162,7 +165,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ShownList from '../../../src/admin/ShownList.vue'
+import ShownList from '../shell/ShownList.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -359,17 +362,35 @@ h2#cf-recent {
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: 'rules side' 'log side';
   gap: 1rem;
   align-items: start;
+}
+
+.split > :first-child {
+  grid-area: rules;
+}
+
+.log {
+  grid-area: log;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  container: view / inline-size;
 }
 
 @container view (max-width: 64rem) {
   .split {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: 'rules' 'side' 'log';
   }
 }
 
 .side {
+  grid-area: side;
   display: grid;
   gap: 1rem;
   min-width: 0;
@@ -492,14 +513,14 @@ h2#cf-recent {
   gap: 0.375rem;
   max-width: none;
   margin: 0;
-  padding: 0.75rem 1.25rem 0;
+  padding: 0.75rem 1.25rem 1rem;
 }
 
 .cf-add {
   display: flex;
   flex-direction: row;
   gap: 0.5rem;
-  padding: 0.75rem 1.25rem 1rem;
+  padding: 0.75rem 1.25rem 0;
 }
 
 .cf-add .p-inputtext {
