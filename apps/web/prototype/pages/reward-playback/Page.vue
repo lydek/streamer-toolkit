@@ -463,16 +463,20 @@ if (showMedia.value) {
   max-width: 10.5rem;
 }
 
-/* A video's name carries its file name: more room than the others, where the page has it. */
+/* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
+   the table. */
+.playback-table td.media-cell {
+  width: 30%;
+  min-width: 8rem;
+}
+
 .playback-table td.media-cell :deep(.p-select) {
-  max-width: 9.5rem;
+  width: 100%;
+  max-width: none;
+  contain: inline-size;
 }
 
 @container view (min-width: 60rem) {
-  .playback-table td.media-cell :deep(.p-select) {
-    max-width: 13rem;
-  }
-
   .volume {
     min-width: 9rem;
   }
