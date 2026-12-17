@@ -96,3 +96,12 @@ it('moves focus to the confirm button of the row asked about, and back to its de
   await flushPromises()
   expect(document.activeElement).toBe(deleteBtn().element)
 })
+
+it('draws the first files of a long library and finds the rest by name', async () => {
+  items = Array.from({ length: 20 }, (_, i) => ({ ...gif, id: `g${i}`, title: `素材${i}` }))
+  const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+  await flushPromises()
+  expect(wrapper.findAll('[data-media]')).toHaveLength(10)
+  await wrapper.get('input[type="search"]').setValue('素材19')
+  expect(wrapper.findAll('[data-media]').map((r) => r.attributes('data-media'))).toEqual(['g19'])
+})
