@@ -232,7 +232,7 @@ load().catch((e: unknown) => (loadFailed.value = e instanceof ApiError ? errorMe
   }
 }
 
-/* Stacked, the switch stays on the line of the name it switches, at the end of it. */
+/* Stacked, the switch stays beside its row's field instead of taking a line under it. */
 @media (max-width: 900px) {
   .fields {
     min-width: 0;
