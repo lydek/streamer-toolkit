@@ -3,12 +3,14 @@
   <FullPage :status="status">
     <div class="song-list">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <!-- A list that could not be read is not an empty one: nothing of it is drawn. -->
+      <template v-if="loaded || !loadFailed">
 
       <section class="tbl-wrap" :aria-label="t('pages.songList.name')">
         <div class="tbl-top">
           <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
           <div class="tools">
-            <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="categoryDialog?.open()" />
+            <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="manageCategories" />
             <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
             <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
           </div>
@@ -32,7 +34,7 @@
             </div>
           </template>
         </ShownList>
-        <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
+        <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
         <table v-if="songs.length" class="table">
@@ -99,16 +101,21 @@
           </li>
         </ul>
       </section>
+      </template>
     </div>
 
-    <AppDialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title">
+    <AppDialog ref="categoryDialog" class="sheet category-dialog" aria-labelledby="category-title" @close="categoriesOpen = false">
+      <!-- Drawn only while open: every category is a text box. -->
+      <template v-if="categoriesOpen">
       <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
       <form class="add-category" @submit.prevent="addCategory">
         <InputText v-model="newCategory" v-filled :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
         <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
       </form>
+      <ShownList ref="categoryList" :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
+      <template #default="{ items: shownCategories }">
       <ul class="categories">
-        <li v-for="c in categories" :key="c.id" :data-category="c.id">
+        <li v-for="c in shownCategories" :key="c.id" :data-category="c.id">
           <InputText
             :model-value="c.name"
             :maxlength="CATEGORY_MAX"
@@ -119,9 +126,12 @@
           <Button icon="pi pi-trash" text :aria-label="t('songList.deleteCategory', { name: c.name })" @click="deleteCategory(c)" />
         </li>
       </ul>
+      </template>
+      </ShownList>
       <div class="buttons sheet-actions">
         <Button :label="t('songList.done')" @click="categoryDialog?.close()" />
       </div>
+      </template>
     </AppDialog>
 
     <AppDialog ref="songDialog" class="sheet song-dialog" aria-labelledby="song-title">
@@ -206,12 +216,21 @@ const toast = useToast()
 const songs = ref<Song[]>([])
 const categories = ref<Category[]>([])
 const loadFailed = ref('')
+const loaded = ref(false)
 const busy = ref(false)
 const failed = ref('')
 const query = ref('')
 const newCategory = ref('')
 const songDialog = ref<InstanceType<typeof AppDialog>>()
 const categoryDialog = ref<InstanceType<typeof AppDialog>>()
+const categoriesOpen = ref(false)
+const categoryList = ref<{ reveal: (match: (c: { id: string }) => boolean) => void }>()
+async function manageCategories() {
+  categoriesOpen.value = true
+  // Drawn before it opens, so the dialog focuses its first box.
+  await nextTick()
+  categoryDialog.value?.open()
+}
 const importDialog = ref<InstanceType<typeof AppDialog>>()
 const fileInput = ref<HTMLInputElement>()
 const editing = ref<Song>()
@@ -306,7 +325,7 @@ async function useLink(u: Unsure, url: string) {
   }
   busy.value = false
 }
-const status = computed(() => t('songList.summary', { n: songs.value.length }))
+const status = computed(() => (loaded.value ? t('songList.summary', { n: songs.value.length }) : undefined))
 const categoryName = (id: string | null) => categories.value.find((c) => c.id === id)?.name ?? t('songList.uncategorised')
 const categoryOptions = computed(() => [
   { value: UNCATEGORISED, label: t('songList.uncategorised') },
@@ -366,6 +385,8 @@ async function load() {
   const library = await api(client.GET('/api/admin/song-list'))
   songs.value = library.songs
   categories.value = library.categories
+  loaded.value = true
+  loadFailed.value = ''
   // Songs to pick a link for follow the list: gone or linked since (in the song dialog) leave, renamed ones update.
   unsure.value = unsure.value.flatMap((u) => {
     const song = library.songs.find((s) => s.id === u.song.id)
@@ -393,6 +414,7 @@ async function addCategory() {
     id = (await api(client.POST('/api/admin/song-list/categories', { body: { name: newCategory.value.trim(), requestable: true } })))?.id
     newCategory.value = ''
   })
+  if (id) categoryList.value?.reveal((c) => c.id === id)
   if (id) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('.categories li')].find((li) => li.dataset.category === id)?.querySelector('input'))
 }
 

@@ -100,6 +100,31 @@ it('opens or closes a category for requests from its chip', async () => {
   })
 })
 
+it('draws the categories to edit only while their dialog is open, ten and a search at first', async () => {
+  library.categories = Array.from({ length: 300 }, (_, i) => ({ id: `k${i}`, name: `分類${i}`, requestable: true, songs: 0 }))
+  const w = await open()
+  const dialog = w.get('.category-dialog')
+  expect(dialog.findAll('input')).toHaveLength(0)
+  await w.findAll('button').find((b) => b.text() === t('songList.manageCategories'))!.trigger('click')
+  await flushPromises()
+  expect(dialog.findAll('.categories li')).toHaveLength(10)
+  await dialog.get('.shown-search').setValue('分類299')
+  expect(dialog.findAll('.categories li').map((li) => li.attributes('data-category'))).toEqual(['k299'])
+  await dialog.findAll('button').find((b) => b.text() === t('songList.done'))!.trigger('click')
+  dialog.element.dispatchEvent(new Event('close'))
+  await flushPromises()
+  expect(dialog.findAll('input')).toHaveLength(0)
+})
+
+it('says the list could not be read, instead of showing an empty one', async () => {
+  vi.mocked(client.GET).mockImplementation((() => fail('internal')) as never)
+  const w = await open()
+  expect(w.get('[role="alert"]').text()).not.toBe('')
+  expect(w.text()).not.toContain(t('songList.summary', { n: 0 }))
+  expect(w.text()).not.toContain(t('songList.empty'))
+  expect(w.find('[data-links]').exists()).toBe(false)
+})
+
 it('adds a song, and shows why the Host refused one', async () => {
   const post = vi.spyOn(client, 'POST').mockImplementationOnce((() => fail('songs.duplicate')) as never)
   const w = await open()
