@@ -1,6 +1,7 @@
 // 頻道點數獎勵: the old file's six rewards. Memory only.
 import { Fail, type Handlers } from '../../contract'
 import type { components } from '../../../src/api/schema'
+import { at, grow, line, name } from '../../many'
 
 type Reward = components['schemas']['ChannelReward']
 const reward = (id: string, title: string, cost: number, background_color: string, extra: Partial<Reward> = {}): Reward => ({
@@ -16,6 +17,7 @@ let rewards: Reward[] = [
   reward('r-cat', '貓咪跳舞', 150, '#ffb000', { cooldown_seconds: 120 }),
   reward('r-hydrate', 'Hydrate!', 1000, '#f5a623', { manageable: false }),
 ]
+rewards = grow(rewards, 50, (i) => reward(`r-many${i - 6}`, name(i - 6), 100 + i * 50, at(['#9147ff', '#00a3a3', '#1f69ff', '#e91916', '#ffb000'], i), { manageable: i % 7 !== 3, prompt: line(i), is_enabled: i % 5 !== 4 }))
 let next = 1
 const missing = () => new Fail('rewards.not_found', 404)
 /** The fields a change sends; `null` and absent keep what is there. */

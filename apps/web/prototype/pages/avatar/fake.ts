@@ -2,6 +2,7 @@
 import type { components } from '../../../src/api/schema'
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { grow, name } from '../../many'
 
 type Schemas = components['schemas']
 type Interaction = Schemas['InteractionBody']
@@ -26,6 +27,8 @@ let interactions: Interaction[] = [
   { id: '3', name: '三連擊', steps: [drop(1), drop(3), drop(0)], triggers: [{ kind: 'reward', reward_id: 'r-pillow', title: '丟枕頭' }] },
   { id: '4', name: '倒地', steps: [{ kind: 'expression', face: 'sorrow' }, { kind: 'action', action: 'confetti' }], triggers: [{ kind: 'health_zero' }] },
 ]
+
+interactions.push(...grow<Interaction>([], Infinity, (i) => ({ id: `many${i}`, name: name(i), steps: [drop(i % 4)], triggers: [{ kind: 'reward', reward_id: `r-many${i}`, title: name(i) }] })))
 
 export function snapshot() {
   return {

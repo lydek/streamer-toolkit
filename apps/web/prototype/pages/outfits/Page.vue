@@ -43,6 +43,7 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { successToast } from '../../../src/admin/toasts'
+import { grow, name } from '../../many'
 
 // Swatch colours stand in for the outfits' pictures.
 const SWATCHES = ['#3a2f5a', '#5a2f45', '#2f4b5a', '#4b4a2f']
@@ -61,7 +62,7 @@ function wear(i: number) {
 // Example data as the app's own preview, in dev mode only (the literal check keeps it out of a release build).
 if (import.meta.env.DEV) {
   void import('../../../src/admin/preview/scene').then((m) => {
-    outfits.value = m.outfits
+    outfits.value = grow(m.outfits, Infinity, name)
     reward.value = m.outfitReward
   })
 }

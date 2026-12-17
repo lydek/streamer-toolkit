@@ -29,11 +29,12 @@ import ProgressBar from 'openvue/progressbar'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
+import { grow, name } from '../../many'
 
 const { t } = useI18n()
 const preview = shallowRef<typeof import('../../../src/admin/preview/scene')>()
 // Example data as the prototype's, in dev mode only (the literal check keeps it out of a release build).
-if (import.meta.env.DEV) void import('../../../src/admin/preview/scene').then((m) => (preview.value = m))
+if (import.meta.env.DEV) void import('../../../src/admin/preview/scene').then((m) => (preview.value = { ...m, goals: grow(m.goals, Infinity, (i) => ({ name: name(i), now: i, target: 40, shown: `${i} / 40`, note: '自己設定' })) }))
 </script>
 
 <style scoped>

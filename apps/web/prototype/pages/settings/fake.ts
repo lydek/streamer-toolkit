@@ -3,6 +3,7 @@
 import type { Schemas } from '../../../src/admin/api'
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { at as pick, before, grow, line, many, name } from '../../many'
 
 const DAY = 24 * 60 * 60 * 1000
 const at = (date: string, time: string) => new Date(`${date}T${time}`).toISOString()
@@ -16,7 +17,7 @@ const FIRST: Schemas['Device'][] = [
   { id: 'dock', name: 'OBS Dock', createdAt: at('2026-11-29', '20:14:00'), lastUsedAt: new Date().toISOString() },
   { id: 'laptop', name: '筆電', createdAt: at('2026-11-20', '18:02:00'), lastUsedAt: new Date(Date.now() - 3 * DAY).toISOString() },
 ]
-let devices = FIRST
+let devices = grow(FIRST, 10, (i) => ({ ...FIRST[0]!, id: `many-${i}`, name: name(i + 3) }))
 // The list reaches the page over the admin socket only.
 const setDevices = (next: Schemas['Device'][]) => {
   devices = next
@@ -44,12 +45,15 @@ const LOG: Schemas['LogLine'][] = [
   { at: today('21:05:33'), level: 'ERROR', code: 'outbox.dead_letter', message: '打卡事件重試 5 次失敗，移到無法處理' },
   { at: today('20:58:01'), level: 'INFO', code: 'eventsub.connected', message: 'EventSub 已連線' },
 ]
+LOG.push(...grow<Schemas['LogLine']>([], Infinity, (i) => ({ at: before(i + 1, 2), level: pick(['WARN', 'ERROR', 'INFO'], i), code: pick(['obs.unreachable', 'outbox.dead_letter', 'eventsub.connected', 'twitch.rate_limited'], i), message: line(i) })))
+const profiles = grow<Schemas['ProfileView']>([], 30, (i) => ({ name: name(i), active: i === 0, bgm_scene_rules: [], disabled_modules: ['polls', 'raids', 'songs'].slice(i % 3), hotkeys: [] }))
 const RANK: Record<string, number> = { error: 0, warn: 1, info: 2 }
 let retention: Schemas['RecordRetention'] = { days: 30 }
 const EXPIRED = 12480
 const shorter = (next: Schemas['RecordRetention']) => next !== 'forever' && (retention === 'forever' || next.days < retention.days)
 
 export default {
+  ...(many ? { '/api/admin/profiles': { get: () => profiles } } : {}),
   '/api/admin/console': {
     get: () => console_,
     put: (_, body) => (console_ = { ...body, status: body.enabled ? { state: 'listening', port: body.port } : { state: 'off' } }),

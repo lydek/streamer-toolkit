@@ -1,6 +1,7 @@
 // 投票與預測: the old file's running poll, locked prediction and saved questions.
 import type { Handlers } from '../../contract'
 import { publish } from '../../world'
+import { grow, line, name, word } from '../../many'
 import type { components } from '../../../src/api/schema'
 
 type S = components['schemas']
@@ -17,6 +18,7 @@ let templates: S['PollTemplate'][] = [
   { title: '下一首唱什麼？', choices: ['晴天', '小幸運', '告白氣球'], seconds: 120 },
   { title: '今晚玩哪款？', choices: ['恐怖遊戲', '派對遊戲'], seconds: 60 },
 ]
+templates = grow(templates, Infinity, (i) => ({ title: i % 11 === 5 ? line(5) : `${name(i)}要選哪一個？`, choices: Array.from({ length: 2 + (i % 4) }, (_, j) => word(i + j)), seconds: 60 }))
 const change = (patch: Partial<S['ContestPayload']>) => {
   contest = { ...contest, ...patch }
   publish('twitch.contest', contest)

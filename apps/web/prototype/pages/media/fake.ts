@@ -1,6 +1,7 @@
 // 影片與 GIF: the two files 兌換時播放 picks from (its rules are faked by pages/reward-playback).
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
+import { at, grow, name } from '../../many'
 
 type Media = components['schemas']['MediaItem']
 
@@ -8,6 +9,7 @@ const item = (id: string, title: string, format: string, duration_ms: number): M
   id, title, format, duration_ms, missing: false, url: '',
 })
 let items = [item('cat-dance', '貓咪跳舞（cat-dance.gif）', 'gif', 5000), item('jumpscare', '驚嚇（jumpscare.webm）', 'webm', 3000)]
+items = grow(items, Infinity, (i) => item(`media-${i}`, `${name(i)}.${at(['gif', 'webm', 'mp4'], i)}`, at(['gif', 'webm', 'mp4'], i), 2000 + i * 300))
 let nextId = 0
 
 export default {

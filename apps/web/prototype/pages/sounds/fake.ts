@@ -1,6 +1,7 @@
 // 音效: the single-file prototype's four sounds and where each is used.
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
+import { grow, name } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -19,6 +20,7 @@ let sounds: Stored[] = [
     steps: [{ type: 'sound', sound_id: 'clap', volume: 100, repeat: 3, gap_ms: 200 }],
   },
 ]
+sounds = grow(sounds, Infinity, (i) => ({ id: `sound-${i}`, label: name(i), volume: 40 + (i % 60), duration_ms: 900 + i * 70, ...(i % 6 ? {} : { kind: 'combo' as const, steps: ['ding', 'cheer', 'clap'].map((sound_id) => ({ type: 'sound' as const, sound_id, volume: 100, repeat: 1, gap_ms: 200 })) }) }))
 let slots: Record<string, string | string[]> = {
   checkin: 'ding',
   'alert.subscribe': 'ding',

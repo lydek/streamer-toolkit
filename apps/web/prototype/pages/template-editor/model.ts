@@ -1,5 +1,7 @@
 // The overlay templates of prototype/ui-v2.html: what each kind of overlay lets the streamer change, and the demo library.
 // shortcut: labels are written here instead of zh-TW.json, move them to i18n keys when the editor goes into the app.
+import { amount, many, name } from '../../many'
+
 export type Kind = 'chat' | 'alerts' | 'checkin'
 export type WordKind = 'chat' | 'alerts'
 export type Val = string | number | boolean
@@ -222,6 +224,14 @@ export const TEMPLATES: Record<string, Entry> = {
     v: { cardBg: '#fde2ea', font: 'Sakura.woff2', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#e11d74', plusColor: '#e11d74' },
     layers: [{ id: 'img1', type: 'image', file: 'petals.png', x: 520, y: 0, w: 280, h: 160, opacity: 80, radius: 0, visible: true }],
   },
+}
+
+// `?many`: a long library for each overlay, and every layer a template may have (MAX_LAYERS) on the one the editor opens.
+if (many) {
+  for (const kind of ['chat', 'alerts', 'checkin'] as const) {
+    for (let i = 0; i < Math.min(amount!, 300); i++) TEMPLATES[`${kind}:many${i}`] = { name: name(i) }
+  }
+  TEMPLATES['chat:default']!.layers = Array.from({ length: Math.min(amount!, 20) }, (_, i) => ({ id: `txt${i + 1}`, type: 'text', text: name(i), x: 20, y: 20 + i * 30, w: 280, h: 28, size: 18, visible: i % 4 !== 3 }))
 }
 
 // A blank template starts with everything optional switched off.

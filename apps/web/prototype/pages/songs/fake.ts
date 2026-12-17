@@ -2,6 +2,7 @@
 import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import type { Board, Found, Request, Song } from './extra'
+import { at as pick, grow, login, name, person, song as made } from '../../many'
 
 type Schemas = components['schemas']
 
@@ -26,6 +27,8 @@ let more = [
   song('s5', '晴天娃娃', 'Aimer', 'c-ja', ago(41), 2, { booth: 'ready' }),
   song('s6', '晴天（Live）', '周杰倫', 'c-zh', null, 0, { booth: 'missing' }),
 ]
+categories = grow(categories, Infinity, (i) => category(`c-many${i}`, name(i), i * 3, i % 6 !== 5))
+songs = grow(songs, Infinity, (i) => song(`sm${i}`, made(i).title, made(i).artist, pick(categories, i).id, i % 4 ? ago(i) : null, i % 17))
 const everySong = () => [...songs, ...more]
 /** The demo library says 128 songs, 96 with a link; changes to the listed ones count from there. */
 const totals = () => ({ total: 128 + songs.length - 4, linked: 96 + songs.filter((s) => s.youtube_url).length - 2 })
@@ -63,6 +66,9 @@ let reviews: Schemas['ReviewView'][] = [
   { id: 'v1', viewer: '路人甲', words: '晴天 周董', points: false, score: 92, requested_at: today('21:12'), song: { id: 's1', title: '晴天', artist: '周杰倫' } },
   { id: 'v2', viewer: '小雨', words: '那首很紅的抖音歌', points: false, score: 0, requested_at: today('21:18'), song: null },
 ]
+queued = grow(queued, Infinity, (i) => request(`qm${i}`, made(i).title, made(i).artist, person(i), '21:30', { points: i % 3 === 0 }))
+sung = grow(sung, Infinity, (i) => request(`dm${i}`, made(i + 50).title, made(i + 50).artist, person(i + 50), '20:10', { finished_at: today('20:30') }))
+reviews = grow(reviews, Infinity, (i) => ({ id: `vm${i}`, viewer: person(i + 20), words: `${made(i).title} ${made(i).artist}`, points: i % 2 === 0, score: (i * 13) % 100, requested_at: today('21:25'), song: i % 3 ? { id: `sm${i + 4}`, title: made(i + 4).title, artist: made(i + 4).artist } : null }))
 const count = { sung: 14, byViewers: 6 }
 
 const booth = new Map<string, Schemas['BoothState']>([['r0', 'ready'], ['q1', 'ready'], ['q2', 'preparing'], ['q3', 'missing'], ['q4', 'failed'], ['q5', 'no_link']])
@@ -90,7 +96,7 @@ const find = (rid: string) => [singing, ...queued].find((r) => r?.id === rid)
 const gone = () => new Fail('songs.not_found', 404)
 
 let rules: Schemas['SongRulesBody'] = {
-  rules: { fuzzy: true, per_viewer: 2, same_song_days: 3, blocked: ['spam_bot_9', 'spam_bot_3'], reward_id: 'r-song', random_reward_id: null, random_days: 7, favor_old: true, hints: true },
+  rules: { fuzzy: true, per_viewer: 2, same_song_days: 3, blocked: grow(['spam_bot_9', 'spam_bot_3'], Infinity, login), reward_id: 'r-song', random_reward_id: null, random_days: 7, favor_old: true, hints: true },
   replies: {
     queued: '{觀眾} 點了「{歌名}」，排在第 {順位} 首',
     random_queued: '{觀眾} 抽到「{歌名}」，排在第 {順位} 首',
