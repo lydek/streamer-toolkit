@@ -111,7 +111,7 @@ test('turning check-ins off asks to pause or close; Esc keeps them on', async ({
   expect(puts[1]).toEqual({ enabled: false, close: true })
 })
 
-test('every settings section is in the menu and has its own URL; later ones say they are not available', async ({ page }) => {
+test('every settings section is in the menu and has its own URL, and none is a placeholder', async ({ page }) => {
   await openAdmin(page)
   await gear(page).click()
   for (const s of Object.keys(zh.settings.menu)) {
@@ -121,8 +121,8 @@ test('every settings section is in the menu and has its own URL; later ones say 
   }
   await page.goto('/admin/settings/hotkeys')
   await expect(page.getByRole('heading', { level: 2, name: zh.settings.menu.hotkeys })).toBeVisible()
-  // Every later section is mounted; only the shown one is visible.
-  await expect(page.getByText(zh.pages.soon).filter({ visible: true })).toHaveCount(1)
+  // Every section is built: none says it is not available yet.
+  await expect(page.getByText(zh.pages.soon).filter({ visible: true })).toHaveCount(0)
   await page.goto('/admin/settings/connections')
   await expect(editObs(page)).toBeVisible()
   await expect(page.getByLabel(zh.settings.askBeforeClose)).toBeHidden()
