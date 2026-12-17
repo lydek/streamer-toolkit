@@ -21,6 +21,7 @@
                   option-label="label"
                   option-value="value"
                   append-to="self"
+                  :filter="actOptions.length > 15"
                   @update:model-value="s.form = withAct(s.form, $event)"
                 />
               </div>
@@ -33,6 +34,7 @@
                   option-label="label"
                   option-value="value"
                   append-to="self"
+                  :filter="whatOptions(s.form.act).length > 15"
                 />
               </div>
               <div v-if="isItems(s.form.act) && s.form.what === CUSTOM" class="field">
@@ -81,7 +83,7 @@
         </fieldset>
         <div class="field span2">
           <label for="vtp-reward">{{ t('avatar.reward') }}</label>
-          <Select v-model="reward" input-id="vtp-reward" :aria-label="t('avatar.reward')" :options="rewardOptions" option-label="label" option-value="value" append-to="self" />
+          <Select v-model="reward" input-id="vtp-reward" :aria-label="t('avatar.reward')" :options="rewardOptions" option-label="label" option-value="value" append-to="self" :filter="rewardOptions.length > 15" />
         </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
