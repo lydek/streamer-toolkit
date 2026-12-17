@@ -61,14 +61,21 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { previewUrl, stopPreview, togglePreview } from './preview'
 
-const props = defineProps<{ sound: Schemas['Sound']; usedBy: string[] }>()
-const emit = defineEmits<{ deleted: [Schemas['Sound']]; error: [unknown] }>()
+// Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
+// while its save is on the way.
+const props = defineProps<{
+  sound: Schemas['Sound']
+  usedBy: string[]
+  onChanged: () => unknown
+  onDeleted: (sound: Schemas['Sound']) => unknown
+  onError: (e: unknown) => unknown
+}>()
 const { t } = useI18n()
 // Combos that play this sound: deleting it waits until they are changed.
 const combos = computed(() => props.sound.used_by_combos)
@@ -82,6 +89,8 @@ function put(patch: Partial<typeof saved>) {
       client.PUT('/api/admin/sounds/{id}', { params: { path: { id: props.sound.id } }, body: { ...saved, ...patch } }),
     )
     saved = { label: s.label, volume: s.volume }
+    // The page's list (and its search) holds the sound, and a row drawn again starts from it.
+    void props.onChanged()
   })
   queue = run.catch(() => {})
   return run
@@ -90,6 +99,15 @@ const labelSaved = ref(props.sound.label)
 const label = useDrawerSetting(labelSaved, (v) => put({ label: v }))
 const volumeSaved = ref(props.sound.volume)
 const volume = useDrawerSetting(volumeSaved, (v) => put({ volume: v }))
+// A row drawn again before the reload after its save arrived.
+watch(
+  () => props.sound.label,
+  (v) => (labelSaved.value = saved.label = v),
+)
+watch(
+  () => props.sound.volume,
+  (v) => (volumeSaved.value = saved.volume = v),
+)
 
 // The read-only sound route; the admin window is on the Host's origin. One preview plays at a time.
 const url = `/sounds/${props.sound.id}`
@@ -114,9 +132,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/sounds/{id}', { params: { path: { id: props.sound.id } } }))
-    emit('deleted', props.sound)
+    void props.onDeleted(props.sound)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }

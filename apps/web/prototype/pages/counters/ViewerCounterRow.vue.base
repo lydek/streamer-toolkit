@@ -120,20 +120,29 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Menu from 'openvue/menu'
 import type { MenuItem } from 'openvue/menuitem'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 
 type Count = Schemas['ViewerCountBody']
-const props = defineProps<{ counter: Schemas['ViewerCounterBody'] }>()
-const emit = defineEmits<{ changed: []; deleted: [Schemas['ViewerCounterBody']]; error: [unknown] }>()
+// What follows a request is a prop, not an emit: a search can unmount the row while the request is out, and Vue drops
+// the emits of an unmounted component.
+const props = defineProps<{
+  counter: Schemas['ViewerCounterBody']
+  onChanged: () => unknown
+  onDeleted: (counter: Schemas['ViewerCounterBody']) => unknown
+  onError: (error: unknown) => unknown
+}>()
 const { t } = useI18n()
 const path = { params: { path: { id: props.counter.id } } }
 
-const name = useDrawerSetting(ref(props.counter.name), async (v) => {
+// The list's name moves when an earlier mount of this row saved after it was gone.
+const savedName = ref(props.counter.name)
+watch(() => props.counter.name, (v) => (savedName.value = v))
+const name = useDrawerSetting(savedName, async (v) => {
   await api(client.PUT('/api/admin/counters/viewers/{id}', { ...path, body: { name: v } }))
-  emit('changed')
+  props.onChanged()
 })
 
 const editing = ref(false)
@@ -182,7 +191,7 @@ async function search() {
     // A slower answer to an older query never replaces a newer one.
     if (q === query.value.trim()) found.value = result
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   }
 }
 
@@ -201,7 +210,7 @@ async function toggleAll() {
   try {
     await loadAll()
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   }
 }
 
@@ -210,9 +219,9 @@ async function step(v: Count, delta: 1 | -1) {
   try {
     await api(client.POST('/api/admin/counters/viewers/{id}/add', { ...path, body: { twitch_user_id: v.twitch_user_id, delta } }))
     await Promise.all([found.value && search(), all.value && loadAll()])
-    emit('changed')
+    props.onChanged()
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   }
 }
 
@@ -244,9 +253,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/counters/viewers/{id}', path))
-    emit('deleted', props.counter)
+    props.onDeleted(props.counter)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }

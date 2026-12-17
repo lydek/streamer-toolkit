@@ -56,6 +56,7 @@
           :data-sound="s.id"
           :sound="s"
           :used-by="s.used_by.map((slot) => slotLabel(slot, t, rewardTitles))"
+          @changed="load"
           @deleted="deleted"
           @error="report"
         />

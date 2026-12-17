@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { counterTile } from './counters'
+import CounterRow from './CounterRow.vue'
 import CountersPage from './CountersPage.vue'
 import MarathonPage from './MarathonPage.vue'
 import ObsStatusLink from './ObsStatusLink.vue'
@@ -262,6 +263,49 @@ describe('CountersPage per-viewer counts', () => {
       body: { twitch_user_id: '1', delta: -1 },
     })
     vi.useRealTimers()
+  })
+
+  // Vue drops a component's emits once it is unmounted, so what the page does after a save is a prop of the row.
+  it('shows the new name of a counter whose row a search took away before its save answered', async () => {
+    viewerCounters = Array.from({ length: 16 }, (_, i) => ({ id: `v${i + 1}`, name: `計數${i + 1}`, total: 0, top: [] }))
+    const wrapper = await page()
+    let release!: () => void
+    put.mockImplementationOnce(
+      (_: string, init: { body: { name: string } }) =>
+        new Promise((resolve) => {
+          release = () => {
+            viewerCounters[0]!.name = init.body.name
+            resolve({ response: new Response(null, { status: 204 }) })
+          }
+        }),
+    )
+    await wrapper.get(`[aria-label="${t('counter.editFor', { name: '計數1' })}"]`).trigger('click')
+    await wrapper.get('#viewer-counter-name-v1').setValue('改名')
+    await wrapper.get('#viewer-counter-name-v1').trigger('blur')
+    await flushPromises()
+    const search = wrapper.get(`input[aria-label="${t('counter.viewers.searchCounters')}"]`)
+    await search.setValue('計數16')
+    expect(wrapper.find('#viewer-counter-name-v1').exists()).toBe(false)
+    release()
+    await flushPromises()
+    await search.setValue('')
+    expect(wrapper.get('tbody.viewer-counter th b').text()).toBe('改名')
+  })
+
+  it('tells the page what a global counter saved as, also after its row is gone', async () => {
+    const onSaved = vi.fn()
+    const row = mount(CounterRow, {
+      props: { counter: deaths, value: 12, onSaved, onDeleted: vi.fn(), onError: vi.fn() },
+      global: { plugins: [i18n, OpenVue] },
+    })
+    const release = holdNextPut()
+    await row.get('#counter-name-c1').setValue('被抓包')
+    await row.get('#counter-name-c1').trigger('blur')
+    await flushPromises()
+    row.unmount()
+    release()
+    await flushPromises()
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: '被抓包' }))
   })
 
   it('lists everyone when asked, and adds per-viewer counters', async () => {

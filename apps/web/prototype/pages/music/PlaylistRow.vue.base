@@ -73,20 +73,28 @@
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 
-const props = defineProps<{ playlist: Schemas['MusicPlaylist'] }>()
-const emit = defineEmits<{ changed: []; deleted: [Schemas['MusicPlaylist']]; error: [unknown] }>()
+// Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
+// while its save is on the way.
+const props = defineProps<{
+  playlist: Schemas['MusicPlaylist']
+  onChanged: () => unknown
+  onDeleted: (playlist: Schemas['MusicPlaylist']) => unknown
+  onError: (e: unknown) => unknown
+}>()
 const { t } = useI18n()
 
 const nameSaved = ref(props.playlist.name)
+// A row drawn again before the reload after its save arrived.
+watch(() => props.playlist.name, (v) => (nameSaved.value = v))
 const name = useDrawerSetting(nameSaved, async (v) => {
   await api(client.PUT('/api/admin/music/playlists/{id}', { params: { path: { id: props.playlist.id } }, body: { name: v } }))
   // The tracks' playlist choices show the new name.
-  emit('changed')
+  void props.onChanged()
 })
 
 const editing = ref(false)
@@ -116,9 +124,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/music/playlists/{id}', { params: { path: { id: props.playlist.id } } }))
-    emit('deleted', props.playlist)
+    void props.onDeleted(props.playlist)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }

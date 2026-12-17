@@ -83,11 +83,11 @@
             :data-id="c.id"
             :counter="c"
             :value="valueOf(c)"
-            @saved="saved"
+            :on-saved="saved"
             @add="(d) => step(c, d)"
             @reset="reset(c)"
-            @deleted="deleted"
-            @error="report"
+            :on-deleted="deleted"
+            :on-error="report"
           />
         </ul>
         <Button
@@ -126,9 +126,9 @@
               :key="c.id"
               :data-id="c.id"
               :counter="c"
-              @changed="loadViewerCounters"
-              @deleted="viewerCounterDeleted"
-              @error="report"
+              :on-changed="loadViewerCounters"
+              :on-deleted="viewerCounterDeleted"
+              :on-error="report"
             />
           </table>
           </ShownList>

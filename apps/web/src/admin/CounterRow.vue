@@ -118,15 +118,13 @@ const props = defineProps<{
   counter: Schemas['CounterBody']
   /** The live value, newer than the one loaded with the list. */
   value: number
-}>()
-const emit = defineEmits<{
-  add: [delta: 1 | -1]
-  reset: []
+  // What follows a request is a prop, not an emit: Vue drops the emits of a row unmounted while the request is out.
   /** The counter as the Host saved it, so the page searches the current name and command. */
-  saved: [Schemas['CounterBody']]
-  deleted: [Schemas['CounterBody']]
-  error: [unknown]
+  onSaved: (counter: Schemas['CounterBody']) => unknown
+  onDeleted: (counter: Schemas['CounterBody']) => unknown
+  onError: (error: unknown) => unknown
 }>()
+const emit = defineEmits<{ add: [delta: 1 | -1]; reset: [] }>()
 const { t } = useI18n()
 
 // PUT takes every setting, so each save sends the others as last saved.
@@ -139,7 +137,7 @@ async function put(patch: Partial<Schemas['CounterInput']>) {
       body: { name, command, allowed, per_stream },
     }),
   )
-  emit('saved', saved)
+  props.onSaved(saved)
 }
 const queue = settingQueue()
 const name = useDrawerSetting(ref(props.counter.name), (v) => put({ name: v }), queue)
@@ -191,9 +189,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/counters/{id}', { params: { path: { id: props.counter.id } } }))
-    emit('deleted', props.counter)
+    props.onDeleted(props.counter)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }
