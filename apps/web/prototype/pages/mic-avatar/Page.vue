@@ -1,6 +1,9 @@
 <template>
   <!-- 虛擬形象 › 跳跳: the mic avatar that swaps images for talking, idle and AFK. Drawn ahead of its backend. -->
   <FullPage :status="t('avatar.mic.summary')" overlay="mic-avatar">
+    <template #actions>
+      <Button ref="addButton" :label="t('avatar.addSet')" icon="pi pi-plus" @click="dialog?.open()" />
+    </template>
     <!-- Prototype only: the states the real level meter will give. -->
     <div class="demo" role="radiogroup" aria-labelledby="jp-demo">
       <span id="jp-demo">{{ t('avatar.mic.demo.label') }}</span>
@@ -55,12 +58,13 @@
         </FormRow>
       </FormPanel>
       <section class="tbl-wrap" aria-labelledby="av-sets">
-        <div class="tbl-top">
+        <ShownList ref="shownSets" :items="sets" head-class="tbl-top" :label="t('avatar.mic.searchSets')" :text="(s) => s.name">
+        <template #head>
           <h3 id="av-sets" class="tbl-head">{{ t('avatar.sets') }}</h3>
-          <Button ref="addButton" :label="t('avatar.addSet')" icon="pi pi-plus" text size="small" @click="dialog?.open()" />
-        </div>
+        </template>
+        <template #default="{ items }">
         <ul v-if="sets.length" class="list">
-          <li v-for="(s, i) in sets" :key="s.id" :class="{ on: s.id === active }">
+          <li v-for="s in items" :key="s.id" :class="{ on: s.id === active }">
             <b>{{ s.name }} <Tag v-if="s.id === active" :value="t('avatar.inUse')" severity="success" /></b>
             <div class="trio">
               <span v-for="slot in SLOTS" :key="slot" :style="{ background: s.img[slot] ?? s.img.idle }">{{ t(`avatar.mic.slot.${slot}`) }}</span>
@@ -72,13 +76,15 @@
                 severity="secondary"
                 size="small"
                 :aria-label="t('avatar.mic.useLabel', { name: s.name })"
-                @click="use(s, i)"
+                @click="use(s, items.indexOf(s))"
               />
               <Button :label="t('avatar.mic.edit')" text size="small" data-edit :aria-label="t('avatar.mic.editLabel', { name: s.name })" @click="dialog?.open(s)" />
             </div>
           </li>
         </ul>
         <p v-else class="none">{{ t('avatar.mic.noSets') }}</p>
+        </template>
+        </ShownList>
       </section>
     </div>
     <MicSetDialog ref="dialog" @removed="focusAdd" />
@@ -91,8 +97,9 @@ import InputNumber from 'openvue/inputnumber'
 import Select from 'openvue/select'
 import Tag from 'openvue/tag'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from '../../../src/admin/ShownList.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -107,6 +114,7 @@ const DEMOS = ['ok', 'off', 'quiet'] as const
 
 const { t } = useI18n()
 const toast = useToast()
+const shownSets = useTemplateRef<{ reveal: (match: (set: { id: number }) => boolean) => void }>('shownSets')
 const dialog = ref<InstanceType<typeof MicSetDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()
 const demo = ref<(typeof DEMOS)[number]>('ok')
@@ -134,6 +142,14 @@ const timer = window.setInterval(() => {
   level.value = (Math.floor(Date.now() / 3000) % 2 ? 0.4 : 0.08) + Math.random() * 0.12
 }, 300)
 onBeforeUnmount(() => window.clearInterval(timer))
+
+// A set just added is at the end, past the rows shown.
+watch(
+  () => sets.length,
+  (now, before) => {
+    if (now === before + 1) shownSets.value?.reveal((s) => s.id === sets.at(-1)!.id)
+  },
+)
 
 async function use(set: MicSet, at: number) {
   active.value = set.id

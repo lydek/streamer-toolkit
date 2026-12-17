@@ -71,14 +71,20 @@
 
         <div class="side">
           <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
-            <p v-if="s[list.field].length" class="chips">
-              <span v-for="(item, i) in s[list.field]" :key="item" class="chip">
-                {{ item }}
-                <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, i, $event)">×</button>
-              </span>
-            </p>
-            <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :items="s[list.field]" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+              <template #head>
+                <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
+              </template>
+              <template #default="{ items: rows }">
+                <p v-if="s[list.field].length" class="chips">
+                  <span v-for="item in rows" :key="item" class="chip">
+                    {{ item }}
+                    <button type="button" :aria-label="t('chatFilter.removeItem', { item })" @click="remove(list, item, $event)">×</button>
+                  </span>
+                </p>
+                <p v-else class="empty-cell">{{ t(list.empty) }}</p>
+              </template>
+            </ShownList>
             <form class="cf-add" @submit.prevent="add(list)">
               <InputText v-model="list.typed" :placeholder="t(list.hint)" :aria-label="t(list.label)" autocomplete="off" />
               <Button type="submit" :label="t('chatFilter.addUrlButton')" icon="pi pi-plus" severity="secondary" />
@@ -91,7 +97,8 @@
       <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <p v-if="recordFailed" role="alert" class="empty-cell">{{ recordFailed }}</p>
-        <table v-else-if="record?.items.length" class="table">
+        <ShownList v-else-if="record?.items.length" v-slot="{ items: rows }" :items="record.items" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(row) => `${row.user_name} ${row.message}`">
+        <table class="table">
           <thead>
             <tr>
               <th scope="col">{{ t('chatFilter.time') }}</th>
@@ -103,7 +110,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in record.items" :key="row.id">
+            <tr v-for="row in rows" :key="row.id">
               <td :data-label="t('chatFilter.time')" class="muted">{{ when(row.at) }}</td>
               <td :data-label="t('chatFilter.viewer')">{{ row.user_name }}</td>
               <td class="msg" :data-label="t('chatFilter.message')">{{ row.message }}</td>
@@ -128,6 +135,7 @@
             </tr>
           </tbody>
         </table>
+        </ShownList>
         <div v-else-if="record" class="empty"><i class="pi pi-shield" aria-hidden="true"></i><b>{{ t('chatFilter.noRecent') }}</b></div>
       </section>
     </div>
@@ -159,6 +167,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from './ShownList.vue'
 import { api, ApiError, client, type Schemas } from './api'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -388,6 +397,8 @@ const lists = reactive([
   { id: 'urls', field: 'allowed_urls' as const, typed: '', empty: 'chatFilter.noUrls', hint: 'chatFilter.urlHint', label: 'chatFilter.addUrl', note: 'chatFilter.urlNote', added: 'chatFilter.urlAdded', removed: 'chatFilter.urlRemoved' },
 ])
 type List = (typeof lists)[number]
+type Revealer = { reveal: (match: (item: string) => boolean) => void } | null
+const shownLists: Record<string, Revealer> = {}
 
 async function add(to: List) {
   const item = to.typed.trim()
@@ -402,16 +413,19 @@ async function add(to: List) {
   // The Host keeps one of each.
   const added = s.value[to.field].length > before
   toast.add(added ? successToast(t(to.added, { item: s.value[to.field].at(-1) })) : infoToast(t('chatFilter.listed', { item })))
+  if (added) shownLists[to.id]?.reveal((x) => x === s.value![to.field].at(-1))
 }
 
 // Focus goes to the tag that took its place, else to the card's input.
-async function remove(from: List, i: number, event: Event) {
-  const card = (event.target as HTMLElement).closest('section')!
-  const item = s.value![from.field][i]
+async function remove(from: List, item: string, event: Event) {
+  const button = event.currentTarget as HTMLElement
+  const card = button.closest('section')!
+  const at = [...card.querySelectorAll('.chip button')].indexOf(button)
   if (!(await put((now) => ({ [from.field]: now[from.field].filter((x) => x !== item) })))) return
   toast.add(infoToast(t(from.removed, { item })))
   await nextTick()
-  ;(card.querySelectorAll<HTMLElement>('.chip button')[i] ?? card.querySelector('input'))?.focus()
+  const left = card.querySelectorAll<HTMLElement>('.chip button')
+  ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
 }
 
 load().catch((e: unknown) => (loadFailed.value = message(e)))

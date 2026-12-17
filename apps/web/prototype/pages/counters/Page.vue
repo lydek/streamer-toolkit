@@ -111,7 +111,8 @@
           </div>
         </form>
         <div v-if="viewerCounters" class="tbl-wrap viewer-wrap">
-          <table v-if="viewerCounters.length" class="table">
+          <ShownList v-if="viewerCounters.length" ref="viewerList" v-slot="{ items }" :items="viewerCounters" head-class="tbl-top" :label="t('counter.viewers.searchCounters')" :text="(c) => c.name">
+          <table class="table">
             <thead>
               <tr>
                 <th scope="col">{{ t('counter.viewers.column') }}</th>
@@ -121,7 +122,7 @@
               </tr>
             </thead>
             <ViewerCounterRow
-              v-for="c in viewerCounters"
+              v-for="c in items"
               :key="c.id"
               :data-id="c.id"
               :counter="c"
@@ -130,6 +131,7 @@
               @error="report"
             />
           </table>
+          </ShownList>
           <div v-else class="empty"><i class="pi pi-hashtag" aria-hidden="true"></i><b>{{ t('counter.empty') }}</b></div>
         </div>
       </section>
@@ -143,6 +145,7 @@ import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { stepCounter, resetCounter } from '../../../src/admin/counters'
@@ -168,6 +171,7 @@ const addCounterBtn = ref<{ $el: HTMLElement }>()
 const counterNameInput = useTemplateRef<{ $el: HTMLElement }>('counterNameInput')
 const viewerNameInput = useTemplateRef<{ $el: HTMLElement }>('viewerNameInput')
 
+const viewerList = useTemplateRef<{ reveal: (match: (c: { id: string }) => boolean) => void }>('viewerList')
 const viewerCounters = shallowRef<Schemas['ViewerCounterBody'][]>()
 const newViewerName = ref('')
 const addingViewer = ref(false)
@@ -185,6 +189,7 @@ const viewerPanel = useTemplateRef<HTMLElement>('viewerPanel')
 async function showNew(before: { id: string }[] = [], after: { id: string }[] = [], panel: HTMLElement | null) {
   const added = after.find((c) => !before.some((b) => b.id === c.id))
   if (!added) return
+  if (panel === viewerPanel.value) viewerList.value?.reveal((c) => c.id === added.id)
   await nextTick()
   const row = [...(panel?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === added.id)
   row?.querySelector('button')?.focus({ preventScroll: true })
