@@ -29,6 +29,7 @@
         v-model="reward.value.value"
         input-id="checkin-reward"
         :options="rewardOptions"
+        :filter="rewardOptions.length > 15"
         option-label="label"
         option-value="value"
         aria-labelledby="checkin-reward-label"

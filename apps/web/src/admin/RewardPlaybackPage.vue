@@ -46,6 +46,7 @@
                 <MultiSelect
                   :model-value="soundsOf(row.id)"
                   :options="soundOptions"
+                  :filter="soundOptions.length > 15"
                   option-label="label"
                   option-value="value"
                   display="chip"
@@ -59,6 +60,7 @@
                 <Select
                   :model-value="ruleOf(row.id)?.media_id ?? null"
                   :options="media"
+                  :filter="media.length > 15"
                   option-label="title"
                   option-value="id"
                   :placeholder="t('screenTools.rules.none')"
