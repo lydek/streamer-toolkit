@@ -25,9 +25,13 @@
     </template>
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
+      <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="removeSelected" />
       <table v-if="items.length" class="table">
         <thead>
           <tr>
+            <th scope="col" class="pick">
+              <Checkbox binary :model-value="selection.all.value" :indeterminate="!selection.all.value && selection.picked.value.length > 0" :aria-label="t('bulk.all')" data-select-all @update:model-value="selection.setAll" />
+            </th>
             <th scope="col">{{ t('screenTools.media.title') }}</th>
             <th scope="col">{{ t('screenTools.media.length') }}</th>
             <th scope="col">{{ t('screenTools.media.usedIn') }}</th>
@@ -36,6 +40,9 @@
         </thead>
         <tbody>
           <tr v-for="item in shownItems" :key="item.id" :data-media="item.id">
+            <td class="pick">
+              <Checkbox binary :model-value="selection.has(item.id)" :aria-label="t('bulk.row', { name: item.title })" @update:model-value="(on: boolean) => selection.toggle(item.id, on)" />
+            </td>
             <th scope="row">
               <span class="file-cell">
                 <span>{{ item.title }}</span>
@@ -91,12 +98,15 @@
 
 <script setup lang="ts">
 import Button from 'openvue/button'
+import Checkbox from 'openvue/checkbox'
 import InputNumber from 'openvue/inputnumber'
 import Tag from 'openvue/tag'
 import { nextTick, ref, shallowRef } from 'vue'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import FilePick from './FilePick.vue'
+import BulkBar from './BulkBar.vue'
+import { useRowSelection } from './rowSelection'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
@@ -109,7 +119,7 @@ defineProps<{ usedBy?: Map<string, string[]> }>()
 const emit = defineEmits<{ error: [unknown]; imported: [number]; loaded: [Schemas['MediaItem'][]] }>()
 const { t } = useI18n()
 const pick = ref<InstanceType<typeof FilePick>>()
-const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void }>()
+const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void; shown: Schemas['MediaItem'][] }>()
 const items = shallowRef<Schemas['MediaItem'][]>()
 const failed = ref('')
 const importErrors = ref<string[]>([])
@@ -127,6 +137,17 @@ async function cancelDelete(id: string) {
   confirming.value = undefined
   await nextTick()
   deleteButtons.get(id)?.$el.focus()
+}
+
+const selection = useRowSelection(() => list.value?.shown ?? [])
+async function removeSelected() {
+  confirming.value = undefined
+  await selection.removeEach(
+    (id) => api(client.DELETE('/api/admin/screen-tools/media/{id}', { params: { path: { id } } })),
+    (n, e) => emit('error', new Error(t('bulk.failed', { n, reason: message(e) }))),
+  )
+  await load()
+  pick.value?.element()?.focus()
 }
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
@@ -200,6 +221,10 @@ void refresh()
 
 .media-box {
   max-width: 56rem;
+}
+
+.pick {
+  width: 2.5rem;
 }
 
 .media-wrap {
