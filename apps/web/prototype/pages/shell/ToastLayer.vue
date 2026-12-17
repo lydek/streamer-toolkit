@@ -2,6 +2,7 @@
   <!-- Fits the window below 600px instead of the default 25rem width. -->
   <!-- OpenVue autofocuses a toast's close button, which takes the focus a deleted row or replaced form left behind. -->
   <Toast
+    ref="toast"
     position="bottom-right"
     :breakpoints="{ '600px': { width: 'calc(100vw - 2.5rem)' } }"
     :close-button-props="{ autofocus: false }"
@@ -20,10 +21,22 @@
 
 <script setup lang="ts">
 import Toast from 'openvue/toast'
-import { nextTick, onBeforeUnmount, onMounted } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { cappedToasts, type ShownToast } from '../../../src/admin/toasts'
 
 const { t } = useI18n()
+// OpenVue's Toast keeps what it draws in `messages` and has no limit of its own.
+const toast = useTemplateRef<{ messages: ShownToast[] }>('toast')
+watch(
+  () => toast.value?.messages,
+  (list) => {
+    if (!list) return
+    const next = cappedToasts(list, (summary, n) => t('toast.times', { summary, n }))
+    if (next !== list) toast.value!.messages = next
+  },
+  { flush: 'sync' },
+)
 const ICONS = {
   success: 'pi pi-check-circle',
   info: 'pi pi-info-circle',
