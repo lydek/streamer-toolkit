@@ -411,8 +411,9 @@ void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dro
   font-size: 0.875rem;
 }
 
-/* The old prototype's narrow row: command, reply, switch over who, cooldown, edit; no column names. */
-@container view (max-width: 45rem) {
+/* The old prototype's narrow row: command, reply, switch over who, cooldown, edit; no column names. Narrower still
+   (a phone at large text) the reply would be left a letter or two, so the rows are the shared cards. */
+@container view (max-width: 45rem) and (min-width: 20rem) {
   .table.cmd tbody tr:has(code) {
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr) auto;

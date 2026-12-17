@@ -109,10 +109,16 @@ const pickOptions = computed(() => {
 }
 
 .mix-head {
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+}
+
+/* A long scene or input name is cut short in its box instead of widening the page. */
+.mix-head :deep(.p-select) {
+  min-width: 0;
 }
 
 /* Full width in the .stack column: the rows are size containers, which would shrink to nothing. */

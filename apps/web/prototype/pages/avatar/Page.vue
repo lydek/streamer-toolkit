@@ -375,6 +375,7 @@ async function stop(i: Interaction) {
 
 .avatar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   max-width: 90rem;
 }

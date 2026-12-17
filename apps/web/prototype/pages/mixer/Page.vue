@@ -111,6 +111,7 @@ const pickOptions = computed(() => {
 }
 
 .mix-head {
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -133,6 +134,10 @@ const pickOptions = computed(() => {
   font-size: 0.8125rem;
 }
 
+/* A long scene or input name is cut short in its box instead of widening the page. */
+.mix-head :deep(.p-select) {
+  min-width: 0;
+}
 .mix-off {
   align-self: stretch;
 }
