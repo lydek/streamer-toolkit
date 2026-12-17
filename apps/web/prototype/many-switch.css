@@ -70,10 +70,15 @@
   flex: 1;
   border-color: var(--p-content-border-color);
 }
-/* Above the tab bar, which is at the bottom on a phone. */
-@media (max-width: 600px) {
+/* A narrow window has no free corner: the switch goes after the page (and above a phone's tab bar, which the body's
+   bottom padding clears) instead of over its tiles. */
+@media (max-width: 768px) {
   .proto-amount {
-    bottom: 4.75rem;
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: fit-content;
+    margin: 0 0 0.25rem 2px;
   }
 }
 @media print {

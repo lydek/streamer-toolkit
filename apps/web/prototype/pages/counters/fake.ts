@@ -13,8 +13,8 @@ const count = (display_name: string, value: number): S['ViewerCountBody'] => ({ 
 const guesses = [count('小魚', 3), count('莓莓', 2), count('阿凱', 2), count('小雨', 2), count('橘子', 2)]
 let viewerCounters: { id: string; name: string; counts: S['ViewerCountBody'][] }[] = [{ id: 'w1', name: '猜中次數', counts: guesses }]
 counters = grow(counters, Infinity, (i) => ({ id: `cm${i}`, name: name(i), command: word(i), allowed: 'moderator', per_stream: i % 2 === 0, value: i * 7 }))
-guesses.push(...grow<S['ViewerCountBody']>([], Infinity, (i) => count(person(i + 10), 200 - i)))
-viewerCounters = grow(viewerCounters, Infinity, (i) => ({ id: `wm${i}`, name: name(i), counts: Array.from({ length: Math.min(i * 3, 200) }, (_, j) => count(person(j), 90 - j)) }))
+guesses.push(...grow<S['ViewerCountBody']>([], Infinity, (i) => count(person(i + 10), Math.max(1, 200 - i))))
+viewerCounters = grow(viewerCounters, Infinity, (i) => ({ id: `wm${i}`, name: name(i), counts: Array.from({ length: Math.min(i * 3, 200) }, (_, j) => count(person(j), Math.max(1, 90 - j))) }))
 let next = 3
 
 const missing = () => new Fail('counter.not_found', 404)

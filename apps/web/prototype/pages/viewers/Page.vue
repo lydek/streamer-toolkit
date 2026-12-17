@@ -60,9 +60,9 @@
       <p v-else class="none muted">{{ t('viewers.noMatch') }}</p>
     </div>
     <ViewerDialog ref="dialog" @removed="afterRemoved" />
-    <AppDialog ref="history" class="sheet history" aria-labelledby="vw-history">
+    <AppDialog ref="history" class="sheet history" aria-labelledby="vw-history" @close="historyOpen = false">
       <h2 id="vw-history">{{ t('viewers.history') }}</h2>
-      <AuditList class="history-list" :entries="audit" named />
+      <AuditList v-if="historyOpen" class="history-list" :entries="audit" named />
       <div class="sheet-actions history-actions">
         <Button :label="t('viewers.close')" severity="secondary" autofocus @click="history?.close()" />
       </div>
@@ -151,7 +151,12 @@ function sync() {
 }
 const grant = () => requestScopes(missingScopes(feature), router)
 
-const openHistory = () => history.value?.open()
+const historyOpen = ref(false)
+async function openHistory() {
+  historyOpen.value = true
+  await nextTick()
+  history.value?.open()
+}
 async function afterRemoved() {
   await nextTick()
   ;(document.querySelector<HTMLElement>('[data-details]') ?? box.value?.$el)?.focus()
