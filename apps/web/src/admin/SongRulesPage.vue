@@ -73,6 +73,7 @@
           <Select
             :model-value="form.rules[key] ?? NONE"
             :options="rewardOptions(key)"
+            :filter="rewardOptions(key).length > 15"
             option-label="label"
             option-value="value"
             :aria-labelledby="`sr-${key}`"

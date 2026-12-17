@@ -21,6 +21,7 @@
               v-model="chosen"
               input-id="player-playlist"
               :options="playlists"
+              :filter="playlists.length > 15"
               option-label="name"
               option-value="id"
               :placeholder="t('music.player.choosePlaylist')"
