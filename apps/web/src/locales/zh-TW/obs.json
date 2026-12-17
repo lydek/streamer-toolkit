@@ -373,21 +373,21 @@
       "credits": "片尾名單"
     },
     "twice": {
-      "chat": "聊天訊息會出現兩份",
-      "alerts": "特效會播兩次",
-      "checkin": "集點卡會疊兩張",
-      "counter": "計數器會出現兩份",
-      "marathon": "剩下的時間會出現兩份",
-      "polls": "投票與預測會出現兩份",
-      "songs": "點歌清單會出現兩份",
-      "sound": "音效會播兩次",
-      "bgm": "歌會同時播兩份",
-      "break": "卡片會出現兩張",
-      "warnings": "警語會出現兩份",
-      "leaderboard": "排行榜會出現兩份",
-      "shoutouts": "Clip 會同時播兩份",
-      "credits": "感謝名單會同時播兩份",
-      "avatar": "跳跳會出現兩個"
+      "chat": "聊天訊息會重複出現",
+      "alerts": "特效會重複播放",
+      "checkin": "集點卡會重疊顯示",
+      "counter": "計數器會重複出現",
+      "marathon": "剩下的時間會重複出現",
+      "polls": "投票與預測會重複出現",
+      "songs": "點歌清單會重複出現",
+      "sound": "音效會重複播放",
+      "bgm": "歌會同時重複播放",
+      "break": "卡片會重複出現",
+      "warnings": "警語會重複出現",
+      "leaderboard": "排行榜會重複出現",
+      "shoutouts": "Clip 會同時重複播放",
+      "credits": "感謝名單會同時重複播放",
+      "avatar": "跳跳會重複出現"
     }
   },
   "avatar": {
