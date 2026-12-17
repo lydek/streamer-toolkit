@@ -6,10 +6,12 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!items">{{ t('app.loading') }}</p>
 
-    <template v-else>
-    <div class="media-head">
+    <div v-else class="media-box">
+    <ShownList ref="list" :items="items" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
+    <template #head>
       <span class="muted">{{ t('screenTools.media.fileHint') }}</span>
-      <div class="push">
+    </template>
+    <template #action>
         <FilePick
           ref="pick"
           input-id="media-file"
@@ -20,8 +22,8 @@
           :disabled="busy"
           @pick="choose"
         />
-      </div>
-    </div>
+    </template>
+    <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
       <table v-if="items.length" class="table">
         <thead>
@@ -33,7 +35,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in items" :key="item.id" :data-media="item.id">
+          <tr v-for="item in shownItems" :key="item.id" :data-media="item.id">
             <th scope="row" :data-label="t('screenTools.media.title')">
               <span class="file-cell">
                 <span>{{ fileName(item.title) }}</span>
@@ -82,6 +84,8 @@
       <div v-else class="empty"><i class="pi pi-images" aria-hidden="true"></i><b>{{ t('screenTools.media.empty') }}</b></div>
     </div>
     </template>
+    </ShownList>
+    </div>
   </div>
 </template>
 
@@ -95,6 +99,7 @@ import { nextTick, ref, shallowRef } from 'vue'
 import { useRowRefs } from '../../../src/admin/rowRefs'
 import { useI18n } from 'vue-i18n'
 import FilePick from '../../../src/admin/FilePick.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from '../../../src/admin/media'
@@ -106,6 +111,7 @@ defineProps<{ usedBy?: Map<string, string[]> }>()
 const emit = defineEmits<{ error: [unknown]; imported: [number]; loaded: [Schemas['MediaItem'][]] }>()
 const { t } = useI18n()
 const pick = ref<InstanceType<typeof FilePick>>()
+const list = ref<{ reveal: (match: (item: { id: string }) => boolean) => void }>()
 const items = shallowRef<Schemas['MediaItem'][]>()
 const failed = ref('')
 const importErrors = ref<string[]>([])
@@ -159,6 +165,7 @@ async function choose(files: File[]) {
   busy.value = false
   if (imported) emit('imported', imported)
   await refresh()
+  if (added) list.value?.reveal((m) => m.id === added)
   if (added) void revealFocus(() => [...document.querySelectorAll<HTMLElement>('[data-media]')].find((r) => r.dataset.media === added))
 }
 
@@ -193,20 +200,11 @@ void refresh()
   gap: 0.75rem;
 }
 
-.media-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
+.media-box {
   max-width: 56rem;
-}
-
-.push {
-  margin-left: auto;
 }
 
 .media-wrap {
-  max-width: 56rem;
   margin-top: 0;
 }
 

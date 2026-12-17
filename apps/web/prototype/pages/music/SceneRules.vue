@@ -1,9 +1,15 @@
 <template>
   <div class="rules-root">
-    <div class="rules-head">
+    <!-- One box, so the root's gap does not space the list's own heading row a second time. -->
+    <div>
+    <ShownList :items="draft" :label="t('music.searchRules')" :text="ruleText" :keep="(r) => r === draft[editing ?? -1]">
+    <template #head>
       <slot />
-      <Button class="push" :label="t('music.rules.add')" icon="pi pi-plus" :disabled="busy" @click="add" />
-    </div>
+    </template>
+    <template #action>
+      <Button :label="t('music.rules.add')" icon="pi pi-plus" :disabled="busy" @click="add" />
+    </template>
+    <template #default="{ items }">
     <p v-if="!obsScenes.length" class="muted notice copyable">{{ t('scene.notConnected') }}</p>
 
     <div v-if="draft.length" class="tbl-wrap">
@@ -21,7 +27,7 @@
             <th scope="col"><span class="sr-only">{{ t('screenTools.media.actions') }}</span></th>
           </tr>
         </thead>
-        <tbody v-for="(rule, i) in draft" :key="rule.id || i" class="rule-group">
+        <tbody v-for="{ rule, i } in indexed(items)" :key="rule.id || i" class="rule-group">
           <tr>
             <th scope="row" :data-label="t('music.rules.name')">
               <!-- One box, so the narrow layout does not stretch the tag across the card. -->
@@ -148,6 +154,9 @@
         <span class="muted">{{ unmapped.map((scene) => t('music.rules.unmapped', { scene })).join(' · ') }}</span>
       </div>
     </div>
+    </template>
+    </ShownList>
+    </div>
   </div>
 </template>
 
@@ -160,6 +169,7 @@ import SelectButton from 'openvue/selectbutton'
 import Tag from 'openvue/tag'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { computed, nextTick, ref, watch } from 'vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { beforeSwitch } from '../../../src/admin/profiles'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { useRowRefs } from '../../../src/admin/rowRefs'
@@ -215,6 +225,9 @@ function playlistLabel(id: string | null) {
 }
 
 const lower = (s: string) => s.toLowerCase()
+// The list draws a part of the rules; the row's controls work by its place in the whole list.
+const indexed = (rules: Rule[]) => rules.map((rule) => ({ rule, i: draft.value.indexOf(rule) }))
+const ruleText = (r: Rule) => [r.name, ...r.scenes, props.playlists.find((p) => p.id === r.playlist)?.name ?? ''].join(' ')
 // OBS's scenes, and those rules name that OBS does not list now (it is not connected, or one was renamed).
 const sceneOptions = computed(() => {
   const all = [...props.obsScenes]
@@ -285,23 +298,12 @@ function remove(i: number) {
   gap: 0.5rem;
 }
 
-.rules-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.rules-head :slotted(h2) {
+:slotted(h2) {
   margin: 0;
-}
-
-.push {
-  margin-left: auto;
 }
 
 .notice {
-  margin: 0;
+  margin: 0 0 0.5rem;
 }
 
 .muted {

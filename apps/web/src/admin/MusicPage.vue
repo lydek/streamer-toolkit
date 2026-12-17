@@ -86,18 +86,23 @@
     </section>
 
     <section v-if="part === 'playlists'" class="section" aria-labelledby="music-playlists">
-      <div class="sec-head lib-head playlists-head">
+      <!-- One box, so the section's gap does not space the list's own heading row a second time. -->
+      <div class="playlists-box">
+      <ShownList ref="playlistList" :items="library?.playlists ?? []" :label="t('music.searchPlaylists')" :text="(p) => p.name">
+      <template #head>
         <h2 id="music-playlists" class="sr-only">{{ t('music.playlists') }}</h2>
         <span class="muted">{{ t('music.playlistFootHint') }}</span>
+      </template>
+      <template #action>
         <Button
           ref="addPlaylistBtn"
-          class="push"
           :label="t('music.addPlaylist')"
           icon="pi pi-plus"
           :aria-expanded="addingPlaylist"
           @click="toggleAddPlaylist"
         />
-      </div>
+      </template>
+      <template #default="{ items }">
       <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
@@ -119,7 +124,7 @@
             </tr>
           </thead>
           <PlaylistRow
-            v-for="p in library.playlists"
+            v-for="p in items"
             :key="p.id"
             :playlist="p"
             @changed="load"
@@ -128,6 +133,9 @@
           />
         </table>
         <div v-else class="empty"><i class="pi pi-list" aria-hidden="true"></i><b>{{ t('music.noPlaylists') }}</b></div>
+      </div>
+      </template>
+      </ShownList>
       </div>
     </section>
   </FullPage>
@@ -162,6 +170,7 @@ const { t } = useI18n()
 const toast = useToast()
 const pick = ref<InstanceType<typeof FilePick>>()
 const trackList = ref<{ reveal: (match: (track: { id: string }) => boolean) => void }>()
+const playlistList = ref<{ reveal: (match: (p: { id: string }) => boolean) => void }>()
 const library = shallowRef<Schemas['MusicLibrary']>()
 const failed = ref('')
 const importErrors = ref<string[]>([])
@@ -280,6 +289,7 @@ async function create() {
     newName.value = ''
     await closeAddPlaylist()
     await load()
+    playlistList.value?.reveal((p) => p.id === made?.id)
     void revealFocus(() => document.querySelector<HTMLElement>(`[aria-controls="playlist-detail-${made?.id}"]`))
   } catch (e) {
     report(e)
@@ -347,11 +357,7 @@ void refresh()
   align-items: center;
 }
 
-.push {
-  margin-left: auto;
-}
-
-.playlists-head {
+.playlists-box {
   max-width: 56rem;
 }
 
@@ -390,7 +396,6 @@ void refresh()
 }
 
 .playlists-wrap {
-  max-width: 56rem;
   margin-top: 0;
 }
 
@@ -399,7 +404,7 @@ void refresh()
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem 1rem;
-  max-width: 56rem;
+  margin-bottom: 0.75rem;
   padding: 0.875rem 1rem;
   border-radius: 6px;
   background: var(--p-surface-900);
