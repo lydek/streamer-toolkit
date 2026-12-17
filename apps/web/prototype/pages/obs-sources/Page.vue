@@ -242,8 +242,14 @@ watch(
 <style scoped>
 .field {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.field > .p-select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .table {

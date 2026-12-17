@@ -492,6 +492,36 @@ useLiveEvents(2000, (msg) => {
   text-align: end;
 }
 
+/* Names wrap so the table is never wider than its card: a wider one scrolls sideways and its pinned column names are
+   lost. A mid-width page also wraps the row's buttons. */
+@container view not (max-width: 45rem) {
+  .viewers .who,
+  .viewers .who * {
+    white-space: normal;
+  }
+
+  .viewers .name {
+    min-width: 5rem;
+  }
+
+  .viewers thead th {
+    white-space: normal;
+  }
+}
+
+@container view (45rem < width <= 72rem) {
+  .tbl-wrap > .viewers thead th,
+  .tbl-wrap > .viewers tbody > tr > * {
+    padding-inline: 0.5rem;
+  }
+
+  .viewers td.end {
+    width: 8.5rem;
+    /* Over style.css's one-line actions column. */
+    white-space: normal !important;
+  }
+}
+
 .who {
   font-weight: 400;
 }

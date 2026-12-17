@@ -147,7 +147,7 @@ async function remove(k: Hotkey, i: number) {
   visibility: hidden;
 }
 
-@container (max-width: 24rem) {
+@container (max-width: 33rem) {
   .keys li {
     grid-template-columns: minmax(0, 1fr) auto;
   }

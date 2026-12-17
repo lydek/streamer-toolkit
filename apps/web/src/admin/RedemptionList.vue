@@ -397,6 +397,43 @@ time {
   text-align: end;
 }
 
+/* Text wraps so the table is never wider than its card: a wider one scrolls sideways and its pinned column names are
+   lost. A mid-width page also drops the points and stacks the row's buttons. */
+.table td.wrap,
+.table .name {
+  overflow-wrap: anywhere;
+}
+
+@container view not (max-width: 45rem) {
+  .table td.wrap {
+    min-width: 4.5rem;
+  }
+
+  .table .who {
+    min-width: 6.5rem;
+  }
+
+  .table .parts {
+    min-width: 5.5rem;
+  }
+}
+
+@container view (45rem < width <= 72rem) {
+  .tbl-wrap > .table thead th,
+  .tbl-wrap > .table tbody td {
+    padding-inline: 0.5rem;
+  }
+
+  .table :is(th, td).num {
+    display: none;
+  }
+
+  .table .acts :deep(.actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .rows {
   margin: 0;
   padding: 0;

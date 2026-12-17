@@ -467,12 +467,35 @@ const remove = (i: number) => saveTemplates(templates.value!.filter((_, n) => n 
   list-style: none;
 }
 
+/* The question and its buttons on one line, the choices under them: beside a long question they had no width left. */
 .saved li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 0.375rem 0.75rem;
   align-items: center;
   padding: 0.5rem 0;
+}
+
+.saved .link {
+  justify-self: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.saved .sub {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+/* A phone has no room for the question beside its two buttons: they go under it. */
+@media (max-width: 600px) {
+  .saved li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .saved .link {
+    grid-column: 1 / -1;
+  }
 }
 
 .saved li + li {

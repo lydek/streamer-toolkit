@@ -540,6 +540,32 @@ const tintOf = (f: Feature) =>
   }
 }
 
+/* Very narrow (a phone at a large text size): the switch goes under the text, which had no width left beside it. */
+@container panel (max-width: 20rem) {
+  .feat {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .feat > .fixed,
+  .feat > .p-toggleswitch {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+  }
+
+  .svc {
+    flex-wrap: wrap;
+  }
+
+  .svc-text {
+    flex-basis: 8rem;
+  }
+
+  .tags > .tag {
+    white-space: normal;
+  }
+}
+
 .tag {
   padding: 0 0.5rem;
   border-radius: 999px;
