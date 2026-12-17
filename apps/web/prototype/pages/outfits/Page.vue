@@ -11,13 +11,15 @@
               <span class="muted"><span class="dot" aria-hidden="true"></span>{{ t('avatar.outfits.connected') }}</span>
             </div>
           </div>
+          <SearchedList v-slot="{ items }" :items="outfits" :label="t('shownList.search.outfits')" :text="(name) => name">
           <div class="tiles">
-            <button v-for="(name, i) in outfits" :key="name" type="button" :aria-pressed="i === current" @click="wear(i)">
-              <span :style="{ background: SWATCHES[i % SWATCHES.length] }"></span>
+            <button v-for="name in items" :key="name" type="button" :aria-pressed="outfits.indexOf(name) === current" @click="wear(outfits.indexOf(name))">
+              <span :style="{ background: SWATCHES[outfits.indexOf(name) % SWATCHES.length] }"></span>
               <span class="name">{{ name }}</span>
-              <i v-if="i === 0" class="pi pi-star-fill" role="img" :aria-label="t('avatar.outfits.default')" :title="t('avatar.outfits.default')"></i>
+              <i v-if="name === outfits[0]" class="pi pi-star-fill" role="img" :aria-label="t('avatar.outfits.default')" :title="t('avatar.outfits.default')"></i>
             </button>
           </div>
+          </SearchedList>
         </template>
         <FormRow :label="t('avatar.outfits.reward')" input-id="av-reward">
           <Select v-model="reward" input-id="av-reward" :aria-label="t('avatar.outfits.reward')" :options="reward ? [reward] : []" />
@@ -39,6 +41,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'

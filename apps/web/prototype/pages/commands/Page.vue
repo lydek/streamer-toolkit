@@ -16,10 +16,14 @@
       </p>
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
-        <div class="tbl-top">
+        <SearchedList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
+        <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
-          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="edit()" />
-        </div>
+        </template>
+        <template #action>
+          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="found?.reveal(), edit()" />
+        </template>
+        <template #default="{ items }">
         <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length || others.length" class="table cmd">
           <thead>
@@ -33,7 +37,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in commands" :key="c.id" :data-command="c.id">
+            <tr v-for="c in items" :key="c.id" :data-command="c.id">
               <th scope="row"><code>!{{ c.name }}</code></th>
               <td :data-label="t('bot.commands.reply')" class="reply">
                 {{ c.reply }}
@@ -70,6 +74,8 @@
             </tr>
           </tbody>
         </table>
+        </template>
+        </SearchedList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
         </div>
@@ -145,8 +151,9 @@ import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
@@ -172,6 +179,7 @@ const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
 const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const route = useRoute()
 async function copyMod() {

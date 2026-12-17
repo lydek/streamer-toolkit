@@ -5,11 +5,15 @@
     <div class="rewards">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="rw-heading">
-        <div class="tbl-top">
+        <SearchedList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
+        <template #head>
           <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
           <span v-if="full" class="sub">{{ t('rewards.full', { max: MAX_REWARDS }) }}</span>
-          <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="edit()" />
-        </div>
+        </template>
+        <template #action>
+          <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="found?.reveal(), edit()" />
+        </template>
+        <template #default="{ items }">
         <p v-if="!rewards && !loadFailed" class="empty-cell">{{ t('app.loading') }}</p>
         <div v-else-if="rewards && !rewards.length" class="empty"><i class="pi pi-star" aria-hidden="true"></i><b>{{ t('rewards.empty') }}</b></div>
         <table v-else-if="rewards" class="table">
@@ -24,7 +28,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in rewards" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
+            <tr v-for="r in items" :key="r.id" :data-reward="r.id" :class="{ ro: !r.manageable }">
               <th scope="row" :data-label="t('rewards.reward')">
                 <button type="button" class="name" :aria-label="t('rewards.drawer.open', { name: r.title })" @click="openDrawer(r)">
                   <span class="swatch" :style="{ background: r.background_color }" aria-hidden="true"></span>
@@ -70,6 +74,8 @@
             </tr>
           </tbody>
         </table>
+        </template>
+        </SearchedList>
         <p class="note">{{ t('rewards.note') }}</p>
       </section>
     </div>
@@ -83,8 +89,9 @@
 import Button from 'openvue/button'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -101,6 +108,7 @@ type Reward = Schemas['ChannelReward']
 const MAX_REWARDS = 50
 
 const { t, n } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const busy = ref<string>()

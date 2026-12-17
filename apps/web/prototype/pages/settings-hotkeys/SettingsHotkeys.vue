@@ -2,14 +2,15 @@
   <!-- 設定 › 快速鍵: global shortcuts that work in other windows too. Drawn ahead of its backend. -->
   <FormPanel :heading="t('hotkeys.list')">
     <template #aside>
-      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" @click="add" />
+      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" @click="found?.reveal(), add()" />
     </template>
     <FormRow :label="profiles.list.length > 1 ? `${t('hotkeys.global')} · ${profiles.active}` : t('hotkeys.global')" label-id="hk-global" end>
       <ToggleSwitch v-model="hotkeysOn" :aria-label="t('hotkeys.toggle')" />
       <template #hint>{{ t('hotkeys.globalHint') }}</template>
     </FormRow>
+    <SearchedList ref="found" v-slot="{ items }" :items="hotkeys" :label="t('shownList.search.hotkeys')" :text="(k) => hotkeyLabel(t, k)">
     <ul class="keys" :class="{ off: !hotkeysOn }" :aria-label="t('hotkeys.list')">
-      <li v-for="(k, i) in hotkeys" :key="i">
+      <li v-for="(k, i) in items" :key="hotkeys.indexOf(k)">
         <span class="what">
           {{ hotkeyLabel(t, k) }}
           <button v-if="featureOff(k)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: hotkeyLabel(t, k) })" @click="goFeature(k)">
@@ -36,6 +37,7 @@
         </span>
       </li>
     </ul>
+    </SearchedList>
   </FormPanel>
   <HotkeyDialog v-model:visible="visible" :entry="editing" @saved="focusRow" />
 </template>
@@ -44,8 +46,9 @@
 import Button from 'openvue/button'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { useRouter } from 'vue-router'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
@@ -59,6 +62,7 @@ import { ACTIONS, type Hotkey, hotkeyLabel, hotkeys, hotkeysOn, moduleOf } from 
 // What the app's settings page passes; the demo shortcuts here need none of it.
 defineProps<{ shown?: boolean; loadText?: string; scenes?: string[] }>()
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
@@ -84,12 +88,13 @@ function add() {
 }
 const editButtons = () => document.querySelectorAll<HTMLElement>('[data-hk-edit]')
 async function focusRow(saved: Hotkey) {
+  found.value?.reveal()
   await nextTick()
   editButtons()[hotkeys.indexOf(saved)]?.focus()
 }
 async function remove(k: Hotkey, i: number) {
   const name = hotkeyLabel(t, k)
-  hotkeys.splice(i, 1)
+  hotkeys.splice(hotkeys.indexOf(k), 1)
   toast.add(successToast(t('hotkeys.deleted', { name })))
   await nextTick()
   ;(editButtons()[i] ?? addButton.value?.$el)?.focus()

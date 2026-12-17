@@ -49,10 +49,14 @@
       </section>
 
       <section class="tbl-wrap" aria-labelledby="av-interactions">
-        <div class="tbl-top">
+        <SearchedList ref="found" :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
-          <Button :label="t('avatar.add')" icon="pi pi-plus" @click="dialog?.open()" />
-        </div>
+        </template>
+        <template #action>
+          <Button :label="t('avatar.add')" icon="pi pi-plus" @click="found?.reveal(), dialog?.open()" />
+        </template>
+        <template #default="{ items }">
         <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
         <div v-if="!interactions.length" class="empty"><i class="pi pi-face-smile" aria-hidden="true"></i><b>{{ t('avatar.noInteractions') }}</b></div>
         <table v-else class="table interactions">
@@ -66,7 +70,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="i in interactions" :key="i.id" :data-interaction="i.id">
+            <tr v-for="i in items" :key="i.id" :data-interaction="i.id">
               <th scope="row">{{ i.name }}</th>
               <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
               <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || '—' }}</td>
@@ -88,6 +92,8 @@
             </tr>
           </tbody>
         </table>
+        </template>
+        </SearchedList>
         <div class="tbl-foot">
           <span class="note">{{ t('avatar.twice') }}</span>
         </div>
@@ -100,8 +106,9 @@
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from './SearchedList.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import AvatarInteractionDialog from './AvatarInteractionDialog.vue'
@@ -114,6 +121,7 @@ import { errorToast, infoToast, successToast } from './toasts'
 type Interaction = Schemas['InteractionBody']
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
 const hp = computed(() => live.value.hp)
