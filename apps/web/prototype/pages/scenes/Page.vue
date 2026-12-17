@@ -757,6 +757,7 @@ tr.faded > * {
 }
 
 .dup {
+  position: relative;
   margin-inline-start: 0.5rem;
   padding: 0 0.375rem;
   border: 1px solid var(--p-yellow-700);
@@ -765,6 +766,13 @@ tr.faded > * {
   font-size: 0.75rem;
   font-weight: 400;
   text-decoration: none;
+}
+
+/* At least 24px to press (WCAG 2.5.8), whatever the pill's own size. */
+.dup::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, 50% - 12px);
 }
 
 .move {
