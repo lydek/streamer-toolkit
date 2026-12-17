@@ -14,8 +14,8 @@
       </template>
       <template v-else>
         <!-- A narrow page has no column headings, so no select-all there. -->
-        <Button v-if="!all" :label="t('bulk.all')" text size="small" @click="emit('all')" />
-        <Button :label="t('bulk.clear')" text size="small" @click="emit('clear')" />
+        <Button v-if="!all" :label="t('bulk.all')" text size="small" @click="selectAll" />
+        <Button :label="t('bulk.clear')" text size="small" data-bulk-clear @click="emit('clear')" />
         <Button :label="t('bulk.delete')" icon="pi pi-trash" severity="danger" text size="small" :disabled="!count" data-bulk-delete @click="ask" />
       </template>
     </template>
@@ -40,7 +40,7 @@ const confirmButton = ref<{ $el: HTMLElement }>()
 const stopButton = ref<{ $el: HTMLElement }>()
 const root = ref<HTMLElement>()
 // Another set of rows is another question.
-watch(() => props.count, () => (asking.value = false))
+watch(() => [props.count, props.away], () => (asking.value = false))
 // The pressed button is gone: the focus goes to the way out.
 watch(
   () => !!props.progress,
@@ -51,6 +51,12 @@ watch(
   },
 )
 
+// The pressed button is gone once every row is ticked: the focus goes to the next one.
+async function selectAll() {
+  emit('all')
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-bulk-clear]')?.focus()
+}
 async function cancel() {
   asking.value = false
   await nextTick()

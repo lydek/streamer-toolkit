@@ -394,6 +394,22 @@ it('shows how far a bulk delete is, can stop it, and gives the focus to the sear
   expect(document.activeElement).toBe(w.get('input[type="search"]').element)
 })
 
+it('keeps the bulk bar and the focus when every song is ticked or the ticks are cleared', async () => {
+  const w = await open()
+  await w.get('[data-song="s1"] input[type="checkbox"]').setValue(true)
+  const bar = w.get('.bulk').element
+  const all = w.findAll('.bulk button').find((b) => b.text() === t('bulk.all'))!
+  ;(all.element as HTMLElement).focus()
+  await all.trigger('click')
+  await flushPromises()
+  expect(w.get('.bulk').element).toBe(bar)
+  expect(document.activeElement).toBe(w.get('[data-bulk-clear]').element)
+  await w.get('[data-bulk-clear]').trigger('click')
+  await flushPromises()
+  expect(w.find('.bulk').exists()).toBe(false)
+  expect(document.activeElement).toBe(w.get('input[type="search"]').element)
+})
+
 it('lets the keyboard pass a long page of songs', async () => {
   library.songs = Array.from({ length: 20 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`))
   const w = await open()

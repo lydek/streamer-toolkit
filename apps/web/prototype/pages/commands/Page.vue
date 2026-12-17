@@ -212,6 +212,7 @@ import { COMMAND_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { revealFocus } from '../../../src/admin/revealFocus'
+import { switchBack } from '../../../src/admin/switchBack'
 import { vFilled } from '../../../src/admin/validity'
 
 // The English line is not in the contract yet.
@@ -250,8 +251,10 @@ const deleting = ref(false)
 // The command just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${added}"] td:last-child button`))
+  // Read before the reset: revealFocus looks the row up only after the next tick.
+  const id = added
   added = ''
+  if (id) void revealFocus(() => document.querySelector<HTMLElement>(`[data-command="${id}"] td:last-child button`))
 }
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
@@ -340,8 +343,10 @@ async function save(id: string | undefined, next: Body) {
   }
 }
 
-function toggle(c: Command, on: boolean) {
-  if (!busy.value) void save(c.id, { ...body(c), enabled: on })
+async function toggle(c: Command, on: boolean) {
+  if (!busy.value) await save(c.id, { ...body(c), enabled: on })
+  // A failed save, or a click while another row saved, leaves the switch showing the click.
+  await switchBack(document.querySelector(`[data-command="${c.id}"]`), commands.value.find((x) => x.id === c.id)?.enabled)
 }
 
 async function submit() {

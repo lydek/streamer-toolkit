@@ -133,7 +133,6 @@ defineExpose({
 <style scoped>
 .shown-head {
   box-sizing: border-box;
-  max-width: 100%;
   display: flex;
   min-width: 0;
   max-width: 100%;

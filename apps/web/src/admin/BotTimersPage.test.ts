@@ -77,6 +77,23 @@ it('adds a timed message, and says why the Host refused one', async () => {
   expect(w.get('.timer-dialog [role="alert"]').text()).toBe(t('errors.bot.invalid_timer'))
 })
 
+it('focuses the row of a timed message just added', async () => {
+  const rows = [timer('t1', null)]
+  const post = vi.fn(() => {
+    rows.push(timer('t2', null))
+    return ok(timer('t2', null))
+  })
+  vi.spyOn(client, 'POST').mockImplementation(post as never)
+  const w = await open(rows)
+  vi.spyOn(client, 'GET').mockImplementation((() => ok([...rows])) as never)
+  await w.findAll('button').find((b) => b.text() === t('bot.timers.add'))!.trigger('click')
+  await w.get('#timer-name').setValue('新的')
+  await w.get('#timer-message').setValue('內容')
+  await w.get('#timer-form').trigger('submit')
+  await flushPromises()
+  expect(document.activeElement).toBe(w.get('[data-timer="t2"] td:last-child button').element)
+})
+
 it('turns a timed message off from its switch', async () => {
   const put = vi.fn(() => ok(timer('t1', null, false)))
   vi.spyOn(client, 'PUT').mockImplementation(put as never)
@@ -87,6 +104,15 @@ it('turns a timed message off from its switch', async () => {
     params: { path: { id: 't1' } },
     body: { name: '喝水提醒', message: '大家記得喝水 <b>💧</b>', every_minutes: 30, min_chat_lines: 5, enabled: false },
   })
+})
+
+it('puts a timed message switch back to what is saved when the save fails', async () => {
+  vi.spyOn(client, 'PUT').mockImplementation((() => Promise.resolve({ error: { code: 'bot.invalid_timer' }, response: new Response(null, { status: 422 }) })) as never)
+  const w = await open([timer('t1', null)])
+  const input = w.get<HTMLInputElement>(`[aria-label="${t('bot.timers.enableLabel', { name: '喝水提醒' })}"]`)
+  await input.setValue(false)
+  await flushPromises()
+  expect(input.element.checked).toBe(true)
 })
 
 it('saves a timer whose values are not among the choices unchanged', async () => {
