@@ -56,7 +56,7 @@
                   @update:model-value="(ids: string[]) => setSounds(row.id, ids)"
                 />
               </td>
-              <td :data-label="t('screenTools.rules.media')" v-if="showMedia">
+              <td :data-label="t('screenTools.rules.media')" class="media-cell" v-if="showMedia">
                 <Select
                   :model-value="ruleOf(row.id)?.media_id ?? null"
                   :options="media"
@@ -379,6 +379,19 @@ if (showMedia.value) {
 .playback-table :deep(.p-select) {
   min-width: 0;
   max-width: 14rem;
+}
+
+/* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
+   the table. */
+.playback-table td.media-cell {
+  width: 30%;
+  min-width: 8rem;
+}
+
+.playback-table td.media-cell :deep(.p-select) {
+  width: 100%;
+  max-width: none;
+  contain: inline-size;
 }
 
 .volume {
