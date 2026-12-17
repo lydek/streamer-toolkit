@@ -67,6 +67,26 @@ test('the item table keeps short cells on one line, and the scene list fills its
   }
 })
 
+test('between the phone layout and the full table the items table fits its card without its position column', async ({ page }) => {
+  await mockAdmin(page)
+  const items = [
+    { id: 1, source: 'Starting Background with a long name for the scene', kind: 'image_source', enabled: true, locked: false, x: 0, y: 0, width: 300, height: 100 },
+    { id: 2, source: 'Chat overlay', kind: 'browser_source', enabled: true, locked: false },
+  ]
+  const state = { scene: 'Game', scenes: [{ name: 'Opening', items: [] }, { name: 'Game', items }], inputs: [], streaming: false, recording: false }
+  const obs = [{ id: 's', type: 'obs.state', version: 1, seq: 1, occurredAt: '', source: 'obs', payload: state }]
+  await page.routeWebSocket(/\/ws\/admin$/, (ws) =>
+    ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] } })),
+  )
+  await page.goto('/admin/scenes')
+  for (const width of [760, 800, 860]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.locator('.kind-cell').first()).toBeVisible()
+    const fits = await page.locator('.items-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth)
+    expect(fits, `${width}px`).toBe(true)
+  }
+})
+
 test('on a phone each item is two lines, its switches and more beside the name; wider, it stays a table', async ({ page }) => {
   await mockAdmin(page)
   const items = [
@@ -93,7 +113,11 @@ test('on a phone each item is two lines, its switches and more beside the name; 
           ['show', tr.querySelector('.p-toggleswitch')],
           ...[...tr.querySelectorAll('.p-button')].map((b) => [b.getAttribute('aria-label')!.split(/[：:「]/)[0], b] as const),
         ] as [string, Element][]
-        const placed = parts.map(([name, el]) => ({ name, box: el.getBoundingClientRect() })).sort((a, b) => a.box.top - b.box.top)
+        // A part the layout drops (the position, between the phone layout and the full table) is not on any line.
+        const placed = parts
+          .filter(([, el]) => getComputedStyle(el).display !== 'none')
+          .map(([name, el]) => ({ name, box: el.getBoundingClientRect() }))
+          .sort((a, b) => a.box.top - b.box.top)
         const out: { names: string[]; mid: number }[] = []
         for (const p of placed) {
           const mid = p.box.top + p.box.height / 2
@@ -115,10 +139,13 @@ test('on a phone each item is two lines, its switches and more beside the name; 
     }
     await expect(page.locator('tbody .num').first()).toBeHidden()
   }
-  for (const width of [800, 1280]) {
+  for (const width of [800, 1280, 1600]) {
     await page.setViewportSize({ width, height: 900 })
     for (const row of await lines()) expect(row.lines, `${width}px`).toHaveLength(1)
     await expect(page.locator('tbody .num').first()).toBeVisible()
+    // The position column is there only when the card is wide enough for every column.
+    if (width === 800) await expect(page.locator('tbody .geo').first()).toBeHidden()
+    if (width === 1600) await expect(page.locator('tbody .geo').first()).toBeVisible()
   }
 })
 
@@ -207,6 +234,11 @@ test('stacked, the scenes go in a grid and the items table fills its card; on a 
   await page.goto('/admin/scenes')
   await expect(page.locator('#chat-dock')).toBeVisible()
   await expect(page.locator('tbody tr[data-item]')).toHaveCount(2)
+  // Beside the chat panel at 1280px the two panes still hold.
+  const [left, right] = await Promise.all([page.locator('.pane').first().boundingBox(), page.locator('.pane').nth(1).boundingBox()])
+  expect(right!.x).toBeGreaterThan(left!.x + left!.width)
+  // Narrower, they stack.
+  await page.setViewportSize({ width: 1100, height: 720 })
   const wide = await measure()
   expect(wide.columns).toBeGreaterThanOrEqual(2)
   expect(wide.tableFills).toBe(true)

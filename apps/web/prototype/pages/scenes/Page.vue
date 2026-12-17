@@ -76,10 +76,10 @@
           <thead>
             <tr>
               <th scope="col" class="grip"><span class="sr-only">{{ t('scene.dragHint') }}</span></th>
-              <th scope="col">#</th>
+              <th scope="col" class="num-head">#</th>
               <th scope="col">{{ t('scene.item') }}</th>
               <th scope="col">{{ t('scene.kind') }}</th>
-              <th scope="col">{{ t('scene.geometry') }}</th>
+              <th scope="col" class="geo-head">{{ t('scene.geometry') }}</th>
               <th scope="col">{{ t('scene.shown') }}</th>
               <th scope="col">{{ t('scene.locked') }}</th>
               <th scope="col"><span class="sr-only">{{ t('scene.move') }}</span></th>
@@ -126,6 +126,7 @@
                     :ref="nameButtons.keep(item.id)"
                     type="button"
                     class="item-name"
+                    :title="item.source"
                     :aria-expanded="open === item.id"
                     :aria-controls="`editor-${item.id}`"
                     @click="open = open === item.id ? null : item.id"
@@ -472,10 +473,10 @@ async function change(item: ItemRow, what: ItemChange) {
 /* Wide and tall enough: the page fits the window and each pane scrolls; the table head stays. When the title is not
    pinned (canPinTop: a short window or a large text size), --page-top-h is 0 and the title scrolls away first. */
 @media (min-height: 560px) {
-  @container view (min-width: 64.0625rem) {
+  @container view (min-width: 48.0625rem) {
     .scene-panes {
       display: grid;
-      grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+      grid-template-columns: minmax(12rem, min(17rem, 30%)) minmax(0, 1fr);
       gap: 1rem;
       height: calc(100vh - var(--appbar-h, 0px) - var(--page-top-h, 0px) - var(--page-head-h, 0px) - var(--page-notes-h, 0px) - var(--bottom-tabs-h, 0px) - 3rem);
       /* Low enough that the shortest window that still pins the title fits with a notice showing. */
@@ -496,6 +497,11 @@ async function change(item: ItemRow, what: ItemChange) {
       overflow-y: auto;
     }
 
+    /* The items lay out by their pane's width: beside the list it can be too narrow for the table. */
+    .pane:last-child {
+      container: view / inline-size;
+    }
+
     .items-scroll {
       min-height: 0;
       overflow: auto;
@@ -513,7 +519,7 @@ async function change(item: ItemRow, what: ItemChange) {
 /* One column (narrow, or too short for the two panes above): the scenes go in a grid, as many across as fit, and keep
    to exactly five rows (SceneList.vue's row size), so the items are near. While more rows are below, the last one
    fades out. The same rules twice: a container query and a media query cannot share one block. */
-@container view (max-width: 64rem) {
+@container view (max-width: 48rem) {
   .pane:first-child :deep(.scene-list) {
     grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
     max-height: calc(5 * var(--sc-row) + 4 * var(--sc-gap));
@@ -626,6 +632,16 @@ async function change(item: ItemRow, what: ItemChange) {
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+/* A long source name ends in an ellipsis (its title has the whole of it) instead of widening the table. */
+.item-name .source {
+  display: inline-block;
+  min-width: 0;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .item-name:hover {
@@ -746,6 +762,22 @@ tr.faded > * {
 
 .move {
   white-space: nowrap;
+}
+
+/* Too wide for the table's full set of columns, too wide for the two-line rows: the position, then the number, go. They are
+   in the item's editor, and the row's place shows the order. */
+@container view (min-width: 45.0625rem) and (max-width: 58rem) {
+  .geo,
+  .geo-head {
+    display: none;
+  }
+}
+
+@container view (min-width: 45.0625rem) and (max-width: 48rem) {
+  .num,
+  .num-head {
+    display: none;
+  }
 }
 
 /* A narrow page: each item is two lines. Grip, name, show, lock and more on the first; kind, position and the move
@@ -873,6 +905,7 @@ tr.faded > * {
 @container view (min-width: 30rem) and (max-width: 45rem) {
   tbody tr[data-item] > th {
     grid-template-columns: auto minmax(0, max-content) max-content;
+    justify-content: start;
   }
 
   th > .dup {
