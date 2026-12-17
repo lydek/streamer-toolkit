@@ -3,14 +3,15 @@
   <p v-if="!view" class="muted">{{ loadText }}</p>
   <FormPanel v-else :heading="t('hotkeys.list')">
     <template #aside>
-      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" :disabled="saving" @click="add" />
+      <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" :disabled="saving" @click="found?.reveal(), add()" />
     </template>
     <FormRow :label="t('hotkeys.global')" label-id="hk-global" end>
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
+    <SearchedList ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
     <ul class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
-      <li v-for="(row, i) in rows" :key="row.id">
+      <li v-for="(row, i) in items" :key="row.id">
         <span class="what">
           {{ row.name }}
           <button v-if="row.hotkey && featureOff(row.hotkey)" type="button" class="tag-pill link" :aria-label="t('hotkeys.featureOffLabel', { name: row.name })" @click="goFeature(row.hotkey)">
@@ -39,6 +40,7 @@
         </span>
       </li>
     </ul>
+    </SearchedList>
   </FormPanel>
   <HotkeyDialog ref="dialog" :used="rows" :scenes="scenes" :targets="targets" @save="saved" />
 </template>
@@ -47,8 +49,9 @@
 import Button from 'openvue/button'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from './SearchedList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { FEATURES, useModules } from './features'
@@ -62,6 +65,7 @@ import { errorToast, infoToast, successToast } from './toasts'
 const props = defineProps<{ shown: boolean; loadText: string; scenes?: string[] }>()
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
@@ -127,6 +131,7 @@ async function saved(id: string | undefined, combo: string, action: HotkeyAction
   }
   if (!(await save(id === UNLOCK ? { unlock: combo } : { bindings: list }))) return
   toast.add(successToast(t('hotkeys.saved')))
+  found.value?.reveal()
   await nextTick()
   editButtons()[id === undefined ? list.length - 1 : rows.value.findIndex((r) => r.id === id)]?.focus()
 }

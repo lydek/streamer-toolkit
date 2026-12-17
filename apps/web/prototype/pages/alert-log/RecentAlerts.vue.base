@@ -7,6 +7,7 @@
     <p v-else-if="recent && !recent.length" class="muted">{{ t('alerts.recent.empty') }}</p>
     <!-- A table in a card, as the prototype; one outcome per alert, as the Host records it. -->
     <div v-else-if="recent" class="tbl-wrap">
+      <SearchedList v-slot="{ items }" :items="compact ? recent.slice(0, COMPACT_ROWS) : recent" head-class="tbl-top" :label="t('shownList.search.alerts')" :text="(r) => alertTitle(r.payload)">
       <table class="table recent">
         <thead>
           <tr>
@@ -17,7 +18,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="r in compact ? recent.slice(0, COMPACT_ROWS) : recent" :key="r.id">
+          <tr v-for="r in items" :key="r.id">
             <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ clock(r.occurredAt) }}</time></td>
             <td :data-label="t('alerts.recent.cols.what')" class="what">
               {{ alertTitle(r.payload) }}
@@ -34,6 +35,7 @@
           </tr>
         </tbody>
       </table>
+      </SearchedList>
     </div>
   </section>
 </template>
@@ -43,6 +45,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from './SearchedList.vue'
 import { errorMessage } from '../i18n'
 import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'

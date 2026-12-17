@@ -17,6 +17,7 @@
     <p v-else-if="!rows.length && !rewardError">{{ t('screenTools.rules.noRewards') }}</p>
 
     <div v-if="rows.length" class="tbl-wrap">
+      <SearchedList v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
       <table class="table playback-table">
         <thead>
           <tr>
@@ -29,7 +30,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id" :data-reward="row.id">
+          <tr v-for="row in items" :key="row.id" :data-reward="row.id">
             <th :id="`reward-name-${row.id}`" scope="row" :data-label="t('screenTools.rules.reward')">
               <span class="rw-name">
                 <span v-if="row.color" class="swatch" :style="{ background: row.color }" aria-hidden="true"></span>
@@ -124,6 +125,7 @@
           </tr>
         </tbody>
       </table>
+      </SearchedList>
       <div class="tbl-foot">
         <span class="muted">{{ t('rewardPlayback.filesHint') }}</span>
       </div>
@@ -140,6 +142,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { soundLabel } from '../../../src/admin/combo'

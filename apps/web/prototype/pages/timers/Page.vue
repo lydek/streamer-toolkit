@@ -4,10 +4,14 @@
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-timers">
-        <div class="tbl-top">
+        <SearchedList ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
+        <template #head>
           <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
-          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="edit()" />
-        </div>
+        </template>
+        <template #action>
+          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="found?.reveal(), edit()" />
+        </template>
+        <template #default="{ items }">
         <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
         <table v-else class="table">
           <thead>
@@ -22,7 +26,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="tm in timers" :key="tm.id" :data-timer="tm.id">
+            <tr v-for="tm in items" :key="tm.id" :data-timer="tm.id">
               <th scope="row" :data-label="t('bot.timers.name')">{{ tm.name }}</th>
               <td :data-label="t('bot.timers.message')" class="message">{{ tm.message }}</td>
               <td :data-label="t('bot.timers.every')" class="quiet">{{ t('bot.minutes', { n: tm.every_minutes }) }}</td>
@@ -42,6 +46,8 @@
             </tr>
           </tbody>
         </table>
+        </template>
+        </SearchedList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
         </div>
@@ -104,8 +110,9 @@ import Select from 'openvue/select'
 import Textarea from 'openvue/textarea'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
@@ -131,6 +138,7 @@ const EVERY = [5, 10, 15, 30, 60]
 const LINES = [3, 5, 10, 20]
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const timers = ref<Timer[]>([])
 const timersOn = computed(() => timers.value.filter((x) => x.enabled).length)

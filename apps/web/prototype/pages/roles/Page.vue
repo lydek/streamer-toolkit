@@ -2,10 +2,14 @@
   <!-- 自訂身分組: the streamer's own viewer groups. Drawn ahead of its backend. -->
   <FullPage>
     <div class="tbl-wrap">
-      <div class="tbl-top">
+      <SearchedList ref="found" skip :items="groups" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
-        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="add" />
-      </div>
+      </template>
+      <template #action>
+        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), add()" />
+      </template>
+      <template #default="{ items }">
       <table class="table">
         <thead>
           <tr>
@@ -17,7 +21,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="g in groups" :key="g.name">
+          <tr v-for="g in items" :key="g.name">
             <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
             <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
             <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
@@ -29,6 +33,8 @@
           </tr>
         </tbody>
       </table>
+      </template>
+      </SearchedList>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
       </div>
@@ -62,8 +68,9 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from '../../../src/admin/SearchedList.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
@@ -76,6 +83,7 @@ import { type Group, groups, removeGroup } from '../viewers/store'
 const MAX_GROUPS = 20
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<InstanceType<typeof DangerConfirm>>()

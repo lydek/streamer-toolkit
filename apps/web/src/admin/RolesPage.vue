@@ -2,10 +2,14 @@
   <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
   <FullPage without-twitch>
     <div class="tbl-wrap roles">
-      <div class="tbl-top">
+      <SearchedList ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
-        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="open()" />
-      </div>
+      </template>
+      <template #action>
+        <Button ref="addButton" :label="t('viewers.groups.add')" icon="pi pi-plus" @click="found?.reveal(), open()" />
+      </template>
+      <template #default="{ items }">
       <p v-if="failed" role="alert" class="none muted">{{ failed }}</p>
       <template v-else-if="list">
         <table v-if="list.length" class="table">
@@ -19,7 +23,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="g in list" :key="g.id">
+            <tr v-for="g in items" :key="g.id">
               <td :data-label="t('viewers.groups.name')"><b>{{ g.name }}</b></td>
               <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
               <td :data-label="t('viewers.groups.count')" class="num">{{ g.members }}</td>
@@ -32,6 +36,8 @@
         </table>
         <div v-else class="empty"><i class="pi pi-tags" aria-hidden="true"></i><b>{{ t('viewers.groups.empty') }}</b></div>
       </template>
+      </template>
+      </SearchedList>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
       </div>
@@ -65,8 +71,9 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SearchedList from './SearchedList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
@@ -79,6 +86,7 @@ import { errorToast, successToast } from './toasts'
 type Group = Schemas['ViewerGroup']
 
 const { t } = useI18n()
+const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<InstanceType<typeof FeatureConfirm>>()
