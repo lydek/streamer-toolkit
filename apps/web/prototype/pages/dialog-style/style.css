@@ -278,6 +278,15 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 }
 
 /* Sliders in the theme colour (prototype `.vol input`); every admin slider is a native range input. */
+/* A checkbox takes a press on at least 24×24 (WCAG 2.5.8), whatever size it is drawn at. */
+.p-checkbox input.p-checkbox-input {
+  inset: 50% auto auto 50%;
+  max-width: none;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  translate: -50% -50%;
+}
+
 input[type='range'] {
   accent-color: var(--p-primary-color);
 }
