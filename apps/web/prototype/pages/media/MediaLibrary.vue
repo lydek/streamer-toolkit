@@ -25,7 +25,7 @@
     </template>
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
-      <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="removeSelected" />
+      <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="removeSelected" />
       <table v-if="items.length" class="table">
         <thead>
           <tr>

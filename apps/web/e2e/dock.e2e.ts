@@ -84,6 +84,13 @@ test('a saved "closed" stays closed', async ({ page }) => {
   await expect(panel(page)).toHaveCount(0)
 })
 
+test('chat opened by hand at 1280px still leaves the home page without a sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, { open: true, width: 340 })
+  await expect(panel(page)).toBeVisible()
+  expect(await scrollsSideways(page)).toBe(false)
+})
+
 test('the saved state comes back after a restart, and the edge resizes from the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const puts = await open(page, { open: true, width: 400 })

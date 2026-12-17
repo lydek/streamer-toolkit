@@ -6,7 +6,7 @@
 
       <section class="tbl-wrap" :aria-label="t('pages.songList.name')">
         <div class="tbl-top">
-          <InputText v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
+          <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
           <div class="tools">
             <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="categoryDialog?.open()" />
             <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
@@ -34,7 +34,7 @@
         </ShownList>
         <div v-if="!songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
-        <BulkBar :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
+        <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="deleteSelected" />
         <table v-if="songs.length" class="table">
           <thead>
             <tr>
@@ -336,6 +336,7 @@ const sorted = computed(() =>
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
+const searchBox = ref<{ $el: HTMLElement }>()
 const selection = useRowSelection(() => rows.value)
 async function deleteSelected() {
   await selection.removeEach(
@@ -343,6 +344,9 @@ async function deleteSelected() {
     (n, e) => toast.add(errorToast(t('bulk.failed', { n, reason: message(e) }))),
   )
   await load().catch((e: unknown) => toast.add(errorToast(message(e))))
+  // The bar and its buttons are gone: the focus goes back to the top of the list.
+  await nextTick()
+  if (document.activeElement === document.body) searchBox.value?.$el.focus()
 }
 function resort(next: SongSort) {
   sort.value = next

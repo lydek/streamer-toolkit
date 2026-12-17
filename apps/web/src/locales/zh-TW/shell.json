@@ -527,7 +527,7 @@
     "row": "選取「{name}」",
     "failed": "{n} 筆沒刪掉：{reason}"
   },
-  "bulkRows": { "picked": "已選 {n}", "all": "全選", "clear": "取消選取", "disable": "停用", "delete": "刪除", "deleteTitle": "刪除選取的 {n} 項？", "failed": "{n} 項沒有完成：{why}", "pick": "選取 {name}" },
+  "bulkRows": { "picked": "已選 {n} 筆", "all": "全選", "clear": "取消選取", "disable": "停用", "delete": "刪除", "deleteTitle": "刪除選取的 {n} 筆？", "failed": "{n} 筆沒有完成：{why}", "pick": "選取 {name}" },
   "port": {
     "heading": "連接埠被佔用",
     "explain": "Host 無法使用目前的連接埠。請輸入新的連接埠，OBS 裡的網址也要一起更新。",
