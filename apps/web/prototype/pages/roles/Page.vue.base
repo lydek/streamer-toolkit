@@ -2,7 +2,7 @@
   <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
   <FullPage without-twitch>
     <div class="tbl-wrap roles">
-      <SearchedList ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <ShownList whole ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
       </template>
@@ -37,7 +37,7 @@
         <div v-else class="empty"><i class="pi pi-tags" aria-hidden="true"></i><b>{{ t('viewers.groups.empty') }}</b></div>
       </template>
       </template>
-      </SearchedList>
+      </ShownList>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
       </div>
@@ -73,7 +73,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from './SearchedList.vue'
+import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'

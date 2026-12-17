@@ -4,7 +4,7 @@
     <div class="bot">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-timers">
-        <SearchedList ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
+        <ShownList whole ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
         <template #head>
           <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
         </template>
@@ -75,7 +75,7 @@
           </tbody>
         </table>
         </template>
-        </SearchedList>
+        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.timers.note') }}</span>
         </div>
@@ -139,7 +139,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BulkRows from './BulkRows.vue'
-import SearchedList from './SearchedList.vue'
+import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'

@@ -5,7 +5,7 @@
     <div class="rewards">
       <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
       <section class="tbl-wrap" aria-labelledby="rw-heading">
-        <SearchedList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
+        <ShownList whole ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
           <div>
             <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
@@ -81,7 +81,7 @@
           </tbody>
         </table>
         </template>
-        </SearchedList>
+        </ShownList>
       </section>
       <p class="note">{{ t('rewards.note') }}</p>
     </div>
@@ -96,7 +96,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from './SearchedList.vue'
+import ShownList from './ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'

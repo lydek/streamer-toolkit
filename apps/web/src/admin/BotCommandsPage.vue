@@ -11,7 +11,7 @@
       <BotRefusal v-else-if="account?.state === 'signed_in' && account.refusal" :refusal="account.refusal" :login="account.login" />
       <p v-if="dropped" class="note" data-dropped>{{ t('bot.dropped', { n: dropped }) }}</p>
       <section class="tbl-wrap" aria-labelledby="bot-commands">
-        <SearchedList ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
+        <ShownList whole ref="found" skip :items="commands" head-class="tbl-top" :label="t('shownList.search.commands')" :text="(c) => `!${c.name} ${c.reply}`">
         <template #head>
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
@@ -80,7 +80,7 @@
           </tbody>
         </table>
         </template>
-        </SearchedList>
+        </ShownList>
         <div class="tbl-foot">
           <span class="note">{{ t('bot.commands.note') }}</span>
         </div>
@@ -192,7 +192,6 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import BulkRows from './BulkRows.vue'
-import SearchedList from './SearchedList.vue'
 import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'

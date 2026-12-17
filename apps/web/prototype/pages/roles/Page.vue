@@ -2,7 +2,7 @@
   <!-- 自訂身分組: the streamer's own viewer groups. Drawn ahead of its backend. -->
   <FullPage>
     <div class="tbl-wrap">
-      <SearchedList ref="found" skip :items="groups" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <ShownList whole ref="found" skip :items="groups" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
       </template>
@@ -34,7 +34,7 @@
         </tbody>
       </table>
       </template>
-      </SearchedList>
+      </ShownList>
       <div class="tbl-foot">
         <span class="muted">{{ t('viewers.groups.note') }}</span>
       </div>
@@ -70,7 +70,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SearchedList from '../../../src/admin/SearchedList.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
