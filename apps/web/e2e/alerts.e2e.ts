@@ -326,7 +326,7 @@ test('最近事件 in the drawer beside the docked chat keeps its event column r
   await page.route('**/api/admin/alerts/recent', (r) =>
     r.fulfill({ json: [{ id: 'a1', occurredAt: '2026-11-19T13:40:00.000Z', source: 'twitch', outcome: null, payload: payload('follow', '一位名字很長很長的新朋友觀眾') }] }),
   )
-  await page.route('**/api/admin/chat-dock', (r) => r.fulfill(r.request().method() === 'GET' ? { json: null } : { status: 204 }))
+  await page.route('**/api/admin/chat-dock', (r) => r.fulfill(r.request().method() === 'GET' ? { json: { open: true, width: 340 } } : { status: 204 }))
   await page.goto('/admin/')
   await toLiveHome(page)
   await expect(page.getByRole('complementary', { name: zh.dock.title })).toBeVisible()

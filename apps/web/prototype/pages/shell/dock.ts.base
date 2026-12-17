@@ -10,6 +10,10 @@ export const PAGE_MIN = 720
 /** Narrower windows get the slide-in panel: below this a docked chat squeezes the page too much. */
 export const DOCK_WIDE_QUERY = '(min-width: 1100px)'
 
+/** A panel never opened or closed starts open from this window width: narrower, the page beside it would be narrower
+ * than in a 1024px window. */
+export const DOCK_OPEN_MIN = 1440
+
 /** The width the docked panel is shown at: the saved one, narrowed so the pages keep `PAGE_MIN`. */
 export const shownWidth = (saved: number, viewport: number) => Math.min(saved, Math.max(DOCK_MIN, viewport - PAGE_MIN))
 
@@ -26,7 +30,7 @@ let loading: Promise<void> | undefined
 export function useDock() {
   loading ??= api(client.GET('/api/admin/chat-dock'))
     .then((saved) => {
-      Object.assign(state, saved ? { open: saved.open, width: clampWidth(saved.width), side: saved.side ?? 'right' } : { open: true })
+      Object.assign(state, saved ? { open: saved.open, width: clampWidth(saved.width), side: saved.side ?? 'right' } : { open: innerWidth >= DOCK_OPEN_MIN })
       state.loaded = true
     })
     .catch(() => {

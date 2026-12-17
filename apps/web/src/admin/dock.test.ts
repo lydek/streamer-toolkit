@@ -23,9 +23,18 @@ beforeEach(() => get.mockReset())
 
 describe('useDock', () => {
   it('opens a dock that was never saved, but only once the saved state has loaded', async () => {
+    vi.stubGlobal('innerWidth', 1440)
     const { before, dock } = await dockAfterLoad(null)
+    vi.unstubAllGlobals()
     expect(before).toBe(false)
     expect(dock.open).toBe(true)
+  })
+
+  it('leaves a dock that was never saved closed in a window under 1440px', async () => {
+    vi.stubGlobal('innerWidth', 1280)
+    const { dock } = await dockAfterLoad(null)
+    vi.unstubAllGlobals()
+    expect(dock.open).toBe(false)
   })
 
   it('keeps a saved "closed" closed, and the saved width', async () => {

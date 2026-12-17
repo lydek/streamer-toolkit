@@ -13,6 +13,12 @@
   --gutter: 2rem;
 }
 
+/* An open popup menu takes the focus where it opens, which from the app bar is inside the padding above: the page
+   would scroll up under it. */
+:root:has(body > .p-menu-overlay) {
+  scroll-padding-top: 0;
+}
+
 @media (max-width: 900px) {
   :root {
     --gutter: 1.25rem;

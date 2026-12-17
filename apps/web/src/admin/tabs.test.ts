@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { FEATURES, closedFeature, featureOfPage, shareModules, useModules } from './features'
 import { UNBUILT_TILES } from './tiles'
-import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab } from './tabs'
+import { GROUPS, SOON_PAGES, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, revealCurrentTab, visibleModes } from './tabs'
 import { DRAWN, router } from './router'
 
 // The alerts feature's pages: turning it off hides all of them.
@@ -211,5 +211,19 @@ describe('revealCurrentTab', () => {
     revealCurrentTab(el)
     expect(el.scrollLeft).toBe(0)
     expect(() => revealCurrentTab(document.createElement('nav'))).not.toThrow()
+  })
+})
+
+describe('visibleModes', () => {
+  const modes = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
+  const ids = (n: number, active: string | null) => visibleModes(modes, n, active).map((m) => m.id)
+
+  it('keeps the first ones, with the one in use in the last place when it is further on', () => {
+    expect(ids(4, 'd')).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids(Infinity, null)).toEqual(['a', 'b', 'c', 'd'])
+    expect(ids(2, 'b')).toEqual(['a', 'b'])
+    expect(ids(2, 'd')).toEqual(['a', 'd'])
+    expect(ids(1, 'c')).toEqual(['c'])
+    expect(ids(2, null)).toEqual(['a', 'b'])
   })
 })
