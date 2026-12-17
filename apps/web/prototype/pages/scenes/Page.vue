@@ -43,7 +43,9 @@
           />
           <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? '—' }}</b></div>
         </div>
-        <SceneList :state="state" list @error="report" />
+        <ShownList whole skip no-search :items="state.scenes" :label="t('scene.scenes')" :text="(s) => s.name">
+          <SceneList :state="state" list @error="report" />
+        </ShownList>
       </section>
 
       <!-- In studio mode everything here edits the preview scene; otherwise the scene on air. -->
@@ -72,7 +74,8 @@
         <p v-if="!current.items.length">{{ t('scene.noItems') }}</p>
         <!-- One row per item; its name opens an editor row under it (one at a time), whose tabs group what can be
              changed. Field changes update in place, so the next click lands where it was aimed. -->
-        <table v-else class="table source-list" aria-describedby="scene-order">
+        <ShownList v-else whole skip no-search :items="rows" :label="t('scene.item')" :text="(i) => i.source">
+        <table class="table source-list" aria-describedby="scene-order">
           <thead>
             <tr>
               <th scope="col" class="grip"><span class="sr-only">{{ t('scene.dragHint') }}</span></th>
@@ -205,6 +208,7 @@
             </template>
           </tbody>
         </table>
+        </ShownList>
         <Menu id="move-menu" ref="moveMenu" :model="moveItems" popup />
         </div>
       </section>
@@ -226,6 +230,7 @@ import { useRowRefs } from '../../../src/admin/rowRefs'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { servicesDown } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
@@ -502,7 +507,9 @@ async function change(item: ItemRow, what: ItemChange) {
       container: view / inline-size;
     }
 
+    /* Positioned, so the list end's sr-only mark scrolls with the rows instead of lengthening the page. */
     .items-scroll {
+      position: relative;
       min-height: 0;
       overflow: auto;
     }

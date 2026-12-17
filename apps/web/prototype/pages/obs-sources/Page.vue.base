@@ -21,6 +21,7 @@
         {{ t('obsSources.duplicate', { name: rowName(d), n: d.sources.length, effect: t(`obsSources.twice.${d.entry.id}`) }) }}
       </span>
     </div>
+    <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
     <div class="table-scroll tbl-wrap card">
     <table class="table source-list">
       <thead>
@@ -110,6 +111,7 @@
       </tbody>
     </table>
     </div>
+    </ShownList>
   </FullPage>
 </template>
 
@@ -124,6 +126,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { useModules } from './features'
 import FullPage from './FullPage.vue'
+import ShownList from './ShownList.vue'
 import { errorToast, successToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'

@@ -52,6 +52,8 @@ const props = defineProps<{
   whole?: boolean
   /** A link over a long list that moves the keyboard focus past it. */
   skip?: boolean
+  /** No search box however long the list is, for rows the page searches itself. */
+  noSearch?: boolean
 }>()
 defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
 const { t } = useI18n()
@@ -65,7 +67,7 @@ const end = ref<HTMLElement>()
 const endId = useId()
 const needle = computed(() => query.value.trim().toLowerCase())
 // The box stays while it holds text, also when deletions take the list under the threshold.
-const searchable = computed(() => props.items.length > SEARCH_ABOVE || !!query.value)
+const searchable = computed(() => !props.noSearch && (props.items.length > SEARCH_ABOVE || !!query.value))
 const matched = computed(() =>
   needle.value ? props.items.filter((i) => props.text(i).toLowerCase().includes(needle.value)) : props.items,
 )

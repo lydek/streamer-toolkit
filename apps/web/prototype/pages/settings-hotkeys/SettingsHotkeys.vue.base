@@ -9,7 +9,7 @@
       <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
-    <ShownList whole ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
+    <ShownList whole skip ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
     <ul class="keys" :class="{ off: !view.enabled }" :aria-label="t('hotkeys.list')">
       <li v-for="(row, i) in items" :key="row.id">
         <span class="what">

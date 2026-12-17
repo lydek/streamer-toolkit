@@ -22,6 +22,7 @@
         <Button v-if="data?.local" :label="t('obsSources.removeExtra')" text size="small" :disabled="!!saving" @click="removeExtra(d)" />
       </span>
     </div>
+    <ShownList whole skip no-search :items="shown" :label="t('obsSources.overlay')" :text="rowName">
     <div class="table-scroll tbl-wrap card">
     <table class="table source-list">
       <thead>
@@ -111,6 +112,7 @@
       </tbody>
     </table>
     </div>
+    </ShownList>
   </FullPage>
 </template>
 
@@ -125,6 +127,7 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useModules } from '../../../src/admin/features'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { servicesDown } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'

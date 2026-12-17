@@ -17,7 +17,7 @@
     <p v-else-if="!rows.length && !rewardError">{{ t('screenTools.rules.noRewards') }}</p>
 
     <div v-if="rows.length" class="tbl-wrap">
-      <ShownList whole v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
+      <ShownList whole skip v-slot="{ items }" :items="rows" head-class="tbl-top" :label="t('shownList.search.rewardPlayback')" :text="(row) => row.title">
       <table class="table playback-table">
         <thead>
           <tr>
