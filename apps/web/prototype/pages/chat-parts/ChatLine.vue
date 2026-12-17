@@ -49,6 +49,7 @@
         v-for="a in actions"
         :key="a.id"
         type="button"
+        :class="{ remove: a.id === 'delete' }"
         :aria-label="a.label"
         :title="a.label"
         @click="a.id === 'pin' ? emit('pin', message.id) : emit('act', a.id)"
@@ -185,6 +186,11 @@ const ownBadge = computed(
 
 .acts button:hover {
   background: var(--p-surface-600);
+}
+
+/* The button that removes the message keeps 12px clear of the ones beside it. */
+.acts button.remove {
+  margin-inline: 0.625rem;
 }
 
 .acts button:focus-visible {

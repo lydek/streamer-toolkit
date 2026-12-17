@@ -151,7 +151,8 @@ async function remove() {
 .row-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  /* Delete stays clear of the button used all the time. */
+  gap: 0.75rem;
 }
 
 .detail {
