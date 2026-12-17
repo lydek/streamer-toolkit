@@ -3,7 +3,7 @@
        dashboard are read-only here (Twitch lets an app change only the rewards it made). -->
   <FullPage :status="status">
     <div class="rewards">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="reloadRewards" />
       <section class="tbl-wrap" aria-labelledby="rw-heading">
         <ShownList whole ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
@@ -91,6 +91,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -252,7 +253,7 @@ function reloadAll() {
 const route = useRoute()
 const router = useRouter()
 const addButton = ref<{ $el: HTMLElement }>()
-const { failed: loadFailed, invalidate: rewardsWritten } = useReloadOnTwitchReady(
+const { failed: loadFailed, invalidate: rewardsWritten, reload: reloadRewards } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/rewards')),
   async (list) => {
     rewards.value = list

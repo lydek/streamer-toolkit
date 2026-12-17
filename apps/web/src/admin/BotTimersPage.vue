@@ -2,7 +2,7 @@
   <!-- 聊天機器人 › 定時訊息: messages posted on a timer while live, skipped when chat was too quiet. -->
   <FullPage :status="timersOn ? t('bot.timersOn', { n: timersOn }) : undefined">
     <div class="bot">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <section class="tbl-wrap" aria-labelledby="bot-timers">
         <ShownList whole ref="found" skip :items="timers" head-class="tbl-top" :label="t('shownList.search.timers')" :text="(tm) => `${tm.name} ${tm.message}`">
         <template #head>
@@ -20,7 +20,8 @@
           :remove="(tm) => api(client.DELETE('/api/admin/bot/timers/{id}', { params: { path: { id: tm.id } } }))"
           :reload="load"
         />
-        <div v-if="!timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
+        <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
+        <div v-else-if="loaded && !timers.length" class="empty"><i class="pi pi-clock" aria-hidden="true"></i><b>{{ t('bot.timers.empty') }}</b></div>
         <table v-if="timers.length" class="table">
           <thead>
             <tr>
@@ -48,7 +49,7 @@
             <tr
               v-for="tm in items"
               :key="tm.id"
-              v-memo="[tm.name, tm.message, tm.every_minutes, tm.min_chat_lines, tm.enabled, nextText(tm), picked.has(tm.id), saving === tm.id]"
+              v-memo="[tm.name, tm.message, tm.every_minutes, tm.min_chat_lines, switches.of(tm.id, tm.enabled), nextText(tm), picked.has(tm.id), saving === tm.id]"
               :data-timer="tm.id"
             >
               <th scope="row">
@@ -63,7 +64,7 @@
               <td :data-label="t('bot.timers.next')" data-next>{{ nextText(tm) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
-                  :model-value="tm.enabled"
+                  :model-value="switches.of(tm.id, tm.enabled)"
                   :disabled="saving === tm.id"
                   :aria-label="t('bot.timers.enableLabel', { name: tm.name })"
                   @update:model-value="(on: boolean) => toggle(tm, on)"
@@ -140,6 +141,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BulkRows from './BulkRows.vue'
+import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -151,7 +153,7 @@ import { TIMER_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
-import { switchBack } from './switchBack'
+import { useSwitchValues } from './switchValues'
 import { vFilled } from './validity'
 
 type Timer = Schemas['BotTimerView']
@@ -225,9 +227,13 @@ function nextText(tm: Timer) {
   return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')
 }
 
+const loaded = ref(false)
 async function load() {
   timers.value = await api(client.GET('/api/admin/bot/timers'))
+  loaded.value = true
+  loadFailed.value = ''
 }
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(tm?: Timer) {
   editing.value = tm
@@ -261,11 +267,9 @@ async function save(id: string | undefined, next: Body) {
   }
 }
 
-async function toggle(tm: Timer, on: boolean) {
-  if (!busy.value) await save(tm.id, { ...body(tm), enabled: on })
-  // A failed save, or a click while another row saved, leaves the switch showing the click.
-  await switchBack(document.querySelector(`[data-timer="${tm.id}"]`), timers.value.find((x) => x.id === tm.id)?.enabled)
-}
+const switches = useSwitchValues()
+// A click while another row saves is ignored; the switch goes back to what is stored.
+const toggle = (tm: Timer, on: boolean) => switches.click(tm.id, on, async () => void (!busy.value && (await save(tm.id, { ...body(tm), enabled: on }))))
 
 async function submit() {
   if (await save(editing.value?.id, { ...form })) dialog.value?.close()
@@ -282,7 +286,7 @@ async function remove() {
   }
 }
 
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+void retry()
 const refresh = window.setInterval(() => void load().catch(() => {}), REFRESH_MS)
 onBeforeUnmount(() => window.clearInterval(refresh))
 </script>

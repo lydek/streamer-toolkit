@@ -1,6 +1,6 @@
 <template>
   <FullPage>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="data && !data.connected && !servicesDown.obs">{{ t('obsSources.notConnected') }}</p>
     <p v-else-if="data && !data.local">{{ t('obsSources.notLocal') }}</p>
     <!-- The scene picker and the duplicate warnings stay on one line above the table; only the rows scroll. -->
@@ -124,6 +124,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useModules } from '../../../src/admin/features'
 import FullPage from '../../../src/admin/FullPage.vue'

@@ -2,7 +2,7 @@
   <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
   <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <p v-if="account?.state === 'expired'" class="banner warn" role="status" data-bot-expired>
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
         <span>{{ t('bot.account.expired') }}</span>
@@ -27,7 +27,8 @@
           :remove="(c) => api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } } }))"
           :reload="load"
         />
-        <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
+        <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
+        <div v-else-if="loaded && !commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length" class="table">
           <thead>
             <tr>
@@ -54,7 +55,7 @@
             <tr
               v-for="c in items"
               :key="c.id"
-              v-memo="[c.name, c.reply, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, c.enabled, picked.has(c.id), saving === c.id]"
+              v-memo="[c.name, c.reply, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, switches.of(c.id, c.enabled), picked.has(c.id), saving === c.id]"
               :data-command="c.id"
             >
               <th scope="row">
@@ -68,7 +69,7 @@
               <td :data-label="t('bot.commands.cooldown')">{{ cooldowns(c) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
-                  :model-value="c.enabled"
+                  :model-value="switches.of(c.id, c.enabled)"
                   :disabled="saving === c.id"
                   :aria-label="t('bot.commands.enableLabel', { name: c.name })"
                   @update:model-value="(on: boolean) => toggle(c, on)"
@@ -193,6 +194,7 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from './ShownList.vue'
 import BulkRows from './BulkRows.vue'
+import LoadFailed from './LoadFailed.vue'
 import { RouterLink } from 'vue-router'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
@@ -206,7 +208,7 @@ import FullPage from './FullPage.vue'
 import { twitchOverview } from './status'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
-import { switchBack } from './switchBack'
+import { useSwitchValues } from './switchValues'
 import { vFilled } from './validity'
 
 type Command = Schemas['BotCommandView']
@@ -292,12 +294,16 @@ function ask(on: boolean) {
   void nextTick(() => document.querySelector<HTMLElement>(on ? '.command-dialog [autofocus]' : '.command-dialog .delete')?.focus())
 }
 
+const loaded = ref(false)
 async function load() {
   ;[commands.value, others.value] = await Promise.all([
     api(client.GET('/api/admin/bot/commands')),
     api(client.GET('/api/admin/bot/other-commands')),
   ])
+  loaded.value = true
+  loadFailed.value = ''
 }
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(c?: Command) {
   editing.value = c
@@ -331,11 +337,9 @@ async function save(id: string | undefined, next: Body) {
   }
 }
 
-async function toggle(c: Command, on: boolean) {
-  if (!busy.value) await save(c.id, { ...body(c), enabled: on })
-  // A failed save, or a click while another row saved, leaves the switch showing the click.
-  await switchBack(document.querySelector(`[data-command="${c.id}"]`), commands.value.find((x) => x.id === c.id)?.enabled)
-}
+const switches = useSwitchValues()
+// A click while another row saves is ignored; the switch goes back to what is stored.
+const toggle = (c: Command, on: boolean) => switches.click(c.id, on, async () => void (!busy.value && (await save(c.id, { ...body(c), enabled: on }))))
 
 async function submit() {
   if (await save(editing.value?.id, { ...form })) dialog.value?.close()
@@ -352,7 +356,7 @@ async function remove() {
   }
 }
 
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+void retry()
 void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dropped), () => {})
 </script>
 

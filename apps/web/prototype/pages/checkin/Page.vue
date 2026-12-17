@@ -40,7 +40,7 @@
     <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
     <p role="status" class="counts">{{ counts }}</p>
     <TablePager v-if="page" ref="pagerEl" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
     <!-- Only for its link past a long page of rows: the page has its own search and pages. -->
@@ -164,6 +164,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import CheckinDeductions from '../../../src/admin/CheckinDeductions.vue'
@@ -204,6 +205,8 @@ const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
 const failed = ref('')
+// A filter the Host refused is answered the same again: the streamer changes it instead.
+const rejected = ref(false)
 const busy = ref(false)
 let request = 0
 // The viewer whose deduction form is open.
@@ -255,9 +258,11 @@ async function load() {
     if (mine !== request) return false
     page.value = result
     failed.value = ''
+    rejected.value = false
     return true
   } catch (e) {
     if (mine !== request) return false
+    rejected.value = e instanceof ApiError && e.code === 'checkin.invalid_query'
     failed.value = e instanceof ApiError ? errorMessage(e.code) : t('checkin.page.loadFailed')
     return false
   }

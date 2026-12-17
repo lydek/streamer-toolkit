@@ -56,7 +56,7 @@
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('redemption.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
       <TablePager :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
@@ -86,6 +86,7 @@ import Select from 'openvue/select'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { useAppEventsState } from './appEvents'
 import FullPage from './FullPage.vue'
@@ -115,6 +116,8 @@ const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()
 const failed = ref('')
+// A filter the Host refused is answered the same again: the streamer changes it instead.
+const rejected = ref(false)
 const filtersOpen = ref(false)
 let request = 0
 
@@ -143,8 +146,10 @@ async function load() {
     page.value = result
     all.value = unfiltered ? result.total : count!.total
     failed.value = ''
+    rejected.value = false
   } catch (e) {
     if (mine !== request) return
+    rejected.value = e instanceof ApiError && e.code === 'redemption.invalid_filter'
     failed.value = e instanceof ApiError ? errorMessage(e.code) : t('redemption.loadFailed')
   }
 }

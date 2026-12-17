@@ -8,6 +8,8 @@ export function useRowSelection(rows: () => readonly { id: string }[], items: ()
   const ticked = shallowRef<ReadonlySet<string>>(new Set())
   const picked = computed(() => rows().filter((r) => ticked.value.has(r.id)).map((r) => r.id))
   const away = computed(() => items().filter((r) => ticked.value.has(r.id)).length - picked.value.length)
+  /** Which of the rows drawn are ticked: another set of the same size is another set, and another question. */
+  const ticks = computed(() => picked.value.join())
   const all = computed(() => rows().length > 0 && picked.value.length === rows().length)
   const busy = ref(false)
   /** How far a running action is. */
@@ -67,5 +69,5 @@ export function useRowSelection(rows: () => readonly { id: string }[], items: ()
     if (failed.length) onFailure(failed.length, first)
   }
 
-  return { picked, away, all, busy, progress, has: (id: string) => ticked.value.has(id), toggle, setAll, clear, stop, removeEach }
+  return { picked, away, ticks, all, busy, progress, has: (id: string) => ticked.value.has(id), toggle, setAll, clear, stop, removeEach }
 }

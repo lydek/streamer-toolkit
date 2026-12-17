@@ -252,7 +252,8 @@ it('reads the rewards again once Twitch is signed in, clearing the error', async
   const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     path === '/api/admin/rewards' ? refused('twitch.sign_in_required') : ok(GETS[path])) as never)
   const w = await open()
-  expect(w.get('[role="alert"]').text()).toBe(t('errors.twitch.sign_in_required'))
+  expect(w.get('[role="alert"] > span').text()).toBe(t('errors.twitch.sign_in_required'))
+  expect(w.get('[role="alert"] button').text()).toBe(t('loadFailed.retry'))
   get.mockImplementation(((path: string) => ok(GETS[path])) as never)
   signIn()
   await flushPromises()

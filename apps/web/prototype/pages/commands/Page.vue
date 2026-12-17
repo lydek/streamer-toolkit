@@ -2,7 +2,7 @@
   <!-- 聊天機器人 › 指令: commands the bot answers as the streamer (docs/modules/chat-bot.md). -->
   <FullPage :status="commands.length ? t('bot.commandsCount', { n: commands.length }) : undefined">
     <div class="bot">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <!-- The bot account's trouble. The fake has no bot account, so ?bot=expired|refused shows each state. -->
       <p v-if="route.query.bot === 'expired'" class="banner warn" role="status">
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
@@ -32,7 +32,8 @@
           :remove="(c) => api(client.DELETE('/api/admin/bot/commands/{id}', { params: { path: { id: c.id } } }))"
           :reload="load"
         />
-        <div v-if="!commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
+        <p v-if="!loaded && !loadFailed">{{ t('app.loading') }}</p>
+        <div v-else-if="loaded && !commands.length" class="empty"><i class="pi pi-reply" aria-hidden="true"></i><b>{{ t('bot.commands.empty') }}</b></div>
         <table v-if="commands.length" class="table cmd">
           <thead>
             <tr>
@@ -59,7 +60,7 @@
             <tr
               v-for="c in items"
               :key="c.id"
-              v-memo="[c.name, c.reply, c.reply_en, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, c.enabled, picked.has(c.id), saving === c.id]"
+              v-memo="[c.name, c.reply, c.reply_en, c.allowed, c.cooldown_seconds, c.viewer_cooldown_seconds, switches.of(c.id, c.enabled), picked.has(c.id), saving === c.id]"
               :data-command="c.id"
             >
               <th scope="row">
@@ -76,7 +77,7 @@
               <td :data-label="t('bot.commands.cooldown')" class="quiet">{{ cooldowns(c) }}</td>
               <td :data-label="t('bot.commands.enabled')" class="num">
                 <ToggleSwitch
-                  :model-value="c.enabled"
+                  :model-value="switches.of(c.id, c.enabled)"
                   :disabled="saving === c.id"
                   :aria-label="t('bot.commands.enableLabel', { name: c.name })"
                   @update:model-value="(on: boolean) => toggle(c, on)"
@@ -201,6 +202,7 @@ import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ShownList from '../../../src/admin/ShownList.vue'
 import BulkRows from '../../../src/admin/BulkRows.vue'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
@@ -212,7 +214,7 @@ import { COMMAND_VARS } from '../../../src/admin/botVars'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { revealFocus } from '../../../src/admin/revealFocus'
-import { switchBack } from '../../../src/admin/switchBack'
+import { useSwitchValues } from '../../../src/admin/switchValues'
 import { vFilled } from '../../../src/admin/validity'
 
 // The English line is not in the contract yet.
@@ -303,12 +305,16 @@ function ask(on: boolean) {
   void nextTick(() => document.querySelector<HTMLElement>(on ? '.command-dialog [autofocus]' : '.command-dialog .delete')?.focus())
 }
 
+const loaded = ref(false)
 async function load() {
   ;[commands.value, others.value] = await Promise.all([
     api(client.GET('/api/admin/bot/commands')),
     api(client.GET('/api/admin/bot/other-commands')),
   ])
+  loaded.value = true
+  loadFailed.value = ''
 }
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
 
 function edit(c?: Command) {
   editing.value = c
@@ -343,11 +349,9 @@ async function save(id: string | undefined, next: Body) {
   }
 }
 
-async function toggle(c: Command, on: boolean) {
-  if (!busy.value) await save(c.id, { ...body(c), enabled: on })
-  // A failed save, or a click while another row saved, leaves the switch showing the click.
-  await switchBack(document.querySelector(`[data-command="${c.id}"]`), commands.value.find((x) => x.id === c.id)?.enabled)
-}
+const switches = useSwitchValues()
+// A click while another row saves is ignored; the switch goes back to what is stored.
+const toggle = (c: Command, on: boolean) => switches.click(c.id, on, async () => void (!busy.value && (await save(c.id, { ...body(c), enabled: on }))))
 
 async function submit() {
   if (await save(editing.value?.id, { ...form })) dialog.value?.close()
@@ -364,7 +368,7 @@ async function remove() {
   }
 }
 
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+void retry()
 void api(client.GET('/api/admin/bot/status')).then((s) => (dropped.value = s.dropped), () => {})
 </script>
 

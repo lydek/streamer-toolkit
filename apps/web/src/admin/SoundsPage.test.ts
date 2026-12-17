@@ -34,6 +34,42 @@ describe('SoundsPage', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps what the latest read says when an older read of the sounds answers last', async () => {
+    stubBrowser()
+    const sound = { id: 's1', label: 'Ding', volume: 80, used_by: [], used_by_combos: [] }
+    const list = (volume: number) => ({
+      data: { sounds: [{ ...sound, volume }], slots: {}, built_in_volumes: {}, volume: 100 },
+      response: new Response(null, { status: 200 }),
+    })
+    const reads: ((v: unknown) => void)[] = []
+    let first = true
+    vi.spyOn(client, 'GET').mockImplementation(((path: string) => {
+      if (path !== '/api/admin/sounds') return Promise.resolve({ data: [], response: new Response(null, { status: 200 }) })
+      if (first) {
+        first = false
+        return Promise.resolve(list(80))
+      }
+      return new Promise((r) => reads.push(r))
+    }) as never)
+    vi.spyOn(client, 'PUT').mockImplementation(((_p: string, init: { body: { volume: number } }) =>
+      Promise.resolve({ data: { ...sound, volume: init.body.volume }, response: new Response(null, { status: 200 }) })) as never)
+    const wrapper = mount(SoundsPage, { global: { plugins: [testRouter(), i18n, OpenVue] } })
+    await flushPromises()
+    await wrapper.get('#sound-volume-s1').setValue('40')
+    await flushPromises()
+    await wrapper.get('#sound-volume-s1').setValue('30')
+    await flushPromises()
+    expect(reads).toHaveLength(2)
+    // The newer read answers first; the older one, with 40, comes after it.
+    reads[1]!(list(30))
+    await flushPromises()
+    reads[0]!(list(40))
+    await flushPromises()
+    expect((wrapper.get('#sound-volume-s1').element as HTMLInputElement).value).toBe('30')
+    wrapper.unmount()
+    vi.restoreAllMocks()
+  })
+
   // Vue drops the emits of an unmounted component, and the search unmounts a row.
   it('shows a sound\'s new name when the search took its row away before the save finished', async () => {
     stubBrowser()

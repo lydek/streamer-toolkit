@@ -214,7 +214,7 @@ describe('ShoutoutsPage', () => {
     client.GET.mockResolvedValueOnce(fail('clip.not_found', 404))
     live.push!({ type: 'clip.state' } as Incoming)
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toBe(t('shoutouts.loadFailed'))
+    expect(wrapper.get('[role="alert"] > span').text()).toBe(t('shoutouts.loadFailed'))
     expect(control(wrapper, t('shoutouts.skip')).attributes('disabled')).toBeUndefined()
   })
 

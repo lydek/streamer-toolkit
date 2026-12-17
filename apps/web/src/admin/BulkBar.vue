@@ -27,8 +27,11 @@ import Button from 'openvue/button'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/** `count`: ticked rows on screen. `away`: ticked rows that are not. `progress`: set while the delete runs. */
-const props = defineProps<{ count: number; away: number; all: boolean; progress?: { done: number; total: number } }>()
+/**
+ * `count`: ticked rows on screen. `away`: ticked rows that are not. `ticks`: which rows are ticked, to tell another set of
+ * the same size. `progress`: set while the delete runs.
+ */
+const props = defineProps<{ count: number; away: number; ticks: string; all: boolean; progress?: { done: number; total: number } }>()
 const emit = defineEmits<{ all: []; clear: []; delete: []; stop: [] }>()
 const { t } = useI18n()
 
@@ -40,7 +43,7 @@ const confirmButton = ref<{ $el: HTMLElement }>()
 const stopButton = ref<{ $el: HTMLElement }>()
 const root = ref<HTMLElement>()
 // Another set of rows is another question.
-watch(() => [props.count, props.away], () => (asking.value = false))
+watch(() => [props.count, props.away, props.ticks], () => (asking.value = false))
 // The pressed button is gone: the focus goes to the way out.
 watch(
   () => !!props.progress,

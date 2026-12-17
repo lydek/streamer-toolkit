@@ -5,7 +5,7 @@
     <template #under-title>
       <button v-if="record" type="button" class="title-link" @click="jump">{{ t('chatFilter.handledToday', { n: record.today }) }} <i class="pi pi-arrow-down" aria-hidden="true"></i></button>
     </template>
-    <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+    <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
     <div v-else-if="s" class="chat-filter">
       <div class="split">
         <FormPanel :heading="t('chatFilter.rules')">
@@ -171,6 +171,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import { api, ApiError, client, type Schemas } from './api'
 import { errorMessage } from '../i18n'
@@ -436,7 +437,12 @@ async function remove(from: List, item: string, event: Event) {
   ;(left[Math.min(at, left.length - 1)] ?? card.querySelector('.cf-add input'))?.focus()
 }
 
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+const retry = () =>
+  load().then(
+    () => (loadFailed.value = ''),
+    (e: unknown) => (loadFailed.value = message(e)),
+  )
+void retry()
 // Without the groups, 編輯 stays off: saving then would forget the ticked ones.
 api(client.GET('/api/admin/viewers/groups'))
   .then((all) => (groups.value = all))

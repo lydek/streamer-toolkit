@@ -39,7 +39,7 @@
       </form>
 
       <!-- A failed reload keeps what was loaded, so the controls stay. -->
-      <p v-if="failed" role="alert">{{ failed }}</p>
+      <LoadFailed v-if="failed" :message="failed" @retry="load" />
       <p v-else-if="!clips">{{ t('app.loading') }}</p>
       <section v-if="clips" class="tbl-wrap now" aria-labelledby="so-player">
         <h3 id="so-player" class="sr-only">{{ t('shoutouts.player') }}</h3>
@@ -133,7 +133,7 @@
                 </tr>
               </tbody>
             </table>
-            <div v-else class="empty"><i class="pi pi-history" aria-hidden="true"></i><b>{{ t('shoutouts.emptyHistory') }}</b></div>
+            <div v-else-if="historyLoaded" class="empty"><i class="pi pi-history" aria-hidden="true"></i><b>{{ t('shoutouts.emptyHistory') }}</b></div>
             </div>
             </template>
             </ShownList>
@@ -202,6 +202,7 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
@@ -310,6 +311,7 @@ const router = useRouter()
 const channel = ref('')
 const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
+const historyLoaded = ref(false)
 const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPE))
 const grant = () => requestScopes([SCOPE], router).catch((e) => toast.add(errorToast(message(e))))
 
@@ -351,6 +353,7 @@ async function suggest(query: string) {
 async function loadHistory() {
   try {
     history.value = await api(client.GET('/api/admin/shoutouts'))
+    historyLoaded.value = true
   } catch (e) {
     toast.add(errorToast(message(e)))
   }

@@ -32,7 +32,7 @@
       <ComboEditor :files="files" @saved="saved" @cancel="editing = undefined" />
     </div>
 
-    <p v-if="failed" role="alert">{{ failed }}</p>
+    <LoadFailed v-if="failed" :message="failed" @retry="load" />
     <p v-else-if="!library">{{ t('app.loading') }}</p>
     <div v-else-if="library.sounds.length === 0 && editing !== ''" class="tbl-wrap">
       <div class="empty"><i class="pi pi-volume-up" aria-hidden="true"></i><b>{{ t('sound.empty') }}</b></div>
@@ -73,6 +73,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import LoadFailed from './LoadFailed.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import FullPage from './FullPage.vue'
@@ -113,11 +114,17 @@ const rewardTitles = computed(() => new Map(rewards.value.map((r) => [r.id, r.ti
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
 
+// Reads can come back out of order: only the latest one counts, or a row would take an older name again.
+let reads = 0
 async function load() {
+  const mine = ++reads
   try {
-    library.value = await api(client.GET('/api/admin/sounds'))
+    const next = await api(client.GET('/api/admin/sounds'))
+    if (mine !== reads) return
+    library.value = next
     failed.value = ''
   } catch (e) {
+    if (mine !== reads) return
     failed.value = e instanceof ApiError ? errorMessage(e.code) : t('sound.loadFailed')
   }
 }

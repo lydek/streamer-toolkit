@@ -2,7 +2,7 @@
   <!-- 歌單: the songs viewers can request, their categories, and importing a spreadsheet (docs/modules/songs.md). -->
   <FullPage :status="status">
     <div class="song-list">
-      <p v-if="loadFailed" role="alert">{{ loadFailed }}</p>
+      <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
       <!-- A list that could not be read is not an empty one: nothing of it is drawn. -->
       <template v-if="loaded || !loadFailed">
 
@@ -36,7 +36,7 @@
         </ShownList>
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
-        <BulkBar :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
+        <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
         <table class="table">
@@ -194,6 +194,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, shallowRef, watch, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import FormRow from '../../../src/admin/FormRow.vue'
@@ -366,9 +367,8 @@ const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
   { value: 'last_sung', label: t('songList.lastSung'), first: 'desc' },
   { value: 'requested', label: t('songList.requested'), first: 'desc' },
 ])
-const sorted = computed(() =>
-  sort.value.by === DEFAULT_SORT.by && sort.value.order === DEFAULT_SORT.order ? visible.value : sortSongs(visible.value, sort.value, categoryName),
-)
+// Always with the one comparer: the Host's own order differs, so title ascending would not be title descending reversed.
+const sorted = computed(() => sortSongs(visible.value, sort.value, categoryName))
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted.value.length / size.value) - 1)))
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
@@ -588,7 +588,8 @@ async function applyImport() {
   }
 }
 
-load().catch((e: unknown) => (loadFailed.value = message(e)))
+const retry = () => load().catch((e: unknown) => (loadFailed.value = message(e)))
+void retry()
 </script>
 
 <style scoped>

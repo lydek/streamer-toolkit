@@ -113,6 +113,7 @@ it('puts a timed message switch back to what is saved when the save fails', asyn
   await input.setValue(false)
   await flushPromises()
   expect(input.element.checked).toBe(true)
+  expect(input.attributes('aria-checked')).toBe('true')
 })
 
 it('saves a timer whose values are not among the choices unchanged', async () => {

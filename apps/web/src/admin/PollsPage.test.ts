@@ -270,7 +270,8 @@ it('shows why it could not read the poll or the saved ones, and reads both again
   const get = vi.spyOn(client, 'GET').mockImplementation(((path: string) =>
     refused(path === '/api/admin/polls' ? 'twitch.sign_in_required' : 'twitch.scope_required')) as never)
   const w = await open()
-  const alerts = () => w.findAll('[role="alert"]').map((a) => a.text())
+  // A page that could not read a list says why and offers 重試 beside it: the reason is the first span.
+  const alerts = () => w.findAll('[role="alert"]').map((a) => (a.find('.load-failed > span').exists() ? a.get('.load-failed > span') : a).text())
   expect(alerts()).toEqual([t('errors.twitch.sign_in_required'), t('errors.twitch.scope_required')])
   expect(w.text()).not.toContain(t('polls.noSaved'))
   // Saving writes the whole list: not before the saved one is read.

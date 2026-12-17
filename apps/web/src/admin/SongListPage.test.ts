@@ -123,6 +123,12 @@ it('says the list could not be read, instead of showing an empty one', async () 
   expect(w.text()).not.toContain(t('songList.summary', { n: 0 }))
   expect(w.text()).not.toContain(t('songList.empty'))
   expect(w.find('[data-links]').exists()).toBe(false)
+  // Asking again reads the list, and the notice goes.
+  vi.mocked(client.GET).mockImplementation(((path: string) =>
+    ok(path === '/api/admin/modules' ? modules : path === '/api/admin/singing-booth' ? booth : library)) as never)
+  await w.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(w.find('[role="alert"]').exists()).toBe(false)
 })
 
 it('adds a song, and shows why the Host refused one', async () => {
@@ -345,6 +351,16 @@ it('draws a long list a page at a time, and sorts it by a column before paging',
   expect(ids()).toEqual(Array.from({ length: 10 }, (_, i) => `p${9 - i}`))
 })
 
+it('orders titles the same way ascending and descending, whatever order the Host sent them in', async () => {
+  // The Host sorts titles by code point; the page by zh-TW collation: both directions must use the page's.
+  library.songs = ['中', '大', '小', 'abc', 'Zed'].map((title, i) => song(`s${i}`, title))
+  const w = await open()
+  const titles = () => w.findAll('tbody tr th').map((c) => c.text())
+  const up = titles()
+  await w.findAll('.sort-th').find((b) => b.text() === t('songList.title'))!.trigger('click')
+  expect(titles()).toEqual([...up].reverse())
+})
+
 it('deletes the ticked songs one by one after a second press', async () => {
   const del = vi.spyOn(client, 'DELETE').mockImplementation(((_: string, init: { params: { path: { id: string } } }) => {
     library.songs = (library.songs as { id: string }[]).filter((s) => s.id !== init.params.path.id)
@@ -372,6 +388,22 @@ it('keeps the bar over ticks that a page turn or a search took off screen, and d
   expect(w.get('[data-bulk-delete]').attributes('disabled')).toBeDefined()
   await w.get('input[type="search"]').setValue('不存在的歌')
   expect(w.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 50, m: 50 }))
+  expect(del).not.toHaveBeenCalled()
+})
+
+it('drops the delete question when another page of the same number of ticks is shown', async () => {
+  library.songs = Array.from({ length: 60 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`))
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const w = await open()
+  await w.get('[data-song="p0"] input[type="checkbox"]').setValue(true)
+  await w.get('[data-page="1"]').trigger('click')
+  await w.get('[data-song="p50"] input[type="checkbox"]').setValue(true)
+  await w.get('[data-page="-1"]').trigger('click')
+  await w.get('[data-bulk-delete]').trigger('click')
+  expect(w.find('[data-bulk-confirm]').exists()).toBe(true)
+  await w.get('[data-page="1"]').trigger('click')
+  // One tick on each page: the count is the same, the songs it would delete are not.
+  expect(w.find('[data-bulk-confirm]').exists()).toBe(false)
   expect(del).not.toHaveBeenCalled()
 })
 
