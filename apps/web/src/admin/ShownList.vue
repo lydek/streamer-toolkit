@@ -20,7 +20,7 @@
   </div>
   <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
   <slot :items="shown" />
-  <p v-if="needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
+  <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
   <span v-if="skippable" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
   <div v-if="!whole && matched.length > FIRST" ref="more" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
@@ -31,7 +31,7 @@
 <script setup lang="ts" generic="T">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, ref, shallowRef, useId } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const FIRST = 10
@@ -54,6 +54,8 @@ const props = defineProps<{
   skip?: boolean
   /** No search box however long the list is, for rows the page searches itself. */
   noSearch?: boolean
+  /** The search text of a box the page draws itself: no box and no "nothing found" line are drawn here. */
+  find?: string
 }>()
 defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
 const { t } = useI18n()
@@ -65,9 +67,18 @@ const revealed = shallowRef<(item: T) => boolean>()
 const more = ref<HTMLElement>()
 const end = ref<HTMLElement>()
 const endId = useId()
-const needle = computed(() => query.value.trim().toLowerCase())
+const needle = computed(() => (props.find ?? query.value).trim().toLowerCase())
+watch(
+  () => props.find,
+  () => {
+    limit.value = FIRST
+    revealed.value = undefined
+  },
+)
 // The box stays while it holds text, also when deletions take the list under the threshold.
-const searchable = computed(() => !props.noSearch && (props.items.length > SEARCH_ABOVE || !!query.value))
+const searchable = computed(
+  () => !props.noSearch && props.find === undefined && (props.items.length > SEARCH_ABOVE || !!query.value),
+)
 const matched = computed(() =>
   needle.value ? props.items.filter((i) => props.text(i).toLowerCase().includes(needle.value)) : props.items,
 )

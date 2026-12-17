@@ -59,6 +59,23 @@ describe('自訂身分組', () => {
     expect(body(put)).toEqual({ name: '繪師', color: '#f472b6', show_in_chat: false })
   })
 
+  it('draws the first ten of a long list, and a group just added past them', async () => {
+    groups = Array.from({ length: 80 }, (_, i) => ({ ...artist, id: `g${i + 1}`, name: `組${i + 1}` }))
+    const w = await page()
+    expect(w.findAll('tbody tr')).toHaveLength(10)
+    post.mockImplementation(() => {
+      const made = { ...artist, id: 'g81', name: '新組' }
+      groups.push(made)
+      return answer(201, made)
+    })
+    await button(w, t('viewers.groups.add')).trigger('click')
+    await w.get('#gr-name').setValue('新組')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(w.findAll('tbody tr')).toHaveLength(11)
+    expect(w.find('[data-edit="g81"]').exists()).toBe(true)
+  })
+
   it('says there are none yet', async () => {
     groups = []
     const w = await page()

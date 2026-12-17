@@ -106,7 +106,7 @@
             </div>
           </div>
           <div v-if="rows && rows.length > limit">
-            <Button :label="t('counter.showAll', { n: rows.length })" text @click="limit = Infinity" />
+            <Button :label="t('shownList.more', { n: Math.min(STEP, rows.length - limit) })" text @click="limit += STEP" />
           </div>
           <Menu ref="menu" :model="menuItems" popup />
         </div>
@@ -198,7 +198,9 @@ async function search() {
 // "See everyone": loaded when opened, `undefined` while closed.
 const all = shallowRef<Count[]>()
 const rows = computed(() => found.value ?? all.value)
-const limit = ref(50)
+// A long count list opens fifty rows a press, as the other long lists do.
+const STEP = 50
+const limit = ref(STEP)
 async function loadAll() {
   all.value = await api(client.GET('/api/admin/counters/viewers/{id}/counts', path))
 }

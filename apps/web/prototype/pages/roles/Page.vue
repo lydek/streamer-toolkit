@@ -2,7 +2,7 @@
   <!-- 自訂身分組: the streamer's own viewer groups. Drawn ahead of its backend. -->
   <FullPage>
     <div class="tbl-wrap">
-      <ShownList whole ref="found" skip :items="groups" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <ShownList ref="found" skip :items="groups" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
       </template>
@@ -26,7 +26,7 @@
             <td :data-label="t('viewers.groups.color')"><RoleChip :name="g.name" :color="g.color" /></td>
             <td :data-label="t('viewers.groups.count')" class="num">{{ g.count }}</td>
             <td :data-label="t('viewers.groups.inChat')"><ToggleSwitch v-model="g.show" :aria-label="t('viewers.groups.show', { name: g.name })" /></td>
-            <td class="end"><Button icon="pi pi-pencil" text data-edit :aria-label="t('viewers.groups.editLabel', { name: g.name })" @click="open(g)" /></td>
+            <td class="end"><Button icon="pi pi-pencil" text :data-edit="g.name" :aria-label="t('viewers.groups.editLabel', { name: g.name })" @click="open(g)" /></td>
           </tr>
           <tr v-if="!groups.length">
             <td colspan="5" class="muted">{{ t('viewers.groups.empty') }}</td>
@@ -83,7 +83,7 @@ import { type Group, groups, removeGroup } from '../viewers/store'
 const MAX_GROUPS = 20
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (g: Group) => boolean) => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<InstanceType<typeof DangerConfirm>>()
@@ -95,7 +95,10 @@ const error = ref('')
 // A group was just added: its row is last, and is shown once the dialog has closed.
 let added = false
 function reveal() {
-  if (added) void revealFocus(() => document.querySelector<HTMLElement>('.table tbody tr:last-child [data-edit]'))
+  if (added) {
+    found.value?.reveal((g) => g === groups[groups.length - 1])
+    void revealFocus(() => document.querySelector<HTMLElement>('.table tbody tr:last-child [data-edit]'))
+  }
   added = false
 }
 
@@ -128,11 +131,11 @@ async function save() {
   if (edited) Object.assign(edited, { name: value, color: color.value })
   else groups.push({ name: value, color: color.value, count: 0, show: true })
   added = !edited
-  const at = edited ? groups.indexOf(edited) : -1
   dialog.value?.close()
   toast.add(successToast(t('viewers.groups.saved', { name: value })))
   await nextTick()
-  if (edited) document.querySelectorAll<HTMLElement>('[data-edit]')[at]?.focus()
+  // By name: with only part of the list drawn, a row's place among the buttons is not its place in the list.
+  if (edited) [...document.querySelectorAll<HTMLElement>('[data-edit]')].find((el) => el.dataset.edit === value)?.focus()
 }
 
 function askRemove() {

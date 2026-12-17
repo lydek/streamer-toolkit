@@ -49,7 +49,7 @@
       </section>
 
       <section class="tbl-wrap" aria-labelledby="av-interactions">
-        <ShownList whole ref="found" :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
+        <ShownList ref="found" :items="interactions" head-class="tbl-top" :label="t('shownList.search.avatar')" :text="(i) => i.name">
         <template #head>
           <h3 id="av-interactions" class="tbl-head">{{ t('avatar.interactions') }}</h3>
         </template>
@@ -121,7 +121,7 @@ import { errorToast, infoToast, successToast } from './toasts'
 type Interaction = Schemas['InteractionBody']
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (i: Interaction) => boolean) => void }>('found')
 const live = useLiveEvents()
 const status = computed(() => live.value.avatar)
 const hp = computed(() => live.value.hp)
@@ -149,6 +149,7 @@ async function load() {
 }
 async function showAdded(id: string) {
   await load()
+  found.value?.reveal((i) => i.id === id)
   await nextTick()
   void revealFocus(() => document.querySelector<HTMLElement>(`[data-interaction="${id}"] td:last-child button`))
 }

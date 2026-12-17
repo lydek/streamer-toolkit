@@ -2,7 +2,7 @@
   <!-- 自訂身分組: the streamer's own viewer groups, in the order they were made. All local data. -->
   <FullPage without-twitch>
     <div class="tbl-wrap roles">
-      <ShownList whole ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
+      <ShownList ref="found" skip :items="list ?? []" head-class="tbl-top" :label="t('shownList.search.roles')" :text="(g) => g.name">
       <template #head>
         <h3 class="tbl-head">{{ t('viewers.groups.name') }}</h3>
       </template>
@@ -86,7 +86,7 @@ import { errorToast, successToast } from './toasts'
 type Group = Schemas['ViewerGroup']
 
 const { t } = useI18n()
-const found = useTemplateRef<{ reveal: () => void }>('found')
+const found = useTemplateRef<{ reveal: (match?: (g: Group) => boolean) => void }>('found')
 const toast = useToast()
 const dialog = ref<InstanceType<typeof AppDialog>>()
 const confirm = ref<InstanceType<typeof FeatureConfirm>>()
@@ -101,6 +101,8 @@ const busy = ref(false)
 // The group just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
+  const id = added
+  if (id) found.value?.reveal((g) => g.id === id)
   if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-edit="${added}"]`))
   added = ''
 }

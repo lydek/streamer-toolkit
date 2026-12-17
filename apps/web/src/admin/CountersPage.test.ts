@@ -207,6 +207,20 @@ describe('CountersPage', () => {
     expect(wrapper.text()).toContain(t('counter.noMatch'))
   })
 
+  it('opens a long list fifty rows a press, and draws a search result\'s first ten', async () => {
+    counters = Array.from({ length: 70 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
+    const w = await page()
+    const press = (label: string) => w.findAll('button').find((b) => b.text() === label)!.trigger('click')
+    expect(w.findAll('li.counter')).toHaveLength(10)
+    await press(t('shownList.more', { n: 50 }))
+    expect(w.findAll('li.counter')).toHaveLength(60)
+    await press(t('shownList.all', { n: 70 }))
+    expect(w.findAll('li.counter')).toHaveLength(70)
+    await w.get(`input[aria-label="${t('counter.search')}"]`).setValue('計數')
+    expect(w.findAll('li.counter')).toHaveLength(10)
+    expect(w.findAll(`input[aria-label="${t('counter.search')}"]`)).toHaveLength(1)
+  })
+
   it('mounts only the rows on screen, and keeps a row that was used', async () => {
     counters = Array.from({ length: 30 }, (_, i) => ({ ...deaths, id: `c${i + 1}`, name: `計數${i + 1}`, command: `cmd${i + 1}` }))
     const w = await page()
@@ -306,6 +320,20 @@ describe('CountersPage per-viewer counts', () => {
     release()
     await flushPromises()
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: '被抓包' }))
+  })
+
+  it('opens a long list of one counter fifty rows a press', async () => {
+    viewerCounts = Array.from({ length: 120 }, (_, i) => ({ ...viewerCounts[0]!, twitch_user_id: `u${i}`, login: `viewer${i}`, display_name: `觀眾${i}`, value: 120 - i }))
+    const wrapper = await page()
+    await wrapper.findAll('button').find((b) => b.text() === t('counter.viewers.showAll'))!.trigger('click')
+    await flushPromises()
+    const rows = () => wrapper.findAll('.viewers .vrow').length
+    expect(rows()).toBe(50)
+    await wrapper.findAll('button').find((b) => b.text() === t('shownList.more', { n: 50 }))!.trigger('click')
+    expect(rows()).toBe(100)
+    await wrapper.findAll('button').find((b) => b.text() === t('shownList.more', { n: 20 }))!.trigger('click')
+    expect(rows()).toBe(120)
+    expect(wrapper.findAll('button').some((b) => b.text().startsWith('再顯示'))).toBe(false)
   })
 
   it('lists everyone when asked, and adds per-viewer counters', async () => {

@@ -75,28 +75,25 @@
           <div class="empty" role="status"><i class="pi pi-search" aria-hidden="true"></i><b>{{ t('counter.noMatch') }}</b></div>
         </div>
         <!-- Only the rows on screen are mounted, and those that were used: a row holds what is typed in it and the saves under way. -->
-        <ul v-show="counters?.length && matches.length" class="ctr-list" @focusin="touch">
-          <CounterRow
-            v-for="c in mounted"
-            :key="c.id"
-            v-show="shown.has(c.id)"
-            :data-id="c.id"
-            :counter="c"
-            :value="valueOf(c)"
-            :on-saved="saved"
-            @add="(d) => step(c, d)"
-            @reset="reset(c)"
-            :on-deleted="deleted"
-            :on-error="report"
-          />
-        </ul>
-        <Button
-          v-if="shown.size < matches.length"
-          class="show-all"
-          :label="t('counter.showAll', { n: matches.length })"
-          text
-          @click="expand"
-        />
+        <div v-show="counters?.length && matches.length">
+          <ShownList ref="globalList" v-slot="{ items }" :items="matches" :find="q" :label="t('counter.search')" :text="(c) => `${c.name}\n${c.command}`">
+            <ul class="ctr-list" @focusin="touch">
+              <CounterRow
+                v-for="{ c, on } in rowsFor(items)"
+                :key="c.id"
+                v-show="on"
+                :data-id="c.id"
+                :counter="c"
+                :value="valueOf(c)"
+                :on-saved="saved"
+                @add="(d) => step(c, d)"
+                @reset="reset(c)"
+                :on-deleted="deleted"
+                :on-error="report"
+              />
+            </ul>
+          </ShownList>
+        </div>
       </section>
 
       <section v-show="tab === 'viewers'" ref="viewerPanel" class="section" aria-labelledby="counters-tab-viewers">
@@ -171,6 +168,7 @@ const addCounterBtn = ref<{ $el: HTMLElement }>()
 const counterNameInput = useTemplateRef<{ $el: HTMLElement }>('counterNameInput')
 const viewerNameInput = useTemplateRef<{ $el: HTMLElement }>('viewerNameInput')
 
+const globalList = useTemplateRef<{ reveal: (match: (c: { id: string }) => boolean) => void }>('globalList')
 const viewerList = useTemplateRef<{ reveal: (match: (c: { id: string }) => boolean) => void }>('viewerList')
 const viewerCounters = shallowRef<Schemas['ViewerCounterBody'][]>()
 const newViewerName = ref('')
@@ -189,38 +187,32 @@ const viewerPanel = useTemplateRef<HTMLElement>('viewerPanel')
 async function showNew(before: { id: string }[] = [], after: { id: string }[] = [], panel: HTMLElement | null) {
   const added = after.find((c) => !before.some((b) => b.id === c.id))
   if (!added) return
-  if (panel === viewerPanel.value) viewerList.value?.reveal((c) => c.id === added.id)
+  const list = panel === viewerPanel.value ? viewerList : globalList
+  list.value?.reveal((c) => c.id === added.id)
   await nextTick()
   const row = [...(panel?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.dataset.id === added.id)
   row?.querySelector('button')?.focus({ preventScroll: true })
   row?.scrollIntoView?.({ block: 'center' })
 }
 
-// A long list shows its first rows until asked for all of them, and can be searched.
+// A long list shows its first rows with a way to more (ShownList), and can be searched.
 const query = ref('')
-const showAll = ref(false)
 const searchable = computed(() => (counters.value?.length ?? 0) > 15 || !!query.value)
 const q = computed(() => (searchable.value ? query.value.trim().replace(/^!/, '').toLowerCase() : ''))
 const matches = computed(() =>
   (counters.value ?? []).filter((c) => !q.value || [c.name, c.command].some((s) => s.toLowerCase().includes(q.value))),
 )
-const shown = computed(() => new Set((q.value || showAll.value ? matches.value : matches.value.slice(0, 10)).map((c) => c.id)))
 const touched = reactive(new Set<string>())
-const mounted = computed(() => (counters.value ?? []).filter((c) => shown.value.has(c.id) || touched.has(c.id)))
+/** The rows to mount: those on screen, and the used ones off it, which stay hidden. */
+function rowsFor(items: Schemas['CounterBody'][]) {
+  const on = new Set(items.map((c) => c.id))
+  return (counters.value ?? []).filter((c) => on.has(c.id) || touched.has(c.id)).map((c) => ({ c, on: on.has(c.id) }))
+}
 function touch(e: FocusEvent) {
   const id = (e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
   if (id) touched.add(id)
 }
 const saved = (c: Schemas['CounterBody']) => (counters.value = counters.value?.map((x) => (x.id === c.id ? c : x)))
-async function expand() {
-  const first = matches.value[10]
-  showAll.value = true
-  // The button goes away with the last hidden row; the focus moves on to that row.
-  await nextTick()
-  const rows = [...(globalPanel.value?.querySelectorAll<HTMLElement>('[data-id]') ?? [])]
-  rows.find((el) => el.dataset.id === first?.id)?.querySelector('button')?.focus()
-}
-
 const report = (e: unknown) =>
   toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 // Chat commands change values without this page asking; the live values are the newest.
@@ -275,7 +267,6 @@ async function create() {
     newCommand.value = ''
     addingCounter.value = false
     query.value = ''
-    showAll.value = true
     const before = counters.value
     await load()
     await showNew(before, counters.value, globalPanel.value)
@@ -378,10 +369,6 @@ void loadViewerCounters()
 .search {
   flex: 0 1 14rem;
   min-width: 8rem;
-}
-
-.show-all {
-  align-self: center;
 }
 
 .viewer-wrap {
