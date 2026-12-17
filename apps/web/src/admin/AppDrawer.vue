@@ -255,4 +255,10 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* A form beside the buttons gives way to the drawer's width instead of widening it (large text, a long choice). */
+.drawer-actions > :deep(*) {
+  min-width: 0;
+  max-width: 100%;
+}
 </style>

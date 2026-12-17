@@ -356,7 +356,9 @@ tbody th[scope='row'] {
 
 /* The primary text colour falls under 4.5:1 on the yellow tint of a light theme; the tag's own colour reads. */
 .dup-tag .p-button {
+  flex: none;
   color: inherit;
+  white-space: nowrap;
 }
 
 /* The table is a card, as the prototype; its heads and buttons keep to one line. */
@@ -420,6 +422,34 @@ tbody th[scope='row'] {
   .table.source-list tbody tr:not(.group) > .end {
     grid-area: 3 / 3;
     justify-self: end;
+  }
+}
+
+/* Large text in a phone: the name takes its row, so it never shrinks to a sliver beside the switch. */
+@container view (max-width: 20rem) {
+  .table.source-list tbody tr:not(.group) > th {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-in {
+    grid-area: 2 / 1 / 3 / 4;
+    justify-self: start;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-shows {
+    grid-area: 3 / 1 / 4 / 4;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-other {
+    grid-area: 4 / 1;
+  }
+
+  .table.source-list tbody tr:not(.group) > .c-size {
+    grid-area: 4 / 2;
+  }
+
+  .table.source-list tbody tr:not(.group) > .end {
+    grid-area: 4 / 3;
   }
 }
 

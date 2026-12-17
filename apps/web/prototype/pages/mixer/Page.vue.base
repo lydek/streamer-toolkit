@@ -11,7 +11,7 @@
     <section v-else class="stack mix-page" :aria-label="t('mixer.inputs')">
       <div class="mix-head">
         <label for="mix-scene">{{ t('mixer.scene') }}</label>
-        <Select :model-value="mixPick" input-id="mix-scene" :aria-label="t('mixer.scene')" :options="pickOptions" option-label="label" option-value="value" @update:model-value="setMixPick" />
+        <Select :model-value="mixPick" input-id="mix-scene" :aria-label="t('mixer.scene')" :options="pickOptions" option-label="label" option-value="value" :filter="pickOptions.length > 15" @update:model-value="setMixPick" />
         <span v-if="scene === state.scene" class="tag">{{ t('scene.onAir') }}</span>
         <span v-else-if="state.studioMode && scene === state.preview" class="tag preview">{{ t('scene.preview') }}</span>
       </div>
@@ -22,6 +22,7 @@
           input-id="mix-mic" :aria-label="t('mixer.mic')"
           :options="state.inputs.map((i) => i.name)"
           :placeholder="t('mixer.micNone')"
+          :filter="state.inputs.length > 15"
           :loading="mic === undefined"
           show-clear
           @update:model-value="pickMic"

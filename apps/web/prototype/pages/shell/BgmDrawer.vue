@@ -50,10 +50,21 @@ const playlistName = (r: Schemas['SceneRuleBody']) =>
 
 <style scoped>
 /* The player lays itself out by the page's width; a drawer is narrow however wide the page is. */
+.player-card {
+  container-type: inline-size;
+}
+
 .player-card :deep(.player) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
+}
+
+/* Large text in a narrow drawer: the cover sits over the player instead of taking its width. */
+@container (max-width: 16rem) {
+  .player-card :deep(.player) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .player-card :deep(.player > :is(.controls, .pl-vol)) {

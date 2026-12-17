@@ -352,7 +352,8 @@ void loadViewerCounters()
 .tab-end {
   display: flex;
   flex-wrap: wrap;
-  flex: 1;
+  /* Its own width, not what the tabs leave: with little room it goes under them, not into a sliver. */
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
   justify-content: flex-end;

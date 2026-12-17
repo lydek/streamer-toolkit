@@ -283,6 +283,8 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
 }
 
 input[type='range'] {
+  /* The track looks the same; the box that takes a press is a touch target. */
+  min-height: 24px;
   accent-color: var(--p-primary-color);
 }
 
@@ -576,9 +578,16 @@ input[type='range'] {
   }
 }
 
-/* A text box keeps its default width only while it fits, so large text never widens a narrow page. */
-main :is(input, .p-inputtext, .p-inputnumber, .p-select) {
+/* A text box keeps its default width only while it fits, so large text never widens a narrow page (a drawer and a
+   dialog are no part of `main`). */
+:is(main, .drawer-content, dialog) :is(input, .p-inputtext, .p-inputnumber, .p-select) {
   max-width: 100%;
+}
+
+/* A percentage cap does not lower the width a flex or grid item counts as its smallest, so a box in a dialog's form or
+   list would still push the dialog wider than a narrow window. */
+dialog :is(form, div, section, ul, li, input, .p-inputtext, .p-inputnumber, .p-select) {
+  min-width: 0;
 }
 
 form,

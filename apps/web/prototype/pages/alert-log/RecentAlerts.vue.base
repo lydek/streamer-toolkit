@@ -137,6 +137,12 @@ async function replay(id: string) {
 </script>
 
 <style scoped>
+.compact {
+  /* Size containment drops the width a flex parent would take from the content, so it takes the whole row. */
+  width: 100%;
+  container-type: inline-size;
+}
+
 .compact h3 {
   margin: 0 0 0.375rem;
   font-size: 0.9375rem;
@@ -200,6 +206,26 @@ async function replay(id: string) {
 
 .compact .table td.end {
   grid-area: end;
+}
+
+/* Large text in a narrow drawer: the replay button goes under the result instead of taking the event's width. */
+@container (max-width: 17rem) {
+  .compact .table tr {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'when what'
+      'when outcome'
+      'end end';
+  }
+
+  .compact .table td.end {
+    justify-self: end;
+  }
+
+  .compact .outcome {
+    max-width: 100%;
+    white-space: normal;
+  }
 }
 
 .muted,

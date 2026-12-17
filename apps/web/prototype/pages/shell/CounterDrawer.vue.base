@@ -49,6 +49,16 @@ const { failed } = useHomeDrawer()
   gap: 0.75rem;
 }
 
+/* A long name wraps; the step buttons keep their size (a touch target is at least 24px). */
+.counter-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.counter-list li :deep(.p-button) {
+  flex-shrink: 0;
+}
+
 .counter-value {
   margin-inline-start: auto;
   font-size: 1.25rem;

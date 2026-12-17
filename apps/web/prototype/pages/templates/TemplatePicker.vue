@@ -35,7 +35,7 @@
               <Button icon="pi pi-copy" text severity="secondary" :aria-label="t('tpl.copy', { name: nameFor(key) })" @click="copy(key)" />
               <Button icon="pi pi-link" text severity="secondary" :aria-label="t('tpl.url', { name: nameFor(key) })" @click="toast.add(urlToast(nameFor(key), !!library.entries[key]!.fresh))" />
               <Button icon="pi pi-download" text severity="secondary" :aria-label="t('tpl.export', { name: nameFor(key) })" @click="toast.add(successToast(t('tpl.exported', { name: nameFor(key) })))" />
-              <Button v-if="!library.entries[key]!.builtin" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
+              <Button v-if="!library.entries[key]!.builtin" class="del" icon="pi pi-trash" text severity="secondary" :aria-label="t('tpl.delete', { name: nameFor(key) })" @click="askDelete(key)" />
             </div>
           </div>
         </div>
@@ -381,6 +381,11 @@ onMounted(refresh)
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
   width: 100%;
+}
+
+/* The one button that removes something keeps its distance from the ones beside it. */
+.acts .del {
+  margin-inline-start: 0.75rem;
 }
 
 .row {

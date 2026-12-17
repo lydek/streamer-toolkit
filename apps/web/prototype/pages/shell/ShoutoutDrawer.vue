@@ -52,6 +52,7 @@ h4 {
 
 .row {
   display: flex;
+  max-width: 100%;
   gap: 0.5rem;
   margin-top: 0.375rem;
 }

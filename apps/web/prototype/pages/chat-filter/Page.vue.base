@@ -484,6 +484,7 @@ h2#cf-recent {
 
 .title-link {
   align-self: flex-start;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
