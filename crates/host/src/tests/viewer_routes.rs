@@ -288,6 +288,22 @@ async fn the_list_sorts_by_each_column_in_both_directions() {
 }
 
 #[tokio::test]
+async fn with_check_ins_off_a_sort_by_them_falls_back_to_last_seen_and_keeps_the_direction() {
+    let (app, _db) = app_with_viewers_db(&Channel::default(), SCOPES).await;
+    let off = Some(serde_json::json!({ "enabled": false }));
+    let (status, _) = send(&app, Method::PUT, "/api/admin/modules/checkin", off).await;
+    assert!(status.is_success(), "{status}");
+    for (query, expected) in [
+        ("?sort=checkins", ["5", "4", "3", "2", "1"]),
+        ("?sort=checkins&order=asc", ["1", "2", "3", "4", "5"]),
+    ] {
+        let (status, body) = call(&app, Method::GET, &format!("/api/admin/viewers{query}")).await;
+        assert_eq!(status, StatusCode::OK, "{query}");
+        assert_eq!(ids(&body), expected, "{query}");
+    }
+}
+
+#[tokio::test]
 async fn a_sync_sets_the_roles_the_lists_give_and_a_failed_one_changes_nothing() {
     let channel = Channel::default();
     *channel.broadcaster_type.lock().unwrap() = "affiliate".into();
