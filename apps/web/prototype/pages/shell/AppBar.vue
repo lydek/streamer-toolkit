@@ -289,7 +289,16 @@ const { applying, apply } = useApplyMode()
 const barTop = ref<HTMLElement>()
 const brandEl = ref<HTMLElement>()
 const modesShown = ref(Infinity)
-const shownModes = computed(() => firstKeeping(modes.value, modesShown.value, (m) => m.id === activeMode.value))
+// Whether the other modes show their names (the container query on .modes below).
+const namesShown = ref(true)
+// Without names a mode is its icon, so one whose icon another mode has too waits behind "More": a row of the same moon
+// says nothing.
+const tellable = computed(() =>
+  namesShown.value
+    ? modes.value
+    : modes.value.filter((m) => m.id === activeMode.value || modes.value.every((x) => x.id === m.id || x.icon !== m.icon)),
+)
+const shownModes = computed(() => firstKeeping(tellable.value, modesShown.value, (m) => m.id === activeMode.value))
 const moreModes = computed(() => modes.value.filter((m) => !shownModes.value.includes(m)))
 const modesMenu = ref<InstanceType<typeof Menu>>()
 const modesMoreOpen = ref(false)
@@ -357,6 +366,7 @@ async function fitModes() {
   modesStale = modesMoreOpen.value
   if (modesStale) return
   const run = ++modesRun
+  namesShown.value = row.clientWidth > 70 * parseFloat(getComputedStyle(document.documentElement).fontSize)
   if (modesMoreEl.value && document.activeElement === modesMoreEl.value) modesFocus = true
   await measureModes(row, run)
   if (run === modesRun) await focusModesMore()
