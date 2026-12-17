@@ -113,7 +113,7 @@ it('deletes only the ticked files that are on screen', async () => {
   await wrapper.get('[data-select-all] input').setValue(true)
   expect(wrapper.get('.bulk [role="status"]').text()).toBe(t('bulk.selected', { n: 10 }))
   await wrapper.get('input[type="search"]').setValue('素材3')
-  expect(wrapper.get('.bulk [role="status"]').text()).toBe(t('bulk.selected', { n: 1 }))
+  expect(wrapper.get('.bulk [role="status"]').text()).toBe(t('bulk.selectedAway', { n: 10, m: 9 }))
   await wrapper.get('[data-bulk-delete]').trigger('click')
   await wrapper.get('[data-bulk-confirm]').trigger('click')
   await flushPromises()

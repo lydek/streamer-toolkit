@@ -1,5 +1,5 @@
 <template>
-  <div class="media-lib">
+  <div ref="root" class="media-lib">
     <ul v-if="importErrors.length" role="alert" class="errors">
       <li v-for="e in importErrors" :key="e">{{ e }}</li>
     </ul>
@@ -25,7 +25,7 @@
     </template>
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
-      <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :all="selection.all.value" :busy="selection.busy.value" @all="selection.setAll(true)" @clear="selection.setAll(false)" @delete="removeSelected" />
+      <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="selection.clear" @stop="selection.stop" @delete="removeSelected" />
       <table v-if="items.length" class="table">
         <thead>
           <tr>
@@ -139,7 +139,8 @@ async function cancelDelete(id: string) {
   deleteButtons.get(id)?.$el.focus()
 }
 
-const selection = useRowSelection(() => list.value?.shown ?? [])
+const root = ref<HTMLElement>()
+const selection = useRowSelection(() => list.value?.shown ?? [], () => items.value ?? [])
 async function removeSelected() {
   confirming.value = undefined
   await selection.removeEach(
@@ -147,7 +148,9 @@ async function removeSelected() {
     (n, e) => emit('error', new Error(t('bulk.failed', { n, reason: message(e) }))),
   )
   await load()
-  pick.value?.element()?.focus()
+  // The pressed button is gone: the focus goes back to the search box, or to the add button of a list too short for one.
+  await nextTick()
+  if (document.activeElement === document.body) (root.value?.querySelector<HTMLElement>('.shown-search') ?? pick.value?.element())?.focus()
 }
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code) : String(e))
