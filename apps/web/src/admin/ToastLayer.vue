@@ -33,9 +33,11 @@ watch(
 // whenever a toast or a dialog arrives, since the one shown last is on top. They stay put when the dialog closes.
 // A modal dialog still makes them inert, so while one is open they can be read but not clicked.
 let observer: MutationObserver | undefined
+let gone = false
 
 onMounted(async () => {
   await nextTick() // OpenVue teleports the toast container to <body> one tick after mounting.
+  if (gone) return
   const layer = document.querySelector<HTMLElement>('.p-toast[popover]')
   if (!layer?.showPopover) return // jsdom has no popovers
   layer.showPopover()
@@ -48,5 +50,8 @@ onMounted(async () => {
   observer.observe(layer, { childList: true, subtree: true })
   observer.observe(document.body, { subtree: true, attributeFilter: ['open'] })
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  gone = true
+  observer?.disconnect()
+})
 </script>

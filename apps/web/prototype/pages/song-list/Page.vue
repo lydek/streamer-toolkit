@@ -36,7 +36,7 @@
         </ShownList>
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
         <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
-        <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="selection.clear" @stop="selection.stop" @delete="deleteSelected" />
+        <BulkBar :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
         <table class="table">
@@ -374,6 +374,12 @@ const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(sorted
 const rows = computed(() => sorted.value.slice(current.value * size.value, (current.value + 1) * size.value))
 watch(query, () => (page.value = 0))
 const selection = useRowSelection(() => rows.value, () => [...songs.value, ...more.value])
+async function clearPicks() {
+  selection.clear()
+  // The bar is gone with the ticks: the focus goes back to the top of the list.
+  await nextTick()
+  if (document.activeElement === document.body) searchBox.value?.$el.focus()
+}
 async function deleteSelected() {
   await selection.removeEach(
     (id) => api(client.DELETE('/api/admin/song-list/songs/{id}', { params: { path: { id } } })),

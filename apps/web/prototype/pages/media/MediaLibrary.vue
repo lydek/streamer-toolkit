@@ -25,7 +25,7 @@
     </template>
     <template #default="{ items: shownItems }">
     <div class="tbl-wrap media-wrap">
-      <BulkBar :key="selection.picked.value.join()" :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="selection.clear" @stop="selection.stop" @delete="removeSelected" />
+      <BulkBar :count="selection.picked.value.length" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="removeSelected" />
       <table v-if="items.length" class="table">
         <thead>
           <tr>
@@ -143,6 +143,12 @@ async function cancelDelete(id: string) {
 
 const root = ref<HTMLElement>()
 const selection = useRowSelection(() => list.value?.shown ?? [], () => items.value ?? [])
+async function clearPicks() {
+  selection.clear()
+  // The bar is gone with the ticks: the focus goes back to the search box, or to the add button of a list too short for one.
+  await nextTick()
+  if (document.activeElement === document.body) (root.value?.querySelector<HTMLElement>('.shown-search') ?? pick.value?.element())?.focus()
+}
 async function removeSelected() {
   confirming.value = undefined
   await selection.removeEach(

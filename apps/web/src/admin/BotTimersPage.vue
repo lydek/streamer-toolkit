@@ -151,6 +151,7 @@ import { TIMER_VARS } from './botVars'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
+import { switchBack } from './switchBack'
 import { vFilled } from './validity'
 
 type Timer = Schemas['BotTimerView']
@@ -184,8 +185,10 @@ const deleting = ref(false)
 // The timer just added, shown once the dialog has closed.
 let added = ''
 function reveal() {
-  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${added}"] td:last-child button`))
+  // Read before the reset: revealFocus looks the row up only after the next tick.
+  const id = added
   added = ''
+  if (id) void revealFocus(() => document.querySelector<HTMLElement>(`[data-timer="${id}"] td:last-child button`))
 }
 // 試試看 starts afresh each time the dialog opens.
 const opened = ref(0)
@@ -258,8 +261,10 @@ async function save(id: string | undefined, next: Body) {
   }
 }
 
-function toggle(tm: Timer, on: boolean) {
-  if (!busy.value) void save(tm.id, { ...body(tm), enabled: on })
+async function toggle(tm: Timer, on: boolean) {
+  if (!busy.value) await save(tm.id, { ...body(tm), enabled: on })
+  // A failed save, or a click while another row saved, leaves the switch showing the click.
+  await switchBack(document.querySelector(`[data-timer="${tm.id}"]`), timers.value.find((x) => x.id === tm.id)?.enabled)
 }
 
 async function submit() {

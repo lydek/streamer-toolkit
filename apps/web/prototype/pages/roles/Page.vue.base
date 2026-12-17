@@ -81,6 +81,7 @@ import FeatureConfirm from './FeatureConfirm.vue'
 import FullPage from './FullPage.vue'
 import RoleChip from './RoleChip.vue'
 import { revealFocus } from './revealFocus'
+import { switchBack } from './switchBack'
 import { errorToast, successToast } from './toasts'
 
 type Group = Schemas['ViewerGroup']
@@ -102,9 +103,10 @@ const busy = ref(false)
 let added = ''
 function reveal() {
   const id = added
-  if (id) found.value?.reveal((g) => g.id === id)
-  if (added) void revealFocus(() => document.querySelector<HTMLElement>(`[data-edit="${added}"]`))
   added = ''
+  if (!id) return
+  found.value?.reveal((g) => g.id === id)
+  void revealFocus(() => document.querySelector<HTMLElement>(`[data-edit="${id}"]`))
 }
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
@@ -128,6 +130,7 @@ async function show(g: Group, on: boolean) {
   }
   // Either way the switch shows what is stored.
   await load()
+  await switchBack(document.querySelector(`[data-edit="${g.id}"]`)?.closest('tr'), list.value?.find((x) => x.id === g.id)?.show_in_chat)
 }
 
 function open(group?: Group) {

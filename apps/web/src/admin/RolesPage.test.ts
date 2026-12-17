@@ -59,6 +59,16 @@ describe('自訂身分組', () => {
     expect(body(put)).toEqual({ name: '繪師', color: '#f472b6', show_in_chat: false })
   })
 
+  it('puts the chat switch back to what is stored when the save fails', async () => {
+    put.mockImplementation(() => answer(500, { code: 'internal' }))
+    const w = await page()
+    const input = w.get<HTMLInputElement>('tbody input')
+    expect(input.element.checked).toBe(true)
+    await input.setValue(false)
+    await flushPromises()
+    expect(input.element.checked).toBe(true)
+  })
+
   it('draws the first ten of a long list, and a group just added past them', async () => {
     groups = Array.from({ length: 80 }, (_, i) => ({ ...artist, id: `g${i + 1}`, name: `組${i + 1}` }))
     const w = await page()
@@ -74,6 +84,7 @@ describe('自訂身分組', () => {
     await flushPromises()
     expect(w.findAll('tbody tr')).toHaveLength(11)
     expect(w.find('[data-edit="g81"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(w.get('[data-edit="g81"]').element)
   })
 
   it('says there are none yet', async () => {

@@ -77,9 +77,12 @@ it('adds a command, saying which feature already has the name', async () => {
   expect(w.get('.command-dialog [role="alert"]').text()).toBe(t('errors.commands.taken', { feature: t('modules.names.counter'), label: '死亡次數' }))
 
   post.mockImplementation(() => ok({ ...command, id: 'c2', name: 'death' }))
+  list = [command, { ...command, id: 'c2', name: 'death' }]
   await w.get('#cmd-name').setValue('death')
   await w.get('#cmd-form').trigger('submit')
   await flushPromises()
+  // The new row's button takes the focus once the dialog has closed.
+  expect(document.activeElement).toBe(w.get('[data-command="c2"] td:last-child button').element)
   expect(w.get('.command-dialog').attributes('open')).toBeUndefined()
 })
 
@@ -98,6 +101,34 @@ it('shows the per-viewer cooldown when a command has one, and keeps it when savi
     params: { path: { id: 'c1' } },
     body: expect.objectContaining({ cooldown_seconds: 30, viewer_cooldown_seconds: 3600 }),
   })
+})
+
+const switchOf = (w: Awaited<ReturnType<typeof open>>, name: string) =>
+  w.get<HTMLInputElement>(`[aria-label="${t('bot.commands.enableLabel', { name })}"]`)
+
+it('puts a switch back to what is saved when the save fails', async () => {
+  vi.spyOn(client, 'PUT').mockImplementation((() => taken()) as never)
+  const w = await open()
+  const input = switchOf(w, 'discord')
+  expect(input.element.checked).toBe(true)
+  await input.setValue(false)
+  await flushPromises()
+  expect(input.element.checked).toBe(true)
+})
+
+it('puts a switch back when it was pressed while another row was saving', async () => {
+  list = [command, { ...command, id: 'c2', name: 'lurk' }]
+  let release: (v: unknown) => void = () => {}
+  const put = vi.fn(() => new Promise((r) => (release = r)))
+  vi.spyOn(client, 'PUT').mockImplementation(put as never)
+  const w = await open()
+  await switchOf(w, 'discord').setValue(false)
+  const other = switchOf(w, 'lurk')
+  await other.setValue(false)
+  expect(put).toHaveBeenCalledTimes(1)
+  release({ data: command, response: new Response(null, { status: 200 }) })
+  await flushPromises()
+  expect(other.element.checked).toBe(true)
 })
 
 it('turns a command off from its switch, and deletes one after asking', async () => {
