@@ -7,6 +7,7 @@
       <button
         type="button"
         :class="{ live: s.name === state.scene, preview: state.studioMode && s.name === state.preview }"
+        :title="s.name"
         :aria-pressed="s.name === picked"
         :disabled="busy"
         @click="choose(s.name)"
@@ -105,6 +106,8 @@ async function choose(scene: string) {
   --sc-row: calc(var(--sc-thumb-h) + 2 * var(--sc-pad) + 4px);
 
   display: grid;
+  /* One column of the list's width: a long name ends in an ellipsis instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-gap);
 }
 
