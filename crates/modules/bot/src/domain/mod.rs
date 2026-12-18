@@ -7,8 +7,7 @@ use std::{
 };
 
 use jiff::{Unit, tz::TimeZone};
-use toolkit_core::time::Timestamp;
-use toolkit_core::zh_tw::bot as words;
+use toolkit_core::{template_vars as var, time::Timestamp, zh_tw::bot as words};
 
 /// The longest cooldown a command can have.
 pub(crate) const COOLDOWN_MAX_SECONDS: u32 = 3600;
@@ -71,6 +70,15 @@ pub(crate) fn followage(since: Timestamp, now: Timestamp) -> String {
     words::span(y, m, d)
 }
 
+// Each variable as typed, in either language.
+const VIEWER: [&str; 2] = [var::VIEWER, "user"];
+const ARGS: [&str; 2] = ["參數", "args"];
+const TARGET: [&str; 2] = ["對象", "target"];
+pub(crate) const FOLLOWAGE: [&str; 2] = ["追隨時間", "followage"];
+const AMOUNT: [&str; 2] = [var::AMOUNT, "amount"];
+const UPTIME: [&str; 2] = ["直播時長", "uptime"];
+const RANDOM_PREFIXES: [&str; 2] = ["隨機:", "random:"];
+const PICK_PREFIXES: [&str; 2] = ["抽:", "pick:"];
 /// How a counter variable starts, inside its braces.
 pub(crate) const COUNTER_PREFIXES: [&str; 2] = ["計數:", "count:"];
 
@@ -142,11 +150,11 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
         };
         let key = &after[..close];
         let command = vars.command.as_ref();
-        viewer_words |= command.is_some() && matches!(key, "參數" | "args" | "對象" | "target");
+        viewer_words |= command.is_some() && (ARGS.contains(&key) || TARGET.contains(&key));
         let value = match key {
-            "觀眾" | "user" => vars.viewer.map(str::to_owned),
-            "參數" | "args" => command.map(|c| c.args.to_owned()),
-            "對象" | "target" => command.and_then(|c| {
+            k if VIEWER.contains(&k) => vars.viewer.map(str::to_owned),
+            k if ARGS.contains(&k) => command.map(|c| c.args.to_owned()),
+            k if TARGET.contains(&k) => command.and_then(|c| {
                 let first = c.args.split_whitespace().next().unwrap_or("");
                 let name = first.trim_start_matches('@');
                 if name.is_empty() {
@@ -155,16 +163,16 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
                     Some(name.to_owned())
                 }
             }),
-            "追隨時間" | "followage" => command.map(|c| c.followage.to_owned()),
-            "數量" | "amount" => vars.amount.map(|n| n.to_string()),
-            "直播時長" | "uptime" => Some(
+            k if FOLLOWAGE.contains(&k) => command.map(|c| c.followage.to_owned()),
+            k if AMOUNT.contains(&k) => vars.amount.map(|n| n.to_string()),
+            k if UPTIME.contains(&k) => Some(
                 vars.live_for
                     .map_or_else(|| words::OFFLINE.to_owned(), hours_minutes),
             ),
             _ => {
-                if let Some(range) = after_prefix(key, ["隨機:", "random:"]) {
+                if let Some(range) = after_prefix(key, RANDOM_PREFIXES) {
                     random(range).map(|n| n.to_string())
-                } else if let Some(options) = after_prefix(key, ["抽:", "pick:"]) {
+                } else if let Some(options) = after_prefix(key, PICK_PREFIXES) {
                     pick(options)
                 } else {
                     after_prefix(key, COUNTER_PREFIXES)
