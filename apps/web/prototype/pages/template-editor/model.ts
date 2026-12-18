@@ -1,6 +1,6 @@
 // The overlay templates of prototype/ui-v2.html: what each kind of overlay lets the streamer change, and the demo library.
-// shortcut: labels are written here instead of zh-TW.json, move them to i18n keys when the editor goes into the app.
 import { amount, many, name } from '../../many'
+import { t } from './i18n'
 
 export type Kind = 'chat' | 'alerts' | 'checkin'
 export type WordKind = 'chat' | 'alerts'
@@ -96,8 +96,8 @@ export const FONT_OPTS: Opt[] = [['noto', 'Noto Sans TC'], ['round', 'jf open �
 const FONT_CSS: Record<string, string> = { noto: "'Noto Sans TC', sans-serif", round: "'jf-openhuninn', 'Noto Sans TC', sans-serif", serif: "'Noto Serif TC', serif" }
 // An uploaded font file; the preview fakes it with a stand-in.
 export const fontCss = (f = '') => FONT_CSS[f] ?? "'Klee One', 'Noto Serif TC', serif"
-export const ANIMS: Opt[] = [['slide', '滑入'], ['fade', '淡入'], ['pop', '彈出'], ['none', '沒有動畫']]
-export const STROKES: Opt[] = [['none', '無'], ['stroke', '描邊'], ['shadow', '陰影']]
+export const ANIMS: Opt[] = ['slide', 'fade', 'pop', 'none'].map((k) => [k, t(`templateEditor.anims.${k}`)])
+export const STROKES: Opt[] = ['none', 'stroke', 'shadow'].map((k) => [k, t(`templateEditor.strokes.${k}`)])
 // Sample images: the preview draws gradients in place of real files.
 export const IMG: Record<string, string> = {
   'night.png': 'linear-gradient(160deg,#0b1026,#2a1b4a)',
@@ -116,7 +116,7 @@ export const size = (k: string, label: string, min: number, max: number) => V(k,
 export const pct = (k: string, label: string) => V(k, 'range', label, { min: 0, max: 100, unit: '%' })
 
 // Wording lives in the alerts and chat settings, shared by every template of that overlay.
-const LABEL: Record<string, string> = { user: '觀眾', tier: '方案', months: '月數', count: '數量', viewers: '人數', reward: '獎勵', level: '等級', channel: '頻道', amount: '金額' }
+const LABEL: Record<string, string> = Object.fromEntries(['user', 'tier', 'months', 'count', 'viewers', 'reward', 'level', 'channel', 'amount'].map((k) => [k, t(`templateEditor.fields.${k}`)]))
 export const FIELD: Record<string, string> = Object.fromEntries(Object.entries(LABEL).map(([k, l]) => [l, k]))
 export const fieldLabel = (f: string) => LABEL[f] ?? f
 
@@ -126,30 +126,35 @@ export interface Words {
   fields: string[]
   sample: Record<string, string | number>
 }
-const w = (label: string, text: string, sample: Words['sample'], fields = Object.keys(sample)): Words => ({ label, text, fields, sample })
+const w = (of: WordKind, event: string, sample: Words['sample'], fields = Object.keys(sample)): Words => ({
+  label: t(`templateEditor.events.${of}.${event}.label`),
+  text: t(`templateEditor.events.${of}.${event}.text`),
+  fields,
+  sample,
+})
 export const WORDS: Record<WordKind, Record<string, Words>> = {
   alerts: {
-    follow: w('追隨', '{觀眾} 追隨了！', { user: '小雨' }),
-    subscribe: w('新訂閱', '{觀眾} 訂閱了 {方案}', { user: '阿凱', tier: 'Tier 1' }),
-    resubscribe: w('續訂', '{觀眾} 續訂了 {月數} 個月！', { user: '莓莓', months: 6 }),
-    gift: w('送禮訂閱', '{觀眾} 送了 {數量} 份訂閱！', { user: '小魚', count: 5 }),
-    cheer: w('小奇點', '{觀眾} 送出 {數量} 小奇點', { user: '莓莓', count: 500 }),
-    raid: w('揪團', '{觀眾} 帶著 {人數} 人揪團', { user: 'nightowl_tw', viewers: 12 }),
-    hypetrain: w('熱力列車', '熱力列車第 {等級} 級！', { level: 3 }),
-    shared: w('共享聊天', '和 {頻道} 開始共享聊天', { channel: 'pianocat' }),
-    charity: w('慈善捐款', '{觀眾} 捐了 {金額}', { user: '橘子', amount: 'NT$100' }),
+    follow: w('alerts', 'follow', { user: '小雨' }),
+    subscribe: w('alerts', 'subscribe', { user: '阿凱', tier: 'Tier 1' }),
+    resubscribe: w('alerts', 'resubscribe', { user: '莓莓', months: 6 }),
+    gift: w('alerts', 'gift', { user: '小魚', count: 5 }),
+    cheer: w('alerts', 'cheer', { user: '莓莓', count: 500 }),
+    raid: w('alerts', 'raid', { user: 'nightowl_tw', viewers: 12 }),
+    hypetrain: w('alerts', 'hypetrain', { level: 3 }),
+    shared: w('alerts', 'shared', { channel: 'pianocat' }),
+    charity: w('alerts', 'charity', { user: '橘子', amount: 'NT$100' }),
   },
   chat: {
-    follow: w('追隨', '{觀眾} 追隨了', { user: '小雨' }),
-    sub: w('訂閱', '{觀眾} 訂閱了', { user: '阿凱', tier: 'Tier 1', months: 6 }),
-    raid: w('揪團', '{觀眾} 帶 {人數} 人來了', { user: 'nightowl_tw', viewers: 12 }),
-    redeem: w('點數兌換', '{觀眾} 兌換了「{獎勵}」', { user: '橘子', reward: '喝水提醒' }),
+    follow: w('chat', 'follow', { user: '小雨' }),
+    sub: w('chat', 'sub', { user: '阿凱', tier: 'Tier 1', months: 6 }),
+    raid: w('chat', 'raid', { user: 'nightowl_tw', viewers: 12 }),
+    redeem: w('chat', 'redeem', { user: '橘子', reward: '喝水提醒' }),
   },
 }
 
-const nameInTitle = (of: string): Part => ({
-  id: 'title-name', label: of === '標題' ? '標題裡的名字' : '事件裡的名字', icon: 'pi-user',
-  vars: [V('tnColor', 'color', '顏色', { same: 'tnSame' }), V('tnBold', 'toggle', '粗體')],
+const nameInTitle = (of: 'nameInTitle' | 'nameInEvent'): Part => ({
+  id: 'title-name', label: t(`templateEditor.parts.${of}`), icon: 'pi-user',
+  vars: [V('tnColor', 'color', t('templateEditor.vars.color'), { same: 'tnSame' }), V('tnBold', 'toggle', t('templateEditor.vars.bold'))],
 })
 
 // full: a 1920×1080 overlay whose card moves on the canvas; otherwise the overlay is the component, and OBS places it.
@@ -157,20 +162,20 @@ const nameInTitle = (of: string): Part => ({
 // handle changes; show = the variable the eye toggles.
 export const KINDS: Record<Kind, KindDef> = {
   chat: {
-    name: '聊天室', from: '/chat', w: 400, h: 600, ratio: '2 / 3', files: ['night.png'],
-    samples: [['3', '3 則訊息'], ['8', '8 則訊息'], ['long', '長名字和表情'], ['mix', '身分和事件']],
-    whole: [V('font', 'font', '字型'), V('bgColor', 'color', '背景'), pct('bgAlpha', '背景不透明度'), V('bgImg', 'image', '背景圖', { none: '不用' }), size('gap', '訊息間距', 0, 24), V('flow', 'select', '新訊息', { opts: [['bottom', '在下面'], ['top', '在上面']] })],
+    name: t('templateEditor.kinds.chat'), from: '/chat', w: 400, h: 600, ratio: '2 / 3', files: ['night.png'],
+    samples: [['3', t('templateEditor.samples.three')], ['8', t('templateEditor.samples.eight')], ['long', t('templateEditor.samples.long')], ['mix', t('templateEditor.samples.mix')]],
+    whole: [V('font', 'font', t('templateEditor.vars.font')), V('bgColor', 'color', t('templateEditor.vars.background')), pct('bgAlpha', t('templateEditor.vars.backgroundAlpha')), V('bgImg', 'image', t('templateEditor.vars.backgroundImage'), { none: t('templateEditor.vars.none') }), size('gap', t('templateEditor.vars.gap'), 0, 24), V('flow', 'select', t('templateEditor.vars.flow'), { opts: [['bottom', t('templateEditor.opts.bottom')], ['top', t('templateEditor.opts.top')]] })],
     parts: [
-      { id: 'msg', label: '訊息框', icon: 'pi-comment', vars: [V('msgBg', 'color', '底色'), pct('msgAlpha', '不透明度'), size('radius', '圓角', 0, 24)] },
-      { id: 'avatar', label: '頭像', icon: 'pi-user', show: 'avatarOn', vars: [V('avatarOn', 'toggle', '顯示'), V('avatarSide', 'select', '位置', { opts: [['left', '左邊'], ['right', '右邊']] })] },
-      { id: 'badge', label: '徽章', icon: 'pi-shield', show: 'badgeOn', vars: [V('badgeOn', 'toggle', '顯示')] },
-      { id: 'name', label: '名稱', icon: 'pi-id-card', vars: [V('nameTwitch', 'toggle', '用觀眾的 Twitch 顏色'), V('nameColor', 'color', '預設顏色'), size('nameSize', '字級', 12, 40), V('nameBold', 'toggle', '粗體')] },
-      { id: 'role-tag', label: '身分組標籤', icon: 'pi-tags', show: 'roleOn', vars: [V('roleOn', 'toggle', '顯示')] },
-      { id: 'text', label: '內文', icon: 'pi-align-left', vars: [V('textColor', 'color', '顏色'), size('textSize', '字級', 12, 40), V('stroke', 'select', '效果', { opts: STROKES })] },
-      { id: 'event', label: '事件框', icon: 'pi-bell', sample: 'mix', vars: [V('evBg', 'color', '底色'), pct('evAlpha', '不透明度')] },
-      { id: 'event-icon', label: '事件圖示', icon: 'pi-star', show: 'evIconOn', sample: 'mix', vars: [V('evIconOn', 'toggle', '顯示'), V('evIconColor', 'color', '顏色')] },
-      { id: 'event-title', label: '事件文字', icon: 'pi-pencil', sample: 'mix', words: true, vars: [V('evColor', 'color', '顏色'), size('evSize', '字級', 12, 40)] },
-      { ...nameInTitle('事件文字'), sample: 'mix' },
+      { id: 'msg', label: t('templateEditor.parts.msg'), icon: 'pi-comment', vars: [V('msgBg', 'color', t('templateEditor.vars.msgBg')), pct('msgAlpha', t('templateEditor.vars.opacity')), size('radius', t('templateEditor.vars.radius'), 0, 24)] },
+      { id: 'avatar', label: t('templateEditor.parts.avatar'), icon: 'pi-user', show: 'avatarOn', vars: [V('avatarOn', 'toggle', t('templateEditor.vars.show')), V('avatarSide', 'select', t('templateEditor.vars.position'), { opts: [['left', t('templateEditor.opts.left')], ['right', t('templateEditor.opts.right')]] })] },
+      { id: 'badge', label: t('templateEditor.parts.badge'), icon: 'pi-shield', show: 'badgeOn', vars: [V('badgeOn', 'toggle', t('templateEditor.vars.show'))] },
+      { id: 'name', label: t('templateEditor.parts.name'), icon: 'pi-id-card', vars: [V('nameTwitch', 'toggle', t('templateEditor.vars.twitchColor')), V('nameColor', 'color', t('templateEditor.vars.defaultColor')), size('nameSize', t('templateEditor.vars.fontSize'), 12, 40), V('nameBold', 'toggle', t('templateEditor.vars.bold'))] },
+      { id: 'role-tag', label: t('templateEditor.parts.roleTag'), icon: 'pi-tags', show: 'roleOn', vars: [V('roleOn', 'toggle', t('templateEditor.vars.show'))] },
+      { id: 'text', label: t('templateEditor.parts.text'), icon: 'pi-align-left', vars: [V('textColor', 'color', t('templateEditor.vars.color')), size('textSize', t('templateEditor.vars.fontSize'), 12, 40), V('stroke', 'select', t('templateEditor.vars.effect'), { opts: STROKES })] },
+      { id: 'event', label: t('templateEditor.parts.event'), icon: 'pi-bell', sample: 'mix', vars: [V('evBg', 'color', t('templateEditor.vars.msgBg')), pct('evAlpha', t('templateEditor.vars.opacity'))] },
+      { id: 'event-icon', label: t('templateEditor.parts.eventIcon'), icon: 'pi-star', show: 'evIconOn', sample: 'mix', vars: [V('evIconOn', 'toggle', t('templateEditor.vars.show')), V('evIconColor', 'color', t('templateEditor.vars.color'))] },
+      { id: 'event-title', label: t('templateEditor.parts.eventTitle'), icon: 'pi-pencil', sample: 'mix', words: true, vars: [V('evColor', 'color', t('templateEditor.vars.color')), size('evSize', t('templateEditor.vars.fontSize'), 12, 40)] },
+      { ...nameInTitle('nameInEvent'), sample: 'mix' },
     ],
     defaults: {
       font: 'noto', bgColor: '#000000', bgAlpha: 0, bgImg: '', gap: 6, flow: 'bottom', msgBg: '#000000', msgAlpha: 63, radius: 4, avatarOn: false, avatarSide: 'left', badgeOn: true, nameTwitch: true, nameColor: '#ffffff', nameSize: 22, nameBold: true, roleOn: true, textColor: '#ffffff', textSize: 22, stroke: 'none',
@@ -178,46 +183,46 @@ export const KINDS: Record<Kind, KindDef> = {
     },
   },
   alerts: {
-    name: '特效', from: '/alerts', w: 1920, h: 1080, ratio: '16 / 9', full: true, files: ['cat.gif'],
+    name: t('templateEditor.kinds.alerts'), from: '/alerts', w: 1920, h: 1080, ratio: '16 / 9', full: true, files: ['cat.gif'],
     samples: Object.entries(WORDS.alerts).map(([k, v]) => [k, v.label]),
-    whole: [V('font', 'font', '字型'), V('stroke', 'select', '文字效果', { opts: STROKES }), V('anim', 'select', '進場動畫', { opts: ANIMS })],
+    whole: [V('font', 'font', t('templateEditor.vars.font')), V('stroke', 'select', t('templateEditor.vars.textEffect'), { opts: STROKES }), V('anim', 'select', t('templateEditor.vars.entrance'), { opts: ANIMS })],
     parts: [
-      { id: 'card', label: '外框', icon: 'pi-stop', move: true, vars: [V('cardBg', 'color', '底色'), pct('cardAlpha', '不透明度'), size('radius', '圓角', 0, 80), V('layout', 'select', '排列', { opts: [['col', '直的'], ['row', '橫的']] })] },
-      { id: 'icon', label: '圖示', icon: 'pi-star', nudge: true, size: 'iconSize', show: 'iconOn', vars: [V('iconOn', 'toggle', '顯示'), V('iconImg', 'image', '圖片', { none: '內建圖示' }), V('iconColor', 'color', '顏色'), size('iconSize', '大小', 24, 240)] },
-      { id: 'title', label: '標題', icon: 'pi-pencil', nudge: true, size: 'titleSize', words: true, vars: [V('titleColor', 'color', '顏色'), size('titleSize', '字級', 24, 160)] },
-      nameInTitle('標題'),
-      { id: 'message', label: '留言', icon: 'pi-comment', nudge: true, size: 'msgSize', show: 'msgOn', sample: 'cheer', vars: [V('msgOn', 'toggle', '顯示'), V('msgColor', 'color', '顏色'), size('msgSize', '字級', 16, 96)] },
+      { id: 'card', label: t('templateEditor.parts.card'), icon: 'pi-stop', move: true, vars: [V('cardBg', 'color', t('templateEditor.vars.msgBg')), pct('cardAlpha', t('templateEditor.vars.opacity')), size('radius', t('templateEditor.vars.radius'), 0, 80), V('layout', 'select', t('templateEditor.vars.layout'), { opts: [['col', t('templateEditor.opts.col')], ['row', t('templateEditor.opts.row')]] })] },
+      { id: 'icon', label: t('templateEditor.parts.icon'), icon: 'pi-star', nudge: true, size: 'iconSize', show: 'iconOn', vars: [V('iconOn', 'toggle', t('templateEditor.vars.show')), V('iconImg', 'image', t('templateEditor.vars.image'), { none: t('templateEditor.vars.builtinIcon') }), V('iconColor', 'color', t('templateEditor.vars.color')), size('iconSize', t('templateEditor.vars.size'), 24, 240)] },
+      { id: 'title', label: t('templateEditor.parts.title'), icon: 'pi-pencil', nudge: true, size: 'titleSize', words: true, vars: [V('titleColor', 'color', t('templateEditor.vars.color')), size('titleSize', t('templateEditor.vars.fontSize'), 24, 160)] },
+      nameInTitle('nameInTitle'),
+      { id: 'message', label: t('templateEditor.parts.message'), icon: 'pi-comment', nudge: true, size: 'msgSize', show: 'msgOn', sample: 'cheer', vars: [V('msgOn', 'toggle', t('templateEditor.vars.show')), V('msgColor', 'color', t('templateEditor.vars.color')), size('msgSize', t('templateEditor.vars.fontSize'), 16, 96)] },
     ],
     defaults: { font: 'noto', stroke: 'none', anim: 'pop', cardBg: '#14162a', cardAlpha: 85, radius: 24, layout: 'col', iconOn: true, iconImg: '', iconColor: '#fbbf24', iconSize: 70, titleColor: '#ffffff', titleSize: 64, tnSame: true, tnColor: '#fde68a', tnBold: true, msgOn: true, msgColor: '#cbd5e1', msgSize: 36 },
     pos: { card: { x: 560, y: 340, w: 800, h: 400 } },
   },
   checkin: {
-    name: '打卡卡片', from: '/card-style', w: 800, h: 400, ratio: '2 / 1', files: ['night.png', 'paper.jpg', 'paw.png'],
-    samples: [['new', '打卡成功 +1'], ['rep', '今天已打過'], ['full', '剛好集滿']],
-    whole: [V('cardBg', 'color', '背景'), pct('cardAlpha', '背景不透明度'), V('bgImg', 'image', '背景圖', { none: '不用' }), size('radius', '圓角', 0, 48), V('font', 'font', '字型'), V('anim', 'select', '進場動畫', { opts: ANIMS })],
+    name: t('templateEditor.kinds.checkin'), from: '/card-style', w: 800, h: 400, ratio: '2 / 1', files: ['night.png', 'paper.jpg', 'paw.png'],
+    samples: [['new', t('templateEditor.samples.new')], ['rep', t('templateEditor.samples.repeat')], ['full', t('templateEditor.samples.full')]],
+    whole: [V('cardBg', 'color', t('templateEditor.vars.background')), pct('cardAlpha', t('templateEditor.vars.backgroundAlpha')), V('bgImg', 'image', t('templateEditor.vars.backgroundImage'), { none: t('templateEditor.vars.none') }), size('radius', t('templateEditor.vars.radius'), 0, 48), V('font', 'font', t('templateEditor.vars.font')), V('anim', 'select', t('templateEditor.vars.entrance'), { opts: ANIMS })],
     parts: [
-      { id: 'avatar', label: '頭像', icon: 'pi-user', nudge: true, size: 'avatarSize', show: 'avatarOn', vars: [V('avatarOn', 'toggle', '顯示'), size('avatarSize', '大小', 24, 96)] },
-      { id: 'title', label: '標題', icon: 'pi-pencil', nudge: true, size: 'titleSize', vars: [V('titleColor', 'color', '顏色'), size('titleSize', '字級', 14, 48)] },
-      { id: 'desc', label: '說明', icon: 'pi-align-left', nudge: true, show: 'descOn', vars: [V('descOn', 'toggle', '顯示'), V('descColor', 'color', '顏色')] },
-      { id: 'stamps', label: '印章', icon: 'pi-th-large', vars: [V('stampColor', 'color', '顏色'), V('stampImg', 'image', '圖案', { none: '星星' }), V('stampShape', 'select', '形狀', { opts: [['circle', '圓形'], ['square', '方形']] })] },
-      { id: 'plus', label: '+1 標記', icon: 'pi-plus', nudge: true, vars: [V('plusColor', 'color', '顏色')] },
+      { id: 'avatar', label: t('templateEditor.parts.avatar'), icon: 'pi-user', nudge: true, size: 'avatarSize', show: 'avatarOn', vars: [V('avatarOn', 'toggle', t('templateEditor.vars.show')), size('avatarSize', t('templateEditor.vars.size'), 24, 96)] },
+      { id: 'title', label: t('templateEditor.parts.title'), icon: 'pi-pencil', nudge: true, size: 'titleSize', vars: [V('titleColor', 'color', t('templateEditor.vars.color')), size('titleSize', t('templateEditor.vars.fontSize'), 14, 48)] },
+      { id: 'desc', label: t('templateEditor.parts.desc'), icon: 'pi-align-left', nudge: true, show: 'descOn', vars: [V('descOn', 'toggle', t('templateEditor.vars.show')), V('descColor', 'color', t('templateEditor.vars.color'))] },
+      { id: 'stamps', label: t('templateEditor.parts.stamps'), icon: 'pi-th-large', vars: [V('stampColor', 'color', t('templateEditor.vars.color')), V('stampImg', 'image', t('templateEditor.vars.pattern'), { none: t('templateEditor.vars.star') }), V('stampShape', 'select', t('templateEditor.vars.shape'), { opts: [['circle', t('templateEditor.opts.circle')], ['square', t('templateEditor.opts.square')]] })] },
+      { id: 'plus', label: t('templateEditor.parts.plus'), icon: 'pi-plus', nudge: true, vars: [V('plusColor', 'color', t('templateEditor.vars.color'))] },
     ],
     defaults: { cardBg: '#1e1b3a', cardAlpha: 100, bgImg: '', radius: 16, font: 'noto', anim: 'slide', avatarOn: true, avatarSize: 48, titleColor: '#ffffff', titleSize: 22, descOn: true, descColor: '#cbd5e1', stampColor: '#d8b7ff', stampImg: '', stampShape: 'circle', plusColor: '#d8b7ff' },
   },
 }
 
 export const TEMPLATES: Record<string, Entry> = {
-  'chat:default': { name: '預設', builtin: true },
-  'chat:compact': { name: '精簡單行', builtin: true, v: { msgAlpha: 0, gap: 0, nameSize: 18, textSize: 18, stroke: 'stroke' } },
-  'chat:bubble': { name: '泡泡', builtin: true, v: { msgBg: '#ffffff', msgAlpha: 90, radius: 14, textColor: '#1a1a2a' } },
+  'chat:default': { name: t('templateEditor.builtin.default'), builtin: true },
+  'chat:compact': { name: t('templateEditor.builtin.compact'), builtin: true, v: { msgAlpha: 0, gap: 0, nameSize: 18, textSize: 18, stroke: 'stroke' } },
+  'chat:bubble': { name: t('templateEditor.builtin.bubble'), builtin: true, v: { msgBg: '#ffffff', msgAlpha: 90, radius: 14, textColor: '#1a1a2a' } },
   'chat:big': { name: '大泡泡（直播用）', v: { msgBg: '#fdf4ff', msgAlpha: 92, radius: 18, textColor: '#1a1a2a', nameTwitch: false, nameColor: '#4c1d95', nameSize: 26, textSize: 26, avatarOn: true, evBg: '#fdf4ff', evAlpha: 80, evColor: '#4c1d95' } },
   'chat:neon': { name: '霓虹', errors: true, v: { msgAlpha: 0, textColor: '#e0f2fe', stroke: 'shadow' } },
-  'alerts:default': { name: '預設', builtin: true },
-  'alerts:banner': { name: '橫幅', builtin: true, v: { layout: 'row', radius: 0, anim: 'slide', titleSize: 48, iconSize: 54, msgOn: false }, pos: { card: { x: 0, y: 0, w: 1920, h: 160 } } },
-  'alerts:text': { name: '純文字', builtin: true, v: { cardAlpha: 0, iconOn: false, stroke: 'stroke' } },
+  'alerts:default': { name: t('templateEditor.builtin.default'), builtin: true },
+  'alerts:banner': { name: t('templateEditor.builtin.banner'), builtin: true, v: { layout: 'row', radius: 0, anim: 'slide', titleSize: 48, iconSize: 54, msgOn: false }, pos: { card: { x: 0, y: 0, w: 1920, h: 160 } } },
+  'alerts:text': { name: t('templateEditor.builtin.text'), builtin: true, v: { cardAlpha: 0, iconOn: false, stroke: 'stroke' } },
   'alerts:flash': { name: '大字閃光', v: { titleColor: '#fde047', titleSize: 96, iconSize: 106, cardAlpha: 0, stroke: 'shadow' } },
-  'checkin:simple': { name: '簡約', builtin: true },
-  'checkin:journal': { name: '手帳', builtin: true, v: { cardBg: '#f5efe1', bgImg: 'paper.jpg', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#b45309', plusColor: '#b45309', anim: 'fade' } },
+  'checkin:simple': { name: t('templateEditor.builtin.simple'), builtin: true },
+  'checkin:journal': { name: t('templateEditor.builtin.journal'), builtin: true, v: { cardBg: '#f5efe1', bgImg: 'paper.jpg', titleColor: '#3b2a1a', descColor: '#6b5a48', stampColor: '#b45309', plusColor: '#b45309', anim: 'fade' } },
   'checkin:night': { name: '夜空', v: { bgImg: 'night.png', stampColor: '#fde68a', plusColor: '#fde68a', anim: 'pop' } },
   'checkin:sakura': {
     name: '櫻花飄落', files: ['petals.png'], fonts: ['Sakura.woff2'],

@@ -1,9 +1,13 @@
 // Editing one template's draft: change, undo, versions, and moving or resizing what is on the canvas.
 import { type Box, FONT_POOL, KINDS, type Layer, POOL, type Point } from './model'
+import { t } from './i18n'
 import { type Measured, keyOf, layerOf, nodeOf, partOf } from './render'
 import { type Draft, type Sel, type Snap, add, clone, copyOf, library, newKey, snap } from './store'
 
 export const MAX_LAYERS = 20
+/** Applied versions each template keeps. */
+export const HISTORY_LIMIT = 10
+const UNDO_LIMIT = 50
 const same = (a: Snap, b: Snap) => JSON.stringify(a) === JSON.stringify(b)
 export const sameSel = (a: Sel | null, b: Sel | null) => (!a && !b) || !!(a && b && a.t === b.t && a.id === b.id)
 
@@ -14,7 +18,7 @@ export function commit(st: Draft) {
   st.pending = false
   const now = snap(st)
   if (same(now, st.cur)) return
-  st.undo = [...st.undo, st.cur].slice(-50)
+  st.undo = [...st.undo, st.cur].slice(-UNDO_LIMIT)
   st.redo = []
   st.cur = now
 }
@@ -49,7 +53,7 @@ function load(st: Draft, from: Snap) {
 /** A big jump is one undo step. */
 export function jump(st: Draft, to: Snap) {
   commit(st)
-  st.undo = [...st.undo, st.cur].slice(-50)
+  st.undo = [...st.undo, st.cur].slice(-UNDO_LIMIT)
   st.redo = []
   load(st, to)
   st.cur = snap(st)
@@ -66,8 +70,8 @@ export function step(st: Draft, direction: -1 | 1) {
 }
 
 export function applied(st: Draft) {
-  const at = `今天 ${new Date().toTimeString().slice(0, 5)}`
-  st.hist = [...st.hist, { at, snap: snap(st) }].slice(-10)
+  const at = t('templateEditor.today', { time: new Date().toTimeString().slice(0, 5) })
+  st.hist = [...st.hist, { at, snap: snap(st) }].slice(-HISTORY_LIMIT)
   st.dirty = false
   delete library.entries[st.key]?.fresh
 }
@@ -171,7 +175,7 @@ export function addLayer(st: Draft, type: Layer['type']) {
   const l: Layer =
     type === 'image'
       ? { id: `img${n}`, type, file: st.files.find((f) => POOL.includes(f)) ?? upload(st, 'image'), x: Math.round(k.w * 0.4), y: Math.round(k.h * 0.35), w: Math.round(k.w * 0.2), h: Math.round(k.w * 0.2), opacity: 100, radius: 0, visible: true }
-      : { id: `text${n}`, type, text: '今天也要開心', font: 'noto', size: Math.round(k.w / 16), color: '#ffffff', stroke: 'stroke', x: Math.round(k.w * 0.3), y: Math.round(k.h * 0.4), w: Math.round(k.w * 0.4), visible: true }
+      : { id: `text${n}`, type, text: t('templateEditor.newText'), font: 'noto', size: Math.round(k.w / 16), color: '#ffffff', stroke: 'stroke', x: Math.round(k.w * 0.3), y: Math.round(k.h * 0.4), w: Math.round(k.w * 0.4), visible: true }
   while (st.layers.some((x) => x.id === l.id) || st.lbase[l.id]) l.id += 'b'
   st.lbase[l.id] = { x: l.x, y: l.y, w: l.w, h: l.h }
   st.layers.push(l)

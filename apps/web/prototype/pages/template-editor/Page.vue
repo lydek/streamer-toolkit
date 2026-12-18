@@ -2,32 +2,44 @@
   <!-- The shared overlay template editor: click a part, drag it, keep a draft and apply it. -->
   <main>
     <header class="head">
-      <Button label="返回" icon="pi pi-arrow-left" severity="secondary" @click="router.push(KINDS[st.kind].from)" />
+      <Button :label="t('templateEditor.toolbar.back')" icon="pi pi-arrow-left" severity="secondary" @click="router.push(KINDS[st.kind].from)" />
       <span class="badge tint-blue" aria-hidden="true"><i class="pi pi-palette"></i></span>
       <div class="title">
         <h1 class="sr-only">{{ st.name }}</h1>
-        <Select :model-value="st.key" :options="keysOf(st.kind).map((value) => ({ value, label: nameOfTemplate(value) }))" option-label="label" option-value="value" aria-label="樣板" @update:model-value="open" />
-        <span class="muted">{{ KINDS[st.kind].name }}{{ st.builtin ? ' · 內建' : '' }}</span>
+        <Select :model-value="st.key" :options="keysOf(st.kind).map((value) => ({ value, label: nameOfTemplate(value) }))" option-label="label" option-value="value" :aria-label="t('templateEditor.toolbar.template')" @update:model-value="open" />
+        <span class="muted">{{ st.builtin ? t('templateEditor.toolbar.builtinTag', { kind: KINDS[st.kind].name }) : KINDS[st.kind].name }}</span>
       </div>
       <span class="chip" :class="status.look" role="status">{{ status.text }}</span>
       <div class="end">
-        <Button icon="pi pi-ellipsis-h" text severity="secondary" aria-label="更多" aria-haspopup="true" aria-controls="tpl-more" @click="menu?.toggle($event)" />
+        <Button icon="pi pi-ellipsis-h" text severity="secondary" :aria-label="t('templateEditor.toolbar.more')" aria-haspopup="true" aria-controls="tpl-more" @click="menu?.toggle($event)" />
         <Menu id="tpl-more" ref="menu" :model="items" popup />
-        <Button label="套用到 OBS" icon="pi pi-check" :disabled="status.bad || !st.dirty" @click="apply" />
+        <Button :label="t('templateEditor.toolbar.apply')" icon="pi pi-check" :disabled="status.bad || !st.dirty" @click="apply" />
       </div>
     </header>
 
     <p v-if="st.builtin || copiedAs === st.key" class="banner page">
       <i class="pi pi-info-circle" aria-hidden="true"></i>
-      <span>{{ st.builtin ? `內建樣板不能直接改；第一次修改時會自動複製成「${copyOf(st.kind, st.name)}」。` : `已複製成「${st.name}」，改的是這份。` }}</span>
+      <span>{{ st.builtin ? t('templateEditor.banner.builtin', { name: copyOf(st.kind, st.name) }) : t('templateEditor.banner.copied', { name: st.name }) }}</span>
     </p>
     <div v-if="st.errors" class="banner error page" role="alert">
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>
-        本機檔案有問題，修好才能套用：
+        {{ t('templateEditor.banner.broken') }}
         <ul>
-          <li><code>template.html</code> 第 14 行第 3 欄：<code>data-part="glow"</code> 沒有在 <code>template.json</code> 宣告</li>
-          <li><code>template.html</code> 第 20 行第 9 欄：不能用 <code>onclick</code> 屬性</li>
+          <!-- Sample errors: the Host will send the file, line, column and offending text. -->
+          <i18n-t keypath="templateEditor.banner.undeclared" tag="li" scope="global">
+            <template #file><code>template.html</code></template>
+            <template #line>14</template>
+            <template #column>3</template>
+            <template #part><code>data-part="glow"</code></template>
+            <template #manifest><code>template.json</code></template>
+          </i18n-t>
+          <i18n-t keypath="templateEditor.banner.forbidden" tag="li" scope="global">
+            <template #file><code>template.html</code></template>
+            <template #line>20</template>
+            <template #column>9</template>
+            <template #attribute><code>onclick</code></template>
+          </i18n-t>
         </ul>
       </span>
     </div>
@@ -35,37 +47,37 @@
     <div class="wrap">
       <div class="te">
         <!-- Stacked, the list is below the preview and the parts: its add buttons lead the page instead. -->
-        <div class="adds adds-top" role="group" aria-label="加圖層">
-          <Button label="圖片" icon="pi pi-plus" size="small" severity="secondary" aria-label="加圖片" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
-          <Button label="文字" icon="pi pi-plus" size="small" severity="secondary" aria-label="加文字" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
+        <div class="adds adds-top" role="group" :aria-label="t('templateEditor.layers.addGroup')">
+          <Button :label="t('templateEditor.layers.image')" icon="pi pi-plus" size="small" severity="secondary" :aria-label="t('templateEditor.layers.addImage')" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
+          <Button :label="t('templateEditor.layers.text')" icon="pi pi-plus" size="small" severity="secondary" :aria-label="t('templateEditor.layers.addText')" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
         </div>
-        <section ref="side" class="card side" aria-label="圖層">
+        <section ref="side" class="card side" :aria-label="t('templateEditor.layers.title')">
           <ul class="layers">
             <li class="layer">
-              <button type="button" class="pick" :aria-pressed="!st.sel" @click="select(st, null)"><i class="pi pi-sliders-h" aria-hidden="true"></i><span>整體</span></button>
+              <button type="button" class="pick" :aria-pressed="!st.sel" @click="select(st, null)"><i class="pi pi-sliders-h" aria-hidden="true"></i><span>{{ t('templateEditor.layers.whole') }}</span></button>
             </li>
           </ul>
-          <h2 id="tpl-core">部位</h2>
+          <h2 id="tpl-core">{{ t('templateEditor.layers.parts') }}</h2>
           <ul class="layers" aria-labelledby="tpl-core">
             <li v-for="p in KINDS[st.kind].parts" :key="p.id" class="layer" :class="{ off: !shown(p) }">
               <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'p', id: p.id })" @click="select(st, { t: 'p', id: p.id })"><i :class="['pi', p.icon]" aria-hidden="true"></i><span>{{ p.label }}</span></button>
-              <button type="button" class="icon" :aria-pressed="shown(p)" :aria-label="`顯示「${p.label}」`" @click="eye(p)"><i :class="['pi', shown(p) ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
+              <button type="button" class="icon" :aria-pressed="shown(p)" :aria-label="t('templateEditor.layers.show', { name: p.label })" @click="eye(p)"><i :class="['pi', shown(p) ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
             </li>
           </ul>
           <!-- The add buttons sit with the heading, so they stay put as the list grows. -->
           <div class="adds">
-            <h2 id="tpl-custom">圖層</h2>
-            <Button label="圖片" icon="pi pi-plus" size="small" severity="secondary" aria-label="加圖片" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
-            <Button label="文字" icon="pi pi-plus" size="small" severity="secondary" aria-label="加文字" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
+            <h2 id="tpl-custom">{{ t('templateEditor.layers.title') }}</h2>
+            <Button :label="t('templateEditor.layers.image')" icon="pi pi-plus" size="small" severity="secondary" :aria-label="t('templateEditor.layers.addImage')" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('image')" />
+            <Button :label="t('templateEditor.layers.text')" icon="pi pi-plus" size="small" severity="secondary" :aria-label="t('templateEditor.layers.addText')" :disabled="st.layers.length >= MAX_LAYERS" @click="newLayer('text')" />
           </div>
           <ul v-if="st.layers.length" class="layers" aria-labelledby="tpl-custom">
             <!-- Later in the list is further front, so the list shows them reversed. -->
             <li v-for="{ l, i } in shownLayers" :key="l.id" class="layer" :class="{ off: !l.visible }">
               <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'l', id: l.id })" @click="select(st, { t: 'l', id: l.id })"><i :class="['pi', l.type === 'image' ? 'pi-image' : 'pi-pencil']" aria-hidden="true"></i><span :title="layerName(l)">{{ layerName(l) }}</span></button>
-              <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="`顯示「${layerName(l)}」`" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="`「${layerName(l)}」往前`" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="`「${layerName(l)}」往後`" :disabled="i === 0" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="`刪除「${layerName(l)}」`" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+              <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="t('templateEditor.layers.show', { name: layerName(l) })" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.forward', { name: layerName(l) })" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.backward', { name: layerName(l) })" :disabled="i === 0" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.delete', { name: layerName(l) })" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
             </li>
           </ul>
           <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
@@ -76,66 +88,105 @@
     </div>
 
     <AppDialog ref="helpEl" class="sheet tpl-wide" aria-labelledby="tpl-help">
-      <h2 id="tpl-help">樣板格式</h2>
+      <h2 id="tpl-help">{{ t('templateEditor.help.title') }}</h2>
       <dl>
-        <dt>檔案</dt>
+        <dt>{{ t('templateEditor.help.files') }}</dt>
         <dd>
           <ul>
-            <li><code>template.json</code>：名稱、部位（<code>parts</code>）、變數（<code>vars</code>）、自訂圖層（<code>layers</code>）</li>
-            <li><code>template.html</code>：用 <code>data-field</code>、<code>data-list</code>、<code>data-part</code> 標出欄位、清單和部位</li>
-            <li><code>style.css</code>；<code>vars.json</code> 和 <code>layout.json</code> 由編輯器寫，<code>custom.css</code> 是附加 CSS</li>
-            <li><code>layout.css</code> 由 Toolkit 依 <code>layout.json</code> 產生，手改會被覆蓋</li>
-            <li>圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）</li>
+            <i18n-t keypath="templateEditor.help.manifest" tag="li" scope="global">
+              <template #file><code>template.json</code></template>
+              <template #parts><code>parts</code></template>
+              <template #vars><code>vars</code></template>
+              <template #layers><code>layers</code></template>
+            </i18n-t>
+            <i18n-t keypath="templateEditor.help.markup" tag="li" scope="global">
+              <template #file><code>template.html</code></template>
+              <template #field><code>data-field</code></template>
+              <template #list><code>data-list</code></template>
+              <template #part><code>data-part</code></template>
+            </i18n-t>
+            <i18n-t keypath="templateEditor.help.styles" tag="li" scope="global">
+              <template #style><code>style.css</code></template>
+              <template #vars><code>vars.json</code></template>
+              <template #layout><code>layout.json</code></template>
+              <template #custom><code>custom.css</code></template>
+            </i18n-t>
+            <i18n-t keypath="templateEditor.help.generated" tag="li" scope="global">
+              <template #layoutCss><code>layout.css</code></template>
+              <template #layout><code>layout.json</code></template>
+            </i18n-t>
+            <li>{{ t('templateEditor.help.assets') }}</li>
           </ul>
         </dd>
-        <dt>不行</dt>
-        <dd><code>.js</code>、<code>&lt;script&gt;</code>、<code>on*</code> 屬性、<code>javascript:</code>、<code>&lt;iframe&gt;</code> <code>&lt;base&gt;</code> <code>&lt;meta&gt;</code>、SVG、Windows 不能用的檔名（例如 <code>CON</code>）</dd>
-        <dt>聊天室</dt>
-        <dd>每則訊息帶 <code>data-roles</code>（<code>broadcaster</code>、<code>moderator</code>、<code>vip</code>、<code>subscriber</code>、<code>role-&lt;id&gt;</code>）、<code>data-first</code>、<code>data-bits</code>、<code>data-highlighted</code>；事件行寫在 <code>&lt;template data-item data-kind="event"&gt;</code>，每則帶 <code>data-kind</code>。附加 CSS 可以用這些屬性選取特定身分或事件</dd>
-        <dt>大小</dt>
-        <dd>zip 最多 10 MB、200 個檔案，解開後最多 20 MB</dd>
-        <dt>做法</dt>
-        <dd>按「開啟樣板資料夾」用自己的編輯器改，存檔後預覽馬上更新；按「套用到 OBS」才會上直播</dd>
+        <dt>{{ t('templateEditor.help.no') }}</dt>
+        <i18n-t keypath="templateEditor.help.noList" tag="dd" scope="global">
+          <template #js><code>.js</code></template>
+          <template #script><code>&lt;script&gt;</code></template>
+          <template #on><code>on*</code></template>
+          <template #javascript><code>javascript:</code></template>
+          <template #iframe><code>&lt;iframe&gt;</code></template>
+          <template #base><code>&lt;base&gt;</code></template>
+          <template #meta><code>&lt;meta&gt;</code></template>
+          <template #con><code>CON</code></template>
+        </i18n-t>
+        <dt>{{ t('templateEditor.help.chat') }}</dt>
+        <i18n-t keypath="templateEditor.help.chatRoles" tag="dd" scope="global">
+          <template #roles><code>data-roles</code></template>
+          <template #broadcaster><code>broadcaster</code></template>
+          <template #moderator><code>moderator</code></template>
+          <template #vip><code>vip</code></template>
+          <template #subscriber><code>subscriber</code></template>
+          <template #custom><code>role-&lt;id&gt;</code></template>
+          <template #first><code>data-first</code></template>
+          <template #bits><code>data-bits</code></template>
+          <template #highlighted><code>data-highlighted</code></template>
+          <template #template><code>&lt;template data-item data-kind="event"&gt;</code></template>
+          <template #kind><code>data-kind</code></template>
+        </i18n-t>
+        <dt>{{ t('templateEditor.help.size') }}</dt>
+        <dd>{{ t('templateEditor.help.sizeText', { zip: MAX_ZIP_BYTES / MB, files: MAX_ZIP_FILES, unpacked: MAX_UNPACKED_BYTES / MB }) }}</dd>
+        <dt>{{ t('templateEditor.help.how') }}</dt>
+        <dd>{{ t('templateEditor.help.howText') }}</dd>
       </dl>
-      <div class="sheet-actions"><Button label="關閉" autofocus @click="helpEl?.close()" /></div>
+      <div class="sheet-actions"><Button :label="t('templateEditor.help.close')" autofocus @click="helpEl?.close()" /></div>
     </AppDialog>
 
     <AppDialog ref="histEl" class="sheet tpl-wide" aria-labelledby="tpl-hist">
-      <h2 id="tpl-hist">版本</h2>
-      <p class="muted">保留最近 10 次套用。還原會直接套用到 OBS。</p>
+      <h2 id="tpl-hist">{{ t('templateEditor.history.title') }}</h2>
+      <p class="muted">{{ t('templateEditor.history.note', { n: HISTORY_LIMIT }) }}</p>
       <ul class="hist">
         <li v-for="{ h, i } in st.hist.map((h, i) => ({ h, i })).reverse()" :key="i">
           <b>{{ h.at }}</b>
-          <span v-if="i === st.hist.length - 1" class="tag">OBS 正在用</span>
-          <Button v-if="i !== st.hist.length - 1 || st.dirty" label="還原" text @click="restore(i)" />
+          <span v-if="i === st.hist.length - 1" class="tag">{{ t('templateEditor.history.onAir') }}</span>
+          <Button v-if="i !== st.hist.length - 1 || st.dirty" :label="t('templateEditor.history.restore')" text @click="restore(i)" />
         </li>
-        <li v-if="!st.hist.length" class="muted">還沒套用過。</li>
+        <li v-if="!st.hist.length" class="muted">{{ t('templateEditor.history.none') }}</li>
       </ul>
-      <div class="sheet-actions"><Button label="關閉" autofocus @click="histEl?.close()" /></div>
+      <div class="sheet-actions"><Button :label="t('templateEditor.help.close')" autofocus @click="histEl?.close()" /></div>
     </AppDialog>
 
     <AppDialog ref="nameEl" class="sheet tpl-small" aria-labelledby="tpl-name-title">
       <form class="stack" @submit.prevent="named">
         <h2 id="tpl-name-title">{{ naming.title }}</h2>
-        <label for="tpl-name">名稱</label>
+        <label for="tpl-name">{{ t('templateEditor.nameDialog.label') }}</label>
         <InputText id="tpl-name" v-model="naming.value" maxlength="40" autocomplete="off" autofocus />
         <div class="sheet-actions">
-          <Button label="取消" text @click="nameEl?.close()" />
-          <Button type="submit" label="確定" />
+          <Button :label="t('templateEditor.nameDialog.cancel')" text @click="nameEl?.close()" />
+          <Button type="submit" :label="t('templateEditor.nameDialog.confirm')" />
         </div>
       </form>
     </AppDialog>
 
     <AppDialog ref="wordsEl" class="sheet tpl-small" aria-labelledby="tpl-words-title" aria-describedby="tpl-words-note">
       <form class="stack" @submit.prevent="saveWords">
-        <h2 id="tpl-words-title">「{{ editing.label }}」的文字</h2>
-        <p id="tpl-words-note" class="muted">所有{{ editing.o === 'alerts' ? '特效' : '聊天室' }}樣板共用，存檔後馬上生效。</p>
-        <label for="tpl-words">文字</label>
+        <h2 id="tpl-words-title">{{ t('templateEditor.wording.title', { name: editing.label }) }}</h2>
+        <p id="tpl-words-note" class="muted">{{ t(editing.o === 'alerts' ? 'templateEditor.wording.sharedAlerts' : 'templateEditor.wording.sharedChat') }}</p>
+        <label for="tpl-words">{{ t('templateEditor.wording.label') }}</label>
         <VarInput id="tpl-words" v-model="editing.value" :chips="editing.chips" :names="editing.names" maxlength="100" autofocus :placeholder="editing.def" />
         <div class="sheet-actions">
-          <Button class="reset" label="用內建文字" text @click="editing.value = ''" />
-          <Button label="取消" text @click="wordsEl?.close()" />
-          <Button type="submit" label="儲存" />
+          <Button class="reset" :label="t('templateEditor.wording.reset')" text @click="editing.value = ''" />
+          <Button :label="t('templateEditor.wording.cancel')" text @click="wordsEl?.close()" />
+          <Button type="submit" :label="t('templateEditor.wording.save')" />
         </div>
       </form>
     </AppDialog>
@@ -154,7 +205,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { setOpen, useDock } from '../../../src/admin/dock'
 import { successToast } from '../../../src/admin/toasts'
-import { MAX_LAYERS, addLayer, applied, change, jump, removeLayer, sameSel, select, step } from './editor'
+import { HISTORY_LIMIT, MAX_LAYERS, addLayer, applied, change, jump, removeLayer, sameSel, select, step } from './editor'
 import { KINDS, type Layer, type Part, WORDS, type WordKind, fieldLabel } from './model'
 import { layerName, tooBig } from './render'
 import TemplatePanel from './TemplatePanel.vue'
@@ -165,6 +216,12 @@ import { copyOf, draftOf, duplicate, keysOf, library, nameOfTemplate, urlToast, 
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const { t } = useI18n()
+// The Host's limits for a template zip, which the format help states.
+const MB = 1024 * 1024
+const MAX_ZIP_BYTES = 10 * MB
+const MAX_ZIP_FILES = 200
+const MAX_UNPACKED_BYTES = 20 * MB
 
 // `?t=<kind>:<id>`; a reload (or an unknown one) opens the default chat template.
 const wanted = () => (typeof route.query.t === 'string' && library.entries[route.query.t] ? route.query.t : 'chat:default')
@@ -195,13 +252,13 @@ const status = computed(() => {
   return {
     bad,
     look: bad ? 'bad' : s.dirty ? 'warn' : 'ok',
-    text: s.errors ? '檔案有錯' : big ? '附加 CSS 太大' : tall.value ? '文字超出畫面' : s.dirty ? '有未套用的變更' : '已套用',
+    text: t(`templateEditor.status.${s.errors ? 'broken' : big ? 'cssTooBig' : tall.value ? 'tall' : s.dirty ? 'dirty' : 'applied'}`),
   }
 })
 
 function apply() {
   applied(st.value)
-  toast.add(successToast(`已把「${st.value.name}」套用到 OBS。`))
+  toast.add(successToast(t('templateEditor.toast.applied', { name: st.value.name })))
 }
 
 const shown = (p: Part) => (p.show ? !!st.value.vals[p.show] : !st.value.hide[p.id])
@@ -211,7 +268,6 @@ function eye(p: Part) {
   else s.hide[p.id] = !s.hide[p.id]
   change(s)
 }
-const { t } = useI18n()
 const side = useTemplateRef('side')
 // The front layers until asked for all; the selected one always shows.
 const LAYERS_FIRST = 10
@@ -238,7 +294,7 @@ function order(i: number, by: 1 | -1) {
 }
 function deleteLayer(id: string) {
   removeLayer(st.value, id)
-  toast.add(successToast('已刪除圖層。'))
+  toast.add(successToast(t('templateEditor.layers.deleted')))
 }
 
 const helpEl = ref<InstanceType<typeof AppDialog>>()
@@ -249,7 +305,7 @@ function restore(i: number) {
   histEl.value?.close()
   jump(st.value, h.snap)
   applied(st.value)
-  toast.add(successToast(`已還原到 ${h.at} 的版本，OBS 已更新。`))
+  toast.add(successToast(t('templateEditor.history.restored', { at: h.at })))
 }
 
 const nameEl = ref<InstanceType<typeof AppDialog>>()
@@ -269,36 +325,36 @@ const menu = ref<InstanceType<typeof Menu>>()
 const items = computed(() => {
   const s = st.value
   return [
-    { label: '版本', icon: 'pi pi-history', visible: !s.builtin, command: () => histEl.value?.open() },
+    { label: t('templateEditor.menu.history'), icon: 'pi pi-history', visible: !s.builtin, command: () => histEl.value?.open() },
     {
-      label: '重新命名',
+      label: t('templateEditor.menu.rename'),
       icon: 'pi pi-pen-to-square',
       visible: !s.builtin,
       command: () =>
-        askName('重新命名', s.name, (n) => {
+        askName(t('templateEditor.menu.rename'), s.name, (n) => {
           s.name = library.entries[s.key]!.name = n
-          toast.add(successToast(`已改名為「${n}」。`))
+          toast.add(successToast(t('templateEditor.toast.renamed', { name: n })))
         }),
     },
     {
-      label: '另存新樣板',
+      label: t('templateEditor.menu.saveAs'),
       icon: 'pi pi-clone',
       command: () =>
-        askName('另存新樣板', copyOf(s.kind, s.name), (n) => {
+        askName(t('templateEditor.menu.saveAs'), copyOf(s.kind, s.name), (n) => {
           const made = duplicate(s.key, n)
-          toast.add(successToast(`已另存成「${n}」，原樣板不變。`))
+          toast.add(successToast(t('templateEditor.toast.savedAs', { name: n })))
           open(made)
         }),
     },
-    { label: '複製 OBS 網址', icon: 'pi pi-link', command: () => toast.add(urlToast(s.name, !!library.entries[s.key]?.fresh)) },
-    { label: '匯出', icon: 'pi pi-download', command: () => toast.add(successToast(`已匯出「${s.name}.zip」。`)) },
+    { label: t('templateEditor.menu.copyUrl'), icon: 'pi pi-link', command: () => toast.add(urlToast(s.name, !!library.entries[s.key]?.fresh)) },
+    { label: t('templateEditor.menu.export'), icon: 'pi pi-download', command: () => toast.add(successToast(t('templateEditor.toast.exported', { name: s.name }))) },
     {
-      label: '捨棄未套用的變更',
+      label: t('templateEditor.menu.discard'),
       icon: 'pi pi-times-circle',
       disabled: !s.dirty,
       command: () => {
         jump(s, s.hist[s.hist.length - 1]?.snap ?? s.origin)
-        toast.add(successToast('已捨棄未套用的變更，按復原可以拿回來。'))
+        toast.add(successToast(t('templateEditor.toast.discarded')))
       },
     },
   ]
@@ -317,7 +373,7 @@ function saveWords() {
   if (value) words[editing.o][editing.kind] = value
   else delete words[editing.o][editing.kind]
   wordsEl.value?.close()
-  toast.add(successToast(`已儲存「${editing.label}」的文字，OBS 馬上使用。`))
+  toast.add(successToast(t('templateEditor.wording.saved', { name: editing.label })))
 }
 
 // Ctrl+Z and Ctrl+Y; text boxes keep their own undo.

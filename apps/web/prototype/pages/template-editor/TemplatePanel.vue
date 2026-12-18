@@ -5,39 +5,39 @@
 
     <!-- 位置: the alert card and custom layers move and resize as a box. -->
     <template v-if="box">
-      <FormRow label="位置">
+      <FormRow :label="t('templateEditor.panel.position')">
         <div class="xy">
           <label v-for="f in (['x', 'y'] as const)" :key="f"><small>{{ f.toUpperCase() }}</small><input class="p-inputtext" type="number" min="0" :value="box[f]" :aria-label="f.toUpperCase()" @change="placed($event, f)" /></label>
         </div>
       </FormRow>
-      <FormRow :label="isText ? '框寬' : '大小'">
+      <FormRow :label="t(isText ? 'templateEditor.panel.boxWidth' : 'templateEditor.panel.size')">
         <div class="xy">
-          <label><small>寬</small><input class="p-inputtext" type="number" min="1" :value="box.w" aria-label="寬" @change="placed($event, 'w')" /></label>
-          <label v-if="!isText"><small>高</small><input class="p-inputtext" type="number" min="1" :value="box.h" aria-label="高" @change="placed($event, 'h')" /></label>
-          <small v-if="k.full">畫面 {{ k.w }} × {{ k.h }}</small>
+          <label><small>{{ t('templateEditor.panel.width') }}</small><input class="p-inputtext" type="number" min="1" :value="box.w" :aria-label="t('templateEditor.panel.width')" @change="placed($event, 'w')" /></label>
+          <label v-if="!isText"><small>{{ t('templateEditor.panel.height') }}</small><input class="p-inputtext" type="number" min="1" :value="box.h" :aria-label="t('templateEditor.panel.height')" @change="placed($event, 'h')" /></label>
+          <small v-if="k.full">{{ t('templateEditor.panel.canvas', { w: k.w, h: k.h }) }}</small>
         </div>
       </FormRow>
-      <FormRow label="對齊">
+      <FormRow :label="t('templateEditor.panel.align')">
         <div class="xy">
-          <div class="align" role="group" aria-label="對齊">
+          <div class="align" role="group" :aria-label="t('templateEditor.panel.align')">
             <button v-for="[where, label] in ALIGN" :key="where" type="button" :aria-label="label" :title="label" @click="withFrame((f) => align(st, f, sel!, where))"></button>
           </div>
-          <label><small>邊距</small><input v-model.number="st.margin" class="p-inputtext" type="number" min="0" aria-label="邊距" /></label>
-          <Button label="重設位置" text @click="withFrame((f) => resetPlace(st, f, sel!))" />
+          <label><small>{{ t('templateEditor.panel.margin') }}</small><input v-model.number="st.margin" class="p-inputtext" type="number" min="0" :aria-label="t('templateEditor.panel.margin')" /></label>
+          <Button :label="t('templateEditor.panel.resetPlace')" text @click="withFrame((f) => resetPlace(st, f, sel!))" />
         </div>
       </FormRow>
     </template>
-    <FormRow v-else-if="part?.nudge" label="位移">
+    <FormRow v-else-if="part?.nudge" :label="t('templateEditor.panel.offset')">
       <div class="xy">
-        <label v-for="f in (['x', 'y'] as const)" :key="f"><small>{{ f.toUpperCase() }}</small><input class="p-inputtext" type="number" :value="offOf(st, part.id)[f]" :aria-label="`位移 ${f.toUpperCase()}`" @change="shifted($event, f)" /></label>
-        <Button label="重設位置" text @click="withFrame((f) => resetPlace(st, f, sel!))" />
+        <label v-for="f in (['x', 'y'] as const)" :key="f"><small>{{ f.toUpperCase() }}</small><input class="p-inputtext" type="number" :value="offOf(st, part.id)[f]" :aria-label="t('templateEditor.panel.offsetAxis', { axis: f.toUpperCase() })" @change="shifted($event, f)" /></label>
+        <Button :label="t('templateEditor.panel.resetPlace')" text @click="withFrame((f) => resetPlace(st, f, sel!))" />
       </div>
     </FormRow>
 
-    <FormRow v-for="f in fields" :key="`${sel?.id ?? ''}-${f.d.k}`" :label="f.d.same ? `自訂${f.d.label}` : f.d.label" :label-id="`tpl-${f.d.k}`">
+    <FormRow v-for="f in fields" :key="`${sel?.id ?? ''}-${f.d.k}`" :label="f.d.same ? t('templateEditor.panel.custom', { name: f.d.label }) : f.d.label" :label-id="`tpl-${f.d.k}`">
       <div class="xy">
         <template v-if="f.d.type === 'color'">
-          <ToggleSwitch v-if="f.d.same" :model-value="!st.vals[f.d.same]" :aria-label="`自訂${f.d.label}`" @update:model-value="(on: boolean) => setVar(f.d.same!, !on)" />
+          <ToggleSwitch v-if="f.d.same" :model-value="!st.vals[f.d.same]" :aria-label="t('templateEditor.panel.custom', { name: f.d.label })" @update:model-value="(on: boolean) => setVar(f.d.same!, !on)" />
           <input type="color" :value="f.value" :aria-label="f.d.label" :disabled="!!f.d.same && !!st.vals[f.d.same]" @input="f.set(text($event))" />
         </template>
         <span v-else-if="f.d.type === 'range'" class="range">
@@ -48,7 +48,7 @@
         <InputText v-else-if="f.d.type === 'text'" :model-value="String(f.value)" maxlength="200" :aria-label="f.d.label" @update:model-value="(v: string | undefined) => f.set(v ?? '')" />
         <template v-else>
           <Select :model-value="f.value || NONE" :options="choices(f.d)" option-label="label" option-value="value" :aria-label="f.d.label" @update:model-value="(v: string) => f.set(v === NONE ? '' : v)" />
-          <Button v-if="f.d.type === 'image' || f.d.type === 'font'" label="上傳" icon="pi pi-upload" severity="secondary" @click="f.set(add(f.d.type === 'font' ? 'font' : 'image'))" />
+          <Button v-if="f.d.type === 'image' || f.d.type === 'font'" :label="t('templateEditor.panel.upload')" icon="pi pi-upload" severity="secondary" @click="f.set(add(f.d.type === 'font' ? 'font' : 'image'))" />
         </template>
       </div>
     </FormRow>
@@ -56,24 +56,24 @@
     <!-- The wording is not part of the template: the row shows it and opens a dialog that saves at once. -->
     <template v-if="part?.words && st.kind !== 'checkin'">
       <template v-if="st.kind === 'chat'">
-        <FormRow label="事件" label-id="tpl-wkind">
-          <Select v-model="st.wordKind" :options="Object.entries(WORDS.chat).map(([value, w]) => ({ value, label: w.label }))" option-label="label" option-value="value" aria-label="事件" />
+        <FormRow :label="t('templateEditor.panel.event')" label-id="tpl-wkind">
+          <Select v-model="st.wordKind" :options="Object.entries(WORDS.chat).map(([value, w]) => ({ value, label: w.label }))" option-label="label" option-value="value" :aria-label="t('templateEditor.panel.event')" />
         </FormRow>
-        <FormRow label="在 OBS 顯示" end>
-          <ToggleSwitch :model-value="chatEvents[st.wordKind]" :aria-label="`在 OBS 聊天室顯示「${wording.label}」`" @update:model-value="showEvent" />
+        <FormRow :label="t('templateEditor.panel.showInObs')" end>
+          <ToggleSwitch :model-value="chatEvents[st.wordKind]" :aria-label="t('templateEditor.panel.showEventInObs', { name: wording.label })" @update:model-value="showEvent" />
         </FormRow>
       </template>
-      <FormRow :label="st.kind === 'chat' ? '文字' : `${wording.label}的文字`">
+      <FormRow :label="st.kind === 'chat' ? t('templateEditor.panel.text') : t('templateEditor.panel.textOf', { name: wording.label })">
         <div class="xy">
           <span class="words">{{ words[st.kind][wordKind] || wording.text }}</span>
-          <Button label="修改" text :aria-label="`修改「${wording.label}」的文字`" @click="emit('words', st.kind, wordKind)" />
+          <Button :label="t('templateEditor.panel.edit')" text :aria-label="t('templateEditor.panel.editTextOf', { name: wording.label })" @click="emit('words', st.kind, wordKind)" />
         </div>
       </FormRow>
     </template>
 
     <!-- 進階樣式: structured fields the Host validates and turns into CSS. -->
     <details v-if="sel" :open="st.advOpen" @toggle="st.advOpen = ($event.target as HTMLDetailsElement).open">
-      <summary>進階樣式</summary>
+      <summary>{{ t('templateEditor.panel.advanced') }}</summary>
       <div class="adv">
         <fieldset v-for="group in ADV" :key="group.label">
           <legend>{{ group.label }}</legend>
@@ -83,70 +83,70 @@
             <Select v-else :model-value="String(adv[a.k] ?? '') || NONE" :options="a.opts.map(([value, label]) => ({ value: value || NONE, label }))" option-label="label" option-value="value" :aria-label="a.label" @update:model-value="(v: string) => setAdv(a.k, v === NONE ? '' : v)" />
           </template>
         </fieldset>
-        <FormRow v-if="!(layer && layer.type === 'image')" label="不透明度">
+        <FormRow v-if="!(layer && layer.type === 'image')" :label="t('templateEditor.panel.opacity')">
           <span class="range">
-            <input type="range" min="0" max="100" :value="adv.op ?? 100" aria-label="不透明度" @input="setAdv('op', Number(text($event)))" />
+            <input type="range" min="0" max="100" :value="adv.op ?? 100" :aria-label="t('templateEditor.panel.opacity')" @input="setAdv('op', Number(text($event)))" />
             <output>{{ adv.op ?? 100 }}%</output>
           </span>
         </FormRow>
-        <Button label="重設樣式" icon="pi pi-refresh" text :disabled="!Object.keys(adv).length" @click="resetAdv" />
+        <Button :label="t('templateEditor.panel.resetStyle')" icon="pi pi-refresh" text :disabled="!Object.keys(adv).length" @click="resetAdv" />
       </div>
     </details>
     <div v-if="sel" class="foot">
-      <Button :label="`在附加 CSS 寫這個${sel.t === 'l' ? '圖層' : '部位'}`" icon="pi pi-code" text @click="writeCss" />
+      <Button :label="t(sel.t === 'l' ? 'templateEditor.panel.cssForLayer' : 'templateEditor.panel.cssForPart')" icon="pi pi-code" text @click="writeCss" />
     </div>
 
     <template v-if="!sel">
       <!-- Role looks: name color, background and an icon per role; only the fields switched on override the template. -->
       <details v-if="st.kind === 'chat'" :open="st.roleOpen" @toggle="rolesToggled">
-        <summary>身分樣式</summary>
-        <FormRow label="身分" label-id="tpl-role">
-          <Select v-model="st.role" :options="roleOptions" option-label="label" option-value="value" option-disabled="disabled" aria-label="身分" />
+        <summary>{{ t('templateEditor.panel.roles') }}</summary>
+        <FormRow :label="t('templateEditor.panel.role')" label-id="tpl-role">
+          <Select v-model="st.role" :options="roleOptions" option-label="label" option-value="value" option-disabled="disabled" :aria-label="t('templateEditor.panel.role')" />
         </FormRow>
         <FormRow v-for="[key, label] in ROLE_COLORS" :key="key" :label="label">
           <div class="xy">
-            <ToggleSwitch :model-value="roleVars[key] != null" :aria-label="`改${label}`" @update:model-value="(on: boolean) => setRole(key, on ? st.vals[key] : undefined)" />
+            <ToggleSwitch :model-value="roleVars[key] != null" :aria-label="t('templateEditor.panel.override', { name: label })" @update:model-value="(on: boolean) => setRole(key, on ? st.vals[key] : undefined)" />
             <input type="color" :value="roleVars[key] ?? st.vals[key]" :aria-label="label" :disabled="roleVars[key] == null" @input="setRole(key, text($event))" />
           </div>
         </FormRow>
-        <FormRow label="不透明度">
+        <FormRow :label="t('templateEditor.panel.opacity')">
           <div class="xy">
-            <ToggleSwitch :model-value="roleVars.msgAlpha != null" aria-label="改底色不透明度" @update:model-value="(on: boolean) => setRole('msgAlpha', on ? st.vals.msgAlpha : undefined)" />
+            <ToggleSwitch :model-value="roleVars.msgAlpha != null" :aria-label="t('templateEditor.panel.overrideAlpha')" @update:model-value="(on: boolean) => setRole('msgAlpha', on ? st.vals.msgAlpha : undefined)" />
             <span class="range">
-              <input type="range" min="0" max="100" :value="roleVars.msgAlpha ?? st.vals.msgAlpha" aria-label="底色不透明度" :disabled="roleVars.msgAlpha == null" @input="setRole('msgAlpha', Number(text($event)))" />
+              <input type="range" min="0" max="100" :value="roleVars.msgAlpha ?? st.vals.msgAlpha" :aria-label="t('templateEditor.panel.bgAlpha')" :disabled="roleVars.msgAlpha == null" @input="setRole('msgAlpha', Number(text($event)))" />
               <output>{{ roleVars.msgAlpha ?? st.vals.msgAlpha }}%</output>
             </span>
           </div>
         </FormRow>
-        <FormRow label="圖示" label-id="tpl-ricon">
+        <FormRow :label="t('templateEditor.panel.icon')" label-id="tpl-ricon">
           <div class="xy">
-            <Select :model-value="st.variants[roleKey]?.icon || NONE" :options="fileChoices('不用')" option-label="label" option-value="value" aria-label="圖示" @update:model-value="(v: string) => setIcon(v === NONE ? '' : v)" />
-            <Button label="上傳" icon="pi pi-upload" severity="secondary" @click="setIcon(add('image'))" />
+            <Select :model-value="st.variants[roleKey]?.icon || NONE" :options="fileChoices(t('templateEditor.panel.noIcon'))" option-label="label" option-value="value" :aria-label="t('templateEditor.panel.icon')" @update:model-value="(v: string) => setIcon(v === NONE ? '' : v)" />
+            <Button :label="t('templateEditor.panel.upload')" icon="pi pi-upload" severity="secondary" @click="setIcon(add('image'))" />
           </div>
         </FormRow>
-        <Button label="重設這個身分" icon="pi pi-refresh" text :disabled="!st.variants[roleKey]" @click="resetRole" />
+        <Button :label="t('templateEditor.panel.resetRole')" icon="pi pi-refresh" text :disabled="!st.variants[roleKey]" @click="resetRole" />
       </details>
 
       <details :open="st.assetOpen" @toggle="st.assetOpen = ($event.target as HTMLDetailsElement).open">
-        <summary>素材</summary>
+        <summary>{{ t('templateEditor.panel.assets') }}</summary>
         <ul class="assets">
           <li v-for="a in assets" :key="a.name">
             <i :class="a.type === 'font' ? 'pi pi-file' : 'pi pi-image'" aria-hidden="true"></i>
             <span>{{ a.name }}</span>
-            <Button icon="pi pi-trash" text severity="secondary" :aria-label="inUse(st, a.name) ? `「${a.name}」使用中，不能刪除` : `刪除「${a.name}」`" :disabled="inUse(st, a.name)" @click="removeAsset(a)" />
+            <Button icon="pi pi-trash" text severity="secondary" :aria-label="t(inUse(st, a.name) ? 'templateEditor.panel.inUse' : 'templateEditor.panel.delete', { name: a.name })" :disabled="inUse(st, a.name)" @click="removeAsset(a)" />
           </li>
-          <li v-if="!assets.length" class="muted">沒有素材。</li>
+          <li v-if="!assets.length" class="muted">{{ t('templateEditor.panel.noAssets') }}</li>
         </ul>
       </details>
 
       <details ref="cssBox">
-        <summary>附加 CSS</summary>
-        <textarea ref="cssField" class="p-textarea css" spellcheck="false" aria-label="附加 CSS" placeholder='[data-part="msg"] { box-shadow: 0 2px 8px #0008; }' :value="st.css" @input="typeCss"></textarea>
-        <p v-if="tooBig(st.css)" role="alert" class="bad">附加 CSS 超過 64 KB，沒有套用。</p>
+        <summary>{{ t('templateEditor.panel.extraCss') }}</summary>
+        <textarea ref="cssField" class="p-textarea css" spellcheck="false" :aria-label="t('templateEditor.panel.extraCss')" placeholder='[data-part="msg"] { box-shadow: 0 2px 8px #0008; }' :value="st.css" @input="typeCss"></textarea>
+        <p v-if="tooBig(st.css)" role="alert" class="bad">{{ t('templateEditor.panel.cssTooBig', { max: MAX_CSS_BYTES / 1024 }) }}</p>
       </details>
       <div class="foot">
-        <Button v-if="!st.builtin" label="開啟樣板資料夾" icon="pi pi-folder-open" severity="secondary" @click="info('已在檔案總管開啟樣板資料夾。')" />
-        <Button label="格式說明" icon="pi pi-book" text @click="emit('help')" />
+        <Button v-if="!st.builtin" :label="t('templateEditor.panel.openFolder')" icon="pi pi-folder-open" severity="secondary" @click="info(t('templateEditor.toast.folderOpened'))" />
+        <Button :label="t('templateEditor.panel.formatHelp')" icon="pi pi-book" text @click="emit('help')" />
       </div>
     </template>
   </section>
@@ -159,23 +159,25 @@ import Select from 'openvue/select'
 import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { successToast } from '../../../src/admin/toasts'
 import { align, boxOf, change, inUse, offOf, resetPlace, select, setBox, setOff, upload } from './editor'
 import { FONT_OPTS, KINDS, type Layer, type Opt, STROKES, V, type Val, type Var, WORDS, type WordKind, pct, size } from './model'
-import { type Measured, CUSTOM_ROLES, ROLES, keyOf, layerOf, nameOf, partOf, selQuery, tooBig } from './render'
+import { type Measured, CUSTOM_ROLES, MAX_CSS_BYTES, ROLES, keyOf, layerOf, nameOf, partOf, selQuery, tooBig } from './render'
 import { type Draft, chatEvents, words } from './store'
 
 const props = defineProps<{ state: Draft; frame: () => Measured | undefined }>()
 const emit = defineEmits<{ words: [WordKind, string]; help: []; replay: [] }>()
 const toast = useToast()
+const { t } = useI18n()
 // The draft is shared, editable state: edit it through this, not through the prop.
 const st = computed(() => props.state)
 
 // Select shows '' as nothing chosen.
 const NONE = '-'
-const ALIGN: Opt[] = [['tl', '左上'], ['tc', '上方置中'], ['tr', '右上'], ['ml', '左側置中'], ['mc', '正中間'], ['mr', '右側置中'], ['bl', '左下'], ['bc', '下方置中'], ['br', '右下']]
-const ROLE_COLORS: Opt[] = [['nameColor', '名字顏色'], ['textColor', '內文顏色'], ['msgBg', '底色']]
+const ALIGN: Opt[] = ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].map((where) => [where, t(`templateEditor.align.${where}`)])
+const ROLE_COLORS: Opt[] = ['nameColor', 'textColor', 'msgBg'].map((key) => [key, t(`templateEditor.panel.${key}`)])
 
 type AdvField =
   | { type: 'number'; k: string; label: string; short: string; range: [number, number]; step?: number }
@@ -183,13 +185,13 @@ type AdvField =
   | { type: 'select'; k: string; label: string; opts: Opt[] }
 const num = (k: string, short: string, label: string, range: [number, number], step?: number): AdvField => ({ type: 'number', k, short, label, range, step })
 const ADV: { label: string; fields: AdvField[] }[] = [
-  { label: '內距', fields: [num('padY', '上下', '內距上下', [0, 200]), num('padX', '左右', '內距左右', [0, 200])] },
-  { label: '外框線', fields: [num('bw', '寬', '外框線寬', [0, 40]), { type: 'color', k: 'bc', label: '外框線顏色', def: '#ffffff' }, { type: 'select', k: 'bs', label: '外框線樣式', opts: [['solid', '實線'], ['dashed', '虛線'], ['dotted', '點線']] }] },
-  { label: '陰影', fields: [num('sx', 'X', '陰影 X', [-100, 100]), num('sy', 'Y', '陰影 Y', [-100, 100]), num('sb', '模糊', '陰影模糊', [0, 100]), { type: 'color', k: 'sc', label: '陰影顏色', def: '#000000' }] },
-  { label: '字距', fields: [num('ls', 'px', '字距', [-10, 40])] },
-  { label: '行高', fields: [num('lh', '倍', '行高', [0.8, 3], 0.1)] },
-  { label: '文字對齊', fields: [{ type: 'select', k: 'ta', label: '文字對齊', opts: [['', '不變'], ['left', '靠左'], ['center', '置中'], ['right', '靠右']] }] },
-  { label: '旋轉', fields: [num('rot', '度', '旋轉', [-180, 180])] },
+  { label: t('templateEditor.adv.padding'), fields: [num('padY', t('templateEditor.adv.vertical'), t('templateEditor.adv.padY'), [0, 200]), num('padX', t('templateEditor.adv.horizontal'), t('templateEditor.adv.padX'), [0, 200])] },
+  { label: t('templateEditor.adv.border'), fields: [num('bw', t('templateEditor.adv.width'), t('templateEditor.adv.borderWidth'), [0, 40]), { type: 'color', k: 'bc', label: t('templateEditor.adv.borderColor'), def: '#ffffff' }, { type: 'select', k: 'bs', label: t('templateEditor.adv.borderStyle'), opts: [['solid', t('templateEditor.adv.solid')], ['dashed', t('templateEditor.adv.dashed')], ['dotted', t('templateEditor.adv.dotted')]] }] },
+  { label: t('templateEditor.adv.shadow'), fields: [num('sx', 'X', t('templateEditor.adv.shadowX'), [-100, 100]), num('sy', 'Y', t('templateEditor.adv.shadowY'), [-100, 100]), num('sb', t('templateEditor.adv.blur'), t('templateEditor.adv.shadowBlur'), [0, 100]), { type: 'color', k: 'sc', label: t('templateEditor.adv.shadowColor'), def: '#000000' }] },
+  { label: t('templateEditor.adv.letterSpacing'), fields: [num('ls', 'px', t('templateEditor.adv.letterSpacing'), [-10, 40])] },
+  { label: t('templateEditor.adv.lineHeight'), fields: [num('lh', t('templateEditor.adv.times'), t('templateEditor.adv.lineHeight'), [0.8, 3], 0.1)] },
+  { label: t('templateEditor.adv.textAlign'), fields: [{ type: 'select', k: 'ta', label: t('templateEditor.adv.textAlign'), opts: [['', t('templateEditor.adv.unchanged')], ['left', t('templateEditor.adv.left')], ['center', t('templateEditor.adv.center')], ['right', t('templateEditor.adv.right')]] }] },
+  { label: t('templateEditor.adv.rotate'), fields: [num('rot', t('templateEditor.adv.degrees'), t('templateEditor.adv.rotate'), [-180, 180])] },
 ]
 
 const k = computed(() => KINDS[st.value.kind])
@@ -239,8 +241,8 @@ async function setLayer(name: string, value: Val) {
 
 const layerVars = (l: Layer): Var[] =>
   l.type === 'image'
-    ? [V('file', 'image', '圖片'), pct('opacity', '不透明度'), size('radius', '圓角', 0, Math.round(k.value.w / 8))]
-    : [V('text', 'text', '內容'), V('font', 'font', '字型'), size('size', '字級', 12, Math.round(k.value.w / 8)), V('color', 'color', '顏色'), V('stroke', 'select', '效果', { opts: STROKES })]
+    ? [V('file', 'image', t('templateEditor.vars.image')), pct('opacity', t('templateEditor.vars.opacity')), size('radius', t('templateEditor.vars.radius'), 0, Math.round(k.value.w / 8))]
+    : [V('text', 'text', t('templateEditor.vars.content')), V('font', 'font', t('templateEditor.vars.font')), size('size', t('templateEditor.vars.fontSize'), 12, Math.round(k.value.w / 8)), V('color', 'color', t('templateEditor.vars.color')), V('stroke', 'select', t('templateEditor.vars.effect'), { opts: STROKES })]
 
 const fields = computed(() => {
   const l = layer.value
@@ -257,7 +259,7 @@ const choices = (d: Var) =>
 
 function add(type: 'image' | 'font') {
   const file = upload(st.value, type)
-  toast.add(successToast(`已把 ${file} 加進樣板。`))
+  toast.add(successToast(t('templateEditor.toast.added', { file })))
   return file
 }
 
@@ -265,7 +267,7 @@ const wordKind = computed(() => (st.value.kind === 'alerts' ? st.value.sample : 
 const wording = computed(() => WORDS[st.value.kind as WordKind][wordKind.value]!)
 function showEvent(on: boolean) {
   chatEvents[st.value.wordKind] = on
-  toast.add(successToast(`已${on ? '開啟' : '關閉'}「${wording.value.label}」，OBS 聊天室馬上${on ? '顯示' : '不顯示'}。`))
+  toast.add(successToast(t(on ? 'templateEditor.toast.eventOn' : 'templateEditor.toast.eventOff', { name: wording.value.label })))
 }
 
 const adv = computed(() => (sel.value && st.value.style[keyOf(sel.value)]) || {})
@@ -313,7 +315,7 @@ async function writeCss() {
 const roleKey = computed(() => `role:${st.value.role}`)
 const roleVars = computed(() => st.value.variants[roleKey.value]?.vars ?? {})
 const roleOptions = computed(() =>
-  ROLES.map(([value, label]) => ({ value, label: `${label}${st.value.variants[`role:${value}`] ? '（已改）' : ''}`, disabled: !!CUSTOM_ROLES[value] })),
+  ROLES.map(([value, label]) => ({ value, label: st.value.variants[`role:${value}`] ? t('templateEditor.panel.roleChanged', { name: label }) : label, disabled: !!CUSTOM_ROLES[value] })),
 )
 function editRole(edit: (variant: { vars: Record<string, Val>; icon?: string }) => void) {
   const variants = st.value.variants
@@ -353,7 +355,7 @@ function removeAsset({ name, type }: { name: string; type: 'image' | 'font' }) {
   if (type === 'font') st.value.fonts = st.value.fonts.filter((f) => f !== name)
   else st.value.files = st.value.files.filter((f) => f !== name)
   change(st.value)
-  toast.add(successToast(`已刪除 ${name}。`))
+  toast.add(successToast(t('templateEditor.toast.removed', { file: name })))
 }
 </script>
 
