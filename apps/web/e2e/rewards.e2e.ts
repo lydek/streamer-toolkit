@@ -27,7 +27,7 @@ test('the rewards count under the heading lines up with it, not with the card ed
   }
 })
 
-for (const theme of ['lavender', 'daylight']) {
+for (const theme of ['quiet', 'daylight']) {
   test(`新增獎勵 opens a dialog with a thin border over a dimmed page (${theme})`, async ({ page }) => {
     await mockAdmin(page)
     await page.route('**/api/admin/rewards', (r) => r.fulfill({ json: [] }))

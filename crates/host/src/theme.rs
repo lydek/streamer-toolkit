@@ -19,7 +19,7 @@ pub(crate) fn routes(data_dir: PathBuf) -> Router {
         .with_state(data_dir)
 }
 
-/// The chosen theme; `null` when never changed (`lavender`).
+/// The chosen theme; `null` when never changed (`quiet`).
 #[utoipa::path(
     get,
     path = "/api/admin/theme",

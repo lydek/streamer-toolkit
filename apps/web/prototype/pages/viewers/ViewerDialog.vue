@@ -332,7 +332,7 @@ h3 {
 }
 
 .stats dt {
-  /* The muted colour is under 4.5:1 on the tile in one theme (mocha); a step lighter is enough in all. */
+  /* The muted colour can fall under 4.5:1 on the tile; a step lighter is enough in every theme. */
   color: var(--p-surface-300);
   font-size: 0.8125rem;
   word-break: keep-all;

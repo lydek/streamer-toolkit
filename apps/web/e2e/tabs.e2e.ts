@@ -395,14 +395,14 @@ test('scrollbars set no width (so WebView2 keeps its overlay ones) and use the t
   expect((await look('.sub-tabs'))[0]).toBe('none')
 })
 
-for (const [theme, alpha] of [['lavender', 0.5], ['mocha', 0.5], ['daylight', 0.125], ['contrast-light', 0.125]] as const) {
+for (const [theme, alpha] of [['quiet', 0.5], ['studio-warm', 0.5], ['daylight', 0.125], ['contrast-light', 0.125]] as const) {
   test(`once the page scrolls, the app bar's shadow is ${alpha === 0.5 ? 'as dark as before' : 'a quarter as dark'} (${theme})`, async ({ page }) => {
     await mockAdmin(page)
     await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
     await page.goto('/admin/rewards')
     const bar = page.getByRole('banner')
     await expect(bar).toBeVisible()
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme ?? 'lavender')).toBe(theme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
     // Scrolled again on each try: the page may still be settling when the first scroll lands.
     await expect
       .poll(() =>
@@ -426,7 +426,7 @@ for (const theme of THEME_IDS) {
     await mockAdmin(page)
     await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
     await page.goto('/admin/rewards')
-    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme ?? 'lavender')).toBe(theme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme)
     const current = page.locator('.sub-tabs a[aria-current]')
     await expect(current).toBeVisible()
     // WCAG 2 contrast of the text on the tab's own (opaque) fill; a canvas turns any CSS colour into sRGB bytes. Polled:

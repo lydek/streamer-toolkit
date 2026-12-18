@@ -1186,7 +1186,7 @@ async fn theme_persists_and_rejects_unknown_names() {
 
     let app = app_for(&dir);
     assert_eq!(get(app.clone()).await, serde_json::Value::Null);
-    for name in [r#""system""#, r#""contrast-light""#, r#""sakura-night""#] {
+    for name in [r#""system""#, r#""contrast-light""#, r#""studio-warm""#] {
         let res = app.clone().oneshot(put(name)).await.unwrap();
         assert_eq!(res.status(), StatusCode::NO_CONTENT, "{name}");
         // A new router on the same data folder stands in for a restart.
@@ -1195,13 +1195,19 @@ async fn theme_persists_and_rejects_unknown_names() {
             serde_json::from_str::<serde_json::Value>(name).unwrap()
         );
     }
-    for bad in [r#""neon""#, r#""Lavender""#, "1", "not json"] {
+    for bad in [
+        r#""neon""#,
+        r#""lavender""#,
+        r#""QuietLight""#,
+        "1",
+        "not json",
+    ] {
         let res = app.clone().oneshot(put(bad)).await.unwrap();
         assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{bad}");
     }
     assert_eq!(
         get(app.clone()).await,
-        serde_json::json!("sakura-night"),
+        serde_json::json!("studio-warm"),
         "bad bodies change nothing"
     );
     let unauthorized = get_req("/api/admin/theme", "127.0.0.1:47810")
