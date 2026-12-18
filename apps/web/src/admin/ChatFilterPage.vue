@@ -111,7 +111,7 @@
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.id">
-              <td :data-label="t('chatFilter.time')" class="muted">{{ when(row.at) }}</td>
+              <td :data-label="t('chatFilter.time')" class="muted">{{ formatDayClock(row.at) }}</td>
               <td :data-label="t('chatFilter.viewer')">{{ row.user_name }}</td>
               <td class="msg" :data-label="t('chatFilter.message')">{{ row.message }}</td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${row.rule}.name`) }}</td>
@@ -181,6 +181,7 @@ import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
+import { formatDayClock } from '../format'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -364,7 +365,6 @@ async function loadRecord() {
   }
 }
 
-const when = (at: string) => new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 function actionText(row: Row) {
   if (row.action !== 'timeout' || !row.timeout_seconds) return t(`chatFilter.short.${row.action}`)
   const unit = unitOf(row.timeout_seconds)

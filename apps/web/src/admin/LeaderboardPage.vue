@@ -49,6 +49,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from './obsSources'
+import { formatNumber } from '../format'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
@@ -62,7 +63,7 @@ const onBoard = computed(() => new Set(boards.value?.boards.filter((b) => b.peri
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
 // Chat and check-in counts carry their unit; bits and gifted subs are plain numbers.
 const valueText = (k: Kind, value: number) => {
-  const n = value.toLocaleString('zh-TW')
+  const n = formatNumber(value)
   return k === 'chat' || k === 'checkins' ? t(`leaderboard.values.${k}`, { n }) : n
 }
 // Which periods of a board OBS shows (from the OBS sources, read when the page opens).

@@ -11,7 +11,8 @@ import { followAppearance } from '../appearance'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { Incoming } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
-import { type BreakCard, breakLeftMs, countdownText } from './breakCard'
+import { countdownText } from '../../clock'
+import { type BreakCard, breakLeftMs } from './breakCard'
 import { tickWhile } from '../tick'
 
 // `/overlay/break/`: the break / starting-soon card, counting down to the end the Host stored.

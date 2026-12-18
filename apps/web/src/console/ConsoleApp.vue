@@ -146,7 +146,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { components } from '../api/schema'
 import { remainingMs } from '../overlay/marathon/marathon'
-import { ConsoleError, applyLive, call, duration, emptyLive, errorText, nextAt, playingText, t } from './console'
+import { ConsoleError, applyLive, call, emptyLive, errorText, nextAt, playingText, t } from './console'
+import { durationText } from '../clock'
 
 type Sound = components['schemas']['Sound']
 
@@ -178,13 +179,13 @@ const clock = setInterval(() => (now.value = Date.now()), 1000)
 const isLive = computed(() => live.value.stream?.state === 'live')
 const liveFor = computed(() => {
   const started = live.value.stream?.startedAt
-  return started ? duration(now.value - Date.parse(started)) : ''
+  return started ? durationText(now.value - Date.parse(started)) : ''
 })
 const playing = computed(() => live.value.bgm?.state === 'playing')
 const marathonOn = computed(() => !!(live.value.marathon?.payload.running || live.value.marathon?.payload.paused))
 const marathonLeft = computed(() => {
   const m = live.value.marathon
-  return m ? duration(remainingMs(m.payload, m.occurredAt, now.value)) : ''
+  return m ? durationText(remainingMs(m.payload, m.occurredAt, now.value)) : ''
 })
 const queueText = computed(() => {
   const queues = live.value.queues ?? []

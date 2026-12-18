@@ -40,9 +40,6 @@ export function ago(at: string, now = Date.now()): [key: 'justNow' | 'minutesAgo
   return ['daysAgo', Math.floor(minutes / (24 * 60))]
 }
 
-/** `m:ss`. */
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
 /**
  * The console's state and actions. `devices` comes from the live stream; a device that shows up while a code is
  * shown is the one that used it (`onPaired`).

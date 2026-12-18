@@ -63,7 +63,7 @@
           >
             ––
           </button>
-          <span v-else class="value">{{ s.value.toLocaleString('zh-TW') }}</span>
+          <span v-else class="value">{{ formatNumber(s.value) }}</span>
           <span class="label">{{ t(`stage.stats.${s.key}`) }}</span>
         </li>
       </ul>
@@ -91,6 +91,7 @@ import type { Check } from './preStream'
 import type { StageState } from './stage'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { errorToast, infoToast, successToast, warnToast } from './toasts'
+import { formatNumber } from '../format'
 
 /** `masked`: which session numbers show as 「––」 until revealed (`reveal` with the number's ID). */
 const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; masked?: (id: string) => boolean }>()

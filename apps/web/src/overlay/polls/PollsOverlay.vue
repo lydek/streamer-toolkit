@@ -19,7 +19,7 @@
     >
       <span class="name">{{ o.title }}</span>
       <span class="track" aria-hidden="true"><i :style="{ transform: `scaleX(${share(o.points, predictionTotal) / 100})` }"></i></span>
-      <b class="value">{{ o.points.toLocaleString('zh-TW') }}</b>
+      <b class="value">{{ formatNumber(o.points) }}</b>
     </div>
     <p class="foot">{{ predictionFoot }}</p>
   </section>
@@ -34,6 +34,7 @@ import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
 import { tickWhile } from '../tick'
+import { formatNumber } from '../../format'
 
 type Contest = components['schemas']['ContestPayload']
 type Poll = components['schemas']['PollView']

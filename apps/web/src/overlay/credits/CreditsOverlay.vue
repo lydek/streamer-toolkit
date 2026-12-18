@@ -8,7 +8,7 @@
         <h2>{{ t(`overlay.credits.kinds.${k}`) }}</h2>
         <!-- Viewer names as text only. -->
         <p v-for="(c, i) in show.credits[k]" :key="i" class="name">
-          {{ c.name }}<small v-if="c.value != null">{{ t(`overlay.credits.values.${k}`, { n: c.value.toLocaleString('zh-TW') }) }}</small>
+          {{ c.name }}<small v-if="c.value != null">{{ t(`overlay.credits.values.${k}`, { n: formatNumber(c.value) }) }}</small>
         </p>
       </section>
     </div>
@@ -22,6 +22,7 @@ import type { components } from '../../api/schema'
 import type { Incoming } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
 import { KINDS, rollSeconds } from './roll'
+import { formatNumber } from '../../format'
 
 type Play = components['schemas']['CreditsPlayPayload'] & { id: string }
 

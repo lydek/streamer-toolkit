@@ -1,13 +1,13 @@
+import { i18n } from '../i18n'
 import type { Schemas } from './api'
 import type { TableSort } from './tableSort'
 
 type Song = Schemas['SongView']
 export type SongSort = TableSort<'title' | 'artist' | 'category' | 'last_sung' | 'requested'>
 
-const collator = new Intl.Collator('zh-TW', { sensitivity: 'base' })
-
 /** A sorted copy of the song list. Songs with the same value keep the order they came in. */
 export function sortSongs<S extends Song>(songs: readonly S[], sort: SongSort, categoryName: (id: string | null) => string): S[] {
+  const collator = new Intl.Collator(i18n.global.locale.value, { sensitivity: 'base' })
   const compare: Record<SongSort['by'], (a: S, b: S) => number> = {
     title: (a, b) => collator.compare(a.title, b.title),
     artist: (a, b) => collator.compare(a.artist, b.artist),

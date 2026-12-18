@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import type { Schemas } from './api'
-import { ago, clock, consoleUrl, parsePort, secondsLeft, spacedCode, useConsoleSettings } from './consoleSettings'
+import { ago, consoleUrl, parsePort, secondsLeft, spacedCode, useConsoleSettings } from './consoleSettings'
 
 describe('console settings', () => {
   it('points OBS at 127.0.0.1 and the port it listens on, or will', () => {
@@ -21,8 +21,6 @@ describe('console settings', () => {
     const now = Date.parse('2026-11-30T10:00:00.000Z')
     expect(secondsLeft('2026-11-30T10:04:52.000Z', now)).toBe(292)
     expect(secondsLeft('2026-11-30T09:59:00.000Z', now)).toBe(0)
-    expect(clock(292)).toBe('4:52')
-    expect(clock(5)).toBe('0:05')
   })
 
   it('says how long ago a device was used', () => {

@@ -112,7 +112,7 @@
               </thead>
               <tbody>
                 <tr v-for="s in items" :key="s.id">
-                  <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
+                  <td :data-label="t('shoutouts.time')">{{ formatClock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
                     {{ s.channelName }}
                     <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
@@ -214,6 +214,8 @@ import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
 import { requestScopes } from './scopes'
 import { vFilled } from './validity'
+import { formatClock } from '../format'
+import { formatMinSec } from '../clock'
 
 type Command = 'play' | 'replay' | 'skip'
 
@@ -234,8 +236,7 @@ onBeforeUnmount(() => clearInterval(ticker))
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const seconds = (ms: number) => Math.round(ms / 1000)
-const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(seconds(ms) % 60).padStart(2, '0')}`
-const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+const duration = (ms: number) => formatMinSec(seconds(ms))
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
 // 模式 paused the clips: play ends that, whatever is queued.
 const held = computed(() => !!clips.value?.held)

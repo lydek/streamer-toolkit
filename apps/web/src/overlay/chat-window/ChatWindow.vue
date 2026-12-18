@@ -11,7 +11,7 @@
     </div>
     <ol class="lines" data-tauri-drag-region>
       <li v-for="line in lines" :key="line.event.id" :class="line.kind" :style="userColor(line)" data-tauri-drag-region>
-        <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ clock(line.event.occurredAt) }}</time>
+        <time v-if="look.show.time" :datetime="line.event.occurredAt">{{ formatClock(line.event.occurredAt) }}</time>
         <template v-if="line.kind === 'chat'">
           <!-- Twitch's badge images; one that fails to load shows its name instead. -->
           <template v-if="look.show.badges">
@@ -48,6 +48,7 @@ import { alertTitle } from '../alerts/alerts'
 import { type BadgeTable, badgeReader, badgesOf } from '../chat/badges'
 import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, apply } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
+import { formatClock } from '../../format'
 
 type Item = components['schemas']['ChatWindowItemEvent']
 type Line = { kind: 'chat'; event: ChatEvent } | { kind: 'item'; event: Item }
@@ -98,7 +99,6 @@ const lines = computed<Line[]>(() => {
     .slice(-MAX_MESSAGES)
 })
 
-const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 
 function itemText(p: Item['payload']): string {
   if (p.kind === 'redemption') {
