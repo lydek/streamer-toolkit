@@ -172,6 +172,8 @@
   left: 0;
   transform: none;
   width: 16rem;
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
 }
 .proto-look hr {
   width: 100%;
