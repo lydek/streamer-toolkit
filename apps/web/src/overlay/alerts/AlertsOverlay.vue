@@ -117,8 +117,10 @@ function followSound(p: AlertPayload, audio: HTMLAudioElement | TimelinePlayback
 
 /** A sound longer than its alert ends with it, so it never runs under the next one. */
 function endSound() {
-  if (playing) fadeOut(playing)
+  // Let go first: a timeline still loading stops at once, and its `ended` must not read as a failure of this alert.
+  const old = playing
   playing = undefined
+  if (old) fadeOut(old)
 }
 
 /** Draws `p` in the current template for `ms`, and takes it away `slack` later. */

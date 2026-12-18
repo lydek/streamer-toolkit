@@ -29,7 +29,11 @@ vi.mock('../sound', () => ({
     })
     return played[played.push(entry) - 1]
   },
-  fadeOut: (audio: unknown) => faded.push(audio),
+  fadeOut: (audio: unknown) => {
+    faded.push(audio)
+    // A timeline that has not started yet stops at once, as the real one does.
+    if (timelines.length && audio instanceof EventTarget && 'ended' in audio) audio.dispatchEvent(new Event('ended'))
+  },
   stopSounds: () => {},
 }))
 
@@ -186,6 +190,39 @@ describe('AlertsOverlay', () => {
     expect(faded).toEqual([])
     await vi.advanceTimersByTimeAsync(200)
     expect(faded).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('does not draw an alert again when its combo is let go of before it started', async () => {
+    vi.useFakeTimers()
+    const sockets: { onmessage?: (e: { data: string }) => void }[] = []
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        onmessage?: (e: { data: string }) => void
+        constructor() {
+          sockets.push(this)
+        }
+        close() {}
+      },
+    )
+    history.replaceState(null, '', '/overlay/alerts/')
+    loads.length = 0
+    timelines.length = 0
+    faded.length = 0
+    const wrapper = mount(AlertsOverlay, { global: { plugins: [i18n] }, attachTo: document.body })
+    const send = (m: unknown) => sockets[0].onmessage!({ data: JSON.stringify(m) })
+    send({ type: 'snapshot', version: 1, seq: 0, payload: {} })
+    for (const l of loads) l.release('a')
+    await vi.advanceTimersByTimeAsync(0)
+    const sound: AlertEvent['payload']['sound'] = { kind: 'timeline', timeline: [{ url: '/sounds/s1', atMs: 0, volume: 40 }], durationMs: 1075 }
+    send({ ...alert(1, 1075), payload: { ...alert(1, 1075).payload, sound, fallbackDurationMs: 6000 } })
+    const showing = () => document.querySelector('[data-alert-stage]')!.childElementCount
+    await vi.advanceTimersByTimeAsync(1600)
+    expect(faded).toHaveLength(1)
+    expect(showing()).toBe(0)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(showing()).toBe(0)
     wrapper.unmount()
   })
 
