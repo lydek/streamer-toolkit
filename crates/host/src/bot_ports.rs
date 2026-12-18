@@ -23,7 +23,8 @@ use crate::admin::{
 };
 use toolkit_core::time::{self, Timestamp};
 
-const SCOPE: &str = "user:write:chat";
+use toolkit_core::twitch::scopes;
+const SCOPE: &str = scopes::USER_WRITE_CHAT;
 
 /// A mode's chat message: sent like the chat bot's (the bot account, else the streamer), and like the send box's it
 /// counts toward the bot's 30 seconds. Sign-in and scope are checked before anything is sent, and the error says

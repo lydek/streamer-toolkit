@@ -10,9 +10,10 @@ use axum::extract::rejection::JsonRejection;
 use toolkit_core::template_vars;
 use toolkit_core::{settings::RaidSettings, time::Timestamp};
 
-const SCOPE: &str = "channel:manage:raids";
-const CHAT_SCOPE: &str = "user:write:chat";
-const FOLLOWS_SCOPE: &str = "user:read:follows";
+use toolkit_core::twitch::scopes;
+const SCOPE: &str = scopes::CHANNEL_MANAGE_RAIDS;
+const CHAT_SCOPE: &str = scopes::USER_WRITE_CHAT;
+const FOLLOWS_SCOPE: &str = scopes::USER_READ_FOLLOWS;
 /// Twitch's limit for one chat message.
 const MESSAGE_MAX_CHARS: usize = 500;
 const LOGIN_MAX_CHARS: usize = 25;

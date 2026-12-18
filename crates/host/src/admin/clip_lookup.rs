@@ -20,7 +20,8 @@ use super::{
 };
 
 /// Sending a Twitch shoutout needs it; looking channels and clips up needs no scope.
-const SHOUTOUT_SCOPE: &str = "moderator:manage:shoutouts";
+use toolkit_core::twitch::scopes;
+const SHOUTOUT_SCOPE: &str = scopes::MODERATOR_MANAGE_SHOUTOUTS;
 
 type Answer<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
 

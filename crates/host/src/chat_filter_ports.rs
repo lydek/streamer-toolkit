@@ -24,8 +24,9 @@ use utoipa::ToSchema;
 
 use crate::admin::{BotUser, bot_id};
 
-const DELETE_SCOPE: &str = "moderator:manage:chat_messages";
-const BAN_SCOPE: &str = "moderator:manage:banned_users";
+use toolkit_core::twitch::scopes;
+const DELETE_SCOPE: &str = scopes::MODERATOR_MANAGE_CHAT_MESSAGES;
+const BAN_SCOPE: &str = scopes::MODERATOR_MANAGE_BANNED_USERS;
 /// The admin page reads the record again when it hears this; it carries nothing.
 const CHANGED_EVENT: &str = "chat_filter.changed";
 
