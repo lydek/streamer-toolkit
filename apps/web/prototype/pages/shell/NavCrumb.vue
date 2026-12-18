@@ -1,11 +1,14 @@
 <template>
-  <!-- Where you are as a path in the bar: the group, then its category (or its page); each part opens a short list of
-       its neighbours (prototype). -->
+  <!-- Where you are as a path in the bar: the group, its category (or its page), then the category's page; each part
+       opens a short list of its neighbours, so a page tab is a click away however far the page has scrolled
+       (prototype). -->
   <nav ref="root" class="crumb" :aria-label="t('nav.label')" @keydown.esc="close(true)" @focusout="onFocusOut">
     <ol>
       <li>
         <button type="button" class="seg" :aria-expanded="openKey === 'g'" aria-haspopup="true" @click="toggle('g', $event)">
-          <i :class="group?.icon ?? 'pi pi-home'" aria-hidden="true"></i>{{ group ? t(`nav.groups.${group.id}`) : t('nav.groups.home') }}
+          <i :class="group?.icon ?? 'pi pi-home'" aria-hidden="true"></i><span class="label">{{ group ? t(`nav.groups.${group.id}`) : t('nav.groups.home') }}</span>
+          <!-- What waits in the other groups, so it shows from any page. -->
+          <PendingCount :n="elsewhere" />
           <i class="pi pi-angle-down caret" aria-hidden="true"></i>
         </button>
         <ul v-if="openKey === 'g'" class="drop" role="group" :aria-label="t('nav.label')">
@@ -19,13 +22,13 @@
           </li>
         </ul>
       </li>
-      <li v-if="items.length > 1">
+      <li v-for="s in segments" :key="s.key">
         <span class="slash" aria-hidden="true">/</span>
-        <button type="button" class="seg" :aria-expanded="openKey === 'c'" aria-haspopup="true" @click="toggle('c', $event)">
-          {{ here }}<i class="pi pi-angle-down caret" aria-hidden="true"></i>
+        <button type="button" class="seg" :aria-expanded="openKey === s.key" aria-haspopup="true" @click="toggle(s.key, $event)">
+          <span class="label">{{ s.here }}</span><i class="pi pi-angle-down caret" aria-hidden="true"></i>
         </button>
-        <ul v-if="openKey === 'c'" class="drop" role="group" :aria-label="here">
-          <li v-for="it in items" :key="it.key">
+        <ul v-if="openKey === s.key" class="drop" role="group" :aria-label="s.here">
+          <li v-for="it in s.items" :key="it.key">
             <a v-if="it.to" :href="router.resolve(it.to).href" :aria-current="it.current ? 'true' : undefined" @click.prevent="go(it.to)">
               <i v-if="it.icon" :class="it.icon" aria-hidden="true"></i>{{ it.label }}<PendingCount :n="it.pending" />
             </a>
@@ -59,7 +62,8 @@ const route = useRoute()
 const router = useRouter()
 
 const root = ref<HTMLElement>()
-const openKey = ref<'g' | 'c'>()
+type Key = 'g' | 'c' | 'p'
+const openKey = ref<Key>()
 const group = computed(() => groupOf(route.path))
 const category = computed(() => categoryOf(route.path))
 
@@ -78,10 +82,27 @@ const items = computed(() => {
       : []
   })
 })
-const here = computed(() => items.value.find((i) => i.current)?.label ?? '')
+// The third part: the pages of the category in view.
+const pages = computed(() =>
+  (category.value?.pages ?? [])
+    .filter((p) => !props.hidden.has(p.path))
+    .map((p) => ({ key: p.path, label: t(p.tabLabel ?? p.label), icon: p.icon ?? p.soon?.icon, pending: props.countOf([p.path]), to: isGrey(p) ? undefined : p.path, current: p.path === route.path })),
+)
+// A part with a single choice says nothing the part before it does not.
+const segments = computed(() =>
+  (
+    [
+      { key: 'c', items: items.value },
+      { key: 'p', items: pages.value },
+    ] as const
+  )
+    .filter((s) => s.items.length > 1)
+    .map((s) => ({ ...s, here: s.items.find((i) => i.current)?.label ?? '' })),
+)
+const elsewhere = computed(() => props.countOf(props.groups.filter((g) => g !== group.value).flatMap((g) => g.pages.map((p) => p.path))))
 
 let opener: HTMLElement | undefined
-function toggle(key: 'g' | 'c', event: MouseEvent) {
+function toggle(key: Key, event: MouseEvent) {
   if (openKey.value === key) return close(true)
   opener = event.currentTarget as HTMLElement
   openKey.value = key
@@ -128,6 +149,22 @@ ol > li {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  min-width: 0;
+}
+
+/* The page in view keeps its name; the parts before it give way first. */
+ol > li:last-child {
+  flex: none;
+}
+
+.seg {
+  max-width: 100%;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .slash {
