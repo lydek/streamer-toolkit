@@ -87,7 +87,7 @@
       />
     </div>
     <p v-if="obsHost.value.value === undefined" class="card-body">{{ loadText }}</p>
-    <div v-else v-show="obsEditing" id="obs-form" class="obs-form" @keydown.escape.prevent.stop="closeObsEdit">
+    <div v-else v-show="obsEditing" id="obs-form" class="obs-form" @keydown.escape.prevent.stop="cancelObsEdit">
       <div class="obs-rows">
         <FormRow :label="t('settings.obs.host')" input-id="obs-host">
           <InputText
@@ -286,6 +286,18 @@ async function closeObsEdit() {
   // Commit any still-focused field before collapsing; keep open if validation or save fails.
   const ok = await obsHost.commit() && await obsPort.commit() && await commitPassword()
   if (!ok) return
+  await leaveObsEdit()
+}
+
+// Esc drops what is typed and not saved yet; a field already saved on leaving it stays saved.
+async function cancelObsEdit() {
+  obsHost.value.value = hostSaved.value
+  obsPort.value.value = portSaved.value
+  obsPassword.value.value = passwordSaved.value
+  await leaveObsEdit()
+}
+
+async function leaveObsEdit() {
   obsEditing.value = false
   await nextTick()
   obsEditBtn.value?.$el.focus()

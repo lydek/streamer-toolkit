@@ -108,6 +108,22 @@ describe('SettingsView', () => {
     wrapper.unmount()
   })
 
+  it('drops the OBS field being typed on Esc and saves nothing, even as focus leaves it', async () => {
+    client.PUT.mockResolvedValue(ok())
+    const wrapper = await mountSettings('connections')
+    await wrapper.get('#obs-edit').trigger('click')
+    await flushPromises()
+    await wrapper.get('#obs-host').setValue('typo-pc')
+    await wrapper.get('#obs-host').trigger('keydown', { key: 'Escape' })
+    await wrapper.get('#obs-host').trigger('blur')
+    await flushPromises()
+    expect(client.PUT).not.toHaveBeenCalled()
+    expect(wrapper.get('#obs-form').isVisible()).toBe(false)
+    expect((wrapper.get('#obs-host').element as HTMLInputElement).value).toBe('127.0.0.1')
+    expect(document.activeElement?.id).toBe('obs-edit')
+    wrapper.unmount()
+  })
+
   it('updates the OBS card status from the live stream, not only from the first read', async () => {
     const router = testRouter([{ path: '/settings/:section?', component: SettingsView }])
     await router.push('/settings/connections')
