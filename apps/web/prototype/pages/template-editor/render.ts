@@ -2,18 +2,21 @@
 // TemplateCanvas.vue's sandboxed frame, never in the admin document, so the streamer's extra CSS cannot reach the app.
 // Every value that can be typed goes through `esc`.
 import { type Adv, FIELD, IMG, KINDS, type Layer, WORDS, type WordKind, fontCss } from './model'
+import { t } from './i18n'
 import { type Draft, type Sel, cardContent, chatEvents, words } from './store'
 
-export const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
-const fill = (t: string) => t.replaceAll('#觀眾#', '小魚').replaceAll('#章數#', '7').replaceAll('#次數#', '47').replaceAll('#格數#', '10')
+export const esc = (text: string) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+// The variables are stored as the app's card style stores them (cardStyle.ts), so they are not translated.
+const fill = (text: string) => text.replaceAll('#觀眾#', '小魚').replaceAll('#章數#', '7').replaceAll('#次數#', '47').replaceAll('#格數#', '10')
 const EFFECT: Record<string, string> = { none: 'none', stroke: '0 0 0.12em #000, 0 0 0.12em #000, 0 0 0.12em #000', shadow: '0 0.08em 0.25em #000c' }
 
 export const selQuery = (s: Sel) => (s.t === 'l' ? `[data-layer="${s.id}"]` : `[data-part="${s.id}"]`)
 export const keyOf = (s: Sel) => `${s.t}:${s.id}`
-export const layerName = (l: Layer) => (l.type === 'image' ? l.file! : l.text!.slice(0, 12) || '文字')
+const LAYER_NAME_CHARS = 12
+export const layerName = (l: Layer) => (l.type === 'image' ? l.file! : l.text!.slice(0, LAYER_NAME_CHARS) || t('templateEditor.layers.textName'))
 export const partOf = (st: Draft, id: string) => KINDS[st.kind].parts.find((p) => p.id === id)!
 export const layerOf = (st: Draft, id: string) => st.layers.find((l) => l.id === id)!
-export const nameOf = (st: Draft, s: Sel | null) => (!s ? '整體' : s.t === 'l' ? layerName(layerOf(st, s.id)) : partOf(st, s.id).label)
+export const nameOf = (st: Draft, s: Sel | null) => (!s ? t('templateEditor.layers.whole') : s.t === 'l' ? layerName(layerOf(st, s.id)) : partOf(st, s.id).label)
 
 /** The wording split at its variables: each field value goes in as text, a field the kind lacks stays as typed. */
 export function wordsHtml(o: WordKind, kind: string, name: (value: string) => string): string {
@@ -61,10 +64,11 @@ const MIX: (Msg | { ev: string })[] = [
   msg('小雨', '#a5b4fc', '#2f4b5a', ['subscriber'], '醒目訊息：生日快樂！', { highlighted: true }),
   { ev: 'raid' },
 ]
-export const ROLES: [string, string][] = [['broadcaster', '實況主'], ['moderator', '管理員'], ['vip', 'VIP'], ['role-r1', '繪師'], ['role-r2', '老觀眾'], ['subscriber', '訂閱者']] // priority order, highest first
-const ROLE_ORDER = ['subscriber', 'role-r2', 'role-r1', 'vip', 'moderator', 'broadcaster'] // later wins when a viewer has several
 export const CUSTOM_ROLES: Record<string, [string, string]> = { 'role-r1': ['繪師', '#f472b6'], 'role-r2': ['老觀眾', '#facc15'] }
-const BADGE: Record<string, string> = { broadcaster: '主', moderator: 'M', vip: 'V', subscriber: 'S' }
+// Priority order, highest first.
+export const ROLES: [string, string][] = ['broadcaster', 'moderator', 'vip', 'role-r1', 'role-r2', 'subscriber'].map((r) => [r, CUSTOM_ROLES[r]?.[0] ?? t(`templateEditor.roles.${r}`)])
+const ROLE_ORDER = ['subscriber', 'role-r2', 'role-r1', 'vip', 'moderator', 'broadcaster'] // later wins when a viewer has several
+const BADGE: Record<string, string> = { broadcaster: t('templateEditor.card.broadcasterBadge'), moderator: 'M', vip: 'V', subscriber: 'S' }
 const EV_ICON: Record<string, string> = { follow: 'pi-heart-fill', sub: 'pi-star-fill', raid: 'pi-users', redeem: 'pi-gift' }
 const A_ICON: Record<string, string> = { follow: 'pi-heart-fill', subscribe: 'pi-star-fill', resubscribe: 'pi-star-fill', gift: 'pi-gift', cheer: 'pi-bolt', raid: 'pi-users', hypetrain: 'pi-bolt', shared: 'pi-link', charity: 'pi-heart' }
 const A_MSG: Record<string, string> = { resubscribe: '最喜歡這裡了', cheer: '主播今天也好好聽！' }
@@ -136,7 +140,7 @@ function body(st: Draft): string {
     `<div class="te-fill" data-anim="${v.anim}" style="display:flex;flex-direction:column;gap:${cq(14)};padding:${cq(28)};border-radius:${cq(v.radius!)};background:${v.bgImg ? `${IMG[v.bgImg]},` : ''}${rgba(v.cardBg!, v.cardAlpha!)};font-family:${fontCss(v.font)}">` +
     `<div style="display:flex;align-items:center;gap:${cq(12)}">${on('avatarOn') ? `<span class="avatar" data-part="avatar" style="background:#3a3f6b;width:${cq(v.avatarSize!)};height:${cq(v.avatarSize!)};font-size:${cq(v.avatarSize! * 0.46)}">魚</span>` : ''}` +
     `<div style="display:grid;margin-right:auto"><b data-part="title" style="color:${v.titleColor};font-size:${cq(v.titleSize!)}">${esc(fill(cardContent.title))}</b>${on('descOn') ? `<small data-part="desc" style="color:${v.descColor};font-size:${cq(15)}">${esc(fill(cardContent.sub))}</small>` : ''}</div>` +
-    `<span data-part="plus" style="color:${rep ? '#94a3b8' : v.plusColor};font-size:${cq(rep ? 16 : 28)};font-weight:800">${rep ? '今天已打卡' : stamped === 10 ? '集滿！' : '+1'}</span></div>` +
+    `<span data-part="plus" style="color:${rep ? '#94a3b8' : v.plusColor};font-size:${cq(rep ? 16 : 28)};font-weight:800">${rep ? esc(t('templateEditor.card.checkedIn')) : stamped === 10 ? esc(t('templateEditor.card.full')) : '+1'}</span></div>` +
     `<div class="te-stamps" data-part="stamps" style="grid-template-columns:repeat(${cols},${cq(stamp)});gap:${cq(8)}">${stamps}</div></div>`
   )
 }
@@ -188,7 +192,8 @@ function roleCss(st: Draft) {
   return rules + (bg.length ? `:is(${bg.map((r) => q(r, 'msg')).join(', ')}) { background: color-mix(in srgb, var(--role-msg-bg, ${st.vals.msgBg}) calc(var(--role-msg-alpha, ${st.vals.msgAlpha}) * 1%), transparent); }` : '')
 }
 
-export const tooBig = (css: string) => new Blob([css]).size > 65536
+export const MAX_CSS_BYTES = 64 * 1024
+export const tooBig = (css: string) => new Blob([css]).size > MAX_CSS_BYTES
 
 /** What frame.js draws, as plain data for postMessage. */
 export function scene(st: Draft) {

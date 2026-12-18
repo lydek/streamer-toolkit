@@ -14,8 +14,8 @@
       @keydown.backspace="erase"
     />
     <div v-if="open" class="pop">
-      <div class="chips" role="group" aria-label="插入變數">
-        <button v-for="n in chips" :key="n" type="button" class="var" :title="`插入 ${wrap(n)}`" @mousedown.prevent @click="insert(n)">{{ n }}</button>
+      <div class="chips" role="group" :aria-label="t('templateEditor.variables.insert')">
+        <button v-for="n in chips" :key="n" type="button" class="var" :title="t('templateEditor.variables.insertOne', { name: wrap(n) })" @mousedown.prevent @click="insert(n)">{{ n }}</button>
       </div>
       <p class="prev" :class="{ muted: !model }" aria-hidden="true">
         <template v-for="(p, i) in pieces" :key="i"><span v-if="p.name !== undefined" class="var" :class="{ bad: !p.ok }">{{ p.ok ? p.name : p.text }}</span><template v-else>{{ p.text }}</template></template>
@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useAttrs } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 defineOptions({ inheritAttrs: false })
 /** `chips` are the names offered; `names` other spellings accepted. `hash` writes #name# (check-in card) instead of {name}. */
@@ -34,6 +35,7 @@ const props = defineProps<{ chips: string[]; names?: string[]; hash?: boolean }>
 const emit = defineEmits<{ commit: [] }>()
 const model = defineModel<string>({ required: true })
 const attrs = useAttrs()
+const { t } = useI18n()
 
 const field = ref<HTMLInputElement>()
 const open = ref(false)
@@ -55,7 +57,7 @@ const pieces = computed(() => {
 })
 const warn = computed(() => {
   const bad = [...new Set(pieces.value.filter((p) => p.name !== undefined && !p.ok).map((p) => p.text))]
-  return bad.length ? `${bad.join('、')} 不是這個欄位的變數，會照原樣顯示。` : ''
+  return bad.length ? t('templateEditor.variables.unknown', { names: bad.join('、') }) : ''
 })
 
 function enter() {

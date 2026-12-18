@@ -1,0 +1,397 @@
+{
+  "templateEditor": {
+    "toolbar": {
+      "back": "返回",
+      "template": "樣板",
+      "builtinTag": "{kind} · 內建",
+      "more": "更多",
+      "apply": "套用到 OBS"
+    },
+    "banner": {
+      "builtin": "內建樣板不能直接改；第一次修改時會自動複製成「{name}」。",
+      "copied": "已複製成「{name}」，改的是這份。",
+      "broken": "本機檔案有問題，修好才能套用：",
+      "undeclared": "{file} 第 {line} 行第 {column} 欄：{part} 沒有在 {manifest} 宣告",
+      "forbidden": "{file} 第 {line} 行第 {column} 欄：不能用 {attribute} 屬性"
+    },
+    "layers": {
+      "addGroup": "加圖層",
+      "image": "圖片",
+      "text": "文字",
+      "addImage": "加圖片",
+      "addText": "加文字",
+      "title": "圖層",
+      "whole": "整體",
+      "parts": "部位",
+      "show": "顯示「{name}」",
+      "forward": "「{name}」往前",
+      "backward": "「{name}」往後",
+      "delete": "刪除「{name}」",
+      "deleted": "已刪除圖層。",
+      "textName": "文字"
+    },
+    "help": {
+      "title": "樣板格式",
+      "files": "檔案",
+      "manifest": "{file}：名稱、部位（{parts}）、變數（{vars}）、自訂圖層（{layers}）",
+      "markup": "{file}：用 {field}、{list}、{part} 標出欄位、清單和部位",
+      "styles": "{style}；{vars} 和 {layout} 由編輯器寫，{custom} 是附加 CSS",
+      "generated": "{layoutCss} 由 Toolkit 依 {layout} 產生，手改會被覆蓋",
+      "assets": "圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）",
+      "no": "不行",
+      "noList": "{js}、{script}、{on} 屬性、{javascript}、{iframe} {base} {meta}、SVG、Windows 不能用的檔名（例如 {con}）",
+      "chat": "聊天室",
+      "chatRoles": "每則訊息帶 {roles}（{broadcaster}、{moderator}、{vip}、{subscriber}、{custom}）、{first}、{bits}、{highlighted}；事件行寫在 {template}，每則帶 {kind}。附加 CSS 可以用這些屬性選取特定身分或事件",
+      "size": "大小",
+      "sizeText": "zip 最多 {zip} MB、{files} 個檔案，解開後最多 {unpacked} MB",
+      "how": "做法",
+      "howText": "按「開啟樣板資料夾」用自己的編輯器改，存檔後預覽馬上更新；按「套用到 OBS」才會上直播",
+      "close": "關閉"
+    },
+    "history": {
+      "title": "版本",
+      "note": "保留最近 {n} 次套用。還原會直接套用到 OBS。",
+      "onAir": "OBS 正在用",
+      "restore": "還原",
+      "none": "還沒套用過。",
+      "restored": "已還原到 {at} 的版本，OBS 已更新。"
+    },
+    "nameDialog": {
+      "label": "名稱",
+      "cancel": "取消",
+      "confirm": "確定"
+    },
+    "wording": {
+      "title": "「{name}」的文字",
+      "sharedAlerts": "所有特效樣板共用，存檔後馬上生效。",
+      "sharedChat": "所有聊天室樣板共用，存檔後馬上生效。",
+      "label": "文字",
+      "reset": "用內建文字",
+      "cancel": "取消",
+      "save": "儲存",
+      "saved": "已儲存「{name}」的文字，OBS 馬上使用。"
+    },
+    "status": {
+      "broken": "檔案有錯",
+      "cssTooBig": "附加 CSS 太大",
+      "tall": "文字超出畫面",
+      "dirty": "有未套用的變更",
+      "applied": "已套用"
+    },
+    "menu": {
+      "history": "版本",
+      "rename": "重新命名",
+      "saveAs": "另存新樣板",
+      "copyUrl": "複製 OBS 網址",
+      "export": "匯出",
+      "discard": "捨棄未套用的變更"
+    },
+    "toast": {
+      "applied": "已把「{name}」套用到 OBS。",
+      "renamed": "已改名為「{name}」。",
+      "savedAs": "已另存成「{name}」，原樣板不變。",
+      "exported": "已匯出「{name}.zip」。",
+      "discarded": "已捨棄未套用的變更，按復原可以拿回來。",
+      "urlFresh": "「{name}」還沒套用過，先套用到 OBS，這個網址才會有內容。",
+      "urlCopied": "已複製「{name}」的 OBS 網址，貼到 OBS 的瀏覽器來源就會用這個樣板。",
+      "added": "已把 {file} 加進樣板。",
+      "removed": "已刪除 {file}。",
+      "folderOpened": "已在檔案總管開啟樣板資料夾。",
+      "eventOn": "已開啟「{name}」，OBS 聊天室馬上顯示。",
+      "eventOff": "已關閉「{name}」，OBS 聊天室馬上不顯示。"
+    },
+    "panel": {
+      "position": "位置",
+      "boxWidth": "框寬",
+      "size": "大小",
+      "width": "寬",
+      "height": "高",
+      "canvas": "畫面 {w} × {h}",
+      "align": "對齊",
+      "margin": "邊距",
+      "resetPlace": "重設位置",
+      "offset": "位移",
+      "offsetAxis": "位移 {axis}",
+      "custom": "自訂{name}",
+      "upload": "上傳",
+      "event": "事件",
+      "showInObs": "在 OBS 顯示",
+      "showEventInObs": "在 OBS 聊天室顯示「{name}」",
+      "text": "文字",
+      "textOf": "{name}的文字",
+      "edit": "修改",
+      "editTextOf": "修改「{name}」的文字",
+      "advanced": "進階樣式",
+      "opacity": "不透明度",
+      "resetStyle": "重設樣式",
+      "cssForLayer": "在附加 CSS 寫這個圖層",
+      "cssForPart": "在附加 CSS 寫這個部位",
+      "roles": "身分樣式",
+      "role": "身分",
+      "roleChanged": "{name}（已改）",
+      "nameColor": "名字顏色",
+      "textColor": "內文顏色",
+      "msgBg": "底色",
+      "override": "改{name}",
+      "overrideAlpha": "改底色不透明度",
+      "bgAlpha": "底色不透明度",
+      "icon": "圖示",
+      "noIcon": "不用",
+      "resetRole": "重設這個身分",
+      "assets": "素材",
+      "inUse": "「{name}」使用中，不能刪除",
+      "delete": "刪除「{name}」",
+      "noAssets": "沒有素材。",
+      "extraCss": "附加 CSS",
+      "cssTooBig": "附加 CSS 超過 {max} KB，沒有套用。",
+      "openFolder": "開啟樣板資料夾",
+      "formatHelp": "格式說明"
+    },
+    "align": {
+      "tl": "左上",
+      "tc": "上方置中",
+      "tr": "右上",
+      "ml": "左側置中",
+      "mc": "正中間",
+      "mr": "右側置中",
+      "bl": "左下",
+      "bc": "下方置中",
+      "br": "右下"
+    },
+    "adv": {
+      "padding": "內距",
+      "vertical": "上下",
+      "horizontal": "左右",
+      "padY": "內距上下",
+      "padX": "內距左右",
+      "border": "外框線",
+      "width": "寬",
+      "borderWidth": "外框線寬",
+      "borderColor": "外框線顏色",
+      "borderStyle": "外框線樣式",
+      "solid": "實線",
+      "dashed": "虛線",
+      "dotted": "點線",
+      "shadow": "陰影",
+      "shadowX": "陰影 X",
+      "shadowY": "陰影 Y",
+      "blur": "模糊",
+      "shadowBlur": "陰影模糊",
+      "shadowColor": "陰影顏色",
+      "letterSpacing": "字距",
+      "lineHeight": "行高",
+      "times": "倍",
+      "textAlign": "文字對齊",
+      "unchanged": "不變",
+      "left": "靠左",
+      "center": "置中",
+      "right": "靠右",
+      "rotate": "旋轉",
+      "degrees": "度"
+    },
+    "stage": {
+      "preview": "預覽",
+      "sample": "範例資料",
+      "replay": "重播",
+      "undo": "復原",
+      "undoKey": "復原（Ctrl+Z）",
+      "redo": "重做",
+      "redoKey": "重做（Ctrl+Y）",
+      "backgrounds": "畫布背景",
+      "dark": "深色棋盤",
+      "light": "淺色棋盤",
+      "reference": "參考底圖",
+      "changeReference": "換一張參考底圖",
+      "canvas": "樣板畫布",
+      "mover": "{name}（方向鍵移動）",
+      "referenceType": "參考底圖只收 PNG、JPG、GIF、WebP。",
+      "referenceTooBig": "參考底圖最多 {max} MB。"
+    },
+    "variables": {
+      "insert": "插入變數",
+      "insertOne": "插入 {name}",
+      "unknown": "{names} 不是這個欄位的變數，會照原樣顯示。"
+    },
+    "fields": {
+      "user": "觀眾",
+      "tier": "方案",
+      "months": "月數",
+      "count": "數量",
+      "viewers": "人數",
+      "reward": "獎勵",
+      "level": "等級",
+      "channel": "頻道",
+      "amount": "金額"
+    },
+    "events": {
+      "alerts": {
+        "follow": {
+          "label": "追隨",
+          "text": "{'{'}觀眾{'}'} 追隨了！"
+        },
+        "subscribe": {
+          "label": "新訂閱",
+          "text": "{'{'}觀眾{'}'} 訂閱了 {'{'}方案{'}'}"
+        },
+        "resubscribe": {
+          "label": "續訂",
+          "text": "{'{'}觀眾{'}'} 續訂了 {'{'}月數{'}'} 個月！"
+        },
+        "gift": {
+          "label": "送禮訂閱",
+          "text": "{'{'}觀眾{'}'} 送了 {'{'}數量{'}'} 份訂閱！"
+        },
+        "cheer": {
+          "label": "小奇點",
+          "text": "{'{'}觀眾{'}'} 送出 {'{'}數量{'}'} 小奇點"
+        },
+        "raid": {
+          "label": "揪團",
+          "text": "{'{'}觀眾{'}'} 帶著 {'{'}人數{'}'} 人揪團"
+        },
+        "hypetrain": {
+          "label": "熱力列車",
+          "text": "熱力列車第 {'{'}等級{'}'} 級！"
+        },
+        "shared": {
+          "label": "共享聊天",
+          "text": "和 {'{'}頻道{'}'} 開始共享聊天"
+        },
+        "charity": {
+          "label": "慈善捐款",
+          "text": "{'{'}觀眾{'}'} 捐了 {'{'}金額{'}'}"
+        }
+      },
+      "chat": {
+        "follow": {
+          "label": "追隨",
+          "text": "{'{'}觀眾{'}'} 追隨了"
+        },
+        "sub": {
+          "label": "訂閱",
+          "text": "{'{'}觀眾{'}'} 訂閱了"
+        },
+        "raid": {
+          "label": "揪團",
+          "text": "{'{'}觀眾{'}'} 帶 {'{'}人數{'}'} 人來了"
+        },
+        "redeem": {
+          "label": "點數兌換",
+          "text": "{'{'}觀眾{'}'} 兌換了「{'{'}獎勵{'}'}」"
+        }
+      }
+    },
+    "anims": {
+      "slide": "滑入",
+      "fade": "淡入",
+      "pop": "彈出",
+      "none": "沒有動畫"
+    },
+    "strokes": {
+      "none": "無",
+      "stroke": "描邊",
+      "shadow": "陰影"
+    },
+    "kinds": {
+      "chat": "聊天室",
+      "alerts": "特效",
+      "checkin": "打卡卡片"
+    },
+    "samples": {
+      "three": "3 則訊息",
+      "eight": "8 則訊息",
+      "long": "長名字和表情",
+      "mix": "身分和事件",
+      "new": "打卡成功 +1",
+      "repeat": "今天已打過",
+      "full": "剛好集滿"
+    },
+    "vars": {
+      "color": "顏色",
+      "bold": "粗體",
+      "font": "字型",
+      "background": "背景",
+      "backgroundAlpha": "背景不透明度",
+      "backgroundImage": "背景圖",
+      "none": "不用",
+      "gap": "訊息間距",
+      "flow": "新訊息",
+      "msgBg": "底色",
+      "opacity": "不透明度",
+      "radius": "圓角",
+      "show": "顯示",
+      "position": "位置",
+      "twitchColor": "用觀眾的 Twitch 顏色",
+      "defaultColor": "預設顏色",
+      "fontSize": "字級",
+      "effect": "效果",
+      "textEffect": "文字效果",
+      "entrance": "進場動畫",
+      "layout": "排列",
+      "image": "圖片",
+      "builtinIcon": "內建圖示",
+      "size": "大小",
+      "pattern": "圖案",
+      "star": "星星",
+      "shape": "形狀",
+      "content": "內容"
+    },
+    "opts": {
+      "bottom": "在下面",
+      "top": "在上面",
+      "left": "左邊",
+      "right": "右邊",
+      "col": "直的",
+      "row": "橫的",
+      "circle": "圓形",
+      "square": "方形"
+    },
+    "parts": {
+      "msg": "訊息框",
+      "avatar": "頭像",
+      "badge": "徽章",
+      "name": "名稱",
+      "roleTag": "身分組標籤",
+      "text": "內文",
+      "event": "事件框",
+      "eventIcon": "事件圖示",
+      "eventTitle": "事件文字",
+      "nameInEvent": "事件裡的名字",
+      "nameInTitle": "標題裡的名字",
+      "card": "外框",
+      "icon": "圖示",
+      "title": "標題",
+      "message": "留言",
+      "desc": "說明",
+      "stamps": "印章",
+      "plus": "+1 標記"
+    },
+    "builtin": {
+      "default": "預設",
+      "compact": "精簡單行",
+      "bubble": "泡泡",
+      "banner": "橫幅",
+      "text": "純文字",
+      "simple": "簡約",
+      "journal": "手帳"
+    },
+    "roles": {
+      "broadcaster": "實況主",
+      "moderator": "管理員",
+      "vip": "VIP",
+      "subscriber": "訂閱者"
+    },
+    "card": {
+      "broadcasterBadge": "主",
+      "checkedIn": "今天已打卡",
+      "full": "集滿！",
+      "title": "#觀眾# 的集點卡",
+      "sub": "集滿 #格數# 格換一首點歌"
+    },
+    "copy": {
+      "suffix": "的副本"
+    },
+    "today": "今天 {time}",
+    "newText": "今天也要開心"
+  }
+}

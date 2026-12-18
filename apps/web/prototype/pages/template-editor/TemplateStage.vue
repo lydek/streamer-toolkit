@@ -1,23 +1,23 @@
 <template>
-  <section class="prev" aria-label="預覽">
+  <section class="prev" :aria-label="t('templateEditor.stage.preview')">
     <div class="tools">
-      <Select :model-value="state.sample" :options="options(k.samples)" option-label="label" option-value="value" aria-label="範例資料" @update:model-value="pickSample" />
-      <Button label="重播" icon="pi pi-replay" severity="secondary" @click="replay++" />
+      <Select :model-value="state.sample" :options="options(k.samples)" option-label="label" option-value="value" :aria-label="t('templateEditor.stage.sample')" @update:model-value="pickSample" />
+      <Button :label="t('templateEditor.stage.replay')" icon="pi pi-replay" severity="secondary" @click="replay++" />
       <span class="tools-end">
-        <Button icon="pi pi-undo" text severity="secondary" aria-label="復原" title="復原（Ctrl+Z）" :disabled="!state.undo.length && !state.pending" @click="step(state, -1)" />
-        <Button icon="pi pi-undo flip" text severity="secondary" aria-label="重做" title="重做（Ctrl+Y）" :disabled="!state.redo.length" @click="step(state, 1)" />
-        <span class="bgs" role="group" aria-label="畫布背景">
-          <Button icon="pi pi-moon" text severity="secondary" aria-label="深色棋盤" title="深色棋盤" :aria-pressed="bg === ''" @click="bg = ''" />
-          <Button icon="pi pi-sun" text severity="secondary" aria-label="淺色棋盤" title="淺色棋盤" :aria-pressed="bg === 'light'" @click="bg = 'light'" />
-          <Button icon="pi pi-image" text severity="secondary" aria-label="參考底圖" title="參考底圖" :aria-pressed="bg === 'ref'" @click="refImage ? (bg = 'ref') : file?.click()" />
-          <Button v-if="bg === 'ref'" icon="pi pi-refresh" text severity="secondary" aria-label="換一張參考底圖" title="換一張參考底圖" @click="file?.click()" />
+        <Button icon="pi pi-undo" text severity="secondary" :aria-label="t('templateEditor.stage.undo')" :title="t('templateEditor.stage.undoKey')" :disabled="!state.undo.length && !state.pending" @click="step(state, -1)" />
+        <Button icon="pi pi-undo flip" text severity="secondary" :aria-label="t('templateEditor.stage.redo')" :title="t('templateEditor.stage.redoKey')" :disabled="!state.redo.length" @click="step(state, 1)" />
+        <span class="bgs" role="group" :aria-label="t('templateEditor.stage.backgrounds')">
+          <Button icon="pi pi-moon" text severity="secondary" :aria-label="t('templateEditor.stage.dark')" :title="t('templateEditor.stage.dark')" :aria-pressed="bg === ''" @click="bg = ''" />
+          <Button icon="pi pi-sun" text severity="secondary" :aria-label="t('templateEditor.stage.light')" :title="t('templateEditor.stage.light')" :aria-pressed="bg === 'light'" @click="bg = 'light'" />
+          <Button icon="pi pi-image" text severity="secondary" :aria-label="t('templateEditor.stage.reference')" :title="t('templateEditor.stage.reference')" :aria-pressed="bg === 'ref'" @click="refImage ? (bg = 'ref') : file?.click()" />
+          <Button v-if="bg === 'ref'" icon="pi pi-refresh" text severity="secondary" :aria-label="t('templateEditor.stage.changeReference')" :title="t('templateEditor.stage.changeReference')" @click="file?.click()" />
         </span>
         <input ref="file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden @change="pickRef" />
       </span>
     </div>
     <div class="stage" :class="state.kind">
       <div class="frame" :class="bg" :style="{ aspectRatio: k.ratio, backgroundImage: bg === 'ref' ? `url('${refImage}')` : undefined }">
-        <TemplateCanvas ref="canvas" :state="state" title="樣板畫布" :selected="state.sel ? selQuery(state.sel) : undefined" :handle="resizable(state, state.sel)" :replay="replay" @painted="painted" />
+        <TemplateCanvas ref="canvas" :state="state" :title="t('templateEditor.stage.canvas')" :selected="state.sel ? selQuery(state.sel) : undefined" :handle="resizable(state, state.sel)" :replay="replay" @painted="painted" />
         <!-- The frame takes no pointer: this layer does the pointing, dragging and arrow keys, on what the frame
              reported. -->
         <div ref="hit" class="hit" :style="{ cursor }" @pointerdown="down" @pointermove="hover" @pointerleave="mark(-1)" @dblclick="rename">
@@ -27,7 +27,7 @@
             type="button"
             class="mover"
             :style="b.style"
-            :aria-label="`${nameOf(state, b.sel)}（方向鍵移動）`"
+            :aria-label="t('templateEditor.stage.mover', { name: nameOf(state, b.sel) })"
             @keydown="arrow($event, b.sel)"
           ></button>
         </div>
@@ -41,6 +41,7 @@ import Button from 'openvue/button'
 import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { boxOf, movable, offOf, resizable, sameSel, select, setBox, setOff, setSize, step } from './editor'
 import { KINDS, type Opt, type WordKind } from './model'
 import { type Measured, type Node, layerOf, nameOf, partOf, selQuery } from './render'
@@ -50,6 +51,8 @@ import TemplateCanvas from './TemplateCanvas.vue'
 const props = defineProps<{ state: Draft }>()
 const emit = defineEmits<{ words: [WordKind, string]; tall: [boolean] }>()
 const toast = useToast()
+const { t } = useI18n()
+const MAX_REF_IMAGE_BYTES = 20 * 1024 * 1024
 const k = computed(() => KINDS[props.state.kind])
 const options = (list: Opt[]) => list.map(([value, label]) => ({ value, label }))
 const replay = ref(0)
@@ -205,8 +208,8 @@ function pickRef(e: Event) {
   input.value = ''
   if (!f) return
   const warn = (summary: string) => toast.add({ severity: 'warn', summary, life: 4000 })
-  if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) return warn('參考底圖只收 PNG、JPG、GIF、WebP。')
-  if (f.size > 20 * 1024 * 1024) return warn('參考底圖最多 20 MB。')
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) return warn(t('templateEditor.stage.referenceType'))
+  if (f.size > MAX_REF_IMAGE_BYTES) return warn(t('templateEditor.stage.referenceTooBig', { max: MAX_REF_IMAGE_BYTES / 1024 / 1024 }))
   reader?.abort()
   reader = new FileReader()
   reader.onload = () => {

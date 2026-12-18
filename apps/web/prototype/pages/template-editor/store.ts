@@ -1,6 +1,7 @@
 // The streamer's template library and each template's draft, shared by the cards on the settings pages and the editor.
 // Memory only, like the rest of the prototype: a reload starts over.
 import { reactive } from 'vue'
+import { t } from './i18n'
 import { type Adv, BLANK, type Box, type Entry, KINDS, type Kind, type Layer, type Point, TEMPLATES, type Val, type Variant, type WordKind } from './model'
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -63,15 +64,16 @@ export const words = reactive<Record<WordKind, Record<string, string>>>({ alerts
 /** Which events the OBS chat shows (the chat settings decide). */
 export const chatEvents = reactive<Record<string, boolean>>({ follow: false, sub: false, raid: false, redeem: false })
 /** 卡片內容 of the check-in card, which every card template shows. */
-export const cardContent = reactive({ title: '#觀眾# 的集點卡', sub: '集滿 #格數# 格換一首點歌', cols: 5 })
+export const cardContent = reactive({ title: t('templateEditor.card.title'), sub: t('templateEditor.card.sub'), cols: 5 })
 
 export const kindOf = (key: string) => key.slice(0, key.indexOf(':')) as Kind
 export const keysOf = (kind: Kind) => library.order.filter((key) => kindOf(key) === kind)
 export const nameOfTemplate = (key: string) => library.drafts[key]?.name ?? library.entries[key]?.name ?? ''
 /** 「X的副本」, then 「X的副本 2」, 「X的副本 3」: a copy of a copy counts on from the same X. */
 export function copyName(name: string, taken: string[]) {
-  const from = name.replace(/(?: ?的副本(?: \d+)?)+$/, '') || name
-  const first = `${from}${/[A-Za-z0-9]$/.test(from) ? ' ' : ''}的副本`
+  const suffix = t('templateEditor.copy.suffix')
+  const from = name.replace(new RegExp(`(?: ?${suffix}(?: \\d+)?)+$`), '') || name
+  const first = `${from}${/[A-Za-z0-9]$/.test(from) ? ' ' : ''}${suffix}`
   let out = first
   for (let n = 2; taken.includes(out); n++) out = `${first} ${n}`
   return out
@@ -79,8 +81,8 @@ export function copyName(name: string, taken: string[]) {
 export const copyOf = (kind: Kind, name: string) => copyName(name, keysOf(kind).map(nameOfTemplate))
 export const urlToast = (name: string, fresh: boolean) =>
   fresh
-    ? { severity: 'info', summary: `「${name}」還沒套用過，先套用到 OBS，這個網址才會有內容。`, life: 5000 }
-    : { severity: 'success', summary: `已複製「${name}」的 OBS 網址，貼到 OBS 的瀏覽器來源就會用這個樣板。`, life: 5000 }
+    ? { severity: 'info', summary: t('templateEditor.toast.urlFresh', { name }), life: 5000 }
+    : { severity: 'success', summary: t('templateEditor.toast.urlCopied', { name }), life: 5000 }
 
 export function newKey(kind: Kind) {
   let n = 1
