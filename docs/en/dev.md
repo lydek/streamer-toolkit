@@ -1,4 +1,4 @@
-<!-- source: docs/dev.md source-sha256: c4628f1266221afa84c9d1f97efa7ed96f8b9851a478e5f45cf9ba894e9bfa18 -->
+<!-- source: docs/dev.md source-sha256: 2228aa4f71872026299188db7e4aa1644e736657d725b2d1c48c1a7a2e5d4b33 -->
 [繁體中文](../dev.md) | **English**
 
 # Development

@@ -1,4 +1,4 @@
-<!-- source: docs/decisions.md source-sha256: 55e83aef0b4d47903075eb750f6998ade9dafbacc87921f16abf228a00a4fc60 -->
+<!-- source: docs/decisions.md source-sha256: 4b34595a4f5b18b878e6fe9ab4ba3bb7c7b62453e57bfb4c159385ff7e9cf488 -->
 [繁體中文](../decisions.md) | **English**
 
 # Technical decisions
