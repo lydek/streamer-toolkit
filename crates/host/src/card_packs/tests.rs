@@ -115,15 +115,54 @@ fn types_and_magic_bytes_are_checked_and_svg_is_refused() {
         let mut files = good();
         files.push((name, bytes));
         let r = refused_with(&files);
-        assert_eq!(r.code, "card_pack.invalid", "{name}");
-        assert!(r.detail.starts_with(name), "{name}: {}", r.detail);
+        let code = if name == "x.png" {
+            "card_pack.content_mismatch"
+        } else {
+            "card_pack.type_not_allowed"
+        };
+        assert_eq!(r, refused(code, name));
+    }
+}
+
+#[test]
+fn what_is_missing_or_unreadable_is_named_by_its_own_code() {
+    for missing in ["pack.json", "index.html"] {
+        let mut files = good();
+        files.retain(|(n, _)| *n != missing);
+        assert_eq!(
+            refused_with(&files),
+            refused("card_pack.missing_file", missing)
+        );
+    }
+    let long = format!(r#"{{"name": "{}"}}"#, "字".repeat(NAME_MAX + 1));
+    for (json, refusal) in [
+        (r#"{"title": "x"}"#, refused("card_pack.no_name", "")),
+        (
+            r#"{"name": " "}"#,
+            refused("card_pack.name_length", "").over(100),
+        ),
+        (&long, refused("card_pack.name_length", "").over(100)),
+    ] {
+        let mut files = good();
+        files[0] = ("pack.json", json.as_bytes());
+        assert_eq!(refused_with(&files), refusal, "{json}");
     }
     let mut files = good();
-    files.retain(|(n, _)| *n != "pack.json");
-    assert_eq!(refused_with(&files).detail, "pack.json is missing");
-    let mut files = good();
-    files[0] = ("pack.json", br#"{"title": "x"}"#);
-    assert_eq!(refused_with(&files).code, "card_pack.invalid");
+    files[1] = ("index.html", &[0xff, 0xfe]);
+    assert_eq!(
+        refused_with(&files),
+        refused("card_pack.not_utf8", "index.html")
+    );
+    assert_eq!(
+        read_pack(b"not a zip").unwrap_err(),
+        refused("card_pack.not_zip", "")
+    );
+    let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("{i}.css")).collect();
+    let files: Vec<(&str, &[u8])> = names.iter().map(|n| (n.as_str(), &b""[..])).collect();
+    assert_eq!(
+        refused_with(&files),
+        refused("card_pack.too_many_files", "").over(200)
+    );
 }
 
 #[test]
@@ -152,7 +191,10 @@ fn duplicate_names_are_refused_whatever_their_case() {
     while let Some(at) = zip.windows(10).position(|w| w == b"index.htmX") {
         zip[at..at + 10].copy_from_slice(b"index.html");
     }
-    assert_eq!(read_pack(&zip).unwrap_err().code, "card_pack.duplicate");
+    assert_eq!(
+        read_pack(&zip).unwrap_err(),
+        refused("card_pack.same_name", "")
+    );
 }
 
 #[test]
@@ -181,7 +223,7 @@ fn paths_never_leave_the_pack() {
         let mut files = good();
         files.push((name, b"x"));
         let r = refused_with(&files);
-        assert_eq!(r.code, "card_pack.invalid", "{name}");
+        assert_eq!(r, refused("card_pack.bad_path", name));
     }
 }
 
@@ -192,7 +234,10 @@ fn a_zip_bomb_stops_at_the_unpacked_limit() {
     files.push(("big.css", &zeros));
     let zip = zip_of(&files);
     assert!(zip.len() < MAX_ZIP_BYTES, "deflate makes it small");
-    assert_eq!(read_pack(&zip).unwrap_err().code, "card_pack.too_large");
+    assert_eq!(
+        read_pack(&zip).unwrap_err(),
+        refused("card_pack.unpacked_too_large", "").over(20)
+    );
 }
 
 #[tokio::test]

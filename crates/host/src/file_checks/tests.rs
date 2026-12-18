@@ -65,8 +65,12 @@ fn types_and_magic_bytes_are_checked_and_svg_is_refused() {
         ("x.html", b"<p>".as_slice()),
     ] {
         let r = asset_ok(name, bytes).unwrap_err();
-        assert_eq!(r.kind, Refused::Invalid, "{name}");
-        assert!(r.detail.starts_with(name), "{name}: {}", r.detail);
+        let kind = if name == "x.png" {
+            Refused::Content
+        } else {
+            Refused::Type
+        };
+        assert_eq!(r, refusal(kind, name), "{name}");
     }
     for (name, bytes) in [
         ("a.png", PNG),
