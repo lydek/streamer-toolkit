@@ -36,14 +36,6 @@ export async function measureUnmeasured(tracks: { id: string; duration_ms: numbe
   return saved
 }
 
-/** `m:ss`, or `h:mm:ss` from an hour up; negative, NaN or infinite counts as 0. */
-export function formatLength(ms: number) {
-  const s = Number.isFinite(ms) ? Math.max(0, Math.round(ms / 1000)) : 0
-  const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`
-}
-
 /** What the player is doing, in a line: the off-air warning while it would play without a music overlay in OBS. */
 export function playerLine(p: Schemas['BgmPlayerPayload']): string {
   const { t } = i18n.global

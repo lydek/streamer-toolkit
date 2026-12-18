@@ -238,7 +238,7 @@
           <p v-if="boardLoaded && !board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
           <ol v-else-if="board.sung.length" class="queue sung">
             <li v-for="r in board.sung" :key="r.id">
-              <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
+              <span class="n">{{ r.finished_at ? formatClock(r.finished_at) : '' }}</span>
               <span class="t copyable">
                 <b>{{ r.title }}</b>
                 <small class="muted">{{ detail(r) }}</small>
@@ -325,6 +325,7 @@ import { errorToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 import { filled, vFilled } from './validity'
+import { formatClock } from '../format'
 
 type Request = Schemas['RequestView']
 type Review = Schemas['ReviewView']
@@ -470,7 +471,6 @@ const matches = computed(() => {
 })
 const detail = (r: Request) =>
   [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random')].filter(Boolean).join(' · ')
-const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 
 // Only the latest read is shown (a change pushed over the socket and a button can read at the same time).
 let reads = 0

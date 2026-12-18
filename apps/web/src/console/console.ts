@@ -132,15 +132,6 @@ export function playingText(subject: Schemas['Subject']): string {
   return subject.viewer ? t(`queue.${subject.kind}`, { viewer: subject.viewer }) : t('queue.anonymous')
 }
 
-/** `h:mm:ss`, or `m:ss` under an hour; negative, NaN or infinite counts as 0. */
-export function duration(ms: number): string {
-  const total = Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : 0
-  const h = Math.floor(total / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = String(total % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
-}
-
 /** The next time the clock shows `hh:mm` (today, or tomorrow once it has passed), as an ISO timestamp. */
 export function nextAt(hhmm: string, now = new Date()): string | undefined {
   const match = /^(\d{1,2}):(\d{2})$/.exec(hhmm)

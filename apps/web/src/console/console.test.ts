@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CHAT_KEPT, applyLive, call, duration, emptyLive, errorText, nextAt, playingText, t } from './console'
+import { CHAT_KEPT, applyLive, call, emptyLive, errorText, nextAt, playingText, t } from './console'
+import { durationText } from '../clock'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -79,10 +80,10 @@ describe('the console page', () => {
     expect(playingText({ kind: 'card', viewer: 'Kai', slots: 10, stamps: 3 } as never)).toBe('Kai 的集點卡')
     expect(playingText({ kind: 'sound', viewer: 'Kai', sound: 'Bell' } as never)).toBe('Kai 的音效')
     expect(playingText({ kind: 'media', viewer: 'Kai', media: 'Clip' } as never)).toBe('Kai 的影片')
-    expect(duration(59_000)).toBe('0:59')
-    expect(duration(5_025_000)).toBe('1:23:45')
+    expect(durationText(59_000)).toBe('0:59')
+    expect(durationText(5_025_000)).toBe('1:23:45')
     for (const [ms, text] of [[0, '0:00'], [59_900, '0:59'], [3_600_000, '1:00:00'], [-5_000, '0:00'], [NaN, '0:00'], [Infinity, '0:00']] as const) {
-      expect(duration(ms), `${ms}`).toBe(text)
+      expect(durationText(ms), `${ms}`).toBe(text)
     }
     const now = new Date(2026, 10, 30, 21, 0, 0)
     expect(new Date(nextAt('22:30', now)!).getHours()).toBe(22)

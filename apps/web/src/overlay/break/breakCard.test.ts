@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type BreakCard, breakLeftMs, countdownText } from './breakCard'
+import { countdownText } from '../../clock'
+import { type BreakCard, breakLeftMs } from './breakCard'
 
 const card = (p: Partial<BreakCard>): BreakCard => ({
   shown: true,

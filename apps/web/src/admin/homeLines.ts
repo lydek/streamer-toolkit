@@ -9,6 +9,7 @@ import { GROUPS } from './tabs'
 import { playerLine } from './music'
 import { subjectText } from './queue'
 import type { RedemptionRecord } from './redemptions'
+import { formatNumber } from '../format'
 
 /*
  * The home tiles' one-line summaries that depend only on what they are given (the page passes `t`). The ones that
@@ -17,7 +18,7 @@ import type { RedemptionRecord } from './redemptions'
 type T = (key: string, values?: Record<string, unknown>) => string
 type Loaded<V> = { state: 'loading' | 'failed' } | ({ state: 'ready' } & V)
 
-export const count = (n: number) => n.toLocaleString('zh-TW')
+export const count = formatNumber
 
 export function checkinLine(c: Loaded<{ today: Schemas['CheckinToday'] }>, t: T): Line {
   if (c.state !== 'ready') return { state: c.state }

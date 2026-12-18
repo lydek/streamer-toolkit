@@ -4,7 +4,7 @@
     <ol class="entries">
       <li v-for="(e, i) in board.entries" :key="i">
         <span class="name">{{ e.name }}</span>
-        <span class="value">{{ e.value.toLocaleString('zh-TW') }}</span>
+        <span class="value">{{ formatNumber(e.value) }}</span>
       </li>
     </ol>
   </section>
@@ -17,6 +17,7 @@ import type { components } from '../../api/schema'
 import { followAppearance } from '../appearance'
 import type { Incoming } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
+import { formatNumber } from '../../format'
 
 type Boards = components['schemas']['LeaderboardPayload']
 

@@ -1,6 +1,7 @@
 import { i18n } from '../i18n'
 import { type Schemas, api, client } from './api'
 import type { Line } from './tiles'
+import { formatNumber } from '../format'
 
 /** Adds or takes one; the new value arrives as `counter.values`. */
 export const stepCounter = (id: string, delta: 1 | -1) =>
@@ -14,5 +15,5 @@ export function counterTile(counters: Schemas['CounterValue'][]): Line {
   const [first, ...rest] = counters
   if (!first) return { state: 'ready', text: t('counter.empty') }
   const text = rest.map((c) => t('counter.line', { name: c.name, value: c.value })).join('、')
-  return { state: 'ready', num: first.value.toLocaleString('zh-TW'), unit: first.name, text }
+  return { state: 'ready', num: formatNumber(first.value), unit: first.name, text }
 }

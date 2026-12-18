@@ -65,6 +65,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
+import { formatMinSec } from '../clock'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
 const props = withDefaults(
@@ -146,7 +147,7 @@ watch(
 onBeforeUnmount(() => window.clearInterval(clock))
 function codeLeft(expiresAt: number) {
   const s = Math.max(0, Math.ceil((expiresAt - now.value) / 1000))
-  return s ? t('twitch.expiresIn', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }) : t('twitch.expired')
+  return s ? t('twitch.expiresIn', { time: formatMinSec(s) }) : t('twitch.expired')
 }
 
 // Opens Twitch with this sign-in's code filled in; the command rejects with an error code, reported like an API error.

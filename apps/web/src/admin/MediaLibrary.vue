@@ -112,7 +112,7 @@ import ShownList from './ShownList.vue'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from './media'
-import { formatLength } from './music'
+import { formatLength } from '../clock'
 import { revealFocus } from './revealFocus'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */

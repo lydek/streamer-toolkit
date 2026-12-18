@@ -19,7 +19,7 @@
         </thead>
         <tbody>
           <tr v-for="r in items" :key="r.id">
-            <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ clock(r.occurredAt) }}</time></td>
+            <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ formatClock(r.occurredAt) }}</time></td>
             <td :data-label="t('alerts.recent.cols.what')" class="what">
               {{ alertTitle(r.payload) }}
               <span v-if="r.source === 'simulation'" class="tag">{{ t('alerts.recent.simulated') }}</span>
@@ -51,6 +51,7 @@ import { alertTitle } from '../overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
+import { formatClock } from '../format'
 
 const COMPACT_ROWS = 5
 /** As many as the Host keeps. */
@@ -105,11 +106,6 @@ useLiveEvents(2000, (msg) => {
   }
 })
 
-const two = (n: number) => String(n).padStart(2, '0')
-const clock = (at: string) => {
-  const d = new Date(at)
-  return `${two(d.getHours())}:${two(d.getMinutes())}`
-}
 /** The outcome tag's look: played (green), waiting, a problem the streamer can fix (the sound file missing), or not
  *  played on purpose or by circumstance (grey). The words always say which; the colour is never the only cue. */
 function look(o: Schemas['Outcome'] | null): { kind: string; icon: string } {

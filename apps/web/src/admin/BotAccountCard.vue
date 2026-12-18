@@ -60,6 +60,7 @@ import { type Schemas, api, client } from './api'
 import BotRefusal from './BotRefusal.vue'
 import { keepFocus } from './page'
 import { errorToast, successToast } from './toasts'
+import { formatMinSec } from '../clock'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
 const props = defineProps<{
@@ -97,7 +98,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
 const left = computed(() => {
   if (bot.value?.state !== 'pending') return ''
   const s = Math.max(0, Math.ceil((bot.value.expires_at_ms - now.value) / 1000))
-  return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''
+  return s ? formatMinSec(s) : ''
 })
 
 // Each action replaces the control it was started from: the copy button, or the card's first action, takes focus.
