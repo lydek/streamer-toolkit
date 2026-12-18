@@ -29,6 +29,18 @@ pub trait ProfileImages: Send + Sync + 'static {
     }
 }
 
+/// Waits before each retry of a settlement Twitch could not take, given the length of one second in
+/// milliseconds (tests pass a shorter one).
+pub const fn settle_retry_delays(second_ms: u64) -> [Duration; 5] {
+    [
+        Duration::from_millis(second_ms),
+        Duration::from_millis(2 * second_ms),
+        Duration::from_millis(4 * second_ms),
+        Duration::from_millis(8 * second_ms),
+        Duration::from_millis(16 * second_ms),
+    ]
+}
+
 /// The longest channel point reward ID kept (Twitch's are 36-character UUIDs).
 pub const MAX_REWARD_ID_LEN: usize = 64;
 

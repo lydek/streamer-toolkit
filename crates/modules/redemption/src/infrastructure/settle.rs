@@ -20,13 +20,7 @@ const SECOND_MS: u64 = 1000;
 const SECOND_MS: u64 = 10;
 
 /// Waits before each retry of a settlement Twitch could not take.
-pub(crate) const RETRY_DELAYS: [Duration; 5] = [
-    Duration::from_millis(SECOND_MS),
-    Duration::from_millis(2 * SECOND_MS),
-    Duration::from_millis(4 * SECOND_MS),
-    Duration::from_millis(8 * SECOND_MS),
-    Duration::from_millis(16 * SECOND_MS),
-];
+pub(crate) const RETRY_DELAYS: [Duration; 5] = toolkit_core::twitch::settle_retry_delays(SECOND_MS);
 
 /// How long after the app starts redemptions left waiting by the restart are settled: results reported before it
 /// still reach the records through the outbox first.

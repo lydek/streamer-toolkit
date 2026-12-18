@@ -176,13 +176,7 @@ const SECOND_MS: u64 = 1000;
 #[cfg(test)]
 const SECOND_MS: u64 = 10;
 /// Waits before each retry of a settlement Twitch could not take.
-const SETTLE_RETRY_DELAYS: [Duration; 5] = [
-    Duration::from_millis(SECOND_MS),
-    Duration::from_millis(2 * SECOND_MS),
-    Duration::from_millis(4 * SECOND_MS),
-    Duration::from_millis(8 * SECOND_MS),
-    Duration::from_millis(16 * SECOND_MS),
-];
+const SETTLE_RETRY_DELAYS: [Duration; 5] = toolkit_core::twitch::settle_retry_delays(SECOND_MS);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RequestError {
