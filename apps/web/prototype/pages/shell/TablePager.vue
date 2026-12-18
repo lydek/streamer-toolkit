@@ -1,7 +1,7 @@
 <template>
   <!-- The bar above a paged table: page size, the page (a list to jump by), previous and next. On a narrow page the
        table's headings are gone, so the bar also holds the sort. Nothing to page or sort: nothing is drawn. -->
-  <nav v-if="sort ? total > 0 : paged" ref="root" class="pager" :class="{ 'sort-only': !paged }" :aria-label="t('redemption.pages')">
+  <nav v-if="sort ? total > 0 : paged" ref="root" class="pager" :class="{ 'sort-only': !paged, compact, pin: pinned }" :aria-label="t('redemption.pages')">
     <span v-if="sort && columns" class="sorter">
       <Select
         :model-value="sort.by"
@@ -51,6 +51,7 @@ import Select from 'openvue/select'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type SortColumn, type TableSort, nextSort } from '../../../src/admin/tableSort'
+import { holdBar, usePinTop } from './stickyBar'
 
 const props = withDefaults(defineProps<{
   /** 0 for the first page. */
@@ -62,10 +63,17 @@ const props = withDefaults(defineProps<{
   sort?: TableSort<C>
   columns?: SortColumn<C>[]
   sizes?: number[]
+  /** In a list's heading row: one line, the arrows without their words. */
+  compact?: boolean
 }>(), { sort: undefined, columns: undefined, sizes: () => [10, 25, 50] })
 const emit = defineEmits<{ page: [number]; size: [number]; sort: [TableSort<C>] }>()
 const { t } = useI18n()
 const root = ref<HTMLElement>()
+// On its own row it pins under the page's top block, whichever row of a long list the reader is at; in a heading row the
+// heading pins instead.
+const pinTop = usePinTop()
+const pinned = computed(() => !props.compact && pinTop.value)
+holdBar(root, pinned)
 
 // Up to the smallest size there is one page whatever is chosen.
 const paged = computed(() => props.total > props.sizes[0]!)
@@ -90,7 +98,6 @@ async function turn(by: -1 | 1) {
 
 <style scoped>
 .pager {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -99,11 +106,24 @@ async function turn(by: -1 | 1) {
   margin-block: 0.5rem;
 }
 
-/* A narrow card keeps the four controls on one line: previous and next are their arrows. */
-@container (max-width: 28rem) {
-  .pager [data-page] :deep(.p-button-label) {
-    display: none;
-  }
+/* The bar pins as a row of its own, solid over what scrolls under it. */
+.pager.pin {
+  position: sticky;
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+  z-index: 4;
+  margin-block: 0;
+  padding-block: 0.5rem;
+  background: var(--p-surface-950);
+}
+
+/* In a heading row: the four controls stay on one line, previous and next are their arrows. */
+.pager.compact {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.pager.compact [data-page] :deep(.p-button-label) {
+  display: none;
 }
 
 .sorter {

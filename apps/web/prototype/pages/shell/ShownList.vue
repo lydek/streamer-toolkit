@@ -3,7 +3,7 @@
        and a search box once it is longer. The heading row is drawn here, so the box sits in it. `more` is for a queue,
        whose order runs across pages: its first rows with a way to the rest. `whole` draws every row and keeps the
        search; `skip` adds a link over a long list that moves keyboard focus past the rows. -->
-  <div v-if="$slots.head || $slots.action || searchable || expanded" class="shown-head" :class="headClass">
+  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned }]">
     <slot name="head" />
     <InputText
       v-if="searchable"
@@ -17,10 +17,10 @@
     />
     <!-- Also up here: the button under an opened list can be thousands of pixels down. -->
     <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
+    <!-- With the search, on one line: it pins with the heading, so the rows can be turned from anywhere in the list. -->
+    <TablePager v-if="paged" compact class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
   </div>
-  <!-- Over the rows, so previous and next stay where they are whatever the height of the page turned to. -->
-  <TablePager v-if="paged" class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
   <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
   <slot :items="shown" />
   <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
@@ -37,6 +37,7 @@ import InputText from 'openvue/inputtext'
 import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TablePager from './TablePager.vue'
+import { holdBar, usePinTop } from './stickyBar'
 
 const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
@@ -70,6 +71,8 @@ defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { i
 const { t } = useI18n()
 
 const query = ref('')
+const bar = ref<HTMLElement>()
+const pinTop = usePinTop()
 const limit = ref(FIRST)
 const page = ref(0)
 const size = ref(props.sizes?.[0] ?? FIRST)
@@ -116,6 +119,9 @@ const shown = computed(() => {
   const open = new Set(matched.value.slice(from, from + (props.more ? limit.value : size.value)))
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
+// Only a card's own heading row pins (the column names pin under it); a list inside something else leaves it be.
+const barPinned = computed(() => paged.value && pinTop.value && /\btbl-top\b/.test(props.headClass ?? ''))
+holdBar(bar, barPinned)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
 const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
 const rest = computed(() => matched.value.length - limit.value)
@@ -216,8 +222,38 @@ defineExpose({
   white-space: nowrap;
 }
 
-.shown-pager {
-  padding: 0 0.75rem;
+/* A card wide enough for it keeps the heading, search and pager on one line and pins that line under the page's top block;
+   a narrower one lets them wrap and scrolls them away, as it always did. Solid, so the rows do not show through. */
+@container view (min-width: 45rem) {
+  .shown-head.bar-pin {
+    flex-wrap: nowrap;
+  }
+
+  .tbl-top.bar-pin {
+    position: sticky;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    z-index: 4;
+    padding-bottom: 0.5rem;
+    background: var(--p-surface-900);
+    box-shadow: 0 1px 0 var(--p-content-border-color);
+  }
+
+  .bar-pin .shown-search {
+    flex: 0 1 16rem;
+    min-width: 6rem;
+  }
+
+  .bar-pin .shown-action {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .bar-pin :deep(.tbl-head) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .shown-more {

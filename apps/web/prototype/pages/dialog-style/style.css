@@ -374,13 +374,13 @@ input[type='range'] {
 
   /* A row focused with Shift+Tab stops under the pinned names, not behind them. */
   :where(.tbl-wrap > .table) tbody * {
-    scroll-margin-top: 2.75rem;
+    scroll-margin-top: calc(2.75rem + var(--list-bar-h, 0px));
   }
 
   /* `:where`: a table that pins its names itself (the scenes and 來源 tables) keeps its own rule. */
   :where(.tbl-wrap[data-fits] > .table) thead th {
     position: sticky;
-    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + var(--list-bar-h, 0px));
     z-index: 2;
     background: var(--p-surface-900);
     /* With `border-collapse: collapse` the heading's own bottom border stays behind when it is pinned. */
