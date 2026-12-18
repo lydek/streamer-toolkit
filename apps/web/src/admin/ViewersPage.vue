@@ -48,7 +48,7 @@
                 <span class="roles">
                   <RoleChip v-for="r in twitchRoles(v)" :key="r" :kind="r" :name="t(`viewers.roles.${r}`)" />
                   <RoleChip v-for="g in groupsOf(v).slice(0, 4)" :key="g.id" :name="g.name" :color="g.color" />
-                  <span v-if="groupsOf(v).length > 4" class="more-roles" :title="groupsOf(v).slice(4).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ groupsOf(v).length - 4 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: groupsOf(v).length - 4 }) }}</span></span>
+                  <span v-if="groupsOf(v).length > 4" class="more-roles" :title="formatList(groupsOf(v).slice(4).map((g) => g.name))"><span aria-hidden="true">+{{ groupsOf(v).length - 4 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: groupsOf(v).length - 4 }) }}</span></span>
                   <RoleChip v-if="v.test" kind="test" :name="t('viewers.roles.test')" />
                 </span>
               </td>
@@ -98,6 +98,7 @@ import { errorToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerDialog from './ViewerDialog.vue'
 import ViewerHistory from './ViewerHistory.vue'
+import { formatList } from '../format'
 
 type ViewerSort = TableSort<'last_seen' | 'viewer' | 'checkins'>
 /** The Host's own order. */

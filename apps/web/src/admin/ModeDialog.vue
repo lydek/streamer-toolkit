@@ -252,7 +252,7 @@ const unfolded = (group: string) =>
   !!items.value.find((i) => i.source === group)?.children?.some((c) => choiceOf(sourceKey(group, c.source)) !== 'keep')
 
 // Two groups may each have a source of one name.
-const rowName = (r: Row) => (r.group ? `${r.group}／${r.name}` : r.name)
+const rowName = (r: Row) => (r.group ? t('modes.groupedSource', { group: r.group, name: r.name }) : r.name)
 
 /** One block of rows per item of the scene (a group with its sources), sources of the same name once. */
 const blocks = computed<Row[][]>(() => {

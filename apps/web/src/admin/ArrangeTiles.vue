@@ -66,7 +66,7 @@
           <Button
             data-action="add"
             :class="{ off: tile.unbuilt }"
-            :label="tile.unbuilt ? `${name(tile.id)}（${t('home.unbuilt')}）` : name(tile.id)"
+            :label="tile.unbuilt ? t('app.parenthesized', { name: name(tile.id), note: t('home.unbuilt') }) : name(tile.id)"
             :aria-label="t('arrange.for', { action: t('arrange.add'), name: name(tile.id) })"
             icon="pi pi-plus"
             severity="secondary"

@@ -1,7 +1,7 @@
 <template>
   <!-- 不會被替換: the variables of the message above that the chat would get as typed, asked of the Host as it changes.
        Only a warning; saving is never blocked. -->
-  <p class="left" aria-live="polite" data-left>{{ left.length ? t('bot.left', { list: left.map(shortVar).join('、') }) : '' }}</p>
+  <p class="left" aria-live="polite" data-left>{{ left.length ? t('bot.left', { list: formatList(left.map(shortVar)) }) : '' }}</p>
 </template>
 
 <script setup lang="ts">
@@ -9,6 +9,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Schemas } from './api'
 import { shortVar, tryMessage } from './botVars'
+import { formatList } from '../format'
 
 const DELAY_MS = 300
 

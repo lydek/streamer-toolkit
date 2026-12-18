@@ -44,7 +44,7 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
-import { formatNumber } from '../format'
+import { formatList, formatNumber } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
@@ -66,9 +66,7 @@ const status = computed(() => {
 
 // Viewer names are plain text; the template's interpolation escapes them.
 const names = (k: Kind) =>
-  credits.value![k]
-    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: formatNumber(value) })))
-    .join('、')
+  formatList(credits.value![k].map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: formatNumber(value) }))))
 
 async function load() {
   try {

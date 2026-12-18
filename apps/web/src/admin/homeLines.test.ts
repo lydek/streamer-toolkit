@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Schemas } from './api'
 import { type TileData, queueLine, tileLines } from './homeLines'
 import { TILES } from './tiles'
+import { i18n } from '../i18n'
 
 describe('tileLines', () => {
   it('has a line for every built tile, so none stays on 載入中', () => {
@@ -44,7 +45,7 @@ describe('queueLine', () => {
   })
 
   it('counts what waits on every overlay and names what plays on each', () => {
-    const line = queueLine([status('alerts', 2, 'Bell'), status('checkin', 0), status('sound', 3, 'Pop')], (key) => key)
+    const line = queueLine([status('alerts', 2, 'Bell'), status('checkin', 0), status('sound', 3, 'Pop')], i18n.global.t)
     expect(line).toMatchObject({ state: 'ready', num: '5' })
     expect(line).toMatchObject({ text: expect.stringContaining('Bell') })
     expect(line).toMatchObject({ text: expect.stringContaining('Pop') })

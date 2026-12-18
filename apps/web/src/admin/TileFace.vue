@@ -2,7 +2,7 @@
   <span class="badge" :class="`tint-${tint}`" aria-hidden="true"><i :class="icon"></i></span>
   <span class="name">{{ name }}</span>
   <!-- Masked (下播後 numbers the streamer chose not to see yet): 「––」 in the number's place. -->
-  <button v-if="num && masked && revealable" type="button" class="num fixed masked reveal" :aria-label="`${t('home.numbers.reveal')}：${name}`" @click="emit('reveal')">{{ MASKED }}</button>
+  <button v-if="num && masked && revealable" type="button" class="num fixed masked reveal" :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: name })" @click="emit('reveal')">{{ MASKED }}</button>
   <span v-else-if="num && masked" class="num fixed masked">{{ MASKED }}<span class="sr-only">{{ t('home.numbers.masked') }}</span></span>
   <span v-else-if="num" class="num" :class="{ word: !COUNT.test(num), fixed: rows }">{{ num }}<small v-if="unit">{{ unit }}</small></span>
   <!-- Small tiles keep all three rows, so every one is the same height: a dash for no number, an empty line kept. -->

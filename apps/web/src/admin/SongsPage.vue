@@ -191,12 +191,12 @@
                 </span>
                 <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
                 <span class="acts">
-                  <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="`${t('arrange.earlier')}：${r.title}`" @click="move(i, -1)" />
+                  <Button icon="pi pi-arrow-up" text :disabled="i === 0" :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: r.title })" @click="move(i, -1)" />
                   <Button
                     icon="pi pi-arrow-down"
                     text
                     :disabled="i === board.queued.length - 1"
-                    :aria-label="`${t('arrange.later')}：${r.title}`"
+                    :aria-label="t('app.labelled', { label: t('arrange.later'), value: r.title })"
                     @click="move(i, 1)"
                   />
                   <Button
@@ -233,7 +233,7 @@
         <details class="sb-played" data-sung>
           <summary>
             <i class="pi pi-history" aria-hidden="true"></i>{{ t('songs.sungSummary', { n: board.sung.length }) }}
-            <span v-if="board.sung.length" class="muted">{{ board.sung.slice(0, 3).map((r) => r.title).join('、') }}</span>
+            <span v-if="board.sung.length" class="muted">{{ formatList(board.sung.slice(0, 3).map((r) => r.title)) }}</span>
           </summary>
           <p v-if="boardLoaded && !board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
           <ol v-else-if="board.sung.length" class="queue sung">
@@ -325,7 +325,7 @@ import { errorToast, successToast } from './toasts'
 import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 import { filled, vFilled } from './validity'
-import { formatClock } from '../format'
+import { formatClock, formatList } from '../format'
 import { EMPTY } from './units'
 import { WS_RETRY_MS } from '../overlay/socket'
 

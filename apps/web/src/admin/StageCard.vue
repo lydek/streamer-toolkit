@@ -46,7 +46,7 @@
       <!-- The peak viewer count is a number too: masked like the others. -->
       <p v-if="session.peakViewers != null && masked?.('stats.peak')" class="line">
         {{ when }} ·
-        <button type="button" class="value masked inline" :aria-label="`${t('home.numbers.reveal')}：${t('stage.stats.peak')}`" @click="emit('reveal', 'stats.peak')">
+        <button type="button" class="value masked inline" :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: t('stage.stats.peak') })" @click="emit('reveal', 'stats.peak')">
           {{ t('stage.peak', { n: MASKED }) }}
         </button>
       </p>
@@ -58,7 +58,7 @@
             v-if="masked?.(numberId(s.key))"
             type="button"
             class="value masked"
-            :aria-label="`${t('home.numbers.reveal')}：${t(`stage.stats.${s.key}`)}`"
+            :aria-label="t('app.labelled', { label: t('home.numbers.reveal'), value: t(`stage.stats.${s.key}`) })"
             @click="emit('reveal', numberId(s.key))"
           >
             {{ MASKED }}
@@ -91,7 +91,7 @@ import type { Check } from './preStream'
 import type { StageState } from './stage'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { errorToast, infoToast, successToast, warnToast } from './toasts'
-import { formatNumber } from '../format'
+import { formatList, formatNumber } from '../format'
 import { MASKED } from './units'
 
 /** `masked`: which session numbers show as 「––」 until revealed (`reveal` with the number's ID). */
@@ -125,7 +125,7 @@ const missing = computed(() => {
 })
 const listed = computed(() => checks.value.filter((c) => !missing.value.includes(c)))
 const missingNames = computed(() =>
-  missing.value.map((c) => t(`obsSources.names.${OVERLAYS.find((o) => o.path === pathOf(c))?.id}`)).join('、'),
+  formatList(missing.value.map((c) => t(`obsSources.names.${OVERLAYS.find((o) => o.path === pathOf(c))?.id}`))),
 )
 
 /** Adds the missing overlays to the scene on air, one by one, leaving out any already in it (a group or a nested scene

@@ -33,7 +33,7 @@
       <span v-else class="used unused">{{ t('sound.unused') }}</span>
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
-      <p v-if="usedBy.length">{{ t('sound.usedBy', { uses: usedBy.join('、') }) }}</p>
+      <p v-if="usedBy.length">{{ t('sound.usedBy', { uses: formatList(usedBy) }) }}</p>
       <p v-else>{{ t('sound.notUsed') }}</p>
       <div class="buttons">
         <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy" @click="remove" />
@@ -50,6 +50,7 @@ import { useI18n } from 'vue-i18n'
 import { api, client } from './api'
 import { type Combo, previewKey, previewTimeline } from './combo'
 import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
+import { formatList } from '../format'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its delete is on the way.

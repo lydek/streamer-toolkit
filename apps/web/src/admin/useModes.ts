@@ -8,6 +8,7 @@ import { useLiveEvents } from './liveState'
 import type { Mode } from './modes'
 import { successToast, warnToast, errorToast } from './toasts'
 import { WS_RETRY_MS } from '../overlay/socket'
+import { formatList } from '../format'
 
 const reason = (e: unknown) => errorMessage(e instanceof ApiError ? e.code : 'unknown', e instanceof ApiError ? e.params : {})
 
@@ -52,8 +53,8 @@ export function useApplyMode() {
     try {
       const { failed } = await api(client.POST('/api/admin/modes/{id}/apply', { params: { path: { id: mode.id } } }))
       if (!failed.length) return toast.add(successToast(t('modes.applied', { name: mode.name })))
-      const list = failed.map((f) => `${t(`modes.failed.${f.step}`, { name: f.name })}（${errorMessage(f.code)}）`)
-      toast.add(warnToast(t('modes.appliedPartly', { name: mode.name, list: list.join('、') })))
+      const list = failed.map((f) => t('app.parenthesized', { name: t(`modes.failed.${f.step}`, { name: f.name }), note: errorMessage(f.code) }))
+      toast.add(warnToast(t('modes.appliedPartly', { name: mode.name, list: formatList(list) })))
     } catch (e) {
       toast.add(errorToast(reason(e)))
     } finally {

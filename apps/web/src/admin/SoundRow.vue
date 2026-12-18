@@ -47,8 +47,8 @@
       <span v-else class="used unused">{{ t('sound.unused') }}</span>
     </div>
     <div v-if="confirming" class="confirm" role="group" :aria-label="t('sound.delete')">
-      <p v-if="combos.length">{{ t('sound.combo.inUse', { combos: combos.map((c) => c.label).join('、') }) }}</p>
-      <p v-else-if="usedBy.length">{{ t('sound.usedBy', { uses: usedBy.join('、') }) }}</p>
+      <p v-if="combos.length">{{ t('sound.combo.inUse', { combos: formatList(combos.map((c) => c.label)) }) }}</p>
+      <p v-else-if="usedBy.length">{{ t('sound.usedBy', { uses: formatList(usedBy) }) }}</p>
       <p v-else>{{ t('sound.notUsed') }}</p>
       <div class="buttons">
         <Button ref="confirmButton" :label="t('sound.confirmDelete')" severity="danger" :disabled="busy || combos.length > 0" @click="remove" />
@@ -66,6 +66,7 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { previewUrl, stopPreview, togglePreview } from './preview'
+import { formatList } from '../format'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.

@@ -97,6 +97,7 @@ import { GROUPS } from './tabs'
 import { errorToast } from './toasts'
 import { isDown, obsLight, servicesDown, setTwitchOverview, twitchLight, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
+import { formatList } from '../format'
 
 // Settings apply at once, like a drawer's (no Save button); leaving the page submits a field still being edited.
 const { t } = useI18n()
@@ -151,7 +152,7 @@ const connectionDot = computed(() => {
   if (!down.length) return undefined
   return {
     state: down.some((s) => s.light.state === 'error') ? 'error' : 'reconnecting',
-    text: down.map((s) => t('settings.serviceState', { service: s.service, state: t(s.light.key) })).join('、'),
+    text: formatList(down.map((s) => t('settings.serviceState', { service: s.service, state: t(s.light.key) }))),
   }
 })
 // 快速鍵 draws a row per shortcut, so it waits for its first visit; from then on it stays, like the other sections.

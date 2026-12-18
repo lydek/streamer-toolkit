@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Step, expand, previewTimeline, problem, soundLabel } from './combo'
+import { i18n } from '../i18n'
 
 const sound = (sound_id: string, repeat = 1, gap_ms = 100, volume = 100): Step => ({ type: 'sound', sound_id, volume, repeat, gap_ms })
 const wait = (ms: number): Step => ({ type: 'wait', ms })
@@ -60,7 +61,7 @@ describe('previewTimeline', () => {
 
 describe('soundLabel', () => {
   it('marks a combo and leaves a file’s name alone', () => {
-    const t = (key: string) => (key === 'sound.combo.tag' ? '組合' : key)
+    const { t } = i18n.global
     const entry = { id: 's', label: 'Ding', volume: 100, duration_ms: 1, used_by: [], used_by_combos: [], steps: [] }
     expect(soundLabel({ ...entry, kind: 'file' }, t)).toBe('Ding')
     expect(soundLabel({ ...entry, kind: 'combo' }, t)).toBe('Ding（組合）')

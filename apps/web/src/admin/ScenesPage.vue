@@ -309,7 +309,7 @@ const addable = computed<MenuItem[]>(() => {
   return overlayRows(obsSources.value?.sources ?? [])
     .filter((r) => r.url && !r.scenes.includes(scene))
     .map((r) => ({
-      label: `${overlayName(r, t)}　${sizeText(r.entry.size, t)}`,
+      label: t('scene.overlayOption', { name: overlayName(r, t), size: sizeText(r.entry.size, t) }),
       command: async () => {
         adding.value = true
         try {

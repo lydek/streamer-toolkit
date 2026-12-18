@@ -15,7 +15,7 @@
         <label :for="`scope-${f.id}`">
           <span>{{ t(`features.${f.id}.name`) }}</span>
           <small>{{ t(`features.${f.id}.desc`) }}</small>
-          <code>{{ f.scopes.join('、') }}</code>
+          <code>{{ formatList(f.scopes) }}</code>
         </label>
       </li>
     </ul>
@@ -36,6 +36,7 @@ import { SCOPE_ROWS, isOn, sharesPinScope, useModules } from './features'
 import { twitchOverview } from './status'
 import { clearPicking, picking } from './scopes'
 import { showUnbuilt } from './tabs'
+import { formatList } from '../format'
 
 const { t } = useI18n()
 const { modules } = useModules()

@@ -2,6 +2,12 @@
   "app": {
     "required": "請填寫這個欄位",
     "name": "Streamer Toolkit",
+    "listSeparator": "、",
+    "clauseSeparator": "；",
+    "colon": "：",
+    "labelled": "{label}：{value}",
+    "parenthesized": "{name}（{note}）",
+    "quoted": "「{text}」",
     "loading": "載入中……",
     "notFound": "找不到這個頁面。",
     "home": "回首頁",
@@ -552,6 +558,7 @@
     }
   },
   "modes": {
+    "groupedSource": "{group}／{name}",
     "fromObs": "從目前 OBS 畫面建立",
     "empty": "還沒有模式；可以從目前的 OBS 畫面建立一個。",
     "inUse": "使用中",

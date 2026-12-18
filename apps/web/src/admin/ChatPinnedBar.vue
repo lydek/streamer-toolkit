@@ -5,7 +5,7 @@
     <!-- The whole text stays in the title when a long one is cut. -->
     <span class="text" :title="pinned.text ?? undefined"
       ><b>{{ t('chat.pinned') }}</b
-      >：{{ pinned.text ?? t('chat.pinnedUnavailable') }}</span
+      >{{ t('app.colon') }}{{ pinned.text ?? t('chat.pinnedUnavailable') }}</span
     >
     <Button :label="t('chat.unpin')" text size="small" @click="unpin(pinned.messageId)" />
   </div>

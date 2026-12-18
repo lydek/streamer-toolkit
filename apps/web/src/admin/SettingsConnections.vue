@@ -56,7 +56,7 @@
       <tbody>
         <tr v-for="r in scopeRows.rows" :key="r.id" :data-feature="r.id">
           <td :data-label="t('settings.permissions.feature')">{{ r.name }}</td>
-          <td :data-label="t('settings.permissions.scopes')" class="scopes">{{ r.scopes.join('、') }}</td>
+          <td :data-label="t('settings.permissions.scopes')" class="scopes">{{ formatList(r.scopes) }}</td>
           <td :data-label="t('settings.permissions.status')"><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state]" /></td>
         </tr>
       </tbody>
@@ -215,6 +215,7 @@ import { useSingingBooth } from './singingBooth'
 import BotAccountCard from './BotAccountCard.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
 import { isPort } from '../ports'
+import { formatList } from '../format'
 
 // Settings › connections: Twitch, its permissions, OBS, 練唱台 and VTuber Plus. `run` is the page's action runner (it sets `busy`,
 // refreshes the Twitch overview and the modules afterwards and reports failures); `obs` and `avatar` are the live OBS
