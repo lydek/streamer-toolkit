@@ -6,8 +6,9 @@
       <Button :label="t('goals.add')" icon="pi pi-plus" disabled />
     </template>
     <div class="goals">
-      <ul v-if="preview" class="list">
-        <li v-for="g in preview.goals" :key="g.name">
+      <ShownList v-if="preview" v-slot="{ items }" more :items="preview.goals" :label="t('goals.search')" :text="(g) => g.name">
+      <ul class="list">
+        <li v-for="g in items" :key="g.name">
           <span class="grow">
             <b>{{ g.name }}</b>
             <span class="bar-line">
@@ -18,6 +19,7 @@
           </span>
         </li>
       </ul>
+      </ShownList>
       <div v-else class="empty"><i class="pi pi-flag" aria-hidden="true"></i><b>{{ t('goals.empty') }}</b></div>
     </div>
   </FullPage>
@@ -29,6 +31,7 @@ import ProgressBar from 'openvue/progressbar'
 import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../shell/ShownList.vue'
 import { grow, name } from '../../many'
 
 const { t } = useI18n()

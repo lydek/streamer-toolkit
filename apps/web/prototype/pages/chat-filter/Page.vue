@@ -68,7 +68,7 @@
 
         <div class="side">
           <section v-for="list in lists" :key="list.id" class="tbl-wrap" :aria-labelledby="`cf-${list.id}`">
-            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :sizes="[30, 60, 120]" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
+            <ShownList :ref="(c) => (shownLists[list.id] = c as Revealer)" :sizes="[10, 20, 40]" :items="list.items" head-class="tbl-top" :label="t(`chatFilter.search.${list.id}`)" :text="(item) => item">
               <template #head>
                 <h3 :id="`cf-${list.id}`" class="tbl-head">{{ t(`chatFilter.${list.id}`) }}</h3>
               </template>
@@ -110,7 +110,7 @@
             <tr v-for="r in rows" :key="r.at + r.viewer">
               <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
               <td :data-label="t('chatFilter.viewer')">{{ r.viewer }}</td>
-              <td class="msg" :data-label="t('chatFilter.message')">{{ r.message }}</td>
+              <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span class="clamp">{{ r.message }}</span></td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
               <td :data-label="t('chatFilter.actionColumn')">
                 {{ actionText(r) }} <span v-if="r.failed" class="failed">{{ t('chatFilter.failed') }}</span>
@@ -451,6 +451,34 @@ h2#cf-recent {
   font-size: 0.875rem;
   text-align: start;
   cursor: pointer;
+}
+
+/* The time, viewer and rule stay on one line, so a page of rows is nearly as tall as the next while the log is paged. */
+@container view (min-width: 45rem) {
+  .chat-filter .log td {
+    white-space: nowrap;
+  }
+
+  .chat-filter .log td:nth-child(2) {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The message is what is read here: two lines of it, the rest under the mouse (title). */
+  .chat-filter .log td.msg {
+    width: 100%;
+    max-width: 0;
+  }
+
+  .chat-filter .log .clamp {
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 
 @container view (max-width: 45rem) {

@@ -28,29 +28,29 @@
           @click="openTwitch"
         />
         <span class="count">{{ t('chatLog.count', { n: total }) }}</span>
-      </div>
-      <!-- One line for what is only sometimes read: each opens under it when asked for. -->
-      <div v-if="shownGaps.length || partners.length" class="notices">
-        <Button
-          v-if="shownGaps.length"
-          class="warn"
-          :label="t('chatLog.gapsChip', { n: shownGaps.length })"
-          icon="pi pi-exclamation-triangle"
-          text
-          size="small"
-          :aria-expanded="notice === 'gaps'"
-          @click="notice = notice === 'gaps' ? '' : 'gaps'"
-        />
-        <Button
-          v-if="partners.length"
-          :label="ownOnly ? t('chatLog.sharedOwn') : t('chatLog.sharedChip', { n: partners.length })"
-          icon="pi pi-link"
-          text
-          size="small"
-          severity="secondary"
-          :aria-expanded="notice === 'shared'"
-          @click="notice = notice === 'shared' ? '' : 'shared'"
-        />
+        <!-- One line for what is only sometimes read: each opens under it when asked for. -->
+        <div v-if="shownGaps.length || partners.length" class="notices">
+          <Button
+            v-if="shownGaps.length"
+            class="warn"
+            :label="t('chatLog.gapsChip', { n: shownGaps.length })"
+            icon="pi pi-exclamation-triangle"
+            text
+            size="small"
+            :aria-expanded="notice === 'gaps'"
+            @click="notice = notice === 'gaps' ? '' : 'gaps'"
+          />
+          <Button
+            v-if="partners.length"
+            :label="ownOnly ? t('chatLog.sharedOwn') : t('chatLog.sharedChip', { n: partners.length })"
+            icon="pi pi-link"
+            text
+            size="small"
+            severity="secondary"
+            :aria-expanded="notice === 'shared'"
+            @click="notice = notice === 'shared' ? '' : 'shared'"
+          />
+        </div>
       </div>
       <ul v-if="notice === 'gaps' && shownGaps.length" class="plain gaps" :aria-label="t('chat.gaps')" tabindex="0">
         <li v-for="(g, i) in shownGaps" :key="i">
@@ -414,7 +414,7 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
 <style scoped>
 .chatpage {
   display: flex;
-  min-height: calc(100dvh - 20rem);
+  min-height: calc(100dvh - var(--appbar-h, 0px) - 10rem);
   flex-direction: column;
   margin-top: 0.75rem;
   border: 1px solid var(--p-surface-800);
@@ -446,12 +446,9 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   min-width: 7rem;
 }
 
+/* In the controls' row, not a row of their own: the lines get the height it took. */
 .notices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.5rem;
-  padding: 0.125rem 0.5rem;
-  border-bottom: 1px solid var(--p-surface-800);
+  display: contents;
 }
 
 .notices .warn {
