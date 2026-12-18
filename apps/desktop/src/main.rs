@@ -89,13 +89,15 @@ struct AppState {
 fn main() {
     let mut context = tauri::generate_context!();
     let base_identifier = context.config().identifier.clone();
-    let data_dir = data_folder::resolve()
-        .unwrap_or_else(|e| fail(&text::data_folder_unusable("", &e.to_string())));
-    // Before anything is written: a refused folder must not even get logs.
+    let data_dir =
+        data_folder::resolve().unwrap_or_else(|e| fail(&text::data_folder_unusable("", &e)));
+    // Before anything is written: a refused folder must not even get logs, so only a failure after `init_logs`
+    // leaves the system's own message behind.
     let unusable = |e: std::io::Error| -> ! {
+        tracing::error!(code = "data_folder.unusable", error = %e, "data folder not usable");
         fail(&text::data_folder_unusable(
             &data_dir.display().to_string(),
-            &e.to_string(),
+            &e,
         ))
     };
     match data_folder::dev_access(
@@ -160,23 +162,27 @@ fn main() {
                 Ok(false) => {}
                 Ok(true) => message_box(text::RESTORED, false),
                 Err(e @ host::BackupError::PutBack(_)) => {
-                    fail(&text::restore_put_back_failed(&data_dir.display().to_string(), &e.to_string()))
+                    tracing::error!(code = "backup.put_back_failed", error = %e, "data not put back");
+                    fail(&text::restore_put_back_failed(&data_dir.display().to_string(), &e))
                 }
                 Err(e @ host::BackupError::MarkerLeft(_)) => {
                     tracing::error!(code = "backup.marker_left", error = %e, "restore marker left behind");
-                    message_box(&text::restore_marker_left(&data_dir.display().to_string(), &e.to_string()), true);
+                    message_box(&text::restore_marker_left(&data_dir.display().to_string(), &e), true);
                 }
                 Err(e) => {
                     tracing::error!(code = "backup.restore_failed", error = %e, "restore not applied");
-                    message_box(&text::restore_failed(&e.to_string()), true);
+                    message_box(&text::restore_failed(&e), true);
                 }
             }
             let db = match tauri::async_runtime::block_on(host::db::open(&data_dir)) {
                 Ok(db) => db,
-                Err(e) => fail(&text::database_unusable(
-                    &data_dir.join(host::db::DB_FILE).display().to_string(),
-                    &e.to_string(),
-                )),
+                Err(e) => {
+                    tracing::error!(code = "db.unusable", error = %e, "database not opened");
+                    fail(&text::database_unusable(
+                        &data_dir.join(host::db::DB_FILE).display().to_string(),
+                        &e,
+                    ))
+                }
             };
             // Release builds never read the variable.
             let fake = cfg!(dev)
@@ -243,7 +249,10 @@ fn main() {
                     tracing::warn!(code = "port.in_use", port, "asking for another port");
                     open_port_page(&handle)?
                 }
-                Err(e) => return Err(e.into()),
+                Err(e) => {
+                    tracing::error!(code = "host.start_failed", error = %e, "host not started");
+                    fail(&text::host_failed(&e))
+                }
             }
             Ok(())
         })
@@ -263,7 +272,10 @@ fn main() {
             pick_vtuber_plus_folder
         ])
         .build(context)
-        .unwrap_or_else(|e| fail(&e.to_string()));
+        .unwrap_or_else(|e| {
+            tracing::error!(code = "desktop.build_failed", error = %e, "app not built");
+            fail(text::APP_FAILED)
+        });
     app.run(move |app, event| match event {
         // Closing the admin window only hides it; overlays keep running until Quit in the tray.
         RunEvent::WindowEvent {
