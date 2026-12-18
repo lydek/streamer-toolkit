@@ -77,7 +77,7 @@
       <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-desktop"></i></span>
       <div class="card-title">
         <h2 id="obs" tabindex="-1">{{ t('settings.streamingSoftware') }}</h2>
-        <span id="obs-status" class="sub copyable">
+        <span id="obs-status" class="sub">
           <span class="dot" :class="obsDotClass" aria-hidden="true"></span>
           {{ obsSummary }}
         </span>

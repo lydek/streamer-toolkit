@@ -24,7 +24,7 @@
       <template #default="{ items }">
       <ul class="plain" aria-labelledby="checkin-dead-letters">
         <li v-for="d in items" :key="d.event_id" class="dead">
-          <span class="copyable">
+          <span>
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
             {{ d.user_name ?? '' }} {{ d.reward_title ? t('app.quoted', { text: d.reward_title }) : '' }}
           </span>

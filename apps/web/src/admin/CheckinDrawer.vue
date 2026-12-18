@@ -30,7 +30,7 @@
           {{ t('checkin.today', { n: today.today.count }) }}
           <span class="full">{{ t('checkin.fullToday', { n: today.today.full_today }) }}</span>
         </p>
-        <ul v-if="today.today.recent.length" class="recent-checkins copyable">
+        <ul v-if="today.today.recent.length" class="recent-checkins">
           <li v-for="r in today.today.recent" :key="r.viewer_id">
             <ViewerAvatar class="avatar" :name="r.user_name" />
             <span class="who">{{ r.user_name }}</span>

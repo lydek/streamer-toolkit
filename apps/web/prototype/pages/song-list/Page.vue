@@ -98,7 +98,7 @@
         </div>
         <ul v-if="unsure.length" class="unsure">
           <li v-for="u in unsure" :key="u.song.id" :data-unsure="u.song.id">
-            <span class="t copyable">
+            <span class="t">
               <b>{{ u.song.title }}</b>
               <small class="muted">{{ u.video ? t('songList.foundOne', { title: u.video.title, channel: u.video.channel }) : t('songList.foundNone') }}</small>
             </span>

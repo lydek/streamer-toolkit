@@ -105,8 +105,8 @@ test('adding a device shows the code until the device pairs, then says who paire
   await expect(page.getByText(fill(c.paired, { name: 'OBS Dock' }))).toBeVisible()
   await expect(page.getByRole('rowheader', { name: 'OBS Dock' })).toBeVisible()
   await expect(page.locator('#console-devices-sub')).toHaveText(fill(c.count, { n: 1 }))
-  await expect(page.getByRole('rowheader', { name: 'OBS Dock' })).toHaveCSS('user-select', 'text')
-  // A control in a record cell stays a control.
+  // Records are interface, not text to copy (only chat, codes, addresses, errors and diagnostics are).
+  await expect(page.getByRole('rowheader', { name: 'OBS Dock' })).toHaveCSS('user-select', 'none')
   await expect(page.getByRole('button', { name: fill(c.revokeLabel, { name: 'OBS Dock' }) })).toHaveCSS('user-select', 'none')
   // Paired: the code was used, so nothing is voided.
   expect(calls.pairing).toEqual(['POST', 'POST'])

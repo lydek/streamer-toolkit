@@ -113,7 +113,7 @@ test('paired: status in words, the scene on air, viewer text as text', async ({ 
   await expect(log.locator('li').first()).toHaveCSS('user-select', 'text')
   await expect(page.getByRole('heading', { name: r.queue.title })).toHaveCSS('user-select', 'none')
   await expect(page.getByRole('button', { name: r.queue.skip })).toHaveCSS('user-select', 'none')
-  await expect(page.locator('.notice')).toHaveCSS('user-select', 'text')
+  await expect(page.locator('.notice')).toHaveCSS('user-select', 'none')
   await expect(page.getByRole('textbox', { name: r.chat.say })).toHaveCSS('user-select', 'text')
 })
 

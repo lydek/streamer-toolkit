@@ -343,6 +343,7 @@ describe('觀眾詳細', () => {
     expect(lines[0]).toContain(`阿凱 ${t('viewers.deducted', { n: 2 })}`)
     expect(lines[0]).toContain('換獎品')
     expect(lines[1]).toContain(`莓莓 ${t('viewers.backfilled', { day: '11/10' })}`)
-    expect(w.find('.history ol').classes()).toContain('copyable')
+    // A record, not text to copy (style.css: only chat, codes, addresses, errors and diagnostics).
+    expect(w.find('.history ol').classes()).not.toContain('copyable')
   })
 })

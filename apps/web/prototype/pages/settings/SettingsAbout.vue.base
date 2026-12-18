@@ -17,7 +17,7 @@
           />
           <span v-if="!canCheck" id="check-now-why" class="muted">{{ t('settings.checkNow.unavailable') }}</span>
           <span v-else-if="checking" role="status">{{ t('settings.checkNow.checking') }}</span>
-          <span v-else-if="checkResult" class="copyable" :role="checkResult.result === 'failed' ? 'alert' : 'status'">{{ checkText(checkResult) }}</span>
+          <span v-else-if="checkResult" :role="checkResult.result === 'failed' ? 'alert' : 'status'">{{ checkText(checkResult) }}</span>
           <!-- The header notice stays away while the check is off or this version was skipped: download from here. -->
           <Button
             v-if="!checking && checkResult?.result === 'available'"

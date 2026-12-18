@@ -24,7 +24,7 @@
             <i v-if="i === 0 && board.singing" class="pi pi-microphone" role="img" :aria-label="t('songs.now')" :title="t('songs.now')"></i>
             <template v-else>{{ board.singing ? i : i + 1 }}</template>
           </span>
-          <span class="t copyable">
+          <span class="t">
             <b>{{ r.title }}</b>
             <small class="muted">{{ r.artist }}</small>
           </span>

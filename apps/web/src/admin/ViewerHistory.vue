@@ -1,7 +1,7 @@
 <template>
   <!-- Changes made by hand, newest first; `named` for everyone's, where each line says who. -->
   <p v-if="!entries.length" class="muted none">{{ t('viewers.noHistory') }}</p>
-  <ol v-else class="copyable">
+  <ol v-else>
     <li v-for="(e, i) in entries" :key="i">
       <time :datetime="e.at">{{ when(e.at) }}</time>
       <span><b v-if="named">{{ e.user_name }}</b> {{ text(e) }}</span>

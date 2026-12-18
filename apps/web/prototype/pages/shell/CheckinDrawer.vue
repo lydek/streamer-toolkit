@@ -13,7 +13,7 @@
           <div><dt>{{ t('appBar.drawer.checkedIn') }}</dt><dd>{{ today.today.count }}</dd></div>
           <div><dt>{{ t('appBar.drawer.full') }}</dt><dd>{{ today.today.full_today }}</dd></div>
         </dl>
-        <ul v-if="today.today.recent.length" class="recent-checkins copyable">
+        <ul v-if="today.today.recent.length" class="recent-checkins">
           <li v-for="r in today.today.recent" :key="r.viewer_id">
             <ViewerAvatar class="avatar" :name="r.user_name" />
             <span class="who">{{ r.user_name }}</span>

@@ -116,22 +116,17 @@ dialog {
   user-select: none;
 }
 
-/* Chat, feeds, logs, records, diagnostics, errors and toasts (role="alert"), notices, checks, codes, addresses and typed
-   text. `.source-list` marks a table whose cells
-   are controls, not records. */
+/* Only what people copy (decided 2026-12-17): chat names and messages, typed text, pairing codes, addresses, errors
+   and the troubleshooting details. `.copyable` marks the others of those one by one. */
 :is(
   [role='log'],
-  .log,
   .plain.lines,
-  .feed-list,
   [data-pinned] .text,
-  .table:not(.source-list) :is(td, th[scope='row']),
   .facts dd,
   .metrics dd,
   .code-big,
   .user-code,
   code,
-  pre,
   input,
   textarea,
   [contenteditable],
@@ -139,12 +134,15 @@ dialog {
   .error,
   .settle-error,
   span.problem,
-  .banner,
-  .checks li > span,
-  .page-header .status,
+  .banner.error,
   .copyable
 ) {
   user-select: text;
+}
+
+/* Highlighted text in the theme's accent, read in the text's own colour. */
+::selection {
+  background: color-mix(in srgb, var(--p-primary-color) 35%, transparent);
 }
 
 /* Controls inside that text, and the pairing code's spoken copy: pasting it would cut the code off. */
@@ -152,7 +150,7 @@ dialog {
 button,
 summary,
 span[role='combobox'],
-:is(.facts, .banner) a,
+:is(.facts, .banner.error) a,
 label:has(> input:is([type='checkbox'], [type='radio'])) {
   user-select: none;
 }
