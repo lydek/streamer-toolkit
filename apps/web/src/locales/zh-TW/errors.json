@@ -22,6 +22,7 @@
       "taken": "已被{feature}的「{label}」使用。"
     },
     "admin": {
+      "invalid_page": "沒有這個頁面。",
       "invalid_client_id": "Client ID 格式不正確（只能是英文字母與數字）。",
       "open_failed": "無法開啟瀏覽器。",
       "invalid_login": "Twitch 帳號名稱不正確。",
@@ -145,6 +146,7 @@
       "save_failed": "顯示秒數儲存失敗。"
     },
     "chat": {
+      "invalid_message_id": "訊息 ID 格式不正確。",
       "storage_failed": "讀不到聊天紀錄。",
       "send_invalid": "訊息不能是空的，最多 500 字。",
       "send_dropped": "Twitch 沒有送出這則訊息，例如和上一則重複，或被 AutoMod 擋下。",
@@ -175,6 +177,7 @@
       "undo_failed": "Twitch 沒有解除成功，請重試。"
     },
     "viewers": {
+      "invalid_user_id": "觀眾 ID 格式不正確。",
       "not_found": "找不到這位觀眾。",
       "group_not_found": "找不到這個身分組。",
       "group_name_taken": "這個名稱已經有人用了（也不能用「全部」、「VIP」等身分名稱）。",
@@ -284,7 +287,11 @@
       "refused": "Twitch 不接受這個投票，例如已經有一個投票在進行中。",
       "unavailable": "Twitch 只開放投票與預測給實況夥伴與聯盟實況主。"
     },
+    "feed": {
+      "storage_failed": "讀不到最近事件。"
+    },
     "raids": {
+      "storage_failed": "讀不到揪團紀錄。",
       "invalid": "請輸入頻道帳號（英數字與底線，最多 25 字）；聊天室訊息不能是空的，最多 500 字。",
       "self": "不能揪團到自己的頻道。",
       "not_found": "Twitch 找不到這個頻道。",
@@ -302,6 +309,8 @@
       "invalid": "自動處理兌換的設定格式不正確。"
     },
     "twitch": {
+      "invalid_user": "Twitch 使用者 ID 格式不正確。",
+      "unknown_scope": "沒有這項 Twitch 權限。",
       "scope_required": "目前登入的 Twitch 帳號缺少這項功能所需權限，請重新登入並授權。",
       "client_id_required": "請先設定 Client ID。",
       "unknown_client_id": "Twitch 找不到這個 Client ID。回到 app 的「Manage」頁重新複製，前後不要多空白，並確認 Client Type 選的是 Public。",
@@ -379,6 +388,7 @@
       "save_failed": "無法儲存音樂庫。"
     },
     "backup": {
+      "restore_interrupted": "上次還原中途中斷，已放回原本的資料。",
       "too_large": "資料太多，超過備份檔的上限（解壓縮後 20 GB、100,000 個檔案）。目前的資料沒有變動；可以刪掉用不到的音樂、影片或音效後再試。",
       "no_space": "磁碟空間不夠，需要 {needed} 的可用空間。目前的資料沒有變動。",
       "upload_gone": "上傳已取消或被新的上傳取代，請重新選擇備份檔。",
