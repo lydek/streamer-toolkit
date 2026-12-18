@@ -196,9 +196,10 @@
       >
         <i class="pi pi-ellipsis-h" aria-hidden="true"></i>{{ t('nav.more') }}
       </button>
-      <!-- With nothing in "More", 「編輯」 sits in the bar itself; otherwise 「編輯分頁」 is the last item of "More". -->
-      <button ref="editEl" :hidden="!measuring && needMore" type="button" class="more" @click="editor?.open()">
-        <i class="pi pi-pencil" aria-hidden="true"></i>{{ t('nav.editDirect') }}
+      <!-- With nothing in "More", 「調整分頁」 sits in the bar itself, set off from the tabs by a rule; otherwise it is the
+           last item of "More". Sliders, not a pencil, so it does not read as editing the page. -->
+      <button ref="editEl" :hidden="!measuring && needMore" type="button" class="more edit" @click="editor?.open()">
+        <i class="pi pi-sliders-h" aria-hidden="true"></i>{{ t('nav.editDirect') }}
       </button>
       <Menu id="tabs-more" ref="moreMenu" class="tabs-more" :model="moreItems" :pt="morePt" popup @show="moreOpen = true" @hide="onMoreHide" />
     </nav>
@@ -531,7 +532,7 @@ const moreItems = computed<MenuItem[]>(() => [
     command: () => void router.push(target(g)),
   })),
   { separator: true },
-  { label: t('nav.edit'), icon: 'pi pi-pencil', class: 'edit', command: () => editor.value?.open() },
+  { label: t('nav.edit'), icon: 'pi pi-sliders-h', class: 'edit', command: () => editor.value?.open() },
 ])
 
 // Grey items also say why when hovered, like the grey tabs.
@@ -1077,6 +1078,11 @@ onBeforeUnmount(() => {
 .tabs.bottom > .more {
   border-top: 2px solid transparent;
   border-bottom: 0;
+}
+
+/* Not a tab: a rule keeps it apart from them. */
+.tabs > .more.edit {
+  border-inline-start: 1px solid var(--p-content-border-color);
 }
 
 .tabs.bottom > a[aria-current],

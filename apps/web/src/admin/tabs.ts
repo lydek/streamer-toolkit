@@ -263,7 +263,7 @@ export function firstKeeping<T>(items: readonly T[], n: number, keep: (item: T) 
 
 /**
  * How many tabs fit in `available` pixels, given each tab's width and the gap between items. The last slot holds
- * 「編輯分頁」 (`editWidth`) when every tab fits, else "More" (`moreWidth`) in place of the ones that do not.
+ * 「調整分頁」 (`editWidth`) when every tab fits, else "More" (`moreWidth`) in place of the ones that do not.
  */
 export function fittingTabs(widths: number[], gap: number, available: number, moreWidth: number, editWidth: number): number {
   const total = (n: number) => widths.slice(0, n).reduce((sum, w) => sum + w, 0) + gap * Math.max(n - 1, 0)

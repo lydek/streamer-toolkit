@@ -101,7 +101,7 @@ test('"More" shows only when the groups do not fit, and holds the ones that do n
   expect(await scrollsSideways(page)).toBe(false)
   const visible = await tabs(page).locator('[data-group-tab]:visible').count()
   await more(page).click()
-  // The last item of "More" is always 「編輯分頁」.
+  // The last item of "More" is always 「調整分頁」.
   const items = page.locator('#tabs-more').getByRole('menuitem').filter({ hasNotText: zh.nav.edit })
   expect(visible + (await items.count())).toBe(Object.keys(zh.nav.groups).length)
   // A group with no page to open (聊天) is in "More" too, but greyed; a usable one opens.
@@ -318,7 +318,7 @@ async function openWithTabBar(page: Page, saved: unknown = null, state: Paramete
   return puts
 }
 
-test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are saved and shown', async ({ page }) => {
+test('with nothing in "More", 調整分頁 is in the bar; pinning and order are saved and shown', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await unbuild(page, '/chat-filter')
   const puts = await openWithTabBar(page, null, chatOff)
@@ -341,7 +341,7 @@ test('with nothing in "More", 編輯分頁 is in the bar; pinning and order are 
   await expect(items).toHaveText([zh.nav.groups.viewers, zh.nav.edit])
 })
 
-/** How far the last shown item ("More" or 編輯分頁) reaches past the tab bar's content box, in pixels. */
+/** How far the last shown item ("More" or 調整分頁) reaches past the tab bar's content box, in pixels. */
 const lastItemOverflow = (page: Page) =>
   tabs(page).evaluate((nav) => {
     const right = nav.getBoundingClientRect().right - parseFloat(getComputedStyle(nav).paddingRight)
@@ -350,7 +350,7 @@ const lastItemOverflow = (page: Page) =>
   })
 
 for (const position of ['top', 'bottom']) {
-  test(`at any width the ${position} tab bar keeps "More" or 編輯分頁 whole`, async ({ page }) => {
+  test(`at any width the ${position} tab bar keeps "More" or 調整分頁 whole`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 800 })
     await openWithTabBar(page, { groups: ['home', 'song', 'chat', 'interact', 'media', 'viewers'], position })
     for (let width = 1400; width >= 600; width -= 5) {

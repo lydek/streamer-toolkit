@@ -27,12 +27,12 @@ describe('groupOf', () => {
 })
 
 describe('fittingTabs', () => {
-  it('keeps every tab and no "More" when they all fit with 編輯分頁', () => {
+  it('keeps every tab and no "More" when they all fit with 調整分頁', () => {
     // 100 + 10 + 100 + 10 + 100 + 10 + 90 = 420.
     expect(fittingTabs([100, 100, 100], 10, 420, 80, 90)).toBe(3)
   })
 
-  it('leaves room for "More" once the tabs and 編輯分頁 do not fit, even if "More" is narrower', () => {
+  it('leaves room for "More" once the tabs and 調整分頁 do not fit, even if "More" is narrower', () => {
     // All tabs with "More" would need 410, but "More" cannot be empty; 100 + 10 + 100 + 10 + 80 = 300 fits.
     expect(fittingTabs([100, 100, 100], 10, 419, 80, 90)).toBe(2)
   })
