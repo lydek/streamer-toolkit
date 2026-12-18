@@ -52,7 +52,7 @@ pub(crate) struct MicAvatarState {
 impl MicAvatarState {
     pub(crate) fn new(data_dir: &Path, config: Arc<config::Feed>) -> Self {
         Self {
-            dir: data_dir.join("mic-avatar"),
+            dir: data_dir.join(toolkit_core::paths::MIC_AVATAR),
             lock: Arc::default(),
             config,
         }
@@ -81,7 +81,7 @@ pub(crate) fn routes(data_dir: &Path, config: Arc<config::Feed>) -> Router {
 pub(crate) fn file_routes(data_dir: &Path) -> Router {
     Router::new()
         .route("/media/mic-avatar/{name}", get(image_file))
-        .with_state(data_dir.join("mic-avatar"))
+        .with_state(data_dir.join(toolkit_core::paths::MIC_AVATAR))
 }
 
 /// What `sets.json` holds.

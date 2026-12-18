@@ -8,7 +8,7 @@ use std::{
 };
 
 use sha2::{Digest, Sha256};
-use toolkit_core::image::ImageFormat;
+use toolkit_core::{image::ImageFormat, paths};
 use zip::ZipArchive;
 
 use super::{
@@ -41,8 +41,8 @@ pub(super) fn image_cap(path: &str) -> Option<u64> {
     let name = rest.rsplit('/').next()?;
     ImageFormat::of_file(name)?;
     match folder {
-        "credits" => Some(crate::credits::backgrounds::MAX_BYTES as u64),
-        "mic-avatar" => Some(crate::mic_avatar::MAX_BYTES as u64),
+        paths::CREDITS => Some(crate::credits::backgrounds::MAX_BYTES as u64),
+        paths::MIC_AVATAR => Some(crate::mic_avatar::MAX_BYTES as u64),
         _ => None,
     }
 }
@@ -231,7 +231,7 @@ fn preview(m: &Manifest, staging_id: String) -> RestorePreview {
         app_version: m.app_version.clone(),
         redemptions: m.records.redemptions,
         checkins: m.records.checkins,
-        templates: under("templates")
+        templates: under(paths::TEMPLATES)
             .filter_map(|rest| Some(rest.split_once('/')?.0))
             .collect::<HashSet<_>>()
             .len(),

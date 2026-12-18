@@ -23,7 +23,7 @@ use crate::admin::{ErrorBody, error};
 pub(crate) const MAX_BYTES: usize = 10 * 1024 * 1024;
 
 fn dir(data_dir: &Path) -> PathBuf {
-    data_dir.join("credits")
+    data_dir.join(toolkit_core::paths::CREDITS)
 }
 
 fn url(name: &str) -> String {

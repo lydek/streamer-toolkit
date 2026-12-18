@@ -10,6 +10,7 @@ pub mod image;
 pub mod modes;
 pub mod modules;
 pub mod outbox;
+pub mod paths;
 pub mod presentation;
 pub mod profiles;
 pub mod records;

@@ -128,7 +128,7 @@ fn template_dir(data_dir: &Path, kind: Kind, id: &str) -> Option<PathBuf> {
         return None;
     }
     let kind_dir = data_dir
-        .join("templates")
+        .join(toolkit_core::paths::TEMPLATES)
         .join(kind.name())
         .canonicalize()
         .ok()?;

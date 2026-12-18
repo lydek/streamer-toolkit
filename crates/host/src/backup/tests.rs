@@ -2157,3 +2157,19 @@ async fn a_template_folder_survives_a_backup_round_trip() {
     assert!(restored.issues.is_empty(), "{:?}", restored.issues);
     assert_eq!(restored.template.unwrap().values, values);
 }
+
+/// The modules take these folder names from `paths`; one missing here would drop its media from backups.
+#[test]
+fn every_module_data_folder_is_backed_up() {
+    for folder in [
+        paths::SOUNDS,
+        paths::MUSIC,
+        paths::MEDIA,
+        paths::CHECKIN,
+        paths::TEMPLATES,
+        paths::CREDITS,
+        paths::MIC_AVATAR,
+    ] {
+        assert!(FOLDERS.contains(&folder), "{folder}");
+    }
+}

@@ -82,7 +82,7 @@ pub(crate) struct Feed {
 
 impl Feed {
     fn current(&self) -> MicConfig {
-        let images = match load(&self.data_dir.join("mic-avatar")) {
+        let images = match load(&self.data_dir.join(toolkit_core::paths::MIC_AVATAR)) {
             Ok(stored) => stored
                 .active
                 .as_ref()

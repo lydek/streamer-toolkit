@@ -208,7 +208,7 @@ pub(crate) async fn logs(
     State(s): State<DiagnosticsState>,
     Query(q): Query<LogQuery>,
 ) -> Json<Vec<LogLine>> {
-    let dir = s.data_dir.join("logs");
+    let dir = s.data_dir.join(toolkit_core::paths::LOGS);
     let level = q.level.unwrap_or_else(|| "info".into());
     let lines = tokio::task::spawn_blocking(move || recent_lines(&dir, &level, LOG_LINES))
         .await
@@ -226,7 +226,7 @@ pub(crate) async fn logs(
 )]
 pub(crate) async fn report(State(s): State<DiagnosticsState>) -> Json<DiagnosticReport> {
     let connections = check(&s).await;
-    let dir = s.data_dir.join("logs");
+    let dir = s.data_dir.join(toolkit_core::paths::LOGS);
     let lines = tokio::task::spawn_blocking(move || recent_lines(&dir, "warn", LOG_LINES))
         .await
         .unwrap_or_default();

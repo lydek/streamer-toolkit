@@ -231,7 +231,7 @@ impl SoundService {
     }
 
     fn folder(&self) -> PathBuf {
-        self.data_dir.join("sounds")
+        self.data_dir.join(toolkit_core::paths::SOUNDS)
     }
 
     pub fn list(&self) -> Vec<SoundEntry> {
