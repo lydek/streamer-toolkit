@@ -1,11 +1,21 @@
 //! A sighting of a viewer: who, and their roles when the event shows them.
 
-use toolkit_core::events::{Alert, ChannelPointsRedemption, ChatBadge, ChatMessage};
+use toolkit_core::{
+    events::{Alert, ChannelPointsRedemption, ChatBadge, ChatMessage},
+    zh_tw::viewer_roles as roles,
+};
 
 /// Most custom groups there can be.
 const MAX_GROUPS: usize = 20;
 /// Names that would read as a Twitch role or a filter of the viewer list.
-const RESERVED: [&str; 6] = ["全部", "實況主", "管理員", "vip", "訂閱者", "測試帳號"];
+const RESERVED: [&str; 6] = [
+    roles::ALL,
+    roles::BROADCASTER,
+    roles::MODERATOR,
+    roles::VIP,
+    roles::SUBSCRIBER,
+    roles::TEST,
+];
 
 /// Why a custom group cannot be saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +42,8 @@ pub(crate) fn group(
         return Err(InvalidGroup::Name);
     }
     let lower = name.to_lowercase();
-    if RESERVED.contains(&lower.as_str()) || others.iter().any(|o| o.to_lowercase() == lower) {
+    let taken = |other: &str| other.to_lowercase() == lower;
+    if RESERVED.iter().any(|r| taken(r)) || others.iter().any(|o| taken(o)) {
         return Err(InvalidGroup::NameTaken);
     }
     let hex = color.strip_prefix('#').ok_or(InvalidGroup::Color)?;
@@ -104,6 +115,25 @@ impl Sighting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_custom_group_takes_the_name_of_a_role_or_filter() {
+        for name in [
+            "全部",
+            "實況主",
+            "管理員",
+            "vip",
+            "Vip",
+            "訂閱者",
+            "測試帳號",
+        ] {
+            assert_eq!(
+                group(name, "#000000", &[]),
+                Err(InvalidGroup::NameTaken),
+                "{name}"
+            );
+        }
+    }
     use toolkit_core::events::AlertKind;
 
     #[test]
