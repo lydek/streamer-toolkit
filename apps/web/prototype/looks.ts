@@ -1,4 +1,4 @@
-// Looks to compare for eyes that tire of the screen (prototype only): two new dark palettes beside the app's own themes, and
+// Looks to compare for eyes that tire of the screen (prototype only): new dark palettes beside the app's own themes, and
 // a roomier type. Each choice applies at once and is kept in localStorage; nothing here reaches the app's theme setting.
 import { ref, watch } from 'vue'
 import { THEMES, type ThemeColors, type ThemeId, applyTheme, themeVars } from '../src/admin/themes'
@@ -23,7 +23,7 @@ const softText: ThemeColors = {
 /** Same blue, page and cards a step darker so the gap to the text is wider. */
 const softDeep: ThemeColors = {
   ...soft,
-  s800: '#2a2f44', s900: '#1a1e30', s950: '#12152a',
+  s700: '#3a3f55', s800: '#2a2f44', s900: '#1a1e30', s950: '#12152a',
 }
 
 /** Warm grey, for a room with the lights on. */
@@ -35,12 +35,31 @@ const warm: ThemeColors = {
   green: '#8dcf9a', yellow: '#e8cb70', red: '#ee9488', blue: '#8db4de', pink: '#de9bbb', teal: '#62c4b6', onYellow: '#2a2205',
 }
 
+/** Low-glare pair: borders close to the cards, so layers show by background steps rather than bright lines. */
+const calmSlate: ThemeColors = {
+  scheme: 'dark',
+  s0: '#e6e9f0', s300: '#c5cbd8', s400: '#9ca4b5', s500: '#6e7688', s600: '#495062',
+  s700: '#353b4a', s800: '#292e3b', s900: '#1f232e', s950: '#14171f',
+  primary: '#bfa8ec', primary600: '#967cc9', onPrimary: '#19112b',
+  green: '#6ec792', yellow: '#dfc16e', red: '#e58e8e', blue: '#7ea8de', pink: '#dc8fb6', teal: '#5cbeb2', onYellow: '#241d06',
+}
+
+const studioWarm: ThemeColors = {
+  scheme: 'dark',
+  s0: '#e7e4de', s300: '#c7c2b9', s400: '#9e988e', s500: '#746e65', s600: '#504b44',
+  s700: '#3c3832', s800: '#2f2c27', s900: '#24221e', s950: '#181613',
+  primary: '#d4ad7a', primary600: '#ae8858', onPrimary: '#241707',
+  green: '#82c48f', yellow: '#e0c26c', red: '#e38d82', blue: '#86acd4', pink: '#d896b3', teal: '#62bdb0', onYellow: '#241d06',
+}
+
 export const PALETTES = [
   { id: 'default', label: '原樣', hint: '薰衣草（現行預設）' },
   { id: 'soft', label: '柔和深藍', hint: '字不純白、底拉亮、主色降彩度', colors: soft },
   { id: 'softText', label: '柔和・字更亮', hint: '同柔和深藍，字亮一階（約 15:1）', colors: softText },
   { id: 'softDeep', label: '柔和・底更深', hint: '同柔和深藍，底與卡片再暗一階', colors: softDeep },
   { id: 'warm', label: '暖炭灰', hint: '偏暖的灰、琥珀主色', colors: warm },
+  { id: 'calmSlate', label: '靜謐石板', hint: '', colors: calmSlate },
+  { id: 'studioWarm', label: '錄音室暖灰', hint: '', colors: studioWarm },
   { id: 'graphite', label: '石墨', hint: '內建：中性灰、藍主色' },
   { id: 'mocha', label: '摩卡', hint: '內建：暖咖啡' },
   { id: 'daylight', label: '日光', hint: '內建：淺色' },
