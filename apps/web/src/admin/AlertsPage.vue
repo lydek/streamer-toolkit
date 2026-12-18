@@ -31,7 +31,7 @@ const start = (): Incoming[] => [
       kind: 'resubscribe',
       userId: 'sample',
       userLogin: 'viewer',
-      userName: 'Viewer',
+      userName: t('preview.sample.viewer'),
       tier: 1,
       months: 12,
       message: t('alerts.sample'),

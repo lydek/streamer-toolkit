@@ -481,6 +481,9 @@
       "bubble": "泡泡"
     },
     "sample": {
+      "viewer": "觀眾",
+      "someone": "路人",
+      "streamer": "實況主",
       "first": "哈囉！這是預覽用的範例訊息。",
       "second": "沒有設定名稱顏色的觀眾",
       "third": "OBS 裡的聊天室會長這樣。"

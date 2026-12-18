@@ -1,6 +1,7 @@
 {
   "remote": {
     "title": "遙控台",
+    "pageTitle": "Streamer Toolkit 遙控台",
     "pair": {
       "title": "配對遙控台",
       "code": "配對碼",

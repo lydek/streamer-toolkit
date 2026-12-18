@@ -63,11 +63,11 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'
 
-const MANIFEST = '{"name": "夜空"}'
 const FIELDS = ['title', 'description', 'name', 'count', 'banner', 'avatar', 'slots']
 
 const emit = defineEmits<{ sample: [] }>()
 const { t } = useI18n()
+const MANIFEST = `{"name": "${t('cardStyle.packs.format.manifestExampleName')}"}`
 const dialog = ref<InstanceType<typeof AppDialog>>()
 
 function sample() {

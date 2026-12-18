@@ -61,7 +61,8 @@
   },
   "overlay": {
     "clip": {
-      "tooSmall": "OBS 來源至少要 400×372 才能播放 Clip"
+      "tooSmall": "OBS 來源至少要 400×372 才能播放 Clip",
+      "frameTitle": "Twitch Clip 播放器"
     },
     "checkin": {
       "total": "累計 {n} 次",
