@@ -14,7 +14,9 @@ export function usePinTop() {
 export function holdBar(bar: Ref<HTMLElement | undefined>, pinned: Ref<boolean>) {
   let holder: HTMLElement | null = null
   const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => set())
-  const set = () => holder?.style.setProperty('--list-bar-h', pinned.value && bar.value ? `${bar.value.offsetHeight}px` : '0px')
+  // The CSS decides at last: a narrow content area, or an open filter form, leaves the bar in the flow.
+  const sticks = (el: HTMLElement | undefined): el is HTMLElement => pinned.value && !!el && getComputedStyle(el).position === 'sticky'
+  const set = () => holder?.style.setProperty('--list-bar-h', sticks(bar.value) ? `${bar.value.offsetHeight}px` : '0px')
   watch(
     [bar, pinned],
     ([el]) => {
