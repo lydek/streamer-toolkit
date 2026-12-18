@@ -165,8 +165,16 @@
 }
 
 /* The look switch sits right of the navigation switch. */
+/* Starts right of the nav switch (whose longest label is about 12rem wide, centred) and grows rightwards, so a long
+   look label never covers it; past the window's edge the label is cut short. */
 .proto-look {
-  left: calc(50% + 9rem);
+  left: calc(50% + 6.5rem);
+  transform: none;
+  max-width: calc(50% - 7rem);
+}
+.proto-look summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .proto-look > div {
   left: 0;
@@ -188,6 +196,67 @@
   letter-spacing: 0.01em;
 }
 
-:root.proto-noto {
+:root[data-font='noto'] {
   font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
+}
+:root[data-font='lineseed'] {
+  font-family: 'Segoe UI', 'trial-lineseed', sans-serif;
+}
+:root[data-font='gensen'] {
+  font-family: 'Segoe UI', 'trial-gensen', sans-serif;
+}
+:root[data-font='huninn'] {
+  font-family: 'Segoe UI', 'trial-huninn', sans-serif;
+}
+
+/* The compared looks (2026-12-19): tile and feature icons are category marks, not states, so they lose their tinted
+   square and stay a quiet grey line icon; the eye goes to the names and numbers, and colour is left to real states
+   (warnings, failures, the stop). 原樣 keeps the app's tints. */
+.proto-plain-icons :is(.tint-primary, .tint-green, .tint-yellow, .tint-red, .tint-blue, .tint-muted) {
+  background: none;
+  color: var(--p-text-muted-color);
+}
+/* Without its square the icon joins the name's row, and the number, line and actions run from the tile's left edge:
+   no empty column where the square was, and about 50px more for the line. */
+.proto-plain-icons :is(.tile, .item) {
+  column-gap: 0.4rem;
+}
+.proto-plain-icons :is(.tile, .item) > .badge {
+  grid-row: auto;
+  align-self: center;
+  width: auto;
+  height: auto;
+  font-size: 0.9375rem;
+}
+.proto-plain-icons :is(.tile, .item) > :is(.num, .line) {
+  grid-column: 1 / -1;
+}
+.proto-plain-icons .tile-actions {
+  padding-left: 1.125rem;
+}
+/* Notices take the tiles' clean card colour; only a 3px stripe and the icon carry the state, since a hue mixed into the
+   dark grey reads muddy next to the plain tiles. */
+:root.proto-plain-icons :is(.pending-item, .update, .banner.warn, .banner.error, .banner.ok, .banner.perm) {
+  background: var(--p-surface-900);
+  box-shadow: inset 3px 0 0 var(--stripe);
+}
+:root.proto-plain-icons :is(.pending-item, .banner.warn) {
+  --stripe: var(--p-yellow-400);
+}
+:root.proto-plain-icons .banner.error {
+  --stripe: var(--p-red-400);
+}
+:root.proto-plain-icons .banner.ok {
+  --stripe: var(--p-green-400);
+}
+:root.proto-plain-icons :is(.update, .banner.perm, .pending-item.info) {
+  --stripe: var(--p-primary-400);
+}
+:root.proto-plain-icons .pending-item:hover {
+  background: var(--p-surface-800);
+}
+/* The name a step down from the number, so the eye lands on the number or state first. */
+:root.proto-plain-icons :is(.tile, .item) > .name {
+  color: var(--p-surface-300);
+  font-weight: 500;
 }

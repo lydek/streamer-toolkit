@@ -28,7 +28,7 @@ if (window === window.top) {
   panel.append(document.createElement('hr'))
   const faces = FONTS.map((f) => [f, make(f.label, 'hint' in f ? f.hint : undefined, () => (font.value = f.id))] as const)
   const show = () => {
-    summary.textContent = `外觀：${PALETTES.find((p) => p.id === palette.value)?.label}${roomy.value === 'on' ? '・寬鬆' : ''}${font.value === 'noto' ? '・Noto' : ''}`
+    summary.textContent = `外觀：${PALETTES.find((p) => p.id === palette.value)?.label}${roomy.value === 'on' ? '・寬鬆' : ''}${font.value === 'off' ? '' : `・${FONTS.find((f) => f.id === font.value)?.label.replace('字體：', '')}`}`
     for (const [p, b] of colors) b.setAttribute('aria-pressed', String(p.id === palette.value))
     for (const [f, b] of faces) b.setAttribute('aria-pressed', String(f.id === font.value))
     for (const [r, b] of types) b.setAttribute('aria-pressed', String(r.id === roomy.value))
