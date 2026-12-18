@@ -106,7 +106,9 @@ defineExpose({ measured, hover: (index: number) => post({ type: 'te:hover', inde
   height: 100%;
   border: 0;
   background: transparent;
-  color-scheme: normal;
+  /* Light, as the framed page has no color-scheme of its own: a scheme that differs from the page's makes the
+     browser paint the frame opaque white, and `normal` here takes the admin's dark one from its meta tag. */
+  color-scheme: light;
   pointer-events: none;
 }
 </style>

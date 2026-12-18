@@ -285,7 +285,9 @@ onMounted(refresh)
   height: calc(100% / var(--scale));
   border: 0;
   background: transparent;
-  color-scheme: normal;
+  /* Light, as the framed page has no color-scheme of its own: a scheme that differs from the page's makes the
+     browser paint the frame opaque white, and `normal` here takes the admin's dark one from its meta tag. */
+  color-scheme: light;
   transform: scale(var(--scale));
   transform-origin: 0 0;
   pointer-events: none;

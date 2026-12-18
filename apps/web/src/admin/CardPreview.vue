@@ -121,8 +121,9 @@ figure.off {
   border: 0;
   transform: scale(tan(atan2(100cqw, 800px)));
   transform-origin: 0 0;
-  /* The overlay's own scheme: with the admin's dark one the browser paints the frame opaque white behind it. */
-  color-scheme: normal;
+  /* Light, as the framed page has no color-scheme of its own: a scheme that differs from the page's makes the
+     browser paint the frame opaque white, and `normal` here takes the admin's dark one from its meta tag. */
+  color-scheme: light;
   pointer-events: none;
 }
 </style>
