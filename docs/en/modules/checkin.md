@@ -1,4 +1,4 @@
-<!-- source: docs/modules/checkin.md source-sha256: a2796af21814e82b319ca3864d6e08bf1797176df2ead6a96f6a11a077b8487e -->
+<!-- source: docs/modules/checkin.md source-sha256: a60852eb4300232d6584eb8216cbb3b872a33bfe382bde68ea6201a29516566b -->
 [繁體中文](../../modules/checkin.md) | **English**
 
 # Daily check-in
@@ -55,7 +55,7 @@ A complex module (see [architecture.md](../architecture.md) §3). This document 
 ```
 
 ## Business day
-- Settings: time zone (IANA, default `Asia/Taipei`) and reset hour (local 0–23, default 0).
+- Settings: time zone (IANA, default the computer's own, `UTC` when it has no name) and reset hour (local 0–23, default 0).
 - The business day comes from the time the event happened (`occurredAt`), not from processing time: the date of the local time minus the reset hour. Example: with a 6 o'clock reset, 5 a.m. on 11/17 still counts as 11/16.
 - Daylight saving time: when the reset hour does not exist locally (the skipped hour), the day starts when the clock reaches that time again; in a repeated hour, the first occurrence counts.
 - Changing the time zone or reset hour: a check-in is a repeat when the viewer already has a record for its business day, or a record inside that business day's time range under the new settings. So a settings change never counts the same day twice; it may count one less (when an old record's business-day label equals a different day under the new settings).

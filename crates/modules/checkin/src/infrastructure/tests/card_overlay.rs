@@ -77,7 +77,7 @@ async fn a_full_card_sends_a_combo_as_its_whole_timeline() {
         sounds(&dir),
         quick(),
         presenter(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         || {},
     );
     // The member's file is there; the combo plays it twice, 150 ms apart, at 50% of its steps' volume.
@@ -115,7 +115,7 @@ async fn a_full_card_sends_a_combo_as_its_whole_timeline() {
         .update(
             &CheckinSettings {
                 card_slots: 1,
-                ..CheckinSettings::default()
+                ..zoned_settings()
             },
             toolkit_core::commands::Allowed::Everyone,
         )
@@ -155,7 +155,7 @@ async fn each_check_in_shows_its_card_once_in_order() {
         sounds(&dir),
         quick(),
         presenter(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         || {},
     );
     full_card_sound(&dir);
@@ -164,7 +164,7 @@ async fn each_check_in_shows_its_card_once_in_order() {
         .update(
             &CheckinSettings {
                 card_slots: 2,
-                ..CheckinSettings::default()
+                ..zoned_settings()
             },
             toolkit_core::commands::Allowed::Everyone,
         )
@@ -250,7 +250,7 @@ async fn only_twitch_images_reach_the_overlay() {
         sounds(&dir),
         quick(),
         presenter(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         || {},
     );
     service.receive_chat(&chat("1", "!打卡", "2026-11-16T01:00:00Z"), Source::Twitch);
@@ -285,7 +285,7 @@ async fn each_recorded_check_in_is_told_and_a_repeat_or_a_simulated_card_is_not(
         sounds(&dir),
         quick(),
         presenter(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         move || {
             hook.fetch_add(1, Ordering::SeqCst);
         },
@@ -393,7 +393,7 @@ async fn stamp_cards_record_what_became_of_each() {
             show: std::time::Duration::from_millis(400),
         },
         presenter.clone(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         || {},
     );
     let outcomes = || {

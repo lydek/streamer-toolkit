@@ -40,7 +40,24 @@ fn presenter() -> Arc<Presenter> {
     Presenter::start(GAP, |_| true)
 }
 
-/// `start` with a bus of its own, no profile images and default timing.
+/// The zone the tests' dates are written for; the default is the computer's.
+const ZONE: &str = "Asia/Taipei";
+
+/// The default settings, judging days in [`ZONE`].
+pub(crate) fn zoned_settings() -> CheckinSettings {
+    CheckinSettings {
+        time_zone: ZONE.into(),
+        ..CheckinSettings::default()
+    }
+}
+
+/// The commands for a service in `dir`, which first gets [`ZONE`] saved for that service to load.
+pub(crate) fn zoned_commands(dir: &std::path::Path) -> Arc<toolkit_core::commands::CommandTable> {
+    toolkit_core::settings::update(dir, |s| s.checkin.time_zone = ZONE.into()).unwrap();
+    crate::application::test_commands(dir)
+}
+
+/// `start` with a bus of its own, no profile images and default timing, judging days in [`ZONE`].
 fn start_quiet(
     pool: SqlitePool,
     bus: Arc<EventBus>,
@@ -56,7 +73,7 @@ fn start_quiet(
         sounds(&dir),
         Timing::default(),
         presenter(),
-        crate::application::test_commands(&dir),
+        zoned_commands(&dir),
         || {},
     )
 }

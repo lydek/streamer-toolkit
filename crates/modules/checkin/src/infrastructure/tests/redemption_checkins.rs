@@ -26,7 +26,7 @@ async fn wired() -> Wired {
         .update(
             &CheckinSettings {
                 reward_id: Some("w-1".into()),
-                ..CheckinSettings::default()
+                ..zoned_settings()
             },
             toolkit_core::commands::Allowed::Everyone,
         )
@@ -207,10 +207,7 @@ async fn other_rewards_or_no_reward_never_check_in() {
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
     w.service
         .config()
-        .update(
-            &CheckinSettings::default(),
-            toolkit_core::commands::Allowed::Everyone,
-        )
+        .update(&zoned_settings(), toolkit_core::commands::Allowed::Everyone)
         .unwrap();
     redeem(&w, "e2", "7", "w-1", "2026-11-16T01:00:00Z").await;
     w.outbox.dispatch(Timestamp::now()).await.unwrap();
