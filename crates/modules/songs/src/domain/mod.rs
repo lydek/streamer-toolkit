@@ -57,30 +57,9 @@ pub(crate) fn song_key(title: &str, artist: &str) -> String {
     format!("{}\u{1F}{}", normalize(title), normalize(artist))
 }
 
-/// A YouTube video address (`youtube.com/watch?v=…` or `youtu.be/…`, with an 11-character ID).
+/// A YouTube video address (`youtube.com/watch?v=…` or `youtu.be/…`, with an 11-character ID), as typed.
 pub(crate) fn youtube_url(text: &str) -> Option<String> {
-    let url = text.trim();
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))?;
-    let id = if let Some(r) = rest.strip_prefix("youtu.be/") {
-        r
-    } else {
-        let r = ["www.youtube.com/", "m.youtube.com/", "youtube.com/"]
-            .iter()
-            .find_map(|host| rest.strip_prefix(host))?;
-        let query = r.strip_prefix("watch?")?;
-        query.split('&').find_map(|kv| kv.strip_prefix("v="))?
-    };
-    let id: String = id
-        .chars()
-        .take_while(|c| !matches!(c, '?' | '&' | '#' | '/'))
-        .collect();
-    let ok = id.len() == 11
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-    ok.then(|| url.to_owned())
+    toolkit_core::youtube::video_id(text).map(|_| text.trim().to_owned())
 }
 
 /// A title, artist and link within the limits, trimmed; the reason when not.
@@ -327,23 +306,12 @@ mod tests {
 
     #[test]
     fn only_youtube_video_addresses_are_links() {
-        for ok in [
-            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-            "https://youtube.com/watch?list=x&v=dQw4w9WgXcQ&t=10",
-            "https://youtu.be/dQw4w9WgXcQ?si=abc",
-            "http://m.youtube.com/watch?v=dQw4w9WgXcQ",
-        ] {
-            assert!(youtube_url(ok).is_some(), "{ok}");
-        }
-        for bad in [
-            "https://www.youtube.com/channel/UC123",
-            "https://youtu.be/short",
-            "https://example.com/watch?v=dQw4w9WgXcQ",
-            "javascript:alert(1)",
-            "youtu.be/dQw4w9WgXcQ",
-        ] {
-            assert!(youtube_url(bad).is_none(), "{bad}");
-        }
+        // The address rules are `toolkit_core::youtube`'s; this keeps the text as typed, trimmed.
+        assert_eq!(
+            youtube_url(" https://youtu.be/dQw4w9WgXcQ?si=abc ").as_deref(),
+            Some("https://youtu.be/dQw4w9WgXcQ?si=abc")
+        );
+        assert!(youtube_url("https://example.com/watch?v=dQw4w9WgXcQ").is_none());
     }
 
     #[test]

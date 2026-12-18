@@ -20,6 +20,7 @@ pub mod template_vars;
 pub mod time;
 pub mod twitch;
 pub mod writes;
+pub mod youtube;
 pub mod zh_tw;
 
 /// Default Host port; OBS Browser Source URLs depend on it staying stable.
