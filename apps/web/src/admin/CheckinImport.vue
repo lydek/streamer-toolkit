@@ -16,7 +16,7 @@
         {{ t('checkin.import.summary', { added: preview.added, updated: preview.updated, skipped: preview.skipped.length }) }}
       </p>
       <ul v-if="preview.skipped.length" class="skipped">
-        <li v-for="(s, i) in preview.skipped" :key="i">{{ s.key }}：{{ t(`checkin.import.reasons.${s.reason}`) }}</li>
+        <li v-for="(s, i) in preview.skipped" :key="i">{{ t('app.labelled', { label: s.key, value: t(`checkin.import.reasons.${s.reason}`) }) }}</li>
       </ul>
       <Button :label="t('checkin.import.confirm')" icon="pi pi-upload" :disabled="busy" @click="apply" />
     </template>

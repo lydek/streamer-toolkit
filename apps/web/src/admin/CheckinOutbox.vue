@@ -26,7 +26,7 @@
         <li v-for="d in items" :key="d.event_id" class="dead">
           <span class="copyable">
             <time :datetime="d.occurred_at">{{ formatTime(d.occurred_at) }}</time>
-            {{ d.user_name ?? '' }} {{ d.reward_title ? `「${d.reward_title}」` : '' }}
+            {{ d.user_name ?? '' }} {{ d.reward_title ? t('app.quoted', { text: d.reward_title }) : '' }}
           </span>
           <span class="error">{{ d.error }}</span>
           <span class="buttons">

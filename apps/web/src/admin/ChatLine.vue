@@ -11,7 +11,7 @@
         <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
       <RoleChip v-for="role in p.customRoles?.slice(0, 3)" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
-      <span v-if="p.customRoles && p.customRoles.length > 3" class="more-roles" :title="p.customRoles.slice(3).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ p.customRoles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - 3 }) }}</span></span>
+      <span v-if="p.customRoles && p.customRoles.length > 3" class="more-roles" :title="formatList(p.customRoles.slice(3).map((g) => g.name))"><span aria-hidden="true">+{{ p.customRoles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - 3 }) }}</span></span>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
@@ -20,7 +20,7 @@
     <span v-if="message.returningDays !== undefined" class="tag first" data-returning>{{ t('chat.returning', { n: message.returningDays }) }}</span>
     <span v-if="p.sharedFrom" class="tag">{{ t('chat.sharedFrom', { channel: p.sharedFrom.userName }) }}</span>
     <span v-if="p.reply" class="tag">{{ t('chat.replyTo', { name: p.reply.userName }) }}</span>
-    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span>：<span
+    <span v-if="p.bits" class="tag bits">{{ t('chat.bits', { bits: p.bits }) }}</span>{{ t('app.colon') }}<span
       v-if="message.deleted"
       class="deleted"
       >{{ t('chat.deleted') }}</span
@@ -60,6 +60,7 @@ import { clockText } from './chatLogView'
 import RoleChip from './RoleChip.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { emoteUrl } from '../emote'
+import { formatList } from '../format'
 
 const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean }>()
 const emit = defineEmits<{ pin: [messageId: string] }>()

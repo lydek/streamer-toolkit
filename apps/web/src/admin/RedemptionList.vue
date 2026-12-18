@@ -108,6 +108,7 @@ import { requestScopes } from './scopes'
 import RedemptionActions from './RedemptionActions.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { SCOPES } from './twitch'
+import { formatList } from '../format'
 
 
 const props = defineProps<{
@@ -243,7 +244,7 @@ const playedEntry = (p: Played) =>
 function playedText(r: RedemptionRecord) {
   if (!r.played) return t('redemption.played.untracked')
   if (!r.played.length) return t('redemption.played.none')
-  return r.played.map(playedEntry).join('、')
+  return formatList(r.played.map(playedEntry))
 }
 
 /** The table's columns before the unnamed action one. */

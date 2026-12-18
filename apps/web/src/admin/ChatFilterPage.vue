@@ -181,7 +181,7 @@ import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
-import { formatDayClock } from '../format'
+import { formatDayClock, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 type Settings = Schemas['ChatFilterSettings']
@@ -312,7 +312,7 @@ const choices = computed(() => {
     ...(groups.value ?? []).map((g) => ({ id: g.id, name: g.name, on: exempt.groups.includes(g.id) })),
   ]
 })
-const exemptSummary = computed(() => [...fixedWho.value, ...choices.value.filter((c) => c.on).map((c) => c.name)].join('、'))
+const exemptSummary = computed(() => formatList([...fixedWho.value, ...choices.value.filter((c) => c.on).map((c) => c.name)]))
 const exemptDialog = ref<InstanceType<typeof AppDialog>>()
 // Hidden, not left out: the ticks and their ids stay with their rows.
 const pickFilter = ref('')
@@ -320,7 +320,7 @@ const matches = (name: string) => name.toLowerCase().includes(pickFilter.value.t
 const draft = ref<{ id: string; name: string; on: boolean; fixed?: boolean }[]>([])
 function editExempt() {
   pickFilter.value = ''
-  draft.value = [{ id: 'always', name: fixedWho.value.join('、'), on: true, fixed: true }, ...choices.value]
+  draft.value = [{ id: 'always', name: formatList(fixedWho.value), on: true, fixed: true }, ...choices.value]
   exemptDialog.value!.open()
 }
 async function saveExempt() {

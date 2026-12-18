@@ -191,7 +191,7 @@ const queueText = computed(() => {
   const queues = live.value.queues ?? []
   const playing = queues.flatMap((q) => (q.current ? [playingText(q.current.subject)] : []))
   if (!playing.length) return t('queue.empty')
-  const parts = [t('queue.playing', { what: playing.join('、') })]
+  const parts = [t('queue.playing', { what: playing.join(t('listSeparator')) })]
   const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
   if (waiting) parts.push(t('queue.waiting', { n: waiting }))
   return parts.join(' · ')

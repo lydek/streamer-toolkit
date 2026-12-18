@@ -166,7 +166,7 @@
       <h2 id="import-title">{{ t('songList.importTitle', { file: picked?.name }) }}</h2>
       <template v-if="preview">
         <p role="status" data-preview>{{ t('songList.importSummary', { added: preview.added, updated: preview.updated, unchanged: preview.unchanged }) }}</p>
-        <p v-if="preview.new_categories.length">{{ t('songList.importCategories', { names: preview.new_categories.join('、') }) }}</p>
+        <p v-if="preview.new_categories.length">{{ t('songList.importCategories', { names: formatList(preview.new_categories) }) }}</p>
         <ul v-if="preview.skipped.length" class="skipped">
           <li v-for="(s, i) in preview.skipped" :key="i">{{ skipText(s) }}</li>
         </ul>
@@ -208,6 +208,7 @@ import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import { vFilled } from './validity'
 import { EMPTY } from './units'
 import { MiB } from './units'
+import { formatList } from '../format'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
@@ -281,7 +282,7 @@ async function saveLink(id: string, url: string) {
     await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     return true
   } catch (e) {
-    toast.add(errorToast(`${s.title}：${message(e)}`))
+    toast.add(errorToast(t('app.labelled', { label: s.title, value: message(e) })))
     return false
   }
 }
@@ -390,7 +391,7 @@ function resize(n: number) {
 
 function skipText(s: Schemas['ImportSkipped']) {
   const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
-  return `${where}：${t(`songList.skip.${s.reason}`)}`
+  return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`) })
 }
 
 async function load() {

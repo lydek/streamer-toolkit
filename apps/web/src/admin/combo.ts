@@ -10,7 +10,7 @@ export type Combo = Entry & { kind: 'combo' }
 export const isCombo = (s: Entry): s is Combo => s.kind === 'combo'
 
 /** A sound's name in a list to pick from: a combo is marked, so it is not taken for a file. */
-export const soundLabel = (s: Entry, t: (key: string) => string) => (isCombo(s) ? `${s.label}（${t('sound.combo.tag')}）` : s.label)
+export const soundLabel = (s: Entry, t: (key: string, values?: Record<string, unknown>) => string) => (isCombo(s) ? t('app.parenthesized', { name: s.label, note: t('sound.combo.tag') }) : s.label)
 
 export const MAX_STEPS = 20
 export const MAX_POINTS = 100

@@ -131,6 +131,7 @@
     }
   },
   "scene": {
+    "overlayOption": "{name}　{size}",
     "notConnected": "OBS 未連線",
     "connect": "前往連線設定",
     "foldGroup": "收合或展開群組「{group}」",

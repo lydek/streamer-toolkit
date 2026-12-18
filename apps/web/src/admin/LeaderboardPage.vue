@@ -20,7 +20,7 @@
         <div class="board-head">
           <h2 :id="`lb-${k}`">{{ t(`overlay.leaderboard.${k}`) }}</h2>
           <RouterLink to="/obs-sources#leaderboard-other" class="in-obs" :class="inObs(k).length ? 'tint-green' : 'tint-muted'">
-            {{ inObs(k).length ? t('leaderboard.inObs', { periods: inObs(k).join('、') }) : t('obsStatus.missing') }}
+            {{ inObs(k).length ? t('leaderboard.inObs', { periods: formatList(inObs(k)) }) : t('obsStatus.missing') }}
           </RouterLink>
         </div>
         <p v-if="period === 'all' && k === 'checkins'" class="note">{{ t('leaderboard.allCheckins') }}</p>
@@ -49,7 +49,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from './obsSources'
-import { formatNumber } from '../format'
+import { formatNumber, formatList } from '../format'
 import { WS_RETRY_MS } from '../overlay/socket'
 
 type Period = Schemas['Period']

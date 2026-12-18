@@ -74,7 +74,7 @@
             <tr v-for="i in items" :key="i.id" :data-interaction="i.id">
               <th scope="row">{{ i.name }}</th>
               <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
-              <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || EMPTY }}</td>
+              <td :data-label="t('avatar.triggers')">{{ formatList(i.triggers.map(triggerText)) || EMPTY }}</td>
               <td class="end">
                 <Button
                   v-if="status?.running === i.id"
@@ -120,6 +120,7 @@ import { useLiveEvents } from './liveState'
 import { revealFocus } from './revealFocus'
 import { errorToast, infoToast, successToast } from './toasts'
 import { EMPTY } from './units'
+import { formatList } from '../format'
 
 type Interaction = Schemas['InteractionBody']
 

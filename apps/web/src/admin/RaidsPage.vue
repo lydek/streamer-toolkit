@@ -4,7 +4,7 @@
   <FullPage :status="t('raids.summary')">
     <div class="raids">
       <p v-if="missing.length" class="grant">
-        <span>{{ t('raids.needScopes', { scopes: missing.join('、') }) }}</span>
+        <span>{{ t('raids.needScopes', { scopes: formatList(missing) }) }}</span>
         <Button :label="t('raids.grant')" icon="pi pi-lock" severity="secondary" size="small" @click="grant" />
       </p>
       <div class="split">
@@ -119,6 +119,7 @@ import { cancelWait, markStops, waitThen, waiting } from './raidAfterCredits'
 import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
+import { formatList } from '../format'
 
 // The Host's limits, checked again there (a login is up to 25 characters, plus an optional `@`).
 const CHANNEL_MAX = 26

@@ -4,6 +4,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { FEATURES, type Feature, reloadModules, unusedBy } from './features'
 import { setServices } from './services'
 import { TILES, arrangedTiles, stageDefaults } from './tiles'
+import { formatList } from '../format'
 
 export type Profile = Schemas['ProfileView']
 type Translate = (key: string, named?: Record<string, unknown>) => string
@@ -32,7 +33,7 @@ export const PARTS = [
   },
   {
     key: 'music',
-    value: (p: Profile, t: Translate) => p.bgm_scene_rules.map((r) => r.name).join('、') || t('profiles.musicNone'),
+    value: (p: Profile, t: Translate) => formatList(p.bgm_scene_rules.map((r) => r.name)) || t('profiles.musicNone'),
     // Rule order is their priority, so it counts; their IDs do not.
     content: (p: Profile) => JSON.stringify(p.bgm_scene_rules.map((r) => ({ ...r, id: '' }))),
   },
@@ -164,14 +165,14 @@ export async function undoSwitch() {
 /** 「已切換到「唱歌台」：開啟點歌；首頁磚也換了。」 */
 export function summary(done: Done, t: Translate) {
   const names = (list: Feature[]) => list.map((f) => t(`features.${f.id}.name`))
-  const features = [
+  const features = formatList([
     ...names(done.on).map((name) => t('profiles.turnedOn', { name })),
     ...names(done.off).map((name) => t('profiles.turnedOff', { name })),
-  ].join('、')
-  const parts = done.parts.map((key) => t(`profiles.${key}`)).join('、')
+  ])
+  const parts = formatList(done.parts.map((key) => t(`profiles.${key}`)))
   const rest = parts ? t(features ? 'profiles.alsoChanged' : 'profiles.changed', { what: parts }) : ''
-  const what = [features, rest].filter(Boolean).join('；') || t('profiles.sameContent')
-  const held = done.held.length ? t('profiles.held', { names: names(done.held).join('、') }) : ''
-  const unlinked = done.unlinked.length ? t('profiles.unlinked', { names: done.unlinked.join('、') }) : ''
+  const what = [features, rest].filter(Boolean).join(t('app.clauseSeparator')) || t('profiles.sameContent')
+  const held = done.held.length ? t('profiles.held', { names: formatList(names(done.held)) }) : ''
+  const unlinked = done.unlinked.length ? t('profiles.unlinked', { names: formatList(done.unlinked) }) : ''
   return t('profiles.switched', { name: done.name, what }) + held + unlinked
 }

@@ -116,7 +116,7 @@
           icon="pi pi-exclamation-triangle"
           text
           rounded
-          :aria-label="t('nav.problem', { names: problems.map((p) => p.name).join('、') })"
+          :aria-label="t('nav.problem', { names: formatList(problems.map((p) => p.name)) })"
           v-bind="lightAttrs"
           @click="openConnections(problems[0].section, $event.currentTarget)"
         />
@@ -259,6 +259,7 @@ import SimulateDialog from './SimulateDialog.vue'
 import { navOpened } from './page'
 import { useApplyMode, useModes } from './useModes'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from './tabs'
+import { formatList } from '../format'
 
 const { t } = useI18n()
 const route = useRoute()

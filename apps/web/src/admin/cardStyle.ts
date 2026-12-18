@@ -55,13 +55,16 @@ export function importCardImage(file: File) {
 type Style = Schemas['CardStyleBody']
 type Stamped = Schemas['CheckinStampedPayload']
 
+/** The variables a card's title and description may hold; the Host fills the same ones. */
+const CARD_VARS = { stamps: '#章數#', total: '#次數#', slots: '#格數#', viewer: '#觀眾#' } as const
+
 /** The Host's variable filling (crates/modules/checkin), for the preview: the viewer name last. */
 export function fillCard(text: string, viewer: string, stamps: number, total: number, slots: number): string {
   return text
-    .replaceAll('#章數#', String(stamps))
-    .replaceAll('#次數#', String(total))
-    .replaceAll('#格數#', String(slots))
-    .replaceAll('#觀眾#', viewer)
+    .replaceAll(CARD_VARS.stamps, String(stamps))
+    .replaceAll(CARD_VARS.total, String(total))
+    .replaceAll(CARD_VARS.slots, String(slots))
+    .replaceAll(CARD_VARS.viewer, viewer)
 }
 
 /** A sample card in `style`, as `checkin.stamped` carries it; `repeat` shows the card of a second check-in today. */

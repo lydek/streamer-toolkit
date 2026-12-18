@@ -182,7 +182,7 @@
           </FormPanel>
 
           <p class="muted commands" data-commands>
-            {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>、<code>!replay</code>
+            {{ t('shoutouts.commands') }}<code>!so {{ t('shoutouts.account') }}</code>{{ t('app.listSeparator') }}<code>!replay</code>
           </p>
         </div>
       </div>

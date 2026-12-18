@@ -18,7 +18,7 @@
             icon="pi pi-search"
             text
             size="small"
-            :aria-label="`${t('counter.viewers.search')}：${name.value.value}`"
+            :aria-label="t('app.labelled', { label: t('counter.viewers.search'), value: name.value.value })"
             :aria-expanded="searching"
             :aria-controls="`viewer-detail-${counter.id}`"
             @click="toggleSearch"
@@ -45,7 +45,7 @@
             severity="danger"
             text
             size="small"
-            :aria-label="`${t('counter.delete')}：${name.value.value}`"
+            :aria-label="t('app.labelled', { label: t('counter.delete'), value: name.value.value })"
             @click="ask"
           />
         </span>

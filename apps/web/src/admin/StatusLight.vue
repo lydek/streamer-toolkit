@@ -1,5 +1,5 @@
 <template>
-  <button type="button" :class="['light', light.state]" :aria-label="`${name}：${t(light.key)}`">
+  <button type="button" :class="['light', light.state]" :aria-label="t('app.labelled', { label: name, value: t(light.key) })">
     <span class="dot" aria-hidden="true"></span>
     <span>{{ name }}</span>
     <span class="light-text">{{ t(light.key) }}</span>

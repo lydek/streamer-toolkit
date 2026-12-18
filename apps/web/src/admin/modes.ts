@@ -1,5 +1,6 @@
 // 模式: what a saved mode says it does, and what it names that is no longer there.
 import type { Schemas } from './api'
+import { formatList } from '../format'
 
 export type Mode = Schemas['Mode']
 export type ModeSource = Schemas['ModeSource']
@@ -81,7 +82,7 @@ export function summaryOf(mode: Mode, playlists: Playlist[] | undefined, t: T): 
   const hidden = mode.sources.length - shown
   const counts = [shown && t('modes.line.show', { n: shown }), hidden && t('modes.line.hide', { n: hidden })].filter(Boolean)
   const scene = t('modes.line.scene', { scene: mode.scene })
-  const lines = [counts.length ? `${scene} · ${t('modes.line.sources', { list: counts.join('、') })}` : scene]
+  const lines = [counts.length ? `${scene} · ${t('modes.line.sources', { list: formatList(counts) })}` : scene]
 
   const sound = mode.audio.map((a) =>
     a.volume_db === null

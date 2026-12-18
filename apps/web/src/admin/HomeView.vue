@@ -166,7 +166,7 @@
                   v-for="d in [-1, 1] as const"
                   :key="d"
                   :label="d < 0 ? '−1' : '+1'"
-                  :aria-label="`${d < 0 ? '−1' : '+1'}：${live.counters[0].name}`"
+                  :aria-label="t('app.labelled', { label: d < 0 ? '−1' : '+1', value: live.counters[0].name })"
                   size="small"
                   severity="secondary"
                   @click="tileAction(stepCounter(live.counters[0].id, d))"
