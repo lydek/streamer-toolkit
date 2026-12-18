@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_THEME, THEME_IDS, THEMES, applyTheme, themeVars } from './themes'
+import appBar from './AppBar.vue?raw'
 import chatLine from './ChatLine.vue?raw'
 import style from './style.css?raw'
 
@@ -82,6 +83,14 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
     const vars: Record<string, string> = { ...themeVars(c), '--p-text-color': c.s0, '--p-primary-color': c.primary }
     const token = textToken(source, selector)
     expect(token).toBeDefined()
+    expect(ratioOf(cssColor(vars[`--p-${token}`]), rgb(c.s800))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('the current sub-tab on surface 800: at least 4.5:1', () => {
+    const vars: Record<string, string> = { ...themeVars(c), '--p-primary-color': c.primary }
+    const tokens = appBar.match(/^\.sub-tabs a\[aria-current\] \{[^}]*?\scolor: light-dark\(var\(--p-([a-z0-9-]+)\), var\(--p-([a-z0-9-]+)\)\)/m)
+    expect(tokens).not.toBeNull()
+    const token = c.scheme === 'light' ? tokens![1] : tokens![2]
     expect(ratioOf(cssColor(vars[`--p-${token}`]), rgb(c.s800))).toBeGreaterThanOrEqual(4.5)
   })
 
