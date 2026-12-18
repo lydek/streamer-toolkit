@@ -65,6 +65,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import AppDialog from './AppDialog.vue'
 import { IMAGE_ACCEPT } from './cardStyle'
 import { errorToast, successToast } from './toasts'
+import { MiB } from './units'
 
 type MicSet = Schemas['MicSet']
 const SLOTS = ['idle', 'talk', 'afk'] as const
@@ -78,7 +79,7 @@ interface Picture {
 
 const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 /** The Host's limit (crates/host/src/mic_avatar.rs); checked here first so a large file is never sent. */
-const MAX_BYTES = 5 * 1024 * 1024
+const MAX_BYTES = 5 * MiB
 
 const props = defineProps<{
   /** The ID of the set in use. */

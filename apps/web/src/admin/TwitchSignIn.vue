@@ -5,7 +5,7 @@
   <!-- Settings keeps 登入 Twitch in view and the Client ID in its fold below, open while there is none. -->
   <form v-else-if="(!overview.client_id && place !== 'settings') || editingClientId" @submit.prevent="saveClientId">
     <i18n-t keypath="twitch.guide" tag="p" scope="global">
-      <template #url><code>http://localhost</code></template>
+      <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
     </i18n-t>
     <label for="client-id">{{ t('twitch.clientId') }}</label>
     <InputText id="client-id" ref="primary" v-model="clientIdInput" autocomplete="off" required />
@@ -41,7 +41,7 @@
     <details v-if="place === 'settings'" ref="clientIdBox" class="client-id" @toggle="onClientIdToggle">
       <summary>{{ t('twitch.clientId') }}</summary>
       <i18n-t keypath="twitch.guide" tag="p" scope="global" class="guide">
-        <template #url><code>http://localhost</code></template>
+        <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
       </i18n-t>
       <form @submit.prevent="saveClientId">
         <label for="client-id" class="sr-only">{{ t('twitch.clientId') }}</label>
@@ -66,6 +66,7 @@ import { errorToast, successToast } from './toasts'
 import { keepFocus } from './page'
 import { signIn } from './scopes'
 import { formatMinSec } from '../clock'
+import { TWITCH_REDIRECT_URL } from './twitch'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
 const props = withDefaults(

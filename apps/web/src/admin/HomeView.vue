@@ -310,6 +310,8 @@ import { canPinTop } from './pinTop'
 import UpdateNotice from './UpdateNotice.vue'
 import ProfileDone from './ProfileDone.vue'
 import { profileWrite, switchProfile, useProfiles } from './profiles'
+import { MASKED } from './units'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 // A drawer mounts when it first opens (`seen`) and stays mounted from then on, keeping its state. Its code loads once
 // home is idle, so that first opening does not wait for it; a load that fails is tried again by the opening.
@@ -397,7 +399,7 @@ const { recent, loadRecent, unfulfilled, loadUnfulfilled, checkinToday, loadChec
 )
 const songsChanged = ref(0)
 const queueOf = (stage: Schemas['Stage']) => live.value.queues?.find((q) => q.stage === stage)
-const live = useLiveEvents(2000, (msg) => {
+const live = useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()
   if (changesCredits(msg.type)) reloadCreditsSoon()
@@ -593,7 +595,7 @@ function statsLine(): Line {
   const s = stage.session.value
   if (!s) return { state: 'ready', text: t(stage.notLive.value ? 'stage.notLive' : 'stage.waiting') }
   // 下播後 with numbers masked: its counts too, each until revealed.
-  const n = (key: string, v: number) => (shownStage.value === 'after' && isMasked(`stats.${key}`) ? '––' : v)
+  const n = (key: string, v: number) => (shownStage.value === 'after' && isMasked(`stats.${key}`) ? MASKED : v)
   return { state: 'ready', num: stage.when.value, text: t('home.statsLine', { redemptions: n('redemptions', s.redemptions), subs: n('subs', s.subs) }) }
 }
 

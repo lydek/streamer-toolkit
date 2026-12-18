@@ -45,6 +45,7 @@ import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import { formatNumber } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]
@@ -90,7 +91,7 @@ async function play(mode: Schemas['CreditsMode']) {
 
 void load()
 // A stream starting or ending changes which one this is; a reconnect may have missed that.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'stream.status' || msg.type === 'snapshot') void load()
 })
 </script>

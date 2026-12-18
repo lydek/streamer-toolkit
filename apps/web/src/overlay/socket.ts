@@ -1,4 +1,5 @@
-const RETRY_MS = 2000
+/** How long a closed connection to the Host waits before the next try; every page's WebSocket uses it. */
+export const WS_RETRY_MS = 2000
 
 export interface SocketHooks {
   /** Before every attempt, the first and each retry. */
@@ -25,7 +26,7 @@ export function connectOverlaySocket<T>(kind: string, onMessage: (msg: T) => voi
     ws.onmessage = (e) => onMessage(JSON.parse(e.data) as T)
     ws.onclose = () => {
       hooks.onClose?.()
-      if (!stopped) retry = setTimeout(connect, RETRY_MS)
+      if (!stopped) retry = setTimeout(connect, WS_RETRY_MS)
     }
   }
 

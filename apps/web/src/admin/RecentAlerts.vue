@@ -52,6 +52,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import { formatClock } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const COMPACT_ROWS = 5
 /** As many as the Host keeps. */
@@ -91,7 +92,7 @@ async function load() {
 void load()
 // Follows the admin socket instead of asking again: a new alert comes as `alert.received`, what became of it as
 // `alert.outcome`; after each snapshot (a reconnect too) the list is read again, since events in between are missed.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'snapshot') void load()
   else if (msg.type === 'alert.received') {
     const row: Schemas['RecentAlertBody'] = { id: msg.id, occurredAt: msg.occurredAt, source: msg.source, outcome: null, payload: msg.payload }

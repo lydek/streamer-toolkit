@@ -91,6 +91,26 @@ export const woff2Icons = {
   },
 }
 
+// The overlay pages, one folder each under overlay/.
+const OVERLAYS = [
+  'chat',
+  'alerts',
+  'checkin',
+  'sound',
+  'bgm',
+  'counter',
+  'marathon',
+  'break',
+  'warnings',
+  'leaderboard',
+  'songs',
+  'mic-avatar',
+  'credits',
+  'clip',
+  'polls',
+  'chat-window',
+]
+
 export default defineConfig(({ mode }) => ({
   // Locale JSON is precompiled at build time; the runtime-only vue-i18n build never needs eval, nor its message compiler.
   // public/ holds only the release-time THIRD_PARTY_LICENSES.txt (scripts/third-party-licenses.mjs); the port page needs none.
@@ -122,28 +142,7 @@ export default defineConfig(({ mode }) => ({
   // Every dev page, incl. the E2E harness: with build inputs set, Vite would scan only those at startup and reload
   // all open pages when another page brings a new dependency ("optimized dependencies changed").
   optimizeDeps: {
-    entries: [
-      'admin/index.html',
-      'overlay/chat/index.html',
-      'overlay/alerts/index.html',
-      'overlay/checkin/index.html',
-      'overlay/sound/index.html',
-      'overlay/bgm/index.html',
-      'overlay/counter/index.html',
-      'overlay/marathon/index.html',
-      'overlay/break/index.html',
-      'overlay/warnings/index.html',
-      'overlay/leaderboard/index.html',
-      'overlay/songs/index.html',
-      'overlay/mic-avatar/index.html',
-      'overlay/credits/index.html',
-      'overlay/clip/index.html',
-      'overlay/polls/index.html',
-      'overlay/chat-window/index.html',
-      'port/index.html',
-      'console/index.html',
-      'e2e/harness/index.html',
-    ],
+    entries: ['admin/index.html', ...OVERLAYS.map((id) => `overlay/${id}/index.html`), 'port/index.html', 'console/index.html', 'e2e/harness/index.html'],
   },
   // Vitest hands a test an empty string for CSS, also with ?raw: themes.test.ts reads the admin stylesheet.
   // A fixed time zone, so local times read the same on every machine and in CI.
@@ -158,22 +157,7 @@ export default defineConfig(({ mode }) => ({
               admin: resolve(import.meta.dirname, 'admin/index.html'),
               // The remote console page, served only by the console listener (crates/host/src/console.rs).
               console: resolve(import.meta.dirname, 'console/index.html'),
-              'overlay-chat': resolve(import.meta.dirname, 'overlay/chat/index.html'),
-              'overlay-alerts': resolve(import.meta.dirname, 'overlay/alerts/index.html'),
-              'overlay-checkin': resolve(import.meta.dirname, 'overlay/checkin/index.html'),
-              'overlay-sound': resolve(import.meta.dirname, 'overlay/sound/index.html'),
-              'overlay-bgm': resolve(import.meta.dirname, 'overlay/bgm/index.html'),
-              'overlay-counter': resolve(import.meta.dirname, 'overlay/counter/index.html'),
-              'overlay-marathon': resolve(import.meta.dirname, 'overlay/marathon/index.html'),
-              'overlay-break': resolve(import.meta.dirname, 'overlay/break/index.html'),
-              'overlay-warnings': resolve(import.meta.dirname, 'overlay/warnings/index.html'),
-              'overlay-leaderboard': resolve(import.meta.dirname, 'overlay/leaderboard/index.html'),
-              'overlay-songs': resolve(import.meta.dirname, 'overlay/songs/index.html'),
-              'overlay-mic-avatar': resolve(import.meta.dirname, 'overlay/mic-avatar/index.html'),
-              'overlay-credits': resolve(import.meta.dirname, 'overlay/credits/index.html'),
-              'overlay-clip': resolve(import.meta.dirname, 'overlay/clip/index.html'),
-              'overlay-polls': resolve(import.meta.dirname, 'overlay/polls/index.html'),
-              'overlay-chat-window': resolve(import.meta.dirname, 'overlay/chat-window/index.html'),
+              ...Object.fromEntries(OVERLAYS.map((id) => [`overlay-${id}`, resolve(import.meta.dirname, `overlay/${id}/index.html`)])),
             },
           },
         },

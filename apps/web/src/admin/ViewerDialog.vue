@@ -85,7 +85,7 @@ import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
 import FeatureConfirm from './FeatureConfirm.vue'
 import RoleChip from './RoleChip.vue'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
 
@@ -195,7 +195,7 @@ const checkIn = () =>
     )
     const shown = { name: v.display_name, date: day }
     toast.add(
-      result === 'checked_in' ? successToast(t('checkin.page.registered', shown)) : { severity: 'info', summary: t('checkin.page.already', shown), life: 4000 },
+      result === 'checked_in' ? successToast(t('checkin.page.registered', shown)) : { ...infoToast(t('checkin.page.already', shown)), life: TOAST_MS.notice },
     )
   })
 

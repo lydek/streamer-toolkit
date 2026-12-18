@@ -1,8 +1,9 @@
 import type { ComposerTranslation } from 'vue-i18n'
 import { ApiError, api, client } from './api'
+import { MiB } from './units'
 
 /** The Host's limit (crates/modules/sound); checked here first so a large file is never sent. */
-export const SOUND_MAX_BYTES = 10 * 1024 * 1024
+export const SOUND_MAX_BYTES = 10 * MiB
 
 /** Uploads `file` as-is; the Host checks its extension and content. */
 export function importSound(file: File) {

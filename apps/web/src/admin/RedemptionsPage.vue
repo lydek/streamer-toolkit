@@ -95,6 +95,7 @@ import RedemptionList from './RedemptionList.vue'
 import { DEFAULT_SORT, type Filters, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS, STATUSES, changesRecords, noFilters, redemptionQuery } from './redemptions'
 import TablePager from './TablePager.vue'
 import { DEFAULT_PAGE_SIZE, sortQuery } from './tableSort'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const { t } = useI18n()
 const { pending } = useAppEventsState()
@@ -192,7 +193,7 @@ function resize(to: number) {
 
 // Loaded right away, and again on every change and reconnect.
 void load()
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (changesRecords(msg)) void load()
 })
 </script>

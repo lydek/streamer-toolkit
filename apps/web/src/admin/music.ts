@@ -1,9 +1,10 @@
 import { i18n } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { measureSound } from './sounds'
+import { MiB } from './units'
 
 /** The Host's limit (crates/modules/bgm); checked here first so a large file is never sent. */
-export const MUSIC_MAX_BYTES = 50 * 1024 * 1024
+export const MUSIC_MAX_BYTES = 50 * MiB
 
 /** Uploads `file` as-is; the Host checks its extension and content. */
 export function importMusic(file: File) {

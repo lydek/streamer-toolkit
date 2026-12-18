@@ -109,6 +109,7 @@ import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const LIVE = 'live'
 
@@ -176,7 +177,7 @@ const snapshot = shallowRef<Extract<Incoming, { type: 'snapshot' }>>()
 let offlineRefresh: ReturnType<typeof setTimeout> | undefined
 let disposed = false
 let sawOfflineChat = false
-const connection = useLiveEvents(2000, (msg) => {
+const connection = useLiveEvents(WS_RETRY_MS, (msg) => {
   accept(msg)
   if (msg.type === 'snapshot') {
     reconnect(msg)

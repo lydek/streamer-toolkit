@@ -297,7 +297,7 @@
             </div>
             <div>
               <dt>{{ t('songs.randomCooldown') }}</dt>
-              <dd>{{ randomDays === undefined ? '—' : randomDays ? t('songs.days', { n: randomDays }) : t('songs.noCooldown') }}</dd>
+              <dd>{{ randomDays === undefined ? EMPTY : randomDays ? t('songs.days', { n: randomDays }) : t('songs.noCooldown') }}</dd>
             </div>
           </dl>
         </section>
@@ -326,6 +326,8 @@ import { lastSungText } from './lastSung'
 import { useLiveEvents } from './liveState'
 import { filled, vFilled } from './validity'
 import { formatClock } from '../format'
+import { EMPTY } from './units'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Request = Schemas['RequestView']
 type Review = Schemas['ReviewView']
@@ -602,7 +604,7 @@ function onDrop(e: DragEvent, target: string) {
 }
 
 // A request from chat or another window changes the queue; a reconnect may have missed some.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
     void load().catch(() => {})
     // 上次唱 changes when a song is finished.

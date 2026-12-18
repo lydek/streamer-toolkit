@@ -246,7 +246,7 @@ import { ApiError, api, client } from './api'
 import { useAppEventsState } from './appEvents'
 import { drawerId, useDrawer } from './drawer'
 import { clockText } from '../clock'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, successToast, warnToast } from './toasts'
 import PendingCount from './PendingCount.vue'
 import { activeName, loadProfiles, summary, switchProfile, useProfiles } from './profiles'
 import StatusLight from './StatusLight.vue'
@@ -430,7 +430,7 @@ async function stop() {
   stopping.value = true
   try {
     const { stopped, cancelled } = await api(client.POST('/api/admin/queue/stop'))
-    toast.add({ severity: 'warn', summary: t('queue.stopped', { stopped: Number(stopped), cancelled }), life: 5000 })
+    toast.add({ ...warnToast(t('queue.stopped', { stopped: Number(stopped), cancelled })), life: TOAST_MS.medium })
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {

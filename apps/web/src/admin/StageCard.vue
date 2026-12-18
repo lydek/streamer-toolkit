@@ -47,7 +47,7 @@
       <p v-if="session.peakViewers != null && masked?.('stats.peak')" class="line">
         {{ when }} ·
         <button type="button" class="value masked inline" :aria-label="`${t('home.numbers.reveal')}：${t('stage.stats.peak')}`" @click="emit('reveal', 'stats.peak')">
-          {{ t('stage.peak', { n: '––' }) }}
+          {{ t('stage.peak', { n: MASKED }) }}
         </button>
       </p>
       <p v-else class="line">{{ line }}</p>
@@ -61,7 +61,7 @@
             :aria-label="`${t('home.numbers.reveal')}：${t(`stage.stats.${s.key}`)}`"
             @click="emit('reveal', numberId(s.key))"
           >
-            ––
+            {{ MASKED }}
           </button>
           <span v-else class="value">{{ formatNumber(s.value) }}</span>
           <span class="label">{{ t(`stage.stats.${s.key}`) }}</span>
@@ -92,6 +92,7 @@ import type { StageState } from './stage'
 import ObsStatusLink from './ObsStatusLink.vue'
 import { errorToast, infoToast, successToast, warnToast } from './toasts'
 import { formatNumber } from '../format'
+import { MASKED } from './units'
 
 /** `masked`: which session numbers show as 「––」 until revealed (`reveal` with the number's ID). */
 const props = defineProps<{ part: 'checklist' | 'session'; stage: StageState; masked?: (id: string) => boolean }>()

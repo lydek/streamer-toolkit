@@ -116,6 +116,7 @@ import { meterFill, useMeters } from './mixer'
 import MicSetDialog from './MicSetDialog.vue'
 import { obsReady } from './scenes'
 import { errorToast, successToast } from './toasts'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const ANIMATIONS: Schemas['MicAnimation'][] = ['bounce', 'fade', 'zoom', 'slide', 'cut']
 const SLOTS = ['idle', 'talk', 'afk'] as const
@@ -129,7 +130,7 @@ const LOOKS = { idle: 'idle', talking: 'talk', afk: 'afk' } as const
 
 // The Host reads the mic only while this page (or the overlay) shows, which this socket says on every reconnect; the
 // state it sends is what the page shows, never worked out here.
-const live = useLiveEvents(2000, undefined, (send) => send(JSON.stringify({ action: 'subscribe', topic: 'mic-avatar' })))
+const live = useLiveEvents(WS_RETRY_MS, undefined, (send) => send(JSON.stringify({ action: 'subscribe', topic: 'mic-avatar' })))
 const obs = computed(() => live.value.obsState)
 const up = computed(() => obsReady(obs.value))
 const mood = computed(() => live.value.micAvatar?.state)

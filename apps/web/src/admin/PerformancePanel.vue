@@ -20,17 +20,17 @@
       </div>
       <div>
         <dt>{{ t('performance.obsCpu') }}</dt>
-        <dd>{{ perf.obs ? percent(perf.obs.cpu_percent) : NONE }}</dd>
+        <dd>{{ perf.obs ? percent(perf.obs.cpu_percent) : EMPTY }}</dd>
       </div>
       <div>
         <dt>
           {{ t('performance.dropped') }}<small>{{ t('performance.droppedWindow') }}</small>
         </dt>
-        <dd>{{ perf.obs?.dropped_percent != null ? percent(perf.obs.dropped_percent) : NONE }}</dd>
+        <dd>{{ perf.obs?.dropped_percent != null ? percent(perf.obs.dropped_percent) : EMPTY }}</dd>
       </div>
       <div>
         <dt>{{ t('performance.bitrate') }}</dt>
-        <dd>{{ perf.obs?.bitrate_kbps != null ? t('performance.kbps', { n: perf.obs.bitrate_kbps }) : NONE }}</dd>
+        <dd>{{ perf.obs?.bitrate_kbps != null ? t('performance.kbps', { n: perf.obs.bitrate_kbps }) : EMPTY }}</dd>
       </div>
     </dl>
   </section>
@@ -40,9 +40,9 @@
 import { onBeforeUnmount, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
+import { EMPTY } from './units'
 
 // Shown for OBS's numbers while OBS is not connected (or not streaming).
-const NONE = '—'
 
 const { t } = useI18n()
 const perf = shallowRef<Schemas['Performance'] | null>()

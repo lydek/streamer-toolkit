@@ -214,6 +214,7 @@ import { signIn } from './scopes'
 import { useSingingBooth } from './singingBooth'
 import BotAccountCard from './BotAccountCard.vue'
 import TwitchSignIn from './TwitchSignIn.vue'
+import { isPort } from '../ports'
 
 // Settings › connections: Twitch, its permissions, OBS, 練唱台 and VTuber Plus. `run` is the page's action runner (it sets `busy`,
 // refreshes the Twitch overview and the modules afterwards and reports failures); `obs` and `avatar` are the live OBS
@@ -322,7 +323,7 @@ const obsHost = useDrawerSetting(hostSaved, (host) => putObs({ host }))
 const portSaved = ref<string>()
 const obsPort = useDrawerSetting(portSaved, (text) => {
   const port = Number(text)
-  return Number.isInteger(port) && port >= 1 && port <= 65535
+  return isPort(port)
     ? putObs({ port })
     : Promise.reject(new ApiError('obs.invalid_address'))
 })

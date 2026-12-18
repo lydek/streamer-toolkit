@@ -155,6 +155,7 @@ describe('addOverlay', () => {
       body: { scene: 'Game', overlay: '/overlay/chat/', name: 'obsSources.names.chat（app.name）', width: 400, height: 600 },
     })
     expect(sourceSize('audio')).toEqual([100, 100])
+    expect(sourceSize({ width: 500, height: 300 })).toEqual([500, 300])
     post.mockRestore()
   })
 })

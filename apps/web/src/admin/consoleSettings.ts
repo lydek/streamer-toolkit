@@ -3,11 +3,9 @@
 // polling.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { type Schemas, api, client } from './api'
+import { PORT_MIN, isPort } from '../ports'
 
 export const MAX_DEVICES = 10
-/** The ports a broadcaster may pick; the Host also refuses the main port. */
-export const PORT_MIN = 1024
-export const PORT_MAX = 65535
 
 type View = Schemas['ConsoleView']
 type Device = Schemas['Device']
@@ -19,10 +17,10 @@ export function consoleUrl(view: View): string {
   return `http://127.0.0.1:${port}/`
 }
 
-/** A typed port, or undefined when it is not a whole number in range. */
+/** A typed port, or undefined when it is not a whole number in range (the Host also refuses the main port). */
 export function parsePort(text: string): number | undefined {
   const n = Number(text.trim())
-  return Number.isInteger(n) && n >= PORT_MIN && n <= PORT_MAX ? n : undefined
+  return isPort(n, PORT_MIN) ? n : undefined
 }
 
 /** `1234 5678`: the code as the dialog shows it. */

@@ -2,6 +2,7 @@ import { type ShallowRef, onScopeDispose, shallowReactive, shallowRef } from 'vu
 import { MAX_MESSAGES, removes, type ChatEvent, type Incoming } from '../overlay/chat/chat'
 import { adminToken, type Schemas } from './api'
 import { withStage } from './queue'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 /** What the home page keeps from `/ws/overlay`. `loading` until the first snapshot, `failed` while disconnected. */
 export interface LiveState {
@@ -233,7 +234,7 @@ function sharedLost() {
  * after the token, on every reconnect too) the caller gets a socket of its own: the Host stops sending what it asked
  * for (the mixer's meters) only when that socket closes.
  */
-export function useLiveEvents(retryMs = 2000, onMessage?: (msg: Incoming) => void, onOpen?: (send: (text: string) => void) => void) {
+export function useLiveEvents(retryMs = WS_RETRY_MS, onMessage?: (msg: Incoming) => void, onOpen?: (send: (text: string) => void) => void) {
   if (onOpen) {
     const own: Listener = { state: shallowRef<LiveState>(track({ status: 'loading', lastSeq: 0 })), onMessage }
     onScopeDispose(adminSocket(retryMs, (msg) => hear(own, msg), () => lose(own), onOpen))

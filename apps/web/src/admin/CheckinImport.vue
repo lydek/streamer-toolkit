@@ -33,9 +33,10 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { successToast } from './toasts'
 import { keepFocus } from './page'
+import { MiB } from './units'
 
 // The file is only read here; its content is posted for a preview, then again to import it.
-const MAX_BYTES = 5 * 1024 * 1024
+const MAX_BYTES = 5 * MiB
 const { t } = useI18n()
 const toast = useToast()
 const emit = defineEmits<{ imported: [] }>()

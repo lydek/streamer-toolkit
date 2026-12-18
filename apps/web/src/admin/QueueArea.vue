@@ -29,7 +29,7 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { contentKeys } from './viewHelpers'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { subjectText, waitMs } from './queue'
 import { DRAWER_ROWS } from './drawer'
 import DrawerMore from './DrawerMore.vue'
@@ -56,7 +56,7 @@ async function skip() {
   busy.value = true
   try {
     const { skipped } = await api(client.POST('/api/admin/queue/skip', { params: { query: { stage: props.stage } } }))
-    if (!skipped) toast.add({ severity: 'info', summary: t('queue.nothingPlaying'), life: 3000 })
+    if (!skipped) toast.add({ ...infoToast(t('queue.nothingPlaying')), life: TOAST_MS.short })
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {
@@ -76,7 +76,7 @@ async function clear() {
     toast.add(
       cancelled
         ? successToast(t('queue.cleared', { cancelled }))
-        : { severity: 'info', summary: t('queue.nothingWaiting'), life: 3000 },
+        : { ...infoToast(t('queue.nothingWaiting')), life: TOAST_MS.short },
     )
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))

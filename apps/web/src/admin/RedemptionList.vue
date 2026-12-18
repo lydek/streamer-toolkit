@@ -107,8 +107,8 @@ import SortTh from './SortTh.vue'
 import { requestScopes } from './scopes'
 import RedemptionActions from './RedemptionActions.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
+import { SCOPES } from './twitch'
 
-const SCOPE = 'channel:manage:redemptions'
 
 const props = defineProps<{
   records: RedemptionRecord[]
@@ -145,7 +145,7 @@ watch(
   },
   { immediate: true },
 )
-const canManage = computed(() => !!twitchOverview.value?.scopes?.includes(SCOPE))
+const canManage = computed(() => !!twitchOverview.value?.scopes?.includes(SCOPES.redemptions))
 const busy = ref<string>()
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -223,7 +223,7 @@ function onRefundClose() {
 
 async function grant() {
   try {
-    await requestScopes([SCOPE], router)
+    await requestScopes([SCOPES.redemptions], router)
   } catch (e) {
     toast.add(errorToast(message(e)))
   }

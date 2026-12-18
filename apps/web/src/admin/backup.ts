@@ -1,15 +1,16 @@
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { saveFile } from './save'
+import { MiB } from './units'
 
 /** What one restore upload request carries; the Host takes parts of up to 16 MB. */
-export const PART_BYTES = 8 * 1024 * 1024
+export const PART_BYTES = 8 * MiB
 
-export const sizeUnit = (bytes: number) => (bytes >= 1024 ** 3 ? 'GB' : 'MB')
+export const sizeUnit = (bytes: number) => (bytes >= 1024 * MiB ? 'GB' : 'MB')
 
 /** `1.2 GB`, `350.0 MB`: one decimal, in GB from 1 GB up. */
 export function formatSize(bytes: number, unit = sizeUnit(bytes)) {
-  return `${(bytes / 1024 ** (unit === 'GB' ? 3 : 2)).toFixed(1)} ${unit}`
+  return `${(bytes / (unit === 'GB' ? 1024 * MiB : MiB)).toFixed(1)} ${unit}`
 }
 
 /** A backup error in words; `backup.no_space` says how much free space is needed. */
