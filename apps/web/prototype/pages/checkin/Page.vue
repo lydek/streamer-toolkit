@@ -281,8 +281,12 @@ async function turn(to: number) {
   pageIndex.value = to
   const shown = await load()
   await nextTick()
-  // The new page starts at its top, unless a newer search took over meanwhile.
-  if (shown) pagerEl.value?.$el.scrollIntoView?.({ block: 'start' })
+  // The new page starts at its top, unless a newer search took over meanwhile. Only what the pinned bar covers is
+  // scrolled back, so the pager does not move under the pointer.
+  const bar: Element | null | undefined = pagerEl.value?.$el.parentElement
+  if (!shown || !bar?.nextElementSibling) return
+  const covered = bar.getBoundingClientRect().bottom - bar.nextElementSibling.getBoundingClientRect().top
+  if (covered > 0) window.scrollBy(0, -covered)
 }
 
 function resort(to: CheckinSort) {

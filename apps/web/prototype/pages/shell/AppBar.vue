@@ -30,7 +30,7 @@
       <span v-if="two" id="bar-tabs" class="bar-tabs"></span>
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
-      <span v-if="two" id="bar-sub" class="bar-sub"></span>
+      <span v-if="two" id="bar-sub" ref="subEl" class="bar-sub"></span>
       <div class="bar-status">
         <!-- 模式, one button each; those that would add a line to the bar wait behind "More". A narrower bar names only
              the one in use; a phone shows icons only. -->
@@ -329,6 +329,7 @@ const { applying, apply } = useApplyMode()
 // As many mode buttons as add no line to the bar; the one in use always keeps its button.
 const barTop = ref<HTMLElement>()
 const brandEl = ref<HTMLElement>()
+const subEl = ref<HTMLElement>()
 const modesShown = ref(Infinity)
 // Whether the other modes show their names (the container query on .modes below).
 const namesShown = ref(true)
@@ -754,6 +755,7 @@ function onScroll() {
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
+let subObserver: MutationObserver | undefined
 // Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use.
 watch(
   [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused],
@@ -789,6 +791,14 @@ onMounted(() => {
   })
   if (barTop.value) modesObserver.observe(barTop.value)
   if (brandEl.value) modesObserver.observe(brandEl.value)
+  // Two rows: the group's pages fill in after the modes were fitted, and change with the page; fit again before that
+  // paints, or the bar holds a third line and everything under it moves.
+  // Not a ResizeObserver: a fit started from one leaves the other observers a loop error and, at times, a painted frame.
+  subObserver = new MutationObserver(() => void fitModes())
+  watch(subEl, (el) => {
+    subObserver!.disconnect()
+    if (el) subObserver!.observe(el, { childList: true, subtree: true, characterData: true })
+  }, { immediate: true })
   void nextTick(revealSubTab)
 })
 onBeforeUnmount(() => {
@@ -800,6 +810,7 @@ onBeforeUnmount(() => {
   barObserver?.disconnect()
   tabsObserver?.disconnect()
   modesObserver?.disconnect()
+  subObserver?.disconnect()
   document.documentElement.style.removeProperty('--appbar-h')
   document.documentElement.style.removeProperty('--bottom-tabs-h')
 })
