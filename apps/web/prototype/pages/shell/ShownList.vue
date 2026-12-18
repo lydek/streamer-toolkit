@@ -62,6 +62,8 @@ const props = defineProps<{
   headClass?: string
   // Pin the heading and search under the page's top block on a long page (a list that is one card is pinned by its tbl-top).
   pin?: boolean
+  /** Never pins: another bar of the same card holds the spot under the page's top block. */
+  unpin?: boolean
   /** Draws every row: no pages. The search stays. */
   whole?: boolean
   /** No pages: the first rows and "show more", for a list whose order is worked on. */
@@ -132,7 +134,7 @@ const shown = computed(() => {
 // column names pin under it. One that is three lines tall in a narrow card is left to scroll: it would take the window.
 const tblTop = computed(() => /\btbl-top\b/.test(props.headClass ?? ''))
 const tall = ref(false)
-const barPinned = computed(() => pinTop.value && !tall.value && (props.pin || searchable.value || paged.value))
+const barPinned = computed(() => pinTop.value && !props.unpin && !tall.value && (props.pin || searchable.value || paged.value))
 const watchHeight = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => (tall.value = (bar.value?.offsetHeight ?? 0) > TALL))
 onMounted(() => bar.value && watchHeight?.observe(bar.value))
 watch(bar, (el, was) => {
@@ -140,7 +142,8 @@ watch(bar, (el, was) => {
   if (el) watchHeight?.observe(el)
 })
 onBeforeUnmount(() => watchHeight?.disconnect())
-holdBar(bar, barPinned)
+// An unpinned bar leaves --list-bar-h to the bar that does pin in the same card.
+if (!props.unpin) holdBar(bar, barPinned)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
 const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
 const rest = computed(() => matched.value.length - limit.value)

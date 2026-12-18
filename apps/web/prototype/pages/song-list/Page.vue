@@ -18,7 +18,7 @@
           <InputText ref="searchBox" v-model="query" class="list-search" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
           <TablePager v-if="songs.length" compact :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         </ListBar>
-        <ShownList v-if="categories.length" :sizes="[10, 20, 40]" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
+        <ShownList v-if="categories.length" unpin :sizes="[10, 20, 40]" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
             <div class="chips" role="group" :aria-label="t('songList.openCategories')">
