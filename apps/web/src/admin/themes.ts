@@ -148,6 +148,9 @@ export function themeVars(c: ThemeColors): Record<string, string> {
     // Aura's dark scheme writes selected and focused items in a fixed white; a light theme needs its own text colour.
     '--p-highlight-color': c.s0,
     '--p-highlight-focus-color': c.s0,
+    // A disabled field is drawn in surface.700, a border tone that turns mid grey on a light theme (高對比淺 #8c8c8c, its
+    // words 3.8:1 on it, under 4.5:1 on 日光 and 奶茶 too): a light theme takes the step next to the cards.
+    '--p-form-field-disabled-background': c.scheme === 'light' ? c.s800 : c.s700,
     '--tk-on-yellow': c.onYellow,
   }
   // Aura draws "warn" (Tag, Button, Badge) in orange: it follows the theme's yellow, as the toasts do (theme.ts).
