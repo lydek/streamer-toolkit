@@ -89,8 +89,7 @@ import { missingScopes, requestScopes, signIn } from '../../../src/admin/scopes'
 import { DEMO_NEEDS, granted } from './demoScopes'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { navOpened, turnedOn } from '../../../src/admin/page'
-import { canPinTop } from '../../../src/admin/pinTop'
-import { pagePins, tabsOn } from './navStyle'
+import { twoOn } from './navStyle'
 import { categoryOf, groupOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
 
 const props = defineProps<{
@@ -134,10 +133,10 @@ onBeforeUnmount(() => (document.title = t('app.name')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))
-// The pages beside this one: its category's, or its group's when the group has no categories (the rail has no second
+// The pages beside this one: its category's, or its group's when the group has no categories (the path has no second
 // row for them).
 const group = computed(() => groupOf(route.path))
-const siblings = computed(() => category.value?.pages ?? (tabsOn.value || group.value?.categories ? [] : (group.value?.pages ?? [])))
+const siblings = computed(() => category.value?.pages ?? (twoOn.value || group.value?.categories ? [] : (group.value?.pages ?? [])))
 const pageTabs = computed(() => siblings.value.filter((p) => !hidden.value.has(p.path)))
 const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
@@ -189,7 +188,8 @@ const setTopHeight = () => {
   const el = top.value
   if (!el) return
   const root = document.documentElement
-  pinned.value = canPinTop() && pagePins.value
+  // Neither nav style (navStyle.ts) pins it: the title and the page tabs scroll with the page.
+  pinned.value = false
   // With page tabs, only they stay pinned: the title above them slides under the app bar (--page-head-h).
   const tabs = el.querySelector<HTMLElement>('.page-tabs')
   const head = pinned.value && tabs ? Math.max(0, tabs.getBoundingClientRect().top - el.getBoundingClientRect().top - 8) : 0
@@ -244,8 +244,6 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onEscape)
 })
 watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post' })
-// A nav style that pins nothing (or pins again) leaves the block the same size, so the observer would not hear it.
-watch(pagePins, setTopHeight, { flush: 'post' })
 onMounted(() => {
   revealCurrentTab(pageTabsEl.value)
   setTopHeight()
