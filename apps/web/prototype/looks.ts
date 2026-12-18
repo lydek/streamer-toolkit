@@ -1,0 +1,87 @@
+// Looks to compare for eyes that tire of the screen (prototype only): two new dark palettes beside the app's own themes, and
+// a roomier type. Each choice applies at once and is kept in localStorage; nothing here reaches the app's theme setting.
+import { ref, watch } from 'vue'
+import { THEMES, type ThemeColors, type ThemeId, applyTheme, themeVars } from '../src/admin/themes'
+
+const status = { pink: '#e58fbd', teal: '#5cc9bd', onYellow: '#2a2205' }
+
+/** Not white on near-black: the text a step down, the page lifted, the accent less saturated. */
+const soft: ThemeColors = {
+  scheme: 'dark',
+  s0: '#e3e6ef', s300: '#c3c8d8', s400: '#a0a6ba', s500: '#777d93', s600: '#585d73',
+  s700: '#42475c', s800: '#32374b', s900: '#252a3d', s950: '#181b2b',
+  primary: '#bfa8ec', primary600: '#8f78c4', onPrimary: '#1b1233',
+  green: '#6fcf97', yellow: '#e6c76e', red: '#f09a9a', blue: '#7fabe8', ...status,
+}
+
+/** Warm grey, for a room with the lights on. */
+const warm: ThemeColors = {
+  scheme: 'dark',
+  s0: '#e9e5df', s300: '#cbc5bc', s400: '#a39c91', s500: '#7e776c', s600: '#5f594f',
+  s700: '#47423a', s800: '#38342d', s900: '#2b2823', s950: '#1d1b18',
+  primary: '#d8b07a', primary600: '#b08a55', onPrimary: '#2a1b08',
+  green: '#8dcf9a', yellow: '#e8cb70', red: '#ee9488', blue: '#8db4de', pink: '#de9bbb', teal: '#62c4b6', onYellow: '#2a2205',
+}
+
+export const PALETTES = [
+  { id: 'default', label: '原樣', hint: '薰衣草（現行預設）' },
+  { id: 'soft', label: '柔和深藍', hint: '字不純白、底拉亮、主色降彩度', colors: soft },
+  { id: 'warm', label: '暖炭灰', hint: '偏暖的灰、琥珀主色', colors: warm },
+  { id: 'graphite', label: '石墨', hint: '內建：中性灰、藍主色' },
+  { id: 'mocha', label: '摩卡', hint: '內建：暖咖啡' },
+  { id: 'daylight', label: '日光', hint: '內建：淺色' },
+] as const
+export type PaletteId = (typeof PALETTES)[number]['id']
+
+export const ROOMY = [
+  { id: 'off', label: '字距行距：原樣' },
+  { id: 'on', label: '字距行距：寬鬆', hint: '行高 1.7、字距 +0.01em' },
+] as const
+
+const read = <T extends string>(key: string, ok: readonly T[], fallback: T) => {
+  const v = localStorage.getItem(key) as T | null
+  return v && ok.includes(v) ? v : fallback
+}
+export const palette = ref<PaletteId>(read('proto.palette', PALETTES.map((p) => p.id), 'default'))
+export const roomy = ref<'off' | 'on'>(read('proto.roomy', ['off', 'on'], 'off'))
+
+function paint() {
+  const root = document.documentElement
+  const found = PALETTES.find((p) => p.id === palette.value)
+  if (!found || found.id === 'default') return false
+  if ('colors' in found) {
+    applyTheme('graphite')
+    for (const [name, value] of Object.entries(themeVars(found.colors))) root.style.setProperty(name, value)
+    root.dataset.theme = found.id
+  } else applyTheme(found.id in THEMES ? (found.id as ThemeId) : 'lavender')
+  return true
+}
+
+/** Whether what the document has is what the choice says; the app's own theme painting puts its own back at times. */
+const wanted = () => {
+  const found = PALETTES.find((p) => p.id === palette.value)
+  if (!found || found.id === 'default') return true
+  const expected = 'colors' in found ? found.colors.s950 : THEMES[found.id as ThemeId].s950
+  return document.documentElement.style.getPropertyValue('--p-surface-950') === expected
+}
+
+export function startLooks() {
+  const root = document.documentElement
+  watch(palette, (id) => {
+    localStorage.setItem('proto.palette', id)
+    if (id === 'default') applyTheme('lavender')
+    else paint()
+  })
+  watch(
+    roomy,
+    (v) => {
+      localStorage.setItem('proto.roomy', v)
+      root.classList.toggle('proto-roomy', v === 'on')
+    },
+    { immediate: true },
+  )
+  paint()
+  new MutationObserver(() => {
+    if (!wanted()) paint()
+  }).observe(root, { attributes: true, attributeFilter: ['style', 'data-theme'] })
+}
