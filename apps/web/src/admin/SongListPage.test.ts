@@ -378,6 +378,18 @@ it('deletes the ticked songs one by one after a second press', async () => {
   expect(w.findAll('[data-song]')).toHaveLength(0)
 })
 
+it('asks in a dialog that starts on cancel, so a double click on delete deletes nothing', async () => {
+  const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)
+  const w = await open()
+  await w.get('[data-select-all] input').setValue(true)
+  await w.get('[data-bulk-delete]').trigger('click')
+  await w.get('[data-bulk-delete]').trigger('click')
+  await flushPromises()
+  expect(del).not.toHaveBeenCalled()
+  expect(w.find('dialog [data-bulk-confirm]').exists()).toBe(true)
+  expect(w.get('dialog [autofocus]').text()).toBe(t('bulk.cancel'))
+})
+
 it('keeps the bar over ticks that a page turn or a search took off screen, and deletes none of them', async () => {
   library.songs = Array.from({ length: 120 }, (_, i) => song(`p${i}`, `歌${String(i).padStart(3, '0')}`))
   const del = vi.spyOn(client, 'DELETE').mockImplementation((() => ok()) as never)

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { measureUnmeasured } from './media'
@@ -16,6 +16,14 @@ let post: ReturnType<typeof vi.fn>, put: ReturnType<typeof vi.fn>, del: ReturnTy
 const gif: Schemas['MediaItem'] = { id: 'g1', title: '貓咪跳舞', format: 'gif', duration_ms: 5000, url: '/media/g1', missing: false }
 const video: Schemas['MediaItem'] = { id: 'v1', title: '驚嚇', format: 'webm', duration_ms: null, url: '/media/v1', missing: false }
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false
+  }
+})
 beforeEach(() => {
   items = [structuredClone(gif)]
   vi.spyOn(client, 'GET').mockImplementation((() => ok(structuredClone(items))) as never)

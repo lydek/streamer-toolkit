@@ -26,10 +26,10 @@
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
     </div>
   </div>
-  <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
-  <slot :items="shown" />
-  <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
-  <span v-if="skippable" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
+  <SkipList :rows="skip ? shown.length : 0">
+    <slot :items="shown" />
+    <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
+  </SkipList>
   <div v-if="more && matched.length > FIRST" ref="moreEl" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
     <Button v-if="expanded && rest > 0" :label="t('shownList.less')" text size="small" @click="collapse" />
@@ -39,10 +39,11 @@
 <script setup lang="ts" generic="T">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TablePager from './TablePager.vue'
 import { holdBar, usePinTop } from './stickyBar'
+import SkipList from '../../../src/admin/SkipList.vue'
 
 const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
@@ -50,6 +51,8 @@ const STEP = 50
 const SEARCH_ABOVE = 15
 // A heading row taller than this (about two lines) does not pin.
 const TALL = 100
+// Twice this is more than the padding a pinned bar adds (1rem in all, 24px at the largest text size).
+const TALL_MARGIN = 20
 
 const props = defineProps<{
   items: readonly T[]
@@ -94,8 +97,6 @@ function resize(n: number) {
 // An item revealed far down the list, drawn on its own instead of with every row above it.
 const revealed = shallowRef<(item: T) => boolean>()
 const moreEl = ref<HTMLElement>()
-const end = ref<HTMLElement>()
-const endId = useId()
 const needle = computed(() => (props.find ?? query.value).trim().toLowerCase())
 watch(
   () => props.find,
@@ -135,7 +136,15 @@ const shown = computed(() => {
 const tblTop = computed(() => /\btbl-top\b/.test(props.headClass ?? ''))
 const tall = ref(false)
 const barPinned = computed(() => pinTop.value && !props.unpin && !tall.value && (props.pin || searchable.value || paged.value))
-const watchHeight = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => (tall.value = (bar.value?.offsetHeight ?? 0) > TALL))
+// Pinning pads the bar and keeps its title to one line, so it changes the height it is judged by: a margin each way
+// keeps a bar near TALL from pinning and unpinning every frame.
+const watchHeight =
+  typeof ResizeObserver === 'undefined'
+    ? undefined
+    : new ResizeObserver(() => {
+        const h = bar.value?.offsetHeight ?? 0
+        tall.value = tall.value ? h > TALL - TALL_MARGIN : h > TALL + TALL_MARGIN
+      })
 onMounted(() => bar.value && watchHeight?.observe(bar.value))
 watch(bar, (el, was) => {
   if (was) watchHeight?.unobserve(was)
@@ -145,7 +154,6 @@ onBeforeUnmount(() => watchHeight?.disconnect())
 // An unpinned bar leaves --list-bar-h to the bar that does pin in the same card.
 if (!props.unpin) holdBar(bar, barPinned)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
-const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
 const rest = computed(() => matched.value.length - limit.value)
 const moreLabel = computed(() => {
   if (rest.value > STEP) return t('shownList.more', { n: STEP })
@@ -246,22 +254,6 @@ defineExpose({
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   text-align: center;
-}
-
-/* Out of sight until it has the keyboard focus. */
-.skip-list {
-  display: table;
-  margin: 0.5rem 0.75rem 0;
-}
-
-.skip-list:not(:focus) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* A card wide enough for it keeps the heading, search and pager on one line and pins that line under the page's top block;

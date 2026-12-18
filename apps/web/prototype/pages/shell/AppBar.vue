@@ -734,10 +734,15 @@ const tucked = ref(false)
 const away = ref(false)
 const barH = ref(0)
 let lastY = 0
+let barHeight = ''
 function setBarHeight() {
   // What of the bar is on screen, for the parts that stick under it.
   const off = away.value ? barH.value : Math.min(Math.max(window.scrollY, 0), cut.value ?? 0)
-  document.documentElement.style.setProperty('--appbar-h', `${barH.value - off}px`)
+  const height = `${barH.value - off}px`
+  // Written only when it changes: a write on every scroll event would lay the page out again before the next read.
+  if (height === barHeight) return
+  barHeight = height
+  document.documentElement.style.setProperty('--appbar-h', height)
 }
 function onScroll() {
   const y = window.scrollY
