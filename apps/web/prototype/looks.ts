@@ -1,40 +1,9 @@
-// Looks to compare for eyes that tire of the screen (prototype only): new dark palettes beside the app's own themes, and
-// a roomier type. Each choice applies at once and is kept in localStorage; nothing here reaches the app's theme setting.
+// Looks to compare for eyes that tire of the screen (prototype only): four dark and light pairs (靜默, 石板, 暖調,
+// 高對比) meant to replace the app's ten themes, and a roomier type. Each choice applies at once and is kept in
+// localStorage; nothing here reaches the app's theme setting.
 import { ref, watch } from 'vue'
 import { paintedTheme } from '../src/admin/theme'
 import { THEMES, type ThemeColors, type ThemeId, applyTheme, themeVars } from '../src/admin/themes'
-
-const status = { pink: '#e58fbd', teal: '#5cc9bd', onYellow: '#2a2205' }
-
-/** Not white on near-black: the text a step down, the page lifted, the accent less saturated. */
-const soft: ThemeColors = {
-  scheme: 'dark',
-  s0: '#e3e6ef', s300: '#c3c8d8', s400: '#a0a6ba', s500: '#777d93', s600: '#585d73',
-  s700: '#42475c', s800: '#32374b', s900: '#252a3d', s950: '#181b2b',
-  primary: '#bfa8ec', primary600: '#8f78c4', onPrimary: '#1b1233',
-  green: '#6fcf97', yellow: '#e6c76e', red: '#f09a9a', blue: '#7fabe8', ...status,
-}
-
-/** Same blue, text a step brighter so words stand out from the page. */
-const softText: ThemeColors = {
-  ...soft,
-  s0: '#f0f2f8', s300: '#d3d8e6', s400: '#b4bacd',
-}
-
-/** Same blue, page and cards a step darker so the gap to the text is wider. */
-const softDeep: ThemeColors = {
-  ...soft,
-  s700: '#3a3f55', s800: '#2a2f44', s900: '#1a1e30', s950: '#12152a',
-}
-
-/** Warm grey, for a room with the lights on. */
-const warm: ThemeColors = {
-  scheme: 'dark',
-  s0: '#e9e5df', s300: '#cbc5bc', s400: '#a39c91', s500: '#7e776c', s600: '#5f594f',
-  s700: '#47423a', s800: '#38342d', s900: '#2b2823', s950: '#1d1b18',
-  primary: '#d8b07a', primary600: '#b08a55', onPrimary: '#2a1b08',
-  green: '#8dcf9a', yellow: '#e8cb70', red: '#ee9488', blue: '#8db4de', pink: '#de9bbb', teal: '#62c4b6', onYellow: '#2a2205',
-}
 
 /** Low-glare pair: borders close to the cards, so layers show by background steps rather than bright lines. */
 const calmSlate: ThemeColors = {
@@ -65,18 +34,34 @@ const quiet: ThemeColors = {
   green: '#a1a1aa', yellow: '#d9b36c', red: '#e08a8a', blue: '#a1a1aa', pink: '#a1a1aa', teal: '#a1a1aa', onYellow: '#241d06',
 }
 
+/** 靜默深灰's light side: no hue, the near-black accent with white words; only amber and red keep a colour. */
+const quietLight: ThemeColors = {
+  scheme: 'light',
+  s0: '#18181b', s300: '#3f3f46', s400: '#52525b', s500: '#71717a', s600: '#b4b4bc',
+  s700: '#d4d4da', s800: '#e4e4e8', s900: '#ffffff', s950: '#ededf0',
+  primary: '#27272a', primary600: '#18181b', onPrimary: '#ffffff',
+  green: '#52525b', yellow: '#9a5b00', red: '#b91c1c', blue: '#52525b', pink: '#52525b', teal: '#52525b', onYellow: '#ffffff',
+}
+
+/** 錄音室暖灰's light side: 奶茶 with the colour taken down, a low-glare off-white for a room under warm light. */
+const warmPaper: ThemeColors = {
+  scheme: 'light',
+  s0: '#3a3029', s300: '#564a40', s400: '#6e6257', s500: '#887c70', s600: '#c4bab0',
+  s700: '#d8cfc5', s800: '#e7e0d7', s900: '#fcfaf6', s950: '#efebe4',
+  primary: '#8a6440', primary600: '#74522f', onPrimary: '#fffaf3',
+  green: '#2f7a3a', yellow: '#906000', red: '#b23f2e', blue: '#2b6aa8', pink: '#be185d', teal: '#0f766e', onYellow: '#ffffff',
+}
+
 export const PALETTES = [
   { id: 'default', label: '原樣', hint: '薰衣草（現行預設）' },
-  { id: 'soft', label: '柔和深藍', hint: '字不純白、底拉亮、主色降彩度', colors: soft },
-  { id: 'softText', label: '柔和・字更亮', hint: '同柔和深藍，字亮一階（約 15:1）', colors: softText },
-  { id: 'softDeep', label: '柔和・底更深', hint: '同柔和深藍，底與卡片再暗一階', colors: softDeep },
-  { id: 'warm', label: '暖炭灰', hint: '偏暖的灰、琥珀主色', colors: warm },
-  { id: 'calmSlate', label: '靜謐石板', hint: '', colors: calmSlate },
-  { id: 'studioWarm', label: '錄音室暖灰', hint: '', colors: studioWarm },
-  { id: 'quiet', label: '靜默中性', hint: '無色偏灰；正常狀態不亮色，只剩琥珀與紅', colors: quiet },
-  { id: 'graphite', label: '石墨', hint: '內建：中性灰、藍主色' },
-  { id: 'mocha', label: '摩卡', hint: '內建：暖咖啡' },
-  { id: 'daylight', label: '日光', hint: '內建：淺色' },
+  { id: 'quiet', label: '靜默深灰', hint: '深色・預設', colors: quiet },
+  { id: 'quietLight', label: '靜默淺灰', hint: '淺色', colors: quietLight },
+  { id: 'calmSlate', label: '靜謐石板', hint: '深色', colors: calmSlate },
+  { id: 'daylight', label: '日光', hint: '淺色' },
+  { id: 'studioWarm', label: '錄音室暖灰', hint: '深色', colors: studioWarm },
+  { id: 'warmPaper', label: '暖紙', hint: '淺色', colors: warmPaper },
+  { id: 'contrast', label: '高對比深', hint: '深色' },
+  { id: 'contrast-light', label: '高對比淺', hint: '淺色' },
 ] as const
 export type PaletteId = (typeof PALETTES)[number]['id']
 
