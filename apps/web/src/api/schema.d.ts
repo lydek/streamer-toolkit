@@ -3776,7 +3776,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The chosen theme; `null` when never changed (`lavender`). */
+        /** The chosen theme; `null` when never changed (`quiet`). */
         get: operations["theme"];
         /** Saves the theme. */
         put: operations["set_theme"];
@@ -4222,10 +4222,11 @@ export interface components {
             width: number;
         };
         /**
-         * @description The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
+         * @description The admin UI's themes (themes.ts), four dark and light pairs; `system` follows the operating system's light or dark
+         *     setting with the 靜默 pair.
          * @enum {string}
          */
-        AdminTheme: "system" | "lavender" | "contrast" | "mocha" | "graphite" | "sakura-night" | "daylight" | "milktea" | "sakura" | "slate" | "contrast-light";
+        AdminTheme: "system" | "quiet" | "quiet-light" | "calm-slate" | "daylight" | "studio-warm" | "warm-paper" | "contrast" | "contrast-light";
         /**
          * @description How the admin UI's 下播後 home shows its numbers, so a streamer can look back without number anxiety. `revealed`:
          *     numbers shown one by one while masked (the admin UI's IDs, kept until shown all or hidden again).

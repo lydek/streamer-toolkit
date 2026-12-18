@@ -25,27 +25,27 @@ afterEach(() => vi.unstubAllGlobals())
 const shown = () => document.documentElement.dataset.theme
 
 it('starts in the cached theme, then takes the saved one and caches its name only', async () => {
-  localStorage.setItem('admin-theme', 'mocha')
+  localStorage.setItem('admin-theme', 'studio-warm')
   let answer!: (v: unknown) => void
   get.mockReturnValue(new Promise((resolve) => (answer = resolve)))
   const { startTheme, loadTheme } = await import('./theme')
   startTheme()
-  expect(shown()).toBe('mocha')
-  answer('slate')
+  expect(shown()).toBe('studio-warm')
+  answer('warm-paper')
   await loadTheme()
-  expect(shown()).toBe('slate')
-  expect({ ...localStorage }).toEqual({ 'admin-theme': 'slate' })
+  expect(shown()).toBe('warm-paper')
+  expect({ ...localStorage }).toEqual({ 'admin-theme': 'warm-paper' })
 })
 
-it('follows the system between lavender and daylight', async () => {
+it('follows the system between the two 靜默 themes', async () => {
   get.mockResolvedValue('system')
   const { startTheme, loadTheme, themeChoice } = await import('./theme')
   startTheme()
   await loadTheme()
-  expect([themeChoice.value, shown()]).toEqual(['system', undefined])
+  expect([themeChoice.value, shown()]).toEqual(['system', 'quiet'])
   light = true
   flip()
-  expect(shown()).toBe('daylight')
+  expect(shown()).toBe('quiet-light')
 })
 
 it('shows a pick at once, keeps it over a late read, and puts the saved theme back when saving fails', async () => {
@@ -54,15 +54,15 @@ it('shows a pick at once, keeps it over a late read, and puts the saved theme ba
   const { startTheme, loadTheme, saveTheme } = await import('./theme')
   startTheme()
   put.mockResolvedValueOnce(undefined)
-  const first = saveTheme('sakura')
-  expect(shown()).toBe('sakura')
-  answer('slate')
+  const first = saveTheme('quiet-light')
+  expect(shown()).toBe('quiet-light')
+  answer('warm-paper')
   await loadTheme()
   await first
-  expect(shown()).toBe('sakura')
+  expect(shown()).toBe('quiet-light')
   put.mockRejectedValueOnce(new Error('down'))
-  await expect(saveTheme('graphite')).rejects.toThrow('down')
-  expect(shown()).toBe('sakura')
+  await expect(saveTheme('calm-slate')).rejects.toThrow('down')
+  expect(shown()).toBe('quiet-light')
 })
 
 it("keeps the old Aura rule that options and menu items change colour at once, which OpenVue's Aura dropped", async () => {

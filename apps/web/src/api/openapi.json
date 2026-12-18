@@ -13046,7 +13046,7 @@
         "tags": [
           "admin"
         ],
-        "summary": "The chosen theme; `null` when never changed (`lavender`).",
+        "summary": "The chosen theme; `null` when never changed (`quiet`).",
         "operationId": "theme",
         "responses": {
           "200": {
@@ -14447,18 +14447,16 @@
       },
       "AdminTheme": {
         "type": "string",
-        "description": "The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.",
+        "description": "The admin UI's themes (themes.ts), four dark and light pairs; `system` follows the operating system's light or dark\nsetting with the 靜默 pair.",
         "enum": [
           "system",
-          "lavender",
-          "contrast",
-          "mocha",
-          "graphite",
-          "sakura-night",
+          "quiet",
+          "quiet-light",
+          "calm-slate",
           "daylight",
-          "milktea",
-          "sakura",
-          "slate",
+          "studio-warm",
+          "warm-paper",
+          "contrast",
           "contrast-light"
         ]
       },

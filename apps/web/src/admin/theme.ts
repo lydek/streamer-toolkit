@@ -2,7 +2,7 @@ import { definePreset } from '@openvue/themes'
 import Aura from '@openvue/themes/aura'
 import { computed, ref } from 'vue'
 import { type Schemas, api, client } from './api'
-import { THEME_IDS, applyTheme } from './themes'
+import { DEFAULT_THEME, THEME_IDS, applyTheme } from './themes'
 
 // docs/decisions.md 視覺風格. Surface: OKLCH hue 278°, chroma 0.028. Primary: hue 300°, chroma 0.13 clipped into
 // sRGB, with 400 (Aura's dark primary color) set to the accent #d8b7ff.
@@ -139,18 +139,18 @@ export type ThemeChoice = Schemas['AdminTheme']
 
 // settings.json is the record. Only the theme's name is cached here, so the window starts in it before the Host answers.
 const CACHE_KEY = 'admin-theme'
-const choice = ref<ThemeChoice>('lavender')
+const choice = ref<ThemeChoice>(DEFAULT_THEME)
 export const themeChoice = computed(() => choice.value)
 let prefersLight: MediaQueryList | undefined
 let loading: Promise<void> | undefined
-let saved: ThemeChoice = 'lavender'
+let saved: ThemeChoice = DEFAULT_THEME
 let revision = 0
 let write = Promise.resolve()
 
-/** The theme shown for a choice: `system` is the lavender and daylight pair. */
-const shownTheme = (c: ThemeChoice, light: boolean) => (c === 'system' ? (light ? 'daylight' : 'lavender') : c)
+/** The theme shown for a choice: `system` is the 靜默 pair. */
+const shownTheme = (c: ThemeChoice, light: boolean) => (c === 'system' ? (light ? 'quiet-light' : 'quiet') : c)
 
-const painted = ref('lavender')
+const painted = ref<string>(DEFAULT_THEME)
 /** The theme on screen: changes after a switch has painted, for colors worked out in script. */
 export const paintedTheme = computed(() => painted.value)
 
@@ -171,7 +171,7 @@ export function loadTheme(): Promise<void> {
   loading ??= api(client.GET('/api/admin/theme'))
     .then((answer) => {
       if (revision) return
-      saved = answer ?? 'lavender'
+      saved = answer ?? DEFAULT_THEME
       show(saved)
     })
     .catch(() => {
@@ -185,7 +185,7 @@ export function startTheme() {
   prefersLight = window.matchMedia('(prefers-color-scheme: light)')
   prefersLight.addEventListener('change', paint)
   const cached = localStorage.getItem(CACHE_KEY) as ThemeChoice
-  saved = [...THEME_IDS, 'system'].includes(cached) ? cached : 'lavender'
+  saved = [...THEME_IDS, 'system'].includes(cached) ? cached : DEFAULT_THEME
   show(saved)
   void loadTheme()
 }

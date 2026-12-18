@@ -104,7 +104,7 @@ pub struct Settings {
     /// The admin UI's text size in percent (the Host checks the range). `None`: never changed, 100.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text_size: Option<u16>,
-    /// The admin UI's theme. `None`: never changed, `lavender`.
+    /// The admin UI's theme. `None`: never changed, `quiet`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<AdminTheme>,
     /// 兌換時播放: settle redemptions on Twitch by what they played (fulfilled when everything played, refunded

@@ -55,7 +55,7 @@ test('the role filter says 全部 at first, and 實況主 narrows the list', asy
   await expect(filter).toContainText(zh.viewers.roles.broadcaster)
 })
 
-for (const theme of ['lavender', 'daylight']) {
+for (const theme of ['quiet', 'daylight']) {
   test(`a custom role keeps its colour on a solid ring and dot, black, white, grey and magenta alike (${theme})`, async ({ page }) => {
     await mockAdmin(page)
     await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))
@@ -87,7 +87,7 @@ for (const theme of ['lavender', 'daylight']) {
   })
 }
 
-for (const theme of ['lavender', 'milktea']) {
+for (const theme of ['quiet', 'warm-paper']) {
   test(`the viewer dialog's number tiles and its two forms are one step off the dialog's own colour (${theme})`, async ({ page }) => {
     await mockViewers(page, [viewer('1')])
     await page.route('**/api/admin/theme', (r) => r.fulfill({ json: theme }))

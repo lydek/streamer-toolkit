@@ -1,11 +1,12 @@
 <template>
-  <!-- One card per theme, drawn in its own colors (prototype `.themes`). Native radios: the arrow keys move. -->
+  <!-- One card per theme, drawn in its own colors (prototype `.themes`), the pairs in rows: dark on the left, light on
+       the right. Native radios: the arrow keys move. -->
   <div class="themes" role="radiogroup" :aria-labelledby="labelledby">
     <label v-for="card in CARDS" :key="card.id" class="theme">
       <input type="radio" name="admin-theme" :value="card.id" :checked="themeChoice === card.id" @change="pick(card.id)" />
       <!-- `system` shows the page colors of the pair it follows. -->
       <span v-if="card.id === 'system'" class="sample split" aria-hidden="true">
-        <span :style="{ background: THEMES.lavender.s950 }"></span><span :style="{ background: THEMES.daylight.s950 }"></span>
+        <span :style="{ background: THEMES.quiet.s950 }"></span><span :style="{ background: THEMES['quiet-light'].s950 }"></span>
       </span>
       <span v-else class="sample" :style="{ background: card.colors.s950, color: card.colors.s0 }" aria-hidden="true">
         <span class="now" :style="{ color: card.colors.primary }">{{ t('settings.themeSample.now') }}</span>
@@ -14,7 +15,8 @@
           <em v-for="hue in HUES" :key="hue" :style="{ background: card.colors[hue] }"></em>
         </span>
       </span>
-      <span class="name">{{ t(`settings.themes.${card.id}`) }}<small>{{ t(`settings.themeScheme.${card.scheme}`) }}</small></span>
+      <!-- The columns say dark or light; only 依系統設定 names the pair it follows. -->
+      <span class="name">{{ t(`settings.themes.${card.id}`) }}<small v-if="card.id === 'system'">{{ t('settings.themeSystemPair') }}</small><span v-else class="sr-only">{{ t(`settings.themeScheme.${card.colors.scheme}`) }}</span></span>
     </label>
   </div>
 </template>
@@ -35,8 +37,8 @@ const toast = useToast()
 
 const HUES = ['green', 'yellow', 'blue', 'red'] as const
 const CARDS = [
-  ...THEME_IDS.map((id) => ({ id, colors: THEMES[id], scheme: THEMES[id].scheme })),
-  { id: 'system' as const, colors: THEMES.lavender, scheme: 'system' },
+  ...THEME_IDS.map((id) => ({ id, colors: THEMES[id] })),
+  { id: 'system' as const, colors: THEMES.quiet },
 ]
 
 async function pick(id: ThemeChoice) {
@@ -54,7 +56,8 @@ onMounted(() => void loadTheme())
 <style scoped>
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 28rem;
   gap: 0.75rem;
 }
 

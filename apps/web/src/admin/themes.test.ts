@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { THEME_IDS, THEMES, applyTheme, themeVars } from './themes'
+import { DEFAULT_THEME, THEME_IDS, THEMES, applyTheme, themeVars } from './themes'
 import chatLine from './ChatLine.vue?raw'
 import style from './style.css?raw'
 
@@ -79,7 +79,6 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
     ['the bits tag', chatLine, '.bits'],
     ['the skip link', style, '.skip-link'],
   ])('%s on surface 800: at least 4.5:1', (_, source, selector) => {
-    // lavender really shows Aura's own 300 shades, which are lighter than these mixes, so this is the stricter check.
     const vars: Record<string, string> = { ...themeVars(c), '--p-text-color': c.s0, '--p-primary-color': c.primary }
     const token = textToken(source, selector)
     expect(token).toBeDefined()
@@ -93,7 +92,7 @@ describe.each(THEME_IDS)('theme %s (WCAG AA)', (id) => {
 })
 
 describe('applyTheme', () => {
-  it('sets the theme on <html> and clears it again for lavender', () => {
+  it('sets the theme on <html> and replaces it with the next one', () => {
     const root = document.createElement('html')
     applyTheme('daylight', root)
     expect(root.dataset.theme).toBe('daylight')
@@ -101,10 +100,10 @@ describe('applyTheme', () => {
     expect(root.style.getPropertyValue('color-scheme')).toBe('light')
     expect(root.style.getPropertyValue('--p-highlight-color')).toBe('#1a1c2b')
 
-    applyTheme('lavender', root)
-    expect(root.dataset.theme).toBeUndefined()
-    expect(root.style.getPropertyValue('--p-surface-900')).toBe('')
-    expect(root.style.getPropertyValue('color-scheme')).toBe('')
+    applyTheme('quiet', root)
+    expect(root.dataset.theme).toBe('quiet')
+    expect(root.style.getPropertyValue('--p-surface-900')).toBe('#212126')
+    expect(root.style.getPropertyValue('color-scheme')).toBe('dark')
   })
 
   it('lightens shadows on every light theme only, and clears that when switching away', () => {
@@ -114,23 +113,20 @@ describe('applyTheme', () => {
       expect(root.style.getPropertyValue('--tk-shadow-scale'), id).toBe(THEMES[id].scheme === 'light' ? '0.25' : '')
     }
     applyTheme('daylight', root)
-    applyTheme('mocha', root)
+    applyTheme('studio-warm', root)
     expect(root.style.getPropertyValue('--tk-shadow-scale')).toBe('')
-    applyTheme('daylight', root)
-    applyTheme('lavender', root)
-    expect(root.style.length).toBe(0)
   })
 
-  it('treats an unknown id as lavender', () => {
+  it('treats an unknown id as the default theme', () => {
     const root = document.createElement('html')
-    applyTheme('mocha', root)
+    applyTheme('studio-warm', root)
     applyTheme('nope', root)
-    expect(root.dataset.theme).toBeUndefined()
-    expect(root.style.length).toBe(0)
+    expect(root.dataset.theme).toBe(DEFAULT_THEME)
+    expect(root.style.getPropertyValue('--p-surface-950')).toBe(THEMES[DEFAULT_THEME].s950)
   })
 
   it('every theme sets the same properties, so switching never leaves one behind', () => {
-    const names = Object.keys(themeVars(THEMES.lavender)).sort()
+    const names = Object.keys(themeVars(THEMES[DEFAULT_THEME])).sort()
     for (const id of THEME_IDS) expect(Object.keys(themeVars(THEMES[id])).sort()).toEqual(names)
   })
 })

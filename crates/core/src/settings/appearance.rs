@@ -2,20 +2,19 @@
 
 use super::*;
 
-/// The admin UI's themes (themes.ts); `system` follows the operating system's light or dark setting.
+/// The admin UI's themes (themes.ts), four dark and light pairs; `system` follows the operating system's light or dark
+/// setting with the 靜默 pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum AdminTheme {
     System,
-    Lavender,
-    Contrast,
-    Mocha,
-    Graphite,
-    SakuraNight,
+    Quiet,
+    QuietLight,
+    CalmSlate,
     Daylight,
-    Milktea,
-    Sakura,
-    Slate,
+    StudioWarm,
+    WarmPaper,
+    Contrast,
     ContrastLight,
 }
 

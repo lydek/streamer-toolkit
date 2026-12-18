@@ -75,8 +75,8 @@ const session: Schemas['StreamSummary'] = {
   raids: 1, redemptions: 42, chatMessages: 128, firstChats: 8, alerts: 6,
 }
 
-// The old file starts on 薰衣草 (the app's own default), not following the system.
-let theme: Schemas['AdminTheme'] = 'lavender'
+// Starts on 靜默深灰, the app's own default, not following the system.
+let theme: Schemas['AdminTheme'] = 'quiet'
 
 // The Host's own range: 90-150 in steps of 10; null until it was changed. Kept for the session, so a reload of a page keeps it.
 const TEXT_SIZE_KEY = 'prototype.textSize'
