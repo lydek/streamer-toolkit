@@ -24,7 +24,7 @@ fn pause_code(e: HelixError) -> String {
 }
 
 async fn set_paused(helix: &Helix, id: &str, reward: &str, paused: bool) -> Result<(), String> {
-    let path = format!("/channel_points/custom_rewards?broadcaster_id={id}&id={reward}");
+    let path = reward_path(id, reward);
     helix
         .patch_json(&path, &serde_json::json!({ "is_paused": paused }))
         .await
@@ -81,7 +81,7 @@ pub(crate) async fn pause_song_rewards(s: &AdminState, paused: bool) -> Result<(
 pub(crate) async fn pause_all_rewards(s: &AdminState) -> Result<(), String> {
     let _pause = s.reward_pause.lock().await;
     let (helix, id) = pauser(s).await?;
-    let path = format!("{}&only_manageable_rewards=true", rewards_path(&id));
+    let path = manageable_rewards_path(&id);
     let list = helix
         .get_json(&path)
         .await

@@ -63,7 +63,7 @@ impl clips::ClipLookup for TwitchClips {
             }
             let auth = self.twitch.read().await.clone();
             let body = Helix::new(&self.helix, auth, self.http.clone())
-                .get_json(&format!("/channels?broadcaster_id={broadcaster_id}"))
+                .get_json(&super::channel_path(broadcaster_id))
                 .await
                 .map_err(lookup_error)?;
             labels_from_helix(&body)

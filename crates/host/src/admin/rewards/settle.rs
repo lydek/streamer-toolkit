@@ -80,7 +80,7 @@ async fn patch_redemption(
 ) -> Result<serde_json::Value, HelixError> {
     let status = if fulfil { "FULFILLED" } else { "CANCELED" };
     let path = format!(
-        "/channel_points/custom_rewards/redemptions?id={redemption}&broadcaster_id={broadcaster}&reward_id={reward}"
+        "{CUSTOM_REWARDS}/redemptions?id={redemption}&broadcaster_id={broadcaster}&reward_id={reward}"
     );
     helix
         .patch_json_read(&path, &serde_json::json!({ "status": status }))

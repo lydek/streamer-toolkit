@@ -48,6 +48,29 @@ use utoipa::ToSchema;
 
 use crate::TwitchEndpoints;
 
+/// Helix paths more than one admin screen calls.
+const CUSTOM_REWARDS: &str = "/channel_points/custom_rewards";
+
+fn rewards_path(broadcaster_id: &str) -> String {
+    format!("{CUSTOM_REWARDS}?broadcaster_id={broadcaster_id}")
+}
+
+fn reward_path(broadcaster_id: &str, reward_id: &str) -> String {
+    format!("{}&id={reward_id}", rewards_path(broadcaster_id))
+}
+
+/// Only the rewards this app's Client ID made.
+fn manageable_rewards_path(broadcaster_id: &str) -> String {
+    format!(
+        "{}&only_manageable_rewards=true",
+        rewards_path(broadcaster_id)
+    )
+}
+
+fn channel_path(broadcaster_id: &str) -> String {
+    format!("/channels?broadcaster_id={broadcaster_id}")
+}
+
 pub(super) mod bot_account;
 pub(super) mod chat_pin;
 pub(super) mod chat_send;

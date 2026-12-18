@@ -35,12 +35,7 @@ pub(super) async fn checkin_rewards(State(s): State<Arc<AdminState>>) -> Respons
         return auth_error(AuthError::SignInRequired);
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
-    match helix
-        .get_json(&format!(
-            "/channel_points/custom_rewards?broadcaster_id={user_id}"
-        ))
-        .await
-    {
+    match helix.get_json(&rewards_path(&user_id)).await {
         Ok(body) => match serde_json::from_value::<RewardList>(body) {
             Ok(list) => Json(list.data).into_response(),
             Err(_) => auth_error(AuthError::InvalidResponse),
