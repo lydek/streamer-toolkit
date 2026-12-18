@@ -14,6 +14,18 @@ const soft: ThemeColors = {
   green: '#6fcf97', yellow: '#e6c76e', red: '#f09a9a', blue: '#7fabe8', ...status,
 }
 
+/** Same blue, text a step brighter so words stand out from the page. */
+const softText: ThemeColors = {
+  ...soft,
+  s0: '#f0f2f8', s300: '#d3d8e6', s400: '#b4bacd',
+}
+
+/** Same blue, page and cards a step darker so the gap to the text is wider. */
+const softDeep: ThemeColors = {
+  ...soft,
+  s800: '#2a2f44', s900: '#1a1e30', s950: '#12152a',
+}
+
 /** Warm grey, for a room with the lights on. */
 const warm: ThemeColors = {
   scheme: 'dark',
@@ -26,6 +38,8 @@ const warm: ThemeColors = {
 export const PALETTES = [
   { id: 'default', label: '原樣', hint: '薰衣草（現行預設）' },
   { id: 'soft', label: '柔和深藍', hint: '字不純白、底拉亮、主色降彩度', colors: soft },
+  { id: 'softText', label: '柔和・字更亮', hint: '同柔和深藍，字亮一階（約 15:1）', colors: softText },
+  { id: 'softDeep', label: '柔和・底更深', hint: '同柔和深藍，底與卡片再暗一階', colors: softDeep },
   { id: 'warm', label: '暖炭灰', hint: '偏暖的灰、琥珀主色', colors: warm },
   { id: 'graphite', label: '石墨', hint: '內建：中性灰、藍主色' },
   { id: 'mocha', label: '摩卡', hint: '內建：暖咖啡' },
