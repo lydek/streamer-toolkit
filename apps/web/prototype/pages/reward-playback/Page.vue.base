@@ -394,6 +394,13 @@ if (showMedia.value) {
   contain: inline-size;
 }
 
+/* Narrow: the rows are cards, where a share of the cell would leave the select a sliver. */
+@container view (max-width: 45rem) {
+  .playback-table td.media-cell {
+    width: auto;
+  }
+}
+
 .volume {
   display: inline-flex;
   flex-wrap: wrap;
