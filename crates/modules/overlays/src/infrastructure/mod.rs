@@ -149,7 +149,7 @@ pub fn start(pool: SqlitePool, bus: Arc<EventBus>, deps: Deps) -> Arc<Overlays> 
     };
     let service = Arc::new(OverlayService::new(
         db::SqliteOverlays::new(pool),
-        deps.data_dir.join("media"),
+        deps.data_dir.join(toolkit_core::paths::MEDIA),
         Publishers {
             break_card: Box::new(move |card| {
                 let payload =

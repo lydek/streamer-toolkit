@@ -32,7 +32,7 @@ impl Config {
     }
 
     fn images(&self) -> PathBuf {
-        self.data_dir.join("checkin")
+        self.data_dir.join(toolkit_core::paths::CHECKIN)
     }
 
     /// Where a stored image is, for a name the toolkit gave that is still in the folder.
@@ -56,8 +56,8 @@ impl Config {
         if let Some(pack) = style::pack_of(&next.preset)
             && !self
                 .data_dir
-                .join("templates")
-                .join("checkin")
+                .join(toolkit_core::paths::TEMPLATES)
+                .join(toolkit_core::paths::CHECKIN)
                 .join(pack)
                 .join("index.html")
                 .is_file()

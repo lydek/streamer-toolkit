@@ -205,7 +205,7 @@ enum TemplateStatusType {
 impl Templates {
     /// Reads the selection, checks the user template and starts watching it.
     pub(crate) fn start(data_dir: &Path, bus: Arc<EventBus>) -> Arc<Self> {
-        let dir = data_dir.join("templates").join("chat");
+        let dir = data_dir.join(toolkit_core::paths::TEMPLATES).join("chat");
         // Fingerprint before the check, so an edit in between is caught by the first poll.
         let seen = fingerprint(&dir);
         let saved = settings::load(data_dir);

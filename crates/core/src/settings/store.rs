@@ -11,7 +11,7 @@ use super::Settings;
 use crate::time::Timestamp;
 
 pub fn path(config_dir: &Path) -> PathBuf {
-    config_dir.join("settings.json")
+    config_dir.join(crate::paths::SETTINGS_FILE)
 }
 
 /// Missing settings mean defaults. A file that cannot be read or parsed also falls back to defaults so startup is

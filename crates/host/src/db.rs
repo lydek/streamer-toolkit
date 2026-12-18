@@ -11,10 +11,10 @@ use sqlx::{
     migrate::{Migration, Migrator},
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
-use toolkit_core::time::Timestamp;
+use toolkit_core::{paths, time::Timestamp};
 
 /// The database file in the data folder.
-pub const DB_FILE: &str = "toolkit.db";
+pub const DB_FILE: &str = paths::DB_FILE;
 /// Pre-migration backups in the data folder; never deleted automatically.
 pub const BACKUP_DIR: &str = "backups";
 

@@ -15,7 +15,10 @@ use super::{
     validate::{allowed_path, image_cap},
 };
 use crate::db::{self, SqlitePool};
-use toolkit_core::time::{self, Timestamp};
+use toolkit_core::{
+    paths,
+    time::{self, Timestamp},
+};
 
 /// The backup file of the kinds in `contents`, in `cache/` until it is dropped or persisted. The snapshot goes to
 /// `cache/` too and is removed afterwards.
@@ -26,7 +29,7 @@ pub(super) async fn export_file(
     contents: &[Content],
     limits: Limits,
 ) -> Result<tempfile::NamedTempFile, BackupError> {
-    let cache = data_dir.join("cache");
+    let cache = data_dir.join(paths::CACHE);
     std::fs::create_dir_all(&cache).map_err(export_failed)?;
     let snapshot = cache.join(format!("backup-{}.db", uuid::Uuid::now_v7()));
     let result = export_snapshot(pool, data_dir, app_version, contents, &snapshot, limits).await;
@@ -129,7 +132,7 @@ fn write_archive(
     if total > limits.bytes {
         return Err(BackupError::TooLarge);
     }
-    let cache = data_dir.join("cache");
+    let cache = data_dir.join(paths::CACHE);
     // The backup file is at most about as large as what it holds.
     room(total, (limits.free_space)(&cache))?;
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -261,7 +264,7 @@ pub(super) fn check_settings(data_dir: &Path) -> Result<(), BackupError> {
 /// does not, so a restore can still replace data that holds one.
 pub(super) fn check_images(data_dir: &Path) -> Result<(), BackupError> {
     let mut files = Vec::new();
-    for folder in ["credits", "mic-avatar"] {
+    for folder in [paths::CREDITS, paths::MIC_AVATAR] {
         collect(&data_dir.join(folder), folder, &mut files)?;
     }
     for (name, path) in files {

@@ -53,7 +53,7 @@ impl BgmService {
     }
 
     fn folder(&self) -> PathBuf {
-        self.data_dir.join("music")
+        self.data_dir.join(toolkit_core::paths::MUSIC)
     }
 
     /// The tracks in import order, and the playlists.

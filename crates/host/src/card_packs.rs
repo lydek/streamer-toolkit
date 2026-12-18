@@ -35,7 +35,9 @@ const MAX_UNPACKED_BYTES: u64 = 20 * 1024 * 1024;
 const NAME_MAX: usize = 100;
 
 fn packs_dir(data_dir: &Path) -> PathBuf {
-    data_dir.join("templates").join("checkin")
+    data_dir
+        .join(toolkit_core::paths::TEMPLATES)
+        .join(toolkit_core::paths::CHECKIN)
 }
 
 /// A pack folder name: a UUID the toolkit gave.

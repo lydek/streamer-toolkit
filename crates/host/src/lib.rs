@@ -59,7 +59,7 @@ pub use alerts::Timing as AlertTiming;
 pub use chat::ChatService;
 pub use checkin::Timing as CheckinTiming;
 pub use toolkit_core::presentation::DEFAULT_GAP as PRESENTATION_GAP;
-pub use toolkit_core::{DEFAULT_PORT, settings};
+pub use toolkit_core::{DEFAULT_PORT, paths, settings};
 
 use std::{
     net::{Ipv4Addr, SocketAddr},

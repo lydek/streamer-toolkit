@@ -17,6 +17,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
+use toolkit_core::paths;
 use utoipa::{IntoParams, ToSchema};
 
 use super::{
@@ -99,7 +100,7 @@ pub(crate) async fn start(
     if req.size > MAX_ARCHIVE_BYTES {
         return BackupError::TooLarge.response();
     }
-    let cache = s.data_dir.join("cache");
+    let cache = s.data_dir.join(paths::CACHE);
     if let Err(e) = fs::create_dir_all(&cache) {
         return stage_failed(e).response();
     }
@@ -264,7 +265,7 @@ pub(crate) async fn cancel(
 
 /// Removes every upload file left in `cache/` (cancelled, cut off, or the app ended mid-way). Call it on start.
 pub(super) fn clean(data_dir: &Path) {
-    let Ok(entries) = fs::read_dir(data_dir.join("cache")) else {
+    let Ok(entries) = fs::read_dir(data_dir.join(paths::CACHE)) else {
         return;
     };
     for entry in entries.flatten() {

@@ -117,7 +117,7 @@ fn main() {
         Err(e) => unusable(e),
     }
     data_folder::ensure_writable(&data_dir).unwrap_or_else(|e| unusable(e));
-    let mut log_guard = init_logs(&data_dir.join("logs"));
+    let mut log_guard = init_logs(&data_dir.join(host::paths::LOGS));
     log_panics();
     let instance = data_folder::instance_id(&data_dir).unwrap_or_else(|e| unusable(e));
     tracing::info!(data_dir = %data_dir.display(), "starting");
@@ -598,7 +598,7 @@ async fn pick_vtuber_plus_folder(app: AppHandle) -> Option<String> {
 /// 開啟記錄檔資料夾: only this data folder's `logs/`; it takes no path, so the page cannot name another folder.
 #[tauri::command]
 fn open_logs_folder(app: AppHandle, state: State<'_, AppState>) -> Result<(), &'static str> {
-    let logs = state.data_dir.join("logs");
+    let logs = state.data_dir.join(host::paths::LOGS);
     app.opener()
         .open_path(logs.to_string_lossy(), None::<&str>)
         .map_err(|_| "admin.open_failed")

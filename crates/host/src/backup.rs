@@ -20,6 +20,7 @@ use axum::{
     routing::{get, post, put},
 };
 use serde::{Deserialize, Serialize};
+use toolkit_core::paths;
 
 use crate::{
     admin::{ErrorBody, error},
@@ -31,16 +32,16 @@ const FORMAT: &str = "streamer-toolkit-backup";
 /// of a single kind is 2, which they refuse as newer rather than take for a whole backup.
 const FORMAT_VERSION: u32 = 2;
 const MANIFEST: &str = "manifest.json";
-const SETTINGS: &str = "settings.json";
+const SETTINGS: &str = paths::SETTINGS_FILE;
 /// Data folder subfolders taken whole (the media). Never `logs/`, `cache/`, `WebView2/`, `backups/` or `instance-id`.
 const FOLDERS: [&str; 7] = [
-    "templates",
-    "sounds",
-    "music",
-    "media",
-    "checkin",
-    "credits",
-    "mic-avatar",
+    paths::TEMPLATES,
+    paths::SOUNDS,
+    paths::MUSIC,
+    paths::MEDIA,
+    paths::CHECKIN,
+    paths::CREDITS,
+    paths::MIC_AVATAR,
 ];
 /// What a restore accepts (unpacked size and files); an export beyond these is refused, so every backup restores.
 const MAX_EXPANDED_BYTES: u64 = 20 * 1024 * 1024 * 1024;
@@ -92,7 +93,12 @@ impl Content {
     /// stale WAL to the restored file.
     fn items(self) -> &'static [&'static str] {
         match self {
-            Self::Data => &[SETTINGS, db::DB_FILE, "toolkit.db-wal", "toolkit.db-shm"],
+            Self::Data => &[
+                SETTINGS,
+                db::DB_FILE,
+                paths::DB_WAL_FILE,
+                paths::DB_SHM_FILE,
+            ],
             Self::Media => &FOLDERS,
         }
     }
