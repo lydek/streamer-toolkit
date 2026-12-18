@@ -959,6 +959,11 @@ p {
   border-radius: 999px;
 }
 
+/* Set apart from the queue under it: the songs waiting for review are not in the queue yet. */
+.reviews {
+  margin-bottom: 1rem;
+}
+
 .reviews li {
   align-items: flex-start;
   padding-block: 0.75rem;
