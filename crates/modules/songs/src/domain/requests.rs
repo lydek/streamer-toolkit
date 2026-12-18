@@ -13,7 +13,7 @@ pub(crate) const REVIEW_MAX: usize = 50;
 pub(crate) const PER_VIEWER_MAX: u32 = 20;
 pub(crate) const SAME_SONG_DAYS_MAX: u32 = 365;
 pub(crate) const BLOCKED_MAX: usize = 200;
-pub(crate) const BLOCKED_NAME_MAX_CHARS: usize = 25;
+pub(crate) const BLOCKED_NAME_MAX_CHARS: usize = toolkit_core::twitch::MAX_LOGIN_LEN;
 /// A reply's text, as long as a chat message.
 pub(crate) const REPLY_MAX_CHARS: usize = 500;
 /// How far a request's KEY moves up or down, in semitones; 練唱台 takes −6 to +6.

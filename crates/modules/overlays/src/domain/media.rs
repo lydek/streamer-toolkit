@@ -115,7 +115,7 @@ pub struct MediaRule {
 impl MediaRule {
     pub(crate) fn valid(&self) -> bool {
         !self.reward_id.trim().is_empty()
-            && self.reward_id.len() <= 64
+            && self.reward_id.len() <= toolkit_core::twitch::MAX_REWARD_ID_LEN
             && self.volume.is_none_or(|v| v <= 100)
     }
 }

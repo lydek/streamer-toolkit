@@ -62,9 +62,9 @@ pub(crate) const SUNG_SHOWN: u32 = 50;
 /// A viewer's words kept for `{輸入}`, in characters.
 const WORDS_MAX_CHARS: usize = 100;
 /// A name the streamer types for whom a song is, in characters.
-pub(crate) const VIEWER_MAX_CHARS: usize = 25;
+pub(crate) const VIEWER_MAX_CHARS: usize = toolkit_core::twitch::MAX_LOGIN_LEN;
 /// A Twitch reward ID, in characters.
-const REWARD_ID_MAX_CHARS: usize = 64;
+const REWARD_ID_MAX_CHARS: usize = toolkit_core::twitch::MAX_REWARD_ID_LEN;
 
 /// A viewer's words, trimmed and kept to [`WORDS_MAX_CHARS`].
 fn words(text: &str) -> String {

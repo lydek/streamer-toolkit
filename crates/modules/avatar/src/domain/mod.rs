@@ -32,7 +32,7 @@ const EVERY_SECOND: Duration = Duration::from_secs(1);
 /// `VTP_HeadPat` takes a speed; 1 is its normal one (not live-tested yet).
 const HEAD_PAT_SPEED: u32 = 1;
 /// A Twitch reward ID, in characters.
-const MAX_REWARD_ID: usize = 64;
+const MAX_REWARD_ID: usize = toolkit_core::twitch::MAX_REWARD_ID_LEN;
 /// Twitch's longest reward title, in characters.
 const MAX_REWARD_TITLE: usize = 45;
 /// The 7 events and one reward.

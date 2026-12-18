@@ -208,7 +208,7 @@ pub(crate) struct RewardId(String);
 impl RewardId {
     pub(crate) fn new(id: &str) -> Result<Self, InvalidSettings> {
         let id = id.trim();
-        let ok = (1..=64).contains(&id.len())
+        let ok = (1..=toolkit_core::twitch::MAX_REWARD_ID_LEN).contains(&id.len())
             && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
         ok.then(|| Self(id.to_owned())).ok_or(InvalidSettings)
     }

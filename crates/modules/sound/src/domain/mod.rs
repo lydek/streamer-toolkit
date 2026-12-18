@@ -102,7 +102,7 @@ pub(crate) fn valid_slot(slot: &str) -> bool {
         Some(("checkin", "full")) => true,
         // Twitch reward IDs are UUIDs; anything close enough is kept, nothing that could be markup or a path.
         Some(("reward", id)) => {
-            (1..=64).contains(&id.len())
+            (1..=toolkit_core::twitch::MAX_REWARD_ID_LEN).contains(&id.len())
                 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         }
         Some(_) => false,
