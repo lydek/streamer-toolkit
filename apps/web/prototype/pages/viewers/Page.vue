@@ -5,6 +5,13 @@
       <Button :label="t('viewers.history')" icon="pi pi-history" severity="secondary" @click="openHistory" />
       <Button :label="t('viewers.sync')" icon="pi pi-refresh" severity="secondary" @click="sync" />
     </template>
+    <p v-if="syncNote" role="status" class="banner perm page">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <span>{{ t(`viewers.syncFailed.${syncNote}`) }}</span>
+      <RouterLink v-if="syncNote === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('services.connect') }}</RouterLink>
+      <Button v-else :label="t('features.scopes.choose')" size="small" @click="grant" />
+    </p>
+    <ListBar>
     <form class="filters" :aria-label="t('viewers.search')" @submit.prevent="search">
       <div class="field grow">
         <label for="vw-name">{{ t('viewers.viewer') }}</label>
@@ -18,13 +25,8 @@
         <Button type="submit" :label="t('viewers.searchButton')" icon="pi pi-search" />
       </div>
     </form>
-    <p v-if="syncNote" role="status" class="banner perm page">
-      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-      <span>{{ t(`viewers.syncFailed.${syncNote}`) }}</span>
-      <RouterLink v-if="syncNote === 'offline'" to="/settings/connections#twitch" class="p-button p-button-sm p-button-secondary">{{ t('services.connect') }}</RouterLink>
-      <Button v-else :label="t('features.scopes.choose')" size="small" @click="grant" />
-    </p>
-    <TablePager :page="page" :size="size" :total="total" :sort="sort" :columns="sortColumns" @page="(n) => (page = n)" @size="resize" @sort="resort" />
+    <TablePager compact :page="page" :size="size" :total="total" :sort="sort" :columns="sortColumns" @page="(n) => (page = n)" @size="resize" @sort="resort" />
+    </ListBar>
     <div class="tbl-wrap">
       <template v-if="shown.length">
         <table class="table">
@@ -82,6 +84,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import { FEATURES } from '../../../src/admin/features'
 import SortTh from '../../../src/admin/SortTh.vue'
 import TablePager from '../shell/TablePager.vue'
+import ListBar from '../shell/ListBar.vue'
 import { type SortColumn, type TableSort } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { missingScopes, requestScopes } from '../../../src/admin/scopes'

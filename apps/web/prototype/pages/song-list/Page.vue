@@ -8,13 +8,16 @@
 
       <div class="list-head">
         <h2 id="list-head">{{ t('pages.songList.name') }}</h2>
-        <InputText ref="searchBox" v-model="query" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
         <Button :label="t('songList.manageCategories')" icon="pi pi-tags" severity="secondary" @click="manageCategories" />
         <Button :label="t('songList.import')" icon="pi pi-upload" severity="secondary" @click="fileInput?.click()" />
         <Button :label="t('songList.add')" icon="pi pi-plus" @click="edit()" />
       </div>
       <section class="tbl-wrap" aria-labelledby="list-head">
         <input ref="fileInput" type="file" accept=".xlsx,.csv" hidden data-import @change="pick" />
+        <ListBar class="list-bar-head">
+          <InputText ref="searchBox" v-model="query" class="list-search" type="search" :placeholder="t('songList.search')" :aria-label="t('songList.search')" />
+          <TablePager v-if="songs.length" compact :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
+        </ListBar>
         <ShownList v-if="categories.length" :sizes="[30, 60, 120]" :items="categories" head-class="chips-head" :label="t('songList.searchCategories')" :text="(c) => c.name">
           <template #head><span class="muted">{{ t('songList.openCategories') }}</span></template>
           <template #default="{ items: shownCategories }">
@@ -35,7 +38,6 @@
           </template>
         </ShownList>
         <div v-if="loaded && !songs.length" class="empty"><i class="pi pi-book" aria-hidden="true"></i><b>{{ t('songList.empty') }}</b></div>
-        <TablePager v-if="songs.length" class="list-pager" :page="current" :size="size" :total="sorted.length" :sort="sort" :columns="sortColumns" @page="page = $event" @size="resize" @sort="resort" />
         <BulkBar :count="selection.picked.value.length" :ticks="selection.ticks.value" :away="selection.away.value" :all="selection.all.value" :progress="selection.progress.value" @all="selection.setAll(true)" @clear="clearPicks" @stop="selection.stop" @delete="deleteSelected" />
         <ShownList v-if="songs.length" :items="rows" whole skip no-search :label="t('songList.search')" :text="(s) => s.title">
         <template #default="{ items: shownSongs }">
@@ -210,6 +212,7 @@ import { useRowSelection } from '../../../src/admin/rowSelection'
 import ShownList from '../shell/ShownList.vue'
 import SortTh from '../../../src/admin/SortTh.vue'
 import TablePager from '../shell/TablePager.vue'
+import ListBar from '../shell/ListBar.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
 import { type SortColumn } from '../../../src/admin/tableSort'
 import { vFilled } from '../../../src/admin/validity'
@@ -609,9 +612,20 @@ void retry()
   font-size: 1.125rem;
 }
 
-.list-head input {
+.list-search {
   width: 16rem;
   max-width: 100%;
+}
+
+.list-bar-head {
+  align-items: center;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--p-content-border-color);
+}
+
+/* Pinned inside the card, so it takes the card's color, not the page's. */
+.song-list .list-bar-head.pin {
+  background: var(--p-surface-900);
 }
 
 .links-top {
@@ -745,10 +759,6 @@ void retry()
 .note {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
-}
-
-.list-pager {
-  padding-inline: 0.75rem;
 }
 
 .pick {

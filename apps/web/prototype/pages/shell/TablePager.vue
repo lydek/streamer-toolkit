@@ -116,10 +116,16 @@ async function turn(by: -1 | 1) {
   background: var(--p-surface-950);
 }
 
-/* In a heading row: the four controls stay on one line, previous and next are their arrows. */
+/* In a heading row: previous and next are their arrows; a card wide enough keeps the four controls on one line, a
+   narrower one lets them wrap. */
 .pager.compact {
-  flex-wrap: nowrap;
   margin: 0;
+}
+
+@container view (min-width: 45rem) {
+  .pager.compact {
+    flex-wrap: nowrap;
+  }
 }
 
 .pager.compact [data-page] :deep(.p-button-label) {

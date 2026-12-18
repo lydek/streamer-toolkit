@@ -6,3 +6,4 @@ import '../src/admin/main'
 // After the app's own styles, so it wins over its scrollbar rule.
 import './scrollbar.css'
 import './many-switch'
+import './nav-switch'

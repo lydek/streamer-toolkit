@@ -1,4 +1,4 @@
-import { reactive, readonly } from 'vue'
+import { reactive, readonly, ref } from 'vue'
 import { type Schemas, api, client } from '../../../src/admin/api'
 
 /** The docked chat panel's width range in CSS pixels (the Host checks the same range). */
@@ -14,8 +14,12 @@ export const DOCK_WIDE_QUERY = '(min-width: 1101px)'
  * than in a 1024px window. */
 export const DOCK_OPEN_MIN = 1440
 
+/** The icon rail's width (App.vue's #nav-rail) beside the pages, while the prototype shows it. */
+export const RAIL_WIDTH = 48
+export const railWidth = ref(0)
 /** The width the docked panel is shown at: the saved one, narrowed so the pages keep `PAGE_MIN`. */
-export const shownWidth = (saved: number, viewport: number) => Math.min(saved, Math.max(DOCK_MIN, viewport - PAGE_MIN))
+export const shownWidth = (saved: number, viewport: number) =>
+  Math.min(saved, Math.max(DOCK_MIN, viewport - railWidth.value - PAGE_MIN))
 
 /**
  * The docked chat panel, shared by the app bar's chat button and the panel. `open`, `width` and `side` are the docked
