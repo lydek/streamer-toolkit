@@ -31,7 +31,7 @@ fn system_time_zone() -> String {
 impl Default for CheckinSettings {
     fn default() -> Self {
         Self {
-            command: "打卡".into(),
+            command: crate::zh_tw::commands::CHECKIN.into(),
             time_zone: system_time_zone(),
             reset_hour: 0,
             card_slots: 10,
@@ -74,8 +74,8 @@ impl Default for CardStyle {
             stamp_color: "#d8b7ff".into(),
             stamp_image: None,
             per_row: 10,
-            title: "#觀眾#".into(),
-            description: "累計 #次數# 次".into(),
+            title: crate::zh_tw::card::TITLE.into(),
+            description: crate::zh_tw::card::DESCRIPTION.into(),
             animation: "slide".into(),
             show_repeat: false,
         }

@@ -275,7 +275,7 @@ pub fn start(
 pub const COMMANDS: &[Declared] = &[Declared {
     key: COMMAND_KEY,
     module: modules::CHECKIN,
-    default_name: "打卡",
+    default_name: toolkit_core::zh_tw::commands::CHECKIN,
     fixed: None,
 }];
 

@@ -46,13 +46,13 @@ pub const COMMANDS: &[Declared] = &[
     Declared {
         key: COMMAND_KEY,
         module: modules::SONGS,
-        default_name: "點歌",
+        default_name: toolkit_core::zh_tw::commands::SONG_REQUEST,
         fixed: None,
     },
     Declared {
         key: RANDOM_KEY,
         module: modules::SONGS,
-        default_name: "隨機點歌",
+        default_name: toolkit_core::zh_tw::commands::RANDOM_SONG,
         fixed: None,
     },
 ];

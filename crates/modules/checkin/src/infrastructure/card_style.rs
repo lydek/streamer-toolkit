@@ -212,7 +212,7 @@ pub(crate) async fn import_card_image(
 )]
 pub(crate) async fn test_card_style(State(s): State<Arc<CheckinService>>) -> StatusCode {
     let slots = s.config().rules().slots.get();
-    s.simulate_card("測試觀眾", slots.div_ceil(2));
+    s.simulate_card(toolkit_core::zh_tw::card::TEST_VIEWER, slots.div_ceil(2));
     StatusCode::NO_CONTENT
 }
 

@@ -1,6 +1,9 @@
 //! Screen tools (thin module): plain structs with simple checks.
 
-use toolkit_core::time::{SignedDuration, Timestamp};
+use toolkit_core::{
+    time::{SignedDuration, Timestamp},
+    zh_tw::break_screen,
+};
 pub mod appearance;
 pub mod media;
 pub mod warnings;
@@ -49,8 +52,8 @@ pub struct BreakSettings {
 impl Default for BreakSettings {
     fn default() -> Self {
         Self {
-            text: "休息一下，馬上回來".into(),
-            end_text: "馬上回來".into(),
+            text: break_screen::TEXT.into(),
+            end_text: break_screen::END_TEXT.into(),
             mode: CountdownMode::Minutes,
             minutes: 10,
             until_time: "20:00".into(),

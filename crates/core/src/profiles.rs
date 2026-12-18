@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use crate::settings::{ParkedModule, Playlist, Profile, SceneRule, Settings};
 
 /// The name of a profile that was never given one.
-pub const DEFAULT_NAME: &str = "預設";
+pub const DEFAULT_NAME: &str = crate::zh_tw::PROFILE_NAME;
 /// Characters in a name.
 pub const MAX_NAME: usize = 12;
 /// Profiles altogether.

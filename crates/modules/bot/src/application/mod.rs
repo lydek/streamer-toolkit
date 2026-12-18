@@ -9,6 +9,7 @@ use std::{
     sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
+use toolkit_core::zh_tw::bot as words;
 
 use tokio::{
     sync::mpsc,
@@ -32,11 +33,7 @@ const TICK: Duration = Duration::from_secs(1);
 /// Chat kept to name the viewer when Twitch's first-chat mark comes after the message: how long, how many.
 const RECENT_KEEP: Duration = Duration::from_secs(300);
 const RECENT_MAX: usize = 500;
-/// `{觀眾}` for an anonymous cheer.
-const ANONYMOUS: &str = "匿名";
 const DAY: Duration = Duration::from_secs(86_400);
-/// `{追隨時間}` in 試試看: its sample viewer has no follow date to ask Twitch for.
-const SAMPLE_FOLLOWAGE: &str = "1 年 3 個月";
 
 /// The tag on a 回訪 chat line (只提示我): Twitch's message ID and the days since the viewer was last seen.
 pub type OnReturning = Arc<dyn Fn(String, u64) + Send + Sync>;
@@ -178,7 +175,7 @@ impl BotService {
     ) -> domain::Filled {
         let command = args.map(|args| CommandVars {
             args: args.trim(),
-            followage: SAMPLE_FOLLOWAGE,
+            followage: words::SAMPLE_FOLLOWAGE,
         });
         let lookups = self.lookups.as_ref();
         fill(template, viewer, amount, command, &self.state, lookups).await
@@ -442,7 +439,10 @@ impl BotService {
             }
             state.thanked.remember(a.id.clone(), now);
         }
-        let viewer = a.user_name.clone().unwrap_or_else(|| ANONYMOUS.into());
+        let viewer = a
+            .user_name
+            .clone()
+            .unwrap_or_else(|| words::ANONYMOUS.into());
         self.enqueue(template, Some(viewer), amount);
     }
 
@@ -563,10 +563,10 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
     {
         followage = match lookups.followed_at(typed.user_id.clone()).await {
             Ok(Some(since)) => domain::followage(since, Timestamp::now()),
-            Ok(None) => "未追隨".to_owned(),
+            Ok(None) => words::NOT_FOLLOWING.to_owned(),
             Err(e) => {
                 tracing::warn!(code = "bot.followage_failed", error = %e, "follow date not read");
-                "查不到".to_owned()
+                words::FOLLOWAGE_UNKNOWN.to_owned()
             }
         };
     }
