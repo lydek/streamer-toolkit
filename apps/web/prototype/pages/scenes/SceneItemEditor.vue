@@ -99,34 +99,37 @@
       </template>
       <template v-if="placements.get(item.id)!.width && !item.group">
         <span>{{ t('scene.relative') }}</span>
-        <span class="fields">
-          <Select
-            v-model="rel.ref"
-            :options="refOptions(item)"
-            option-label="label"
-            option-value="value"
-            :aria-label="t('scene.relativeRef', { item: item.source })"
-            :disabled="busy || item.locked"
-          />
-          <SelectButton
-            v-model="rel.side"
-            :options="SIDES"
-            :option-label="(v: Side) => t(`scene.sides.${v}`)"
-            :allow-empty="false"
-            :aria-label="t('scene.relativeSide')"
-            :disabled="busy || item.locked"
-          />
-          <SelectButton
-            v-model="rel.cross"
-            :options="CROSSES"
-            :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
-            :allow-empty="false"
-            :aria-label="t('scene.relativeCross')"
-            :disabled="busy || item.locked || rel.side === 'center'"
-          />
-          <!-- The label stays with its two numbers when the row wraps. -->
-          <span class="offset">
+        <!-- Where it goes, then by how much and 套用. -->
+        <span class="rel">
+          <span class="fields">
+            <Select
+              v-model="rel.ref"
+              :options="refOptions(item)"
+              option-label="label"
+              option-value="value"
+              :aria-label="t('scene.relativeRef', { item: item.source })"
+              :disabled="busy || item.locked"
+            />
+            <SelectButton
+              v-model="rel.side"
+              :options="SIDES"
+              :option-label="(v: Side) => t(`scene.sides.${v}`)"
+              :allow-empty="false"
+              :aria-label="t('scene.relativeSide')"
+              :disabled="busy || item.locked"
+            />
+            <SelectButton
+              v-model="rel.cross"
+              :options="CROSSES"
+              :option-label="(v: Cross) => t(`scene.crosses.${v}`)"
+              :allow-empty="false"
+              :aria-label="t('scene.relativeCross')"
+              :disabled="busy || item.locked || rel.side === 'center'"
+            />
+          </span>
+          <span class="fields">
             <small>{{ t('scene.offset') }}</small>
+            <small>X</small>
             <InputNumber
               v-model="rel.ox"
               :max-fraction-digits="1"
@@ -135,6 +138,7 @@
               class="coord"
               :disabled="busy || item.locked"
             />
+            <small>Y</small>
             <InputNumber
               v-model="rel.oy"
               :max-fraction-digits="1"
@@ -143,8 +147,8 @@
               class="coord"
               :disabled="busy || item.locked"
             />
+            <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
           </span>
-          <Button :label="t('scene.apply')" size="small" severity="secondary" :disabled="busy || item.locked" @click="alignOnce(item)" />
         </span>
         <span></span>
         <span class="hint">{{ t('scene.relativeHint') }}</span>
@@ -508,10 +512,15 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
 </script>
 
 <style scoped>
-.offset {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
+.rel {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Its label beside the first of the two lines. */
+.editor-grid > span:not([class]):has(+ .rel) {
+  align-self: start;
+  padding-top: 0.5rem;
 }
 
 .wide {
