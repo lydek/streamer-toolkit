@@ -56,6 +56,16 @@ pub mod break_screen {
     pub const END_TEXT: &str = "馬上回來";
 }
 
+/// What the viewer list calls its Twitch roles and filters; no custom group may take one of these names.
+pub mod viewer_roles {
+    pub const ALL: &str = "全部";
+    pub const BROADCASTER: &str = "實況主";
+    pub const MODERATOR: &str = "管理員";
+    pub const VIP: &str = "VIP";
+    pub const SUBSCRIBER: &str = "訂閱者";
+    pub const TEST: &str = "測試帳號";
+}
+
 /// What the chat bot's variables say.
 pub mod bot {
     /// The viewer of an anonymous cheer.
