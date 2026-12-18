@@ -11,7 +11,7 @@
         </div>
         <div v-if="targets" class="field span2">
           <label for="hk-target">{{ t(`hotkeys.targets.${targets.group}`) }}</label>
-          <Select v-model="target" input-id="hk-target" :aria-label="t(`hotkeys.targets.${targets.group}`)" :options="[...targets.targets]" append-to="self" />
+          <Select v-model="target" input-id="hk-target" :aria-label="t(`hotkeys.targets.${targets.group}`)" :options="targets.targets" append-to="self" />
         </div>
         <p v-if="action.startsWith('rewards')" class="span2 hint">{{ t('hotkeys.rewardNote') }}</p>
       </template>
@@ -42,7 +42,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import { useModules } from '../../../src/admin/features'
 import { successToast } from '../../../src/admin/toasts'
 import KeyCombo from './KeyCombo.vue'
-import { ACTIONS, type Action, type Hotkey, hotkeyLabel, hotkeys } from './hotkeys'
+import { ACTIONS, type Action, type Hotkey, TARGETS, hotkeyLabel, hotkeys } from './hotkeys'
 
 const props = defineProps<{ visible: boolean; label?: string; entry?: Hotkey }>()
 const emit = defineEmits<{ 'update:visible': [boolean]; saved: [Hotkey] }>()
@@ -77,7 +77,7 @@ const actions = computed(() =>
 )
 const targets = computed(() => {
   const found = ACTIONS[action.value]
-  return 'targets' in found ? found : undefined
+  return 'group' in found ? { group: found.group, targets: TARGETS[found.group] } : undefined
 })
 watch(targets, (value) => (target.value = value?.targets[0]), { immediate: true })
 
