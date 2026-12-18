@@ -32,7 +32,7 @@ pub struct RaidSettings {
 impl Default for RaidSettings {
     fn default() -> Self {
         Self {
-            message: "我們要揪團去 {頻道} 囉，大家一起來！".into(),
+            message: crate::zh_tw::RAID_MESSAGE.into(),
             exclude_days: 7,
         }
     }

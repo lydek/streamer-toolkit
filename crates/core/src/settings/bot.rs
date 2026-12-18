@@ -53,27 +53,28 @@ pub struct BitsGreeting {
 impl Default for BotGreetings {
     /// The prototype's messages, each kind on as there (the module itself starts off).
     fn default() -> Self {
+        use crate::zh_tw::greetings;
         let greeting = |enabled: bool, message: &str| Greeting {
             enabled,
             message: message.into(),
         };
         Self {
-            follow: greeting(true, "謝謝 {觀眾} 的追隨，歡迎！"),
-            first_chat: greeting(false, "歡迎 {觀眾} 第一次來聊天！"),
+            follow: greeting(true, greetings::FOLLOW),
+            first_chat: greeting(false, greetings::FIRST_CHAT),
             returning: ReturnGreeting {
                 enabled: true,
-                message: "{觀眾} 歡迎回來！".into(),
+                message: greetings::RETURNING.into(),
                 post: false,
                 days: 7,
             },
-            sub: greeting(true, "感謝 {觀眾} 的訂閱！"),
+            sub: greeting(true, greetings::SUB),
             bits: BitsGreeting {
                 enabled: true,
-                small: "謝謝 {觀眾} 的 {數量} 小奇點！".into(),
-                medium: "哇！{觀眾} 送了 {數量} 小奇點，太感謝了！".into(),
-                large: "{觀眾} 你是大老闆！{數量} 小奇點！".into(),
+                small: greetings::BITS_SMALL.into(),
+                medium: greetings::BITS_MEDIUM.into(),
+                large: greetings::BITS_LARGE.into(),
             },
-            raid: greeting(true, "感謝 {觀眾} 帶著 {數量} 人揪團！"),
+            raid: greeting(true, greetings::RAID),
         }
     }
 }

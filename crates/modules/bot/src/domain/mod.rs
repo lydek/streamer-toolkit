@@ -8,6 +8,7 @@ use std::{
 
 use jiff::{Unit, tz::TimeZone};
 use toolkit_core::time::Timestamp;
+use toolkit_core::zh_tw::bot as words;
 
 /// The longest cooldown a command can have.
 pub(crate) const COOLDOWN_MAX_SECONDS: u32 = 3600;
@@ -67,14 +68,7 @@ pub(crate) fn followage(since: Timestamp, now: Timestamp) -> String {
     let (y, m, d) = since
         .until((Unit::Year, &now))
         .map_or((0, 0, 0), |s| (s.get_years(), s.get_months(), s.get_days()));
-    match (y, m, d) {
-        (1.., 0, _) => format!("{y} 年"),
-        (1.., ..) => format!("{y} 年 {m} 個月"),
-        (_, 1.., ..=0) => format!("{m} 個月"),
-        (_, 1.., _) => format!("{m} 個月 {d} 天"),
-        (_, _, 1..) => format!("{d} 天"),
-        _ => "不到 1 天".to_owned(),
-    }
+    words::span(y, m, d)
 }
 
 /// How a counter variable starts, inside its braces.
@@ -165,7 +159,7 @@ pub(crate) fn render(template: &str, vars: &Vars) -> Filled {
             "數量" | "amount" => vars.amount.map(|n| n.to_string()),
             "直播時長" | "uptime" => Some(
                 vars.live_for
-                    .map_or_else(|| "未開播".to_owned(), hours_minutes),
+                    .map_or_else(|| words::OFFLINE.to_owned(), hours_minutes),
             ),
             _ => {
                 if let Some(range) = after_prefix(key, ["隨機:", "random:"]) {

@@ -81,19 +81,20 @@ pub struct SongReplies {
 
 impl Default for SongReplies {
     fn default() -> Self {
+        use crate::zh_tw::song_replies;
         Self {
-            queued: "{觀眾} 點了「{歌名}」，排在第 {順位} 首".into(),
-            review: "{觀眾}「{輸入}」等實況主確認後再排入".into(),
-            not_found: "{觀眾} 歌單裡找不到「{輸入}」".into(),
-            several: "{觀眾} 有好幾首「{輸入}」，請加上歌手".into(),
-            not_open: "{觀眾}「{歌名}」現在不開放點".into(),
-            already_queued: "{觀眾}「{歌名}」已經在待唱了".into(),
-            full: "{觀眾} 待唱已經滿了，晚點再點".into(),
-            too_many: "{觀眾} 你點的歌還沒唱完，唱完再點".into(),
-            cooldown: "{觀眾}「{歌名}」最近唱過，{天數} 天後才能再點".into(),
-            blocked: "{觀眾} 現在不能點歌".into(),
-            random_queued: "{觀眾} 抽到「{歌名}」，排在第 {順位} 首".into(),
-            random_none: "{觀眾} 現在沒有能抽的歌".into(),
+            queued: song_replies::QUEUED.into(),
+            review: song_replies::REVIEW.into(),
+            not_found: song_replies::NOT_FOUND.into(),
+            several: song_replies::SEVERAL.into(),
+            not_open: song_replies::NOT_OPEN.into(),
+            already_queued: song_replies::ALREADY_QUEUED.into(),
+            full: song_replies::FULL.into(),
+            too_many: song_replies::TOO_MANY.into(),
+            cooldown: song_replies::COOLDOWN.into(),
+            blocked: song_replies::BLOCKED.into(),
+            random_queued: song_replies::RANDOM_QUEUED.into(),
+            random_none: song_replies::RANDOM_NONE.into(),
         }
     }
 }
