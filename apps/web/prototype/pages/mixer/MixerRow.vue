@@ -4,7 +4,7 @@
     <div class="mix-grid">
     <span class="mix-name">
       <b :title="input.name"><i :class="icon" :title="mic ? t('mixer.mic') : undefined" :aria-hidden="!mic"></i>{{ input.name }}</b>
-      <small class="muted" :title="input.global ? undefined : input.scenes?.join('、')">{{ where }}</small>
+      <small class="muted" :title="input.global ? undefined : input.scenes && formatList(input.scenes)">{{ where }}</small>
     </span>
     <span class="mix-fader">
     <!-- OBS's level, apart from the fader; empty while muted. -->
@@ -64,6 +64,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../../../src/format'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'

@@ -64,7 +64,7 @@
       <tbody>
         <tr v-for="r in scopeRows.rows" :key="r.id" :data-feature="r.id">
           <td>{{ r.name }}</td>
-          <td class="scopes">{{ r.scopes.join('、') }}</td>
+          <td class="scopes">{{ formatList(r.scopes) }}</td>
           <td><Tag :value="t(`settings.permissions.states.${r.state}`)" :severity="STATE_LOOK[r.state].severity" :icon="STATE_LOOK[r.state].icon" /></td>
         </tr>
       </tbody>
@@ -199,6 +199,8 @@ import InputText from 'openvue/inputtext'
 import Tag from 'openvue/tag'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isPort } from '../../../src/ports'
+import { formatList } from '../../../src/format'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import { SCOPE_ROWS, isOn } from '../../../src/admin/features'
@@ -314,7 +316,7 @@ const obsHost = useDrawerSetting(hostSaved, (host) => putObs({ host }))
 const portSaved = ref<string>()
 const obsPort = useDrawerSetting(portSaved, (text) => {
   const port = Number(text)
-  return Number.isInteger(port) && port >= 1 && port <= 65535
+  return isPort(port)
     ? putObs({ port })
     : Promise.reject(new ApiError('obs.invalid_address'))
 })

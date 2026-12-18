@@ -57,7 +57,7 @@ import { onScopeDispose, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
-import { errorToast, successToast } from '../../../src/admin/toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { simulateCheckin, testSound } from '../../../src/admin/simulate'
 
 const { t } = useI18n()
@@ -132,7 +132,7 @@ async function act(r: Schemas['Reward'], run: () => Promise<string | null>) {
   busy.value = true
   try {
     const done = await run()
-    toast.add(done ? successToast(done) : { severity: 'info', summary: t('dock.rewards.none', { title: r.title }), life: 3000 })
+    toast.add(done ? successToast(done) : { ...infoToast(t('dock.rewards.none', { title: r.title })), life: TOAST_MS.short })
     close()
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))

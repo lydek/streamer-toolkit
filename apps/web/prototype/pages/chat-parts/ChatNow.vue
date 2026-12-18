@@ -3,7 +3,7 @@
     <!-- Always in the DOM, so screen readers announce the text when it appears. -->
     <p role="status" class="connection">{{ disconnected ? t('chat.disconnected') : '' }}</p>
     <p v-if="partners.length" class="shared">
-      {{ t('chat.shared', { channels: partners.join('、') }) }}
+      {{ t('chat.shared', { channels: formatList(partners) }) }}
       <Button :label="t('chat.ownOnly')" size="small" text :aria-pressed="ownOnly" @click="ownOnly = !ownOnly" />
     </p>
     <div v-if="!inDock" class="bar">
@@ -66,6 +66,7 @@ import ChatLine from '../../../src/admin/ChatLine.vue'
 import { paintedTheme } from '../../../src/admin/theme'
 import type { FeedAlert } from './alertFeed'
 import { type ChatLog, type LoggedChat, type Rgb, backgroundOf, nameColor, pause, resume } from '../../../src/admin/chatLog'
+import { formatList } from '../../../src/format'
 
 /** `dockSide`: shown in the docked panel, whose display menu also picks the panel's side.
  * `inDock`: header owns pause/display controls; list fills the panel unboxed with a floating new-messages pill. */

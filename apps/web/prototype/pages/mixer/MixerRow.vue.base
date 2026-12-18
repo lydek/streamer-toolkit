@@ -4,7 +4,7 @@
     <div class="mix-grid">
     <span class="mix-name">
       <b :title="input.name"><i :class="icon" :title="mic ? t('mixer.mic') : undefined" :aria-hidden="!mic"></i>{{ input.name }}</b>
-      <small class="muted" :title="input.global ? undefined : input.scenes?.join('、')">{{ where }}</small>
+      <small class="muted" :title="input.global ? undefined : input.scenes && formatList(input.scenes)">{{ where }}</small>
     </span>
     <span class="mix-fader">
     <!-- OBS's level, apart from the fader; empty while muted. -->
@@ -70,6 +70,7 @@ import { useDrawerSetting } from './drawer'
 import { DB_SILENT, FADER_BOTTOM, FADER_TOP, dbToPos, meterFill, parseDb, posToDb } from './mixer'
 import { kindIcon } from './scenes'
 import { errorToast } from './toasts'
+import { formatList } from '../format'
 
 type Monitor = Schemas['Monitor']
 const MONITORS: Monitor[] = ['off', 'monitor_only', 'monitor_and_output']

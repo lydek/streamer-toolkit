@@ -149,6 +149,8 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { formatList } from '../../../src/format'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const LIVE = 'live'
 
@@ -249,7 +251,7 @@ const snapshot = shallowRef<Extract<Incoming, { type: 'snapshot' }>>()
 let offlineRefresh: ReturnType<typeof setTimeout> | undefined
 let disposed = false
 let sawOfflineChat = false
-const connection = useLiveEvents(2000, (msg) => {
+const connection = useLiveEvents(WS_RETRY_MS, (msg) => {
   accept(msg)
   if (msg.type === 'snapshot') {
     reconnect(msg)
@@ -373,16 +375,12 @@ function gapText(g: Schemas['ChatGap']): string {
   const end = dayText(g.from) === dayText(g.to) ? clockText(g.to) : dayClock(g.to)
   const range = { from: dayClock(g.from), to: end }
   if (g.estimated) return t('chat.gapEstimated', range)
-  const what = (
-    [
-      ['chat.gapMessages', g.messages],
-      ['chat.gapRemovals', g.removals],
-      ['chat.gapFirstMarks', g.firstMarks],
-    ] as const
-  )
-    .filter(([, n]) => n)
-    .map(([key, n]) => t(key, { n }))
-    .join('、')
+  const counts = [
+    ['chat.gapMessages', g.messages],
+    ['chat.gapRemovals', g.removals],
+    ['chat.gapFirstMarks', g.firstMarks],
+  ] as const
+  const what = formatList(counts.filter(([, n]) => n).map(([key, n]) => t(key, { n })))
   return t('chat.gap', { ...range, what })
 }
 

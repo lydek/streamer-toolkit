@@ -173,8 +173,9 @@ import TablePager from './TablePager.vue'
 import { DEFAULT_PAGE_SIZE, sortQuery } from './tableSort'
 import FullPage from './FullPage.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -318,7 +319,7 @@ async function register(v: Schemas['CheckinViewer']) {
     toast.add(
       result === 'checked_in'
         ? successToast(t('checkin.page.registered', { name: v.user_name, date: shown }))
-        : { severity: 'info', summary: t('checkin.page.already', { name: v.user_name, date: shown }), life: 4000 },
+        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: shown })), life: TOAST_MS.notice },
     )
     await load()
   } catch (e) {
@@ -388,7 +389,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshToday)
   document.removeEventListener('visibilitychange', refreshToday)
 })
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (changesCheckins(msg)) void load()
 })
 </script>

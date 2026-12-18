@@ -107,8 +107,9 @@ import SortTh from '../../../src/admin/SortTh.vue'
 import { requestScopes } from '../../../src/admin/scopes'
 import RedemptionActions from '../../../src/admin/RedemptionActions.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
+import { SCOPES } from '../../../src/admin/twitch'
+import { formatList } from '../../../src/format'
 
-const SCOPE = 'channel:manage:redemptions'
 
 const props = defineProps<{
   records: RedemptionRecord[]
@@ -145,7 +146,7 @@ watch(
   },
   { immediate: true },
 )
-const canManage = computed(() => !!twitchOverview.value?.scopes?.includes(SCOPE))
+const canManage = computed(() => !!twitchOverview.value?.scopes?.includes(SCOPES.redemptions))
 const busy = ref<string>()
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
@@ -223,7 +224,7 @@ function onRefundClose() {
 
 async function grant() {
   try {
-    await requestScopes([SCOPE], router)
+    await requestScopes([SCOPES.redemptions], router)
   } catch (e) {
     toast.add(errorToast(message(e)))
   }
@@ -243,7 +244,7 @@ const playedEntry = (p: Played) =>
 function playedText(r: RedemptionRecord) {
   if (!r.played) return t('redemption.played.untracked')
   if (!r.played.length) return t('redemption.played.none')
-  return r.played.map(playedEntry).join('、')
+  return formatList(r.played.map(playedEntry))
 }
 
 /** The table's columns before the unnamed action one. */

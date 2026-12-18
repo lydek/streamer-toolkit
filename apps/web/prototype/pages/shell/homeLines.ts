@@ -9,6 +9,7 @@ import { GROUPS } from '../../../src/admin/tabs'
 import { playerLine } from '../../../src/admin/music'
 import { subjectText } from '../../../src/admin/queue'
 import type { RedemptionRecord } from '../../../src/admin/redemptions'
+import { formatNumber, formatList } from '../../../src/format'
 
 /*
  * The home tiles' one-line summaries that depend only on what they are given (the page passes `t`). The ones that
@@ -17,7 +18,7 @@ import type { RedemptionRecord } from '../../../src/admin/redemptions'
 type T = (key: string, values?: Record<string, unknown>) => string
 type Loaded<V> = { state: 'loading' | 'failed' } | ({ state: 'ready' } & V)
 
-export const count = (n: number) => n.toLocaleString('zh-TW')
+export const count = formatNumber
 
 export interface HomeExtras {
   songs?: Schemas['RequestBoard']
@@ -110,7 +111,7 @@ export function queueLine(queues: Schemas['QueueStatus'][] | undefined, t: T): L
     const what = subject.kind === 'alert' && subject.alert === 'subscribe' ? t('appBar.tile.subAlert', { viewer: subject.viewer }) : subjectText(subject)
     return [`${what} · ${t('appBar.tile.seconds', { n: Math.round(q.current.showMs / 1000) })}`]
   })
-  const text = playing.length ? `${t('queue.playing')}：${playing.join('、')}` : t('home.queueIdle')
+  const text = playing.length ? t('app.labelled', { label: t('queue.playing'), value: formatList(playing) }) : t('home.queueIdle')
   const waiting = queues.reduce((n, q) => n + q.waiting.length, 0)
   return { state: 'ready', num: count(waiting), unit: t('home.units.queue'), text }
 }
@@ -123,7 +124,7 @@ export function recentLine(r: Loaded<{ items: RedemptionRecord[] }>, t: T): Line
     state: 'ready',
     num: count(r.items.length),
     unit: t('home.units.redemption'),
-    text: `${last.user_name}：${last.reward_title}`,
+    text: t('app.labelled', { label: last.user_name, value: last.reward_title }),
   }
 }
 
@@ -180,7 +181,7 @@ export function tileLines(d: TileData, t: T): Record<string, Line> {
         ? {
             state: 'ready',
             ...counted(d.session?.chatMessages, 'home.units.chat'),
-            text: lastChat ? `${lastChat.payload.userName}：${lastChat.payload.text}` : t('home.chatEmpty'),
+            text: lastChat ? t('app.labelled', { label: lastChat.payload.userName, value: lastChat.payload.text }) : t('home.chatEmpty'),
           }
         : { state: status },
     alerts:

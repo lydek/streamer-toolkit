@@ -44,6 +44,8 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import CreditsBackgrounds from '../../../src/admin/CreditsBackgrounds.vue'
+import { formatList, formatNumber } from '../../../src/format'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]
@@ -66,10 +68,11 @@ const status = computed(() => {
 // The old file cuts its two long lists short.
 const SHOWN: Partial<Record<Kind, number>> = { redemptions: 3, songs: 4 }
 const names = (k: Kind) =>
-  credits.value![k]
-    .slice(0, SHOWN[k])
-    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString('zh-TW') })))
-    .join('、') + (credits.value![k].length > (SHOWN[k] ?? Infinity) ? '⋯' : '')
+  formatList(
+    credits.value![k]
+      .slice(0, SHOWN[k])
+      .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: formatNumber(value) }))),
+  ) + (credits.value![k].length > (SHOWN[k] ?? Infinity) ? '⋯' : '')
 
 async function load() {
   try {
@@ -92,7 +95,7 @@ async function play(mode: Schemas['CreditsMode']) {
 
 void load()
 // A stream starting or ending changes which one this is; a reconnect may have missed that.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'stream.status' || msg.type === 'snapshot') void load()
 })
 </script>

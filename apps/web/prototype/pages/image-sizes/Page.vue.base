@@ -108,7 +108,7 @@
             <span v-if="img.bytes === undefined" class="pill sample">{{ t('imageSizes.sample') }}</span>
             <span v-else class="pill kb" :class="img.too_large ? 'bad' : 'ok'">
               <i class="pi" :class="img.too_large ? 'pi-times' : 'pi-check'" aria-hidden="true"></i>
-              {{ t('imageSizes.kb', { kb: (img.bytes / 1024).toFixed(1) }) }}
+              {{ t('imageSizes.kb', { kb: (img.bytes / KiB).toFixed(1) }) }}
             </span>
           </div>
           <div class="preview"><img :src="img.data_url || undefined" :width="img.px" :height="img.px" :alt="t('imageSizes.alt', { px: img.px })" /></div>
@@ -161,6 +161,7 @@ import {
   zipName,
 } from './imageSizes'
 import { saveFile } from './save'
+import { KiB } from './units'
 
 const KINDS: ImageKind[] = ['badge', 'points']
 const FITS: Fit[] = ['pad', 'crop', 'manual']

@@ -22,9 +22,9 @@
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
+import { EMPTY } from '../../../src/admin/units'
 
 // Shown for OBS's numbers while OBS is not connected (or not streaming).
-const NONE = '—'
 
 const { t } = useI18n()
 const perf = shallowRef<Schemas['Performance'] | null>()
@@ -38,18 +38,18 @@ const metrics = computed(() => {
   return [
     { label: t('performance.cpu'), value: percent(p.cpu_percent), bar: p.cpu_percent },
     { label: t('performance.memory'), value: t('performance.memoryOf', { used: gb(p.memory_used_mb), total: gb(p.memory_total_mb) }), bar: (p.memory_used_mb / p.memory_total_mb) * 100 },
-    { label: t('performance.obsCpu'), value: obs ? percent(obs.cpu_percent) : NONE, bar: obs?.cpu_percent ?? 0 },
+    { label: t('performance.obsCpu'), value: obs ? percent(obs.cpu_percent) : EMPTY, bar: obs?.cpu_percent ?? 0 },
     {
       label: t('performance.dropped'),
       note: t('performance.droppedWindow'),
-      value: obs?.dropped_percent != null ? percent(obs.dropped_percent) : NONE,
+      value: obs?.dropped_percent != null ? percent(obs.dropped_percent) : EMPTY,
       // Drawn ten times as wide, so the share worth worrying about shows.
       bar: (obs?.dropped_percent ?? 0) * 10,
       good: !p.warning,
     },
     {
       label: t('performance.bitrate'),
-      value: obs?.bitrate_kbps != null ? t('performance.kbps', { n: obs.bitrate_kbps.toLocaleString('en-US') }) : NONE,
+      value: obs?.bitrate_kbps != null ? t('performance.kbps', { n: obs.bitrate_kbps.toLocaleString('en-US') }) : EMPTY,
       bar: (obs?.bitrate_kbps ?? 0) / 66.7,
       good: true,
     },

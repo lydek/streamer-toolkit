@@ -195,6 +195,7 @@ import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
 import { filled, vFilled } from '../../../src/admin/validity'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
@@ -281,7 +282,7 @@ function setTemplates(list: typeof templates.value) {
 }
 
 // The live result: the latest `twitch.contest`, in the snapshot after every (re)connect too.
-useLiveEvents(2000, (msg: Incoming) => {
+useLiveEvents(WS_RETRY_MS, (msg: Incoming) => {
   if (msg.type === 'snapshot') {
     const last = msg.payload['twitch.contest'].at(-1)
     if (last) setContest(last.payload)

@@ -97,9 +97,9 @@
                 </li>
               </ul>
             </details>
-            <span v-else class="muted">—</span>
+            <span v-else class="muted">{{ EMPTY }}</span>
           </td>
-          <td class="c-size" :data-label="t('obsSources.size')">{{ r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size }}</td>
+          <td class="c-size" :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
           <td class="end">
             <Button
               v-if="r.url"
@@ -134,8 +134,9 @@ import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { servicesDown } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene } from '../../../src/admin/obsSources'
+import { BOARDS, PERIODS, type OverlayRow, indirectIn, overlayName, overlayRows, pickedBoard, setOverlayInScene, sizeText } from '../../../src/admin/obsSources'
 import { GROUPS } from '../../../src/admin/tabs'
+import { EMPTY } from '../../../src/admin/units'
 
 const { t } = useI18n()
 const toast = useToast()

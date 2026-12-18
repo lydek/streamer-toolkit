@@ -195,13 +195,13 @@
                 </span>
                 <BoothChip v-if="states.get(r.id)" :state="states.get(r.id)!" :title="r.title" :disabled="busy" @prepare="prepare([r.id])" />
                 <span class="acts">
-                  <Button icon="pi pi-arrow-up" text data-act="up" :disabled="i === 0" :aria-label="`${t('arrange.earlier')}：${r.title}`" @click="move(i, -1)" />
+                  <Button icon="pi pi-arrow-up" text data-act="up" :disabled="i === 0" :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: r.title })" @click="move(i, -1)" />
                   <Button
                     icon="pi pi-arrow-down"
                     text
                     data-act="down"
                     :disabled="i === board.queued.length - 1"
-                    :aria-label="`${t('arrange.later')}：${r.title}`"
+                    :aria-label="t('app.labelled', { label: t('arrange.later'), value: r.title })"
                     @click="move(i, 1)"
                   />
                   <Button
@@ -240,12 +240,12 @@
         <details class="sb-played" data-sung>
           <summary>
             <i class="pi pi-history" aria-hidden="true"></i>{{ t('songs.sungSummary', { n: board.sung.length }) }}
-            <span v-if="board.sung.length" class="muted">{{ board.sung.slice(0, 3).map((r) => r.title).join('、') }}</span>
+            <span v-if="board.sung.length" class="muted">{{ formatList(board.sung.slice(0, 3).map((r) => r.title)) }}</span>
           </summary>
           <p v-if="boardLoaded && !board.sung.length" class="none muted">{{ t('songs.nothingSung') }}</p>
           <ol v-else-if="board.sung.length" class="queue sung">
             <li v-for="r in board.sung" :key="r.id">
-              <span class="n">{{ r.finished_at ? clock(r.finished_at) : '' }}</span>
+              <span class="n">{{ r.finished_at ? formatClock(r.finished_at) : '' }}</span>
               <span class="t copyable">
                 <b>{{ r.title }}</b>
                 <small class="muted">{{ detail(r) }}</small>
@@ -307,7 +307,7 @@
             </div>
             <div>
               <dt>{{ t('songs.randomCooldown') }}</dt>
-              <dd>{{ randomDays === undefined ? '—' : randomDays ? t('songs.days', { n: randomDays }) : t('songs.noCooldown') }}</dd>
+              <dd>{{ randomDays === undefined ? EMPTY : randomDays ? t('songs.days', { n: randomDays }) : t('songs.noCooldown') }}</dd>
             </div>
           </dl>
         </section>
@@ -336,6 +336,9 @@ import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { lastSungText } from '../../../src/admin/lastSung'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { filled, vFilled } from '../../../src/admin/validity'
+import { formatClock, formatList } from '../../../src/format'
+import { EMPTY } from '../../../src/admin/units'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 type Review = Schemas['ReviewView']
 // The Host's limits, checked again there.
@@ -514,7 +517,6 @@ const detail = (r: Request) =>
   [r.artist, r.viewer && `@${r.viewer}`, r.points && t('songs.points'), r.random && t('songs.random'), r.eta_min && t('songs.eta', { n: r.eta_min })]
     .filter(Boolean)
     .join(' · ')
-const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
 
 // Only the latest read is shown (a change pushed over the socket and a button can read at the same time).
 let reads = 0
@@ -682,7 +684,7 @@ function onDrop(e: DragEvent, target: string) {
 }
 
 // A request from chat or another window changes the queue; a reconnect may have missed some.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
     void load().catch(() => {})
     // 上次唱 changes when a song is finished.

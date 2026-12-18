@@ -53,7 +53,7 @@ function readBadges() {
     .catch(() => {})
 }
 
-function sample(n: number, userName: string, color: string | null, text: string, badge?: string): ChatEvent {
+function sample(n: number, userLogin: string, userName: string, color: string | null, text: string, badge?: string): ChatEvent {
   return {
     id: `sample-${n}`,
     type: 'chat.message',
@@ -61,7 +61,7 @@ function sample(n: number, userName: string, color: string | null, text: string,
     seq: 0,
     occurredAt: new Date(0).toISOString(),
     source: 'simulation',
-    payload: { userId: `sample-${n}`, userLogin: userName.toLowerCase(), userName, color, text, fragments: [], badges: [], twitchBadges: badge ? [{ setId: badge, id: '1', info: '' }] : [], highlighted: false },
+    payload: { userId: `sample-${n}`, userLogin, userName, color, text, fragments: [], badges: [], twitchBadges: badge ? [{ setId: badge, id: '1', info: '' }] : [], highlighted: false },
   }
 }
 
@@ -71,9 +71,9 @@ function start(): (Incoming | PreviewBadges)[] {
   const messages = chat.messages.length
     ? chat.messages
     : [
-        sample(1, 'Viewer', '#1E90FF', t('preview.sample.first'), 'moderator'),
-        sample(2, 'Someone', null, t('preview.sample.second')),
-        sample(3, 'Streamer', '#9146FF', t('preview.sample.third'), 'vip'),
+        sample(1, 'viewer', t('preview.sample.viewer'), '#1E90FF', t('preview.sample.first'), 'moderator'),
+        sample(2, 'someone', t('preview.sample.someone'), null, t('preview.sample.second')),
+        sample(3, 'streamer', t('preview.sample.streamer'), '#9146FF', t('preview.sample.third'), 'vip'),
       ]
   return [{ type: 'snapshot', version: 1, seq: chat.lastSeq, payload: { 'chat.removed': [], 'chat.message': messages, 'obs.status': [], 'obs.state': [], 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': appearance ? [appearance] : [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] } }, ...(badges ? [badges] : [])]
 }

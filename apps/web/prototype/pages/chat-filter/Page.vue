@@ -171,6 +171,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import { formatList } from '../../../src/format'
 import { groups } from '../viewers/store'
 import { grow, line, login, person, word } from '../../many'
 
@@ -272,7 +273,7 @@ async function remove(from: List, item: string, event: Event) {
 // 不受影響的人: the broadcaster and mods always; the others, custom roles included, as ticked.
 const exempt = reactive<Record<string, boolean>>({ VIP: true, 訂閱者: true })
 const fixedWho = computed(() => [t('chatFilter.broadcaster'), t('chatFilter.mods')])
-const exemptSummary = computed(() => [...fixedWho.value, ...Object.keys(exempt).filter((k) => exempt[k])].join('、'))
+const exemptSummary = computed(() => formatList([...fixedWho.value, ...Object.keys(exempt).filter((k) => exempt[k])]))
 const exemptDialog = ref<InstanceType<typeof AppDialog>>()
 // Hidden, not left out: the ticks and their ids stay with their rows.
 const pickFilter = ref('')
@@ -281,7 +282,7 @@ const draft = ref<{ name: string; on: boolean; fixed?: boolean }[]>([])
 function editExempt() {
   pickFilter.value = ''
   draft.value = [
-    { name: fixedWho.value.join('、'), on: true, fixed: true },
+    { name: formatList(fixedWho.value), on: true, fixed: true },
     ...['VIP', '訂閱者', ...groups.map((g) => g.name)].map((name) => ({ name, on: !!exempt[name] })),
   ]
   exemptDialog.value!.open()

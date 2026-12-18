@@ -176,7 +176,7 @@
                   v-for="d in [-1, 1] as const"
                   :key="d"
                   :label="d < 0 ? '−1' : '+1'"
-                  :aria-label="`${d < 0 ? '−1' : '+1'}：${live.counters[0].name}`"
+                  :aria-label="t('app.labelled', { label: d < 0 ? '−1' : '+1', value: live.counters[0].name })"
                   size="small"
                   severity="secondary"
                   @click="tileAction(stepCounter(live.counters[0].id, d))"
@@ -274,6 +274,8 @@ import BlockClose from '../../../src/admin/BlockClose.vue'
 import { STAGES, useStage } from '../shell/stage'
 import { type Component, computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
+import { MASKED } from '../../../src/admin/units'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
@@ -415,7 +417,7 @@ const failedPlay = (item: Schemas['FeedItem']) => !!item.result && FAILED_PLAYS.
 // shortcut: a feed item has no id to replay by; upgrade with the Host operation.
 const replay = () => toast.add(successToast(t('appBar.feed.replayed')))
 const queueOf = (stage: Schemas['Stage']) => live.value.queues?.find((q) => q.stage === stage)
-const live = useLiveEvents(2000, (msg) => {
+const live = useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') songsChanged.value++
   if (changesFeed(msg.type)) reloadFeedSoon()
   if (changesCredits(msg.type)) reloadCreditsSoon()
@@ -622,7 +624,7 @@ function statsLine(): Line {
   const s = stage.session.value
   if (!s) return { state: 'ready', text: t(stage.notLive.value ? 'stage.notLive' : 'stage.waiting') }
   // 下播後 with numbers masked: its counts too, each until revealed.
-  const n = (key: string, v: number) => (shownStage.value === 'after' && isMasked(`stats.${key}`) ? '––' : v)
+  const n = (key: string, v: number) => (shownStage.value === 'after' && isMasked(`stats.${key}`) ? MASKED : v)
   return { state: 'ready', num: stage.when.value, text: t('home.statsLine', { redemptions: n('redemptions', s.redemptions), subs: n('subs', s.subs) }) }
 }
 

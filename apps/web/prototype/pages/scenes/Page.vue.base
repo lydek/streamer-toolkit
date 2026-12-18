@@ -25,7 +25,7 @@
         <h2 id="scene-list">{{ t('scene.scenes') }}</h2>
         <!-- Studio mode: the preview and the scene on air side by side, with the transition between them. -->
         <div v-if="state.studioMode" class="studio-bar">
-          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? '—' }}</b></div>
+          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? EMPTY }}</b></div>
           <Select
             v-model="transition"
             class="pick"
@@ -40,7 +40,7 @@
             :disabled="studioBusy || !state.preview"
             @click="studio(() => transitionNow(transition ?? undefined))"
           />
-          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? '—' }}</b></div>
+          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? EMPTY }}</b></div>
         </div>
         <p v-if="state.studioMode" class="muted">{{ t('scene.studioNote') }}</p>
         <ShownList whole skip no-search :items="state.scenes" :label="t('scene.scenes')" :text="(s) => s.name">
@@ -229,11 +229,12 @@ import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
 import { servicesDown } from './status'
 import { useLiveEvents } from './liveState'
-import { addOverlay, overlayName, overlayRows, useObsSources } from './obsSources'
+import { addOverlay, overlayName, overlayRows, useObsSources, sizeText } from './obsSources'
 import SceneItemEditor from './SceneItemEditor.vue'
 import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
 import { type ItemRow, itemRows, kindIcon, kindKey, obsReady, setStudioMode, transitionNow, updateItem } from './scenes'
+import { EMPTY } from './units'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -264,7 +265,7 @@ const resets = ref(0)
 
 const kindText = (kind: string) => {
   const key = kindKey(kind)
-  return key ? t(key) : kind || '—'
+  return key ? t(key) : kind || EMPTY
 }
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
 
@@ -308,7 +309,7 @@ const addable = computed<MenuItem[]>(() => {
   return overlayRows(obsSources.value?.sources ?? [])
     .filter((r) => r.url && !r.scenes.includes(scene))
     .map((r) => ({
-      label: `${overlayName(r, t)}　${r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size}`,
+      label: t('scene.overlayOption', { name: overlayName(r, t), size: sizeText(r.entry.size, t) }),
       command: async () => {
         adding.value = true
         try {
@@ -409,7 +410,7 @@ defineExpose({ rel })
 
 const geoText = (item: ItemRow) => {
   const p = placements.value.get(item.id)
-  if (!p) return '—'
+  if (!p) return EMPTY
   const at = `${Math.round(p.x)}, ${Math.round(p.y)}`
   const tr = transforms.value.get(item.id)
   const turned = tr?.rotation ? ` · ${tr.rotation}°` : ''

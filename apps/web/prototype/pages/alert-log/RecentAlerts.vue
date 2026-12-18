@@ -22,7 +22,7 @@
         </thead>
         <tbody>
           <tr v-for="r in items" :key="r.id">
-            <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ clock(r.occurredAt) }}</time></td>
+            <td :data-label="t('alerts.recent.cols.when')"><time :datetime="r.occurredAt">{{ formatClock(r.occurredAt) }}</time></td>
             <td :data-label="t('alerts.recent.cols.what')" class="what">
               {{ title(r.payload) }}
               <span v-if="r.source === 'simulation'" class="tag">{{ t('alerts.recent.simulated') }}</span>
@@ -54,6 +54,8 @@ import { alertTitle } from '../../../src/overlay/alerts/alerts'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { formatClock } from '../../../src/format'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const COMPACT_ROWS = 5
 /** As many as the Host keeps. */
@@ -93,7 +95,7 @@ async function load() {
 void load()
 // Follows the admin socket instead of asking again: a new alert comes as `alert.received`, what became of it as
 // `alert.outcome`; after each snapshot (a reconnect too) the list is read again, since events in between are missed.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'snapshot') void load()
   else if (msg.type === 'alert.received') {
     const row: Schemas['RecentAlertBody'] = { id: msg.id, occurredAt: msg.occurredAt, source: msg.source, outcome: null, payload: msg.payload }
@@ -116,11 +118,6 @@ function title(p: Schemas['AlertPayload']): string {
   return alertTitle(p)
 }
 
-const two = (n: number) => String(n).padStart(2, '0')
-const clock = (at: string) => {
-  const d = new Date(at)
-  return `${two(d.getHours())}:${two(d.getMinutes())}`
-}
 /** The outcome tag's look: played (green), waiting, a problem the streamer can fix (the sound file missing), or not
  *  played on purpose or by circumstance (grey). The words always say which; the colour is never the only cue. */
 function look(o: Schemas['Outcome'] | null): { kind: string; icon: string } {

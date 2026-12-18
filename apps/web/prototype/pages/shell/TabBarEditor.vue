@@ -30,7 +30,7 @@
             size="small"
             data-dir="up"
             :disabled="i === 0"
-            :aria-label="`${t('arrange.earlier')}：${t(`nav.groups.${row.id}`)}`"
+            :aria-label="t('app.labelled', { label: t('arrange.earlier'), value: t(`nav.groups.${row.id}`) })"
             @click="move(i, -1)"
           />
           <Button
@@ -40,7 +40,7 @@
             size="small"
             data-dir="down"
             :disabled="i === draft.length - 1"
-            :aria-label="`${t('arrange.later')}：${t(`nav.groups.${row.id}`)}`"
+            :aria-label="t('app.labelled', { label: t('arrange.later'), value: t(`nav.groups.${row.id}`) })"
             @click="move(i, 1)"
           />
         </li>

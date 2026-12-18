@@ -37,10 +37,10 @@ import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
+import { SCOPES } from './twitch'
 
 // Twitch's limit for one chat message, checked again by the Host.
 const MAX = 500
-const SCOPE = 'user:write:chat'
 
 // The send button's text; without it the button shows only the send icon.
 defineProps<{ label?: string }>()
@@ -51,7 +51,7 @@ const router = useRouter()
 const text = ref('')
 const busy = ref(false)
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
-const needsScope = computed(() => signedIn.value && !twitchOverview.value?.scopes?.includes(SCOPE))
+const needsScope = computed(() => signedIn.value && !twitchOverview.value?.scopes?.includes(SCOPES.chatWrite))
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
@@ -71,7 +71,7 @@ async function send() {
 
 async function grant() {
   try {
-    await requestScopes([SCOPE], router)
+    await requestScopes([SCOPES.chatWrite], router)
   } catch (e) {
     report(e)
   }

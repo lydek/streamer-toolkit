@@ -29,7 +29,7 @@
               {{ t('backup.createdAt') }}<time :datetime="preview.created_at">{{ formatTime(preview.created_at) }}</time>
             </li>
             <li>{{ t('backup.appVersion', { version: preview.app_version }) }}</li>
-            <li>{{ t('backup.contains', { kinds: preview.contents.map((c) => t(`backup.choices.${c}`)).join('、') }) }}</li>
+            <li>{{ t('backup.contains', { kinds: formatList(preview.contents.map((c) => t(`backup.choices.${c}`))) }) }}</li>
             <li v-if="preview.contents.includes('data')">
               {{ t('backup.records', { redemptions: preview.redemptions, checkins: preview.checkins }) }}
             </li>
@@ -69,6 +69,7 @@ import {
   sizeUnit,
 } from '../../../src/admin/backup'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import { formatList } from '../../../src/format'
 
 const { t, locale } = useI18n()
 const toast = useToast()

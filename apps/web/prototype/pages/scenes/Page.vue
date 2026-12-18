@@ -26,7 +26,7 @@
         <h2 id="scene-list">{{ t('scene.scenes') }}</h2>
         <!-- Studio mode: the preview and the scene on air side by side, with the transition between them. -->
         <div v-if="state.studioMode" class="studio-bar">
-          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? '—' }}</b></div>
+          <div class="slot preview"><small>{{ t('scene.preview') }}</small><b>{{ state.preview ?? EMPTY }}</b></div>
           <Select
             v-model="transition"
             class="pick"
@@ -41,7 +41,7 @@
             :disabled="studioBusy || obsDown || !state.preview"
             @click="takeLive"
           />
-          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? '—' }}</b></div>
+          <div class="slot live"><small>{{ t('scene.onAir') }}</small><b>{{ state.scene ?? EMPTY }}</b></div>
         </div>
         <ShownList whole skip no-search :items="state.scenes" :label="t('scene.scenes')" :text="(s) => s.name">
           <SceneList :state="state" list @error="report" />
@@ -234,11 +234,12 @@ import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { servicesDown } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
-import { addOverlay, overlayName, overlayRows, pickedBoard, useObsSources } from '../../../src/admin/obsSources'
+import { addOverlay, overlayName, overlayRows, pickedBoard, sizeText, useObsSources } from '../../../src/admin/obsSources'
 import SceneItemEditor from './SceneItemEditor.vue'
 import { type ItemChange, useItemEditor } from './sceneItemEditor'
 import SceneList from './SceneList.vue'
 import { type ItemRow, itemRows, kindIcon, kindKey, obsReady, setStudioMode, transitionNow, updateItem } from '../../../src/admin/scenes'
+import { EMPTY } from '../../../src/admin/units'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -272,7 +273,7 @@ const resets = ref(0)
 
 const kindText = (kind: string) => {
   const key = kindKey(kind)
-  return key ? t(key) : kind || '—'
+  return key ? t(key) : kind || EMPTY
 }
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
 
@@ -321,7 +322,7 @@ const addable = computed<MenuItem[]>(() => {
       return { r: board ? pickedBoard(rows, 'checkins', 'month') : entry, name: board ? t('scene.leaderboard') : overlayName(entry, t) }
     })
     .map(({ r, name }) => ({
-      label: `${name}　${r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size}`,
+      label: t('scene.overlayOption', { name, size: sizeText(r.entry.size, t) }),
       command: async () => {
         adding.value = true
         try {
@@ -437,7 +438,7 @@ watch(target, () => (open.value = null))
 // Position on one line, size (and turn) under it.
 const geoText = (item: ItemRow): [string, string?] => {
   const p = placements.value.get(item.id)
-  if (!p) return ['—']
+  if (!p) return [EMPTY]
   // Sound only is a matter of the input's kind; an empty text or a missing image has no size but still a position.
   if (!p.width && item.kind === 'group') return [t('scene.emptyGroup')]
   if (item.kind.startsWith('wasapi_')) return [t('obsSources.audioOnly')]

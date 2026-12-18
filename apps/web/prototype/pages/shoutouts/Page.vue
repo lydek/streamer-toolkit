@@ -113,7 +113,7 @@
               </thead>
               <tbody>
                 <tr v-for="s in items" :key="s.id">
-                  <td :data-label="t('shoutouts.time')">{{ clock(s.at) }}</td>
+                  <td :data-label="t('shoutouts.time')">{{ formatClock(s.at) }}</td>
                   <td class="text" :data-label="t('shoutouts.channel')">
                     <b>{{ s.channelName }}</b>
                     <Tag v-if="s.raid" :value="t('shoutouts.raidTag')" severity="secondary" />
@@ -217,11 +217,14 @@ import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { requestScopes } from '../../../src/admin/scopes'
 import { vFilled } from '../../../src/admin/validity'
+import { formatClock } from '../../../src/format'
+import { formatMinSec } from '../../../src/clock'
+import { SCOPES } from '../../../src/admin/twitch'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 type Command = 'play' | 'replay' | 'skip'
 
 /** Sending a Twitch shoutout needs it; without it a shoutout only queues the clip. */
-const SCOPE = 'moderator:manage:shoutouts'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -237,8 +240,7 @@ onBeforeUnmount(() => clearInterval(ticker))
 
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 const seconds = (ms: number) => Math.round(ms / 1000)
-const duration = (ms: number) => `${Math.floor(seconds(ms) / 60)}:${String(seconds(ms) % 60).padStart(2, '0')}`
-const clock = (at: string) => new Date(at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
+const duration = (ms: number) => formatMinSec(seconds(ms))
 const active = computed(() => !!clips.value && !['idle', 'stopped'].includes(clips.value.state))
 // 模式 paused the clips: play ends that, whatever is queued.
 const held = computed(() => !!clips.value?.held)
@@ -312,8 +314,8 @@ const channel = ref('')
 const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
 const historyLoaded = ref(false)
-const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPE))
-const grant = () => requestScopes([SCOPE], router).catch((e) => toast.add(errorToast(message(e))))
+const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPES.shoutouts))
+const grant = () => requestScopes([SCOPES.shoutouts], router).catch((e) => toast.add(errorToast(message(e))))
 
 const suggestions = ref<Schemas['ShoutoutSuggestions']>()
 /** Each suggested login's name and what is known of it, for the dropdown. */
@@ -438,7 +440,7 @@ async function loadSettings() {
 }
 
 // The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'clip.state' || msg.type === 'snapshot') {
     void load()
     void loadHistory()

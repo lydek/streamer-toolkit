@@ -158,6 +158,7 @@ import { errorToast } from '../../../src/admin/toasts'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSwitchValues } from '../../../src/admin/switchValues'
 import { vFilled } from '../../../src/admin/validity'
+import { EMPTY } from '../../../src/admin/units'
 
 type Timer = Schemas['BotTimerView']
 type Body = Schemas['BotTimerBody']
@@ -225,7 +226,7 @@ const body = (tm: Timer): Body => ({
 })
 
 function nextText(tm: Timer) {
-  if (!tm.enabled) return '—'
+  if (!tm.enabled) return EMPTY
   if (!tm.next_at) return t('bot.timers.offline')
   const minutes = Math.max(0, Math.round((Date.parse(tm.next_at) - Date.now()) / 60_000))
   return minutes ? t('bot.timers.inMinutes', { n: minutes }) : t('bot.timers.soon')

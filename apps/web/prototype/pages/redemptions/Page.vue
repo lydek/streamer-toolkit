@@ -90,6 +90,7 @@ import InputText from 'openvue/inputtext'
 import Select from 'openvue/select'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useAppEventsState } from '../../../src/admin/appEvents'
@@ -197,7 +198,7 @@ function resize(to: number) {
 
 // Loaded right away, and again on every change and reconnect.
 void load()
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (changesRecords(msg)) void load()
 })
 </script>

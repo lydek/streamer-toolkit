@@ -26,7 +26,7 @@
               <span v-else class="meter" aria-hidden="true">
                 <i :style="{ transform: `scaleX(${(hp ?? 0) / 100})` }"></i>
               </span>
-              <b>{{ hp != null ? t('avatar.hpOf', { hp }) : '—' }}</b>
+              <b>{{ hp != null ? t('avatar.hpOf', { hp }) : EMPTY }}</b>
             </dd>
           </dl>
         </section>
@@ -77,7 +77,7 @@
               <tr v-for="i in items" :key="i.id" :data-interaction="i.id">
                 <th scope="row">{{ i.name }}</th>
                 <td :data-label="t('avatar.content')" class="note">{{ i.steps.map(stepText).join(' → ') }}</td>
-                <td :data-label="t('avatar.triggers')">{{ i.triggers.map(triggerText).join('、') || '—' }}</td>
+                <td :data-label="t('avatar.triggers')">{{ formatList(i.triggers.map(triggerText)) || EMPTY }}</td>
                 <td class="end">
                   <Button
                     v-if="status?.running === i.id"
@@ -123,6 +123,8 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
+import { EMPTY } from '../../../src/admin/units'
+import { formatList } from '../../../src/format'
 
 type Interaction = Schemas['InteractionBody']
 

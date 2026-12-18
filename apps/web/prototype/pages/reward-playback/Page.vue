@@ -88,7 +88,7 @@
                 />
               </td>
               <td :data-label="t('rewardPlayback.videoVolume')" v-if="showMedia">
-                <span v-if="!ruleOf(row.id)" class="muted">—</span>
+                <span v-if="!ruleOf(row.id)" class="muted">{{ EMPTY }}</span>
                 <span v-else-if="isGif(row.id)" class="muted">{{ t('rewardPlayback.gifNoAudio') }}</span>
                 <span v-else class="volume">
                   <Checkbox
@@ -151,6 +151,7 @@ import { useModules } from '../../../src/admin/features'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, infoToast } from '../../../src/admin/toasts'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
+import { EMPTY } from '../../../src/admin/units'
 
 type Position = Schemas['MediaPosition']
 type Rule = Schemas['MediaRuleBody']

@@ -9,7 +9,7 @@
     @click="openFromRail"
   >
     <i class="pi pi-comments" aria-hidden="true"></i><span class="v">{{ t('dock.title') }}</span>
-    <span v-if="unread" class="count">{{ unread > 99 ? '99+' : unread }}</span>
+    <span v-if="unread" class="count">{{ badgeText(unread) }}</span>
   </button>
   <!-- The docked chat panel: beside the pages on wide windows (resizable, saved), a slide-in panel below 1100px. -->
   <aside
@@ -138,6 +138,8 @@ import { useModules } from '../../../src/admin/features'
 import { errorToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { badgeText } from '../../../src/admin/units'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -196,7 +198,7 @@ const unread = ref(0)
 const inSight = computed(() => shown.value || route.path === '/chat-log')
 watch(inSight, (seen) => seen && (unread.value = 0))
 const rail = computed(() => dock.loaded && wide.value && !dock.open && !hidden.value.has('/chat') && route.path !== '/chat-log')
-const live = useLiveEvents(2000, (msg) => {
+const live = useLiveEvents(WS_RETRY_MS, (msg) => {
   if (accept(msg) && !inSight.value) unread.value++
 })
 

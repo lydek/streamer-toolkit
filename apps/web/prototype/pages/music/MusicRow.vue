@@ -74,7 +74,7 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import { previewUrl, stopPreview, togglePreview } from '../../../src/admin/preview'
-import { formatLength } from '../../../src/admin/music'
+import { formatLength } from '../../../src/clock'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.
