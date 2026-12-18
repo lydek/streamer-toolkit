@@ -100,6 +100,17 @@ watch(
   background: var(--p-surface-800);
 }
 
+/* The tile's hover colour is the secondary buttons' own, so they step up one to stay apart from it. */
+.tile-wrap:hover .tile-actions :deep(.p-button-secondary) {
+  border-color: var(--p-surface-700);
+  background: var(--p-surface-700);
+}
+
+.tile-wrap:hover .tile-actions :deep(.p-button-secondary:not(:disabled):hover) {
+  border-color: var(--p-surface-600);
+  background: var(--p-surface-600);
+}
+
 .tile-wrap:has(> .tile[aria-expanded='true']) {
   border-color: var(--p-primary-color);
 }
