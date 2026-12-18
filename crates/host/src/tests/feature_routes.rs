@@ -471,9 +471,11 @@ async fn skipping_clearing_and_stopping_the_queue_need_the_token() {
         "/api/admin/queue/skip?stage=nope",
         "/api/admin/queue/clear?stage=nope",
     ] {
+        let res = app().oneshot(post(path, true)).await.unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{path}");
         assert_eq!(
-            status(post(path, true)).await,
-            StatusCode::BAD_REQUEST,
+            body(res).await,
+            serde_json::json!({"code": "queue.invalid_stage"}),
             "{path}"
         );
     }

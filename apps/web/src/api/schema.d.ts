@@ -7748,7 +7748,7 @@ export interface components {
             /** @description The requests the booth said no to; the others are being prepared. */
             refused: components["schemas"]["Refused"][];
         };
-        /** @description A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one. */
+        /** @description A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps the latest one per stage. */
         PresentationQueueEvent: {
             id: string;
             occurredAt: string;
@@ -8504,7 +8504,7 @@ export interface components {
             "obs.status": components["schemas"]["ObsStatusEvent"][];
             /** @description At most one: open overlay sockets per kind. Admin only, so absent from overlay snapshots. */
             "overlay.connections"?: components["schemas"]["OverlayConnectionsEvent"][];
-            /** @description At most one: the latest presentation queue status. */
+            /** @description At most one per stage: the latest presentation queue status of each. */
             "presentation.queue": components["schemas"]["PresentationQueueEvent"][];
             /** @description At most one: the rehearsal script running. Admin only, so absent from overlay snapshots. */
             "rehearsal.state"?: components["schemas"]["RehearsalEvent"][];
@@ -16601,6 +16601,15 @@ export interface operations {
                     "application/json": components["schemas"]["Cleared"];
                 };
             };
+            /** @description `queue.invalid_stage`: `stage` names no overlay */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     skip_queue: {
@@ -16620,6 +16629,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Skipped"];
+                };
+            };
+            /** @description `queue.invalid_stage`: `stage` names no overlay */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

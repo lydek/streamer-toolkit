@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{Query, State, rejection::QueryRejection},
+    http::StatusCode,
+    response::{IntoResponse, Response},
     routing::post,
 };
 use clips::ClipsService;
@@ -19,12 +21,14 @@ use toolkit_core::{
 };
 use utoipa::{IntoParams, ToSchema};
 
+use crate::admin::{ErrorBody, error};
+
 const QUEUE_EVENT: &str = "presentation.queue";
 const STOPPED_EVENT: &str = "presentation.stopped";
 const SKIPPED_EVENT: &str = "presentation.skipped";
 const VERSION: u32 = 1;
 
-/// A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one.
+/// A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps the latest one per stage.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PresentationQueueEvent {
@@ -217,13 +221,23 @@ pub(crate) struct StageFilter {
     path = "/api/admin/queue/skip",
     tag = "admin",
     params(StageFilter),
-    responses((status = 200, body = Skipped))
+    responses(
+        (status = 200, body = Skipped),
+        (status = 400, description = "`queue.invalid_stage`: `stage` names no overlay", body = ErrorBody),
+    )
 )]
 pub(crate) async fn skip_queue(
     State(s): State<QueueState>,
-    Query(filter): Query<StageFilter>,
-) -> Json<Skipped> {
-    Json(skip(&s, filter.stage))
+    filter: Result<Query<StageFilter>, QueryRejection>,
+) -> Response {
+    let Ok(Query(filter)) = filter else {
+        return invalid_stage();
+    };
+    Json(skip(&s, filter.stage)).into_response()
+}
+
+fn invalid_stage() -> Response {
+    error(StatusCode::BAD_REQUEST, "queue.invalid_stage")
 }
 
 /// The console's skip: every overlay's queue, whatever the request says.
@@ -251,15 +265,22 @@ fn skip(s: &QueueState, only: Option<Stage>) -> Skipped {
     path = "/api/admin/queue/clear",
     tag = "admin",
     params(StageFilter),
-    responses((status = 200, body = Cleared))
+    responses(
+        (status = 200, body = Cleared),
+        (status = 400, description = "`queue.invalid_stage`: `stage` names no overlay", body = ErrorBody),
+    )
 )]
 pub(crate) async fn clear_queue(
     State(s): State<QueueState>,
-    Query(filter): Query<StageFilter>,
-) -> Json<Cleared> {
+    filter: Result<Query<StageFilter>, QueryRejection>,
+) -> Response {
+    let Ok(Query(filter)) = filter else {
+        return invalid_stage();
+    };
     Json(Cleared {
         cancelled: s.presenter.clear(filter.stage),
     })
+    .into_response()
 }
 
 /// Emergency stop: ends the items playing and cancels the waiting ones on every overlay; overlays stop picture and sound at once.

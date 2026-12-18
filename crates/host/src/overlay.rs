@@ -686,7 +686,7 @@ struct SnapshotPayload {
     /// At most one: the latest streaming-software state.
     #[serde(rename = "obs.state")]
     obs_state: Vec<ObsStateEvent>,
-    /// At most one: the latest presentation queue status.
+    /// At most one per stage: the latest presentation queue status of each.
     #[serde(rename = "presentation.queue")]
     presentation_queue: Vec<PresentationQueueEvent>,
     /// At most one: the latest live state.

@@ -8401,6 +8401,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "`queue.invalid_stage`: `stage` names no overlay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         }
       }
@@ -8428,6 +8438,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Skipped"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`queue.invalid_stage`: `stage` names no overlay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -24229,7 +24249,7 @@
       },
       "PresentationQueueEvent": {
         "type": "object",
-        "description": "A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps only the latest one.",
+        "description": "A `presentation.queue` event exactly as `/ws/overlay` sends it; the snapshot keeps the latest one per stage.",
         "required": [
           "id",
           "type",
@@ -26443,7 +26463,7 @@
             "items": {
               "$ref": "#/components/schemas/PresentationQueueEvent"
             },
-            "description": "At most one: the latest presentation queue status."
+            "description": "At most one per stage: the latest presentation queue status of each."
           },
           "rehearsal.state": {
             "type": "array",
