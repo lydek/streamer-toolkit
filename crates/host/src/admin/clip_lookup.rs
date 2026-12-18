@@ -118,6 +118,10 @@ impl clips::ShoutoutTwitch for TwitchClips {
             if !numeric_id(to_broadcaster_id) {
                 return Err(AuthError::InvalidResponse.to_string());
             }
+            // Twitch refuses this too, but its 400 does not say why; known here, it gets its own message.
+            if to_broadcaster_id == me {
+                return Err("shoutout.self".to_owned());
+            }
             Helix::new(&self.helix, auth, self.http.clone())
                 .post_json(
                     &format!(
@@ -132,7 +136,7 @@ impl clips::ShoutoutTwitch for TwitchClips {
 }
 
 /// Why Twitch did not send a shoutout: 429 is its cooldown (2 minutes between any two, an hour for the same
-/// channel); 400 a channel that is not live, has no viewers or is the broadcaster's own.
+/// channel); 400 a channel that is not live or has no viewers (the broadcaster's own is caught before asking).
 fn shoutout_code(e: HelixError) -> String {
     match e {
         HelixError::Refused(429) => "shoutout.cooldown".into(),
@@ -386,6 +390,28 @@ mod tests {
         assert!(
             path.contains(&format!("ended_at={}", time::secs(now))),
             "{path}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_shoutout_to_your_own_channel_says_so_without_asking_twitch() {
+        use integrations::twitch::auth::{FAKE_USER_ID, fake_stored_token};
+        let http = integrations::tls::https_client(integrations::tls::client_config().unwrap());
+        let auth = TwitchAuth::new(
+            "cid".into(),
+            "http://127.0.0.1:1",
+            http.clone(),
+            Arc::new(integrations::secrets::InMemory::with(fake_stored_token())),
+        );
+        // Nothing listens on the Helix address: a request would fail with another code.
+        let lookup = TwitchClips {
+            helix: "http://127.0.0.1:1".into(),
+            http,
+            twitch: Arc::new(RwLock::new(auth)),
+        };
+        assert_eq!(
+            clips::ShoutoutTwitch::shoutout(&lookup, FAKE_USER_ID).await,
+            Err("shoutout.self".to_owned())
         );
     }
 

@@ -8334,8 +8334,8 @@ export interface components {
             raid: boolean;
             /**
              * @description `null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no
-             *     `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.refused` (the channel is not live, or it is your
-             *     own) or another `twitch.*` code.
+             *     `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.self` (your own channel), `shoutout.refused` (the
+             *     channel is not live) or another `twitch.*` code.
              */
             shoutoutError: string | null;
         };

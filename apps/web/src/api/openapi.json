@@ -25943,7 +25943,7 @@
               "string",
               "null"
             ],
-            "description": "`null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no\n`moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.refused` (the channel is not live, or it is your\nown) or another `twitch.*` code."
+            "description": "`null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no\n`moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.self` (your own channel), `shoutout.refused` (the\nchannel is not live) or another `twitch.*` code."
           }
         }
       },

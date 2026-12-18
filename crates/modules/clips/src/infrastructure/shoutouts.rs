@@ -136,8 +136,8 @@ pub struct ShoutoutInfo {
     #[schema(required)]
     pub clip: Option<ShoutoutClipInfo>,
     /// `null` when the Twitch shoutout went out; else why not: `twitch.scope_required` (no
-    /// `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.refused` (the channel is not live, or it is your
-    /// own) or another `twitch.*` code.
+    /// `moderator:manage:shoutouts`), `shoutout.cooldown`, `shoutout.self` (your own channel), `shoutout.refused` (the
+    /// channel is not live) or another `twitch.*` code.
     #[schema(required)]
     pub shoutout_error: Option<String>,
     /// Sent by itself for a raid.
