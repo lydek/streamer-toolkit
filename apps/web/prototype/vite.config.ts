@@ -7,7 +7,7 @@ import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import vue from '@vitejs/plugin-vue'
 import { type Plugin, type PreviewServer, type ViteDevServer, defineConfig, normalizePath } from 'vite'
 import { devServer } from '../dev-server.ts'
-import app from '../vite.config.ts'
+import app, { woff2Icons } from '../vite.config.ts'
 
 const here = import.meta.dirname
 const web = resolve(here, '..')
@@ -222,6 +222,7 @@ export default defineConfig(({ command, isPreview }) => ({
     'import.meta.env.MODE': JSON.stringify('development'),
     __DEV_SERVER__: JSON.stringify(command === 'serve' && !isPreview),
   },
+  css: { postcss: { plugins: [woff2Icons] } },
   plugins: [
     replaceCopies(resolve(here, 'pages')),
     vue(),
