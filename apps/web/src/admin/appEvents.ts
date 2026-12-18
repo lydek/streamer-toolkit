@@ -7,12 +7,13 @@ import { useLiveEvents } from './liveState'
 import { followConnection, stopWait } from './raidAfterCredits'
 import { usePendingCounts } from './pendingCounts'
 import { useServices } from './services'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 function create() {
   const { hidden } = useModules()
   const pending = usePendingCounts(hidden)
   // Every live message the whole app reacts to, whichever page or bar is on screen.
-  const live = useLiveEvents(2000, (msg) => {
+  const live = useLiveEvents(WS_RETRY_MS, (msg) => {
     pending.onMessage(msg)
     acceptAlert(msg)
     acceptOutbox(msg)

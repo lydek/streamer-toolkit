@@ -7,7 +7,7 @@
       <form @submit.prevent="retry">
         <div class="field">
           <label for="port">{{ t('port.label') }}</label>
-          <input id="port" v-model.number="port" type="number" min="1024" max="65535" required />
+          <input id="port" v-model.number="port" type="number" :min="PORT_MIN" :max="PORT_MAX" required />
         </div>
         <button type="submit" :disabled="busy">{{ t('port.retry') }}</button>
       </form>
@@ -21,6 +21,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
+import { PORT_MAX, PORT_MIN } from '../ports'
 
 const { t } = useI18n()
 

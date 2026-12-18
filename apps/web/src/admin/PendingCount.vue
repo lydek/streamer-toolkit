@@ -1,13 +1,14 @@
 <template>
   <!-- A tab's waiting items: the number for the eye, a phrase for screen readers; nothing when there are none. -->
   <template v-if="n > 0">
-    <span class="pending-count" aria-hidden="true">{{ n > 99 ? '99+' : n }}</span>
+    <span class="pending-count" aria-hidden="true">{{ badgeText(n) }}</span>
     <span class="sr-only">{{ t('nav.pending', { n }) }}</span>
   </template>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { badgeText } from './units'
 
 defineProps<{ n: number }>()
 const { t } = useI18n()

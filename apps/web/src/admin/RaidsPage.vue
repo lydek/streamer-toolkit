@@ -112,16 +112,14 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
 import { rollSeconds } from '../overlay/credits/roll'
-import { errorToast, successToast } from './toasts'
+import { errorToast, successToast, warnToast } from './toasts'
 import { twitchOverview } from './status'
 import { obsPresence, useObsSources } from './obsSources'
 import { cancelWait, markStops, waitThen, waiting } from './raidAfterCredits'
 import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
+import { SCOPES } from './twitch'
 
-const RAID_SCOPE = 'channel:manage:raids'
-const CHAT_SCOPE = 'user:write:chat'
-const FOLLOWS_SCOPE = 'user:read:follows'
 // The Host's limits, checked again there (a login is up to 25 characters, plus an optional `@`).
 const CHANNEL_MAX = 26
 const MESSAGE_MAX = 500
@@ -144,10 +142,10 @@ const drawing = ref(false)
 
 const granted = computed(() => new Set(twitchOverview.value?.scopes ?? []))
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
-const canRaid = computed(() => signedIn.value && granted.value.has(RAID_SCOPE))
-const canChat = computed(() => signedIn.value && granted.value.has(CHAT_SCOPE))
-const canFollow = computed(() => signedIn.value && granted.value.has(FOLLOWS_SCOPE))
-const missing = computed(() => (signedIn.value ? [RAID_SCOPE, CHAT_SCOPE, FOLLOWS_SCOPE].filter((s) => !granted.value.has(s)) : []))
+const canRaid = computed(() => signedIn.value && granted.value.has(SCOPES.raids))
+const canChat = computed(() => signedIn.value && granted.value.has(SCOPES.chatWrite))
+const canFollow = computed(() => signedIn.value && granted.value.has(SCOPES.follows))
+const missing = computed(() => (signedIn.value ? [SCOPES.raids, SCOPES.chatWrite, SCOPES.follows].filter((s) => !granted.value.has(s)) : []))
 /** What the list says when it lists nobody; empty while it loads. */
 const emptyText = computed(() => {
   if (!canFollow.value) return t('raids.followsNeeded')
@@ -224,7 +222,7 @@ async function raid(target: string, announcing: boolean) {
     const started = await api(client.POST('/api/admin/raids', { body: { channel: target, announce: announcing } }))
     toast.add(successToast(t('raids.started', { name: started.display_name })))
     if (started.announce_error)
-      toast.add({ severity: 'warn', summary: t('raids.announceFailed', { reason: errorMessage(started.announce_error) }), life: 8000 })
+      toast.add(warnToast(t('raids.announceFailed', { reason: errorMessage(started.announce_error) })))
   } catch (e) {
     report(e)
   }

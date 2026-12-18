@@ -7,6 +7,7 @@ import { api, ApiError, client } from './api'
 import { useLiveEvents } from './liveState'
 import type { Mode } from './modes'
 import { successToast, warnToast, errorToast } from './toasts'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const reason = (e: unknown) => errorMessage(e instanceof ApiError ? e.code : 'unknown', e instanceof ApiError ? e.params : {})
 
@@ -31,7 +32,7 @@ export function useModes() {
       if (read === reads) failed.value = reason(e)
     }
   }
-  const live = useLiveEvents(2000, (msg) => {
+  const live = useLiveEvents(WS_RETRY_MS, (msg) => {
     if (msg.type === 'modes.changed' || msg.type === 'snapshot') void load()
   })
   void load()

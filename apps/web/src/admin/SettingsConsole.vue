@@ -149,11 +149,12 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
-import { PORT_MAX, PORT_MIN, ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
+import { ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { formatMinSec } from '../clock'
 import { formatDayClock } from '../format'
+import { PORT_MAX, PORT_MIN } from '../ports'
 
 // Settings › 遙控台. `devices` is the live list of paired devices, from the page's live stream.
 const props = defineProps<{ shown: boolean; devices?: Schemas['Device'][] }>()
@@ -262,7 +263,7 @@ async function openPair() {
 async function renewCode() {
   try {
     await con.newCode()
-    toast.add({ severity: 'info', summary: t('settings.console.newCodeDone'), life: 3000 })
+    toast.add({ ...infoToast(t('settings.console.newCodeDone')), life: TOAST_MS.short })
   } catch (e) {
     reportConsole(e)
   }

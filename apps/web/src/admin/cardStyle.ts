@@ -1,8 +1,9 @@
 import { ApiError, type Schemas, api, client } from './api'
 import { saveFile } from './save'
+import { MiB } from './units'
 
 /** The Host's limit (crates/modules/checkin); checked here first so a large file is never sent. */
-export const CARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+export const CARD_IMAGE_MAX_BYTES = 5 * MiB
 /** No SVG: it can carry script. */
 export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp'
 
@@ -13,7 +14,7 @@ export const PRESET_COLORS = {
 } as const
 
 /** The Host's limit for an animation pack zip (crates/host/src/card_packs.rs). */
-export const CARD_PACK_MAX_BYTES = 10 * 1024 * 1024
+export const CARD_PACK_MAX_BYTES = 10 * MiB
 
 /** Uploads a pack zip as-is; the Host checks every file in it. */
 export function uploadCardPack(file: File) {

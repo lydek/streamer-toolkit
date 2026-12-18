@@ -5,8 +5,8 @@ import { ApiError, api, client } from './api'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
+import { SCOPES } from './twitch'
 
-const SCOPE = 'moderator:manage:chat_messages'
 
 // One at a time across the page: the bar and the list each call useChatPin.
 let busy = false
@@ -21,7 +21,7 @@ export function useChatPin() {
     try {
       const overview = twitchOverview.value
       // Signed in without the permission: ask for it and send nothing.
-      if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(SCOPE)) await requestScopes([SCOPE], router)
+      if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(SCOPES.chatPin)) await requestScopes([SCOPES.chatPin], router)
       else await send()
     } catch (e) {
       toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))

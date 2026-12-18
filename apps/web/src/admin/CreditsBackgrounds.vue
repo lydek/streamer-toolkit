@@ -21,9 +21,10 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { IMAGE_ACCEPT } from './cardStyle'
 import FilePick from './FilePick.vue'
+import { MiB } from './units'
 
 /** The Host's limit (crates/host/src/credits/backgrounds.rs); checked here first so a large file is never sent. */
-const MAX_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 10 * MiB
 
 type Background = Schemas['CreditsBackground']
 

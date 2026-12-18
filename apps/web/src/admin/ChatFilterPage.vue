@@ -182,6 +182,7 @@ import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
 import { formatDayClock } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -395,7 +396,7 @@ function jump() {
 }
 
 // The snapshot covers what changed while the socket was down.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'chat_filter.changed' || msg.type === 'snapshot') void loadRecord()
 })
 void loadRecord()

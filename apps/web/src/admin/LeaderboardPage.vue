@@ -50,6 +50,7 @@ import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from './obsSources'
 import { formatNumber } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
@@ -87,7 +88,7 @@ void load()
 // The Host works the boards out again only while something shows them: this page says so on a socket of its own,
 // on every reconnect too, and follows the updates.
 useLiveEvents(
-  2000,
+  WS_RETRY_MS,
   (msg) => {
     if (msg.type === 'leaderboard.update') boards.value = msg.payload
     // A reconnect's snapshot holds the boards as they are now, which may have changed while it was cut off.

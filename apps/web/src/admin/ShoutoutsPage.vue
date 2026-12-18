@@ -216,11 +216,12 @@ import { requestScopes } from './scopes'
 import { vFilled } from './validity'
 import { formatClock } from '../format'
 import { formatMinSec } from '../clock'
+import { SCOPES } from './twitch'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Command = 'play' | 'replay' | 'skip'
 
 /** Sending a Twitch shoutout needs it; without it a shoutout only queues the clip. */
-const SCOPE = 'moderator:manage:shoutouts'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -310,8 +311,8 @@ const channel = ref('')
 const sending = ref(false)
 const history = ref<Schemas['ShoutoutInfo'][]>([])
 const historyLoaded = ref(false)
-const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPE))
-const grant = () => requestScopes([SCOPE], router).catch((e) => toast.add(errorToast(message(e))))
+const noScope = computed(() => twitchOverview.value?.status.state === 'signed_in' && !twitchOverview.value.scopes?.includes(SCOPES.shoutouts))
+const grant = () => requestScopes([SCOPES.shoutouts], router).catch((e) => toast.add(errorToast(message(e))))
 
 const suggestions = ref<Schemas['ShoutoutSuggestions']>()
 /** Each suggested login's name and what is known of it, for the dropdown. */
@@ -423,7 +424,7 @@ async function loadSettings() {
 }
 
 // The player moves on by itself: every `clip.state` event (and a reconnect's snapshot) reloads the queue.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'clip.state' || msg.type === 'snapshot') {
     void load()
     void loadHistory()

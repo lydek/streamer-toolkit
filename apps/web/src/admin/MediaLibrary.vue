@@ -68,7 +68,7 @@
               <span v-if="usedBy?.get(item.id)?.length" class="chips">
                 <Tag v-for="r in usedBy.get(item.id)" :key="r" :value="r" severity="secondary" />
               </span>
-              <span v-else class="muted">—</span>
+              <span v-else class="muted">{{ EMPTY }}</span>
             </td>
             <td class="end">
               <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: item.title })">
@@ -114,6 +114,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from './media'
 import { formatLength } from '../clock'
 import { revealFocus } from './revealFocus'
+import { EMPTY } from './units'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()

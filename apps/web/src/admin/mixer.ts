@@ -1,6 +1,7 @@
 import { type EffectScope, computed, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { type Schemas, api, client } from './api'
 import { useLiveEvents } from './liveState'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type State = Schemas['StreamingState']
 type Input = Schemas['Input']
@@ -107,7 +108,7 @@ export function useMeters(active: Ref<boolean>) {
       scope = effectScope()
       scope.run(() => {
         const live = useLiveEvents(
-          2000,
+          WS_RETRY_MS,
           (msg) => {
             if (msg.type === 'obs.meters') meters.value = new Map(msg.payload.map((m) => [m.name, m.peakDb]))
           },

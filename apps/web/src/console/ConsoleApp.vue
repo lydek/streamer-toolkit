@@ -148,10 +148,10 @@ import type { components } from '../api/schema'
 import { remainingMs } from '../overlay/marathon/marathon'
 import { ConsoleError, applyLive, call, emptyLive, errorText, nextAt, playingText, t } from './console'
 import { durationText } from '../clock'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Sound = components['schemas']['Sound']
 
-const RETRY_MS = 2000
 
 const phase = ref<'loading' | 'pair' | 'paired'>('loading')
 const revoked = ref(false)
@@ -230,7 +230,7 @@ async function check() {
     }
     // The toolkit is closed or the console moving: keep what is shown and try again.
     if (phase.value !== 'pair') reconnecting.value = true
-    retry = setTimeout(check, RETRY_MS)
+    retry = setTimeout(check, WS_RETRY_MS)
   }
 }
 
@@ -248,12 +248,12 @@ function connect() {
   ws.onclose = () => {
     socket = undefined
     reconnecting.value = true
-    // At once, so a revoked device says so. One that never answered, or a second close within RETRY_MS, waits, or it
+    // At once, so a revoked device says so. One that never answered, or a second close within WS_RETRY_MS, waits, or it
     // would reconnect in a tight loop.
-    if (heard && Date.now() - quickAt >= RETRY_MS) {
+    if (heard && Date.now() - quickAt >= WS_RETRY_MS) {
       quickAt = Date.now()
       void check()
-    } else retry = setTimeout(check, RETRY_MS)
+    } else retry = setTimeout(check, WS_RETRY_MS)
   }
 }
 

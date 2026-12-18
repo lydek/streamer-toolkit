@@ -1,9 +1,10 @@
 import { ApiError, type Schemas, api, client } from './api'
+import { KiB } from './units'
 
 export type Speed = Schemas['Speed']
 
 /** The Host's limit (crates/host/src/rehearsal.rs); checked here first so a large file is never sent. */
-export const SCRIPT_MAX_BYTES = 256 * 1024
+export const SCRIPT_MAX_BYTES = 256 * KiB
 
 type Step =
   | { type: 'chat'; at: number; userName: string; text: string }

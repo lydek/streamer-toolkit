@@ -2,15 +2,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Plugin, ProxyOptions } from 'vite'
+import { isPort } from './src/ports.ts'
+import { TWITCH_CDN_HOST } from './src/emote.ts'
 
 // These must match crates/host/src/lib.rs (dev-server.test.ts checks them).
 export const ADMIN_CSP =
   "default-src 'none'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; " +
-  "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; " +
+  `style-src 'self' 'unsafe-inline'; img-src 'self' data: https://${TWITCH_CDN_HOST}; font-src 'self' data:; ` +
   "media-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 export const OVERLAY_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: https://static-cdn.jtvnw.net; font-src 'self' data:; media-src 'self'; object-src 'none'; " +
+  `img-src 'self' data: https://${TWITCH_CDN_HOST}; font-src 'self' data:; media-src 'self'; object-src 'none'; ` +
   "base-uri 'none'"
 export const PREVIEW_PATHS = ['/overlay/chat/', '/overlay/alerts/', '/overlay/checkin/']
 
@@ -60,7 +62,7 @@ export const devDataDeny = (env: Record<string, string | undefined> = process.en
 export function hostPort(dataDir: string): number {
   try {
     const { port } = JSON.parse(readFileSync(resolve(dataDir, 'settings.json'), 'utf8'))
-    return Number.isInteger(port) && port > 0 && port <= 65535 ? port : DEV_DEFAULT_PORT
+    return isPort(port) ? port : DEV_DEFAULT_PORT
   } catch {
     return DEV_DEFAULT_PORT
   }

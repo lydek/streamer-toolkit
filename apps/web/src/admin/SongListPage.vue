@@ -62,7 +62,7 @@
                 {{ s.title }}
                 <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
               </th>
-              <td :data-label="t('songList.artist')">{{ s.artist || '—' }}</td>
+              <td :data-label="t('songList.artist')">{{ s.artist || EMPTY }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
               <td :data-label="t('songList.lastSung')">{{ lastSungText(s.last_sung_at) }}</td>
               <td :data-label="t('songList.requested')" class="num">{{ s.request_count }}</td>
@@ -206,6 +206,8 @@ import TablePager from './TablePager.vue'
 import { sortSongs, type SongSort } from './songSort'
 import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import { vFilled } from './validity'
+import { EMPTY } from './units'
+import { MiB } from './units'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
@@ -213,7 +215,7 @@ type ImportResult = Schemas['ImportResult']
 // The Host's limits, checked again there.
 const TITLE_MAX = 100
 const CATEGORY_MAX = 30
-const IMPORT_MAX_BYTES = 5 * 1024 * 1024
+const IMPORT_MAX_BYTES = 5 * MiB
 const UNCATEGORISED = ''
 
 const { t } = useI18n()
