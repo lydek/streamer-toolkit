@@ -9,7 +9,7 @@ use serde_json::Value;
 use sound::{AlertSound, Cue, SoundService};
 use toolkit_core::{
     bus::{Event, EventBus},
-    events::{Alert, AlertKind, Source},
+    events::{Alert, AlertKind, Source, alert_kind},
     modules::Modules,
     presentation::{Outcome, Presenter, Shown},
 };
@@ -151,12 +151,12 @@ impl AlertKindName {
     /// As serialized, e.g. `follow`.
     pub fn name(self) -> &'static str {
         match self {
-            Self::Follow => "follow",
-            Self::Subscribe => "subscribe",
-            Self::Resubscribe => "resubscribe",
-            Self::Gift => "gift",
-            Self::Cheer => "cheer",
-            Self::Raid => "raid",
+            Self::Follow => alert_kind::FOLLOW,
+            Self::Subscribe => alert_kind::SUBSCRIBE,
+            Self::Resubscribe => alert_kind::RESUBSCRIBE,
+            Self::Gift => alert_kind::GIFT,
+            Self::Cheer => alert_kind::CHEER,
+            Self::Raid => alert_kind::RAID,
         }
     }
 }
