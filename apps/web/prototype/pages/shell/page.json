@@ -31,6 +31,7 @@
     "UpdateNotice.vue": "apps/web/src/admin/UpdateNotice.vue",
     "ScreenToolsDrawer.vue": "apps/web/src/admin/ScreenToolsDrawer.vue",
     "dock.ts": "apps/web/src/admin/dock.ts",
-    "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue"
+    "ObsStatusLink.vue": "apps/web/src/admin/ObsStatusLink.vue",
+    "App.vue": "apps/web/src/admin/App.vue"
   }
 }

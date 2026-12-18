@@ -22,6 +22,9 @@
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('checkin.page.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
+    <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
+    <p role="status" class="counts">{{ counts }}</p>
+    <ListBar>
     <form class="filters" :aria-label="t('checkin.page.filters')" @submit.prevent="apply">
       <div class="field grow">
         <label for="cf-search">{{ t('checkin.page.search') }}</label>
@@ -36,10 +39,8 @@
         <InputText id="cf-date" v-model="date" type="date" :max="today" />
       </div>
     </form>
-
-    <!-- Always in the DOM, so screen readers announce changes to the counts the header shows. -->
-    <p role="status" class="counts">{{ counts }}</p>
-    <TablePager v-if="page" ref="pagerEl" :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    <TablePager v-if="page" ref="pagerEl" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    </ListBar>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <p v-else-if="page.items.length === 0">{{ applied ? t('redemption.noMatch') : t('checkin.page.empty') }}</p>
@@ -173,6 +174,7 @@ import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheck
 import SortTh from '../../../src/admin/SortTh.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import TablePager from '../shell/TablePager.vue'
+import ListBar from '../shell/ListBar.vue'
 import { sortQuery } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'

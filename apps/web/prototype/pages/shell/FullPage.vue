@@ -29,7 +29,7 @@
       </div>
     </header>
     <!-- Third level: the other pages of this page's category, when it has more than one. -->
-    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :aria-label="t(`nav.categories.${category!.id}`)">
+    <nav v-if="pageTabs.length > 1" ref="pageTabsEl" class="page-tabs tab-row" :class="{ 'group-row': !category }" :aria-label="rowLabel">
       <template v-for="p in pageTabs" :key="p.path">
         <span v-if="isGrey(p)" class="off" aria-disabled="true" :title="t('home.unbuilt')">
           {{ t(p.tabLabel ?? p.label) }}<span class="sr-only">{{ t('home.unbuilt') }}</span>
@@ -90,7 +90,8 @@ import { DEMO_NEEDS, granted } from './demoScopes'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
 import { navOpened, turnedOn } from '../../../src/admin/page'
 import { canPinTop } from '../../../src/admin/pinTop'
-import { categoryOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
+import { pagePins, tabsOn } from './navStyle'
+import { categoryOf, groupOf, isGrey, revealCurrentTab, tabPage } from '../../../src/admin/tabs'
 
 const props = defineProps<{
   /** For a page that is not a page tab (settings); a page tab is titled with its own name. */
@@ -133,7 +134,12 @@ onBeforeUnmount(() => (document.title = t('app.name')))
 const titleEl = ref<HTMLElement>()
 const { hidden } = useModules()
 const category = computed(() => categoryOf(route.path))
-const pageTabs = computed(() => category.value?.pages.filter((p) => !hidden.value.has(p.path)) ?? [])
+// The pages beside this one: its category's, or its group's when the group has no categories (the rail has no second
+// row for them).
+const group = computed(() => groupOf(route.path))
+const siblings = computed(() => category.value?.pages ?? (tabsOn.value || group.value?.categories ? [] : (group.value?.pages ?? [])))
+const pageTabs = computed(() => siblings.value.filter((p) => !hidden.value.has(p.path)))
+const rowLabel = computed(() => (category.value ? t(`nav.categories.${category.value.id}`) : group.value ? t(`nav.groups.${group.value.id}`) : ''))
 const SERVICE_NAMES = { twitch: 'Twitch', obs: 'OBS' }
 const down = computed(() => {
   const f = featureOfPage(route.path)
@@ -183,7 +189,7 @@ const setTopHeight = () => {
   const el = top.value
   if (!el) return
   const root = document.documentElement
-  pinned.value = canPinTop()
+  pinned.value = canPinTop() && pagePins.value
   // With page tabs, only they stay pinned: the title above them slides under the app bar (--page-head-h).
   const tabs = el.querySelector<HTMLElement>('.page-tabs')
   const head = pinned.value && tabs ? Math.max(0, tabs.getBoundingClientRect().top - el.getBoundingClientRect().top - 8) : 0
@@ -238,6 +244,8 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onEscape)
 })
 watch(() => route.path, () => revealCurrentTab(pageTabsEl.value), { flush: 'post' })
+// A nav style that pins nothing (or pins again) leaves the block the same size, so the observer would not hear it.
+watch(pagePins, setTopHeight, { flush: 'post' })
 onMounted(() => {
   revealCurrentTab(pageTabsEl.value)
   setTopHeight()
@@ -481,5 +489,12 @@ onMounted(() => {
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   background: var(--p-surface-800);
+}
+
+/* A phone's second row (the app bar) already lists a group's pages. */
+@media (max-width: 599.98px) {
+  .page-tabs.group-row {
+    display: none;
+  }
 }
 </style>

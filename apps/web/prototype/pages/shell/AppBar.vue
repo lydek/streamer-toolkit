@@ -1,7 +1,11 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
-  <header ref="bar" class="app-bar" :class="{ scrolled, tucks: cut !== null }" :style="cut === null ? undefined : { '--appbar-cut': `${cut}px` }">
+  <header ref="bar" class="app-bar" :class="{ scrolled, tucks: cut !== null, away, rail: thin, two, crumb }"
+    :style="cut === null ? undefined : { '--appbar-cut': `${cut}px`, '--appbar-away': `${barH}px` }"
+  >
     <div ref="barTop" class="bar-top">
+      <NavCrumb v-if="crumb" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="pending.countOf" />
+      <NavRail v-if="menu" menu :pinned="pinned" :unpinned="unpinned" :hidden="hidden" :count-of="pending.countOf" @edit="editor?.open()" />
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
@@ -18,13 +22,15 @@
             :aria-expanded="profileOpen"
             @click="profileMenu?.toggle($event)"
           >
-            <span>{{ t('appBar.profile', { name: profiles.active }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
+            <span class="sr-only">{{ t('appBar.profile', { name: '' }) }}</span><span :title="t('appBar.profile', { name: profiles.active })">{{ thin ? profiles.active : t('appBar.profile', { name: profiles.active }) }}</span><i class="pi pi-angle-down" aria-hidden="true"></i>
           </button>
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
       </span>
+      <span v-if="two" id="bar-tabs" class="bar-tabs"></span>
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
+      <span v-if="two" id="bar-sub" class="bar-sub"></span>
       <div class="bar-status">
         <!-- 模式, one button each; those that would add a line to the bar wait behind "More". A narrower bar names only
              the one in use; a phone shows icons only. -->
@@ -145,6 +151,19 @@
           @click="toggleChat"
         />
         <Button
+          v-if="thin"
+          class="search-open"
+          icon="pi pi-search"
+          text
+          rounded
+          :aria-label="t('nav.search')"
+          :title="`${t('nav.search')} (Ctrl+K)`"
+          aria-haspopup="dialog"
+          @click="palette?.open()"
+        />
+        <!-- The rail has the settings button. -->
+        <Button
+          v-if="!rail"
           icon="pi pi-cog"
           text
           rounded
@@ -166,7 +185,11 @@
       </div>
       <span class="bar-break" aria-hidden="true"></span>
     </div>
-    <Teleport to="#bottom-tabs" defer :disabled="tabBar.position !== 'bottom'">
+    <!-- A desktop window has the group tabs as a column of icons at its left edge (App.vue holds the place). -->
+    <Teleport v-if="rail" to="#nav-rail" defer>
+      <NavRail :pinned="pinned" :unpinned="unpinned" :hidden="hidden" :count-of="pending.countOf" @edit="editor?.open()" />
+    </Teleport>
+    <Teleport v-if="!thin" :to="two ? '#bar-tabs' : '#bottom-tabs'" defer :disabled="!two && tabBar.position !== 'bottom'">
     <nav ref="tabsEl" class="tabs" :class="{ bottom: tabBar.position === 'bottom' }" :aria-label="t('nav.label')">
       <template v-for="(g, i) in pinned" :key="g.id">
         <a
@@ -207,10 +230,11 @@
     </nav>
     </Teleport>
     <TabBarEditor ref="editor" :groups="groups.map((g) => g.id)" />
+    <CommandPalette ref="palette" :hidden="hidden" />
     <SimulateDialog ref="simulate" :bgm="live.bgm" :overlays="live.overlays" @closed="simulateButton?.$el.focus()" />
     <!-- Second row: the group's categories, or its pages when it has none. With the tabs at the bottom it goes
          there too, right above them. -->
-    <Teleport to="#bottom-tabs" defer :disabled="tabBar.position !== 'bottom'">
+    <Teleport v-if="!thin" :to="two ? '#bar-sub' : '#bottom-tabs'" defer :disabled="!two && tabBar.position !== 'bottom'">
     <nav
       v-if="subItems.length > 1"
       ref="subTabsEl"
@@ -228,13 +252,26 @@
             ><i v-if="item.icon" :class="item.icon" aria-hidden="true"></i><span class="tab-label" :data-label="item.label">{{ item.label }}</span><PendingCount :n="item.pending"
           /></a>
         </RouterLink>
+        <!-- The row's pages are not pinned here, so the open category lists its own: one place for them that stays in view. -->
+        <button
+          v-if="item.pages"
+          type="button"
+          class="sub-caret"
+          aria-haspopup="menu"
+          :aria-label="t('nav.categoryPages', { name: item.label })"
+          @click="openCategory($event, item.pages)"
+        >
+          <i class="pi pi-angle-down" aria-hidden="true"></i>
+        </button>
       </template>
     </nav>
     </Teleport>
+    <Menu v-if="two" ref="categoryMenu" :model="categoryItems" :pt="categoryPt" popup />
     <!-- The emergency stop never scrolls away: with the first row gone it is at the end of the tabs' row. -->
     <Button
       v-if="tucked"
       class="estop-tucked"
+      :class="{ float: away }"
       icon="pi pi-stop-circle"
       :label="t('queue.stopLabel')"
       text
@@ -265,10 +302,14 @@ import { modes as stageModes } from './modes'
 import { profiles, useProfile } from './profiles'
 import PendingCount from '../../../src/admin/PendingCount.vue'
 import StatusLight from '../../../src/admin/StatusLight.vue'
-import { DOCK_WIDE_QUERY, saveDock, setChatToggle, setOpen, setSheet, useDock } from '../../../src/admin/dock'
+import { DOCK_WIDE_QUERY, RAIL_WIDTH, railWidth, saveDock, setChatToggle, setOpen, setSheet, useDock } from './dock'
 import { useModules } from '../../../src/admin/features'
 import { useTabBar } from '../../../src/admin/tabbar'
 import TabBarEditor from '../../../src/admin/TabBarEditor.vue'
+import NavRail from './NavRail.vue'
+import NavCrumb from './NavCrumb.vue'
+import { crumbOn, hideOn, menuOn, railOn, twoOn } from './navStyle'
+import CommandPalette from './CommandPalette.vue'
 import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
@@ -524,7 +565,8 @@ const pinned = computed(() =>
 const unpinned = computed(() => groups.value.filter((g) => !pinned.value.includes(g)))
 // The second row: categories with a page left (grey when none of them is built), or a group's own pages. A
 // category is the current one while one of its pages is open; it is the page itself when that is its only page.
-const subItems = computed<{ key: string; label: string; icon?: string; pending: number; to?: string; current?: 'page' | 'true' }[]>(() => {
+type CategoryPage = { label: string; to: string; current: boolean }
+const subItems = computed<{ key: string; label: string; icon?: string; pending: number; to?: string; current?: 'page' | 'true'; pages?: CategoryPage[] }[]>(() => {
   const g = group.value
   if (!g) return []
   if (!g.categories)
@@ -550,9 +592,24 @@ const subItems = computed<{ key: string; label: string; icon?: string; pending: 
       pending: pending.countOf(pages.map((p) => p.path)),
       to: categoryTarget(c, hidden.value, lastInCategory[c.id]),
       current: open ? (pages.length === 1 ? ('page' as const) : ('true' as const)) : undefined,
+      pages:
+        two.value && open && pages.length > 1
+          ? pages.flatMap((p) => (isGrey(p) ? [] : [{ label: t(p.label), to: p.path, current: p.path === route.path }]))
+          : undefined,
     }]
   })
 })
+const categoryMenu = ref<InstanceType<typeof Menu>>()
+const categoryItems = ref<MenuItem[]>([])
+function openCategory(e: Event, pages: CategoryPage[]) {
+  categoryItems.value = pages.map((p) => ({
+    label: p.label,
+    icon: p.current ? 'pi pi-check' : undefined,
+    class: p.current ? 'current' : undefined,
+    command: () => void router.push(p.to),
+  }))
+  categoryMenu.value?.toggle(e)
+}
 const target = (g: TabGroup) => {
   const last = lastPage[g.id]
   return last && !hidden.value.has(last) ? last : firstPage(g, hidden.value)
@@ -591,6 +648,11 @@ const moreItems = computed<MenuItem[]>(() => [
   { label: t('nav.edit'), icon: 'pi pi-pencil', class: 'edit', command: () => editor.value?.open() },
 ])
 
+// The open page is marked for screen readers too, not only by its check.
+const categoryPt = {
+  item: ({ context }: { context: { item?: { class?: string } } }) => (context.item?.class === 'current' ? { 'aria-current': 'page' } : {}),
+}
+
 // Grey items also say why when hovered, like the grey tabs.
 const morePt = {
   item: ({ context }: { context: { disabled: boolean } }) => (context.disabled ? { title: t('home.unbuilt') } : {}),
@@ -599,6 +661,28 @@ const morePt = {
 // Below 600px the tabs are a bottom bar with room for the first PHONE_TABS groups; the rest go into "More".
 const PHONE_TABS = 4
 const phone = window.matchMedia('(max-width: 599.98px)')
+// What the prototype's corner switch picked (navStyle.ts); a phone keeps the bottom bar whatever it is.
+const isPhone = ref(phone.matches)
+const onPhone = () => (isPhone.value = phone.matches)
+phone.addEventListener('change', onPhone)
+// The group tabs are the left rail, or behind one menu button; either way the bar is one thin row.
+const rail = computed(() => !isPhone.value && railOn.value)
+const menu = computed(() => !isPhone.value && menuOn.value)
+const crumb = computed(() => !isPhone.value && crumbOn.value)
+// The group tabs go inside the first row (#bar-tabs) and the name makes room for them.
+const two = computed(() => !isPhone.value && twoOn.value)
+const thin = computed(() => rail.value || menu.value || crumb.value)
+watch(rail, (on) => (railWidth.value = on ? RAIL_WIDTH : 0), { immediate: true })
+onBeforeUnmount(() => (railWidth.value = 0))
+const palette = ref<InstanceType<typeof CommandPalette>>()
+// Ctrl+K opens the page search from anywhere, a text field too.
+const onSearchKey = (e: KeyboardEvent) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    palette.value?.toggle()
+  }
+}
+window.addEventListener('keydown', onSearchKey)
 
 async function fit() {
   measuring.value = true
@@ -645,16 +729,26 @@ const scrolled = ref(false)
 // above the top. A phone's tabs are the bottom bar, so there the whole bar stays.
 const cut = ref<number | null>(null)
 const tucked = ref(false)
+// Scrolling down past the bar puts all of it away, the tabs too; the first scroll up brings the tabs back (prototype).
+const away = ref(false)
+const barH = ref(0)
+let lastY = 0
 function setBarHeight() {
   // What of the bar is on screen, for the parts that stick under it.
-  const off = Math.min(Math.max(window.scrollY, 0), cut.value ?? 0)
-  document.documentElement.style.setProperty('--appbar-h', `${(bar.value?.offsetHeight ?? 0) - off}px`)
+  const off = away.value ? barH.value : Math.min(Math.max(window.scrollY, 0), cut.value ?? 0)
+  document.documentElement.style.setProperty('--appbar-h', `${barH.value - off}px`)
 }
 function onScroll() {
-  scrolled.value = window.scrollY > 0
+  const y = window.scrollY
+  scrolled.value = y > 0
   const tabs = tabsEl.value
-  cut.value = tabs && !phone.matches && tabBar.position !== 'bottom' ? tabs.offsetTop : null
-  tucked.value = cut.value !== null && window.scrollY >= cut.value
+  cut.value = tabs && !phone.matches && tabBar.position !== 'bottom' && !two.value ? tabs.offsetTop : null
+  tucked.value = cut.value !== null && y >= cut.value
+  barH.value = bar.value?.offsetHeight ?? 0
+  if (cut.value === null || !hideOn.value || y <= barH.value) away.value = false
+  else if (y > lastY) away.value = true
+  else if (y < lastY) away.value = false
+  lastY = y
   setBarHeight()
 }
 let barObserver: ResizeObserver | undefined
@@ -700,6 +794,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearInterval(clock)
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onSearchKey)
+  phone.removeEventListener('change', onPhone)
   wideQuery.removeEventListener('change', onWide)
   barObserver?.disconnect()
   tabsObserver?.disconnect()
@@ -727,9 +823,117 @@ onBeforeUnmount(() => {
     0 0.5rem 1rem -0.5rem rgb(0 0 0 / calc(0.5 * var(--tk-shadow-scale, 1)));
 }
 
-/* The first row comes back while the keyboard is on it. */
-.app-bar.tucks:not(:has(.bar-top :focus-visible)) {
+/* The first row comes back while the keyboard is on it, the tabs while it is on them. */
+.app-bar.tucks {
   top: calc(-1 * var(--appbar-cut));
+}
+
+.app-bar.tucks.away {
+  top: calc(-1 * var(--appbar-away));
+}
+
+.app-bar.tucks.away:has(:focus-visible) {
+  top: calc(-1 * var(--appbar-cut));
+}
+
+.app-bar.tucks:has(.bar-top :focus-visible) {
+  top: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-bar.tucks {
+    transition: top 0.15s ease-out;
+  }
+}
+
+/* The rail has the group tabs, so the bar is one thin row: no tabs under it, a hairline in place of their rule. */
+.app-bar.rail {
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--p-surface-800);
+}
+
+/* Two rows: the group tabs sit in the first one, beside the logo alone; the second row is the group's pages. */
+.bar-tabs {
+  display: flex;
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.bar-tabs .tabs {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  border-bottom: 0;
+}
+
+/* Row one: logo, group tabs, tools. Row two: the group's pages, then modes and status. */
+.app-bar.two .brand {
+  order: 1;
+}
+
+.app-bar.two .bar-tabs {
+  order: 2;
+}
+
+.app-bar.two .bar-tools {
+  order: 3;
+}
+
+.app-bar.two .bar-break {
+  display: block;
+  order: 4;
+  flex-basis: 100%;
+  height: 0;
+}
+
+.app-bar.two .bar-sub {
+  display: flex;
+  /* Its own width first: the modes give way (they are fitted to what is left), the pages never get cut off. */
+  flex: 0 0 auto;
+  max-width: 100%;
+  order: 5;
+}
+
+.app-bar.two .bar-status {
+  order: 6;
+  margin-left: auto;
+}
+
+.bar-sub .sub-tabs {
+  min-width: 0;
+  padding-block: 0;
+}
+
+/* Room under the second row, so the hairline below does not rest on the pills. */
+.app-bar.two {
+  padding-bottom: 0.5rem;
+}
+
+/* The tools shrink to icons where the bar is one thin row, so the row still holds the modes and the status. */
+.app-bar.rail .simulate-open :deep(.p-button-label) {
+  display: none;
+}
+
+/* The logo first, then the path. */
+.app-bar.crumb .brand {
+  order: -1;
+}
+
+.app-bar.two .brand-text,
+.app-bar.rail.crumb .brand-text {
+  display: none;
+}
+
+.app-bar.two .brand,
+.app-bar.crumb .brand {
+  margin-right: 0;
+}
+
+/* The settings profile sits beside the name, not under it, so the row stays one line tall. */
+.app-bar.rail .brand-text {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .estop-tucked {
@@ -741,6 +945,15 @@ onBeforeUnmount(() => {
 
 .app-bar:has(.estop-tucked) .tabs {
   padding-right: 8rem;
+}
+
+/* With the whole bar put away the stop button stays in the corner of the window. */
+.estop-tucked.float {
+  position: fixed;
+  top: 0.5rem;
+  border-radius: 6px;
+  background: var(--p-surface-900);
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / calc(0.4 * var(--tk-shadow-scale, 1)));
 }
 
 /* A phone keeps the icon alone. */
@@ -1182,6 +1395,23 @@ onBeforeUnmount(() => {
   font-size: 0.875rem;
   white-space: nowrap;
   text-decoration: none;
+}
+
+.sub-tabs .sub-caret {
+  flex: none;
+  margin-left: -0.375rem;
+  padding: 0.3125rem 0.5rem;
+  border: 1px solid var(--p-surface-700);
+  border-radius: 999px;
+  background: none;
+  color: var(--p-text-muted-color);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sub-tabs .sub-caret:hover {
+  background: var(--p-surface-800);
+  color: var(--p-text-color);
 }
 
 .sub-tabs a:hover {

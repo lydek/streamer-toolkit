@@ -4,7 +4,8 @@
       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
       <span>{{ t('redemption.writeFailed', { n: page.failed_writes }) }}</span>
     </p>
-    <!-- A narrow page folds the filters behind this button (rules below). -->
+    <!-- The filters fold behind this button; it stays in the bar with the pager, pinned on a wide window. -->
+    <ListBar>
     <Button
       class="filters-toggle"
       :label="filtered ? t('redemption.filtersActive') : t('redemption.filtersToggle')"
@@ -14,6 +15,7 @@
       aria-controls="redemption-filters"
       @click="filtersOpen = !filtersOpen"
     />
+    <TablePager v-if="page" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     <form
       id="redemption-filters"
       class="filters"
@@ -53,6 +55,7 @@
         <Button type="button" :label="t('redemption.clear')" severity="secondary" text @click="clear" />
       </div>
     </form>
+    </ListBar>
 
     <!-- Always in the DOM, so screen readers announce changes to the count. -->
     <p ref="total" role="status" tabindex="-1" class="sr-only">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
@@ -62,7 +65,6 @@
     </p>
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
-      <TablePager :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
       <RedemptionList
         layout="table"
         :sort="sort"
@@ -96,6 +98,7 @@ import { useLiveEvents } from '../../../src/admin/liveState'
 import RedemptionList from '../../../src/admin/RedemptionList.vue'
 import { DEFAULT_SORT, type Filters, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS, STATUSES, changesRecords, noFilters, redemptionQuery } from '../../../src/admin/redemptions'
 import TablePager from '../shell/TablePager.vue'
+import ListBar from '../shell/ListBar.vue'
 import { sortQuery } from '../../../src/admin/tableSort'
 
 const { t } = useI18n()
@@ -214,20 +217,20 @@ useLiveEvents(2000, (msg) => {
 }
 
 .filters-toggle {
+  display: inline-flex;
+}
+
+.filters:not(.open) {
   display: none;
+}
+
+/* Open: the form takes the lines under the toggle and the pager. */
+.filters.open {
+  flex: 1 1 100%;
 }
 
 /* A narrow page: five fields would fill the screen, so they fold behind the toggle and stack full width. */
 @container view (max-width: 45rem) {
-  .filters-toggle {
-    display: inline-flex;
-    margin-top: 0.75rem;
-  }
-
-  .filters:not(.open) {
-    display: none;
-  }
-
   .filters {
     flex-direction: column;
     align-items: stretch;

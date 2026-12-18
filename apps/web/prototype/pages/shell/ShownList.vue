@@ -3,7 +3,7 @@
        and a search box once it is longer. The heading row is drawn here, so the box sits in it. `more` is for a queue,
        whose order runs across pages: its first rows with a way to the rest. `whole` draws every row and keeps the
        search; `skip` adds a link over a long list that moves keyboard focus past the rows. -->
-  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned }]">
+  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned, 'page-bar': pin }]">
     <slot name="head" />
     <InputText
       v-if="searchable"
@@ -53,6 +53,8 @@ const props = defineProps<{
   /** Items drawn whatever the limit and the search say, e.g. the one being edited. */
   keep?: (item: T) => boolean
   headClass?: string
+  // Pin the heading and search under the page's top block on a long page (a list that is one card is pinned by its tbl-top).
+  pin?: boolean
   /** Draws every row: no pages. The search stays. */
   whole?: boolean
   /** No pages: the first rows and "show more", for a list whose order is worked on. */
@@ -120,7 +122,7 @@ const shown = computed(() => {
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
 // Only a card's own heading row pins (the column names pin under it); a list inside something else leaves it be.
-const barPinned = computed(() => paged.value && pinTop.value && /\btbl-top\b/.test(props.headClass ?? ''))
+const barPinned = computed(() => pinTop.value && (props.pin || (paged.value && /\btbl-top\b/.test(props.headClass ?? ''))))
 holdBar(bar, barPinned)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
 const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
@@ -235,6 +237,18 @@ defineExpose({
     z-index: 4;
     padding-bottom: 0.5rem;
     background: var(--p-surface-900);
+    box-shadow: 0 1px 0 var(--p-content-border-color);
+  }
+
+  /* On the page itself, not in a card: the page's color. */
+  .page-bar.bar-pin {
+    position: sticky;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    z-index: 4;
+    align-self: stretch;
+    justify-self: stretch;
+    padding-block: 0.5rem;
+    background: var(--page-bar-bg, var(--p-surface-950));
     box-shadow: 0 1px 0 var(--p-content-border-color);
   }
 
