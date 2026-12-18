@@ -69,7 +69,7 @@
                 :label="t('singingBooth.practice')"
                 icon="pi pi-microphone"
                 severity="secondary"
-                :disabled="states.get(board.singing.id) !== 'ready' || savingKey === board.singing.id"
+                :disabled="states.get(board.singing.id) !== 'ready' || slowKey === board.singing.id"
                 @click="practice(board.singing)"
               />
               <Button :label="t('songs.copy')" icon="pi pi-copy" text severity="secondary" @click="copyTitle(board.singing.title)" />
@@ -463,6 +463,8 @@ async function prepare(ids: string[]) {
 
 // Sends the request and the song shown now: the Host refuses one that was sung, removed or drawn again meanwhile.
 async function practice(r: Request) {
+  // Not at the KEY being saved: the click waits for nothing and opens nothing.
+  if (savingKey.value === r.id) return
   try {
     await api(client.POST('/api/admin/singing-booth/open', { body: { request_id: r.id, song_id: r.song_id } }))
     toast.add(infoToast(t('songs.opening', { title: r.title, key: keyText(r.key_shift) })))
@@ -474,11 +476,14 @@ async function practice(r: Request) {
 // The request whose KEY is being saved; its KEY buttons and 練唱 wait for the answer. The KEY shown is always the
 // Host's, read again after a change, so an answer that comes after the next song started changes nothing on it.
 const savingKey = ref<string | null>(null)
+// 練唱 turns off only for a save that takes a while: off and on again for every quick one, it flickers (prototype).
+const slowKey = ref<string | null>(null)
 const keyButtons = { down: useTemplateRef<{ $el: HTMLButtonElement }>('keyDown'), up: useTemplateRef<{ $el: HTMLButtonElement }>('keyUp') }
 const keyText = (n: number) => t('songs.key', { n: n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0' })
 async function setKey(r: Request, step: number) {
   const id = r.id
   savingKey.value = id
+  const slow = setTimeout(() => (slowKey.value = savingKey.value === id ? id : slowKey.value), 300)
   try {
     await api(client.PUT('/api/admin/song-requests/{id}/key', { params: { path: { id } }, body: { key_shift: r.key_shift + step } }))
     await load().catch(() => {})
@@ -487,6 +492,8 @@ async function setKey(r: Request, step: number) {
   } finally {
     // A save for the next song may have started meanwhile; it keeps its own.
     if (savingKey.value === id) savingKey.value = null
+    clearTimeout(slow)
+    if (slowKey.value === id) slowKey.value = null
   }
   // The button pressed was disabled while saving, which drops keyboard focus (to the page, or left on the disabled
   // button): back on it, or on the other one at a limit. Focus the user moved elsewhere stays there.
