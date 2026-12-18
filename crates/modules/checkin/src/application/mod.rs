@@ -226,7 +226,9 @@ fn rules_or_defaults(s: &CheckinSettings, command: &CommandEntry) -> Rules {
         reward: s.reward_id.as_deref().and_then(|id| RewardId::new(id).ok()),
         day: BusinessDay::new(&s.time_zone, s.reset_hour)
             .or_else(|_| BusinessDay::new(&s.time_zone, d.reset_hour))
-            .unwrap_or_else(|_| BusinessDay::new(&d.time_zone, d.reset_hour).unwrap()),
+            .or_else(|_| BusinessDay::new(&d.time_zone, d.reset_hour))
+            // The default is the computer's zone, which the bundled database may not know.
+            .unwrap_or_else(|_| BusinessDay::new("UTC", d.reset_hour).unwrap()),
         slots: CardSlots::new(s.card_slots)
             .unwrap_or_else(|_| CardSlots::new(d.card_slots).unwrap()),
     }
@@ -874,6 +876,16 @@ pub(crate) fn parse_time(text: &str) -> Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_computers_own_time_zone_is_usable_as_the_default() {
+        let d = CheckinSettings::default();
+        assert!(
+            BusinessDay::new(&d.time_zone, d.reset_hour).is_ok(),
+            "{}",
+            d.time_zone
+        );
+    }
 
     #[test]
     fn unusable_saved_values_fall_back_one_by_one() {

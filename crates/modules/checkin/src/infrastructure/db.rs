@@ -978,10 +978,8 @@ pub(crate) mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
         let modules = Arc::new(Modules::load(dir.clone()));
-        let config = Arc::new(Config::load(
-            dir.clone(),
-            crate::application::test_commands(&dir),
-        ));
+        let commands = crate::infrastructure::tests::zoned_commands(&dir);
+        let config = Arc::new(Config::load(dir.clone(), commands));
         let service = CheckinService::start(
             SqliteCheckins::new(pool.clone()),
             modules.clone(),
@@ -1009,7 +1007,7 @@ pub(crate) mod tests {
         service
             .config()
             .update(
-                &toolkit_core::settings::CheckinSettings::default(),
+                &crate::infrastructure::tests::zoned_settings(),
                 Allowed::Vip,
             )
             .unwrap();

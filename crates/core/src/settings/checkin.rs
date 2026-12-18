@@ -8,7 +8,7 @@ pub struct CheckinSettings {
     /// The default chat command without its `!`. Never saved: the one in use is in `chat_commands` (key `checkin`).
     #[serde(skip_serializing)]
     pub command: String,
-    /// IANA time zone the business day is judged in.
+    /// IANA time zone the business day is judged in; the computer's own until one is chosen.
     pub time_zone: String,
     /// Local hour (0–23) a new business day starts.
     pub reset_hour: u32,
@@ -20,11 +20,19 @@ pub struct CheckinSettings {
     pub card: CardStyle,
 }
 
+/// The computer's IANA time zone; `UTC` when the system's zone has no name.
+fn system_time_zone() -> String {
+    jiff::tz::TimeZone::try_system()
+        .ok()
+        .and_then(|zone| zone.iana_name().map(str::to_owned))
+        .unwrap_or_else(|| "UTC".into())
+}
+
 impl Default for CheckinSettings {
     fn default() -> Self {
         Self {
             command: "打卡".into(),
-            time_zone: "Asia/Taipei".into(),
+            time_zone: system_time_zone(),
             reset_hour: 0,
             card_slots: 10,
             reward_id: None,
