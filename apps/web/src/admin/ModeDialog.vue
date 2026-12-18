@@ -435,11 +435,7 @@ async function remove() {
 }
 
 /* The five icons share one third of the row: tighter buttons keep them on one line. */
-.mode-dialog :deep(.icon-pick) {
-  gap: 0.125rem;
-}
-
-.mode-dialog :deep(.icon-pick .p-togglebutton) {
+.mode-dialog :deep(.icon-pick .p-togglebutton-content) {
   padding-inline: 0.5rem;
 }
 

@@ -255,26 +255,68 @@ body:has(.dock.sheet) .p-toast.p-toast-bottom-right {
   white-space: normal;
 }
 
-/* A segmented choice in a frame, the chosen option raised inside it (prototype `.seg`). */
+/* A segmented choice: the options joined in one box with the fields' edge and height, a hairline between them, and
+   the chosen one filled and in bold (not by colour alone). No inner frame, so it lines up with the fields beside it. */
 .p-selectbutton {
   display: inline-flex;
   max-width: 100%;
-  padding: 0.1875rem;
+  padding: 0;
   border: 1px solid var(--p-surface-500);
   border-radius: 6px;
   background: var(--p-surface-950);
+  /* Clips the hairlines below at the box's edge, where they would double its border. */
+  overflow: hidden;
 }
 
 .p-selectbutton .p-togglebutton,
 .p-selectbutton .p-togglebutton:not(:disabled):hover {
-  border-color: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
 }
 
-.p-selectbutton .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
-  background: var(--p-surface-900);
+/* Hairlines as shadows, so a row that wraps gets one above it too and the first option in a row gets none. */
+.p-selectbutton .p-togglebutton {
+  box-shadow:
+    -1px 0 0 0 var(--p-surface-700),
+    0 -1px 0 0 var(--p-surface-700);
+}
+
+.p-selectbutton .p-togglebutton:first-child,
+.p-selectbutton .p-togglebutton:first-child .p-togglebutton-content {
+  border-start-start-radius: 5px;
+  border-end-start-radius: 5px;
+}
+
+.p-selectbutton .p-togglebutton:last-child,
+.p-selectbutton .p-togglebutton:last-child .p-togglebutton-content {
+  border-start-end-radius: 5px;
+  border-end-end-radius: 5px;
+}
+
+.p-selectbutton .p-togglebutton:focus-visible {
+  outline-offset: -2px;
+}
+
+.p-selectbutton .p-togglebutton .p-togglebutton-content {
+  padding: 0.5rem 0.875rem;
+  border-radius: 0;
+  background: transparent;
+  /* The fields' line, so the box is as tall as the inputs beside it. */
+  line-height: 1.3125;
+  box-shadow: none;
+}
+
+.p-selectbutton .p-togglebutton:not(:disabled):not(.p-togglebutton-checked):hover .p-togglebutton-content {
+  background: var(--p-surface-800);
   color: var(--p-text-color);
-  box-shadow: 0 0 0 1px var(--p-surface-500);
+}
+
+.p-selectbutton .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
+  background: var(--p-surface-700);
+  color: var(--p-text-color);
+  font-weight: 600;
 }
 
 /* Sliders in the theme colour (prototype `.vol input`); every admin slider is a native range input. */

@@ -883,8 +883,12 @@ onBeforeUnmount(() => {
   }
 
   .top :deep(.p-button),
-  .stage-switch :deep(.p-togglebutton),
   .stage-tabs > button {
+    padding-block: 0.3125rem;
+  }
+
+  /* A segmented choice pads its content, not the button. */
+  .stage-switch :deep(.p-togglebutton-content) {
     padding-block: 0.3125rem;
   }
 }
