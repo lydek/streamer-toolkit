@@ -2,7 +2,6 @@
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
   <header ref="bar" class="app-bar" :class="{ scrolled, crumb }">
     <div ref="barTop" class="bar-top">
-      <NavCrumb v-if="crumb" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="pending.countOf" />
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
@@ -24,6 +23,7 @@
           <Menu id="profile-menu" ref="profileMenu" :model="profileItems" popup @show="profileOpen = true" @hide="profileOpen = false" />
         </span>
       </span>
+      <NavCrumb v-if="crumb" :groups="groups" :hidden="hidden" :group-to="target" :category-to="(c) => categoryTarget(c, hidden, lastInCategory[c.id])" :count-of="pending.countOf" />
       <!-- Screen readers hear going live or ending, never the ticking timer. -->
       <span class="sr-only" aria-live="polite">{{ liveState }}</span>
       <div class="bar-status">
@@ -757,12 +757,8 @@ onBeforeUnmount(() => {
   display: none;
 }
 
-/* The logo first, then the path. */
-.app-bar.crumb .brand {
-  order: -1;
-}
-
-.app-bar.crumb .brand-text {
+/* The path names where you are; the profile switcher stays. */
+.app-bar.crumb .brand-name {
   display: none;
 }
 
@@ -898,12 +894,20 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+/* A long name gives way (the button's title holds it whole). */
+.profile > span:not(.sr-only) {
+  min-width: 0;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .profile:hover {
   border-color: var(--p-primary-color);
 }
 
 /* A phone has no room for it; 首頁's 今天播 and 設定 › 設定檔 switch there. */
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   .profile {
     display: none;
   }
