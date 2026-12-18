@@ -282,6 +282,7 @@
         "title": "動畫包格式",
         "files": "檔案",
         "manifest": "在 zip 最上層，內容像 {example}，名稱 1–100 字",
+        "manifestExampleName": "夜空",
         "markup": "在 zip 最上層（UTF-8），用 {stage} 和 {card} 標出卡片",
         "fields": "欄位用 {attr} 指定：",
         "assets": "其他只能放內容和副檔名相符的檔案：CSS（UTF-8）、圖片（PNG、JPG、GIF、WebP）、字型（WOFF、WOFF2、TTF、OTF）、音效（MP3、OGG、WAV）",

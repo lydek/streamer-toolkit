@@ -1,4 +1,5 @@
 import type { components } from '../../api/schema'
+import { i18n } from '../i18n'
 
 export type ClipState = components['schemas']['ClipStatePayload']
 
@@ -60,7 +61,7 @@ export function render(root: HTMLElement, v: View, notice: string) {
     frame.dataset.session = v.session
     frame.src = v.src
     frame.allow = 'autoplay'
-    frame.title = 'Twitch clip'
+    frame.title = i18n.global.t('overlay.clip.frameTitle')
     const caption = document.createElement('div')
     caption.className = 'caption'
     caption.append(line('channel', v.channel), line('title', v.title))
