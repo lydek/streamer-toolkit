@@ -136,8 +136,6 @@
   },
   "nav": {
     "search": "搜尋頁面",
-    "railPin": "釘住導覽",
-    "categoryPages": "{name}的頁面",
     "problem": "連線有問題：{names} 沒有連上"
   },
   "queue": {

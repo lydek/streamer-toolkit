@@ -1,5 +1,5 @@
 // Does the built prototype start, does each page folder's route show its page, and does each home tile open its drawer?
-// Run after a build; it also opens the home page with `?many` and each `?nav=` style. It renders only what a route or
+// Run after a build; it also opens the home page with `?many`. It renders only what a route or
 // a home tile reaches: a copy that shows behind another click (a dialog, a tab, the app bar's menus) is not opened here
 // (docs/dev.md says what accept.mjs adds).
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
@@ -86,9 +86,8 @@ try {
   }
   const unknown = await page.evaluate(() => window.__fake.unknown)
   if (unknown.length) console.log(`unanswered on the home page: ${[...new Set(unknown)].join(', ')}`)
-  // The comparison switches: the many-items data (every fake grows its lists when the module loads) and each nav style.
-  const navs = [...readFileSync(resolve(here, 'pages/shell/navStyle.ts'), 'utf8').matchAll(/\{ id: '(\w+)', label:/g)].map((m) => m[1])
-  for (const query of ['?many=300', ...navs.map((n) => `?nav=${n}`)]) {
+  // The many-items data: every fake grows its lists when the module loads.
+  for (const query of ['?many=300']) {
     await page.goto('about:blank')
     await page.goto(`${origin}/admin/${query}`)
     const shown = await page.waitForSelector('button[data-drawer-tile]', { timeout: 10_000 }).then(
