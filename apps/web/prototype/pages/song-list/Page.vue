@@ -769,10 +769,22 @@ void retry()
   text-align: end;
 }
 
-.song-dialog,
 .category-dialog,
 .import-dialog {
   width: min(40rem, calc(100vw - 2rem));
+}
+
+/* As wide as its fields, which take the whole width: a long link fits, and 儲存 stays near what was typed. */
+.song-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.song-dialog form {
+  display: grid;
+}
+
+.song-dialog form :is(.p-inputtext, .p-select) {
+  width: 100%;
 }
 
 .skipped {
