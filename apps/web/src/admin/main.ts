@@ -4,6 +4,7 @@ import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { createApp } from 'vue'
 import { i18n } from '../i18n'
+import { holdComposingEnter } from '../ime'
 import App from './App.vue'
 import { numberTypingPt } from './numberTyping'
 import { openVueLocale } from './openVueLocale'
@@ -11,6 +12,7 @@ import { router } from './router'
 import { startTheme, theme } from './theme'
 
 startTheme()
+holdComposingEnter()
 createApp(App)
   .use(i18n)
   .use(router)
