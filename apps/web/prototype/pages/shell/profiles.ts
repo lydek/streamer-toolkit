@@ -1,5 +1,6 @@
 // 設定檔 as the single-file prototype drew them. Shared by the top bar, home's 今天播 and 設定 › 設定檔.
 import { reactive } from 'vue'
+import { at as pick, grow, name } from '../../many'
 
 export interface Profile {
   name: string
@@ -15,11 +16,16 @@ export interface Profile {
 export const PROFILE_ROWS = [['點歌', 'songs'], ['打卡', 'checkin'], ['計數器', 'counter'], ['首頁磚', 'tiles'], ['快速鍵', 'keys'], ['背景音樂', 'music']] as const
 
 export const profiles = reactive({
-  list: [
-    { name: '預設', songs: '開', checkin: '開', counter: '關', tiles: '10 塊', keys: '3 個', music: '不指定' },
-    { name: '唱歌台', songs: '開', checkin: '開', counter: '關', tiles: '8 塊', keys: '7 個', music: '聊天時段' },
-    { name: '遊戲台', songs: '關', checkin: '開', counter: '開', tiles: '6 塊', keys: '5 個', music: '遊戲 BGM' },
-  ] as Profile[],
+  // `?many`: up to 30, to see the profile menu and table with a long list.
+  list: grow<Profile>(
+    [
+      { name: '預設', songs: '開', checkin: '開', counter: '關', tiles: '10 塊', keys: '3 個', music: '不指定' },
+      { name: '唱歌台', songs: '開', checkin: '開', counter: '關', tiles: '8 塊', keys: '7 個', music: '聊天時段' },
+      { name: '遊戲台', songs: '關', checkin: '開', counter: '開', tiles: '6 塊', keys: '5 個', music: '遊戲 BGM' },
+    ],
+    30,
+    (i) => ({ name: name(i), songs: pick(['開', '關'], i), checkin: '開', counter: pick(['關', '開'], i), tiles: `${6 + (i % 5)} 塊`, keys: `${i % 8} 個`, music: '不指定' }),
+  ),
   active: '唱歌台',
   previous: '',
   /** What the last switch did, shown with 復原 until closed; `''`: nothing to show. */
