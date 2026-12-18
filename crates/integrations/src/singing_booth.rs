@@ -7,6 +7,7 @@ use std::time::Duration;
 use http::{Method, Request, StatusCode, header};
 use http_body_util::{BodyExt, Full, Limited};
 use serde::{Deserialize, de::DeserializeOwned};
+use toolkit_core::youtube::video_id;
 
 use crate::tls::HttpsClient;
 
@@ -152,30 +153,6 @@ pub fn is_song_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
-}
-
-/// The 11-character video ID in a `youtube.com/watch?v=…` or `youtu.be/…` address.
-fn video_id(url: &str) -> Option<&str> {
-    let url = url.trim();
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))?;
-    let rest = match rest.strip_prefix("youtu.be/") {
-        Some(r) => r,
-        None => ["www.youtube.com/", "m.youtube.com/", "youtube.com/"]
-            .iter()
-            .find_map(|host| rest.strip_prefix(host))?
-            .strip_prefix("watch?")?
-            .split('&')
-            .find_map(|kv| kv.strip_prefix("v="))?,
-    };
-    let id = rest.get(..11)?;
-    let id_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-    let ends = matches!(
-        rest.as_bytes().get(11),
-        None | Some(b'?' | b'&' | b'#' | b'/')
-    );
-    (id.bytes().all(id_char) && ends).then_some(id)
 }
 
 /// Lower case, blanks trimmed and runs of blanks as one.
@@ -621,18 +598,6 @@ pub(crate) mod tests {
         assert_eq!(id(wanted("晴天", "五月天", None)), None);
         assert_eq!(id(wanted("小幸運", "田馥甄", None)), Some("aaaaaa3"));
         assert_eq!(id(wanted("Lemon", "", None)), None);
-        // A longer ID is another video; only YouTube's own addresses count.
-        assert_eq!(video_id("https://youtu.be/SX_ViT4Ra7kX"), None);
-        assert_eq!(video_id("https://youtu.be/SX_ViT4Ra7k.mp4"), None);
-        assert_eq!(video_id("https://evil.com/r?u=youtu.be/SX_ViT4Ra7k"), None);
-        assert_eq!(
-            video_id("https://evil.com/youtube.com/watch?v=SX_ViT4Ra7k"),
-            None
-        );
-        assert_eq!(
-            video_id("https://www.youtube.com/watch?v=SX_ViT4Ra7k&t=3"),
-            Some("SX_ViT4Ra7k")
-        );
     }
 
     #[test]
