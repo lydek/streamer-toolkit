@@ -2,6 +2,7 @@
 //! goes through, and filling in a reply.
 
 use super::{Category, Song, normalize};
+use toolkit_core::template_vars as var;
 use toolkit_core::time::Timestamp;
 
 /// Queued requests at most.
@@ -254,19 +255,20 @@ pub(crate) fn fill(template: &str, v: &ReplyVars) -> String {
     let position = v.position.map(|p| p.to_string()).unwrap_or_default();
     let days = v.days.map(|d| d.to_string()).unwrap_or_default();
     let vars = [
-        ("{觀眾}", v.viewer),
-        ("{歌名}", v.title),
-        ("{歌手}", v.artist),
-        ("{順位}", position.as_str()),
-        ("{輸入}", v.words),
-        ("{天數}", days.as_str()),
-    ];
+        (var::VIEWER, v.viewer),
+        (var::SONG, v.title),
+        (var::ARTIST, v.artist),
+        (var::POSITION, position.as_str()),
+        (var::WORDS, v.words),
+        (var::DAYS, days.as_str()),
+    ]
+    .map(|(name, value)| (var::braced(name), value));
     let mut out = String::new();
     let mut rest = template;
     while let Some(open) = rest.find('{') {
         out.push_str(&rest[..open]);
         let at = &rest[open..];
-        match vars.iter().find(|(name, _)| at.starts_with(name)) {
+        match vars.iter().find(|(name, _)| at.starts_with(name.as_str())) {
             Some((name, value)) => {
                 out.push_str(value);
                 rest = &at[name.len()..];

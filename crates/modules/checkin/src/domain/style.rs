@@ -3,6 +3,7 @@
 pub(crate) use toolkit_core::image::ImageFormat;
 use toolkit_core::image::is_uuid;
 use toolkit_core::settings::CardStyle;
+use toolkit_core::template_vars as var;
 
 /// The longest title or description, after trimming.
 pub(crate) const TEXT_MAX: usize = 100;
@@ -45,11 +46,11 @@ pub(crate) fn checked(mut s: CardStyle) -> Option<CardStyle> {
 /// `text` with `#觀眾#`, `#章數#`, `#次數#` and `#格數#` filled in. The result is raw text: the overlay shows it as
 /// text, never as HTML.
 pub(crate) fn fill(text: &str, viewer: &str, stamps: u32, total: u64, slots: u32) -> String {
-    text.replace("#章數#", &stamps.to_string())
-        .replace("#次數#", &total.to_string())
-        .replace("#格數#", &slots.to_string())
+    text.replace(&var::hashed(var::STAMPS), &stamps.to_string())
+        .replace(&var::hashed(var::TOTAL), &total.to_string())
+        .replace(&var::hashed(var::SLOTS), &slots.to_string())
         // Last, so a viewer name holding a variable is never filled in.
-        .replace("#觀眾#", viewer)
+        .replace(&var::hashed(var::VIEWER), viewer)
 }
 
 #[cfg(test)]

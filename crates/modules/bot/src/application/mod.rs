@@ -9,7 +9,7 @@ use std::{
     sync::{Arc, Mutex, RwLock},
     time::Duration,
 };
-use toolkit_core::zh_tw::bot as words;
+use toolkit_core::{template_vars, zh_tw::bot as words};
 
 use tokio::{
     sync::mpsc,
@@ -557,9 +557,9 @@ async fn render(m: &Outgoing, state: &Mutex<State>, lookups: &dyn BotLookups) ->
     // The follow date is read first: rendering itself is not async.
     let mut followage = String::new();
     if let Some(typed) = &m.command
-        && ["{追隨時間}", "{followage}"]
+        && domain::FOLLOWAGE
             .iter()
-            .any(|v| m.template.contains(v))
+            .any(|v| m.template.contains(&template_vars::braced(v)))
     {
         followage = match lookups.followed_at(typed.user_id.clone()).await {
             Ok(Some(since)) => domain::followage(since, Timestamp::now()),

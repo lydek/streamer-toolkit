@@ -7,6 +7,7 @@ use super::chat_send::{Posted, post_chat};
 use super::rewards::broadcaster_with;
 use super::*;
 use axum::extract::rejection::JsonRejection;
+use toolkit_core::template_vars;
 use toolkit_core::{settings::RaidSettings, time::Timestamp};
 
 const SCOPE: &str = "channel:manage:raids";
@@ -30,7 +31,7 @@ fn login(typed: &str) -> Option<String> {
 /// The chat message with `{頻道}` filled, within Twitch's limit.
 fn announcement(template: &str, channel: &str) -> String {
     template
-        .replace("{頻道}", channel)
+        .replace(&template_vars::braced(template_vars::CHANNEL), channel)
         .chars()
         .take(MESSAGE_MAX_CHARS)
         .collect()

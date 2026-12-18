@@ -15,6 +15,7 @@ pub mod profiles;
 pub mod records;
 pub mod settings;
 pub mod streaming;
+pub mod template_vars;
 pub mod time;
 pub mod twitch;
 pub mod writes;
