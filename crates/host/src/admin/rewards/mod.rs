@@ -169,10 +169,6 @@ fn reward_list(body: serde_json::Value) -> Result<Vec<HelixReward>, HelixError> 
         .map_err(|_| HelixError::Auth(AuthError::InvalidResponse))
 }
 
-fn rewards_path(id: &str) -> String {
-    format!("/channel_points/custom_rewards?broadcaster_id={id}")
-}
-
 /// Every custom reward of the channel as Helix has it: one request, for checking titles and the limit.
 async fn channel_rewards(helix: &Helix, id: &str) -> Result<Vec<HelixReward>, HelixError> {
     reward_list(helix.get_json(&rewards_path(id)).await?)
@@ -183,16 +179,11 @@ pub(super) async fn fetch_rewards(
     helix: &Helix,
     id: &str,
 ) -> Result<Vec<ChannelReward>, HelixError> {
-    let path = rewards_path(id);
     let all = channel_rewards(helix, id).await?;
-    let own: HashSet<String> = reward_list(
-        helix
-            .get_json(&format!("{path}&only_manageable_rewards=true"))
-            .await?,
-    )?
-    .into_iter()
-    .map(|r| r.id)
-    .collect();
+    let own: HashSet<String> = reward_list(helix.get_json(&manageable_rewards_path(id)).await?)?
+        .into_iter()
+        .map(|r| r.id)
+        .collect();
     Ok(all
         .into_iter()
         .map(|r| {
@@ -245,7 +236,7 @@ impl AdminState {
             kept.generation
         };
         let helix = Helix::new(&self.endpoints.helix, twitch, self.http.clone());
-        let path = format!("{}&only_manageable_rewards=true", rewards_path(&id));
+        let path = manageable_rewards_path(&id);
         let read = helix.get_json(&path).await.and_then(reward_list);
         let mut kept = self.rewards.lock().unwrap();
         let current = kept.generation == generation;
@@ -502,7 +493,7 @@ pub(super) async fn create_on_twitch(
     if paused {
         let pause = helix
             .patch_json(
-                &format!("{}&id={new_id}", rewards_path(id)),
+                &reward_path(id, &new_id),
                 &serde_json::json!({ "is_paused": true }),
             )
             .await;
@@ -594,12 +585,7 @@ pub(super) async fn delete_reward(
         Err(denied) => return denied.response(),
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
-    match helix
-        .delete(&format!(
-            "/channel_points/custom_rewards?broadcaster_id={id}&id={reward}"
-        ))
-        .await
-    {
+    match helix.delete(&reward_path(&id, &reward)).await {
         Ok(()) => {
             s.forget_rewards();
             StatusCode::NO_CONTENT.into_response()
@@ -663,7 +649,7 @@ pub(super) async fn update_reward(
     }
     match helix
         .patch_json(
-            &format!("/channel_points/custom_rewards?broadcaster_id={id}&id={reward}"),
+            &reward_path(&id, &reward),
             &serde_json::Value::Object(patch),
         )
         .await

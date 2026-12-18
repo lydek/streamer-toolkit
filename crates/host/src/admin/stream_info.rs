@@ -82,10 +82,7 @@ pub(super) async fn stream_info(State(s): State<Arc<AdminState>>) -> Response {
         return auth_error(AuthError::SignInRequired);
     };
     let helix = Helix::new(&s.endpoints.helix, twitch, s.http.clone());
-    let list = match helix
-        .get_json(&format!("/channels?broadcaster_id={id}"))
-        .await
-    {
+    let list = match helix.get_json(&channel_path(&id)).await {
         Ok(body) => serde_json::from_value::<ChannelList>(body),
         Err(e) => return helix_error(e),
     };
@@ -157,10 +154,7 @@ pub(super) async fn set_stream_info(
         "tags": body.tags,
         "broadcaster_language": body.language,
     });
-    match helix
-        .patch_json(&format!("/channels?broadcaster_id={id}"), &patch)
-        .await
-    {
+    match helix.patch_json(&channel_path(&id), &patch).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => helix_error(e),
     }
