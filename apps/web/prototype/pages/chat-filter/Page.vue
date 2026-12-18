@@ -3,10 +3,11 @@
        here is memory only. -->
   <FullPage>
     <template #under-title>
-      <button type="button" class="title-link" @click="jump">{{ t('chatFilter.handledToday', { n: 7 }) }} <i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+      <RouterLink v-if="part === 'rules'" class="title-link" to="/chat-filter-log">{{ t('chatFilter.handledToday', { n: 7 }) }} <i class="pi pi-arrow-right" aria-hidden="true"></i></RouterLink>
+      <span v-else class="muted">{{ t('chatFilter.handledToday', { n: 7 }) }}</span>
     </template>
     <div class="chat-filter">
-      <div class="split">
+      <div v-if="part === 'rules'" class="split">
         <FormPanel :heading="t('chatFilter.rules')">
           <div v-for="r in RULES" :key="r" class="cf-row">
             <div class="cf-name">
@@ -90,9 +91,10 @@
             </ShownList>
           </section>
         </div>
-        <!-- Under the rules, beside the lists: however long those get, this stays where it is. -->
-        <div class="log">
-      <h2 id="cf-recent" ref="logHead" tabindex="-1">{{ t('chatFilter.recent') }}</h2>
+      </div>
+      <!-- What was handled is its own page: the rules are set once, the log is read, and undone, while live. -->
+      <div v-else class="log">
+      <h2 id="cf-recent" class="sr-only">{{ t('chatFilter.recent') }}</h2>
       <section class="tbl-wrap" aria-labelledby="cf-recent">
         <ShownList v-slot="{ items: rows }" :items="recent" head-class="tbl-top" :label="t('chatFilter.search.recent')" :text="(r) => `${r.viewer} ${r.message}`">
         <table class="table">
@@ -131,7 +133,6 @@
         </table>
         </ShownList>
       </section>
-        </div>
       </div>
     </div>
 
@@ -181,6 +182,8 @@ const SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 }
 // Twitch's longest timeout.
 const MAX_TIMEOUT_DAYS = 14
 
+// The rules, or what was handled: two pages of the 聊天 group (/chat-filter, /chat-filter-log).
+withDefaults(defineProps<{ part?: 'rules' | 'log' }>(), { part: 'rules' })
 const { t } = useI18n()
 const toast = useToast()
 const info = (summary: string) => toast.add({ severity: 'info', summary, life: 3000 })
@@ -319,11 +322,6 @@ function undo(r: Handled) {
   if (r.undone === 'done') toast.add(successToast(t('chatFilter.unblocked', { name: r.viewer, action: t(`chatFilter.short.${r.action}`) })))
 }
 
-const logHead = ref<HTMLElement>()
-function jump() {
-  logHead.value?.scrollIntoView({ block: 'start' })
-  logHead.value?.focus({ preventScroll: true })
-}
 </script>
 
 <style scoped>
@@ -353,17 +351,10 @@ function jump() {
   margin-top: 0;
 }
 
-h2#cf-recent {
-  margin: 0;
-  font-size: 1.125rem;
-  scroll-margin-top: 10rem;
-}
-
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-  grid-template-rows: auto 1fr;
-  grid-template-areas: 'rules side' 'log side';
+  grid-template-areas: 'rules side';
   gap: 1rem;
   align-items: start;
 }
@@ -373,7 +364,6 @@ h2#cf-recent {
 }
 
 .log {
-  grid-area: log;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
@@ -384,8 +374,7 @@ h2#cf-recent {
 @container view (max-width: 64rem) {
   .split {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-template-areas: 'rules' 'side' 'log';
+    grid-template-areas: 'rules' 'side';
   }
 }
 
@@ -450,6 +439,7 @@ h2#cf-recent {
   font: inherit;
   font-size: 0.875rem;
   text-align: start;
+  text-decoration: none;
   cursor: pointer;
 }
 
