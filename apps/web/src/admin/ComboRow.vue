@@ -51,8 +51,10 @@ import { api, client } from './api'
 import { type Combo, previewKey, previewTimeline } from './combo'
 import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
 
-const props = defineProps<{ combo: Combo; usedBy: string[] }>()
-const emit = defineEmits<{ deleted: [Combo]; edit: []; error: [unknown] }>()
+// Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
+// while its delete is on the way.
+const props = defineProps<{ combo: Combo; usedBy: string[]; onDeleted: (combo: Combo) => unknown; onError: (e: unknown) => unknown }>()
+const emit = defineEmits<{ edit: [] }>()
 const { t } = useI18n()
 
 const key = previewKey(props.combo.id)
@@ -78,9 +80,9 @@ async function remove() {
   busy.value = true
   try {
     await api(client.DELETE('/api/admin/sounds/{id}', { params: { path: { id: props.combo.id } } }))
-    emit('deleted', props.combo)
+    void props.onDeleted(props.combo)
   } catch (e) {
-    emit('error', e)
+    props.onError(e)
   } finally {
     busy.value = false
   }

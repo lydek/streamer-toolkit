@@ -25,8 +25,8 @@ const combo: Combo = {
   used_by: [],
   used_by_combos: [],
 }
-const mountRow = (usedBy: string[] = []) =>
-  mount(ComboRow, { props: { combo, usedBy }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
+const mountRow = (usedBy: string[] = [], onDeleted: (c: unknown) => unknown = () => {}) =>
+  mount(ComboRow, { props: { combo, usedBy, onDeleted, onError: () => {} }, global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
 
 afterEach(() => {
   toggled.length = 0
@@ -75,14 +75,28 @@ describe('ComboRow', () => {
 
   it('asks before deleting, then deletes by ID', async () => {
     const del = vi.spyOn(client, 'DELETE').mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) } as never)
-    const wrapper = mountRow(['打卡：集滿'])
+    const deleted: unknown[] = []
+    const wrapper = mountRow(['打卡：集滿'], (c) => deleted.push(c))
     await wrapper.get('button.delete').trigger('click')
     expect(del).not.toHaveBeenCalled()
     expect(wrapper.get('.confirm').text()).toContain('打卡：集滿')
     await wrapper.get('.confirm button').trigger('click')
     await flushPromises()
     expect(del).toHaveBeenCalledWith('/api/admin/sounds/{id}', { params: { path: { id: 'c1' } } })
-    expect(wrapper.emitted('deleted')).toEqual([[combo]])
+    expect(deleted).toEqual([combo])
     wrapper.unmount()
+  })
+
+  it('reports a delete that ends after a search took the row away', async () => {
+    let answer!: (v: unknown) => void
+    vi.spyOn(client, 'DELETE').mockReturnValue(new Promise((r) => (answer = r)) as never)
+    const deleted: unknown[] = []
+    const wrapper = mountRow([], (c) => deleted.push(c))
+    await wrapper.get('button.delete').trigger('click')
+    await wrapper.get('.confirm button').trigger('click')
+    wrapper.unmount()
+    answer({ data: undefined, response: new Response(null, { status: 204 }) })
+    await flushPromises()
+    expect(deleted).toEqual([combo])
   })
 })
