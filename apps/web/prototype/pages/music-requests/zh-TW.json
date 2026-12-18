@@ -5,6 +5,7 @@
     "remove": "移除：{title}",
     "reject": "拒絕：{title}",
     "notAdded": "還沒加入 OBS",
-    "settingsHint": "點播設定還沒做（prototype 不開）。"
+    "settingsHint": "點播設定還沒做（prototype 不開）。",
+    "search": "搜尋點播"
   }
 }

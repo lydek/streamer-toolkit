@@ -3,23 +3,28 @@
        and a search box once it is longer. The heading row is drawn here, so the box sits in it. `more` is for a queue,
        whose order runs across pages: its first rows with a way to the rest. `whole` draws every row and keeps the
        search; `skip` adds a link over a long list that moves keyboard focus past the rows. -->
-  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned, 'page-bar': pin }]">
+  <div v-if="$slots.head || $slots.action || searchable || expanded || paged" ref="bar" class="shown-head" :class="[headClass, { 'bar-pin': barPinned, 'page-bar': barPinned && !tblTop }]">
     <slot name="head" />
-    <InputText
-      v-if="searchable"
-      :model-value="query"
-      class="shown-search"
-      type="search"
-      :placeholder="label"
-      :aria-label="label"
-      autocomplete="off"
-      @update:model-value="search"
-    />
-    <!-- Also up here: the button under an opened list can be thousands of pixels down. -->
-    <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
-    <!-- With the search, on one line: it pins with the heading, so the rows can be turned from anywhere in the list. -->
-    <TablePager v-if="paged" compact class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
+    <!-- Search and pager are one group: on one line when there is room, under the heading as a pair when there is not.
+         It pins with the heading, so the rows can be turned from anywhere in the list. -->
+    <div v-if="searchable || expanded || paged || $slots.action" class="shown-end">
+    <div v-if="searchable || expanded || paged" class="shown-tools">
+      <InputText
+        v-if="searchable"
+        :model-value="query"
+        class="shown-search"
+        type="search"
+        :placeholder="label"
+        :aria-label="label"
+        autocomplete="off"
+        @update:model-value="search"
+      />
+      <!-- Also up here: the button under an opened list can be thousands of pixels down. -->
+      <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
+      <TablePager v-if="paged" compact class="shown-pager" :page="current" :size="size" :total="matched.length" :sizes="sizes" @page="(n: number) => (page = n)" @size="resize" />
+    </div>
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
+    </div>
   </div>
   <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
   <slot :items="shown" />
@@ -34,7 +39,7 @@
 <script setup lang="ts" generic="T">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TablePager from './TablePager.vue'
 import { holdBar, usePinTop } from './stickyBar'
@@ -43,6 +48,8 @@ const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
 const STEP = 50
 const SEARCH_ABOVE = 15
+// A heading row taller than this (about two lines) does not pin.
+const TALL = 100
 
 const props = defineProps<{
   items: readonly T[]
@@ -121,8 +128,18 @@ const shown = computed(() => {
   const open = new Set(matched.value.slice(from, from + (props.more ? limit.value : size.value)))
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
-// Only a card's own heading row pins (the column names pin under it); a list inside something else leaves it be.
-const barPinned = computed(() => pinTop.value && (props.pin || (paged.value && /\btbl-top\b/.test(props.headClass ?? ''))))
+// The heading row of any list with a search or pages pins, so the rows can be searched and turned from wherever the reader is; the
+// column names pin under it. One that is three lines tall in a narrow card is left to scroll: it would take the window.
+const tblTop = computed(() => /\btbl-top\b/.test(props.headClass ?? ''))
+const tall = ref(false)
+const barPinned = computed(() => pinTop.value && !tall.value && (props.pin || searchable.value || paged.value))
+const watchHeight = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => (tall.value = (bar.value?.offsetHeight ?? 0) > TALL))
+onMounted(() => bar.value && watchHeight?.observe(bar.value))
+watch(bar, (el, was) => {
+  if (was) watchHeight?.unobserve(was)
+  if (el) watchHeight?.observe(el)
+})
+onBeforeUnmount(() => watchHeight?.disconnect())
 holdBar(bar, barPinned)
 const expanded = computed(() => !!props.more && limit.value > FIRST && matched.value.length > FIRST)
 const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
@@ -169,6 +186,14 @@ defineExpose({
 })
 </script>
 
+<style>
+/* A card without a table has nothing to scroll sideways, so it must not be a scroll box: a heading pinned in it would bind to
+   the card, not the page, and sit pushed down inside the card by the app bar's height. */
+.tbl-wrap:has(> .shown-head.bar-pin):not(:has(table)) {
+  overflow-x: clip;
+}
+</style>
+
 <style scoped>
 .shown-head {
   box-sizing: border-box;
@@ -185,20 +210,32 @@ defineExpose({
   margin-bottom: 0.75rem;
 }
 
-.shown-search {
-  width: 16rem;
+/* Everything after the heading, at the right: where it does not fit beside the heading it goes under it, still at the right,
+   and an action that does not fit beside the search and pager goes under those. */
+.shown-end,
+.shown-tools {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
   min-width: 0;
   max-width: 100%;
+}
+
+.shown-end {
   margin-left: auto;
 }
 
-.shown-action {
-  margin-left: auto;
+.shown-search {
+  /* The width as well as the basis: the group's own width counts the box at this size, not the one a bare input has. */
+  width: 16rem;
+  flex: 0 1 16rem;
+  min-width: 6rem;
+  max-width: 100%;
 }
 
-.shown-search + .shown-action {
-  margin-left: 0;
-}
 
 .shown-none {
   margin: 0;
@@ -227,10 +264,6 @@ defineExpose({
 /* A card wide enough for it keeps the heading, search and pager on one line and pins that line under the page's top block;
    a narrower one lets them wrap and scrolls them away, as it always did. Solid, so the rows do not show through. */
 @container view (min-width: 45rem) {
-  .shown-head.bar-pin {
-    flex-wrap: nowrap;
-  }
-
   .tbl-top.bar-pin {
     position: sticky;
     top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
@@ -241,7 +274,7 @@ defineExpose({
   }
 
   /* On the page itself, not in a card: the page's color. */
-  .page-bar.bar-pin {
+  .shown-head.bar-pin:not(.tbl-top) {
     position: sticky;
     top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
     z-index: 4;
@@ -250,11 +283,6 @@ defineExpose({
     padding-block: 0.5rem;
     background: var(--page-bar-bg, var(--p-surface-950));
     box-shadow: 0 1px 0 var(--p-content-border-color);
-  }
-
-  .bar-pin .shown-search {
-    flex: 0 1 16rem;
-    min-width: 6rem;
   }
 
   .bar-pin .shown-action {

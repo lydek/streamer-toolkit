@@ -1,9 +1,13 @@
 <template>
   <section class="preview-section" aria-labelledby="preview-heading">
-    <div class="head">
+    <div ref="headEl" class="head" :class="{ pin: pinTop }">
       <h2 id="preview-heading">{{ t('preview.heading') }}</h2>
-      <InputText v-if="searchable" :model-value="query" class="search" type="search" :placeholder="t('tpl.search')" :aria-label="t('tpl.search')" @update:model-value="query = $event ?? ''" />
-      <Button class="first-end" :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
+      <!-- Search and pager together, so turning the page never moves what is under the heading. -->
+      <div class="tools">
+        <InputText v-if="searchable" :model-value="query" class="search" type="search" :placeholder="t('tpl.search')" :aria-label="t('tpl.search')" @update:model-value="query = $event ?? ''" />
+        <TablePager compact :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
+      </div>
+      <Button :label="t('tpl.new')" icon="pi pi-plus" severity="secondary" @click="openNew" />
       <Button :label="t('tpl.import')" icon="pi pi-upload" severity="secondary" @click="openImport" />
     </div>
     <p v-if="loadFailed" role="alert">{{ t('preview.loadFailed') }}</p>
@@ -11,8 +15,7 @@
     <div class="picker" :class="overlay">
       <!-- One template per row; the one preview shows the template in use, or the one asked for with the eye. -->
       <div class="list">
-        <TablePager class="list-pager" :page="current" :size="size" :total="matches.length" @page="(n: number) => (page = n)" @size="resize" />
-        <div ref="list" class="options" role="radiogroup" aria-labelledby="preview-heading">
+        <div ref="list" class="options" :style="matches.length > size ? { minHeight: `calc(${size} * 3rem - 0.25rem)` } : undefined" role="radiogroup" aria-labelledby="preview-heading">
           <div v-for="key in rows" :key="key" class="row" :class="{ viewing: viewing === key }">
             <label :id="`${domId(key)}-name`" class="choice" :title="library.entries[key]!.fresh ? t('tpl.afterApply') : undefined">
               <input
@@ -25,7 +28,7 @@
                 :aria-labelledby="`${domId(key)}-name`"
                 @change="pick(key)"
               />
-              <span class="name">{{ nameFor(key) }}</span>
+              <span class="name" :title="nameFor(key)">{{ nameFor(key) }}</span>
               <span class="tag">{{ t(library.entries[key]!.builtin ? 'tpl.builtin' : 'tpl.mine') }}</span>
               <span v-if="library.entries[key]!.errors" class="tag bad">{{ t('tpl.broken') }}</span>
               <span v-if="selected === key" class="applied">{{ t('preview.applied') }}</span>
@@ -136,6 +139,7 @@ import type { Incoming } from '../../../src/overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import TablePager from '../shell/TablePager.vue'
+import { holdBar, usePinTop } from '../shell/stickyBar'
 import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
@@ -155,6 +159,11 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+// The heading with its search and pager stays under the app bar while the templates scroll, so a template can be searched or the
+// page turned from anywhere in the list.
+const headEl = ref<HTMLElement>()
+const pinTop = usePinTop()
+holdBar(headEl, pinTop)
 const toast = useToast()
 const router = useRouter()
 const list = ref<HTMLElement>()
@@ -344,6 +353,16 @@ onMounted(refresh)
   gap: 0.5rem 0.75rem;
 }
 
+@container view (min-width: 45rem) {
+  .head.pin {
+    position: sticky;
+    top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px));
+    z-index: 4;
+    padding-block: 0.5rem;
+    background: var(--p-surface-950);
+  }
+}
+
 .preview-section h2 {
   margin: 0;
 }
@@ -354,10 +373,18 @@ onMounted(refresh)
 }
 
 .search {
-  width: min(16rem, 100%);
+  width: 16rem;
+  max-width: 100%;
+  flex: 0 1 16rem;
 }
 
-.first-end {
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
   margin-left: auto;
 }
 
@@ -382,10 +409,6 @@ onMounted(refresh)
 
 .list p {
   margin: 0.5rem 0;
-}
-
-.list-pager {
-  justify-self: stretch;
 }
 
 .options {
@@ -447,9 +470,20 @@ onMounted(refresh)
   cursor: pointer;
 }
 
+/* One line, the name cut short: every row is as tall as the next, so the list under it does not move as the pages are turned. */
+.choice {
+  flex-wrap: nowrap;
+}
+
 .name {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice > :not(.name) {
+  flex: none;
 }
 
 /* No room beside the list: the preview goes above it. */
@@ -489,7 +523,7 @@ onMounted(refresh)
 /* The preview stays in view while the rows beside it scroll. */
 .box {
   position: sticky;
-  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + 0.75rem);
+  top: calc(var(--appbar-h, 0px) + var(--page-top-h, 0px) + var(--list-bar-h, 0px) + 0.75rem);
 }
 
 @media (max-width: 800px) {

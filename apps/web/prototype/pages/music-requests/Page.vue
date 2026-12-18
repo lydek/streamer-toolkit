@@ -21,7 +21,9 @@
         <Button data-settings :label="t('musicRequests.settings')" icon="pi pi-cog" severity="secondary" @click="toast.add(infoToast(t('musicRequests.settingsHint')))" />
       </div>
       <div class="tbl-wrap">
-        <table v-if="preview && requests.length" class="table">
+        <!-- A long queue shows its first rows and a way to the rest; its order is the queue's, so it is not paged. -->
+        <ShownList v-if="preview && requests.length" v-slot="{ items }" more head-class="tbl-top" :items="requests" :label="t('musicRequests.search')" :text="(r) => `${r.title} ${r.viewer}`">
+        <table class="table">
           <thead>
             <tr>
               <th scope="col" class="num">#</th>
@@ -32,10 +34,10 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(r, i) in requests" :key="r.title">
+            <tr v-for="r in items" :key="r.title">
               <td data-label="#" class="num">
                 <i v-if="r.playing" class="pi pi-play" :aria-label="t('musicRequests.playing')"></i>
-                <template v-else>{{ i + 1 }}</template>
+                <template v-else>{{ requests.indexOf(r) + 1 }}</template>
               </td>
               <td :data-label="t('musicRequests.video')">
                 <span class="title-cell">
@@ -63,6 +65,7 @@
             </tr>
           </tbody>
         </table>
+        </ShownList>
         <div v-else class="empty"><i class="pi pi-youtube" aria-hidden="true"></i><b>{{ t('musicRequests.empty') }}</b></div>
         <div class="tbl-foot">
           <span class="note">{{ t('musicRequests.rules') }}</span>
@@ -81,6 +84,7 @@ import { useToast } from 'openvue/usetoast'
 import { nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FullPage from '../../../src/admin/FullPage.vue'
+import ShownList from '../shell/ShownList.vue'
 import { infoToast } from '../../../src/admin/toasts'
 import { grow, person, song } from '../../many'
 
