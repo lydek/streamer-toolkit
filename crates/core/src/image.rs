@@ -31,7 +31,7 @@ impl ImageFormat {
         }
     }
 
-    fn from_extension(ext: &str) -> Option<Self> {
+    pub fn from_extension(ext: &str) -> Option<Self> {
         let ext = ext.to_ascii_lowercase();
         let ext = if ext == "jpeg" { "jpg" } else { ext.as_str() };
         Self::ALL.into_iter().find(|f| f.extension() == ext)

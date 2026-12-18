@@ -2,6 +2,7 @@
 //! and `on*` refusal in HTML, and plain Windows-safe paths. Callers map [`Refusal`] to their own error codes.
 
 use crate::file_name::safe_segment;
+use toolkit_core::{audio, image::ImageFormat};
 
 /// What kind of file was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,18 +37,15 @@ pub(crate) fn content_type(path: &str) -> Option<&'static str> {
     Some(match ext.as_str() {
         "html" | "htm" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
         "woff" => "font/woff",
         "woff2" => "font/woff2",
         "ttf" => "font/ttf",
         "otf" => "font/otf",
-        "mp3" => "audio/mpeg",
-        "ogg" => "audio/ogg",
-        "wav" => "audio/wav",
-        _ => return None,
+        _ => {
+            return ImageFormat::from_extension(&ext)
+                .map(ImageFormat::content_type)
+                .or_else(|| audio::Format::from_extension(&ext).map(audio::Format::content_type));
+        }
     })
 }
 
@@ -67,19 +65,16 @@ pub(crate) fn asset_ok(name: &str, bytes: &[u8]) -> Result<(), Refusal> {
     let ok = match ext.as_deref() {
         Some("js" | "mjs") => return Err(refusal(Refused::Script, name)),
         Some("css") => std::str::from_utf8(bytes).is_ok(),
-        Some("png") => starts(b"\x89PNG\r\n\x1a\n"),
-        Some("jpg" | "jpeg") => starts(&[0xFF, 0xD8, 0xFF]),
-        Some("gif") => starts(b"GIF87a") || starts(b"GIF89a"),
-        Some("webp") => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
         Some("woff") => starts(b"wOFF"),
         Some("woff2") => starts(b"wOF2"),
         Some("ttf") => starts(&[0, 1, 0, 0]) || starts(b"true"),
         Some("otf") => starts(b"OTTO"),
-        Some("mp3") => {
-            starts(b"ID3") || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
+        Some(e) if ImageFormat::from_extension(e).is_some() => {
+            ImageFormat::detect(name, bytes).is_some()
         }
-        Some("ogg") => starts(b"OggS"),
-        Some("wav") => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE",
+        Some(e) if audio::Format::from_extension(e).is_some() => {
+            audio::Format::detect(name, bytes).is_some()
+        }
         _ => return Err(refusal(Refused::Type, name)),
     };
     if ok {
