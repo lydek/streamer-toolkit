@@ -4,6 +4,7 @@ import type { components } from '../../../src/api/schema'
 import { Fail, type Handlers } from '../../contract'
 import { controls, publish } from '../../world'
 import { before, grow, name, person } from '../../many'
+import { THEME_IDS } from '../../../src/admin/themes'
 
 type Schemas = components['schemas']
 
@@ -75,25 +76,32 @@ const session: Schemas['StreamSummary'] = {
   raids: 1, redemptions: 42, chatMessages: 128, firstChats: 8, alerts: 6,
 }
 
-// Starts on 靜默深灰, the app's own default, not following the system.
-let theme: Schemas['AdminTheme'] = 'quiet'
-
-// The Host's own range: 90-150 in steps of 10; null until it was changed. Kept for the session, so a reload of a page keeps it.
-const TEXT_SIZE_KEY = 'prototype.textSize'
-// The sandboxed overlay previews (`allow-scripts` only) load this file too, and reading sessionStorage there throws.
-function keep(key: string, value?: string): string | null {
+// The look the user picked stays across reloads and visits, as the Host keeps it. The sandboxed overlay previews
+// (`allow-scripts` only) load this file too, and reading localStorage there throws: the value then lives for this load.
+function kept<T>(key: string, fallback: T): T {
   try {
-    if (value === undefined) return sessionStorage.getItem(key)
-    sessionStorage.setItem(key, value)
+    const value = localStorage.getItem(`proto.${key}`)
+    return value === null ? fallback : (JSON.parse(value) as T)
   } catch {
-    // No storage here: the value just lives for this load.
+    return fallback
   }
-  return null
 }
-const stored = keep(TEXT_SIZE_KEY)
-let textSize: number | null = stored ? Number(stored) : null
+function keep(key: string, value: unknown) {
+  try {
+    localStorage.setItem(`proto.${key}`, JSON.stringify(value))
+  } catch {
+    // No storage here.
+  }
+}
 
-let tabBar: Schemas['TabBar'] | null = null
+// Starts on 靜默深灰, the app's own default, not following the system; a theme since removed falls back to it.
+const keptTheme = kept<string>('theme', 'quiet')
+let theme = ([...THEME_IDS, 'system'].includes(keptTheme) ? keptTheme : 'quiet') as Schemas['AdminTheme']
+
+// The Host's own range: 90-150 in steps of 10; null until it was changed.
+let textSize = kept<number | null>('textSize', null)
+
+let tabBar = kept<Schemas['TabBar'] | null>('tabBar', null)
 let afterNumbers: Schemas['AfterNumbers'] | null = null
 let update: Schemas['UpdateState'] = { current: '0.1.0', available: '0.2.0', check: true, can_check: true }
 
@@ -200,13 +208,19 @@ export default {
       publish('twitch.status', twitch)
     },
   },
-  '/api/admin/theme': { get: () => theme, put: (_, body) => void (theme = body) },
+  '/api/admin/theme': {
+    get: () => theme,
+    put: (_, body) => {
+      theme = body
+      keep('theme', body)
+    },
+  },
   '/api/admin/text-size': {
     get: () => textSize,
     put: (_, body) => {
       if (typeof body !== 'number' || !Number.isInteger(body) || body < 90 || body > 150 || body % 10) return new Fail('text_size.invalid', 400)
       textSize = body
-      keep(TEXT_SIZE_KEY, String(body))
+      keep('textSize', body)
     },
   },
   '/api/admin/obs': { get: () => ({ host: '127.0.0.1', port: 4455, password_set: false, status: obsStatus }) },
@@ -255,6 +269,7 @@ export default {
     get: () => tabBar,
     put: (_, body) => {
       tabBar = body ?? null
+      keep('tabBar', tabBar)
     },
   },
   '/api/admin/after-numbers': {
