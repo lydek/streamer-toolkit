@@ -29,6 +29,12 @@ pub trait ProfileImages: Send + Sync + 'static {
     }
 }
 
+/// The longest channel point reward ID kept (Twitch's are 36-character UUIDs).
+pub const MAX_REWARD_ID_LEN: usize = 64;
+
+/// The longest Twitch login.
+pub const MAX_LOGIN_LEN: usize = 25;
+
 /// Only Twitch's image CDN is shown on overlays and stored.
 pub fn is_twitch_image(url: &str) -> bool {
     url.len() <= 512

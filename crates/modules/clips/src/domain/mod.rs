@@ -79,7 +79,7 @@ pub(crate) fn parse_login(input: &str) -> Option<String> {
         Some(_) => return None,
         None => rest.strip_prefix('@').unwrap_or(rest),
     };
-    let valid = (1..=25).contains(&login.len())
+    let valid = (1..=toolkit_core::twitch::MAX_LOGIN_LEN).contains(&login.len())
         && login
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_');

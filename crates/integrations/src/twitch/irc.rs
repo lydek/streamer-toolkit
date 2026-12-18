@@ -153,7 +153,7 @@ async fn send(socket: &mut Socket, line: String) -> Result<(), IrcError> {
 
 /// A Twitch login: lowercase letters, digits and `_`, up to 25; anything else never reaches a command line.
 fn valid_login(login: &str) -> bool {
-    (1..=25).contains(&login.len())
+    (1..=toolkit_core::twitch::MAX_LOGIN_LEN).contains(&login.len())
         && login
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
