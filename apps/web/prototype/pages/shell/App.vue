@@ -2,8 +2,6 @@
   <!-- A page's skip link is teleported here, so it stays the first Tab stop ahead of the app bar. -->
   <div id="skip-links"></div>
   <div class="app-shell">
-    <!-- The group tabs of a desktop window stand here as a column down the left edge (AppBar.vue); empty on a phone. -->
-    <div v-if="!bare" id="nav-rail"></div>
     <div class="app-main">
       <!-- First-run setup is a page of its own: no app bar or chat panel around it. -->
       <AppBar v-if="!bare" />
@@ -59,20 +57,6 @@ void measureUnmeasured().catch(() => {})
 .app-shell {
   display: flex;
   align-items: flex-start;
-}
-
-/* Stays in view while the pages scroll; its panels open over the page beside it. */
-#nav-rail {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  flex: none;
-  align-self: flex-start;
-  height: 100vh;
-}
-
-#nav-rail:empty {
-  display: none;
 }
 
 /* At least the window's height, so the bottom tabs sit at the window bottom even on a short page. */
