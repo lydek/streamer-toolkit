@@ -78,7 +78,7 @@
 | 記錄檔 | `tracing`＋`tracing-subscriber`（JSON）＋`tracing-appender`（按日輪替，保留 14 天）；寫在資料夾的 `logs/`，`RUST_LOG` 可調整等級；輸出層遮蔽只當備援 |
 | 內嵌前端 | `rust-embed`（啟用 `debug-embed`） |
 | 備份檔 | `zip`（只開 deflate：`flate2`＋`zlib-rs`）＋`sha2`；格式見 architecture.md §6「備份檔」 |
-| 效能監看 | `sysinfo`（MIT，只開 `system`）：本機與本工具程序的 CPU、記憶體 |
+| 效能監看 | `sysinfo`（MIT，只開 `system`）：本機與本工具處理程序的 CPU、記憶體 |
 | 圖片尺寸 | `image`（MIT/Apache-2.0，只開 PNG、JPEG、GIF、WebP）縮放；`oxipng`（MIT，關掉預設功能）無失真壓縮 PNG；`color_quant`（MIT）減成 256 色。不用 `libimagequant`（GPL-3） |
 | 歌單匯入 | `calamine`（MIT，關掉預設功能）讀 `.xlsx`；`csv`（MIT/Unlicense）讀 CSV |
 | 點歌模糊比對 | `strsim`（MIT）算編輯距離；`wana_kana`（MIT，關掉預設功能）把假名換成羅馬拼音 |
@@ -86,7 +86,7 @@
 | 前端 API 型別 | `openapi-typescript`＋`openapi-fetch`；WS 事件型別也放進 OpenAPI components |
 | 架構測試 | 自寫 Rust 測試：`cargo_metadata` 檢查 crate 相依性，掃描 `domain/` 內任何 `sqlx`／`axum` 字樣（含 derive 與完整路徑） |
 | 前端結構 | `apps/web` 單一 Vite 專案、多入口（管理 UI＋各 Overlay＋port 修改小頁面）；Overlay 不載入 UI 元件庫 |
-| UI 元件庫 | OpenVue 1.2.0（`@openvue/themes` 1.2.0），PrimeVue 4.5.5 的 MIT fork，API 相同；Aura preset 只用深色配置；用 `definePreset` 覆寫 primary 與 surface 色階；其他主題在 `<html>` 覆寫 OpenVue 的色彩變數，淺色主題把 surface 色階反過來排；版本寫死（不用 `^`／`~`）；不換回 PrimeVue 5（改為專有授權） |
+| UI 元件庫 | OpenVue 1.2.0（`@openvue/themes` 1.2.0），PrimeVue 4.5.5 的 MIT fork，API 相同；Aura preset 只用深色配色；用 `definePreset` 覆寫 primary 與 surface 色階；其他主題在 `<html>` 覆寫 OpenVue 的色彩變數，淺色主題把 surface 色階反過來排；版本寫死（不用 `^`／`~`）；不換回 PrimeVue 5（改為專有授權） |
 | 圖示 | OpenIcons（`@openvue/openicons` 1.4.0，版本寫死），透過它的 `primeicons.css` 相容層沿用 `pi pi-*` 類別名稱，codepoint 與 PrimeIcons 7.0.0 相同；不換回 PrimeIcons 8（改為專有授權） |
 | 前端路由 | vue-router（history 模式，base `/admin/`）；dev 版管理視窗載入 `admin/`（不是 `admin/index.html`，否則路由對不上），Vite 加深層路徑 fallback |
 | 前端狀態 | Pinia |
@@ -153,7 +153,7 @@
 | 2026-11-30 | 功能權限加上 `user:read:follows` | 揪團頁要列出追隨中正在直播的頻道（Helix Get Followed Streams）；跟著揪團一起在權限清單勾選 |
 | 2026-12-02 | 加入 `tauri-plugin-global-shortcut` | 桌面置頂聊天室開著滑鼠穿透時點不到視窗，要在遊戲裡按一組鍵暫時解鎖；從系統匣或管理頁解鎖都得先離開遊戲 |
 | 2026-12-03 | CI 的 Rust 測試改用 `cargo-nextest` | 每個測試一個 process，互不干擾；本機實測比 `cargo test` 快約 2 倍（約 25 秒對 52 秒） |
-| 2026-12-05 | 管理介面加入 10 套主題（5 深、5 淺） | 原型定案的主題；淺色主題把 surface 色階反過來排，PrimeVue 深色配置的語意（文字、卡片、邊框）不變，頁面不用另寫主題樣式；對比度由單元測試依色票驗算 |
+| 2026-12-05 | 管理介面加入 10 套主題（5 深、5 淺） | 原型定案的主題；淺色主題把 surface 色階反過來排，PrimeVue 深色配色的語意（文字、卡片、邊框）不變，頁面不用另寫主題樣式；對比度由單元測試依色票驗算 |
 | 2026-12-05 | 抽屜改依原型：標題圖示、固定的底部列，900px 以下為底部面板 | 內容很長時「開啟完整頁」不用捲到底；平板寬度的右側 modal 蓋住大半畫面，底部面板和手機一致 |
 | 2026-12-08 | PrimeVue 4.5.5 換成 OpenVue 1.2.0、`@primeuix/themes` 換成 `@openvue/themes` 1.2.0、PrimeIcons 7.0.0 換成 `@openvue/openicons` 1.4.0 | PrimeVue 4 不會再有修正；OpenVue 是它仍在維護的 MIT fork，API 相同，只換套件名稱，之後的錯誤與安全修正能跟著升級。圖示用相容層保留 `pi` 類別名稱，換回原套件只要改回名稱 |
 | 2026-12-09 | 頁面標題列固定的條件由「高至少 560px」改成「高至少是文字基準大小的 42 倍」；大字級、一列放不下時頂部的程式名稱只留圖示 | 文字大小 150% 或 800×600 時，固定在頂端的列吃掉超過一半的畫面 |
@@ -162,4 +162,4 @@
 | 2026-12-11 | 介面原型逐頁改成分化的 Vue 原型 app（`apps/web/prototype/`）：沒改的頁面直接用 app 的程式，改到哪頁才複製哪頁，Host 用假的；單檔 `prototype/ui-v2.html` 的畫面已全部搬進原型 app，單檔只在每個畫面確認兩邊一致後才標明「已移到原型 app」，標明之後只改原型 app | 一頁一個資料夾，平行開發少衝突；定稿後同一套 Vue 程式移回 app，不用重畫 |
 | 2026-12-13 | 單檔原型 `prototype/ui-v2.html` 凍結：開頭標明所有畫面已搬到原型 app，之後不再修改，設計只改原型 app | 畫面已逐一對照過；逐畫面標記沒有額外價值，兩份並存只會讓人改錯邊 |
 | 2026-12-18 | 本機 `pre-push` 的前端、原型、Rust 三條線同時跑，線內依序；Rust 測試有裝 nextest 就用它；`accept.mjs` 的路由走訪分給 4 個瀏覽器 context | 整輪從約 464 秒降到約 185 秒，檢查項目一個沒少；Rust 線內仍依序，因為 cargo 共用 `target/` 的鎖，原型的建置與瀏覽器檢查共用 `prototype/dist`，也不能同時跑 |
-| 2026-12-19 | 主題收斂成 4 組深淺配對（8 套），預設靜默深灰 | 原型比較後定案；靜默去掉正常狀態的顏色，只留琥珀與紅；拿掉色偏最重、容易和警告色撞色的櫻花，其餘舊主題由新配對取代；尚未發佈，不保留舊名稱 |
+| 2026-12-19 | 主題收斂成 4 組深淺配對（8 套），預設靜默深灰 | 原型比較後定案；靜默去掉正常狀態的顏色，只留琥珀與紅；拿掉色偏最重、容易和警告色撞色的櫻花，其餘舊主題由新配對取代；尚未發布，不保留舊名稱 |
