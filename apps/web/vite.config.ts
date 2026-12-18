@@ -54,6 +54,7 @@ const noPrototype: Plugin = {
               })
             },
           },
+          woff2Icons,
         ],
       },
     },
@@ -63,6 +64,30 @@ const noPrototype: Plugin = {
   },
   buildEnd() {
     if (asset) this.error(refusal(asset))
+  },
+}
+
+type Decl = { prop: string; value: string; remove(): void }
+type FontFace = { walkDecls(visit: (decl: Decl) => void): void }
+/** The icon font as woff2 only: every engine the toolkit runs in reads it (WebView2, OBS's Chromium, current browsers),
+ * and the package's EOT, WOFF, TTF and SVG copies only added about 800 KB to the build. */
+export const woff2Icons = {
+  postcssPlugin: 'woff2-icons',
+  Once(root: { source?: { input: { file?: string } }; walkAtRules(name: string, visit: (rule: FontFace) => void): void }) {
+    let found = false
+    root.walkAtRules('font-face', (rule) => {
+      const decls: Decl[] = []
+      rule.walkDecls((decl) => decls.push(decl))
+      if (!decls.some((d) => d.prop === 'font-family' && /^['"]?openicons['"]?$/.test(d.value))) return
+      found = true
+      const sources = decls.filter((d) => d.prop === 'src')
+      const woff2 = sources.at(-1)?.value.match(/url\([^)]*\.woff2[^)]*\)\s*format\(['"]woff2['"]\)/)?.[0]
+      if (!woff2) throw new Error('woff2-icons: the openicons @font-face no longer lists a woff2 source')
+      for (const d of sources.slice(0, -1)) d.remove()
+      sources.at(-1)!.value = woff2
+    })
+    // Without this, a renamed font family would ship the 800 KB again, unnoticed.
+    if (!found && /openicons/.test(root.source?.input.file ?? '')) throw new Error('woff2-icons: no openicons @font-face found in the icon stylesheet')
   },
 }
 
