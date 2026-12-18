@@ -163,3 +163,25 @@
     display: none;
   }
 }
+
+/* The look switch sits right of the navigation switch. */
+.proto-look {
+  left: calc(50% + 9rem);
+}
+.proto-look > div {
+  left: 0;
+  transform: none;
+  width: 16rem;
+}
+.proto-look hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--p-content-border-color);
+}
+
+/* A roomier type, to compare (prototype). */
+:root.proto-roomy body {
+  line-height: 1.7;
+  letter-spacing: 0.01em;
+}
