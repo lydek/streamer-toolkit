@@ -21,14 +21,7 @@ pub(crate) const BUILT_IN_VOLUME: u8 = 60;
 /// How long the built-in alert sound lasts: `apps/web/src/overlay/alerts/chime.wav`, made by
 /// `scripts/generate-chime.mjs`.
 pub(crate) const BUILT_IN_LENGTH: Duration = Duration::from_millis(1200);
-pub(crate) const ALERT_KINDS: [&str; 6] = [
-    "follow",
-    "subscribe",
-    "resubscribe",
-    "gift",
-    "cheer",
-    "raid",
-];
+pub(crate) const ALERT_KINDS: [&str; 6] = toolkit_core::events::alert_kind::ALL;
 
 /// What a slot plays.
 #[derive(Debug, Clone, PartialEq, Eq)]

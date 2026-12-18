@@ -2,24 +2,19 @@
 
 use std::time::Duration;
 
+use toolkit_core::events::alert_kind;
+
 /// The display seconds a broadcaster can choose.
 pub(crate) const SECONDS: [u8; 7] = [3, 5, 6, 9, 12, 15, 20];
 
-pub(crate) const KINDS: [&str; 6] = [
-    "follow",
-    "subscribe",
-    "resubscribe",
-    "gift",
-    "cheer",
-    "raid",
-];
+pub(crate) const KINDS: [&str; 6] = alert_kind::ALL;
 
 /// Resubs and cheers get longer by default: they may carry a message to read.
 pub(crate) const DEFAULT_SECONDS: u8 = 6;
 pub(crate) const LONG_DEFAULT_SECONDS: u8 = 9;
 
 pub(crate) fn long_by_default(kind: &str) -> bool {
-    matches!(kind, "resubscribe" | "cheer")
+    matches!(kind, alert_kind::RESUBSCRIBE | alert_kind::CHEER)
 }
 
 /// How long one alert shows.

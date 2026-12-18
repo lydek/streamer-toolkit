@@ -137,16 +137,28 @@ pub enum AlertKind {
     },
 }
 
+/// The alert kind names as payloads, sound slots and the activity log use them, each written once.
+pub mod alert_kind {
+    pub const FOLLOW: &str = "follow";
+    pub const SUBSCRIBE: &str = "subscribe";
+    pub const RESUBSCRIBE: &str = "resubscribe";
+    pub const GIFT: &str = "gift";
+    pub const CHEER: &str = "cheer";
+    pub const RAID: &str = "raid";
+    pub const ALL: [&str; 6] = [FOLLOW, SUBSCRIBE, RESUBSCRIBE, GIFT, CHEER, RAID];
+}
+
 impl AlertKind {
     /// The kind's name as payloads and sound slots use it, e.g. `follow`.
     pub fn name(&self) -> &'static str {
+        use alert_kind::*;
         match self {
-            Self::Follow => "follow",
-            Self::Subscribe { .. } => "subscribe",
-            Self::Resubscribe { .. } => "resubscribe",
-            Self::Gift { .. } => "gift",
-            Self::Cheer { .. } => "cheer",
-            Self::Raid { .. } => "raid",
+            Self::Follow => FOLLOW,
+            Self::Subscribe { .. } => SUBSCRIBE,
+            Self::Resubscribe { .. } => RESUBSCRIBE,
+            Self::Gift { .. } => GIFT,
+            Self::Cheer { .. } => CHEER,
+            Self::Raid { .. } => RAID,
         }
     }
 }

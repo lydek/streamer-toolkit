@@ -30,7 +30,7 @@ impl Record {
         let text = |m: String| (!m.is_empty()).then_some(m);
         let mut r = Record {
             twitch_message_id: alert.id,
-            kind: "follow",
+            kind: alert.kind.name(),
             user_id: alert.user_id,
             user_login: alert.user_login,
             user_name: alert.user_name,
@@ -48,7 +48,6 @@ impl Record {
         match alert.kind {
             AlertKind::Follow => {}
             AlertKind::Subscribe { tier, gifted } => {
-                r.kind = "subscribe";
                 r.tier = Some(tier);
                 r.gifted = gifted;
             }
@@ -57,23 +56,19 @@ impl Record {
                 months,
                 message,
             } => {
-                r.kind = "resubscribe";
                 r.tier = Some(tier);
                 r.months = Some(months);
                 r.message = text(message);
             }
             AlertKind::Gift { tier, count } => {
-                r.kind = "gift";
                 r.tier = Some(tier);
                 r.count = Some(count);
             }
             AlertKind::Cheer { bits, message } => {
-                r.kind = "cheer";
                 r.bits = Some(bits);
                 r.message = text(message);
             }
             AlertKind::Raid { viewers } => {
-                r.kind = "raid";
                 r.viewers = Some(viewers);
             }
         }
