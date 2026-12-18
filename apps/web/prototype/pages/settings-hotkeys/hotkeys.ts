@@ -2,19 +2,27 @@
 import { reactive, ref } from 'vue'
 import { at, grow, word } from '../../many'
 
-/** [target group, targets] and the module the action needs, as the old prototype's ACTIONS. */
+/** The demo's scenes, modes, sounds and counters, by target group. */
+export const TARGETS = {
+  scene: ['開場', '遊戲畫面', '遊戲畫面（小窗）', '聊天', '唱歌', '唱歌（無鏡頭）', '畫畫', '合作連線', '比賽畫面', '休息中', '技術問題', '結尾', '結尾名單', '測試用'],
+  mode: ['唱歌', '聊天', '休息'],
+  sound: ['歡呼', '拍手'],
+  counter: ['抽獎次數', '被抓包'],
+}
+
+/** The target group and the module each action needs, as the old prototype's ACTIONS. */
 export const ACTIONS = {
-  scene: { module: 'scene', group: 'scene', targets: ['開場', '遊戲畫面', '遊戲畫面（小窗）', '聊天', '唱歌', '唱歌（無鏡頭）', '畫畫', '合作連線', '比賽畫面', '休息中', '技術問題', '結尾', '結尾名單', '測試用'] },
-  mode: { module: 'scene', group: 'mode', targets: ['唱歌', '聊天', '休息'] },
+  scene: { module: 'scene', group: 'scene' },
+  mode: { module: 'scene', group: 'mode' },
   bgmToggle: { module: 'bgm' },
   bgmNext: { module: 'bgm' },
-  soundPlay: { module: 'sound', group: 'sound', targets: ['歡呼', '拍手'] },
+  soundPlay: { module: 'sound', group: 'sound' },
   soundStop: { module: 'sound' },
-  counterUp: { module: 'counter', group: 'counter', targets: ['抽獎次數', '被抓包'] },
-  counterDown: { module: 'counter', group: 'counter', targets: ['抽獎次數', '被抓包'] },
+  counterUp: { module: 'counter', group: 'counter' },
+  counterDown: { module: 'counter', group: 'counter' },
   rewardsPause: { module: 'rewards' },
   rewardsResume: { module: 'rewards' },
-} as const satisfies Record<string, { module: string; group?: string; targets?: readonly string[] }>
+} as const satisfies Record<string, { module: string; group?: keyof typeof TARGETS }>
 
 export type Action = keyof typeof ACTIONS
 
