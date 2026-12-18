@@ -76,6 +76,7 @@
         </ul>
         <div v-if="free.length" class="add">
           <Select
+            ref="addSelect"
             v-model="addPick"
             :options="free"
             :option-label="(k: Kind) => t(`rewards.drawer.kind.${k}`)"
@@ -139,6 +140,7 @@ const editing = ref<string>()
 const actionsHeading = ref<HTMLElement>()
 // The picker for a new action goes back to its prompt once the action is added.
 const addPick = ref<Kind | null>(null)
+const addSelect = ref<InstanceType<typeof Select>>()
 watch(addPick, (kind) => {
   if (!kind) return
   addPick.value = null
@@ -174,12 +176,17 @@ async function bind(kind: Kind | null) {
   editing.value = added.id
 }
 
-async function open(id: string) {
+/** `add`: open the list of actions to bind at once (from a reward that has none yet). */
+async function open(id: string, add = false) {
   shown.value = id
   editing.value = undefined
   // Show the content first: the close button's autofocus only counts when it is in the dialog as it opens.
   await nextTick()
   dialog.value?.open()
+  if (add) {
+    await nextTick()
+    addSelect.value?.show(true)
+  }
 }
 
 defineExpose({ open })

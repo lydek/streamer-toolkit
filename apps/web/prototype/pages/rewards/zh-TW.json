@@ -23,6 +23,7 @@
       "more": "到設定頁調整",
       "unbind": "解除綁定",
       "add": "＋ 綁定動作",
+      "addLabel": "{name}：綁定動作",
       "unset": "尚未選擇",
       "noCooldown": "不冷卻",
       "summary": "{cost} 點 · 冷卻 {cooldown}",

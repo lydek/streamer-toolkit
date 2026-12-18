@@ -49,7 +49,6 @@
               <td :data-label="t('rewardPlayback.sound')" v-if="showSounds">
                 <!-- Several sounds: one is picked at random for each redemption, never the same twice in a row. As the
                      old prototype, one sound reads as a plain menu and several as chips with a ＋. -->
-                <i v-if="soundsOf(row.id).length > 1" class="pi pi-arrow-right-arrow-left muted" aria-hidden="true"></i>
                 <MultiSelect
                   :class="{ random: soundsOf(row.id).length > 1 }"
                   :dropdown-icon="soundsOf(row.id).length > 1 ? 'pi pi-plus' : undefined"
@@ -78,7 +77,7 @@
                   @update:model-value="(id: string) => setMedia(row.id, id || null)"
                 />
               </td>
-              <td :data-label="t('screenTools.rules.position')" v-if="showMedia">
+              <td :data-label="t('screenTools.rules.position')" class="position-cell" v-if="showMedia">
                 <Select
                   :model-value="ruleOf(row.id)?.position ?? 'bottom_right'"
                   :options="POSITIONS"
@@ -463,6 +462,11 @@ if (showMedia.value) {
   max-width: 10.5rem;
 }
 
+/* One width for every position, whatever its label, so the column lines up. */
+.playback-table td.position-cell :deep(.p-select) {
+  width: 7rem;
+}
+
 /* A video's name carries its file name: the select takes what the other columns leave, and its value never widens
    the table. */
 .playback-table td.media-cell {
@@ -479,6 +483,14 @@ if (showMedia.value) {
 @container view (min-width: 60rem) {
   .volume {
     min-width: 9rem;
+  }
+}
+
+/* The reward's column keeps its width whether or not a row carries the settle note, so the switch at the top does not
+   move the columns. */
+@container view (min-width: 45.01rem) {
+  .playback-table tbody th[scope='row'] {
+    width: 13rem;
   }
 }
 
