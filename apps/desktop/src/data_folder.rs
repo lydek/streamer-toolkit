@@ -15,6 +15,27 @@ pub const DEV_MARKER: &str = "dev-folder";
 /// Lets a dev build open a non-empty folder it did not create (e.g. a copy of release data). Never marks it.
 pub const ALLOW_RELEASE_DATA: &str = "--allow-release-data";
 
+/// Failures of this module that the system does not report; carried inside an `io::Error` so the dialog can word
+/// each one (`text::data_folder_unusable`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Fault {
+    PathRequired,
+    NoExeFolder,
+    InstanceBusy,
+}
+
+impl std::fmt::Display for Fault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::PathRequired => "--data-dir needs a path",
+            Self::NoExeFolder => "executable has no folder",
+            Self::InstanceBusy => "instance-id is being written by another copy",
+        })
+    }
+}
+
+impl std::error::Error for Fault {}
+
 /// What a dev build found in the data folder.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FolderState {
@@ -88,15 +109,15 @@ pub fn has_flag(flag: &str) -> bool {
 pub fn resolve() -> io::Result<PathBuf> {
     let args: Vec<String> = env::args().collect();
     if let Some(i) = args.iter().position(|a| a == "--data-dir") {
-        let dir = args.get(i + 1).ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "--data-dir needs a path")
-        })?;
+        let dir = args
+            .get(i + 1)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, Fault::PathRequired))?;
         return std::path::absolute(dir);
     }
     let exe_dir = env::current_exe()?
         .parent()
         .map(Path::to_path_buf)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "executable has no folder"))?;
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, Fault::NoExeFolder))?;
     Ok(exe_dir.join("data"))
 }
 
@@ -151,7 +172,7 @@ pub fn instance_id(dir: &Path) -> io::Result<String> {
             }
             Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "instance-id is being written by another copy",
+                Fault::InstanceBusy,
             ))
         }
         Err(e) => Err(e),

@@ -6,9 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use sqlx::SqlitePool;
+pub use sqlx::{SqlitePool, migrate::MigrateError};
 use sqlx::{
-    migrate::{MigrateError, Migration, Migrator},
+    migrate::{Migration, Migrator},
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
 };
 use toolkit_core::time::Timestamp;
