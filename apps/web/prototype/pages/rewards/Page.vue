@@ -49,7 +49,14 @@
                   class="count"
                   @click="openDrawer(r)"
                 />
-                <span v-else class="muted">{{ t('rewards.unused') }}</span>
+                <Button
+                  v-else
+                  :label="t('rewards.drawer.add')"
+                  :aria-label="t('rewards.drawer.addLabel', { name: r.title })"
+                  text
+                  class="count"
+                  @click="openDrawer(r, true)"
+                />
               </td>
               <template v-if="r.manageable">
                 <td :data-label="t('rewards.state.heading')">
@@ -201,7 +208,7 @@ const catalog = computed<Catalog>(() => ({
   counter: counters.value.map((c) => ({ value: c.id, label: c.name })),
 }))
 
-const openDrawer = (r: Reward) => drawer.value?.open(r.id)
+const openDrawer = (r: Reward, add = false) => drawer.value?.open(r.id, add)
 
 function edit(r?: Reward) {
   dialog.value?.open(r, titles.value, r ? usedBy(r.id) : [])
