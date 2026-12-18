@@ -1,6 +1,7 @@
 // Looks to compare for eyes that tire of the screen (prototype only): new dark palettes beside the app's own themes, and
 // a roomier type. Each choice applies at once and is kept in localStorage; nothing here reaches the app's theme setting.
 import { ref, watch } from 'vue'
+import { paintedTheme } from '../src/admin/theme'
 import { THEMES, type ThemeColors, type ThemeId, applyTheme, themeVars } from '../src/admin/themes'
 
 const status = { pink: '#e58fbd', teal: '#5cc9bd', onYellow: '#2a2205' }
@@ -39,9 +40,10 @@ const warm: ThemeColors = {
 const calmSlate: ThemeColors = {
   scheme: 'dark',
   s0: '#e6e9f0', s300: '#c5cbd8', s400: '#9ca4b5', s500: '#6e7688', s600: '#495062',
-  s700: '#353b4a', s800: '#292e3b', s900: '#1f232e', s950: '#14171f',
+  // The lightness steps of 靜默中性 with a faint slate cast: the first try's blue ran together with the blue tile icons.
+  s700: '#393e4a', s800: '#2b2f39', s900: '#20232b', s950: '#101116',
   primary: '#bfa8ec', primary600: '#967cc9', onPrimary: '#19112b',
-  green: '#6ec792', yellow: '#dfc16e', red: '#e58e8e', blue: '#7ea8de', pink: '#dc8fb6', teal: '#5cbeb2', onYellow: '#241d06',
+  green: '#6ec792', yellow: '#dfc16e', red: '#e58e8e', blue: '#6e93c4', pink: '#dc8fb6', teal: '#5cbeb2', onYellow: '#241d06',
 }
 
 const studioWarm: ThemeColors = {
@@ -56,8 +58,9 @@ const studioWarm: ThemeColors = {
  *  amber (waiting) and red (failed) stand out. The accent is a light grey, for the current tab and the main button. */
 const quiet: ThemeColors = {
   scheme: 'dark',
-  s0: '#e4e4e7', s300: '#c4c4ca', s400: '#9a9aa3', s500: '#71717a', s600: '#52525b',
-  s700: '#2e2e33', s800: '#252529', s900: '#1c1c1f', s950: '#141416',
+  // The page sits one step lower so cards stand off it (s900/s950 1.19, borders s700/s900 1.38).
+  s0: '#e6e6ea', s300: '#c7c7cf', s400: '#a3a3ad', s500: '#767680', s600: '#55555f',
+  s700: '#383840', s800: '#2c2c33', s900: '#212126', s950: '#101013',
   primary: '#d4d4d8', primary600: '#a1a1aa', onPrimary: '#18181b',
   green: '#a1a1aa', yellow: '#d9b36c', red: '#e08a8a', blue: '#a1a1aa', pink: '#a1a1aa', teal: '#a1a1aa', onYellow: '#241d06',
 }
@@ -77,10 +80,19 @@ export const PALETTES = [
 ] as const
 export type PaletteId = (typeof PALETTES)[number]['id']
 
+// Fonts beside the ones the system has: files in fonts-trial/ named <family>-<weight>.<ext> (git-ignored, see its .gitignore).
+const trialFiles = import.meta.glob('./fonts-trial/*.{woff2,otf,ttf}', { query: '?url', import: 'default', eager: true }) as Record<string, string>
+const TRIALS = [
+  { id: 'lineseed', label: 'LINE Seed TW', hint: '微圓角黑體，400／700' },
+  { id: 'gensen', label: '源泉圓體 TW', hint: '圓體，400／700' },
+  { id: 'huninn', label: 'jf open 粉圓', hint: '圓體，只有一個字重' },
+].filter((t) => Object.keys(trialFiles).some((f) => f.includes(`/${t.id}-`)))
 export const FONTS = [
   { id: 'off', label: '字體：微軟正黑' },
   { id: 'noto', label: '字體：Noto Sans TC', hint: '本機已安裝，有 500 字重' },
+  ...TRIALS.map((t) => ({ id: t.id, label: `字體：${t.label}`, hint: t.hint })),
 ] as const
+export type FontId = (typeof FONTS)[number]['id']
 
 export const ROOMY = [
   { id: 'off', label: '字距行距：原樣' },
@@ -91,13 +103,16 @@ const read = <T extends string>(key: string, ok: readonly T[], fallback: T) => {
   const v = localStorage.getItem(key) as T | null
   return v && ok.includes(v) ? v : fallback
 }
-export const palette = ref<PaletteId>(read('proto.palette', PALETTES.map((p) => p.id), 'default'))
-export const font = ref<'off' | 'noto'>(read('proto.font', ['off', 'noto'], 'off'))
+// The pick of the comparison (2026-12-19): 靜默中性 with LINE Seed TW, where its files are on this computer.
+export const palette = ref<PaletteId>(read('proto.palette', PALETTES.map((p) => p.id), 'quiet'))
+const FIRST_FONT: FontId = FONTS.some((f) => f.id === 'lineseed') ? 'lineseed' : 'off'
+export const font = ref<FontId>(read('proto.font', FONTS.map((f) => f.id), FIRST_FONT))
 export const roomy = ref<'off' | 'on'>(read('proto.roomy', ['off', 'on'], 'off'))
 
 function paint() {
   const root = document.documentElement
   const found = PALETTES.find((p) => p.id === palette.value)
+  root.classList.toggle('proto-plain-icons', !!found && found.id !== 'default')
   if (!found || found.id === 'default') return false
   if ('colors' in found) {
     applyTheme('graphite')
@@ -115,12 +130,26 @@ const wanted = () => {
   return document.documentElement.style.getPropertyValue('--p-surface-950') === expected
 }
 
+const loaded = new Set<string>()
+/** Fetches a trial font's files the first time it is chosen, not for every page load. */
+function loadTrial(id: string) {
+  if (loaded.has(id)) return
+  loaded.add(id)
+  for (const [file, url] of Object.entries(trialFiles)) {
+    const [, name, weight] = /\/(\w+)-(\d+)\./.exec(file) ?? []
+    if (name === id) void new FontFace(`trial-${id}`, `url(${url})`, { weight }).load().then((f) => document.fonts.add(f))
+  }
+}
+
 export function startLooks() {
   const root = document.documentElement
   watch(palette, (id) => {
     localStorage.setItem('proto.palette', id)
-    if (id === 'default') applyTheme('lavender')
-    else paint()
+    // The app's own theme back, as 設定 saved it.
+    if (id === 'default') {
+      root.classList.remove('proto-plain-icons')
+      applyTheme(paintedTheme.value as ThemeId)
+    } else paint()
   })
   watch(
     roomy,
@@ -134,7 +163,11 @@ export function startLooks() {
     font,
     (v) => {
       localStorage.setItem('proto.font', v)
-      root.classList.toggle('proto-noto', v === 'noto')
+      if (v === 'off') delete root.dataset.font
+      else {
+        root.dataset.font = v
+        loadTrial(v)
+      }
     },
     { immediate: true },
   )
