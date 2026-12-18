@@ -18,10 +18,10 @@
     <Button v-if="expanded" class="shown-less" :label="t('shownList.less')" text size="small" @click="collapse" />
     <div v-if="$slots.action" class="shown-action"><slot name="action" /></div>
   </div>
-  <a v-if="skippable" class="skip-list" :href="`#${endId}`" @click.prevent="end?.focus()">{{ t('shownList.skip') }}</a>
-  <slot :items="shown" />
-  <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
-  <span v-if="skippable" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
+  <SkipList :rows="skip ? shown.length : 0">
+    <slot :items="shown" />
+    <p v-if="find === undefined && needle && !matched.length" class="shown-none" role="status">{{ t('shownList.none') }}</p>
+  </SkipList>
   <div v-if="!whole && matched.length > FIRST" ref="more" class="shown-more">
     <Button :label="moreLabel" text size="small" :aria-expanded="expanded" @click="rest > 0 ? showMore() : collapse()" />
     <Button v-if="expanded && rest > 0" :label="t('shownList.less')" text size="small" @click="collapse" />
@@ -31,8 +31,9 @@
 <script setup lang="ts" generic="T">
 import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
-import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SkipList from './SkipList.vue'
 
 const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
@@ -65,8 +66,6 @@ const limit = ref(FIRST)
 // An item revealed far down the list, drawn on its own instead of with every row above it.
 const revealed = shallowRef<(item: T) => boolean>()
 const more = ref<HTMLElement>()
-const end = ref<HTMLElement>()
-const endId = useId()
 const needle = computed(() => (props.find ?? query.value).trim().toLowerCase())
 watch(
   () => props.find,
@@ -88,7 +87,6 @@ const shown = computed(() => {
   return props.items.filter((i) => open.has(i) || props.keep?.(i) || revealed.value?.(i))
 })
 const expanded = computed(() => !props.whole && limit.value > FIRST && matched.value.length > FIRST)
-const skippable = computed(() => props.skip && shown.value.length > SEARCH_ABOVE)
 const rest = computed(() => matched.value.length - limit.value)
 const moreLabel = computed(() => {
   if (rest.value > STEP) return t('shownList.more', { n: STEP })
@@ -167,22 +165,6 @@ defineExpose({
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   text-align: center;
-}
-
-/* Out of sight until it has the keyboard focus. */
-.skip-list {
-  display: table;
-  margin: 0.5rem 0.75rem 0;
-}
-
-.skip-list:not(:focus) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .shown-more {

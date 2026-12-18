@@ -587,21 +587,27 @@ const scrolled = ref(false)
 // A large text size, in a window that would pin a page's title at 100%, keeps only the first row while the page is
 // scrolled: the tabs are clipped away, not removed, so nothing moves. A phone's tabs are the bottom bar.
 const compactAt = ref<number | null>(null)
+let barHeight = ''
 function setBarHeight() {
-  document.documentElement.style.setProperty('--appbar-h', `${compactAt.value ?? bar.value?.offsetHeight ?? 0}px`)
+  const height = `${compactAt.value ?? bar.value?.offsetHeight ?? 0}px`
+  // Written only when it changes: a write on every scroll event would lay the page out again before the next read.
+  if (height === barHeight) return
+  barHeight = height
+  document.documentElement.style.setProperty('--appbar-h', height)
 }
 function onScroll() {
   scrolled.value = window.scrollY > 0
   const el = bar.value
   const tabs = tabsEl.value
+  // The cheap checks first; the computed text size last.
   const compact =
     !!el &&
     !!tabs &&
-    !canPinTop() &&
-    innerHeight >= 42 * 16 &&
     !phone.matches &&
     tabBar.position !== 'bottom' &&
-    window.scrollY > el.offsetHeight
+    innerHeight >= 42 * 16 &&
+    window.scrollY > el.offsetHeight &&
+    !canPinTop()
   compactAt.value = compact ? tabs.offsetTop : null
   setBarHeight()
 }

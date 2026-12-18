@@ -1,5 +1,5 @@
-<!-- Above a table while rows are ticked, on screen or not: how many, and deleting the ones on screen after a second
-     press. While that runs, how far it is and a way to stop it. -->
+<!-- Above a table while rows are ticked, on screen or not: how many, and deleting the ones on screen once a dialog
+     confirms it. While that runs, how far it is and a way to stop it. -->
 <template>
   <div v-if="count || away || progress" ref="root" class="bulk" role="group" :aria-label="summary">
     <template v-if="progress">
@@ -8,24 +8,26 @@
     </template>
     <template v-else>
       <span role="status">{{ summary }}</span>
-      <template v-if="asking">
-        <Button :label="t('bulk.cancel')" icon="pi pi-times" text size="small" @click="cancel" />
-        <Button ref="confirmButton" :label="t('bulk.confirm', { n: count })" icon="pi pi-trash" severity="danger" size="small" data-bulk-confirm @click="confirm" />
-      </template>
-      <template v-else>
-        <!-- A narrow page has no column headings, so no select-all there. -->
-        <Button v-if="!all" :label="t('bulk.all')" text size="small" @click="selectAll" />
-        <Button :label="t('bulk.clear')" text size="small" data-bulk-clear @click="emit('clear')" />
-        <Button :label="t('bulk.delete')" icon="pi pi-trash" severity="danger" text size="small" :disabled="!count" data-bulk-delete @click="ask" />
-      </template>
+      <!-- A narrow page has no column headings, so no select-all there. -->
+      <Button v-if="!all" :label="t('bulk.all')" text size="small" @click="selectAll" />
+      <Button :label="t('bulk.clear')" text size="small" data-bulk-clear @click="emit('clear')" />
+      <Button :label="t('bulk.delete')" icon="pi pi-trash" severity="danger" text size="small" :disabled="!count" data-bulk-delete @click="ask" />
     </template>
   </div>
+  <BulkConfirm
+    v-model:asking="asking"
+    :title="t('bulk.confirm', { n: count })"
+    :confirm-label="t('bulk.delete')"
+    :cancel-label="t('bulk.cancel')"
+    @confirm="emit('delete')"
+  />
 </template>
 
 <script setup lang="ts">
 import Button from 'openvue/button'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BulkConfirm from './BulkConfirm.vue'
 
 /**
  * `count`: ticked rows on screen. `away`: ticked rows that are not. `ticks`: which rows are ticked, to tell another set of
@@ -39,7 +41,6 @@ const summary = computed(() =>
   props.away ? t('bulk.selectedAway', { n: props.count + props.away, m: props.away }) : t('bulk.selected', { n: props.count }),
 )
 const asking = ref(false)
-const confirmButton = ref<{ $el: HTMLElement }>()
 const stopButton = ref<{ $el: HTMLElement }>()
 const root = ref<HTMLElement>()
 // Another set of rows is another question.
@@ -60,19 +61,8 @@ async function selectAll() {
   await nextTick()
   root.value?.querySelector<HTMLElement>('[data-bulk-clear]')?.focus()
 }
-async function cancel() {
-  asking.value = false
-  await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-bulk-delete]')?.focus()
-}
-async function ask() {
+function ask() {
   asking.value = true
-  await nextTick()
-  confirmButton.value?.$el.focus()
-}
-function confirm() {
-  asking.value = false
-  emit('delete')
 }
 </script>
 

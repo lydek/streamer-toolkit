@@ -22,23 +22,23 @@
       <Button :label="t('bulkRows.clear')" text size="small" data-bulk-clear @click="clear" />
     </div>
   </div>
-  <!-- Not drawn until asked for: its 刪除 would otherwise be on the page beside the row dialog's. -->
-  <AppDialog v-if="asking" ref="dialog" class="sheet" :aria-labelledby="titleId" @close="asking = false">
-    <h2 :id="titleId">{{ t('bulkRows.deleteTitle', { n: picked.length }) }}</h2>
-    <div class="buttons sheet-actions">
-      <Button :label="t('bulkRows.delete')" severity="danger" data-bulk-confirm :disabled="!!progress" @click="confirmed" />
-      <Button :label="t('features.cancel')" text autofocus @click="dialog?.close()" />
-    </div>
-  </AppDialog>
+  <BulkConfirm
+    v-model:asking="asking"
+    :title="t('bulkRows.deleteTitle', { n: picked.length })"
+    :confirm-label="t('bulkRows.delete')"
+    :cancel-label="t('features.cancel')"
+    :disabled="!!progress"
+    @confirm="confirmed"
+  />
 </template>
 
 <script setup lang="ts" generic="T extends { id: string; enabled: boolean }">
 import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
-import AppDialog from './AppDialog.vue'
+import BulkConfirm from './BulkConfirm.vue'
 import { ApiError } from './api'
 import { errorToast } from './toasts'
 
@@ -56,8 +56,6 @@ const selected = defineModel<Set<string>>('selected', { required: true })
 const { t } = useI18n()
 const toast = useToast()
 const root = ref<HTMLElement>()
-const dialog = ref<InstanceType<typeof AppDialog>>()
-const titleId = useId()
 const stopButton = ref<{ $el: HTMLElement }>()
 // How far the requests under way have got.
 const progress = ref<{ done: number; total: number }>()
@@ -125,15 +123,12 @@ async function run(rows: T[], act: (item: T) => Promise<unknown>) {
   await moveFocus()
 }
 
-async function ask() {
+function ask() {
   asking.value = true
-  await nextTick()
-  dialog.value?.open()
 }
 
 function confirmed() {
   const rows = [...picked.value]
-  dialog.value?.close()
   void run(rows, props.remove)
 }
 </script>

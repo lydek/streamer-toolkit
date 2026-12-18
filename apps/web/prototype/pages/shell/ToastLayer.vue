@@ -27,6 +27,8 @@ import { cappedToasts, type ShownToast } from '../../../src/admin/toasts'
 
 const { t } = useI18n()
 // OpenVue's Toast keeps what it draws in `messages` and has no limit of its own.
+// shortcut: this rewrites OpenVue's internal `messages`, which an upgrade may rename; ToastLayer.test.ts fails then,
+// and the merge and cap move to a wrapper around `toast.add`.
 const toast = useTemplateRef<{ messages: ShownToast[] }>('toast')
 watch(
   () => toast.value?.messages,

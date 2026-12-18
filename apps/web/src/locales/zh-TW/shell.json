@@ -521,18 +521,18 @@
   "shownList": { "all": "顯示全部（{n}）", "more": "再顯示 {n} 筆", "less": "收合", "none": "找不到符合的項目", "skip": "跳過清單", "end": "清單結束", "search": { "roles": "搜尋身分組", "commands": "搜尋指令", "timers": "搜尋定時訊息", "rewards": "搜尋獎勵", "rewardPlayback": "搜尋獎勵", "avatar": "搜尋互動", "hotkeys": "搜尋快捷鍵", "outfits": "搜尋服裝", "alerts": "搜尋事件" } },
   "bulk": {
     "selected": "已選 {n} 筆",
-    "selectedAway": "已選 {n}（{m} 筆不在本頁）",
+    "selectedAway": "已選 {n}（{m} 筆未顯示）",
     "progress": "{done}／{total}",
     "all": "全選",
     "clear": "取消選取",
     "delete": "刪除",
-    "confirm": "確定刪除 {n} 筆",
+    "confirm": "刪除選取的 {n} 筆？",
     "cancel": "取消",
     "row": "選取「{name}」",
     "failed": "{n} 筆沒刪掉：{reason}"
   },
   "loadFailed": { "retry": "重試" },
-  "bulkRows": { "picked": "已選 {n} 筆", "pickedHidden": "已選 {n}（{m} 筆不在本頁）", "progress": "{done}／{total}", "stop": "取消", "all": "全選", "clear": "取消選取", "disable": "停用", "delete": "刪除", "deleteTitle": "刪除選取的 {n} 筆？", "failed": "{n} 筆沒有完成：{why}", "pick": "選取 {name}" },
+  "bulkRows": { "picked": "已選 {n} 筆", "pickedHidden": "已選 {n}（{m} 筆未顯示）", "progress": "{done}／{total}", "stop": "取消", "all": "全選", "clear": "取消選取", "disable": "停用", "delete": "刪除", "deleteTitle": "刪除選取的 {n} 筆？", "failed": "{n} 筆沒有完成：{why}", "pick": "選取 {name}" },
   "port": {
     "heading": "連接埠被佔用",
     "explain": "Host 無法使用目前的連接埠。請輸入新的連接埠，OBS 裡的網址也要一起更新。",
