@@ -37,3 +37,25 @@ pub fn is_twitch_image(url: &str) -> bool {
             c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\')
         })
 }
+
+/// Twitch OAuth scope strings, each written once. Integrations lists them for sign-in and EventSub; the Host
+/// checks them before a Helix call.
+pub mod scopes {
+    pub const USER_READ_CHAT: &str = "user:read:chat";
+    pub const MODERATOR_READ_FOLLOWERS: &str = "moderator:read:followers";
+    pub const CHANNEL_READ_SUBSCRIPTIONS: &str = "channel:read:subscriptions";
+    pub const CHANNEL_READ_REDEMPTIONS: &str = "channel:read:redemptions";
+    pub const BITS_READ: &str = "bits:read";
+    pub const CHANNEL_MANAGE_BROADCAST: &str = "channel:manage:broadcast";
+    pub const CHANNEL_MANAGE_REDEMPTIONS: &str = "channel:manage:redemptions";
+    pub const CHANNEL_MANAGE_POLLS: &str = "channel:manage:polls";
+    pub const CHANNEL_MANAGE_PREDICTIONS: &str = "channel:manage:predictions";
+    pub const USER_WRITE_CHAT: &str = "user:write:chat";
+    pub const MODERATOR_MANAGE_CHAT_MESSAGES: &str = "moderator:manage:chat_messages";
+    pub const MODERATOR_MANAGE_BANNED_USERS: &str = "moderator:manage:banned_users";
+    pub const MODERATION_READ: &str = "moderation:read";
+    pub const CHANNEL_READ_VIPS: &str = "channel:read:vips";
+    pub const MODERATOR_MANAGE_SHOUTOUTS: &str = "moderator:manage:shoutouts";
+    pub const CHANNEL_MANAGE_RAIDS: &str = "channel:manage:raids";
+    pub const USER_READ_FOLLOWS: &str = "user:read:follows";
+}

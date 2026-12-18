@@ -7,8 +7,9 @@ use super::*;
 use crate::contests::ContestPayload;
 use toolkit_core::{events::Contest, settings::PollTemplate};
 
-const SCOPE: &str = "channel:manage:polls";
-const PREDICTION_SCOPE: &str = "channel:manage:predictions";
+use toolkit_core::twitch::scopes;
+const SCOPE: &str = scopes::CHANNEL_MANAGE_POLLS;
+const PREDICTION_SCOPE: &str = scopes::CHANNEL_MANAGE_PREDICTIONS;
 /// Twitch's limits for a prediction.
 const PREDICTION_TITLE_MAX_CHARS: usize = 45;
 const OUTCOMES: std::ops::RangeInclusive<usize> = 2..=10;

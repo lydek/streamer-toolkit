@@ -308,7 +308,10 @@ impl TwitchAuth {
         let (status, _) = self
             .form(
                 "device",
-                &[("client_id", client_id), ("scopes", "user:read:chat")],
+                &[
+                    ("client_id", client_id),
+                    ("scopes", toolkit_core::twitch::scopes::USER_READ_CHAT),
+                ],
             )
             .await?;
         match status {

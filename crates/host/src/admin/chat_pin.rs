@@ -18,7 +18,8 @@ use tokio::{
 };
 use toolkit_core::bus::{Event, EventBus};
 
-const SCOPE: &str = "moderator:manage:chat_messages";
+use toolkit_core::twitch::scopes;
+const SCOPE: &str = scopes::MODERATOR_MANAGE_CHAT_MESSAGES;
 const PINNED_EVENT: &str = "chat.pinned";
 const PINNED_VERSION: u32 = 1;
 /// How soon a pin made or removed elsewhere shows, while live; also the first wait after a failed read.

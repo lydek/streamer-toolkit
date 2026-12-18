@@ -20,7 +20,8 @@ use super::{
 };
 
 /// The bot only speaks.
-const BOT_SCOPES: &[&str] = &["user:write:chat"];
+use toolkit_core::twitch::scopes;
+const BOT_SCOPES: &[&str] = &[scopes::USER_WRITE_CHAT];
 /// How often the bot's token is checked: Twitch asks apps to validate hourly.
 const REVALIDATE: Duration = Duration::from_secs(60 * 60);
 

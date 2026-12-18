@@ -13,6 +13,7 @@ use toolkit_core::events::{
     Contest, Fragment, RedemptionChange, RedemptionStatus, SharedChannel, StreamChange,
     TwitchBadge,
 };
+use toolkit_core::twitch::scopes;
 
 use super::{
     auth::AuthError,
@@ -46,36 +47,64 @@ const PREDICTION_END: &str = "channel.prediction.end";
 /// Subscriptions besides chat: type, version and the scope it needs. Raids and the stream's start and end need
 /// none, so they cost 1 each of the `max_total_cost` of 10; the others are authorized by the broadcaster and cost 0.
 const OTHER_SUBSCRIPTIONS: &[(&str, &str, Option<&str>)] = &[
-    ("channel.follow", "2", Some("moderator:read:followers")),
-    ("channel.subscribe", "1", Some("channel:read:subscriptions")),
+    (
+        "channel.follow",
+        "2",
+        Some(scopes::MODERATOR_READ_FOLLOWERS),
+    ),
+    (
+        "channel.subscribe",
+        "1",
+        Some(scopes::CHANNEL_READ_SUBSCRIPTIONS),
+    ),
     (
         "channel.subscription.message",
         "1",
-        Some("channel:read:subscriptions"),
+        Some(scopes::CHANNEL_READ_SUBSCRIPTIONS),
     ),
     (
         "channel.subscription.gift",
         "1",
-        Some("channel:read:subscriptions"),
+        Some(scopes::CHANNEL_READ_SUBSCRIPTIONS),
     ),
-    ("channel.cheer", "1", Some("bits:read")),
+    ("channel.cheer", "1", Some(scopes::BITS_READ)),
     ("channel.raid", "1", None),
-    (REDEMPTION_ADD, "1", Some("channel:read:redemptions")),
-    (REDEMPTION_UPDATE, "1", Some("channel:read:redemptions")),
+    (REDEMPTION_ADD, "1", Some(scopes::CHANNEL_READ_REDEMPTIONS)),
+    (
+        REDEMPTION_UPDATE,
+        "1",
+        Some(scopes::CHANNEL_READ_REDEMPTIONS),
+    ),
     (STREAM_ONLINE, "1", None),
     (STREAM_OFFLINE, "1", None),
     // The same scope as chat itself.
-    (CHAT_DELETE, "1", Some("user:read:chat")),
-    (CHAT_CLEAR_USER, "1", Some("user:read:chat")),
-    (CHAT_CLEAR, "1", Some("user:read:chat")),
+    (CHAT_DELETE, "1", Some(scopes::USER_READ_CHAT)),
+    (CHAT_CLEAR_USER, "1", Some(scopes::USER_READ_CHAT)),
+    (CHAT_CLEAR, "1", Some(scopes::USER_READ_CHAT)),
     // Only once 投票與預測 asked for it (a feature scope).
-    (POLL_BEGIN, "1", Some("channel:manage:polls")),
-    (POLL_PROGRESS, "1", Some("channel:manage:polls")),
-    (POLL_END, "1", Some("channel:manage:polls")),
-    (PREDICTION_BEGIN, "1", Some("channel:manage:predictions")),
-    (PREDICTION_PROGRESS, "1", Some("channel:manage:predictions")),
-    (PREDICTION_LOCK, "1", Some("channel:manage:predictions")),
-    (PREDICTION_END, "1", Some("channel:manage:predictions")),
+    (POLL_BEGIN, "1", Some(scopes::CHANNEL_MANAGE_POLLS)),
+    (POLL_PROGRESS, "1", Some(scopes::CHANNEL_MANAGE_POLLS)),
+    (POLL_END, "1", Some(scopes::CHANNEL_MANAGE_POLLS)),
+    (
+        PREDICTION_BEGIN,
+        "1",
+        Some(scopes::CHANNEL_MANAGE_PREDICTIONS),
+    ),
+    (
+        PREDICTION_PROGRESS,
+        "1",
+        Some(scopes::CHANNEL_MANAGE_PREDICTIONS),
+    ),
+    (
+        PREDICTION_LOCK,
+        "1",
+        Some(scopes::CHANNEL_MANAGE_PREDICTIONS),
+    ),
+    (
+        PREDICTION_END,
+        "1",
+        Some(scopes::CHANNEL_MANAGE_PREDICTIONS),
+    ),
 ];
 
 pub(super) type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;

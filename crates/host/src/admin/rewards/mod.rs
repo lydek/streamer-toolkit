@@ -14,7 +14,8 @@ pub(crate) use settle::*;
 pub(crate) use takeover::*;
 
 /// Asked for before any write, so a Twitch 403 afterwards means the reward is not the toolkit's.
-const MANAGE_SCOPE: &str = "channel:manage:redemptions";
+use toolkit_core::twitch::scopes;
+const MANAGE_SCOPE: &str = scopes::CHANNEL_MANAGE_REDEMPTIONS;
 
 /// A custom reward. `title` and `prompt` are raw Twitch text.
 #[derive(Clone, Serialize, ToSchema)]

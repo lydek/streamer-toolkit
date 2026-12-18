@@ -7,28 +7,30 @@ pub mod helix;
 pub mod irc;
 pub mod streams;
 
+use toolkit_core::twitch::scopes::*;
+
 /// Scopes requested at login. A stored token missing any of them (issued before one was added) asks the user
 /// to sign in again.
 pub const MVP_SCOPES: &[&str] = &[
-    "user:read:chat",
-    "moderator:read:followers",
-    "channel:read:subscriptions",
-    "channel:read:redemptions",
-    "bits:read",
+    USER_READ_CHAT,
+    MODERATOR_READ_FOLLOWERS,
+    CHANNEL_READ_SUBSCRIPTIONS,
+    CHANNEL_READ_REDEMPTIONS,
+    BITS_READ,
 ];
 
 /// Scopes a feature may add when it is first turned on (docs/decisions.md Twitch scope); anything else is refused.
 pub const FEATURE_SCOPES: &[&str] = &[
-    "channel:manage:broadcast",
-    "channel:manage:redemptions",
-    "channel:manage:polls",
-    "channel:manage:predictions",
-    "user:write:chat",
-    "moderator:manage:chat_messages",
-    "moderator:manage:banned_users",
-    "moderation:read",
-    "channel:read:vips",
-    "moderator:manage:shoutouts",
-    "channel:manage:raids",
-    "user:read:follows",
+    CHANNEL_MANAGE_BROADCAST,
+    CHANNEL_MANAGE_REDEMPTIONS,
+    CHANNEL_MANAGE_POLLS,
+    CHANNEL_MANAGE_PREDICTIONS,
+    USER_WRITE_CHAT,
+    MODERATOR_MANAGE_CHAT_MESSAGES,
+    MODERATOR_MANAGE_BANNED_USERS,
+    MODERATION_READ,
+    CHANNEL_READ_VIPS,
+    MODERATOR_MANAGE_SHOUTOUTS,
+    CHANNEL_MANAGE_RAIDS,
+    USER_READ_FOLLOWS,
 ];

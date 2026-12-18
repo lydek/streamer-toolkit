@@ -7,9 +7,10 @@ use super::*;
 use axum::extract::{Query, rejection::QueryRejection};
 use utoipa::IntoParams;
 
-const MODERATORS_SCOPE: &str = "moderation:read";
-const VIPS_SCOPE: &str = "channel:read:vips";
-const SUBSCRIBERS_SCOPE: &str = "channel:read:subscriptions";
+use toolkit_core::twitch::scopes;
+const MODERATORS_SCOPE: &str = scopes::MODERATION_READ;
+const VIPS_SCOPE: &str = scopes::CHANNEL_READ_VIPS;
+const SUBSCRIBERS_SCOPE: &str = scopes::CHANNEL_READ_SUBSCRIPTIONS;
 const PAGE_SIZE: u32 = 50;
 const PAGE_MAX: u32 = 200;
 /// Far more pages (of 100) than any channel's lists need; a cursor that never ends stops here.
