@@ -5,7 +5,7 @@
   <nav ref="root" class="crumb" :aria-label="t('nav.label')" @keydown.esc="close(true)" @focusout="onFocusOut">
     <ol>
       <li>
-        <button type="button" class="seg" :aria-expanded="openKey === 'g'" aria-haspopup="true" @click="toggle('g', $event)">
+        <button type="button" class="seg" :aria-expanded="openKey === 'g'" @click="toggle('g', $event)">
           <i :class="group?.icon ?? 'pi pi-home'" aria-hidden="true"></i><span class="label">{{ group ? t(`nav.groups.${group.id}`) : t('nav.groups.home') }}</span>
           <!-- What waits in the other groups, so it shows from any page. -->
           <PendingCount :n="elsewhere" />
@@ -24,12 +24,12 @@
       </li>
       <li v-for="s in segments" :key="s.key">
         <span class="slash" aria-hidden="true">/</span>
-        <button type="button" class="seg" :aria-expanded="openKey === s.key" aria-haspopup="true" @click="toggle(s.key, $event)">
+        <button type="button" class="seg" :aria-expanded="openKey === s.key" @click="toggle(s.key, $event)">
           <span class="label">{{ s.here }}</span><i class="pi pi-angle-down caret" aria-hidden="true"></i>
         </button>
         <ul v-if="openKey === s.key" class="drop" role="group" :aria-label="s.here">
           <li v-for="it in s.items" :key="it.key">
-            <a v-if="it.to" :href="router.resolve(it.to).href" :aria-current="it.current ? 'true' : undefined" @click.prevent="go(it.to)">
+            <a v-if="it.to" :href="router.resolve(it.to).href" :aria-current="it.current ? 'page' : undefined" @click.prevent="go(it.to)">
               <i v-if="it.icon" :class="it.icon" aria-hidden="true"></i>{{ it.label }}<PendingCount :n="it.pending" />
             </a>
             <span v-else class="off" aria-disabled="true" :title="t('home.unbuilt')">
@@ -46,6 +46,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { navOpened } from '../../../src/admin/page'
 import PendingCount from '../../../src/admin/PendingCount.vue'
 import { type TabCategory, type TabGroup, categoryOf, groupOf, groupUsable, isGrey } from '../../../src/admin/tabs'
 
@@ -114,7 +115,10 @@ function close(refocus = false) {
   if (refocus) opener?.focus()
 }
 function go(to: string) {
-  close()
+  // The link goes with the menu: focus goes back to what opened it, not to the page's start.
+  close(true)
+  // The page opened from here keeps the focus where it is (FullPage reads this).
+  navOpened.path = to
   void router.push(to)
 }
 function onFocusOut(event: FocusEvent) {
@@ -168,7 +172,7 @@ ol > li:last-child {
 }
 
 .slash {
-  color: var(--p-surface-600);
+  color: var(--p-text-muted-color);
 }
 
 .seg {
@@ -205,6 +209,7 @@ ol > li:last-child {
   display: grid;
   gap: 0.125rem;
   min-width: 13rem;
+  max-width: calc(100vw - 1rem);
   margin: 0;
   padding: 0.375rem;
   list-style: none;
@@ -212,6 +217,12 @@ ol > li:last-child {
   border-radius: 8px;
   background: var(--p-surface-900);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / calc(0.4 * var(--tk-shadow-scale, 1)));
+}
+
+/* The last part sits furthest right: its menu grows leftwards, so it stays inside a narrow window. */
+ol > li:last-child:not(:first-child) .drop {
+  right: 0;
+  left: auto;
 }
 
 .drop a,
