@@ -61,7 +61,7 @@
       </div>
       <p v-if="!lines">{{ t('app.loading') }}</p>
       <p v-else-if="!lines.length">{{ t('troubleshoot.noLines') }}</p>
-      <ol v-else class="plain log">
+      <ol v-else class="plain log copyable">
         <li v-for="(l, i) in lines" :key="i" :data-level="l.level">
           <time :datetime="l.at">{{ formatTime(l.at) }}</time>
           <span class="level">{{ t(`troubleshoot.levelNames.${l.level.toLowerCase()}`) }}</span>
@@ -73,7 +73,7 @@
         <Button :label="t('troubleshoot.openFolder')" icon="pi pi-folder-open" text @click="openFolder" />
         <Button :label="t('troubleshoot.export')" icon="pi pi-download" @click="exportReport" />
       </div>
-      <p v-if="notice" class="copyable" role="alert">{{ notice }}</p>
+      <p v-if="notice" role="alert">{{ notice }}</p>
     </section>
   </div>
 </template>

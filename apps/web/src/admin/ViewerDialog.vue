@@ -6,7 +6,7 @@
         <ViewerAvatar :name="viewer.display_name" :url="viewer.avatar_url ?? undefined" />
         <div>
           <h2 id="vd-title" ref="title" tabindex="-1">{{ viewer.display_name }}</h2>
-          <span class="muted copyable">{{ t('viewers.firstSeen', { login: viewer.login, date: new Date(viewer.first_seen_at).toLocaleDateString(locale) }) }}</span>
+          <span class="muted">{{ t('viewers.firstSeen', { login: viewer.login, date: new Date(viewer.first_seen_at).toLocaleDateString(locale) }) }}</span>
         </div>
       </div>
       <div class="roles" @keydown.esc="onEsc">

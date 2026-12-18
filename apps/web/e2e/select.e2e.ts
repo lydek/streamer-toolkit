@@ -1,4 +1,4 @@
-// What can be highlighted, as in a desktop app: only text people copy.
+// What can be highlighted, as in a desktop app: only chat, typed text, codes, addresses, errors and diagnostics.
 import { type Locator, expect, test } from '@playwright/test'
 import { mockAdmin } from './fixtures'
 
@@ -23,35 +23,32 @@ test('a dialog, modal by the browser, cannot be highlighted', async ({ page }) =
   await text(page.locator('#chat-dock [role="log"]'))
 })
 
-test('record cells and diagnostics can be highlighted, their headings cannot', async ({ page }) => {
+test('records and statuses cannot be highlighted, diagnostics can', async ({ page }) => {
   await mockAdmin(page, { overview: { client_id: 'cid', scopes: [], status: { state: 'signed_in', user_id: '42', login: 'me' } } })
   await page.route('**/api/admin/diagnostics/connections', (r) =>
     r.fulfill({ json: { twitch_signed_in: false, twitch_latency_ms: null, eventsub_connected: false, eventsub_subscriptions: null, obs_connected: false } }),
   )
 
   await page.goto('/admin/settings/connections')
-  const table = page.locator('.perm-table')
-  await none(table.locator('thead th').first())
-  const cell = table.locator('tbody td').first()
-  await text(cell)
-  expect(await picked(cell)).not.toBe('')
-  const obs = page.locator('#obs-status')
-  await text(obs)
-  expect(await picked(obs)).not.toBe('')
+  const cell = page.locator('.perm-table tbody td').first()
+  await none(cell)
+  expect(await picked(cell)).toBe('')
+  await none(page.locator('#obs-status'))
 
   await page.goto('/admin/settings/debug')
   const facts = page.locator('.facts')
   await none(facts.locator('dt').first())
-  await text(facts.locator('dd').first())
+  const fact = facts.locator('dd').first()
+  await text(fact)
+  expect(await picked(fact)).not.toBe('')
 })
 
-test('the new version notice can be highlighted, though one line of it is a heading', async ({ page }) => {
+test('the new version notice cannot be highlighted', async ({ page }) => {
   await mockAdmin(page, { update: { current: '0.1.0', available: '0.2.0', check: true, can_check: true } })
   await page.goto('/admin/')
   const heading = page.locator('#update-heading')
-  await text(heading)
-  // On its first letters: the heading's box is wider than its words.
-  expect(await picked(heading, { x: 8, y: 8 })).not.toBe('')
+  await none(heading)
+  expect(await picked(heading, { x: 8, y: 8 })).toBe('')
 })
 
 test('the version can be highlighted', async ({ page }) => {

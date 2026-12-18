@@ -49,11 +49,11 @@ test('the item table keeps short cells on one line, and the scene list fills its
     ws.send(JSON.stringify({ type: 'snapshot', version: 1, seq: 1, payload: { 'chat.message': [], 'obs.status': [], 'obs.state': obs, 'presentation.queue': [], 'stream.status': [], 'bgm.player': [], 'counter.values': [], 'counter.marathon': [], 'screen.break': [], 'screen.warnings': [], 'screen.appearance': [], 'clip.state': [], 'leaderboard.update': [], 'twitch.contest': [], 'songs.queue': [] } })),
   )
   await page.goto('/admin/scenes')
-  // The line under the page title can be copied; short windows hide it.
+  // The line under the page title is interface, not text to copy; short windows hide it.
   await page.setViewportSize({ width: 1440, height: 900 })
   const status = page.locator('.page-header .status')
   await status.dblclick()
-  expect(await page.evaluate(() => getSelection()!.toString())).not.toBe('')
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('')
   const oneLine = (loc: ReturnType<typeof page.locator>) =>
     loc.evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).lineHeight) * 1.8 + 16))
   for (const width of [1440, 800, 390]) {

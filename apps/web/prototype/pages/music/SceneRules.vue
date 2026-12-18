@@ -10,7 +10,7 @@
       <Button :label="t('music.rules.add')" icon="pi pi-plus" :disabled="busy" @click="add" />
     </template>
     <template #default="{ items }">
-    <p v-if="!obsScenes.length" class="muted notice copyable">{{ t('scene.notConnected') }}</p>
+    <p v-if="!obsScenes.length" class="muted notice">{{ t('scene.notConnected') }}</p>
 
     <div v-if="draft.length" class="tbl-wrap">
       <table class="table">
