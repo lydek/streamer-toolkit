@@ -187,3 +187,7 @@
   line-height: 1.7;
   letter-spacing: 0.01em;
 }
+
+:root.proto-noto {
+  font-family: 'Segoe UI', 'Noto Sans TC', sans-serif;
+}

@@ -1,6 +1,6 @@
 // The prototype's corner switch for the look: palette and type, each choice applied at once (looks.ts).
 import { watch } from 'vue'
-import { PALETTES, ROOMY, palette, roomy, startLooks } from './looks'
+import { FONTS, PALETTES, ROOMY, font, palette, roomy, startLooks } from './looks'
 import './many-switch.css'
 
 if (window === window.top) {
@@ -25,12 +25,15 @@ if (window === window.top) {
   const sep = document.createElement('hr')
   panel.append(sep)
   const types = ROOMY.map((r) => [r, make(r.label, 'hint' in r ? r.hint : undefined, () => (roomy.value = r.id))] as const)
+  panel.append(document.createElement('hr'))
+  const faces = FONTS.map((f) => [f, make(f.label, 'hint' in f ? f.hint : undefined, () => (font.value = f.id))] as const)
   const show = () => {
-    summary.textContent = `外觀：${PALETTES.find((p) => p.id === palette.value)?.label}${roomy.value === 'on' ? '・寬鬆' : ''}`
+    summary.textContent = `外觀：${PALETTES.find((p) => p.id === palette.value)?.label}${roomy.value === 'on' ? '・寬鬆' : ''}${font.value === 'noto' ? '・Noto' : ''}`
     for (const [p, b] of colors) b.setAttribute('aria-pressed', String(p.id === palette.value))
+    for (const [f, b] of faces) b.setAttribute('aria-pressed', String(f.id === font.value))
     for (const [r, b] of types) b.setAttribute('aria-pressed', String(r.id === roomy.value))
   }
-  watch([palette, roomy], show, { immediate: true })
+  watch([palette, roomy, font], show, { immediate: true })
   box.append(summary, panel)
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !box.open) return

@@ -52,6 +52,16 @@ const studioWarm: ThemeColors = {
   green: '#82c48f', yellow: '#e0c26c', red: '#e38d82', blue: '#86acd4', pink: '#d896b3', teal: '#62bdb0', onYellow: '#241d06',
 }
 
+/** Neutral grey with no hue, and nothing that is simply fine lit up: green, blue, teal and pink all become grey, so only
+ *  amber (waiting) and red (failed) stand out. The accent is a light grey, for the current tab and the main button. */
+const quiet: ThemeColors = {
+  scheme: 'dark',
+  s0: '#e4e4e7', s300: '#c4c4ca', s400: '#9a9aa3', s500: '#71717a', s600: '#52525b',
+  s700: '#2e2e33', s800: '#252529', s900: '#1c1c1f', s950: '#141416',
+  primary: '#d4d4d8', primary600: '#a1a1aa', onPrimary: '#18181b',
+  green: '#a1a1aa', yellow: '#d9b36c', red: '#e08a8a', blue: '#a1a1aa', pink: '#a1a1aa', teal: '#a1a1aa', onYellow: '#241d06',
+}
+
 export const PALETTES = [
   { id: 'default', label: '原樣', hint: '薰衣草（現行預設）' },
   { id: 'soft', label: '柔和深藍', hint: '字不純白、底拉亮、主色降彩度', colors: soft },
@@ -60,11 +70,17 @@ export const PALETTES = [
   { id: 'warm', label: '暖炭灰', hint: '偏暖的灰、琥珀主色', colors: warm },
   { id: 'calmSlate', label: '靜謐石板', hint: '', colors: calmSlate },
   { id: 'studioWarm', label: '錄音室暖灰', hint: '', colors: studioWarm },
+  { id: 'quiet', label: '靜默中性', hint: '無色偏灰；正常狀態不亮色，只剩琥珀與紅', colors: quiet },
   { id: 'graphite', label: '石墨', hint: '內建：中性灰、藍主色' },
   { id: 'mocha', label: '摩卡', hint: '內建：暖咖啡' },
   { id: 'daylight', label: '日光', hint: '內建：淺色' },
 ] as const
 export type PaletteId = (typeof PALETTES)[number]['id']
+
+export const FONTS = [
+  { id: 'off', label: '字體：微軟正黑' },
+  { id: 'noto', label: '字體：Noto Sans TC', hint: '本機已安裝，有 500 字重' },
+] as const
 
 export const ROOMY = [
   { id: 'off', label: '字距行距：原樣' },
@@ -76,6 +92,7 @@ const read = <T extends string>(key: string, ok: readonly T[], fallback: T) => {
   return v && ok.includes(v) ? v : fallback
 }
 export const palette = ref<PaletteId>(read('proto.palette', PALETTES.map((p) => p.id), 'default'))
+export const font = ref<'off' | 'noto'>(read('proto.font', ['off', 'noto'], 'off'))
 export const roomy = ref<'off' | 'on'>(read('proto.roomy', ['off', 'on'], 'off'))
 
 function paint() {
@@ -110,6 +127,14 @@ export function startLooks() {
     (v) => {
       localStorage.setItem('proto.roomy', v)
       root.classList.toggle('proto-roomy', v === 'on')
+    },
+    { immediate: true },
+  )
+  watch(
+    font,
+    (v) => {
+      localStorage.setItem('proto.font', v)
+      root.classList.toggle('proto-noto', v === 'noto')
     },
     { immediate: true },
   )
