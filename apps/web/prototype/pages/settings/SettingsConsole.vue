@@ -87,7 +87,7 @@
         <tbody>
           <tr v-for="d in consoleDevices" :key="d.id">
             <th scope="row">{{ d.name }}</th>
-            <td>{{ shortTime(d.createdAt) }}</td>
+            <td>{{ formatDayClock(d.createdAt) }}</td>
             <td>{{ usedText(d.lastUsedAt) }}</td>
             <td class="num">
               <Button :label="t('settings.console.revoke')" text :aria-label="t('settings.console.revokeLabel', { name: d.name })" @click="askRevoke(d)" />
@@ -114,7 +114,7 @@
         <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
         <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
       </p>
-      <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: clock(con.left.value) }) }}</p>
+      <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: formatMinSec(con.left.value) }) }}</p>
       <p v-else class="field-error" role="alert">{{ t('settings.console.expired') }}</p>
     </template>
     <p><label class="demo"><input type="checkbox" :checked="!con.left.value" @change="(e) => showExpired(e)" />{{ t('settings.console.demo.expired') }}</label></p>
@@ -156,12 +156,15 @@ import ToggleSwitch from 'openvue/toggleswitch'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { PORT_MAX, PORT_MIN } from '../../../src/ports'
+import { formatDayClock } from '../../../src/format'
+import { formatMinSec } from '../../../src/clock'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas } from '../../../src/admin/api'
-import { PORT_MAX, PORT_MIN, ago, clock, consoleUrl, parsePort, spacedCode, useConsoleSettings } from '../../../src/admin/consoleSettings'
+import { ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from '../../../src/admin/consoleSettings'
 import FormRow from '../../../src/admin/FormRow.vue'
-import { errorToast, successToast } from '../../../src/admin/toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 // shortcut: the demo switches change the fake Host's state directly (the contract cannot make a port busy, fill the
 // device list or expire a code); strip this import, the `demo` block at the end of the script and its checkboxes when the
 // page moves back to the app.
@@ -213,8 +216,6 @@ const portError = computed(() => {
   return status?.state === 'failed' ? errorMessage(status.code, { port: status.port }) : ''
 })
 const reportConsole = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
-const shortTime = (at: string) =>
-  new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 function usedText(at: string) {
   const [key, n] = ago(at)
   return t(`settings.console.${key}`, { n })
@@ -277,7 +278,7 @@ async function openPair() {
 async function renewCode() {
   try {
     await con.newCode()
-    toast.add({ severity: 'info', summary: t('settings.console.newCodeDone'), life: 3000 })
+    toast.add({ ...infoToast(t('settings.console.newCodeDone')), life: TOAST_MS.short })
   } catch (e) {
     reportConsole(e)
   }

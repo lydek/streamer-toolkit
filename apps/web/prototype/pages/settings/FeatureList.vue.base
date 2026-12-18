@@ -74,12 +74,12 @@
               <span v-if="!f.module && !f.fixed" class="tag">{{ t('home.unbuilt') }}</span>
             </span>
             <RouterLink v-if="f.rules && on(f)" :to="f.rules" class="open">
-              {{ t('features.rules') }}<span class="sr-only">：{{ name(f) }}</span>
+              {{ t('features.rules') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
             </RouterLink>
             <span v-if="f.fixed" class="fixed"><i class="pi pi-lock" aria-hidden="true"></i>{{ t('features.alwaysOn') }}</span>
             <template v-else>
               <RouterLink v-if="on(f) || (!f.module && showUnbuilt() && !blockedBy(f).length)" :to="openPage(f)" class="open">
-                {{ t('features.open') }}<span class="sr-only">：{{ name(f) }}</span>
+                {{ t('features.open') }}<span class="sr-only">{{ t('app.colon') }}{{ name(f) }}</span>
               </RouterLink>
               <ToggleSwitch
                 :key="`${f.id}-${drawn}`"

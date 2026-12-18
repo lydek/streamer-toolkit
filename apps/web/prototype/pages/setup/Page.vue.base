@@ -95,7 +95,7 @@
               <tbody>
                 <tr v-for="r in rows" :key="r.key">
                   <th scope="row">{{ overlayName(r, t) }}</th>
-                  <td :data-label="t('obsSources.size')">{{ sizeText(r) }}</td>
+                  <td :data-label="t('obsSources.size')">{{ sizeText(r.entry.size, t) }}</td>
                   <td :data-label="t('setup.overlays.addTo', { scene })">
                     <ToggleSwitch
                       :model-value="saving?.key === r.key && saving.scene === scene ? saving.on : r.scenes.includes(scene)"
@@ -115,7 +115,7 @@
         <template v-else>
           <p class="muted">{{ t('setup.overlays.how') }}</p>
           <p v-for="r in rows" :key="r.key" class="copy">
-            <span class="name">{{ overlayName(r, t) }}<small>{{ sizeText(r) }}</small></span>
+            <span class="name">{{ overlayName(r, t) }}<small>{{ sizeText(r.entry.size, t) }}</small></span>
             <code>{{ overlayUrl(r) }}</code>
             <Button icon="pi pi-copy" text :aria-label="copyLabel(r)" @click="copy(overlayUrl(r))" />
           </p>
@@ -152,13 +152,15 @@ import { ApiError, type Schemas, api, client } from './api'
 import { errorToast, successToast } from './toasts'
 import { followTwitch, setTwitchOverview, twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
-import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene } from './obsSources'
+import { type OverlayRow, indirectIn, overlayName, overlayRows, setOverlayInScene, sizeText } from './obsSources'
 import { finishSetup } from './setup'
 import TwitchSignIn from './TwitchSignIn.vue'
+import { isPort } from '../ports'
+import { TWITCH_REDIRECT_URL } from './twitch'
 
 const STEPS = ['register', 'clientId', 'signIn', 'obs', 'overlays'] as const
 // The Redirect URL the Twitch app form asks for, and where to register it (docs/decisions.md Twitch app).
-const COPY = { redirect: 'http://localhost', console: 'https://dev.twitch.tv/console/apps' }
+const COPY = { redirect: TWITCH_REDIRECT_URL, console: 'https://dev.twitch.tv/console/apps' }
 const OVERLAY_IDS = ['chat', 'alerts', 'checkin', 'sound']
 
 const { t } = useI18n()
@@ -178,7 +180,6 @@ const clientIdError = ref('')
 
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 const overlayUrl = (r: OverlayRow) => `${location.origin}${r.url}`
-const sizeText = (r: OverlayRow) => (r.entry.size === 'audio' ? t('obsSources.audioOnly') : r.entry.size)
 const copyLabel = (r: OverlayRow) => t('setup.copy.overlay', { name: overlayName(r, t) })
 
 const sources = shallowRef<Schemas['ObsSources']>()
@@ -263,7 +264,7 @@ async function go(to: number) {
 // Leaving the OBS step saves the address, the way Settings → Connections does; the Host checks the host name.
 async function saveObs() {
   const port = Number(obs.port)
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ApiError('obs.invalid_address')
+  if (!isPort(port)) throw new ApiError('obs.invalid_address')
   await api(client.PUT('/api/admin/obs', { body: { host: obs.host, port, ...(obs.password ? { password: obs.password } : {}) } }))
 }
 

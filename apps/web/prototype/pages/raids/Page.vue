@@ -5,7 +5,7 @@
     <div class="raids">
       <!-- The page header asks for the feature's permissions (features.ts); the chat permission only this page needs is asked here. -->
       <p v-if="missing.length" class="grant">
-        <span>{{ t('raids.needScopes', { scopes: missing.join('、') }) }}</span>
+        <span>{{ t('raids.needScopes', { scopes: formatList(missing) }) }}</span>
         <Button :label="t('raids.grant')" icon="pi pi-lock" severity="secondary" size="small" @click="grant" />
       </p>
       <div class="split">
@@ -113,16 +113,15 @@ import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { rollSeconds } from '../../../src/overlay/credits/roll'
-import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
+import { errorToast, infoToast, successToast, warnToast } from '../../../src/admin/toasts'
 import { twitchOverview } from '../../../src/admin/status'
 import { obsPresence, useObsSources } from '../../../src/admin/obsSources'
 import { cancelWait, markStops, waitThen, waiting } from '../../../src/admin/raidAfterCredits'
 import { requestScopes } from '../../../src/admin/scopes'
 import { filled, vFilled } from '../../../src/admin/validity'
+import { SCOPES } from '../../../src/admin/twitch'
+import { formatList } from '../../../src/format'
 
-const RAID_SCOPE = 'channel:manage:raids'
-const CHAT_SCOPE = 'user:write:chat'
-const FOLLOWS_SCOPE = 'user:read:follows'
 // The Host's limits, checked again there (a login is up to 25 characters, plus an optional `@`).
 const CHANNEL_MAX = 26
 const MESSAGE_MAX = 500
@@ -145,10 +144,10 @@ const drawing = ref(false)
 
 const granted = computed(() => new Set(twitchOverview.value?.scopes ?? []))
 const signedIn = computed(() => twitchOverview.value?.status.state === 'signed_in')
-const canRaid = computed(() => signedIn.value && granted.value.has(RAID_SCOPE))
-const canChat = computed(() => signedIn.value && granted.value.has(CHAT_SCOPE))
-const canFollow = computed(() => signedIn.value && granted.value.has(FOLLOWS_SCOPE))
-const missing = computed(() => (signedIn.value && !granted.value.has(CHAT_SCOPE) ? [CHAT_SCOPE] : []))
+const canRaid = computed(() => signedIn.value && granted.value.has(SCOPES.raids))
+const canChat = computed(() => signedIn.value && granted.value.has(SCOPES.chatWrite))
+const canFollow = computed(() => signedIn.value && granted.value.has(SCOPES.follows))
+const missing = computed(() => (signedIn.value && !granted.value.has(SCOPES.chatWrite) ? [SCOPES.chatWrite] : []))
 /** What the list says when it lists nobody; empty while it loads. */
 const emptyText = computed(() => {
   if (!canFollow.value) return t('raids.followsNeeded')
@@ -225,7 +224,7 @@ async function raid(target: string, announcing: boolean) {
     const started = await api(client.POST('/api/admin/raids', { body: { channel: target, announce: announcing } }))
     toast.add(infoToast(t('raids.started')))
     if (started.announce_error)
-      toast.add({ severity: 'warn', summary: t('raids.announceFailed', { reason: errorMessage(started.announce_error) }), life: 8000 })
+      toast.add(warnToast(t('raids.announceFailed', { reason: errorMessage(started.announce_error) })))
   } catch (e) {
     report(e)
   }

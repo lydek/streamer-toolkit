@@ -44,6 +44,8 @@ import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import { useLiveEvents } from './liveState'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
+import { formatList, formatNumber } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const KINDS = ['raids', 'subs', 'bits', 'follows', 'redemptions', 'songs', 'chatters'] as const
 type Kind = (typeof KINDS)[number]
@@ -64,9 +66,7 @@ const status = computed(() => {
 
 // Viewer names are plain text; the template's interpolation escapes them.
 const names = (k: Kind) =>
-  credits.value![k]
-    .map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: value.toLocaleString('zh-TW') })))
-    .join('、')
+  formatList(credits.value![k].map(({ name, value }) => (value == null ? name : t(`credits.values.${k}`, { name, n: formatNumber(value) }))))
 
 async function load() {
   try {
@@ -89,7 +89,7 @@ async function play(mode: Schemas['CreditsMode']) {
 
 void load()
 // A stream starting or ending changes which one this is; a reconnect may have missed that.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'stream.status' || msg.type === 'snapshot') void load()
 })
 </script>

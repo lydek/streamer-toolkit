@@ -7,7 +7,7 @@
 
     <div v-if="running" class="rh-running tint-red" role="status">
       <span class="dot" aria-hidden="true"></span>
-      <span>{{ running.name ? `${t('rehearsal.running')}：${running.name}` : t('rehearsal.running') }}</span>
+      <span>{{ running.name ? t('app.labelled', { label: t('rehearsal.running'), value: running.name }) : t('rehearsal.running') }}</span>
       <Button id="rh-stop" class="push" :label="t('rehearsal.stop')" icon="pi pi-stop" severity="danger" @click="stop" />
     </div>
 

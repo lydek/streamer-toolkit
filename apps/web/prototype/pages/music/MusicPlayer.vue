@@ -124,7 +124,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { positionMs } from '../../../src/overlay/bgm/player'
 import { type Schemas, api, client } from '../../../src/admin/api'
-import { formatLength, playerLine } from '../../../src/admin/music'
+import { formatLength } from '../../../src/clock'
+import { playerLine } from '../../../src/admin/music'
 
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */

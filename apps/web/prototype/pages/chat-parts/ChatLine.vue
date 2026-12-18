@@ -19,7 +19,7 @@
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
     <template v-if="display.badges">
       <RoleChip v-for="g in roles.slice(0, 3)" :key="g.name" class="role-chip" :name="g.name" :color="g.color" />
-      <span v-if="roles.length > 3" class="more-roles" :title="roles.slice(3).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ roles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: roles.length - 3 }) }}</span></span>
+      <span v-if="roles.length > 3" class="more-roles" :title="formatList(roles.slice(3).map((g) => g.name))"><span aria-hidden="true">+{{ roles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: roles.length - 3 }) }}</span></span>
     </template>
     <span v-if="message.source === 'simulation'" class="tag" data-simulated>{{ t('chat.simulated') }}</span>
     <span v-if="p.firstChat" class="tag first">{{ t('chat.firstChat') }}</span>
@@ -71,6 +71,7 @@ import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import RoleChip from '../viewers/RoleChip.vue'
 import { viewers } from '../viewers/store'
 import { emoteUrl } from '../../../src/emote'
+import { formatList } from '../../../src/format'
 
 const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean; moderate?: boolean }>()
 const emit = defineEmits<{ pin: [messageId: string]; act: [action: 'reply' | 'delete' | 'timeout' | 'ban'] }>()

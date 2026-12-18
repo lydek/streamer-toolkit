@@ -64,7 +64,7 @@
                 {{ s.title }}
                 <i v-if="s.youtube_url" class="pi pi-youtube muted" role="img" :aria-label="t('songList.youtube')" :title="s.youtube_url" />
               </th>
-              <td :data-label="t('songList.artist')">{{ s.artist || '—' }}</td>
+              <td :data-label="t('songList.artist')">{{ s.artist || EMPTY }}</td>
               <td :data-label="t('songList.category')">{{ categoryName(s.category_id) }}</td>
               <td class="last-sung" :data-label="t('songList.lastSung')">
                 {{ lastSungText(s.last_sung_at) }}
@@ -173,7 +173,7 @@
       <h2 id="import-title">{{ t('songList.importTitle', { file: picked?.name }) }}</h2>
       <template v-if="preview">
         <p role="status" data-preview>{{ t('songList.importSummary', { added: preview.added, updated: preview.updated, unchanged: preview.unchanged }) }}</p>
-        <p v-if="preview.new_categories.length">{{ t('songList.importCategories', { names: preview.new_categories.join('、') }) }}</p>
+        <p v-if="preview.new_categories.length">{{ t('songList.importCategories', { names: formatList(preview.new_categories) }) }}</p>
         <ul v-if="preview.skipped.length" class="skipped">
           <li v-for="(s, i) in preview.skipped" :key="i">{{ skipText(s) }}</li>
         </ul>
@@ -216,13 +216,16 @@ import ListBar from '../shell/ListBar.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
 import { type SortColumn } from '../../../src/admin/tableSort'
 import { vFilled } from '../../../src/admin/validity'
+import { EMPTY } from '../../../src/admin/units'
+import { MiB } from '../../../src/admin/units'
+import { formatList } from '../../../src/format'
 
 type Category = Schemas['CategoryView']
 type ImportResult = Schemas['ImportResult']
 // The Host's limits, checked again there.
 const TITLE_MAX = 100
 const CATEGORY_MAX = 30
-const IMPORT_MAX_BYTES = 5 * 1024 * 1024
+const IMPORT_MAX_BYTES = 5 * MiB
 const UNCATEGORISED = ''
 
 const { t } = useI18n()
@@ -294,7 +297,7 @@ async function saveLink(id: string, url: string) {
     await api(client.PUT('/api/admin/song-list/songs/{id}', { params: { path: { id } }, body }))
     return true
   } catch (e) {
-    toast.add(errorToast(`${s.title}：${message(e)}`))
+    toast.add(errorToast(t('app.labelled', { label: s.title, value: message(e) })))
     return false
   }
 }
@@ -404,7 +407,7 @@ function resize(n: number) {
 
 function skipText(s: Schemas['ImportSkipped']) {
   const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
-  return `${where}：${t(`songList.skip.${s.reason}`)}`
+  return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`) })
 }
 
 let read = false

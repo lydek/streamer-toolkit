@@ -106,6 +106,7 @@ import { errorToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import RewardDialog from './RewardDialog.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
+import { EMPTY } from './units'
 
 type Reward = Schemas['ChannelReward']
 // Twitch's limit of custom rewards per channel.
@@ -137,7 +138,7 @@ const status = computed(() => {
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 function cooldown(seconds?: number | null) {
-  if (!seconds) return '—'
+  if (!seconds) return EMPTY
   return seconds % 60 ? t('rewards.seconds', { n: seconds }) : t('rewards.minutes', { n: seconds / 60 })
 }
 

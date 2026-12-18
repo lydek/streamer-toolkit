@@ -111,7 +111,7 @@
           </thead>
           <tbody>
             <tr v-for="row in rows" :key="row.id">
-              <td :data-label="t('chatFilter.time')" class="muted">{{ when(row.at) }}</td>
+              <td :data-label="t('chatFilter.time')" class="muted">{{ formatDayClock(row.at) }}</td>
               <td :data-label="t('chatFilter.viewer')">{{ row.user_name }}</td>
               <td class="msg" :data-label="t('chatFilter.message')">{{ row.message }}</td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${row.rule}.name`) }}</td>
@@ -181,6 +181,8 @@ import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
 import { twitchOverview } from './status'
 import { errorToast, infoToast, successToast } from './toasts'
+import { formatDayClock, formatList } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 type Settings = Schemas['ChatFilterSettings']
 
@@ -310,7 +312,7 @@ const choices = computed(() => {
     ...(groups.value ?? []).map((g) => ({ id: g.id, name: g.name, on: exempt.groups.includes(g.id) })),
   ]
 })
-const exemptSummary = computed(() => [...fixedWho.value, ...choices.value.filter((c) => c.on).map((c) => c.name)].join('、'))
+const exemptSummary = computed(() => formatList([...fixedWho.value, ...choices.value.filter((c) => c.on).map((c) => c.name)]))
 const exemptDialog = ref<InstanceType<typeof AppDialog>>()
 // Hidden, not left out: the ticks and their ids stay with their rows.
 const pickFilter = ref('')
@@ -318,7 +320,7 @@ const matches = (name: string) => name.toLowerCase().includes(pickFilter.value.t
 const draft = ref<{ id: string; name: string; on: boolean; fixed?: boolean }[]>([])
 function editExempt() {
   pickFilter.value = ''
-  draft.value = [{ id: 'always', name: fixedWho.value.join('、'), on: true, fixed: true }, ...choices.value]
+  draft.value = [{ id: 'always', name: formatList(fixedWho.value), on: true, fixed: true }, ...choices.value]
   exemptDialog.value!.open()
 }
 async function saveExempt() {
@@ -364,7 +366,6 @@ async function loadRecord() {
   }
 }
 
-const when = (at: string) => new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 function actionText(row: Row) {
   if (row.action !== 'timeout' || !row.timeout_seconds) return t(`chatFilter.short.${row.action}`)
   const unit = unitOf(row.timeout_seconds)
@@ -395,7 +396,7 @@ function jump() {
 }
 
 // The snapshot covers what changed while the socket was down.
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'chat_filter.changed' || msg.type === 'snapshot') void loadRecord()
 })
 void loadRecord()

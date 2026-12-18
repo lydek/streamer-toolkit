@@ -48,7 +48,7 @@
                 <span class="roles">
                   <RoleChip v-if="v.twitch" :kind="v.twitch" :name="t(`viewers.roles.${v.twitch}`)" />
                   <RoleChip v-for="g in v.groups.slice(0, 4)" :key="g.name" :name="g.name" :color="g.color" />
-                  <span v-if="v.groups.length > 4" class="more-roles" :title="v.groups.slice(4).map((g) => g.name).join('、')"><span aria-hidden="true">+{{ v.groups.length - 4 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: v.groups.length - 4 }) }}</span></span>
+                  <span v-if="v.groups.length > 4" class="more-roles" :title="formatList(v.groups.slice(4).map((g) => g.name))"><span aria-hidden="true">+{{ v.groups.length - 4 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: v.groups.length - 4 }) }}</span></span>
                   <RoleChip v-if="v.test" kind="test" :name="t('viewers.roles.test')" />
                 </span>
               </td>
@@ -79,6 +79,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../../../src/format'
 import { useRouter } from 'vue-router'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { FEATURES } from '../../../src/admin/features'

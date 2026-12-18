@@ -5,7 +5,7 @@
   <!-- Settings keeps 登入 Twitch in view and the Client ID in its fold below, open while there is none. -->
   <form v-else-if="(!overview.client_id && place !== 'settings') || editingClientId" @submit.prevent="saveClientId">
     <i18n-t keypath="twitch.guide" tag="p" scope="global">
-      <template #url><code>http://localhost</code></template>
+      <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
     </i18n-t>
     <label for="client-id">{{ t('twitch.clientId') }}</label>
     <InputText id="client-id" ref="primary" v-model="clientIdInput" autocomplete="off" required />
@@ -50,7 +50,7 @@
           </form>
           <template #hint>
             <i18n-t keypath="settings.twitch.guide" tag="span" scope="global">
-              <template #url><code>http://localhost</code></template>
+              <template #url><code>{{ TWITCH_REDIRECT_URL }}</code></template>
             </i18n-t>
           </template>
         </FormRow>
@@ -73,6 +73,8 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { errorToast, successToast } from '../../../src/admin/toasts'
 import { keepFocus } from '../../../src/admin/page'
 import { signIn } from '../../../src/admin/scopes'
+import { formatMinSec } from '../../../src/clock'
+import { TWITCH_REDIRECT_URL } from '../../../src/admin/twitch'
 
 // `run` is the parent's action runner: it sets `busy`, refreshes `overview` afterwards and reports failures.
 const props = withDefaults(
@@ -165,7 +167,7 @@ watch(
 onBeforeUnmount(() => window.clearInterval(clock))
 function codeLeft(expiresAt: number) {
   const s = Math.max(0, Math.ceil((expiresAt - now.value) / 1000))
-  return s ? t('twitch.expiresIn', { time: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }) : t('twitch.expired')
+  return s ? t('twitch.expiresIn', { time: formatMinSec(s) }) : t('twitch.expired')
 }
 
 // Opens Twitch with this sign-in's code filled in; the command rejects with an error code, reported like an API error.

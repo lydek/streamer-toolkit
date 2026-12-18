@@ -7,6 +7,8 @@ import { type Schemas, api, client } from '../../../src/admin/api'
  * The Host tells which browser sources show an overlay; this side groups them per overlay.
  */
 
+type SourceSize = { width: number; height: number } | 'audio'
+
 export interface OverlayEntry {
   id: string
   group: string
@@ -14,29 +16,29 @@ export interface OverlayEntry {
   path?: string
   /** The module that has to be on for it; absent when it is always there. */
   module?: string
-  /** Width × height for its browser source; `audio` for one that only plays sound. */
-  size: string
+  /** Width and height for its browser source; `audio` for one that only plays sound. */
+  size: SourceSize
 }
 
 export const OVERLAYS: OverlayEntry[] = [
-  { id: 'songs', group: 'song', path: '/overlay/songs/', module: 'songs', size: '500 × 300' },
-  { id: 'chat', group: 'chat', path: '/overlay/chat/', module: 'chat', size: '400 × 600' },
-  { id: 'alerts', group: 'interact', path: '/overlay/alerts/', module: 'alerts', size: '1920 × 1080' },
-  { id: 'checkin', group: 'interact', path: '/overlay/checkin/', module: 'checkin', size: '800 × 400' },
+  { id: 'songs', group: 'song', path: '/overlay/songs/', module: 'songs', size: { width: 500, height: 300 } },
+  { id: 'chat', group: 'chat', path: '/overlay/chat/', module: 'chat', size: { width: 400, height: 600 } },
+  { id: 'alerts', group: 'interact', path: '/overlay/alerts/', module: 'alerts', size: { width: 1920, height: 1080 } },
+  { id: 'checkin', group: 'interact', path: '/overlay/checkin/', module: 'checkin', size: { width: 800, height: 400 } },
   { id: 'sound', group: 'interact', path: '/overlay/sound/', module: 'sound', size: 'audio' },
-  { id: 'counter', group: 'interact', path: '/overlay/counter/', module: 'counter', size: '600 × 200' },
-  { id: 'marathon', group: 'interact', path: '/overlay/marathon/', module: 'marathon', size: '600 × 160' },
-  { id: 'polls', group: 'interact', path: '/overlay/polls/', module: 'polls', size: '600 × 300' },
-  { id: 'bgm', group: 'media', path: '/overlay/bgm/', module: 'bgm', size: '600 × 120' },
-  { id: 'requests', group: 'media', path: '/overlay/requests/', size: '1280 × 720' },
-  { id: 'break', group: 'media', path: '/overlay/break/', module: 'screen-tools', size: '1920 × 1080' },
-  { id: 'warnings', group: 'media', path: '/overlay/warnings/', module: 'warnings', size: '1920 × 1080' },
-  { id: 'goals', group: 'media', path: '/overlay/goals/', size: '800 × 100' },
-  { id: 'captions', group: 'media', path: '/overlay/captions/', size: '1600 × 200' },
-  { id: 'avatar', group: 'media', path: '/overlay/mic-avatar/', module: 'mic-avatar', size: '400 × 400' },
-  { id: 'leaderboard', group: 'viewers', path: '/overlay/leaderboard/', size: '400 × 500' },
-  { id: 'shoutouts', group: 'viewers', path: '/overlay/clip/', module: 'clips', size: '1280 × 720' },
-  { id: 'credits', group: 'viewers', path: '/overlay/credits/', size: '1920 × 1080' },
+  { id: 'counter', group: 'interact', path: '/overlay/counter/', module: 'counter', size: { width: 600, height: 200 } },
+  { id: 'marathon', group: 'interact', path: '/overlay/marathon/', module: 'marathon', size: { width: 600, height: 160 } },
+  { id: 'polls', group: 'interact', path: '/overlay/polls/', module: 'polls', size: { width: 600, height: 300 } },
+  { id: 'bgm', group: 'media', path: '/overlay/bgm/', module: 'bgm', size: { width: 600, height: 120 } },
+  { id: 'requests', group: 'media', path: '/overlay/requests/', size: { width: 1280, height: 720 } },
+  { id: 'break', group: 'media', path: '/overlay/break/', module: 'screen-tools', size: { width: 1920, height: 1080 } },
+  { id: 'warnings', group: 'media', path: '/overlay/warnings/', module: 'warnings', size: { width: 1920, height: 1080 } },
+  { id: 'goals', group: 'media', path: '/overlay/goals/', size: { width: 800, height: 100 } },
+  { id: 'captions', group: 'media', path: '/overlay/captions/', size: { width: 1600, height: 200 } },
+  { id: 'avatar', group: 'media', path: '/overlay/mic-avatar/', module: 'mic-avatar', size: { width: 400, height: 400 } },
+  { id: 'leaderboard', group: 'viewers', path: '/overlay/leaderboard/', size: { width: 400, height: 500 } },
+  { id: 'shoutouts', group: 'viewers', path: '/overlay/clip/', module: 'clips', size: { width: 1280, height: 720 } },
+  { id: 'credits', group: 'viewers', path: '/overlay/credits/', size: { width: 1920, height: 1080 } },
 ]
 
 export interface OverlayRow {
@@ -71,10 +73,12 @@ export function overlayName(r: OverlayRow, t: T): string {
 }
 
 /** A browser source's width and height for an overlay's suggested size; a sound-only one gets a small box. */
-export function sourceSize(size: string): [number, number] {
-  const [width, height] = size === 'audio' ? [100, 100] : size.split(' × ').map(Number)
-  return [width, height]
+export function sourceSize(size: SourceSize): [number, number] {
+  return size === 'audio' ? [100, 100] : [size.width, size.height]
 }
+
+/** The suggested size as a list shows it. */
+export const sizeText = (size: SourceSize, t: T) => (size === 'audio' ? t('obsSources.audioOnly') : `${size.width} × ${size.height}`)
 
 /**
  * How `scene` holds the row's overlay when no source of it is an item of the scene itself: through a group or a nested

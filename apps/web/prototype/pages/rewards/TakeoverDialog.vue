@@ -28,6 +28,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { successToast, warnToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
+import { formatList } from '../../../src/format'
 
 const TITLE_MAX = 45
 
@@ -69,7 +70,7 @@ async function takeOver() {
     )
     const name = reward.title
     if (done.not_moved.length) {
-      const uses = done.not_moved.map((u) => t(`rewards.takeover.uses.${u}`)).join('、')
+      const uses = formatList(done.not_moved.map((u) => t(`rewards.takeover.uses.${u}`)))
       toast.add(warnToast(t('rewards.takeover.partly', { name, uses })))
     } else {
       toast.add(successToast(t('rewards.takeover.done', { name })))

@@ -59,6 +59,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import PreviewReplay from './PreviewReplay.vue'
 import { errorToast } from './toasts'
 import { useLiveEvents } from './liveState'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 // The built-in template picker of an overlay's full page: one row per template and one live preview.
 const props = defineProps<{
@@ -90,7 +91,7 @@ let next: string | undefined
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start()) })
 
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   props.onLive?.(msg)
   // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
   if (msg.type === 'snapshot') post(props.start())

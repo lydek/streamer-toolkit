@@ -1,6 +1,7 @@
 import { computed, shallowRef } from 'vue'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { useServices } from '../../../src/admin/services'
+import { SCOPES } from '../../../src/admin/twitch'
 
 /*
  * Every feature of the design, for the feature page in settings (docs/scope.md 階段 0). A feature owns one or more
@@ -38,11 +39,11 @@ export const FEATURES: Feature[] = [
   { id: 'songs', group: 'song', icon: 'pi pi-microphone', pages: ['/songs', '/song-list', '/song-rules'], module: 'songs' },
   { id: 'singingBooth', group: 'song', icon: 'pi pi-headphones', pages: ['/singing-booth'], module: 'singing-booth', needs: 'program', requires: ['songs'] },
   { id: 'chat', group: 'chat', icon: 'pi pi-comments', pages: ['/chat-log', '/chat', '/chat-window'], module: 'chat' },
-  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter', '/chat-filter-log'], module: 'chat-filter', scopes: ['moderator:manage:chat_messages', 'moderator:manage:banned_users'] },
-  { id: 'bot', group: 'chat', icon: 'pi pi-reply', pages: ['/commands', '/commands-other', '/timers', '/greetings'], module: 'bot', scopes: ['user:write:chat'] },
+  { id: 'chatFilter', group: 'chat', icon: 'pi pi-filter', pages: ['/chat-filter', '/chat-filter-log'], module: 'chat-filter', scopes: [SCOPES.chatPin, 'moderator:manage:banned_users'] },
+  { id: 'bot', group: 'chat', icon: 'pi pi-reply', pages: ['/commands', '/commands-other', '/timers', '/greetings'], module: 'bot', scopes: [SCOPES.chatWrite] },
   { id: 'alerts', group: 'interact', icon: 'pi pi-bell', pages: ['/alerts', '/alert-events', '/alert-log'], module: 'alerts' },
   { id: 'checkin', group: 'interact', icon: 'pi pi-check-square', pages: ['/checkin', '/card-style', '/checkin-rules'], module: 'checkin', rules: '/checkin-rules' },
-  { id: 'rewards', group: 'interact', icon: 'pi pi-star', pages: ['/rewards'], module: 'rewards', scopes: ['channel:manage:redemptions'], affects: ['songs'] },
+  { id: 'rewards', group: 'interact', icon: 'pi pi-star', pages: ['/rewards'], module: 'rewards', scopes: [SCOPES.redemptions], affects: ['songs'] },
   { id: 'polls', group: 'interact', icon: 'pi pi-chart-bar', pages: ['/polls'], module: 'polls', scopes: ['channel:manage:polls', 'channel:manage:predictions'] },
   { id: 'rewardPlayback', group: 'interact', icon: 'pi pi-play', pages: ['/reward-playback'], openWith: ['sound', 'media'] },
   { id: 'redemption', group: 'interact', icon: 'pi pi-gift', pages: ['/redemptions'], module: 'redemption' },
@@ -68,8 +69,8 @@ export const FEATURES: Feature[] = [
   { id: 'roles', group: 'viewers', icon: 'pi pi-tags', pages: ['/roles'], requires: ['viewers'], module: 'roles' },
   { id: 'leaderboard', group: 'viewers', icon: 'pi pi-trophy', pages: ['/leaderboard'], fixed: true },
   { id: 'credits', group: 'viewers', icon: 'pi pi-list', pages: ['/credits'], fixed: true },
-  { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips', scopes: ['moderator:manage:shoutouts'] },
-  { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: ['channel:manage:raids', 'user:read:follows'] },
+  { id: 'shoutouts', group: 'viewers', icon: 'pi pi-video', pages: ['/shoutouts'], module: 'clips', scopes: [SCOPES.shoutouts] },
+  { id: 'raids', group: 'viewers', icon: 'pi pi-send', pages: ['/raids'], module: 'raids', scopes: [SCOPES.raids, SCOPES.follows] },
 ]
 
 /** On: always-on, or a built feature whose module is enabled. A feature not built yet is never on. */
@@ -83,7 +84,7 @@ export interface ScopeRow {
 }
 
 /** 置頂 asks for it when first used; chat works without it. */
-const CHAT_PIN: ScopeRow = { id: 'chatPin', scopes: ['moderator:manage:chat_messages'], optional: true }
+const CHAT_PIN: ScopeRow = { id: 'chatPin', scopes: [SCOPES.chatPin], optional: true }
 
 export const SCOPE_ROWS: ScopeRow[] = [
   CHAT_PIN,

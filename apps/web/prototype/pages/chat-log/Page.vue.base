@@ -44,7 +44,7 @@
         </li>
       </ul>
       <p v-if="partners.length" class="shared">
-        {{ t('chat.shared', { channels: partners.join('、') }) }}
+        {{ t('chat.shared', { channels: formatList(partners) }) }}
         <Button :label="t('chat.ownOnly')" size="small" text :aria-pressed="ownOnly" @click="ownOnly = !ownOnly" />
       </p>
       <ChatPinnedBar :pinned="pinned" />
@@ -109,6 +109,8 @@ import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { twitchOverview } from './status'
 import { useLiveEvents } from './liveState'
+import { formatList } from '../format'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const LIVE = 'live'
 
@@ -176,7 +178,7 @@ const snapshot = shallowRef<Extract<Incoming, { type: 'snapshot' }>>()
 let offlineRefresh: ReturnType<typeof setTimeout> | undefined
 let disposed = false
 let sawOfflineChat = false
-const connection = useLiveEvents(2000, (msg) => {
+const connection = useLiveEvents(WS_RETRY_MS, (msg) => {
   accept(msg)
   if (msg.type === 'snapshot') {
     reconnect(msg)
@@ -291,16 +293,12 @@ function gapText(g: Schemas['ChatGap']): string {
   const end = dayText(g.from) === dayText(g.to) ? clockText(g.to) : dayClock(g.to)
   const range = { from: dayClock(g.from), to: end }
   if (g.estimated) return t('chat.gapEstimated', range)
-  const what = (
-    [
-      ['chat.gapMessages', g.messages],
-      ['chat.gapRemovals', g.removals],
-      ['chat.gapFirstMarks', g.firstMarks],
-    ] as const
-  )
-    .filter(([, n]) => n)
-    .map(([key, n]) => t(key, { n }))
-    .join('、')
+  const counts = [
+    ['chat.gapMessages', g.messages],
+    ['chat.gapRemovals', g.removals],
+    ['chat.gapFirstMarks', g.firstMarks],
+  ] as const
+  const what = formatList(counts.filter(([, n]) => n).map(([key, n]) => t(key, { n })))
   return t('chat.gap', { ...range, what })
 }
 

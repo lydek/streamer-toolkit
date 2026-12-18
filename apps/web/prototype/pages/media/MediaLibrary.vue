@@ -68,7 +68,7 @@
               <span v-if="usedBy?.get(item.id)?.length" class="chips">
                 <Tag v-for="r in usedBy.get(item.id)" :key="r" :value="r" severity="secondary" />
               </span>
-              <span v-else class="muted">—</span>
+              <span v-else class="muted">{{ EMPTY }}</span>
             </td>
             <td class="end">
               <span v-if="confirming === item.id" role="group" :aria-label="t('screenTools.media.delete', { title: fileName(item.title) })" @keydown.esc="cancelDelete(item.id)">
@@ -114,8 +114,9 @@ import ShownList from '../../../src/admin/ShownList.vue'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from '../../../src/admin/media'
-import { formatLength } from '../../../src/admin/music'
+import { formatLength } from '../../../src/clock'
 import { revealFocus } from '../../../src/admin/revealFocus'
+import { EMPTY } from '../../../src/admin/units'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()

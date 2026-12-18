@@ -98,6 +98,7 @@ import Select from 'openvue/select'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { EMPTY } from '../../../src/admin/units'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -143,7 +144,7 @@ const status = computed(() => {
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 
 function cooldown(seconds?: number | null) {
-  if (!seconds) return '—'
+  if (!seconds) return EMPTY
   return seconds % 60 ? t('rewards.seconds', { n: seconds }) : t('rewards.minutes', { n: seconds / 60 })
 }
 

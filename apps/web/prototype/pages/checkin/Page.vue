@@ -177,8 +177,9 @@ import ListBar from '../shell/ListBar.vue'
 import { sortQuery } from '../../../src/admin/tableSort'
 import FullPage from '../../../src/admin/FullPage.vue'
 import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
-import { errorToast, infoToast, successToast } from '../../../src/admin/toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -336,7 +337,7 @@ async function register(v: Schemas['CheckinViewer']) {
     toast.add(
       result === 'checked_in'
         ? successToast(t('checkin.page.registered', { name: v.user_name, date: shown }))
-        : { severity: 'info', summary: t('checkin.page.already', { name: v.user_name, date: shown }), life: 4000 },
+        : { ...infoToast(t('checkin.page.already', { name: v.user_name, date: shown })), life: TOAST_MS.notice },
     )
     await load()
   } catch (e) {
@@ -407,7 +408,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshToday)
   document.removeEventListener('visibilitychange', refreshToday)
 })
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (changesCheckins(msg)) void load()
 })
 </script>

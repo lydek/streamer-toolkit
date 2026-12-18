@@ -120,7 +120,7 @@
           icon="pi pi-exclamation-triangle"
           text
           rounded
-          :aria-label="t('nav.problem', { names: problems.map((p) => p.name).join('、') })"
+          :aria-label="t('nav.problem', { names: formatList(problems.map((p) => p.name)) })"
           v-bind="lightAttrs"
           @click="openConnections(problems[0].section, $event.currentTarget)"
         />
@@ -262,7 +262,7 @@ import { ApiError, api, client } from '../../../src/admin/api'
 import { useAppEventsState } from '../../../src/admin/appEvents'
 import { drawerId, useDrawer } from '../../../src/admin/drawer'
 import { clockText } from '../../../src/clock'
-import { errorToast, successToast } from '../../../src/admin/toasts'
+import { TOAST_MS, errorToast, successToast, warnToast } from '../../../src/admin/toasts'
 import { modes as stageModes } from './modes'
 import { profiles, useProfile } from './profiles'
 import PendingCount from '../../../src/admin/PendingCount.vue'
@@ -277,6 +277,7 @@ import SimulateDialog from '../../../src/admin/SimulateDialog.vue'
 import { navOpened } from '../../../src/admin/page'
 import { useApplyMode, useModes } from '../../../src/admin/useModes'
 import { GROUPS, type TabGroup, categoryOf, categoryTarget, firstPage, fittingTabs, groupOf, groupUsable, isGrey, firstKeeping, revealCurrentTab } from '../../../src/admin/tabs'
+import { formatList } from '../../../src/format'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -490,7 +491,7 @@ async function stop() {
   stopping.value = true
   try {
     const { stopped, cancelled } = await api(client.POST('/api/admin/queue/stop'))
-    toast.add({ severity: 'warn', summary: t('queue.stopped', { stopped: Number(stopped), cancelled }), life: 5000 })
+    toast.add({ ...warnToast(t('queue.stopped', { stopped: Number(stopped), cancelled })), life: TOAST_MS.medium })
   } catch (e) {
     toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
   } finally {

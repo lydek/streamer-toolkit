@@ -21,7 +21,7 @@
         <div class="board-head">
           <h2 :id="`lb-${k}`">{{ t(`overlay.leaderboard.${k}`) }}</h2>
           <RouterLink to="/obs-sources#leaderboard-other" class="in-obs" :class="inObs(k).length ? 'tint-green' : 'tint-muted'">
-            {{ inObs(k).length ? t('leaderboard.inObs', { periods: inObs(k).join('、') }) : t('obsStatus.missing') }}
+            {{ inObs(k).length ? t('leaderboard.inObs', { periods: formatList(inObs(k)) }) : t('obsStatus.missing') }}
           </RouterLink>
         </div>
         <p v-if="!entries(k).length" class="note">{{ t('leaderboard.empty') }}</p>
@@ -49,6 +49,8 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { BOARDS as KINDS, PERIODS, leaderboardUrl, obsPresence, useObsSources } from '../../../src/admin/obsSources'
+import { formatNumber, formatList } from '../../../src/format'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 
 type Period = Schemas['Period']
 type Kind = Schemas['BoardKind']
@@ -60,7 +62,7 @@ const failed = ref('')
 const entries = (k: Kind) => boards.value?.boards.find((b) => b.board === k && b.period === period.value)?.entries ?? []
 // Chat and check-in counts carry their unit; bits and gifted subs are plain numbers.
 const valueText = (k: Kind, value: number) => {
-  const n = value.toLocaleString('zh-TW')
+  const n = formatNumber(value)
   return k === 'chat' || k === 'checkins' ? t(`leaderboard.values.${k}`, { n }) : n
 }
 // Which periods of a board OBS shows (from the OBS sources, read when the page opens).
@@ -84,7 +86,7 @@ void load()
 // The Host works the boards out again only while something shows them: this page says so on a socket of its own,
 // on every reconnect too, and follows the updates.
 useLiveEvents(
-  2000,
+  WS_RETRY_MS,
   (msg) => {
     if (msg.type === 'leaderboard.update') boards.value = msg.payload
     // A reconnect's snapshot holds the boards as they are now, which may have changed while it was cut off.

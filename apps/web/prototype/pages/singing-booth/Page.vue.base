@@ -47,6 +47,7 @@ import ShownList from './ShownList.vue'
 import { useLiveEvents } from './liveState'
 import { useSingingBooth } from './singingBooth'
 import { errorToast } from './toasts'
+import { WS_RETRY_MS } from '../overlay/socket'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -87,7 +88,7 @@ async function openWindow() {
   }
 }
 
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
     void load().catch(() => {})
     void refresh()

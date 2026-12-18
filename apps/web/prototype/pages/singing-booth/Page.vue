@@ -42,6 +42,7 @@ import Button from 'openvue/button'
 import { useToast } from 'openvue/usetoast'
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import BoothChip from '../../../src/admin/BoothChip.vue'
@@ -92,7 +93,7 @@ async function openWindow() {
   }
 }
 
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   if (msg.type === 'songs.changed' || msg.type === 'snapshot') {
     void load().catch(() => {})
     void refresh()

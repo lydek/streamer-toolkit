@@ -52,7 +52,7 @@
               <ToggleSwitch
                 v-model="rule.autoplay"
                 :input-id="`rule-autoplay-${i}`"
-                :aria-label="`${t('music.rules.autoplay')}：${rule.name}`"
+                :aria-label="t('app.labelled', { label: t('music.rules.autoplay'), value: rule.name })"
                 @update:model-value="save"
               />
             </td>
@@ -60,7 +60,7 @@
               <ToggleSwitch
                 v-model="rule.stop_on_leave"
                 :input-id="`rule-leave-${i}`"
-                :aria-label="`${t('music.rules.stopOnLeave')}：${rule.name}`"
+                :aria-label="t('app.labelled', { label: t('music.rules.stopOnLeave'), value: rule.name })"
                 @update:model-value="save"
               />
             </td>
@@ -69,7 +69,7 @@
                 v-model="rule.enabled"
                 :input-id="`rule-enabled-${i}`"
                 :disabled="!rule.playlist"
-                :aria-label="`${t('music.rules.enabled')}：${rule.name}`"
+                :aria-label="t('app.labelled', { label: t('music.rules.enabled'), value: rule.name })"
                 @update:model-value="save"
               />
             </td>
@@ -221,7 +221,7 @@ const orders = computed(() => [
 
 function playlistLabel(id: string | null) {
   const p = props.playlists.find((x) => x.id === id)
-  return p ? `${p.name}（${t('music.count', { n: p.tracks.length })}）` : t('music.rules.playlistGone')
+  return p ? t('app.parenthesized', { name: p.name, note: t('music.count', { n: p.tracks.length }) }) : t('music.rules.playlistGone')
 }
 
 const lower = (s: string) => s.toLowerCase()

@@ -18,7 +18,7 @@
         <label :for="`scope-${f.id}`">
           <span>{{ t(`features.${f.id}.name`) }}</span>
           <small>{{ t(`features.${f.id}.desc`) }}</small>
-          <code>{{ f.scopes.join('、') }}</code>
+          <code>{{ formatList(f.scopes) }}</code>
         </label>
       </li>
     </ul>
@@ -35,6 +35,7 @@ import Checkbox from 'openvue/checkbox'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatList } from '../../../src/format'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { SCOPE_ROWS, isOn, sharesPinScope, useModules } from '../../../src/admin/features'
 import { twitchOverview } from '../../../src/admin/status'

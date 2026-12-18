@@ -132,6 +132,7 @@ import InputText from 'openvue/inputtext'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { WS_RETRY_MS } from '../../../src/overlay/socket'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import type { PreviewBadges } from '../../../src/overlay/chat/badges'
@@ -216,7 +217,7 @@ const frame = ref<HTMLIFrameElement>()
 const post = (msgs: (Incoming | PreviewBadges)[]) => msgs.forEach((m) => frame.value?.contentWindow?.postMessage(m, '*'))
 defineExpose({ repost: () => post(props.start?.() ?? []) })
 
-useLiveEvents(2000, (msg) => {
+useLiveEvents(WS_RETRY_MS, (msg) => {
   props.onLive?.(msg)
   // Rebuilt rather than forwarded, so an empty overlay still shows its samples.
   if (msg.type === 'snapshot') post(props.start?.() ?? [])

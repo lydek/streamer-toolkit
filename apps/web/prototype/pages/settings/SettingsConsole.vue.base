@@ -83,7 +83,7 @@
         <tbody>
           <tr v-for="d in consoleDevices" :key="d.id">
             <th scope="row">{{ d.name }}</th>
-            <td :data-label="t('settings.console.pairedAt')">{{ shortTime(d.createdAt) }}</td>
+            <td :data-label="t('settings.console.pairedAt')">{{ formatDayClock(d.createdAt) }}</td>
             <td :data-label="t('settings.console.lastUsed')">{{ usedText(d.lastUsedAt) }}</td>
             <td class="num">
               <Button :label="t('settings.console.revoke')" text :aria-label="t('settings.console.revokeLabel', { name: d.name })" @click="askRevoke(d)" />
@@ -105,7 +105,7 @@
         <span aria-hidden="true">{{ spacedCode(con.code.value.code) }}</span>
         <span class="sr-only">{{ t('settings.console.codeLabel', { digits: con.code.value.code.split('').join(' ') }) }}</span>
       </p>
-      <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: clock(con.left.value) }) }}</p>
+      <p v-if="con.left.value" class="muted">{{ t('settings.console.left', { time: formatMinSec(con.left.value) }) }}</p>
       <p v-else class="field-error" role="alert">{{ t('settings.console.expired') }}</p>
     </template>
     <div class="buttons sheet-actions">
@@ -149,9 +149,12 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas } from './api'
-import { PORT_MAX, PORT_MIN, ago, clock, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
+import { ago, consoleUrl, parsePort, spacedCode, useConsoleSettings } from './consoleSettings'
 import FormRow from './FormRow.vue'
-import { errorToast, successToast } from './toasts'
+import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
+import { formatMinSec } from '../clock'
+import { formatDayClock } from '../format'
+import { PORT_MAX, PORT_MIN } from '../ports'
 
 // Settings › 遙控台. `devices` is the live list of paired devices, from the page's live stream.
 const props = defineProps<{ shown: boolean; devices?: Schemas['Device'][] }>()
@@ -199,8 +202,6 @@ const portError = computed(() => {
   return status?.state === 'failed' ? errorMessage(status.code, { port: status.port }) : ''
 })
 const reportConsole = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code) : String(e)))
-const shortTime = (at: string) =>
-  new Date(at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 function usedText(at: string) {
   const [key, n] = ago(at)
   return t(`settings.console.${key}`, { n })
@@ -262,7 +263,7 @@ async function openPair() {
 async function renewCode() {
   try {
     await con.newCode()
-    toast.add({ severity: 'info', summary: t('settings.console.newCodeDone'), life: 3000 })
+    toast.add({ ...infoToast(t('settings.console.newCodeDone')), life: TOAST_MS.short })
   } catch (e) {
     reportConsole(e)
   }
