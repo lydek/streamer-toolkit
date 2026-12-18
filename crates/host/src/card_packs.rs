@@ -57,18 +57,30 @@ pub(crate) struct CardPack {
     pub(crate) name: String,
 }
 
-/// Why a zip was refused; `detail` names the file (and the line and column in `index.html`).
+/// Why a zip was refused. `code` is a `card_pack.*` reason, worded by the page; `detail` only names the file (and
+/// the line and column in `index.html`), or is empty.
 #[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
 pub(crate) struct PackRefused {
-    /// `card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`.
     pub(crate) code: String,
     pub(crate) detail: String,
+    /// The limit that was passed, for the reasons that have one: files for `card_pack.too_many_files`, MB for
+    /// `card_pack.unpacked_too_large`, characters for `card_pack.name_length`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) max: Option<u64>,
+}
+
+impl PackRefused {
+    fn over(mut self, max: u64) -> Self {
+        self.max = Some(max);
+        self
+    }
 }
 
 fn refused(code: &str, detail: impl Into<String>) -> PackRefused {
     PackRefused {
         code: code.into(),
         detail: detail.into(),
+        max: None,
     }
 }
 
@@ -77,7 +89,8 @@ fn pack_refused(r: Refusal) -> PackRefused {
     let code = match r.kind {
         Refused::Script => "card_pack.script",
         Refused::Markup => "card_pack.markup",
-        Refused::Invalid => "card_pack.invalid",
+        Refused::Type => "card_pack.type_not_allowed",
+        Refused::Content => "card_pack.content_mismatch",
     };
     refused(code, r.detail)
 }
@@ -87,17 +100,14 @@ type PackFiles = Vec<(String, Vec<u8>)>;
 
 /// Checks the whole zip and returns its files and the pack's name; nothing is written.
 pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> {
-    let mut archive = ZipArchive::new(Cursor::new(zip))
-        .map_err(|_| refused("card_pack.invalid", "not a zip file"))?;
+    let mut archive =
+        ZipArchive::new(Cursor::new(zip)).map_err(|_| refused("card_pack.not_zip", ""))?;
     if archive.len() > MAX_ENTRIES {
-        return Err(refused(
-            "card_pack.too_large",
-            format!("more than {MAX_ENTRIES} files"),
-        ));
+        return Err(refused("card_pack.too_many_files", "").over(MAX_ENTRIES as u64));
     }
     // The zip reader keeps only one of two entries with the very same name.
     if archive.has_duplicate_names() {
-        return Err(refused("card_pack.duplicate", "the same name twice"));
+        return Err(refused("card_pack.same_name", ""));
     }
     let mut names = HashSet::new();
     let mut files = Vec::new();
@@ -105,21 +115,15 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
     for i in 0..archive.len() {
         let mut entry = archive
             .by_index(i)
-            .map_err(|_| refused("card_pack.invalid", "unreadable entry"))?;
+            .map_err(|_| refused("card_pack.unreadable_zip", ""))?;
         let Ok(name) = entry.name().map(|n| n.into_owned()) else {
-            return Err(refused(
-                "card_pack.invalid",
-                "a file name that is not Unicode",
-            ));
+            return Err(refused("card_pack.name_not_unicode", ""));
         };
         if entry.is_dir() {
             continue;
         }
         if !plain_path(&name) {
-            return Err(refused(
-                "card_pack.invalid",
-                format!("{name}: a path outside the pack"),
-            ));
+            return Err(refused("card_pack.bad_path", name));
         }
         // Windows file names ignore case: a later entry would overwrite an earlier, checked one.
         if !names.insert(name.to_uppercase()) {
@@ -131,10 +135,11 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
         (&mut entry)
             .take(left + 1)
             .read_to_end(&mut bytes)
-            .map_err(|_| refused("card_pack.invalid", format!("{name}: unreadable")))?;
+            .map_err(|_| refused("card_pack.unreadable_file", name.as_str()))?;
         total += bytes.len() as u64;
         if total > MAX_UNPACKED_BYTES {
-            return Err(refused("card_pack.too_large", "unpacks to more than 20 MB"));
+            return Err(refused("card_pack.unpacked_too_large", "")
+                .over(MAX_UNPACKED_BYTES / (1024 * 1024)));
         }
         // Any case, so `Index.html` before `index.html` is reported as the duplicate it is.
         match name.to_ascii_lowercase().as_str() {
@@ -144,23 +149,16 @@ pub(crate) fn read_pack(zip: &[u8]) -> Result<(String, PackFiles), PackRefused> 
         files.push((name, bytes));
     }
     let file = |n: &str| files.iter().find(|(name, _)| name == n).map(|(_, b)| b);
+    let html = file("index.html").ok_or_else(|| refused("card_pack.missing_file", "index.html"))?;
     let html =
-        file("index.html").ok_or_else(|| refused("card_pack.invalid", "index.html is missing"))?;
-    let html = std::str::from_utf8(html)
-        .map_err(|_| refused("card_pack.invalid", "index.html is not UTF-8"))?;
+        std::str::from_utf8(html).map_err(|_| refused("card_pack.not_utf8", "index.html"))?;
     html_ok("index.html", html).map_err(pack_refused)?;
     let pack: PackJson = file("pack.json")
-        .ok_or_else(|| refused("card_pack.invalid", "pack.json is missing"))
-        .and_then(|b| {
-            serde_json::from_slice(b)
-                .map_err(|_| refused("card_pack.invalid", "pack.json needs a \"name\""))
-        })?;
+        .ok_or_else(|| refused("card_pack.missing_file", "pack.json"))
+        .and_then(|b| serde_json::from_slice(b).map_err(|_| refused("card_pack.no_name", "")))?;
     let name = pack.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > NAME_MAX {
-        return Err(refused(
-            "card_pack.invalid",
-            "pack.json: the name must be 1–100 characters",
-        ));
+        return Err(refused("card_pack.name_length", "").over(NAME_MAX as u64));
     }
     Ok((name, files))
 }
@@ -300,8 +298,8 @@ pub(crate) async fn sample_pack(Query(query): Query<SampleQuery>) -> Response {
     request_body(content = String, content_type = "application/zip", description = "The pack's zip file"),
     responses(
         (status = 200, body = CardPack),
-        (status = 400, description = "`card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail`", body = PackRefused),
-        (status = 413, description = "`card_pack.too_large`", body = PackRefused),
+        (status = 400, description = "A `card_pack.*` reason, with the file (and place) in `detail`", body = PackRefused),
+        (status = 413, description = "`card_pack.too_large`, `card_pack.too_many_files` or `card_pack.unpacked_too_large`", body = PackRefused),
         (status = 500, description = "`card_pack.save_failed`", body = ErrorBody),
     )
 )]
@@ -312,13 +310,13 @@ pub(crate) async fn upload_pack(
     let zip = match body {
         Ok(b) => b,
         Err(e) if e.status() == StatusCode::PAYLOAD_TOO_LARGE => {
-            let r = refused("card_pack.too_large", "larger than 10 MB");
+            let r = refused("card_pack.too_large", "");
             return (StatusCode::PAYLOAD_TOO_LARGE, Json(r)).into_response();
         }
         Err(_) => {
             return (
                 StatusCode::BAD_REQUEST,
-                Json(refused("card_pack.invalid", "no zip")),
+                Json(refused("card_pack.no_file", "")),
             )
                 .into_response();
         }
@@ -332,7 +330,12 @@ pub(crate) async fn upload_pack(
     match result {
         Ok(Ok(pack)) => Json(pack).into_response(),
         Ok(Err(Ok(r))) => {
-            let status = if r.code == "card_pack.too_large" {
+            let too_large = [
+                "card_pack.too_large",
+                "card_pack.too_many_files",
+                "card_pack.unpacked_too_large",
+            ];
+            let status = if too_large.contains(&r.code.as_str()) {
                 StatusCode::PAYLOAD_TOO_LARGE
             } else {
                 StatusCode::BAD_REQUEST

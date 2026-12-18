@@ -7517,11 +7517,18 @@ export interface components {
             scopes: string[];
             status: components["schemas"]["AuthStatus"];
         };
-        /** @description Why a zip was refused; `detail` names the file (and the line and column in `index.html`). */
+        /**
+         * @description Why a zip was refused. `code` is a `card_pack.*` reason, worded by the page; `detail` only names the file (and
+         *     the line and column in `index.html`), or is empty.
+         */
         PackRefused: {
-            /** @description `card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`. */
             code: string;
             detail: string;
+            /**
+             * Format: int64
+             * @description The limit that was passed, for the reasons that have one.
+             */
+            max?: number | null;
         };
         /** @description A pairing code the admin window shows. */
         PairingCode: {
@@ -11874,7 +11881,7 @@ export interface operations {
                     "application/json": components["schemas"]["CardPack"];
                 };
             };
-            /** @description `card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail` */
+            /** @description A `card_pack.*` reason, with the file (and place) in `detail` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11883,7 +11890,7 @@ export interface operations {
                     "application/json": components["schemas"]["PackRefused"];
                 };
             };
-            /** @description `card_pack.too_large` */
+            /** @description `card_pack.too_large`, `card_pack.too_many_files` or `card_pack.unpacked_too_large` */
             413: {
                 headers: {
                     [name: string]: unknown;

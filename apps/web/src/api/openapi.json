@@ -2740,7 +2740,7 @@
             }
           },
           "400": {
-            "description": "`card_pack.invalid`, `card_pack.script` or `card_pack.duplicate`, with the file (and place) in `detail`",
+            "description": "A `card_pack.*` reason, with the file (and place) in `detail`",
             "content": {
               "application/json": {
                 "schema": {
@@ -2750,7 +2750,7 @@
             }
           },
           "413": {
-            "description": "`card_pack.too_large`",
+            "description": "`card_pack.too_large`, `card_pack.too_many_files` or `card_pack.unpacked_too_large`",
             "content": {
               "application/json": {
                 "schema": {
@@ -23487,18 +23487,26 @@
       },
       "PackRefused": {
         "type": "object",
-        "description": "Why a zip was refused; `detail` names the file (and the line and column in `index.html`).",
+        "description": "Why a zip was refused. `code` is a `card_pack.*` reason, worded by the page; `detail` only names the file (and\nthe line and column in `index.html`), or is empty.",
         "required": [
           "code",
           "detail"
         ],
         "properties": {
           "code": {
-            "type": "string",
-            "description": "`card_pack.invalid`, `card_pack.too_large`, `card_pack.script`, `card_pack.markup` or `card_pack.duplicate`."
+            "type": "string"
           },
           "detail": {
             "type": "string"
+          },
+          "max": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The limit that was passed, for the reasons that have one.",
+            "minimum": 0
           }
         }
       },

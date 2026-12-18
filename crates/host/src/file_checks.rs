@@ -10,14 +10,16 @@ pub(crate) enum Refused {
     Script,
     /// `<iframe>`, `<base>` or `<meta>`.
     Markup,
-    /// Not an allowed type, content that does not match its extension, or a bad path.
-    Invalid,
+    /// Not an allowed type.
+    Type,
+    /// The content does not match the extension.
+    Content,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Refusal {
     pub(crate) kind: Refused,
-    /// The file, and the line and column for HTML.
+    /// The file, and the line and column for HTML; no words.
     pub(crate) detail: String,
 }
 
@@ -78,20 +80,12 @@ pub(crate) fn asset_ok(name: &str, bytes: &[u8]) -> Result<(), Refusal> {
         }
         Some("ogg") => starts(b"OggS"),
         Some("wav") => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE",
-        _ => {
-            return Err(refusal(
-                Refused::Invalid,
-                format!("{name}: not an allowed type"),
-            ));
-        }
+        _ => return Err(refusal(Refused::Type, name)),
     };
     if ok {
         Ok(())
     } else {
-        Err(refusal(
-            Refused::Invalid,
-            format!("{name}: the content does not match its extension"),
-        ))
+        Err(refusal(Refused::Content, name))
     }
 }
 

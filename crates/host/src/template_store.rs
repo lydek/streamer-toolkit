@@ -299,12 +299,16 @@ pub(crate) fn load(dir: &Path, kind: Kind) -> Loaded {
             "template.json" | "vars.json" | "template.html" => {}
             _ => {
                 if let Err(r) = asset_ok(name, bytes) {
-                    let code = match r.kind {
-                        Refused::Script => "template.script",
-                        Refused::Markup => "template.markup",
-                        Refused::Invalid => "template.file",
+                    let (code, why) = match r.kind {
+                        Refused::Script => ("template.script", ""),
+                        Refused::Markup => ("template.markup", ""),
+                        Refused::Type => ("template.file", ": not an allowed type"),
+                        Refused::Content => (
+                            "template.file",
+                            ": the content does not match its extension",
+                        ),
                     };
-                    push(Level::Error, code, name, None, r.detail);
+                    push(Level::Error, code, name, None, format!("{}{why}", r.detail));
                 }
             }
         }
