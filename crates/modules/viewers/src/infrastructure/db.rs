@@ -286,6 +286,21 @@ async fn note(
     Ok(())
 }
 
+/// How long a line of the viewer list's history is kept.
+pub(crate) const CHANGES_KEPT: time::SignedDuration = time::days(180);
+
+/// Deletes the history lines from before `cutoff`; returns how many.
+pub(crate) async fn delete_changes_before(
+    pool: &SqlitePool,
+    cutoff: Timestamp,
+) -> Result<u64, sqlx::Error> {
+    let done = sqlx::query("DELETE FROM viewer_changes WHERE changed_at < ?")
+        .bind(time::micros(cutoff))
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected())
+}
+
 /// Takes someone out of the directory, with their groups, test flag and history here; `false` when they are not in it. Seen
 /// again, they come back as a new viewer. Other modules' records of them stay.
 pub async fn delete(pool: &SqlitePool, twitch_user_id: &str) -> Result<bool, sqlx::Error> {
@@ -1211,5 +1226,37 @@ mod tests {
         let _viewers = start(pool.clone(), profiles.clone());
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert!(profiles.asked.lock().unwrap().is_empty(), "not due yet");
+    }
+
+    #[tokio::test]
+    async fn history_lines_past_the_kept_days_are_deleted_and_newer_ones_stay() {
+        let pool = pool().await;
+        let now = Timestamp::now();
+        for (id, at) in [
+            ("old", now - CHANGES_KEPT - time::days(1)),
+            ("edge", now - CHANGES_KEPT + time::days(1)),
+            ("new", now),
+        ] {
+            sqlx::query(
+                "INSERT INTO viewer_changes (id, twitch_user_id, kind, changed_at) VALUES (?, '1', 'marked_test', ?)",
+            )
+            .bind(id)
+            .bind(time::micros(at))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        assert_eq!(
+            delete_changes_before(&pool, now - CHANGES_KEPT)
+                .await
+                .unwrap(),
+            1
+        );
+        let left: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM viewer_changes ORDER BY changed_at")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(left, ["edge", "new"]);
     }
 }
