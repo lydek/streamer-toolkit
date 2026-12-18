@@ -512,6 +512,13 @@ const round = (v: number, digits: number) => Number(v.toFixed(digits))
 </script>
 
 <style scoped>
+/* The words beside a field (X, 寬, 偏移, px): the size and colour of the row's own label, so they do not crowd into a
+   dark lump at a smaller size. */
+.editor-grid small {
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
+}
+
 .rel {
   display: grid;
   gap: 0.5rem;
