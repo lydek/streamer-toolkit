@@ -251,26 +251,28 @@ fn timed_cue(timed: Cue, now: Cue) -> Cue {
     let same = match (&timed, &now) {
         (Cue::BuiltIn { .. }, Cue::BuiltIn { .. }) | (_, Cue::Silent) => true,
         (Cue::File { id: a, .. }, Cue::File { id: b, .. }) => a == b,
-        // A combo edited since it was queued is another sound: its steps may now outlast the time the alert shows.
+        // A combo edited since it was queued may now outlast the time the alert shows. One that only lost sounds
+        // (a member deleted) cannot, and must not play the deleted ones: every sound it starts was in the timed one, each
+        // start matched once (a repeat with no gap starts the same sound at the same time several times).
         (
             Cue::Timeline {
-                id: a,
-                points: pa,
-                length: la,
+                id: a, points: pa, ..
             },
             Cue::Timeline {
-                id: b,
-                points: pb,
-                length: lb,
+                id: b, points: pb, ..
             },
         ) => {
+            let mut left: Vec<_> = pa.iter().map(|x| (&x.id, x.at_ms)).collect();
             a == b
-                && la == lb
-                && pa.len() == pb.len()
-                && pa
+                && pb
                     .iter()
-                    .zip(pb)
-                    .all(|(x, y)| (&x.id, x.at_ms) == (&y.id, y.at_ms))
+                    .all(|y| match left.iter().position(|x| *x == (&y.id, y.at_ms)) {
+                        Some(i) => {
+                            left.swap_remove(i);
+                            true
+                        }
+                        None => false,
+                    })
         }
         _ => false,
     };
@@ -396,5 +398,31 @@ mod tests {
             queued
         );
         assert_eq!(timed_cue(queued.clone(), Cue::Silent), Cue::Silent);
+    }
+
+    #[test]
+    fn a_combo_that_lost_members_while_queued_plays_without_them() {
+        let combo = |points: &[(&str, u64)], length_ms| Cue::Timeline {
+            id: "trio".into(),
+            points: points
+                .iter()
+                .map(|(id, at_ms)| sound::CuePoint {
+                    id: (*id).into(),
+                    at_ms: *at_ms,
+                    volume: 60,
+                })
+                .collect(),
+            length: std::time::Duration::from_millis(length_ms),
+        };
+        let queued = combo(&[("a", 0), ("b", 300), ("c", 600)], 1600);
+        let fewer = combo(&[("a", 0), ("c", 600)], 1600);
+        assert_eq!(timed_cue(queued.clone(), fewer.clone()), fewer);
+        // Every member gone: the empty timeline, which reads as a missing sound.
+        let none = combo(&[], 0);
+        assert_eq!(timed_cue(queued, none.clone()), none);
+        // Repeated 20 times with no gap since: 20 starts at the same time, not the one queued.
+        let once = combo(&[("a", 0)], 1000);
+        let stacked = combo(&[("a", 0); 20], 1000);
+        assert_eq!(timed_cue(once.clone(), stacked), once);
     }
 }
