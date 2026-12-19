@@ -117,7 +117,7 @@ fn main() {
         Err(e) => unusable(e),
     }
     data_folder::ensure_writable(&data_dir).unwrap_or_else(|e| unusable(e));
-    let mut log_guard = init_logs(&data_dir.join(host::paths::LOGS));
+    init_logs(&data_dir.join(host::paths::LOGS));
     log_panics();
     let instance = data_folder::instance_id(&data_dir).unwrap_or_else(|e| unusable(e));
     tracing::info!(data_dir = %data_dir.display(), "starting");
@@ -313,7 +313,7 @@ fn main() {
             code: None, api, ..
         } => api.prevent_exit(),
         // Flush buffered log lines before the process ends.
-        RunEvent::Exit => drop(log_guard.take()),
+        RunEvent::Exit => flush_logs(),
         _ => {}
     });
 }
@@ -362,8 +362,22 @@ fn quiet_at_trace() -> Targets {
 }
 
 /// JSON lines, one file per day, the last `LOG_DAYS` kept. Dev builds also print to stderr.
-fn init_logs(dir: &Path) -> Option<WorkerGuard> {
+fn init_logs(dir: &Path) {
     // tracing-appender prunes old files before it creates the folder, which prints an error on first start.
+    let Some(guard) = open_logs(dir) else { return };
+    *LOG_GUARD.lock().unwrap() = Some(guard);
+}
+
+/// Keeps the log writer's thread running; dropping it writes out what is still buffered.
+static LOG_GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
+
+/// Writes out buffered log lines. `process::exit` skips destructors, so `fail` calls this first.
+fn flush_logs() {
+    let guard = LOG_GUARD.lock().unwrap().take();
+    drop(guard);
+}
+
+fn open_logs(dir: &Path) -> Option<WorkerGuard> {
     std::fs::create_dir_all(dir).ok()?;
     let appender = rolling::Builder::new()
         .rotation(rolling::Rotation::DAILY)
@@ -420,6 +434,7 @@ fn log_panics() {
 /// Shows a native error box and exits; used before any window exists.
 fn fail(message: &str) -> ! {
     tracing::error!(message, "cannot start");
+    flush_logs();
     message_box(message, true);
     std::process::exit(1)
 }
