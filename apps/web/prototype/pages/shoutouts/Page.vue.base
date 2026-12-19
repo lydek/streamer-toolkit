@@ -222,8 +222,6 @@ import limits from '../api/limits.json'
 
 type Command = 'play' | 'replay' | 'skip'
 
-/** Sending a Twitch shoutout needs it; without it a shoutout only queues the clip. */
-
 const { t } = useI18n()
 const toast = useToast()
 const clips = ref<Schemas['ClipQueue']>()

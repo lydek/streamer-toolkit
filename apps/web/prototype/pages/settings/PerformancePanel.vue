@@ -24,8 +24,6 @@ import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { EMPTY } from '../../../src/admin/units'
 
-// Shown for OBS's numbers while OBS is not connected (or not streaming).
-
 const { t } = useI18n()
 const perf = shallowRef<Schemas['Performance'] | null>()
 const percent = (n: number) => `${+n.toFixed(1)}%`
