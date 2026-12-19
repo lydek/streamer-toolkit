@@ -10,19 +10,16 @@ use axum::extract::rejection::JsonRejection;
 use toolkit_core::template_vars;
 use toolkit_core::{settings::RaidSettings, time::Timestamp};
 
-use toolkit_core::twitch::scopes;
+use toolkit_core::twitch::{MAX_CHAT_MESSAGE_LEN, scopes};
 const SCOPE: &str = scopes::CHANNEL_MANAGE_RAIDS;
 const CHAT_SCOPE: &str = scopes::USER_WRITE_CHAT;
 const FOLLOWS_SCOPE: &str = scopes::USER_READ_FOLLOWS;
-/// Twitch's limit for one chat message.
-const MESSAGE_MAX_CHARS: usize = 500;
-const LOGIN_MAX_CHARS: usize = 25;
 
 /// A Twitch login as typed (an `@` in front is fine), lowercased; `None` when it cannot be one.
 fn login(typed: &str) -> Option<String> {
     let login = typed.trim().trim_start_matches('@').to_ascii_lowercase();
     let ok = !login.is_empty()
-        && login.len() <= LOGIN_MAX_CHARS
+        && login.len() <= toolkit_core::twitch::MAX_LOGIN_LEN
         && login
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_');
@@ -34,7 +31,7 @@ fn announcement(template: &str, channel: &str) -> String {
     template
         .replace(&template_vars::braced(template_vars::CHANNEL), channel)
         .chars()
-        .take(MESSAGE_MAX_CHARS)
+        .take(MAX_CHAT_MESSAGE_LEN)
         .collect()
 }
 
@@ -88,7 +85,7 @@ pub(super) async fn set_raid_settings(
         exclude_days: body.exclude_days,
     };
     if raids.message.is_empty()
-        || raids.message.chars().count() > MESSAGE_MAX_CHARS
+        || raids.message.chars().count() > MAX_CHAT_MESSAGE_LEN
         || raids.exclude_days > ::raids::EXCLUDE_DAYS_MAX
     {
         return error(StatusCode::BAD_REQUEST, "raids.invalid");
@@ -359,7 +356,7 @@ mod tests {
             announcement(&format!("{}{{頻道}}", "字".repeat(499)), "pianocat")
                 .chars()
                 .count(),
-            MESSAGE_MAX_CHARS
+            MAX_CHAT_MESSAGE_LEN
         );
     }
 }

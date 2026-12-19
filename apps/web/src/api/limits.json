@@ -2,9 +2,33 @@
   "chat": {
     "messageMax": 500
   },
+  "polls": {
+    "choiceMax": 25,
+    "choicesMax": 5,
+    "choicesMin": 2,
+    "outcomesMax": 10,
+    "outcomesMin": 2,
+    "predictionTitleMax": 45,
+    "titleMax": 60
+  },
+  "raids": {
+    "excludeDaysMax": 90,
+    "loginMax": 25
+  },
+  "rewards": {
+    "countMax": 2147483647,
+    "maxRewards": 50,
+    "promptMax": 200,
+    "titleMax": 45
+  },
   "simulate": {
     "amountMax": 100000,
     "giftMax": 100,
     "nameMax": 25
+  },
+  "streamInfo": {
+    "tagMax": 25,
+    "tagsMax": 10,
+    "titleMax": 140
   }
 }

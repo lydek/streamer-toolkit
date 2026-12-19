@@ -6,7 +6,7 @@
     <p>{{ t('rewards.takeover.text') }}</p>
     <form id="tk-form" @submit.prevent="takeOver">
       <label for="tk-name" class="label">{{ t('rewards.takeover.name') }}</label>
-      <InputText id="tk-name" v-model="title" v-filled="same ? t('rewards.takeover.sameName') : ''" :maxlength="TITLE_MAX" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
+      <InputText id="tk-name" v-model="title" v-filled="same ? t('rewards.takeover.sameName') : ''" :maxlength="limits.rewards.titleMax" :invalid="!!problem" aria-describedby="tk-help" @input="edited = true" />
       <p id="tk-help" class="help">{{ problem || t('rewards.takeover.help') }}</p>
     </form>
     <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -26,11 +26,10 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import limits from '../../../src/api/limits.json'
 import { successToast, warnToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
 import { formatList } from '../../../src/format'
-
-const TITLE_MAX = 45
 
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()

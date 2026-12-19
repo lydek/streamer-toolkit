@@ -94,7 +94,7 @@
             id="polls-question"
             v-model="title" v-filled
             class="wide"
-            :maxlength="kind === 'poll' ? TITLE_MAX : PREDICTION_TITLE_MAX"
+            :maxlength="kind === 'poll' ? limits.polls.titleMax : limits.polls.predictionTitleMax"
             :placeholder="t(kind === 'poll' ? 'polls.questionHint' : 'polls.predictionHint')"
           />
         </FormRow>
@@ -103,12 +103,12 @@
             <span v-for="(_, i) in choices" :key="i" class="option">
               <InputText
                 v-model="choices[i]" v-filled="enoughChoices ? false : undefined"
-                :maxlength="CHOICE_MAX"
+                :maxlength="limits.polls.choiceMax"
                 :placeholder="t('polls.option', { n: i + 1 })"
                 :aria-label="t('polls.option', { n: i + 1 })"
               />
               <Button
-                v-if="choices.length > MIN_CHOICES"
+                v-if="choices.length > minChoices"
                 icon="pi pi-times"
                 text
                 :aria-label="t('polls.removeOption', { n: i + 1 })"
@@ -183,6 +183,7 @@ import type { Incoming } from '../overlay/chat/chat'
 import LoadFailed from './LoadFailed.vue'
 import AppDialog from './AppDialog.vue'
 import { ApiError, type Schemas, api, client } from './api'
+import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -199,13 +200,6 @@ type Template = Schemas['PollTemplate']
 type Kind = 'poll' | 'prediction'
 type PredictionEnd = Schemas['PredictionEnd']
 const KINDS: Kind[] = ['poll', 'prediction']
-// Twitch's limits, checked again by the Host.
-const TITLE_MAX = 60
-const PREDICTION_TITLE_MAX = 45
-const CHOICE_MAX = 25
-const MIN_CHOICES = 2
-const MAX_CHOICES = 5
-const MAX_OUTCOMES = 10
 const DURATIONS = [60, 120, 180, 300, 600]
 const WINDOWS = [30, 60, 120, 300, 600]
 
@@ -224,7 +218,8 @@ const liveLine = computed(() =>
       : undefined,
 )
 const kind = ref<Kind>('poll')
-const maxChoices = computed(() => (kind.value === 'poll' ? MAX_CHOICES : MAX_OUTCOMES))
+const minChoices = computed(() => (kind.value === 'poll' ? limits.polls.choicesMin : limits.polls.outcomesMin))
+const maxChoices = computed(() => (kind.value === 'poll' ? limits.polls.choicesMax : limits.polls.outcomesMax))
 // Undefined until read: saving writes the whole list, so it waits for the saved one.
 const templates = ref<Template[]>()
 const busy = ref(false)
@@ -240,9 +235,9 @@ const duration = (s: number) => (s % 60 ? t('polls.seconds', { n: s }) : t('poll
 const durations = computed(() => (kind.value === 'poll' ? DURATIONS : WINDOWS).map((value) => ({ value, label: duration(value) })))
 // A prediction takes up to 10 outcomes and stays open 30 s at least; switching keeps what still fits.
 watch(kind, (k) => {
-  if (k === 'poll') choices.value = choices.value.slice(0, MAX_CHOICES)
+  if (k === 'poll') choices.value = choices.value.slice(0, limits.polls.choicesMax)
   // A prediction's question is shorter (45); the box shows what is kept.
-  else title.value = title.value.slice(0, PREDICTION_TITLE_MAX)
+  else title.value = title.value.slice(0, limits.polls.predictionTitleMax)
   if (!durations.value.some((d) => d.value === seconds.value)) seconds.value = 120
 })
 const totalVotes = computed(() => poll.value?.choices.reduce((sum, c) => sum + c.votes, 0) ?? 0)
@@ -267,7 +262,7 @@ const predictionState = computed(() => {
   }
   return t(`polls.predictionStatus.${p.status}`)
 })
-const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= MIN_CHOICES)
+const enoughChoices = computed(() => choices.value.filter((c) => c.trim()).length >= minChoices.value)
 
 const { failed: loadFailed, invalidate: contestWritten, reload: reloadContest } = useReloadOnTwitchReady(
   () => api(client.GET('/api/admin/polls')),

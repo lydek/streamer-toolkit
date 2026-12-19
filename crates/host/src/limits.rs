@@ -3,9 +3,9 @@
 //! fails on a difference.
 
 use serde_json::{Value, json};
-use toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN;
+use toolkit_core::twitch::{MAX_CHAT_MESSAGE_LEN, MAX_LOGIN_LEN};
 
-use crate::admin::simulate;
+use crate::admin::{polls, rewards, simulate, stream_info};
 
 /// Grouped by feature, in camelCase like the API.
 pub fn limits() -> Value {
@@ -15,6 +15,30 @@ pub fn limits() -> Value {
             "nameMax": simulate::SIMULATED_NAME_MAX,
             "giftMax": simulate::SIMULATED_GIFT_MAX,
             "amountMax": simulate::SIMULATED_AMOUNT_MAX,
+        },
+        "polls": {
+            "titleMax": polls::TITLE_MAX_CHARS,
+            "predictionTitleMax": polls::PREDICTION_TITLE_MAX_CHARS,
+            "choiceMax": polls::CHOICE_MAX_CHARS,
+            "choicesMin": polls::CHOICES.start(),
+            "choicesMax": polls::CHOICES.end(),
+            "outcomesMin": polls::OUTCOMES.start(),
+            "outcomesMax": polls::OUTCOMES.end(),
+        },
+        "streamInfo": {
+            "titleMax": stream_info::TITLE_MAX_CHARS,
+            "tagsMax": stream_info::TAGS_MAX,
+            "tagMax": stream_info::TAG_MAX_CHARS,
+        },
+        "rewards": {
+            "maxRewards": rewards::MAX_REWARDS,
+            "titleMax": rewards::TITLE_MAX_CHARS,
+            "promptMax": rewards::PROMPT_MAX_CHARS,
+            "countMax": rewards::COUNT_MAX,
+        },
+        "raids": {
+            "loginMax": MAX_LOGIN_LEN,
+            "excludeDaysMax": ::raids::EXCLUDE_DAYS_MAX,
         },
     })
 }

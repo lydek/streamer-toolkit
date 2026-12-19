@@ -9,9 +9,9 @@
         <template #head>
           <div>
             <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
-            <span v-if="rewards" class="sub">{{ t('rewards.count', { count: rewards.length, max: MAX_REWARDS, own: own.length }) }}</span>
+            <span v-if="rewards" class="sub">{{ t('rewards.count', { count: rewards.length, max: limits.rewards.maxRewards, own: own.length }) }}</span>
           </div>
-          <span v-if="full" class="sub">{{ t('rewards.full', { max: MAX_REWARDS }) }}</span>
+          <span v-if="full" class="sub">{{ t('rewards.full', { max: limits.rewards.maxRewards }) }}</span>
         </template>
         <template #action>
           <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="found?.reveal(), edit()" />
@@ -101,6 +101,7 @@ import ShownList from './ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import limits from '../api/limits.json'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
@@ -109,8 +110,6 @@ import TakeoverDialog from './TakeoverDialog.vue'
 import { EMPTY } from './units'
 
 type Reward = Schemas['ChannelReward']
-// Twitch's limit of custom rewards per channel.
-const MAX_REWARDS = 50
 
 const { t, n } = useI18n()
 const found = useTemplateRef<{ reveal: () => void }>('found')
@@ -125,7 +124,7 @@ const media = shallowRef<Schemas['MediaItem'][]>([])
 const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
 
 const own = computed(() => rewards.value?.filter((r) => r.manageable) ?? [])
-const full = computed(() => (rewards.value?.length ?? 0) >= MAX_REWARDS)
+const full = computed(() => (rewards.value?.length ?? 0) >= limits.rewards.maxRewards)
 const dialog = ref<InstanceType<typeof RewardDialog>>()
 const takeover = ref<InstanceType<typeof TakeoverDialog>>()
 const titles = computed(() => rewards.value?.map((x) => x.title) ?? [])

@@ -11,13 +11,13 @@ use toolkit_core::twitch::scopes;
 const SCOPE: &str = scopes::CHANNEL_MANAGE_POLLS;
 const PREDICTION_SCOPE: &str = scopes::CHANNEL_MANAGE_PREDICTIONS;
 /// Twitch's limits for a prediction.
-const PREDICTION_TITLE_MAX_CHARS: usize = 45;
-const OUTCOMES: std::ops::RangeInclusive<usize> = 2..=10;
+pub(crate) const PREDICTION_TITLE_MAX_CHARS: usize = 45;
+pub(crate) const OUTCOMES: std::ops::RangeInclusive<usize> = 2..=10;
 const WINDOW_SECONDS: std::ops::RangeInclusive<u32> = 30..=1800;
 /// Twitch's limits for a poll, checked here so the broadcaster is told before anything is sent.
-const TITLE_MAX_CHARS: usize = 60;
-const CHOICE_MAX_CHARS: usize = 25;
-const CHOICES: std::ops::RangeInclusive<usize> = 2..=5;
+pub(crate) const TITLE_MAX_CHARS: usize = 60;
+pub(crate) const CHOICE_MAX_CHARS: usize = 25;
+pub(crate) const CHOICES: std::ops::RangeInclusive<usize> = 2..=5;
 const SECONDS: std::ops::RangeInclusive<u32> = 15..=1800;
 const TEMPLATES_MAX: usize = 20;
 

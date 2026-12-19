@@ -7,16 +7,16 @@
       <form id="rwd-form" class="form-grid" @submit.prevent="save">
         <div class="field span2">
           <label for="rwd-name">{{ t('rewards.dialog.name') }}</label>
-          <InputText id="rwd-name" v-model="form.title" v-filled="titleProblem" :maxlength="TITLE_MAX" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
+          <InputText id="rwd-name" v-model="form.title" v-filled="titleProblem" :maxlength="limits.rewards.titleMax" required :invalid="!!titleProblem" aria-describedby="rwd-name-problem" />
           <span v-if="titleProblem" id="rwd-name-problem" class="hint">{{ titleProblem }}</span>
         </div>
         <div class="field span2">
           <label for="rwd-prompt">{{ t('rewards.dialog.prompt') }}</label>
-          <InputText id="rwd-prompt" v-model="form.prompt" :maxlength="PROMPT_MAX" />
+          <InputText id="rwd-prompt" v-model="form.prompt" :maxlength="limits.rewards.promptMax" />
         </div>
         <div class="field">
           <label for="rwd-cost">{{ t('rewards.cost') }}</label>
-          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" />
+          <InputNumber v-model="form.cost" v-bind="{ required: true }" input-id="rwd-cost" :min="1" :max="limits.rewards.countMax" :max-fraction-digits="0" :use-grouping="false" />
         </div>
         <div class="field">
           <label for="rwd-color">{{ t('rewards.dialog.color') }}</label>
@@ -33,11 +33,11 @@
         </div>
         <div class="field">
           <label for="rwd-max">{{ t('rewards.dialog.maxPerStream') }}</label>
-          <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
+          <InputNumber v-model="form.maxPerStream" input-id="rwd-max" :min="1" :max="limits.rewards.countMax" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
         </div>
         <div class="field">
           <label for="rwd-maxu">{{ t('rewards.dialog.maxPerUser') }}</label>
-          <InputNumber v-model="form.maxPerUser" input-id="rwd-maxu" :min="1" :max="COUNT_MAX" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
+          <InputNumber v-model="form.maxPerUser" input-id="rwd-maxu" :min="1" :max="limits.rewards.countMax" :max-fraction-digits="0" :use-grouping="false" :placeholder="t('rewards.dialog.noLimit')" />
         </div>
       </form>
       <p v-if="failed" class="failed" role="alert">{{ failed }}</p>
@@ -88,15 +88,12 @@ import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import limits from '../../../src/api/limits.json'
 import { rewardDeleted } from '../../../src/admin/pendingCounts'
 import { successToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
 
 type Reward = Schemas['ChannelReward']
-// Twitch's limits, checked again by the Host.
-const TITLE_MAX = 45
-const PROMPT_MAX = 200
-const COUNT_MAX = 2147483647
 const COOLDOWNS = [0, 60, 300, 600]
 
 const emit = defineEmits<{ saved: [] }>()

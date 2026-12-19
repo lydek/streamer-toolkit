@@ -6,9 +6,9 @@ use axum::extract::Query;
 use utoipa::IntoParams;
 
 /// Twitch's own limits; it checks the rest (e.g. what a tag may contain) and refuses the request.
-const TITLE_MAX_CHARS: usize = 140;
-const TAGS_MAX: usize = 10;
-const TAG_MAX_CHARS: usize = 25;
+pub(crate) const TITLE_MAX_CHARS: usize = 140;
+pub(crate) const TAGS_MAX: usize = 10;
+pub(crate) const TAG_MAX_CHARS: usize = 25;
 
 #[derive(Serialize, Deserialize, ToSchema)]
 pub(crate) struct Category {
