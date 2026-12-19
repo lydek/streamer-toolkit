@@ -10,7 +10,7 @@ use super::Config;
 use crate::domain::style::{self, ImageFormat};
 
 /// The largest card image accepted.
-pub(crate) const IMAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
+pub const IMAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StyleError {

@@ -8,6 +8,7 @@ use toolkit_core::twitch::{
 };
 
 use crate::admin::{polls, rewards, simulate, stream_info};
+use crate::card_packs;
 use crate::mic_avatar::{self, detect::MAX_AFK_MINUTES};
 
 /// Grouped by feature, in camelCase like the API.
@@ -61,6 +62,15 @@ pub fn limits() -> Value {
             "imageMaxBytes": mic_avatar::MAX_BYTES,
             "nameMax": mic_avatar::MAX_NAME_CHARS,
             "afkMinutesMax": MAX_AFK_MINUTES,
+        },
+        "checkin": {
+            "cardImageMaxBytes": ::checkin::IMAGE_MAX_BYTES,
+            "cardPackMaxBytes": card_packs::MAX_ZIP_BYTES,
+            "importMaxBytes": ::checkin::IMPORT_MAX_BYTES,
+            "cardSlotsMax": ::checkin::CARD_SLOTS_MAX,
+            "cardTextMax": ::checkin::CARD_TEXT_MAX,
+            "cardPerRowMax": ::checkin::CARD_PER_ROW_MAX,
+            "deductReasonMax": ::checkin::DEDUCT_REASON_MAX,
         },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,

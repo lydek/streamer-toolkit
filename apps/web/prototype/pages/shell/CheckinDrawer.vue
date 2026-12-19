@@ -33,7 +33,7 @@
           v-model="simCheckin.stamps"
           input-id="sim-checkin-stamps"
           :min="1"
-          :max="100"
+          :max="limits.checkin.cardSlotsMax"
           :max-fraction-digits="0"
           :use-grouping="false"
           required

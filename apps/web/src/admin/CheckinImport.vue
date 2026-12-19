@@ -33,10 +33,9 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { successToast } from './toasts'
 import { keepFocus } from './page'
-import { MiB } from './units'
+import limits from '../api/limits.json'
 
 // The file is only read here; its content is posted for a preview, then again to import it.
-const MAX_BYTES = 5 * MiB
 const { t } = useI18n()
 const toast = useToast()
 const emit = defineEmits<{ imported: [] }>()
@@ -61,7 +60,7 @@ async function choose(files: File[]) {
   content = undefined
   const file = files[0]
   if (!file) return
-  if (file.size > MAX_BYTES) return refuse(t('errors.checkin.import_too_large'))
+  if (file.size > limits.checkin.importMaxBytes) return refuse(t('errors.checkin.import_too_large'))
   try {
     content = JSON.parse(await file.text())
   } catch {
