@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CHAT_KEPT, applyLive, call, emptyLive, errorText, nextAt, playingText, t } from './console'
 import { durationText } from '../clock'
+import limits from '../api/limits.json'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -93,7 +94,7 @@ describe('the console page', () => {
 
   it('words errors as the admin window does, and names an unknown one', () => {
     expect(t('queue.waiting', { n: 2 })).toBe('排隊 2 個')
-    expect(errorText('console.devices_full')).toBe('已經有 10 台裝置，請先撤銷一台。')
+    expect(errorText('console.devices_full')).toBe(`已經有 ${limits.console.maxDevices} 台裝置，請先撤銷一台。`)
     expect(errorText('nobody.knows')).toBe('沒有成功：nobody.knows')
   })
 })

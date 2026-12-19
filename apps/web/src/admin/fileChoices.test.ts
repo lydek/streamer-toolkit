@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { ApiError } from './api'
 import BackupRestore from './BackupRestore.vue'
 import CheckinImport from './CheckinImport.vue'
@@ -64,7 +64,7 @@ describe('CheckinImport', () => {
 
     await choose(input, sized(5 * 1024 * 1024 + 1))
     expect(client.POST).toHaveBeenCalledTimes(1)
-    expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('errors.checkin.import_too_large'))
+    expect(wrapper.get('[role="alert"]').text()).toBe(errorMessage('checkin.import_too_large'))
   })
 
   it('moves focus to the file button once the import is done and its confirm button is gone', async () => {

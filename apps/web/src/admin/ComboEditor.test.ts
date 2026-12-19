@@ -7,6 +7,7 @@ import { ApiError, type Schemas, client } from './api'
 import type { Combo } from './combo'
 import ComboEditor from './ComboEditor.vue'
 import { previewUrl, stopPreview } from './preview'
+import limits from '../api/limits.json'
 
 const toggled = vi.hoisted(() => [] as [string, unknown][])
 vi.mock('./preview', async (original) => {
@@ -70,6 +71,23 @@ describe('ComboEditor', () => {
     expect(wrapper.get('[role="alert"]').text()).toBe(t('sound.combo.error.noSound'))
     expect(wrapper.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(true)
     wrapper.unmount()
+  })
+
+  it('names the combo limits from limits.json', () => {
+    const { comboStepsMax, comboRepeatMax, comboPointsMax, comboGapMaxMs, comboLengthMaxMs } = limits.sound
+    const sound = (repeat: number, gap_ms: number) => ({ type: 'sound' as const, sound_id: 'a', volume: 100, repeat, gap_ms })
+    const shown = (steps: ReturnType<typeof sound>[]) => {
+      const wrapper = mountEditor({ combo: { ...file('c1', 'Claps', 1000), kind: 'combo' as const, volume: 100, steps } })
+      const text = wrapper.get('[role="alert"]').text()
+      wrapper.unmount()
+      return text
+    }
+    expect(shown(Array.from({ length: comboStepsMax + 1 }, () => sound(1, 0)))).toBe(`最多 ${comboStepsMax} 步。`)
+    const full = Math.ceil((comboPointsMax + 1) / comboRepeatMax)
+    expect(full).toBeLessThanOrEqual(comboStepsMax)
+    expect(shown(Array.from({ length: full }, () => sound(comboRepeatMax, 0)))).toBe(`展開後最多 ${comboPointsMax} 個播放點。`)
+    expect(comboRepeatMax * comboGapMaxMs).toBeGreaterThan(comboLengthMaxMs)
+    expect(shown([sound(comboRepeatMax, comboGapMaxMs)])).toBe(`總長度最多 ${comboLengthMaxMs / 1000} 秒。`)
   })
 
   it('shows the Host’s refusal and keeps the editor open', async () => {

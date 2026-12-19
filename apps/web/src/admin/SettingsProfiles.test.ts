@@ -5,7 +5,7 @@ import Toast from 'openvue/toast'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { useAppEvents } from './appEvents'
 import { type Profile, activeName, beforeSwitch, dismissDone, loadProfiles, switchProfile } from './profiles'
 import SettingsProfiles from './SettingsProfiles.vue'
@@ -138,7 +138,7 @@ describe('設定 › 設定檔', () => {
     await w.get('#pf-name').setValue(name)
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(w.get('#pf-error').text()).toBe(t('errors.profiles.invalid_name'))
+    expect(w.get('#pf-error').text()).toBe(errorMessage('profiles.invalid_name'))
     expect(client.POST).not.toHaveBeenCalled()
   })
 

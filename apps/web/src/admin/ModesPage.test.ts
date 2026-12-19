@@ -10,6 +10,7 @@ import type { Schemas } from './api'
 import ModesPage from './ModesPage.vue'
 import { setObsConnected } from './status'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
 vi.mock('openvue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
@@ -286,7 +287,7 @@ describe('模式', () => {
     const full = await page()
     const add = button(full, t('modes.add'))
     expect(add.attributes('disabled')).toBeDefined()
-    expect(add.element.parentElement!.title).toBe(t('modes.full'))
+    expect(add.element.parentElement!.title).toBe(t('modes.full', { max: limits.modes.maxModes }))
     expect(button(full, t('modes.fromObs')).attributes('disabled')).toBeDefined()
   })
 

@@ -18,7 +18,7 @@
           <FilePick
             :drop-text="file ? file.name : t('imageSizes.drop')"
             :label="t('imageSizes.pick')"
-            :hint="t('imageSizes.dropHint')"
+            :hint="t('imageSizes.dropHint', { mb: mb(limits.imageSizes.maxBytes) })"
             icon="pi pi-image"
             :accept="IMAGE_SIZES_ACCEPT"
             @pick="(files) => choose(files[0])"
@@ -162,6 +162,8 @@ import {
 } from './imageSizes'
 import { saveFile } from './save'
 import { KiB } from './units'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const KINDS: ImageKind[] = ['badge', 'points']
 const FITS: Fit[] = ['pad', 'crop', 'manual']

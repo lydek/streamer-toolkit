@@ -16,7 +16,7 @@
           inputmode="numeric"
           autocomplete="one-time-code"
           :maxlength="limits.console.codeDigits + 1"
-          :placeholder="t('pair.codePlaceholder')"
+          :placeholder="t('pair.codePlaceholder', { digits: limits.console.codeDigits })"
           :aria-invalid="codeError ? true : undefined"
           aria-describedby="code-error code-help"
           required
@@ -276,8 +276,8 @@ async function pair() {
     await check()
   } catch (e) {
     const failed = e instanceof ConsoleError ? e.code : ''
-    if (failed === 'console.name_invalid') nameError.value = t('pair.nameInvalid')
-    else if (failed === 'console.devices_full') codeError.value = t('pair.full')
+    if (failed === 'console.name_invalid') nameError.value = t('pair.nameInvalid', { max: limits.console.deviceNameMax })
+    else if (failed === 'console.devices_full') codeError.value = t('pair.full', { max: limits.console.maxDevices })
     else if (failed === 'console.pair_failed') codeError.value = t('pair.failed')
     else codeError.value = t('pair.unreachable')
   } finally {

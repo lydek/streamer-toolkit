@@ -116,7 +116,7 @@
               />
             </span>
             <Button
-              :label="t(kind === 'poll' ? 'polls.addOption' : 'polls.addOutcome')"
+              :label="kind === 'poll' ? t('polls.addOption', { max: limits.polls.choicesMax }) : t('polls.addOutcome', { max: limits.polls.outcomesMax })"
               icon="pi pi-plus"
               text
               :disabled="choices.length >= maxChoices"

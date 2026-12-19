@@ -21,7 +21,7 @@
       <FormRow :label="t('imageSizes.picture')">
         <div class="drop">
           <FilePick
-            :drop-text="file && file !== SAMPLE ? file.name : t('imageSizes.dropAll')"
+            :drop-text="file && file !== SAMPLE ? file.name : t('imageSizes.dropAll', { mb: mb(limits.imageSizes.maxBytes) })"
             :label="t('imageSizes.pick')"
             icon="pi pi-upload"
             :accept="IMAGE_SIZES_ACCEPT"
@@ -145,6 +145,8 @@ import SelectButton from 'openvue/selectbutton'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { KiB } from '../../../src/admin/units'
+import limits from '../../../src/api/limits.json'
+import { mb } from '../../../src/errorLimits'
 import { useRoute } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas } from '../../../src/admin/api'

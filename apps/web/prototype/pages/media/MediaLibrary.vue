@@ -9,7 +9,7 @@
     <div v-else class="media-box">
     <ShownList ref="list" :items="items" :label="t('screenTools.media.search')" :text="(m) => m.title" :keep="(m) => m.id === confirming">
     <template #head>
-      <span class="muted">{{ t('screenTools.media.fileHint') }}</span>
+      <span class="muted">{{ t('screenTools.media.fileHint', { mb: mb(limits.media.maxBytes) }) }}</span>
     </template>
     <template #action>
         <FilePick
@@ -118,6 +118,7 @@ import { formatLength } from '../../../src/clock'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { EMPTY } from '../../../src/admin/units'
 import limits from '../../../src/api/limits.json'
+import { mb } from '../../../src/errorLimits'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()

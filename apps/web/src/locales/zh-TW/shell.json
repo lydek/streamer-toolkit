@@ -569,7 +569,7 @@
     "obsDown": "OBS 沒有連上，模式暫時不能套用。",
     "connect": "前往連線",
     "add": "新增模式",
-    "full": "最多 5 個模式。",
+    "full": "最多 {max} 個模式。",
     "editTitle": "編輯模式",
     "editOf": "編輯：{name}",
     "gone": "找不到",

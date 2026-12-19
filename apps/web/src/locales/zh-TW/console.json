@@ -6,15 +6,15 @@
     "pair": {
       "title": "配對遙控台",
       "code": "配對碼",
-      "codePlaceholder": "8 位數字",
+      "codePlaceholder": "{digits} 位數字",
       "codeHelp": "在電腦上的「設定 › 遙控台 › 新增裝置」取得。",
       "name": "裝置名稱",
       "defaultName": "OBS 停駐視窗",
       "submit": "配對",
       "revoked": "這個裝置已被撤銷，請重新配對。",
       "failed": "配對碼不對或已失效，請在電腦上換一組。",
-      "nameInvalid": "裝置名稱要 1～40 字，不能換行。",
-      "full": "已經有 10 台裝置，請先在電腦上撤銷一台。",
+      "nameInvalid": "裝置名稱要 1～{max} 字，不能換行。",
+      "full": "已經有 {max} 台裝置，請先在電腦上撤銷一台。",
       "unreachable": "連不上本工具，請確認它開著。"
     },
     "loading": "載入中…",

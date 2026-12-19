@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ConsoleApp from './ConsoleApp.vue'
 import { errorText, t } from './console'
+import limits from '../api/limits.json'
 
 class Socket {
   static all: Socket[] = []
@@ -65,6 +66,26 @@ it('offers music and marathon buttons only when they can do something', async ()
   ws.send('counter.marathon', 5, { running: false, paused: true, remainingMs: 60_000 })
   await flushPromises()
   expect([off('marathon.resume'), off('marathon.add')]).toEqual([false, false])
+  wrapper.unmount()
+})
+
+it('names the code length and the device limits from limits.json while pairing', async () => {
+  let refusal = 'console.name_invalid'
+  vi.stubGlobal('fetch', async (path: string) =>
+    path === '/pair' ? new Response(JSON.stringify({ code: refusal }), { status: 400 }) : new Response('{}', { status: 401 }),
+  )
+  const wrapper = mount(ConsoleApp)
+  await flushPromises()
+  expect(wrapper.get('#code').attributes('placeholder')).toBe(`${limits.console.codeDigits} 位數字`)
+  await wrapper.get('#code').setValue('1234 5678')
+  await wrapper.get('#name').setValue('手機')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('#name-error').text()).toBe(`裝置名稱要 1～${limits.console.deviceNameMax} 字，不能換行。`)
+  refusal = 'console.devices_full'
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(wrapper.get('#code-error').text()).toBe(`已經有 ${limits.console.maxDevices} 台裝置，請先在電腦上撤銷一台。`)
   wrapper.unmount()
 })
 

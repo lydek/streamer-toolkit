@@ -60,11 +60,11 @@
       "total": "總長度 {s} 秒・{n} 個播放點",
       "save": "儲存組合",
       "error": {
-        "tooManySteps": "最多 20 步。",
+        "tooManySteps": "最多 {max} 步。",
         "badNumber": "步驟的數字要填，而且在範圍內。",
         "noSound": "至少要有一個播放音效。",
-        "tooManyPoints": "展開後最多 100 個播放點。",
-        "tooLong": "總長度最多 60 秒。"
+        "tooManyPoints": "展開後最多 {max} 個播放點。",
+        "tooLong": "總長度最多 {seconds} 秒。"
       }
     }
   },
@@ -112,7 +112,7 @@
     },
     "drop": "把圖片拖到這裡",
     "pick": "選擇圖片",
-    "dropHint": "PNG、JPEG、GIF、WebP，最多 10 MB、每邊 4096 px",
+    "dropHint": "PNG、JPEG、GIF、WebP，最多 {mb} MB、每邊 4096 px",
     "alt": "{px} px",
     "kb": "{kb} KB",
     "sample": "範例",
@@ -316,7 +316,7 @@
     "skip": {
       "no_title_column": "找不到歌名欄（歌名、title 或 song）",
       "no_title": "沒有歌名",
-      "too_long": "歌名或歌手超過 100 字，或分類超過 30 字",
+      "too_long": "歌名超過 {titleMax} 字、歌手超過 {artistMax} 字或分類超過 {categoryMax} 字",
       "bad_link": "不是 YouTube 影片連結",
       "duplicate_in_file": "檔案裡前面已經有同一首",
       "too_many_songs": "歌單最多 5000 首",

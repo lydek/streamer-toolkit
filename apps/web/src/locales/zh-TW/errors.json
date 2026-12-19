@@ -10,7 +10,7 @@
       "used_by_profile": "這組按鍵已用在設定檔「{profile}」的快速鍵。"
     },
     "profiles": {
-      "invalid_name": "名稱要 1 到 12 個字，不能是「.」或「..」。",
+      "invalid_name": "名稱要 1 到 {max} 個字，不能是「.」或「..」。",
       "switching": "正在切換設定檔，請稍後再試。",
       "name_taken": "已經有同名的設定檔。",
       "not_found": "找不到這個設定檔。",
@@ -32,7 +32,7 @@
       "invalid_input": "請貼上 Twitch Clip 網址或 Clip ID。",
       "not_found": "Twitch 找不到這部 Clip。",
       "queue_full": "佇列已滿（最多 50 部）。",
-      "invalid_buffer": "切換緩衝是 0 到 30 秒。",
+      "invalid_buffer": "切換緩衝是 0 到 {max} 秒。",
       "content_labels": "這個頻道有內容分級標籤，OBS 會先顯示警告頁，已略過。"
     },
     "shoutout": {
@@ -40,7 +40,7 @@
       "channel_not_found": "Twitch 找不到這個頻道。",
       "not_found": "找不到這筆推薦。",
       "no_clip": "這筆推薦沒有 Clip。",
-      "invalid_settings": "Clip 最長是 5 到 60 秒，天數是 1 到 365 天。",
+      "invalid_settings": "Clip 最長是 {secondsMin} 到 {secondsMax} 秒，天數是 {daysMin} 到 {daysMax} 天。",
       "storage_failed": "推薦紀錄儲存失敗。",
       "cooldown": "Twitch 的推薦還在冷卻中（每 2 分鐘一次，同一個頻道每小時一次）。",
       "refused": "Twitch 不接受這次推薦，通常是對方沒在開台。",
@@ -76,9 +76,9 @@
     },
     "media": {
       "unsupported_type": "只能匯入 GIF、WebM 或 MP4，而且副檔名要和檔案內容一致。",
-      "too_large": "檔案超過 50 MB。",
+      "too_large": "檔案超過 {mb} MB。",
       "not_found": "找不到這個檔案。",
-      "invalid": "名稱不能空白，長度要在 10 分鐘以內。",
+      "invalid": "名稱不能空白，長度要在 {minutes} 分鐘以內。",
       "save_failed": "無法儲存影片或 GIF。"
     },
     "credits": {
@@ -87,7 +87,7 @@
       "no_stream": "還沒開過台，沒有要感謝的人。",
       "stopped": "按了緊急停止，片尾名單沒有播。",
       "unsupported_image": "只能上傳 PNG、JPG、GIF 或 WebP，而且副檔名要和檔案內容一致。",
-      "image_too_large": "圖片超過 10 MB。",
+      "image_too_large": "圖片超過 {mb} MB。",
       "save_failed": "無法儲存或刪除背景圖。",
       "background_not_found": "找不到這張背景圖。"
     },
@@ -97,33 +97,33 @@
       "invalid": "圖片組合的內容不正確。",
       "invalid_detect": "麥克風設定的內容不正確。",
       "invalid_animation": "沒有這個切換動畫。",
-      "invalid_name": "名稱不能空白，最多 40 個字。",
+      "invalid_name": "名稱不能空白，最多 {max} 個字。",
       "idle_required": "待機圖一定要放。",
       "picture_not_found": "找不到這張圖片，請重新選擇。",
       "set_not_found": "找不到這個圖片組合。",
       "set_in_use": "使用中的組合要先換成別組才能刪。",
       "unsupported_image": "只能用 PNG、JPEG、GIF 或 WebP 圖片，而且副檔名要和檔案內容一致。",
-      "image_too_large": "圖片超過 5 MB。"
+      "image_too_large": "圖片超過 {mb} MB。"
     },
     "leaderboard": {
       "storage_failed": "讀不到排行榜的資料。"
     },
     "image_sizes": {
       "unsupported": "只能用 PNG、JPEG、GIF 或 WebP 圖片。",
-      "too_large": "圖片超過 10 MB 或每邊 4096 px。",
+      "too_large": "圖片超過 {mb} MB 或每邊 4096 px。",
       "failed": "無法轉換這張圖片。",
       "invalid_crop": "選的範圍超出圖片。",
       "invalid_bg": "底色的格式不正確。"
     },
     "rehearsal": {
       "invalid": "劇本格式不正確。",
-      "too_large": "劇本超過 256 KB。",
+      "too_large": "劇本超過 {kb} KB。",
       "not_running": "沒有正在進行的演練。"
     },
     "card_pack": {
       "not_zip": "這不是 zip 檔。",
       "no_file": "沒有收到動畫包，請再試一次。",
-      "too_large": "動畫包超過 10 MB。",
+      "too_large": "動畫包超過 {mb} MB。",
       "too_many_files": "動畫包超過 {max} 個檔案。",
       "unpacked_too_large": "動畫包解壓縮後超過 {max} MB。",
       "unreadable_zip": "zip 裡有讀不出的項目，檔案可能已損壞。",
@@ -144,11 +144,11 @@
       "save_failed": "無法安裝或刪除動畫包。"
     },
     "overlays": {
-      "invalid": "畫面工具的設定不正確：文字最多 100 字，倒數 1 到 1440 分鐘或 24 小時內的時間。",
+      "invalid": "畫面工具的設定不正確：文字最多 {textMax} 字，倒數 1 到 {minutesMax} 分鐘或 24 小時內的時間。",
       "storage_failed": "無法讀取或儲存畫面工具的設定。"
     },
     "activity": {
-      "invalid_retention": "保存天數要在 1 到 3650 之間。",
+      "invalid_retention": "保存天數要在 1 到 {max} 之間。",
       "storage_failed": "活動紀錄存取失敗。",
       "retention_unreadable": "讀不到 settings.json，保存期限暫時無法顯示，也不會刪除任何紀錄。"
     },
@@ -163,7 +163,7 @@
     "chat": {
       "invalid_message_id": "訊息 ID 格式不正確。",
       "storage_failed": "讀不到聊天紀錄。",
-      "send_invalid": "訊息不能是空的，最多 500 字。",
+      "send_invalid": "訊息不能是空的，最多 {max} 字。",
       "send_dropped": "Twitch 沒有送出這則訊息，例如和上一則重複，或被 AutoMod 擋下。",
       "send_refused": "Twitch 拒絕了這則訊息，請修改內容後再送出。",
       "pin_invalid": "訊息 ID 格式不正確。",
@@ -196,7 +196,7 @@
       "not_found": "找不到這位觀眾。",
       "group_not_found": "找不到這個身分組。",
       "group_name_taken": "這個名稱已經有人用了（也不能用「全部」、「VIP」等身分名稱）。",
-      "invalid_group_name": "名稱要有 1 到 20 個字。",
+      "invalid_group_name": "名稱要有 1 到 {max} 個字。",
       "invalid_color": "顏色格式不正確。",
       "too_many_groups": "最多 20 個身分組。",
       "invalid_ids": "觀眾 ID 格式不正確。",
@@ -226,32 +226,32 @@
       "request_gone": "這首已經唱完、移除，或重新抽成別首了。"
     },
     "songs": {
-      "invalid": "內容不正確：歌名 1 到 100 字、歌手最多 100 字、分類 1 到 30 字、點歌者最多 25 字、連結要是 YouTube 影片；歌單最多 5000 首、100 個分類。",
-      "invalid_rules": "點歌規則不正確：每人 1 到 20 首、冷卻 0 到 365 天、不能點歌的觀眾最多 200 位（每個 1 到 25 字）、兩個獎勵不能相同、回覆最多 500 字。",
+      "invalid": "內容不正確：歌名 1 到 {titleMax} 字、歌手最多 {artistMax} 字、分類 1 到 {categoryMax} 字、點歌者最多 {loginMax} 字、連結要是 YouTube 影片；歌單最多 5000 首、100 個分類。",
+      "invalid_rules": "點歌規則不正確：每人 1 到 {perViewerMax} 首、冷卻 0 到 {daysMax} 天、不能點歌的觀眾最多 200 位（每個 1 到 {loginMax} 字）、兩個獎勵不能相同、回覆最多 {messageMax} 字。",
       "duplicate": "已經有同一首歌，或同名的分類。",
       "not_found": "找不到這首歌、分類、點歌或待審核的點歌。",
       "already_queued": "這首已經在待唱或正在唱。",
       "queue_full": "待唱已經滿了（最多 100 首）。",
       "not_allowed": "現在不能這樣做：同時只能唱一首，唱完了要先有正在唱的歌。",
-      "invalid_key": "KEY 要是 −6 到 +6 的整數。",
+      "invalid_key": "KEY 要是 −{max} 到 +{max} 的整數。",
       "request_finished": "這首已經唱完或移除了。",
       "conflict": "歌單剛好加入了同一首歌，請再按一次。",
       "nothing_to_pick": "沒有別首能抽：其他開放點歌的歌都在待唱、正在唱或冷卻中。",
-      "unreadable_file": "讀不出這個檔案：要是 .xlsx，或 UTF-8 的 .csv，5 MB 以內。",
+      "unreadable_file": "讀不出這個檔案：要是 .xlsx，或 UTF-8 的 .csv，{mb} MB 以內。",
       "storage_failed": "無法讀取或寫入歌單。"
     },
     "checkin": {
       "invalid_query": "搜尋條件不正確。",
       "import_invalid": "不是有效的打卡資料：需要一個以 Twitch user ID 為鍵的 JSON 物件。",
-      "import_too_large": "檔案超過 5 MB。",
+      "import_too_large": "檔案超過 {mb} MB。",
       "invalid_date": "日期不正確：只能登記今天或過去的營運日。",
       "viewer_not_found": "找不到這位觀眾。",
       "storage_failed": "無法讀取或寫入打卡紀錄。",
-      "invalid_settings": "打卡設定不正確：指令是一個詞（最多 25 字），集點卡 1 到 100 格。",
-      "invalid_deduction": "扣除的格數要大於 0，原因最多 100 字。",
-      "invalid_style": "卡片樣式不正確：每排 1 到 20 格，文字最多 100 字，圖片要先上傳。",
+      "invalid_settings": "打卡設定不正確：指令是一個詞（最多 {commandMax} 字），集點卡 1 到 {slotsMax} 格。",
+      "invalid_deduction": "扣除的格數要大於 0，原因最多 {max} 字。",
+      "invalid_style": "卡片樣式不正確：每排 1 到 {perRowMax} 格，文字最多 {textMax} 字，圖片要先上傳。",
       "unsupported_image": "只能上傳 PNG、JPG、GIF 或 WebP，而且副檔名要和檔案內容一致。",
-      "image_too_large": "圖片超過 5 MB。",
+      "image_too_large": "圖片超過 {mb} MB。",
       "not_enough_stamps": "可用印章不夠，沒有扣除。"
     },
     "redemption": {
@@ -265,11 +265,11 @@
     "simulate": {
       "invalid_checkin": "模擬打卡的內容不正確。",
       "invalid_stamps": "已蓋格數要介於 1 和集點卡格數之間。",
-      "invalid_text": "請輸入 1 到 500 字的訊息。",
+      "invalid_text": "請輸入 1 到 {max} 字的訊息。",
       "invalid_count": "一次可以送 1 到 20 則。",
-      "invalid_name": "名稱最多 25 個字。",
+      "invalid_name": "名稱最多 {max} 個字。",
       "invalid_alert": "模擬特效的內容格式不正確。",
-      "invalid_amount": "數量超出範圍：送禮訂閱 1 到 100 份，其他 1 到 100000。",
+      "invalid_amount": "數量超出範圍：送禮訂閱 1 到 {giftMax} 份，其他 1 到 {amountMax}。",
       "invalid_overlay": "沒有這個 Overlay 可以測試。",
       "feature_off": "計數器功能已關閉。"
     },
@@ -280,7 +280,7 @@
       "invalid": "聊天室樣板缺少 data-chat-list 或 data-chat-message，或檔案超過 1 MB，Overlay 暫時使用預設樣板。"
     },
     "stream_info": {
-      "invalid": "標題最多 140 字、標籤最多 10 個（每個最多 25 字），分類要從搜尋結果選。",
+      "invalid": "標題最多 {titleMax} 字、標籤最多 {tagsMax} 個（每個最多 {tagMax} 字），分類要從搜尋結果選。",
       "refused": "Twitch 不接受這些內容，例如標籤裡有空白或符號。"
     },
     "rewards": {
@@ -288,17 +288,17 @@
       "not_ours": "這個獎勵不是本工具建立的，只能到 Twitch 後台修改。",
       "not_found": "Twitch 上已經沒有這個獎勵，可能在 Twitch 後台刪掉了。",
       "refused": "Twitch 不接受這個獎勵的設定。",
-      "limit": "頻道已經有 50 個獎勵，這是 Twitch 的上限；請先刪掉一個。",
+      "limit": "頻道已經有 {max} 個獎勵，這是 Twitch 的上限；請先刪掉一個。",
       "duplicate_title": "頻道上已經有同名的獎勵，Twitch 不允許兩個同名（不分大小寫）。"
     },
     "bot": {
-      "invalid": "指令要是一個詞（最多 25 字），回覆不能空白、最多 500 字，冷卻最多 1 小時；最多 100 個指令。",
+      "invalid": "指令要是一個詞（最多 {commandMax} 字），回覆不能空白、最多 {messageMax} 字，冷卻最多 1 小時；最多 {commandsMax} 個指令。",
       "not_found": "這個項目已經不在了，請重新整理。",
-      "invalid_greetings": "每則訊息最多 500 字，開著的不能空白；回訪的天數是 1–365。",
-      "invalid_timer": "名稱最多 50 字、訊息不能空白且最多 500 字、每隔 5–120 分鐘、至少間隔 0–100 則聊天；最多 20 則定時訊息。"
+      "invalid_greetings": "每則訊息最多 {messageMax} 字，開著的不能空白；回訪的天數是 1–{daysMax}。",
+      "invalid_timer": "名稱最多 {nameMax} 字、訊息不能空白且最多 {messageMax} 字、每隔 5–120 分鐘、至少間隔 0–100 則聊天；最多 {timersMax} 則定時訊息。"
     },
     "polls": {
-      "invalid": "題目最多 60 字、選項 2–5 個（每個最多 25 字）、時間 15 秒到 30 分鐘；常用題目最多 20 個。",
+      "invalid": "題目最多 {titleMax} 字、選項 {choicesMin}–{choicesMax} 個（每個最多 {choiceMax} 字）、時間 15 秒到 30 分鐘；常用題目最多 20 個。",
       "refused": "Twitch 不接受這個投票，例如已經有一個投票在進行中。",
       "unavailable": "Twitch 只開放投票與預測給實況夥伴與聯盟實況主。"
     },
@@ -307,7 +307,7 @@
     },
     "raids": {
       "storage_failed": "讀不到揪團紀錄。",
-      "invalid": "請輸入頻道帳號（英數字與底線，最多 25 字）；聊天室訊息不能是空的，最多 500 字。",
+      "invalid": "請輸入頻道帳號（英數字與底線，最多 {loginMax} 字）；聊天室訊息不能是空的，最多 {messageMax} 字。",
       "self": "不能揪團到自己的頻道。",
       "not_found": "Twitch 找不到這個頻道。",
       "refused": "Twitch 拒絕了這次揪團，例如對方不接受揪團。",
@@ -316,7 +316,7 @@
       "none": "目前沒有正在倒數的揪團。"
     },
     "predictions": {
-      "invalid": "題目最多 45 字、結果 2–10 個（每個最多 25 字）、下注時間 30 秒到 30 分鐘。",
+      "invalid": "題目最多 {titleMax} 字、結果 {outcomesMin}–{outcomesMax} 個（每個最多 {outcomeMax} 字）、下注時間 30 秒到 30 分鐘。",
       "refused": "Twitch 不接受這個預測，例如已經有一個預測在進行中，或它已經結算。"
     },
     "redemptions": {
@@ -355,7 +355,7 @@
       "request_failed": "OBS 沒有完成這個動作。",
       "nothing_to_change": "沒有要變更的項目。",
       "invalid_size": "大小要在 1 到 100000 之間。",
-      "invalid_volume": "音量要在 -100 到 26 dB 之間。",
+      "invalid_volume": "音量要在 {min} 到 {max} dB 之間。",
       "invalid_placement": "位置要在 -100000 到 100000 之間。",
       "invalid_transform": "旋轉要在 -360 到 360 度之間，裁切每邊最多 100000 px。",
       "invalid_source": "這個來源或 Overlay 的設定不正確。",
@@ -364,36 +364,36 @@
       "not_local": "OBS 在另一台電腦，本工具的 Overlay 網址在那台電腦打不開，所以不能從這裡加進場景。"
     },
     "port": {
-      "invalid": "連接埠必須介於 1024 到 65535。",
+      "invalid": "連接埠必須介於 {min} 到 {max}。",
       "in_use": "這個連接埠也被佔用了，請換一個。",
       "bind_failed": "無法使用這個連接埠，請檢視記錄檔。",
       "start_failed": "無法啟動 Host，請檢視記錄檔。"
     },
     "sound": {
       "unsupported_type": "只能匯入 MP3、WAV、OGG 檔。",
-      "too_large": "檔案超過 10 MB。",
+      "too_large": "檔案超過 {mb} MB。",
       "not_found": "找不到這個音效，可能已經刪除。",
       "invalid": "名稱不能空白，音量是 0 到 100%。",
       "save_failed": "無法儲存音效。",
       "unknown_slot": "這裡不能選音效。",
       "in_use_by_combo": "有組合在用這個音效，要先改組合才能刪除。",
-      "combo_too_many_steps": "組合最多 20 步。",
+      "combo_too_many_steps": "組合最多 {max} 步。",
       "combo_no_sound": "組合至少要有一個播放音效的步驟。",
-      "combo_invalid_step": "步驟的音量是 0 到 100%，重複 1 到 20 次，間隔最多 5000 毫秒，等待最多 10000 毫秒。",
-      "combo_too_many_points": "組合展開後最多 100 個播放點。",
-      "combo_too_long": "組合的總長度最多 60 秒。",
+      "combo_invalid_step": "步驟的音量是 0 到 100%，重複 1 到 {repeatMax} 次，間隔最多 {gapMaxMs} 毫秒，等待最多 {waitMaxMs} 毫秒。",
+      "combo_too_many_points": "組合展開後最多 {max} 個播放點。",
+      "combo_too_long": "組合的總長度最多 {seconds} 秒。",
       "combo_nested": "組合裡不能放組合。",
       "combo_unknown_sound": "組合裡有音效已經不在音效庫了。"
     },
     "counter": {
-      "invalid": "名稱不能空白，聊天指令只能是一個詞（最多 25 字）。",
+      "invalid": "名稱不能空白，聊天指令只能是一個詞（最多 {max} 字）。",
       "not_found": "找不到這個計數器，可能已經刪除。",
       "viewer_not_found": "觀眾目錄裡沒有這位觀眾。",
       "storage_failed": "無法儲存計數器。"
     },
     "music": {
       "unsupported_type": "只能匯入 MP3、WAV、OGG 檔，而且副檔名要和檔案內容相符。",
-      "too_large": "檔案超過 50 MB。",
+      "too_large": "檔案超過 {mb} MB。",
       "not_found": "找不到這首歌或歌單，可能已經刪除。",
       "invalid": "名稱不能空白，音量是 0 到 100%。",
       "no_playlist": "還沒選歌單。",
@@ -410,7 +410,7 @@
       "upload_offset": "上傳中斷，請重新選擇備份檔。",
       "export_failed": "無法匯出備份，請檢視記錄檔。",
       "invalid": "這不是備份檔，或檔案已損壞。目前的資料沒有變動。",
-      "image_too_large": "有圖片超過上傳的大小上限（片尾背景 10 MB、跳跳圖片 5 MB），這樣的備份還原時會被拒絕。請先縮小或刪掉那張圖片。目前的資料沒有變動。",
+      "image_too_large": "有圖片超過上傳的大小上限（片尾背景 {creditsMb} MB、跳跳圖片 {micMb} MB），這樣的備份還原時會被拒絕。請先縮小或刪掉那張圖片。目前的資料沒有變動。",
       "duplicate_name": "備份檔裡有重複的檔名（只差大小寫也算）。目前的資料沒有變動。",
       "newer_version": "這份備份是較新版本的程式做的，請先更新程式。目前的資料沒有變動。",
       "nothing_staged": "請先選擇備份檔。",
@@ -419,29 +419,29 @@
       "restore_failed": "無法還原備份，請檢視記錄檔。目前的資料沒有變動。"
     },
     "console": {
-      "port_invalid": "這個連接埠不能用，請換一個（1024～65535，且不是本工具的主連接埠）。",
-      "port_in_use": "連接埠 {port} 已被其他程式使用，請換一個（1024～65535）。",
+      "port_invalid": "這個連接埠不能用，請換一個（{min}～{max}，且不是本工具的主連接埠）。",
+      "port_in_use": "連接埠 {port} 已被其他程式使用，請換一個（{min}～{max}）。",
       "unavailable": "遙控台沒有啟動，請看記錄檔。",
       "off": "遙控台沒有開啟。",
-      "devices_full": "已經有 10 台裝置，請先撤銷一台。",
+      "devices_full": "已經有 {max} 台裝置，請先撤銷一台。",
       "device_not_found": "找不到這台裝置，可能已經撤銷了。",
       "save_failed": "配對資料儲存失敗；重開本工具後可能要再撤銷一次。"
     },
     "modes": {
-      "too_many": "最多 5 個模式。",
-      "invalid_name": "名稱要 1 到 20 字。",
+      "too_many": "最多 {max} 個模式。",
+      "invalid_name": "名稱要 1 到 {max} 字。",
       "duplicate_name": "已經有同名的模式。",
       "no_scene": "請選一個場景。",
       "not_found": "找不到這個模式，可能已經刪除。",
-      "invalid_volume": "音量要在 -100 到 26 dB 之間。",
+      "invalid_volume": "音量要在 {min} 到 {max} dB 之間。",
       "invalid": "模式的內容不對，請重新整理後再試一次。",
-      "invalid_minutes": "倒數分鐘要在 1 到 1440 之間。",
-      "invalid_message": "聊天訊息要有內容，且最多 500 字。",
+      "invalid_minutes": "倒數分鐘要在 1 到 {max} 之間。",
+      "invalid_message": "聊天訊息要有內容，且最多 {max} 字。",
       "chat_scope": "沒有傳送聊天訊息的權限，請在功能頁開啟「聊天機器人」並重新授權。",
       "rewards_scope": "沒有管理點數獎勵的權限，請在功能頁開啟「頻道點數獎勵管理」並重新授權。"
     },
     "avatar": {
-      "invalid": "互動的內容不對：名稱 1 到 40 字，1 到 5 個步驟，每個值都在上限內。",
+      "invalid": "互動的內容不對：名稱 1 到 {nameMax} 字，1 到 {stepsMax} 個步驟，每個值都在上限內。",
       "not_found": "找不到這個互動，可能已經刪除。",
       "not_connected": "VTuber Plus 沒有連上：先開啟 VTuber Plus，或檢查設定裡的位址。",
       "queue_full": "排隊中的互動已滿（20 個），等前面的跑完再試。",

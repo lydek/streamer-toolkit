@@ -9,6 +9,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { i18n } from '../i18n'
 import MicAvatarPage from './MicAvatarPage.vue'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const t = i18n.global.t
 const client = vi.hoisted(() => {
@@ -189,7 +191,8 @@ describe('跳跳 image sets', () => {
     const big = png('big.png')
     Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
     await send(big)
-    expect(w.get('dialog[open] [role="alert"]').text()).toBe(t('avatar.mic.tooBig'))
+    expect(w.get('dialog[open] [role="alert"]').text()).toBe(t('avatar.mic.tooBig', { mb: mb(limits.micAvatar.imageMaxBytes) }))
+    expect(w.get('dialog[open]').text()).toContain(`每張最多 ${mb(limits.micAvatar.imageMaxBytes)} MB`)
     expect(client.POST).not.toHaveBeenCalled()
     const edge = png('edge.png')
     Object.defineProperty(edge, 'size', { value: 5 * 1024 * 1024 })

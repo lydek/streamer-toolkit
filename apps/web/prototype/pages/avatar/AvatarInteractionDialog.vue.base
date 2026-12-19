@@ -9,7 +9,7 @@
           <InputText id="vtp-name" v-model="name" v-filled :maxlength="limits.avatar.nameMax" />
         </div>
         <div class="span2">
-          <p id="vtp-steps" class="section-label">{{ t('avatar.steps') }}</p>
+          <p id="vtp-steps" class="section-label">{{ t('avatar.steps', { max: limits.avatar.stepsMax }) }}</p>
           <div class="vtp-steps" role="group" aria-labelledby="vtp-steps">
             <div v-for="(s, i) in steps" :key="s.key" class="vtp-step" role="group" :aria-label="t('avatar.stepLabel', { n: i + 1 })">
               <div class="field">

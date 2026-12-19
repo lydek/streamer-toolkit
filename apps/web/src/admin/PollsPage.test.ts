@@ -7,6 +7,7 @@ import { client } from './api'
 import PollsPage from './PollsPage.vue'
 import { setTwitchOverview } from './status'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
@@ -104,7 +105,7 @@ it('starts a poll from the form once it has a question and two choices, up to fi
   expect(post).not.toHaveBeenCalled()
   expect((inputs()[1]!.element as HTMLInputElement).validationMessage).toBe(t('app.required'))
   await inputs()[1]!.setValue('小幸運')
-  const add = button(w, t('polls.addOption'))
+  const add = button(w, t('polls.addOption', { max: limits.polls.choicesMax }))
   for (let i = 0; i < 3; i++) await add.trigger('click')
   expect(inputs()).toHaveLength(5)
   expect(add.attributes('disabled')).toBeDefined()
@@ -245,7 +246,7 @@ describe('predictions', () => {
     const inputs = () => w.findAll('[role="group"] input')
     await inputs()[0]!.setValue('能')
     await inputs()[1]!.setValue('不能')
-    const add = button(w, t('polls.addOutcome'))
+    const add = button(w, t('polls.addOutcome', { max: limits.polls.outcomesMax }))
     for (let i = 0; i < 8; i++) await add.trigger('click')
     expect(inputs()).toHaveLength(10)
     expect(add.attributes('disabled')).toBeDefined()

@@ -32,7 +32,7 @@
       </div>
       <input ref="file" type="file" :accept="TYPES.join(',')" hidden @change="picked" />
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <p class="help">{{ t('avatar.mic.fallback') }}<br />{{ t('avatar.mic.formats') }}</p>
+      <p class="help">{{ t('avatar.mic.fallback') }}<br />{{ t('avatar.mic.formats', { mb: mb(limits.micAvatar.imageMaxBytes) }) }}</p>
       <p v-if="locked" id="jpset-why" class="help">{{ t('avatar.mic.inUseWhy') }}</p>
       <div class="buttons sheet-actions">
         <Button
@@ -62,6 +62,7 @@ import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { successToast } from '../../../src/admin/toasts'
 import limits from '../../../src/api/limits.json'
+import { mb } from '../../../src/errorLimits'
 import { type MicSet, SLOTS, type Slot, active, sets } from './sets'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
@@ -104,7 +105,7 @@ defineExpose({ open })
 // A data: URL, since the page's CSP allows no blob: images.
 function take(picture: File | undefined, slot: Slot) {
   if (!picture) return
-  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > limits.micAvatar.imageMaxBytes ? t('avatar.mic.tooBig') : ''
+  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > limits.micAvatar.imageMaxBytes ? t('avatar.mic.tooBig', { mb: mb(limits.micAvatar.imageMaxBytes) }) : ''
   if (error.value) return
   const reader = new FileReader()
   reader.onload = () => (img.value[slot] = `url(${reader.result as string}) center / contain no-repeat`)

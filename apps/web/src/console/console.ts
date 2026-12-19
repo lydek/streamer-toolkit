@@ -5,6 +5,7 @@ import type { components } from '../api/schema'
 // Raw: the i18n plugin compiles locale JSON for vue-i18n, which this page does not load.
 import messagesJson from '../locales/zh-TW/console.json?raw'
 import errorsJson from '../locales/zh-TW/errors.json?raw'
+import { ERROR_LIMITS } from '../errorLimits'
 import { removes } from '../overlay/chat/chat'
 
 type Schemas = components['schemas']
@@ -25,7 +26,7 @@ export function t(key: string, params?: Params): string {
 /** What an error code means, as the admin window says it. */
 export function errorText(code: string): string {
   const text = pick(errors.errors, code)
-  return typeof text === 'string' ? fill(text) : t('failed', { code })
+  return typeof text === 'string' ? fill(text, ERROR_LIMITS[code]) : t('failed', { code })
 }
 
 export class ConsoleError extends Error {

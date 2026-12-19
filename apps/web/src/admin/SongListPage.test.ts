@@ -2,11 +2,12 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import { shareModules } from './features'
 import SongListPage from './SongListPage.vue'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
@@ -147,7 +148,7 @@ it('adds a song, and shows why the Host refused one', async () => {
 })
 
 it('previews an import with what it adds, updates and skips, and writes only when confirmed', async () => {
-  const preview = { added: 3, updated: 1, unchanged: 2, new_categories: ['日語'], skipped: [{ sheet: '華語', row: 4, reason: 'no_title' }] }
+  const preview = { added: 3, updated: 1, unchanged: 2, new_categories: ['日語'], skipped: [{ sheet: '華語', row: 4, reason: 'no_title' }, { sheet: '華語', row: 5, reason: 'too_long' }] }
   const post = vi
     .spyOn(client, 'POST')
     .mockImplementationOnce((() => ok(preview)) as never)
@@ -165,7 +166,11 @@ it('previews an import with what it adds, updates and skips, and writes only whe
   const dialog = w.get('.import-dialog')
   expect(dialog.get('[data-preview]').text()).toBe(t('songList.importSummary', { added: 3, updated: 1, unchanged: 2 }))
   expect(dialog.text()).toContain('日語')
-  expect(dialog.get('.skipped').text()).toBe(`${t('songList.skipWhereSheet', { sheet: '華語', row: 4 })}：${t('songList.skip.no_title')}`)
+  const { titleMax, artistMax, categoryMax } = limits.songs
+  expect(dialog.findAll('.skipped li').map((li) => li.text())).toEqual([
+    `${t('songList.skipWhereSheet', { sheet: '華語', row: 4 })}：${t('songList.skip.no_title')}`,
+    `${t('songList.skipWhereSheet', { sheet: '華語', row: 5 })}：歌名超過 ${titleMax} 字、歌手超過 ${artistMax} 字或分類超過 ${categoryMax} 字`,
+  ])
   expect(post).toHaveBeenCalledTimes(1)
   await dialog.findAll('button').find((b) => b.text() === t('songList.importOk'))!.trigger('click')
   await flushPromises()
@@ -195,7 +200,7 @@ it('refuses a file over 5 MB without sending it', async () => {
   await input.trigger('change')
   await flushPromises()
   expect(post).not.toHaveBeenCalled()
-  expect(w.get('.import-dialog [role="alert"]').text()).toBe(t('errors.songs.unreadable_file'))
+  expect(w.get('.import-dialog [role="alert"]').text()).toBe(errorMessage('songs.unreadable_file'))
 })
 
 const boothOn = () => {
