@@ -28,7 +28,7 @@ const LOAD_ALLOWANCE: Duration = Duration::from_secs(3);
 /// Pause on a clip that no longer exists before the next one.
 const ERROR_PAUSE: Duration = Duration::from_secs(2);
 /// Largest switch buffer the broadcaster can set, in seconds.
-const BUFFER_MAX: u32 = 30;
+pub const BUFFER_MAX: u32 = 30;
 
 /// Why a lookup gave no clip.
 #[derive(Debug, Clone, PartialEq, Eq)]

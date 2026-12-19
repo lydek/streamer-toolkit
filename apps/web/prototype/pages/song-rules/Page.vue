@@ -15,7 +15,7 @@
               input-id="sr-per-viewer"
               :aria-label="t('songRules.spoken.perViewer')"
               :min="1"
-              :max="20"
+              :max="limits.songs.perViewerMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -32,7 +32,7 @@
               input-id="sr-same"
               :aria-label="t('songRules.spoken.sameSong')"
               :min="0"
-              :max="365"
+              :max="limits.songs.daysMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -61,7 +61,7 @@
                 </li>
               </ul>
               <form class="add-name" @submit.prevent="block">
-                <InputText id="sr-blocked" v-model="name" v-filled :maxlength="25" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
+                <InputText id="sr-blocked" v-model="name" v-filled :maxlength="limits.twitch.loginMax" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
                 <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
               </form>
             </div>
@@ -111,7 +111,7 @@
               input-id="sr-random"
               :aria-label="t('songRules.spoken.random')"
               :min="0"
-              :max="365"
+              :max="limits.songs.daysMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -140,7 +140,7 @@
           <InputText
             :id="`sr-reply-${key}`"
             v-model="form.replies[key]"
-            :maxlength="500"
+            :maxlength="limits.chat.messageMax"
             class="reply wide"
             autocomplete="off"
             @blur="save"
@@ -173,6 +173,7 @@ import FullPage from '../../../src/admin/FullPage.vue'
 import ShownList from '../../../src/admin/ShownList.vue'
 import { errorToast } from '../../../src/admin/toasts'
 import { vFilled } from '../../../src/admin/validity'
+import limits from '../../../src/api/limits.json'
 
 type Body = Schemas['SongRulesBody']
 type Category = Schemas['CategoryView']

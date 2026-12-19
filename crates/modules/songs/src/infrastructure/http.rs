@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// An imported file's largest size.
-const IMPORT_MAX_BYTES: usize = 5 * 1024 * 1024;
+pub(crate) const IMPORT_MAX_BYTES: usize = 5 * 1024 * 1024;
 
 #[derive(Serialize, ToSchema)]
 pub struct ErrorBody {

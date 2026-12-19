@@ -72,6 +72,23 @@ pub fn limits() -> Value {
             "cardPerRowMax": ::checkin::CARD_PER_ROW_MAX,
             "deductReasonMax": ::checkin::DEDUCT_REASON_MAX,
         },
+        "songs": {
+            "titleMax": ::songs::TITLE_MAX_CHARS,
+            "artistMax": ::songs::ARTIST_MAX_CHARS,
+            "categoryMax": ::songs::CATEGORY_MAX_CHARS,
+            "importMaxBytes": ::songs::IMPORT_MAX_BYTES,
+            "perViewerMax": ::songs::PER_VIEWER_MAX,
+            "daysMax": ::songs::SAME_SONG_DAYS_MAX,
+            "keyShiftMax": ::songs::KEY_SHIFT_MAX,
+            "sungShown": ::songs::SUNG_SHOWN,
+        },
+        "clips": {
+            "bufferMax": ::clips::BUFFER_MAX,
+            "secondsMin": ::clips::CLIP_SECONDS.start(),
+            "secondsMax": ::clips::CLIP_SECONDS.end(),
+            "daysMin": ::clips::CLIP_DAYS.start(),
+            "daysMax": ::clips::CLIP_DAYS.end(),
+        },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,
             "timersMax": ::bot::TIMERS_MAX,
