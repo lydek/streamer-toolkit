@@ -638,7 +638,7 @@ const crumb = computed(() => !isPhone.value)
 const palette = ref<InstanceType<typeof CommandPalette>>()
 // Ctrl+K opens the page search from anywhere, a text field too.
 const onSearchKey = (e: KeyboardEvent) => {
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+  if (!e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     palette.value?.toggle()
   }
@@ -681,8 +681,9 @@ const revealSubTab = () => {
   checkSubEnd()
 }
 watch(() => route.path, () => void nextTick(revealSubTab), { flush: 'post' })
-// A count appearing widens its tab, so the tabs that fit are measured again.
-watch([pinned, () => tabBar.position, pending.counts], () => void fit())
+// A count appearing widens its tab, so the tabs that fit are measured again; a window narrowed to a phone gets its
+// bottom bar only then.
+watch([pinned, () => tabBar.position, pending.counts, isPhone], () => void fit())
 
 const bar = ref<HTMLElement>()
 const scrolled = ref(false)

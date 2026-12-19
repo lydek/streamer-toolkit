@@ -99,6 +99,8 @@ function open(e: Entry) {
   void router.push(e.path)
 }
 function onKey(e: KeyboardEvent) {
+  // Enter and Esc while typing with an IME pick or drop the candidate, not a page.
+  if (e.isComposing) return
   const n = found.value.length
   // One Esc closes; the search field would take the first one to clear its text.
   if (e.key === 'Escape') {
