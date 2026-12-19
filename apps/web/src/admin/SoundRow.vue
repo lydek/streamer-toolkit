@@ -14,7 +14,7 @@
         class="name"
         :aria-label="t('sound.label')"
         autocomplete="off"
-        maxlength="100"
+        :maxlength="limits.names.labelMax"
         @keydown.enter="label.commit()"
         @blur="label.commit()"
       />
@@ -67,6 +67,7 @@ import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { previewUrl, stopPreview, togglePreview } from './preview'
 import { formatList } from '../format'
+import limits from '../api/limits.json'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.

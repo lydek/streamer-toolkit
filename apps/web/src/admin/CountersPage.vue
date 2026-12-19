@@ -52,7 +52,7 @@
         <form v-show="addingCounter" class="add-panel" @submit.prevent="create">
           <div class="field">
             <label for="new-counter-name">{{ t('counter.name') }}</label>
-            <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
+            <InputText id="new-counter-name" ref="counterNameInput" v-model="newName" v-filled autocomplete="off" :maxlength="limits.names.labelMax" />
           </div>
           <div class="field">
             <label for="new-counter-command">{{ t('counter.command') }}</label>
@@ -100,7 +100,7 @@
         <form v-show="addingViewer" class="add-panel" @submit.prevent="createViewerCounter">
           <div class="field">
             <label for="new-viewer-counter-name">{{ t('counter.name') }}</label>
-            <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" v-filled autocomplete="off" maxlength="100" />
+            <InputText id="new-viewer-counter-name" ref="viewerNameInput" v-model="newViewerName" v-filled autocomplete="off" :maxlength="limits.names.labelMax" />
           </div>
           <div class="form-actions">
             <Button type="submit" :label="t('counter.viewers.add')" icon="pi pi-plus" :disabled="busy" />
@@ -155,6 +155,7 @@ import { useLiveEvents } from './liveState'
 import { keepFocus } from './page'
 import ViewerCounterRow from './ViewerCounterRow.vue'
 import { vFilled } from './validity'
+import limits from '../api/limits.json'
 
 const { t } = useI18n()
 const toast = useToast()

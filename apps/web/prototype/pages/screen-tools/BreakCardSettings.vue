@@ -5,7 +5,7 @@
         <InputText
           id="break-text"
           v-model="text.value.value"
-          maxlength="100"
+          :maxlength="limits.breakCard.textMax"
           :disabled="!card"
           @keydown.enter="text.commit()"
           @blur="text.commit()"
@@ -27,7 +27,7 @@
           v-model="minutes.value.value"
           input-id="break-minutes"
           :min="1"
-          :max="1440"
+          :max="limits.breakCard.minutesMax"
           :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
@@ -53,7 +53,7 @@
         <InputText
           id="break-end-text"
           v-model="endText.value.value"
-          maxlength="100"
+          :maxlength="limits.breakCard.textMax"
           :disabled="!card"
           @keydown.enter="endText.commit()"
           @blur="endText.commit()"
@@ -94,6 +94,7 @@ import { settingQueue, useDrawerSetting } from '../../../src/admin/drawer'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { countdownOf, hideBreak, showBreak } from '../../../src/admin/screenTools'
+import limits from '../../../src/api/limits.json'
 
 type Mode = BreakCard['mode']
 const MODES: Mode[] = ['minutes', 'until']

@@ -5,7 +5,7 @@ use std::time::Duration;
 use toolkit_core::events::alert_kind;
 
 /// The display seconds a broadcaster can choose.
-pub(crate) const SECONDS: [u8; 7] = [3, 5, 6, 9, 12, 15, 20];
+pub(crate) const DISPLAY_SECONDS: [u8; 7] = [3, 5, 6, 9, 12, 15, 20];
 
 pub(crate) const KINDS: [&str; 6] = alert_kind::ALL;
 
@@ -45,7 +45,7 @@ pub(crate) fn length(
         fallback: None,
     };
     match chosen {
-        Some(Some(s)) if SECONDS.contains(&s) => fixed(Duration::from_secs(s.into())),
+        Some(Some(s)) if DISPLAY_SECONDS.contains(&s) => fixed(Duration::from_secs(s.into())),
         Some(None) => sound.map_or_else(
             || fixed(default),
             |show| Length {

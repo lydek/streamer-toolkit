@@ -19,7 +19,7 @@
           v-model="sub.value.value"
           input-id="marathon-sub"
           :min="0"
-          :max="1440"
+          :max="limits.marathon.minutesMax"
           :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
@@ -38,7 +38,7 @@
           v-model="bits.value.value"
           input-id="marathon-bits"
           :min="0"
-          :max="1440"
+          :max="limits.marathon.minutesMax"
           :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
@@ -56,7 +56,7 @@
           v-model="hours.value.value"
           input-id="marathon-hours"
           :min="1"
-          :max="168"
+          :max="limits.marathon.hoursMax"
           :max-fraction-digits="0"
           :allow-empty="false"
           :use-grouping="false"
@@ -82,8 +82,8 @@
         <InputNumber
           v-model="addMinutes"
           input-id="marathon-add-minutes"
-          :min="-1440"
-          :max="1440"
+          :min="-limits.marathon.minutesMax"
+          :max="limits.marathon.minutesMax"
           :max-fraction-digits="0"
           :use-grouping="false"
         />
@@ -109,6 +109,7 @@ import FormRow from '../../../src/admin/FormRow.vue'
 import { clockText } from '../../../src/clock'
 import { useToast } from 'openvue/usetoast'
 import { successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 
 const props = defineProps<{
   /** The latest `counter.marathon` event; `undefined` until the live connection has it. */
