@@ -3,14 +3,18 @@
 //! fails on a difference.
 
 use serde_json::{Value, json};
-use toolkit_core::twitch::{MAX_CHAT_MESSAGE_LEN, MAX_LOGIN_LEN};
+use toolkit_core::twitch::{MAX_CHAT_MESSAGE_LEN, MAX_COMMAND_NAME_LEN, MAX_LOGIN_LEN};
 
 use crate::admin::{polls, rewards, simulate, stream_info};
 
 /// Grouped by feature, in camelCase like the API.
 pub fn limits() -> Value {
     json!({
-        "chat": { "messageMax": MAX_CHAT_MESSAGE_LEN },
+        "chat": {
+            "messageMax": MAX_CHAT_MESSAGE_LEN,
+            "commandNameMax": MAX_COMMAND_NAME_LEN,
+        },
+        "twitch": { "loginMax": MAX_LOGIN_LEN },
         "simulate": {
             "nameMax": simulate::SIMULATED_NAME_MAX,
             "giftMax": simulate::SIMULATED_GIFT_MAX,
@@ -37,8 +41,13 @@ pub fn limits() -> Value {
             "countMax": rewards::COUNT_MAX,
         },
         "raids": {
-            "loginMax": MAX_LOGIN_LEN,
             "excludeDaysMax": ::raids::EXCLUDE_DAYS_MAX,
+        },
+        "bot": {
+            "commandsMax": ::bot::COMMANDS_MAX,
+            "timersMax": ::bot::TIMERS_MAX,
+            "timerNameMax": ::bot::TIMER_NAME_MAX_CHARS,
+            "returnDaysMax": ::bot::RETURN_DAYS.end(),
         },
     })
 }

@@ -123,7 +123,7 @@ import { SCOPES } from './twitch'
 import { formatList } from '../format'
 
 // A login, plus an optional `@`.
-const CHANNEL_MAX = limits.raids.loginMax + 1
+const CHANNEL_MAX = limits.twitch.loginMax + 1
 
 const { t } = useI18n()
 const toast = useToast()

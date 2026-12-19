@@ -50,6 +50,9 @@ pub const MAX_LOGIN_LEN: usize = 25;
 /// Twitch's limit for one chat message, in characters.
 pub const MAX_CHAT_MESSAGE_LEN: usize = 500;
 
+/// The longest chat command name (without its `!`), in characters.
+pub const MAX_COMMAND_NAME_LEN: usize = 25;
+
 /// Only Twitch's image CDN is shown on overlays and stored.
 pub fn is_twitch_image(url: &str) -> bool {
     url.len() <= 512

@@ -2,7 +2,7 @@
   <!-- One thank-you or welcome message: ▶ shows it filled in as a toast, and what would not be replaced is listed. -->
   <div class="greet-field">
     <div class="line">
-      <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="MESSAGE_MAX" :placeholder="placeholder" @focus="emit('focus')" @change="emit('change')" />
+      <InputText :id="id" v-model="model" :aria-label="t('bot.greetings.field', { name: label })" :maxlength="limits.chat.messageMax" :placeholder="placeholder" @focus="emit('focus')" @change="emit('change')" />
       <Button type="button" icon="pi pi-play" text :data-try="id" :aria-label="t('bot.try.row', { name: label })" :title="t('bot.try.run')" @click="run" />
     </div>
     <BotReplyCheck :message="sample" />
@@ -18,9 +18,7 @@ import { useI18n } from 'vue-i18n'
 import BotReplyCheck from '../../../src/admin/BotReplyCheck.vue'
 import { tryError, tryMessage } from '../../../src/admin/botVars'
 import { errorToast, infoToast, warnToast } from '../../../src/admin/toasts'
-
-// The Host's limit, checked again there.
-const MESSAGE_MAX = 500
+import limits from '../../../src/api/limits.json'
 
 const props = defineProps<{
   id: string

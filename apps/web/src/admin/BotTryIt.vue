@@ -5,7 +5,7 @@
       <template v-if="command">
         <label>
           <span>{{ t('bot.try.viewer') }}</span>
-          <InputText v-model="viewer" data-try="viewer" :maxlength="25" @keydown.enter.prevent="run" />
+          <InputText v-model="viewer" data-try="viewer" :maxlength="limits.twitch.loginMax" @keydown.enter.prevent="run" />
         </label>
         <label>
           <span>{{ t('bot.try.args') }}</span>
@@ -24,6 +24,7 @@ import InputText from 'openvue/inputtext'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { tryMessage, tryError } from './botVars'
+import limits from '../api/limits.json'
 
 const props = defineProps<{
   template: string

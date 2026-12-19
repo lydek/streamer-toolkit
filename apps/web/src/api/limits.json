@@ -1,5 +1,12 @@
 {
+  "bot": {
+    "commandsMax": 100,
+    "returnDaysMax": 365,
+    "timerNameMax": 50,
+    "timersMax": 20
+  },
   "chat": {
+    "commandNameMax": 25,
     "messageMax": 500
   },
   "polls": {
@@ -12,8 +19,7 @@
     "titleMax": 60
   },
   "raids": {
-    "excludeDaysMax": 90,
-    "loginMax": 25
+    "excludeDaysMax": 90
   },
   "rewards": {
     "countMax": 2147483647,
@@ -30,5 +36,8 @@
     "tagMax": 25,
     "tagsMax": 10,
     "titleMax": 140
+  },
+  "twitch": {
+    "loginMax": 25
   }
 }

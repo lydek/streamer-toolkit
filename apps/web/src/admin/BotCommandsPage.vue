@@ -16,7 +16,7 @@
           <h3 id="bot-commands" class="tbl-head">{{ t('bot.commands.heading') }}</h3>
         </template>
         <template #action>
-          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= MAX_COMMANDS" @click="found?.reveal(), edit()" />
+          <Button :label="t('bot.commands.add')" icon="pi pi-plus" :disabled="commands.length >= limits.bot.commandsMax" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
         <BulkRows
@@ -129,7 +129,7 @@
             <InputText
               id="cmd-name"
               v-model="form.name" v-filled="clash?.text"
-              :maxlength="NAME_MAX + 1"
+              :maxlength="limits.chat.commandNameMax + 1"
               placeholder="!discord"
               :invalid="!!clash"
               :aria-invalid="!!clash"
@@ -142,7 +142,7 @@
           </div>
           <div class="field span2">
             <label for="cmd-reply">{{ t('bot.commands.reply') }}</label>
-            <Textarea id="cmd-reply" v-model="form.reply" v-filled :maxlength="REPLY_MAX" rows="3" />
+            <Textarea id="cmd-reply" v-model="form.reply" v-filled :maxlength="limits.chat.messageMax" rows="3" />
             <BotVarBar field="cmd-reply" :vars="COMMAND_VARS" />
             <BotReplyCheck :message="{ template: form.reply, viewer: t('bot.try.sampleViewer'), args: '' }" />
           </div>
@@ -210,13 +210,10 @@ import { errorToast } from './toasts'
 import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
 import { vFilled } from './validity'
+import limits from '../api/limits.json'
 
 type Command = Schemas['BotCommandView']
 type Body = Schemas['BotCommandBody']
-// The Host's limits, checked again there.
-const NAME_MAX = 25
-const REPLY_MAX = 500
-const MAX_COMMANDS = 100
 const COOLDOWNS = [0, 10, 30, 60, 300]
 const VIEWER_COOLDOWNS = [0, 30, 60, 300, 600, 3600]
 const ALLOWED: Schemas['Allowed'][] = ['everyone', 'subscriber', 'vip', 'moderator']

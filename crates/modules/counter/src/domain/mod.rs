@@ -7,9 +7,6 @@ pub(crate) use toolkit_core::audio::clean_label as clean_name;
 /// The most counters kept.
 pub(crate) const MAX_COUNTERS: usize = 100;
 
-/// The longest command name, in characters (as the check-in command).
-const COMMAND_MAX_CHARS: usize = 25;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counter {
     /// UUID v7.
@@ -43,7 +40,7 @@ pub struct ViewerCount {
 pub(crate) fn command_name(text: &str) -> Option<String> {
     let word = text.trim();
     let word = word.strip_prefix('!').unwrap_or(word);
-    let ok = word.chars().count() <= COMMAND_MAX_CHARS
+    let ok = word.chars().count() <= toolkit_core::twitch::MAX_COMMAND_NAME_LEN
         && !word.chars().any(|c| c.is_whitespace() || c == '!');
     ok.then(|| word.to_owned())
 }
