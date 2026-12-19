@@ -1,0 +1,10 @@
+{
+  "chat": {
+    "messageMax": 500
+  },
+  "simulate": {
+    "amountMax": 100000,
+    "giftMax": 100,
+    "nameMax": 25
+  }
+}

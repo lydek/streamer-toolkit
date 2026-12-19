@@ -10,9 +10,9 @@
       <form data-fields @submit.prevent="sendChat()">
         <p>{{ t('simulate.hint') }}</p>
         <label for="sim-user">{{ t('simulate.userName') }}</label>
-        <InputText id="sim-user" v-model="simUser" autocomplete="off" maxlength="25" />
+        <InputText id="sim-user" v-model="simUser" autocomplete="off" :maxlength="limits.simulate.nameMax" />
         <label for="sim-text">{{ t('simulate.text') }}</label>
-        <InputText id="sim-text" v-model="simText" v-filled autocomplete="off" maxlength="500" required />
+        <InputText id="sim-text" v-model="simText" v-filled autocomplete="off" :maxlength="limits.chat.messageMax" required />
         <Button type="submit" :label="t('simulate.send')" icon="pi pi-send" :disabled="busy" />
         <!-- The message, then lines from other viewers one after another, to see a busy chat. -->
         <Button :label="t('simulate.burst')" icon="pi pi-comments" severity="secondary" :disabled="busy" @click="filled($event) && sendChat(BURST)" />
@@ -27,6 +27,7 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import limits from '../../../src/api/limits.json'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import type { ChatLog } from '../../../src/admin/chatLog'
 import ChatNow from '../../../src/admin/ChatNow.vue'

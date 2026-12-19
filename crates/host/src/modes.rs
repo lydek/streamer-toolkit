@@ -39,8 +39,6 @@ use crate::{
 
 const MAX_MODES: usize = 5;
 const NAME_MAX: usize = 20;
-/// Twitch's limit for one chat message.
-const CHAT_MAX_CHARS: usize = 500;
 /// A day, the longest the break card counts down.
 const MINUTES: std::ops::RangeInclusive<u32> = 1..=1440;
 /// The range `set_input_volume` takes.
@@ -575,7 +573,8 @@ fn prepare(
         }
         if let Some(text) = &mut mode.chat {
             *text = text.trim().to_owned();
-            if text.is_empty() || text.chars().count() > CHAT_MAX_CHARS {
+            if text.is_empty() || text.chars().count() > toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN
+            {
                 return Err("modes.invalid_message");
             }
         }

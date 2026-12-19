@@ -131,7 +131,7 @@
         </ul>
         <p v-if="!live.chat.length" class="muted">{{ t('chat.empty') }}</p>
         <form class="say" @submit.prevent="sayInChat">
-          <input v-model="message" :aria-label="t('chat.say')" :placeholder="t('chat.placeholder')" maxlength="500" :disabled="!live.twitchOn" :aria-describedby="live.twitchOn ? undefined : 'chat-off'" />
+          <input v-model="message" :aria-label="t('chat.say')" :placeholder="t('chat.placeholder')" :maxlength="limits.chat.messageMax" :disabled="!live.twitchOn" :aria-describedby="live.twitchOn ? undefined : 'chat-off'" />
           <button class="primary" type="submit" :disabled="sending || !live.twitchOn || !message.trim()">{{ t('chat.send') }}</button>
         </form>
         <p v-if="!live.twitchOn" id="chat-off" class="muted">{{ t('chat.twitchDown') }}</p>
@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import limits from '../api/limits.json'
 import type { components } from '../api/schema'
 import { remainingMs } from '../overlay/marathon/marathon'
 import { ConsoleError, applyLive, call, emptyLive, errorText, nextAt, playingText, t } from './console'

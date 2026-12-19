@@ -6,7 +6,7 @@
     <InputText
       v-model="text" v-filled
       class="grow"
-      :maxlength="MAX"
+      :maxlength="limits.chat.messageMax"
       :disabled="!signedIn || needsScope || busy"
       :placeholder="t(!signedIn ? 'dock.signInFirst' : needsScope ? 'dock.needsScope' : 'dock.sendPlaceholder')"
       :aria-label="t('dock.send')"
@@ -31,6 +31,7 @@ import { useToast } from 'openvue/usetoast'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
 import { errorToast } from './toasts'
@@ -38,9 +39,6 @@ import { twitchOverview } from './status'
 import { requestScopes } from './scopes'
 import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
-
-// Twitch's limit for one chat message, checked again by the Host.
-const MAX = 500
 
 // The send button's text; without it the button shows only the send icon.
 defineProps<{ label?: string }>()

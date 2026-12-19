@@ -3,9 +3,6 @@
 
 use super::*;
 
-/// Twitch's limit for one chat message.
-const MESSAGE_MAX_CHARS: usize = 500;
-
 #[derive(Deserialize, ToSchema)]
 pub(crate) struct ChatSendBody {
     text: String,
@@ -87,7 +84,7 @@ pub(super) async fn chat_send(
     Json(body): Json<ChatSendBody>,
 ) -> Response {
     let text = body.text.trim();
-    if text.is_empty() || text.chars().count() > MESSAGE_MAX_CHARS {
+    if text.is_empty() || text.chars().count() > toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN {
         return error(StatusCode::BAD_REQUEST, "chat.send_invalid");
     }
     let twitch = s.twitch.read().await.clone();

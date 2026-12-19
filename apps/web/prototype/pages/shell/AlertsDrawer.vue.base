@@ -15,7 +15,7 @@
           aria-labelledby="sim-kind"
         />
         <label for="sim-alert-user">{{ t('simulate.userName') }}</label>
-        <InputText id="sim-alert-user" v-model="simAlert.userName" autocomplete="off" maxlength="25" />
+        <InputText id="sim-alert-user" v-model="simAlert.userName" autocomplete="off" :maxlength="limits.simulate.nameMax" />
         <template v-if="simAlert.kind in AMOUNT_MAX">
           <label for="sim-amount">{{ t(`alerts.amount.${simAlert.kind}`) }}</label>
           <InputNumber
@@ -30,7 +30,7 @@
         </template>
         <template v-if="simAlert.kind === 'resubscribe' || simAlert.kind === 'cheer'">
           <label for="sim-alert-message">{{ t('simulate.message') }}</label>
-          <InputText id="sim-alert-message" v-model="simAlert.message" autocomplete="off" maxlength="500" />
+          <InputText id="sim-alert-message" v-model="simAlert.message" autocomplete="off" :maxlength="limits.chat.messageMax" />
         </template>
         <Button type="submit" :label="t('simulate.sendAlert')" icon="pi pi-send" :disabled="busy" />
       </form>
@@ -46,6 +46,7 @@ import InputText from 'openvue/inputtext'
 import SelectButton from 'openvue/selectbutton'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
+import limits from '../api/limits.json'
 import { ALERT_KINDS, type AlertKind } from '../overlay/alerts/alerts'
 import AppDrawer from './AppDrawer.vue'
 import DrawerNotice from './DrawerNotice.vue'
@@ -57,8 +58,13 @@ import { simulateAlert } from './simulate'
 defineProps<{ title: string }>()
 const { t } = useI18n()
 const { busy, run, notify } = useHomeDrawer()
-// The Host's limits for the kinds that take an amount (crates/host/src/admin.rs).
-const AMOUNT_MAX: Partial<Record<AlertKind, number>> = { resubscribe: 100000, gift: 100, cheer: 100000, raid: 100000 }
+// The kinds that take an amount.
+const AMOUNT_MAX: Partial<Record<AlertKind, number>> = {
+  resubscribe: limits.simulate.amountMax,
+  gift: limits.simulate.giftMax,
+  cheer: limits.simulate.amountMax,
+  raid: limits.simulate.amountMax,
+}
 const simAlert = reactive({ kind: 'follow' as AlertKind, userName: '', amount: 5 as number | null, message: '' })
 
 const sendAlert = () =>
