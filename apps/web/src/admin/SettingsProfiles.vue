@@ -41,7 +41,7 @@
       <h2 id="pf-title">{{ t(target ? 'profiles.renameTitle' : 'profiles.add') }}</h2>
       <div class="field">
         <label for="pf-name">{{ t('profiles.name') }}</label>
-        <InputText id="pf-name" v-model="name" maxlength="12" autocomplete="off" aria-describedby="pf-error" @input="typed = true" @keydown.enter="onEnter" />
+        <InputText id="pf-name" v-model="name" :maxlength="limits.profiles.nameMax" autocomplete="off" aria-describedby="pf-error" @input="typed = true" @keydown.enter="onEnter" />
         <span id="pf-error" class="error" role="alert">{{ shownError }}</span>
       </div>
       <div v-if="!target" class="starts" role="radiogroup" :aria-label="t('profiles.startFrom')">
@@ -79,6 +79,7 @@ import AppDialog from './AppDialog.vue'
 import ProfileDone from './ProfileDone.vue'
 import { PARTS, type Profile, SWITCHED, activeName, createProfile, deleteProfile, isEnabled, loadProfiles, renameProfile, switchProfile, useProfiles } from './profiles'
 import { errorToast, successToast } from './toasts'
+import limits from '../api/limits.json'
 
 const props = defineProps<{ shown: boolean; loadText: string }>()
 const { t } = useI18n()

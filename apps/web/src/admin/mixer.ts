@@ -1,4 +1,5 @@
 import { type EffectScope, computed, effectScope, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import limits from '../api/limits.json'
 import { type Schemas, api, client } from './api'
 import { useLiveEvents } from './liveState'
 import { WS_RETRY_MS } from '../overlay/socket'
@@ -58,9 +59,9 @@ export function sourceKinds(state: State): Map<string, string> {
 }
 
 /** OBS's −∞ as it is stored: silent. */
-export const DB_SILENT = -100
+export const DB_SILENT = limits.modes.volumeDbMin
 /** The most gain OBS takes (its advanced audio properties). */
-export const DB_MAX = 26
+export const DB_MAX = limits.modes.volumeDbMax
 /** The fader's top position; the top is 0 dB, as on OBS's own fader. */
 export const FADER_TOP = 1000
 /** The lowest position: OBS's curve is at -100 dB there, so every step above it is a level of its own. */

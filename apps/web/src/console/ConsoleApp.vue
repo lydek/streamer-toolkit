@@ -9,12 +9,13 @@
       <p v-if="revoked" class="error" role="alert">{{ t('pair.revoked') }}</p>
       <div class="row">
         <label for="code">{{ t('pair.code') }}</label>
+        <!-- maxlength is one more than the digits: room for the space in "1234 5678". -->
         <input
           id="code"
           v-model="code"
           inputmode="numeric"
           autocomplete="one-time-code"
-          maxlength="9"
+          :maxlength="limits.console.codeDigits + 1"
           :placeholder="t('pair.codePlaceholder')"
           :aria-invalid="codeError ? true : undefined"
           aria-describedby="code-error code-help"
@@ -27,7 +28,7 @@
         <input
           id="name"
           v-model="name"
-          maxlength="40"
+          :maxlength="limits.console.deviceNameMax"
           :aria-invalid="nameError ? true : undefined"
           aria-describedby="name-error"
           required

@@ -40,6 +40,15 @@
     "commandNameMax": 25,
     "messageMax": 500
   },
+  "chatDisplay": {
+    "textSizeMax": 130,
+    "textSizeMin": 85,
+    "textSizeStep": 5
+  },
+  "chatDock": {
+    "widthMax": 640,
+    "widthMin": 260
+  },
   "chatFilter": {
     "capsCountMax": 500,
     "capsCountMin": 5,
@@ -52,6 +61,13 @@
     "repeatsTimesMax": 100,
     "repeatsTimesMin": 2,
     "timeoutMaxSeconds": 1209600
+  },
+  "chatWindow": {
+    "opacityMax": 100,
+    "opacityMin": 0,
+    "zoomMax": 200,
+    "zoomMin": 50,
+    "zoomStep": 10
   },
   "checkin": {
     "cardImageMaxBytes": 5242880,
@@ -69,6 +85,17 @@
     "secondsMax": 60,
     "secondsMin": 5
   },
+  "console": {
+    "codeDigits": 8,
+    "deviceNameMax": 40,
+    "maxDevices": 10
+  },
+  "credits": {
+    "backgroundMaxBytes": 10485760
+  },
+  "imageSizes": {
+    "maxBytes": 10485760
+  },
   "marathon": {
     "hoursMax": 168,
     "minutesMax": 1440
@@ -82,6 +109,13 @@
     "afkMinutesMax": 60,
     "imageMaxBytes": 5242880,
     "nameMax": 40
+  },
+  "modes": {
+    "maxModes": 5,
+    "minutesMax": 1440,
+    "nameMax": 20,
+    "volumeDbMax": 26.0,
+    "volumeDbMin": -100.0
   },
   "music": {
     "maxBytes": 52428800
@@ -98,14 +132,30 @@
     "predictionTitleMax": 45,
     "titleMax": 60
   },
+  "ports": {
+    "max": 65535,
+    "min": 1024
+  },
+  "profiles": {
+    "nameMax": 12
+  },
   "raids": {
     "excludeDaysMax": 90
+  },
+  "rehearsal": {
+    "scriptMaxBytes": 262144
+  },
+  "retention": {
+    "maxDays": 3650
   },
   "rewards": {
     "countMax": 2147483647,
     "maxRewards": 50,
     "promptMax": 200,
     "titleMax": 45
+  },
+  "roles": {
+    "groupNameMax": 20
   },
   "simulate": {
     "amountMax": 100000,
@@ -136,6 +186,11 @@
     "tagMax": 25,
     "tagsMax": 10,
     "titleMax": 140
+  },
+  "textSize": {
+    "max": 150,
+    "min": 90,
+    "step": 10
   },
   "twitch": {
     "loginMax": 25

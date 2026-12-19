@@ -14,13 +14,13 @@
         </FormRow>
         <FormRow :label="t('chatWindow.opacity')" input-id="cw-opacity">
           <span class="range">
-            <input id="cw-opacity" v-model.number="look.opacity" type="range" min="0" max="100" :disabled="!loaded" @change="save" />
+            <input id="cw-opacity" v-model.number="look.opacity" type="range" :min="limits.chatWindow.opacityMin" :max="limits.chatWindow.opacityMax" :disabled="!loaded" @change="save" />
             <output for="cw-opacity">{{ look.opacity }}%</output>
           </span>
         </FormRow>
         <FormRow :label="t('chatWindow.zoom')" input-id="cw-zoom">
           <span class="range">
-            <input id="cw-zoom" v-model.number="look.zoom" type="range" min="50" max="200" step="10" :disabled="!loaded" @change="save" />
+            <input id="cw-zoom" v-model.number="look.zoom" type="range" :min="limits.chatWindow.zoomMin" :max="limits.chatWindow.zoomMax" :step="limits.chatWindow.zoomStep" :disabled="!loaded" @change="save" />
             <output for="cw-zoom">{{ look.zoom }}%</output>
           </span>
         </FormRow>
@@ -100,6 +100,7 @@ import { hotkeys } from '../settings-hotkeys/hotkeys'
 import RoleChip from '../viewers/RoleChip.vue'
 import { viewers } from '../viewers/store'
 import { firstChar } from '../../../src/admin/viewerAvatar'
+import limits from '../../../src/api/limits.json'
 
 type Show = Schemas['ChatWindowShow']
 const unlock = hotkeys.find((k) => k.action === 'unlock')!

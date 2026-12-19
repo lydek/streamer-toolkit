@@ -562,7 +562,7 @@ fn random_token() -> Result<SecretString, getrandom::Error> {
 /// Errors are stable codes; the page translates them.
 #[tauri::command]
 async fn retry_with_port(app: AppHandle, port: u16) -> Result<(), &'static str> {
-    if port < 1024 {
+    if port < host::PORT_MIN {
         return Err("port.invalid");
     }
     let bound = match host::bind(host_config(&app, port)).await {

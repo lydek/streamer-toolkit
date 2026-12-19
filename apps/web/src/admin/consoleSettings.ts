@@ -2,10 +2,11 @@
 // `console.devices` from `/ws/admin` (LiveState.consoleDevices), so a device pairing closes the code dialog without
 // polling.
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import limits from '../api/limits.json'
 import { type Schemas, api, client } from './api'
 import { PORT_MIN, isPort } from '../ports'
 
-export const MAX_DEVICES = 10
+export const MAX_DEVICES = limits.console.maxDevices
 
 type View = Schemas['ConsoleView']
 type Device = Schemas['Device']

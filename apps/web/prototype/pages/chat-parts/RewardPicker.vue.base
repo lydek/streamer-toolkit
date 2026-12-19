@@ -18,7 +18,7 @@
       <p v-else-if="!rewards.length">{{ t('dock.rewards.empty') }}</p>
       <template v-else>
       <label :for="`${panelId}-viewer`" class="viewer-label">{{ t('dock.rewards.viewer') }}</label>
-      <InputText :id="`${panelId}-viewer`" v-model="viewer" size="small" maxlength="25" :placeholder="t('dock.rewards.viewerHint')" class="viewer" />
+      <InputText :id="`${panelId}-viewer`" v-model="viewer" size="small" :maxlength="limits.twitch.loginMax" :placeholder="t('dock.rewards.viewerHint')" class="viewer" />
       <ul class="list">
         <li v-for="r in rewards" :key="r.id">
           <span class="title">{{ r.title }}</span>
@@ -55,6 +55,7 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import { simulateCheckin, testSound } from './simulate'
+import limits from '../api/limits.json'
 
 const { t } = useI18n()
 const toast = useToast()

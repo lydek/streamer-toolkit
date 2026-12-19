@@ -20,6 +20,11 @@ use toolkit_core::{
 use utoipa::ToSchema;
 
 pub(crate) const MAX_DEVICES: usize = 10;
+/// The longest device name, in characters.
+pub(crate) const DEVICE_NAME_MAX: usize = 40;
+/// Digits in a pairing code.
+pub(crate) const CODE_DIGITS: usize = 8;
+const CODE_SPACE: u32 = 10u32.pow(CODE_DIGITS as u32);
 const FILE: &str = "paired-devices.json";
 pub(crate) const DEVICES_EVENT: &str = "console.devices";
 /// How long a pairing code works.
@@ -439,7 +444,7 @@ pub(crate) fn clean_name(raw: &str) -> Option<String> {
         .filter(|&c| !c.is_control() && !bidi_format(c) && !zero_width(c))
         .collect();
     let name = kept.trim();
-    (1..=40)
+    (1..=DEVICE_NAME_MAX)
         .contains(&name.chars().count())
         .then(|| name.to_owned())
 }
@@ -463,12 +468,12 @@ fn random<const N: usize>() -> Option<[u8; N]> {
     Some(bytes)
 }
 
-/// 8 digits, uniform: values past the last whole hundred million are drawn again.
+/// `CODE_DIGITS` digits, uniform: values past the last whole hundred million are drawn again.
 fn new_code() -> Option<String> {
     loop {
         let n = u32::from_le_bytes(random::<4>()?);
         if n < 4_000_000_000 {
-            return Some(format!("{:08}", n % 100_000_000));
+            return Some(format!("{:0width$}", n % CODE_SPACE, width = CODE_DIGITS));
         }
     }
 }

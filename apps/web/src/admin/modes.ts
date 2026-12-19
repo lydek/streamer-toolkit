@@ -1,4 +1,5 @@
 // 模式: what a saved mode says it does, and what it names that is no longer there.
+import limits from '../api/limits.json'
 import type { Schemas } from './api'
 import { formatList } from '../format'
 
@@ -6,10 +7,10 @@ export type Mode = Schemas['Mode']
 export type ModeSource = Schemas['ModeSource']
 export type Playlist = { id: string; name: string }
 
-export const MAX_MODES = 5
+export const MAX_MODES = limits.modes.maxModes
 
 /** OBS's volume as a mode keeps it: to 0.1 dB and within what can be set. */
-export const modeDb = (volumeDb: number) => Math.min(26, Math.max(-100, Math.round(volumeDb * 10) / 10))
+export const modeDb = (volumeDb: number) => Math.min(limits.modes.volumeDbMax, Math.max(limits.modes.volumeDbMin, Math.round(volumeDb * 10) / 10))
 
 /** A source's place in its scene: its group (`''` for none) and name. */
 export const sourceKey = (group: string | null | undefined, name: string) => JSON.stringify([group ?? '', name])

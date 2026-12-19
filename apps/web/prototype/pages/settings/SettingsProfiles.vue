@@ -40,7 +40,7 @@
       <h2 id="pf-title">{{ t(target ? 'profiles.renameTitle' : 'profiles.add') }}</h2>
       <div class="field">
         <label for="pf-name">{{ t('profiles.name') }}</label>
-        <InputText id="pf-name" v-model="name" maxlength="12" autocomplete="off" aria-describedby="pf-error" @input="typed = true" @keydown.enter="onEnter" />
+        <InputText id="pf-name" v-model="name" :maxlength="limits.profiles.nameMax" autocomplete="off" aria-describedby="pf-error" @input="typed = true" @keydown.enter="onEnter" />
         <span id="pf-error" class="error" role="alert">{{ shownError }}</span>
       </div>
       <div v-if="!target" class="starts" role="radiogroup" :aria-label="t('profiles.startFrom')">
@@ -75,6 +75,7 @@ import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { errorMessage } from '../../../src/i18n'
 import { successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import ProfileDone from '../shell/ProfileDone.vue'
 import { PROFILE_ROWS, type Profile, profiles, useProfile } from '../shell/profiles'
 

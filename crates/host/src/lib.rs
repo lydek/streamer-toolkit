@@ -51,6 +51,9 @@ mod theme;
 mod update;
 mod vtuber_plus;
 
+/// The lowest port a broadcaster may pick for the app's own listeners: the first unprivileged one.
+pub const PORT_MIN: u16 = 1024;
+
 pub use backup::{BackupError, apply_pending, restore_pending};
 pub use console::DEFAULT_PORT as CONSOLE_DEFAULT_PORT;
 pub use hotkeys::Hotkeys;

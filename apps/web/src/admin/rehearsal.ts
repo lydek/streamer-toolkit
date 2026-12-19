@@ -1,10 +1,10 @@
+import limits from '../api/limits.json'
 import { ApiError, type Schemas, api, client } from './api'
-import { KiB } from './units'
 
 export type Speed = Schemas['Speed']
 
-/** The Host's limit (crates/host/src/rehearsal.rs); checked here first so a large file is never sent. */
-export const SCRIPT_MAX_BYTES = 256 * KiB
+/** Checked here first so a large file is never sent. */
+export const SCRIPT_MAX_BYTES = limits.rehearsal.scriptMaxBytes
 
 type Step =
   | { type: 'chat'; at: number; userName: string; text: string }

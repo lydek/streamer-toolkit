@@ -1,8 +1,8 @@
+import limits from '../api/limits.json'
 import { ApiError, type Schemas, api, client } from './api'
-import { MiB } from './units'
 
-/** The Host's limit (crates/host/src/image_sizes.rs); checked here first so a larger file is never sent. */
-export const IMAGE_SIZES_MAX_BYTES = 10 * MiB
+/** Checked here first so a larger file is never sent. */
+export const IMAGE_SIZES_MAX_BYTES = limits.imageSizes.maxBytes
 export const IMAGE_SIZES_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp'
 
 export type ImageKind = Schemas['ImageKind']

@@ -7,7 +7,7 @@
       <form id="mode-form" class="form-grid" @submit.prevent="save">
         <div class="field span2">
           <label for="mode-name">{{ t('modes.name') }}</label>
-          <InputText id="mode-name" v-model="name" maxlength="20" required @input="nameInput()?.setCustomValidity('')" />
+          <InputText id="mode-name" v-model="name" :maxlength="limits.modes.nameMax" required @input="nameInput()?.setCustomValidity('')" />
         </div>
         <div class="field">
           <label aria-hidden="true">{{ t('modes.icon') }}</label>
@@ -86,8 +86,8 @@
             <InputText
               :model-value="a.db"
               type="number"
-              min="-100"
-              max="26"
+              :min="limits.modes.volumeDbMin"
+              :max="limits.modes.volumeDbMax"
               step="0.1"
               required
               :disabled="!connected"
@@ -116,7 +116,7 @@
             />
             <span v-if="card === 'on'" class="unit-row">
               {{ t('modes.countdown') }}
-              <InputText v-model="minutes" type="number" min="1" max="1440" step="1" required :disabled="off('screen-tools')" :aria-label="t('modes.minutesLabel')" />
+              <InputText v-model="minutes" type="number" min="1" :max="limits.modes.minutesMax" step="1" required :disabled="off('screen-tools')" :aria-label="t('modes.minutesLabel')" />
               {{ t('modes.minutes') }}
             </span>
           </div>

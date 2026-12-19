@@ -7526,7 +7526,8 @@ export interface components {
             detail: string;
             /**
              * Format: int64
-             * @description The limit that was passed, for the reasons that have one.
+             * @description The limit that was passed, for the reasons that have one: files for `card_pack.too_many_files`, MB for
+             *     `card_pack.unpacked_too_large`, characters for `card_pack.name_length`.
              */
             max?: number | null;
         };

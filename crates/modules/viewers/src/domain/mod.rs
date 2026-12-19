@@ -20,7 +20,7 @@ const RESERVED: [&str; 6] = [
 /// Why a custom group cannot be saved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InvalidGroup {
-    /// Not 1 to 20 characters of plain text.
+    /// Not 1 to [`GROUP_NAME_MAX`] characters of plain text.
     Name,
     /// Another group or a reserved word has this name, ignoring case.
     NameTaken,
@@ -30,6 +30,9 @@ pub enum InvalidGroup {
     Full,
 }
 
+/// The longest group name, in characters.
+pub const GROUP_NAME_MAX: usize = 20;
+
 /// The name and colour a group is stored with. `others`: the names of the other groups. The colour goes into overlay
 /// CSS, so nothing but `#rrggbb` passes.
 pub(crate) fn group(
@@ -38,7 +41,7 @@ pub(crate) fn group(
     others: &[String],
 ) -> Result<(String, String), InvalidGroup> {
     let name = name.trim();
-    if !(1..=20).contains(&name.chars().count()) || name.chars().any(char::is_control) {
+    if !(1..=GROUP_NAME_MAX).contains(&name.chars().count()) || name.chars().any(char::is_control) {
         return Err(InvalidGroup::Name);
     }
     let lower = name.to_lowercase();

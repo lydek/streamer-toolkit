@@ -9,8 +9,11 @@ use toolkit_core::twitch::{
 };
 
 use crate::admin::{polls, rewards, simulate, stream_info};
-use crate::card_packs;
 use crate::mic_avatar::{self, detect::MAX_AFK_MINUTES};
+use crate::{
+    card_packs, chat_display, chat_dock, chat_window, console, credits, image_sizes, modes, obs,
+    rehearsal, text_size,
+};
 
 /// Grouped by feature, in camelCase like the API.
 pub fn limits() -> Value {
@@ -20,6 +23,7 @@ pub fn limits() -> Value {
             "commandNameMax": MAX_COMMAND_NAME_LEN,
         },
         "twitch": { "loginMax": MAX_LOGIN_LEN },
+        "ports": { "min": crate::PORT_MIN, "max": u16::MAX },
         "simulate": {
             "nameMax": simulate::SIMULATED_NAME_MAX,
             "giftMax": simulate::SIMULATED_GIFT_MAX,
@@ -134,6 +138,45 @@ pub fn limits() -> Value {
             "hoursMax": ::counter::MARATHON_HOURS_MAX,
         },
         "alerts": { "seconds": ::alerts::DISPLAY_SECONDS },
+        "modes": {
+            "maxModes": modes::MAX_MODES,
+            "nameMax": modes::NAME_MAX,
+            "minutesMax": ::overlays::BREAK_MINUTES_MAX,
+            "volumeDbMin": obs::routes::VOLUME_DB.start(),
+            "volumeDbMax": obs::routes::VOLUME_DB.end(),
+        },
+        "textSize": {
+            "min": text_size::TEXT_SIZE.start(),
+            "max": text_size::TEXT_SIZE.end(),
+            "step": text_size::TEXT_SIZE_STEP,
+        },
+        "chatDisplay": {
+            "textSizeMin": chat_display::TEXT_SIZE.start(),
+            "textSizeMax": chat_display::TEXT_SIZE.end(),
+            "textSizeStep": chat_display::TEXT_SIZE_STEP,
+        },
+        "chatDock": {
+            "widthMin": chat_dock::WIDTHS.start(),
+            "widthMax": chat_dock::WIDTHS.end(),
+        },
+        "chatWindow": {
+            "opacityMin": chat_window::OPACITY.start(),
+            "opacityMax": chat_window::OPACITY.end(),
+            "zoomMin": chat_window::ZOOM.start(),
+            "zoomMax": chat_window::ZOOM.end(),
+            "zoomStep": chat_window::ZOOM_STEP,
+        },
+        "console": {
+            "maxDevices": console::MAX_DEVICES,
+            "codeDigits": console::CODE_DIGITS,
+            "deviceNameMax": console::DEVICE_NAME_MAX,
+        },
+        "profiles": { "nameMax": toolkit_core::profiles::MAX_NAME },
+        "retention": { "maxDays": toolkit_core::settings::RecordRetention::MAX_DAYS },
+        "imageSizes": { "maxBytes": image_sizes::MAX_BYTES },
+        "credits": { "backgroundMaxBytes": credits::backgrounds::MAX_BYTES },
+        "rehearsal": { "scriptMaxBytes": rehearsal::MAX_SCRIPT_BYTES },
+        "roles": { "groupNameMax": ::viewers::GROUP_NAME_MAX },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,
             "timersMax": ::bot::TIMERS_MAX,

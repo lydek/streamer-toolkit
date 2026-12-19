@@ -6,7 +6,7 @@ mod domain;
 mod infrastructure;
 
 pub use application::{ChatSeen, ViewerService};
-pub use domain::InvalidGroup;
+pub use domain::{GROUP_NAME_MAX, InvalidGroup};
 pub use infrastructure::{
     db::{
         Change, ChangeKind, Group, GroupError, Listing, MIGRATOR, RoleFilter, SortBy, ViewerName,
