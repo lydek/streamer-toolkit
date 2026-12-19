@@ -174,6 +174,7 @@ import { useI18n } from 'vue-i18n'
 import LoadFailed from './LoadFailed.vue'
 import ShownList from './ShownList.vue'
 import { api, ApiError, client, type Schemas } from './api'
+import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
 import AppDialog from './AppDialog.vue'
 import FormPanel from './FormPanel.vue'
@@ -192,20 +193,18 @@ const ACTIONS = ['delete', 'timeout', 'ban']
 type Unit = 's' | 'm' | 'h' | 'd'
 const UNITS: Unit[] = ['s', 'm', 'h', 'd']
 const SECONDS: Record<Unit, number> = { s: 1, m: 60, h: 3600, d: 86400 }
-// Twitch's longest timeout.
-const MAX_TIMEOUT_DAYS = 14
-const MAX_TIMEOUT = MAX_TIMEOUT_DAYS * SECONDS.d
-// The Host's own bounds (modules/chat_filter `check`).
+const MAX_TIMEOUT = limits.chatFilter.timeoutMaxSeconds
+const MAX_TIMEOUT_DAYS = MAX_TIMEOUT / SECONDS.d
 const LIMITS: Record<Rule, { key: string; min: number; max: number }[]> = {
   terms: [],
   links: [],
   repeats: [
-    { key: 'seconds', min: 1, max: 3600 },
-    { key: 'times', min: 2, max: 100 },
+    { key: 'seconds', min: limits.chatFilter.repeatsSecondsMin, max: limits.chatFilter.repeatsSecondsMax },
+    { key: 'times', min: limits.chatFilter.repeatsTimesMin, max: limits.chatFilter.repeatsTimesMax },
   ],
-  emotes: [{ key: 'count', min: 1, max: 500 }],
-  caps: [{ key: 'count', min: 5, max: 500 }],
-  chars: [{ key: 'count', min: 3, max: 500 }],
+  emotes: [{ key: 'count', min: limits.chatFilter.emotesCountMin, max: limits.chatFilter.emotesCountMax }],
+  caps: [{ key: 'count', min: limits.chatFilter.capsCountMin, max: limits.chatFilter.capsCountMax }],
+  chars: [{ key: 'count', min: limits.chatFilter.charsCountMin, max: limits.chatFilter.charsCountMax }],
 }
 
 const { t } = useI18n()

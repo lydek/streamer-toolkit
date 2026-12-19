@@ -2,6 +2,7 @@
 
 use std::{
     collections::VecDeque,
+    ops::RangeInclusive,
     time::{Duration, Instant},
 };
 
@@ -52,6 +53,15 @@ impl Rule {
 
 /// Twitch's longest timeout: 14 days.
 pub const TIMEOUT_MAX_SECONDS: u32 = 14 * 24 * 60 * 60;
+
+/// What each rule's numbers may be, in seconds, times or characters.
+pub const REPEATS_SECONDS: RangeInclusive<u32> = 1..=3600;
+pub const REPEATS_TIMES: RangeInclusive<u32> = 2..=100;
+pub const EMOTES_COUNT: RangeInclusive<u32> = 1..=500;
+pub const CAPS_COUNT: RangeInclusive<u32> = 5..=500;
+pub const CHARS_COUNT: RangeInclusive<u32> = 3..=500;
+/// A rule's timeout.
+const TIMEOUT: RangeInclusive<u32> = 1..=TIMEOUT_MAX_SECONDS;
 
 /// What is done, lightest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -407,22 +417,19 @@ fn allowed_domain(input: &str) -> Option<String> {
 /// Checks the limits and tidies both lists in place (trimmed, no repeats).
 pub fn check(s: &mut ChatFilterSettings) -> Result<(), Invalid> {
     let limits = [
-        (s.repeats.seconds, 1, 3600),
-        (s.repeats.times, 2, 100),
-        (s.emotes.count, 1, 500),
-        (s.caps.count, 5, 500),
-        (s.chars.count, 3, 500),
-        (s.terms.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
-        (s.links.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
-        (s.repeats.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
-        (s.emotes.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
-        (s.caps.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
-        (s.chars.timeout_seconds, 1, TIMEOUT_MAX_SECONDS),
+        (s.repeats.seconds, REPEATS_SECONDS),
+        (s.repeats.times, REPEATS_TIMES),
+        (s.emotes.count, EMOTES_COUNT),
+        (s.caps.count, CAPS_COUNT),
+        (s.chars.count, CHARS_COUNT),
+        (s.terms.timeout_seconds, TIMEOUT),
+        (s.links.timeout_seconds, TIMEOUT),
+        (s.repeats.timeout_seconds, TIMEOUT),
+        (s.emotes.timeout_seconds, TIMEOUT),
+        (s.caps.timeout_seconds, TIMEOUT),
+        (s.chars.timeout_seconds, TIMEOUT),
     ];
-    if limits
-        .iter()
-        .any(|(value, min, max)| !(*min..=*max).contains(value))
-    {
+    if limits.iter().any(|(value, range)| !range.contains(value)) {
         return Err(Invalid::Limit);
     }
     let mut terms: Vec<String> = Vec::new();

@@ -20,6 +20,19 @@
     "commandNameMax": 25,
     "messageMax": 500
   },
+  "chatFilter": {
+    "capsCountMax": 500,
+    "capsCountMin": 5,
+    "charsCountMax": 500,
+    "charsCountMin": 3,
+    "emotesCountMax": 500,
+    "emotesCountMin": 1,
+    "repeatsSecondsMax": 3600,
+    "repeatsSecondsMin": 1,
+    "repeatsTimesMax": 100,
+    "repeatsTimesMin": 2,
+    "timeoutMaxSeconds": 1209600
+  },
   "checkin": {
     "cardImageMaxBytes": 5242880,
     "cardPackMaxBytes": 10485760,
