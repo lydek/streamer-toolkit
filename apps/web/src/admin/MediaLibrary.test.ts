@@ -6,6 +6,8 @@ import { i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { measureUnmeasured } from './media'
 import MediaLibrary from './MediaLibrary.vue'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const t = i18n.global.t
 
@@ -64,6 +66,7 @@ it('imports files, sets a GIF length and deletes after a second press', async ()
   const wrapper = mount(MediaLibrary, { global: { plugins: [i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.text()).toContain('貓咪跳舞')
+  expect(wrapper.text()).toContain(`每個最多 ${mb(limits.media.maxBytes)} MB`)
 
   const input = wrapper.get<HTMLInputElement>('#media-file')
   Object.defineProperty(input.element, 'files', { value: [new File(['GIF89a'], 'dance.gif')] })

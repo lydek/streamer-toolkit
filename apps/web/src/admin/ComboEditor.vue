@@ -115,9 +115,15 @@ const lengthOf = (id: string) => props.files.find((s) => s.id === id)?.duration_
 const timeline = computed(() => expand(steps.value, lengthOf))
 const durationMs = computed(() => timeline.value.durationMs)
 const points = computed(() => timeline.value.points.length)
+// Each limit message names its own limit.
+const PROBLEM_LIMITS: Record<string, Record<string, number>> = {
+  tooManySteps: { max: limits.sound.comboStepsMax },
+  tooManyPoints: { max: limits.sound.comboPointsMax },
+  tooLong: { seconds: limits.sound.comboLengthMaxMs / 1000 },
+}
 const problemKey = computed(() => problem(steps.value, lengthOf))
 // Shown as soon as it is true, under the steps, instead of a disabled button with no reason.
-const shown = computed(() => (problemKey.value ? t(`sound.combo.error.${problemKey.value}`) : failure.value))
+const shown = computed(() => (problemKey.value ? t(`sound.combo.error.${problemKey.value}`, PROBLEM_LIMITS[problemKey.value]) : failure.value))
 
 const addSound = () => steps.value.push({ type: 'sound', sound_id: props.files[0]?.id ?? '', volume: 100, repeat: 1, gap_ms: 100, key: ++keys })
 const addWait = () => steps.value.push({ type: 'wait', ms: 500, key: ++keys })

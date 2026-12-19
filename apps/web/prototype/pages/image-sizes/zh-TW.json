@@ -20,7 +20,7 @@
       "badge": "訂閱徽章",
       "points": "頻道點數圖示"
     },
-    "dropAll": "把圖片拖到這裡，或點一下選擇（PNG、JPEG、GIF、WebP，最多 10 MB、每邊 4096 px）",
+    "dropAll": "把圖片拖到這裡，或點一下選擇（PNG、JPEG、GIF、WebP，最多 {mb} MB、每邊 4096 px）",
     "fitHint": "不是正方形時，空出的地方照下面的底色補滿"
   }
 }

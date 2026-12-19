@@ -9,6 +9,7 @@ import { BUILT_IN } from './rehearsal'
 import RehearsalDrawer from './RehearsalDrawer.vue'
 import RehearsalPage from './RehearsalPage.vue'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
 
 const t = i18n.global.t
 
@@ -53,6 +54,11 @@ enableAutoUnmount(afterEach)
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+it('names the script size limit from limits.json', () => {
+  const wrapper = mountPage()
+  expect(wrapper.text()).toContain(`最多 ${limits.rehearsal.scriptMaxBytes / 1024} KB`)
 })
 
 it('plays a built-in script at the chosen speed, stops it, and names the line of a broken file', async () => {

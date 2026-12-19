@@ -2,11 +2,13 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import ImageSizesPage from './ImageSizesPage.vue'
 import { IMAGE_SIZES_MAX_BYTES, zipName } from './imageSizes'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const t = i18n.global.t
 
@@ -105,13 +107,18 @@ it('saves one size as a PNG through the shared save helper', async () => {
   expect([...new Uint8Array(await blob!.arrayBuffer())]).toEqual([0])
 })
 
+it('names the size limit from limits.json', async () => {
+  const wrapper = await page()
+  expect(wrapper.text()).toContain(t('imageSizes.dropHint', { mb: mb(limits.imageSizes.maxBytes) }))
+})
+
 it('refuses a picture over 10 MB without sending it', async () => {
   const wrapper = await page()
   const big = new File(['x'], 'big.png', { type: 'image/png' })
   Object.defineProperty(big, 'size', { value: IMAGE_SIZES_MAX_BYTES + 1 })
   await pick(wrapper, big)
   expect(client.POST).not.toHaveBeenCalled()
-  expect(wrapper.find('[role="alert"]').text()).toContain(t('errors.image_sizes.too_large'))
+  expect(wrapper.find('[role="alert"]').text()).toContain(errorMessage('image_sizes.too_large'))
 })
 
 it('sends a picture of exactly 10 MB', async () => {
@@ -136,7 +143,7 @@ it("drops the last picture's sizes for a picked square until the new picture is 
   const big = new File(['x'], 'big.png', { type: 'image/png' })
   Object.defineProperty(big, 'size', { value: IMAGE_SIZES_MAX_BYTES + 1 })
   await pick(wrapper, big)
-  expect(wrapper.find('[role="alert"]').text()).toContain(t('errors.image_sizes.too_large'))
+  expect(wrapper.find('[role="alert"]').text()).toContain(errorMessage('image_sizes.too_large'))
 })
 
 it('names the zip after the picture and the size', () => {

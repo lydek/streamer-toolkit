@@ -51,7 +51,7 @@
         <FilePick
           input-id="rh-file"
           :label="t('rehearsal.file')"
-          :hint="t('rehearsal.fileHint')"
+          :hint="t('rehearsal.fileHint', { kb: SCRIPT_MAX_BYTES / 1024 })"
           icon="pi pi-upload"
           accept=".json,application/json"
           :disabled="!!running"
@@ -74,7 +74,7 @@ import { ApiError } from './api'
 import FilePick from './FilePick.vue'
 import FullPage from './FullPage.vue'
 import { useLiveEvents } from './liveState'
-import { BUILT_IN, type Speed, runBuiltIn, runScript, stopScript } from './rehearsal'
+import { BUILT_IN, SCRIPT_MAX_BYTES, type Speed, runBuiltIn, runScript, stopScript } from './rehearsal'
 
 const SPEEDS: Speed[] = ['normal', 'double', 'burst']
 const ICONS: Record<(typeof BUILT_IN)[number], string> = {

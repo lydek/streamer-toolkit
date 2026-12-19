@@ -2,10 +2,12 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import CreditsBackgrounds from './CreditsBackgrounds.vue'
 import FilePick from './FilePick.vue'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const t = i18n.global.t
 const ok = (data: unknown, status = 200) => ({ data, response: new Response(null, { status }) }) as never
@@ -22,6 +24,7 @@ it('imports pictures, says why one is refused, and removes them', async () => {
   const w = mount(CreditsBackgrounds, { global: { plugins: [i18n, OpenVue] } })
   await flushPromises()
   expect(w.get('.none').text()).toBe(t('credits.noBackgrounds'))
+  expect(w.text()).toContain(`${mb(limits.credits.backgroundMaxBytes)} MB`)
 
   const big = new File(['x'], 'big.png')
   Object.defineProperty(big, 'size', { value: 10 * 1024 * 1024 + 1 })
@@ -31,7 +34,7 @@ it('imports pictures, says why one is refused, and removes them', async () => {
   await flushPromises()
   expect(post).toHaveBeenCalledTimes(2)
   expect(w.findAll('[role="alert"]').map((p) => p.text())).toEqual([
-    t('credits.importFailed', { file: 'big.png', reason: t('errors.credits.image_too_large') }),
+    t('credits.importFailed', { file: 'big.png', reason: errorMessage('credits.image_too_large') }),
     t('credits.importFailed', { file: 'a.svg', reason: t('errors.credits.unsupported_image') }),
   ])
   expect(w.get('.thumbs img').attributes('src')).toBe(stored.url)

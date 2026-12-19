@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import Select from 'openvue/select'
 import SongRulesPage from './SongRulesPage.vue'
@@ -130,7 +130,7 @@ it('shows why the Host refused and reads the saved rules again', async () => {
   get.mockClear()
   await w.get('[aria-labelledby="sr-fuzzy"]').trigger('click')
   await flushPromises()
-  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: t('errors.songs.invalid_rules') }))
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ summary: errorMessage('songs.invalid_rules') }))
   expect(get).toHaveBeenCalledWith('/api/admin/song-rules')
 })
 

@@ -1,6 +1,6 @@
 {
   "streamInfo": {
-    "addTag": "加標籤（最多 10 個）",
+    "addTag": "加標籤（最多 {max} 個）",
     "addTagLabel": "加標籤",
     "tagSpace": "標籤不能有空白。",
     "templates": {

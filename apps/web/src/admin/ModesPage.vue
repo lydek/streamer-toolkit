@@ -12,10 +12,10 @@
       <div class="head">
         <h3 id="modes-heading" class="sr-only">{{ t('pages.modes.name') }}</h3>
         <!-- A disabled button gets no pointer events, so the reason is on its wrapper. -->
-        <span :title="full ? t('modes.full') : undefined">
+        <span :title="full ? t('modes.full', { max: MAX_MODES }) : undefined">
           <Button :label="t('modes.fromObs')" icon="pi pi-camera" severity="secondary" :disabled="!connected || full || !loaded" @click="dialog?.open('obs')" />
         </span>
-        <span :title="full ? t('modes.full') : undefined">
+        <span :title="full ? t('modes.full', { max: MAX_MODES }) : undefined">
           <Button class="add" :label="t('modes.add')" icon="pi pi-plus" :disabled="!connected || full || !loaded" @click="dialog?.open()" />
         </span>
       </div>

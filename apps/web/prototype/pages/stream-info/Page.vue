@@ -38,14 +38,14 @@
               :aria-label="t('streamInfo.addTagLabel')"
               :aria-describedby="tags.length >= limits.streamInfo.tagsMax ? 'si-tags-hint' : undefined"
               v-model="newTag"
-              :placeholder="t('streamInfo.addTag')"
+              :placeholder="t('streamInfo.addTag', { max: limits.streamInfo.tagsMax })"
               :maxlength="limits.streamInfo.tagMax"
               :disabled="!loaded || tags.length >= limits.streamInfo.tagsMax"
               @keydown.enter.prevent="addTag"
             />
           </div>
           <!-- The box greys out at the limit: the hint says why, only then (the placeholder already names the limit). -->
-          <template v-if="tags.length >= limits.streamInfo.tagsMax" #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax }) }}</span></template>
+          <template v-if="tags.length >= limits.streamInfo.tagsMax" #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax, tagMax: limits.streamInfo.tagMax }) }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select

@@ -4,7 +4,7 @@ import OpenVue from 'openvue/config'
 import MultiSelect from 'openvue/multiselect'
 import Select from 'openvue/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { type Schemas, client } from './api'
 import { formatLength } from '../clock'
 import { MUSIC_MAX_BYTES } from './music'
@@ -126,7 +126,7 @@ describe('MusicPage', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(post.mock.calls[0][1].params.query.name).toBe('Opening.mp3')
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      t('music.importFailed', { file: 'big.wav', reason: t('errors.music.too_large') }),
+      t('music.importFailed', { file: 'big.wav', reason: errorMessage('music.too_large') }),
     )
     expect(put).toHaveBeenCalledWith('/api/admin/music/{id}/duration', { params: { path: { id: 't3' } }, body: { duration_ms: 125_400 } })
     const added = wrapper.findAll('li.track')[2]

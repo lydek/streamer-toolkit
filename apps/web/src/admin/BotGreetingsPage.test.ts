@@ -2,7 +2,7 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import BotGreetingsPage from './BotGreetingsPage.vue'
 import { testRouter } from './testRouter'
@@ -84,7 +84,7 @@ it('says why a change was refused and shows what is saved again', async () => {
   await w.get('#greet-sub').setValue('')
   await w.get('#greet-sub').trigger('change')
   await flushPromises()
-  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: t('errors.bot.invalid_greetings') }))
+  expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ severity: 'error', summary: errorMessage('bot.invalid_greetings') }))
   expect((w.get('#greet-sub').element as HTMLInputElement).value).toBe('感謝訂閱')
 })
 

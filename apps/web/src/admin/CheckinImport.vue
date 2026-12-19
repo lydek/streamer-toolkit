@@ -60,7 +60,7 @@ async function choose(files: File[]) {
   content = undefined
   const file = files[0]
   if (!file) return
-  if (file.size > limits.checkin.importMaxBytes) return refuse(t('errors.checkin.import_too_large'))
+  if (file.size > limits.checkin.importMaxBytes) return refuse(errorMessage('checkin.import_too_large'))
   try {
     content = JSON.parse(await file.text())
   } catch {

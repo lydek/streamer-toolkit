@@ -42,7 +42,7 @@
         </i18n-t>
       </dd>
       <dt>{{ t('cardStyle.packs.format.size') }}</dt>
-      <dd>{{ t('cardStyle.packs.format.sizeLimits') }}</dd>
+      <dd>{{ t('cardStyle.packs.format.sizeLimits', { mb: mb(limits.checkin.cardPackMaxBytes) }) }}</dd>
       <dt>{{ t('cardStyle.packs.format.how') }}</dt>
       <dd>
         <i18n-t keypath="cardStyle.packs.format.howSteps" scope="global">
@@ -62,6 +62,8 @@ import Button from 'openvue/button'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from './AppDialog.vue'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const FIELDS = ['title', 'description', 'name', 'count', 'banner', 'avatar', 'slots']
 

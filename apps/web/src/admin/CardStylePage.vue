@@ -24,7 +24,7 @@
             <FilePick
               input-id="cs-bg-image"
               :label="t('cardStyle.image')"
-              :hint="t('cardStyle.imageHint')"
+              :hint="t('cardStyle.imageHint', { mb: mb(limits.checkin.cardImageMaxBytes) })"
               icon="pi pi-image"
               :accept="IMAGE_ACCEPT"
               @pick="upload($event, 'background_image')"
@@ -46,7 +46,7 @@
             <FilePick
               input-id="cs-stamp-image"
               :label="t('cardStyle.image')"
-              :hint="t('cardStyle.imageHint')"
+              :hint="t('cardStyle.imageHint', { mb: mb(limits.checkin.cardImageMaxBytes) })"
               icon="pi pi-image"
               :accept="IMAGE_ACCEPT"
               @pick="upload($event, 'stamp_image')"
@@ -110,7 +110,7 @@
                 <FilePick
                   input-id="cs-pack"
                   :label="t('cardStyle.packs.upload')"
-                  :hint="t('cardStyle.packs.uploadHint')"
+                  :hint="t('cardStyle.packs.uploadHint', { mb: mb(limits.checkin.cardPackMaxBytes) })"
                   accept=".zip,application/zip"
                   :disabled="busy"
                   @pick="uploadPack"
@@ -168,6 +168,7 @@ import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
 import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 type Style = Schemas['CardStyleBody']
 type Preset = keyof typeof PRESET_COLORS

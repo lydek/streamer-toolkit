@@ -8,7 +8,7 @@
       </li>
     </ul>
     <p v-else-if="list" class="none">{{ t('credits.noBackgrounds') }}</p>
-    <FilePick :label="t('credits.addBackgrounds')" icon="pi pi-image" :hint="t('credits.backgroundHint')" :accept="IMAGE_ACCEPT" multiple @pick="add" />
+    <FilePick :label="t('credits.addBackgrounds')" icon="pi pi-image" :hint="t('credits.backgroundHint', { mb: mb(limits.credits.backgroundMaxBytes) })" :accept="IMAGE_ACCEPT" multiple @pick="add" />
     <p v-for="(f, i) in failed" :key="i" role="alert" class="failed">{{ f }}</p>
   </div>
 </template>
@@ -22,6 +22,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import { IMAGE_ACCEPT } from './cardStyle'
 import FilePick from './FilePick.vue'
 import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 
 type Background = Schemas['CreditsBackground']

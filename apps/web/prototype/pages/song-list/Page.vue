@@ -254,6 +254,7 @@ const picked = ref<File>()
 const preview = ref<ImportResult>()
 const draft = reactive({ title: '', artist: '', category_id: UNCATEGORISED, youtube_url: '' })
 
+const skipLimits = { titleMax: limits.songs.titleMax, artistMax: limits.songs.artistMax, categoryMax: limits.songs.categoryMax }
 const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.params) : String(e))
 // The library is bigger than the rows listed: the totals come with it.
 const totals = ref<{ total?: number; linked?: number }>({})
@@ -404,7 +405,7 @@ function resize(n: number) {
 
 function skipText(s: Schemas['ImportSkipped']) {
   const where = s.sheet ? t('songList.skipWhereSheet', { sheet: s.sheet, row: s.row }) : t('songList.skipWhere', { row: s.row })
-  return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`) })
+  return t('app.labelled', { label: where, value: t(`songList.skip.${s.reason}`, skipLimits) })
 }
 
 let read = false

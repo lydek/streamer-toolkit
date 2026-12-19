@@ -7,6 +7,7 @@ import { client } from './api'
 import { setTwitchOverview, setServicesDown } from './status'
 import StreamInfoPage from './StreamInfoPage.vue'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
 
 const t = i18n.global.t
 const toastAdd = vi.hoisted(() => vi.fn())
@@ -43,6 +44,12 @@ async function open() {
   return w
 }
 const update = (w: Awaited<ReturnType<typeof open>>) => w.findAll('button').find((b) => b.text() === t('streamInfo.update'))!
+
+it('names the tag limits from limits.json', async () => {
+  signIn()
+  const w = await open()
+  expect(w.get('#si-tags-hint').text()).toBe(`最多 ${limits.streamInfo.tagsMax} 個，每個最多 ${limits.streamInfo.tagMax} 字`)
+})
 
 it("shows what Twitch has, and sends the changes", async () => {
   const w = await open()

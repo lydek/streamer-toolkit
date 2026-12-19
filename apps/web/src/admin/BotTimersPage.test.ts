@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import Select from 'openvue/select'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { i18n } from '../i18n'
+import { errorMessage, i18n } from '../i18n'
 import { client } from './api'
 import BotTimersPage from './BotTimersPage.vue'
 import { testRouter } from './testRouter'
@@ -74,7 +74,7 @@ it('adds a timed message, and says why the Host refused one', async () => {
   expect(post).toHaveBeenCalledWith('/api/admin/bot/timers', {
     body: { name: 'Discord 宣傳', message: '輸入 !discord 看連結', every_minutes: 15, min_chat_lines: 10, enabled: true },
   })
-  expect(w.get('.timer-dialog [role="alert"]').text()).toBe(t('errors.bot.invalid_timer'))
+  expect(w.get('.timer-dialog [role="alert"]').text()).toBe(errorMessage('bot.invalid_timer'))
 })
 
 it('focuses the row of a timed message just added', async () => {

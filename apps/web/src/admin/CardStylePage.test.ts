@@ -7,6 +7,8 @@ import { type Schemas, client } from './api'
 import SelectButton from 'openvue/selectbutton'
 import CardStylePage from './CardStylePage.vue'
 import { testRouter } from './testRouter'
+import limits from '../api/limits.json'
+import { mb } from '../errorLimits'
 
 const t = i18n.global.t
 
@@ -110,8 +112,11 @@ it('explains the pack format and saves the sample of the built-in style picked',
   const wrapper = mount(CardStylePage, { global: { plugins: [testRouter(), i18n, OpenVue] }, attachTo: document.body })
   await flushPromises()
   const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!
+  expect(wrapper.text()).toContain(t('cardStyle.imageHint', { mb: mb(limits.checkin.cardImageMaxBytes) }))
+  expect(wrapper.text()).toContain(t('cardStyle.packs.uploadHint', { mb: mb(limits.checkin.cardPackMaxBytes) }))
   await button(t('cardStyle.packs.help')).trigger('click')
   expect(wrapper.get<HTMLDialogElement>('dialog').element.open).toBe(true)
+  expect(wrapper.get('dialog').text()).toContain(`zip 最多 ${mb(limits.checkin.cardPackMaxBytes)} MB`)
 
   wrapper.findComponent(SelectButton).vm.$emit('update:modelValue', 'journal')
   await flushPromises()

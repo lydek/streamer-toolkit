@@ -39,7 +39,7 @@
               @keydown.enter.prevent="addTag"
             />
           </div>
-          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax }) }}</span></template>
+          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax, tagMax: limits.streamInfo.tagMax }) }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select
