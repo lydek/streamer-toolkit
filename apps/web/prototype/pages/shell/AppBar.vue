@@ -1,7 +1,7 @@
 <template>
   <!-- Sticky on every page (docs/decisions.md 管理 UI 版面); its height is --appbar-h for other sticky parts. -->
   <header ref="bar" class="app-bar" :class="{ scrolled, crumb }">
-    <div ref="barTop" class="bar-top">
+    <div ref="barTop" class="bar-top" :class="{ split }">
       <span ref="brandEl" class="brand">
         <!-- The logo and the name go home; the logo is for the pointer only. -->
         <RouterLink to="/" class="logo" aria-hidden="true" tabindex="-1"><i class="pi pi-video"></i></RouterLink>
@@ -87,7 +87,7 @@
         >
           <template v-if="liveState">
             <span class="dot" aria-hidden="true"></span>{{ liveState }}
-            <span v-if="liveMeta" class="live-meta">{{ liveMeta }}</span>
+            <span v-if="liveMeta && metaShown" class="live-meta">{{ liveMeta }}</span>
           </template>
           <span v-if="obsOut" class="obs-out">{{ obsOut }}</span>
         </button>
@@ -290,10 +290,14 @@ const { live, pending, twitch, obs, unused } = useAppEventsState()
 const { modes, active: activeMode } = useModes()
 const { applying, apply } = useApplyMode()
 
-// As many mode buttons as add no line to the bar; the one in use always keeps its button.
+// A wide bar stays one line while giving way can make it: as many mode buttons as fit, then without the stream's time
+// and viewers. Otherwise (and on a narrow bar) as many as add no line to it. The one in use always keeps its button.
 const barTop = ref<HTMLElement>()
 const brandEl = ref<HTMLElement>()
 const modesShown = ref(Infinity)
+const metaShown = ref(true)
+// A wide bar that is two lines anyway takes the narrow layout: the tools beside the name, the status under them.
+const split = ref(false)
 // Whether the other modes show their names (the container query on .modes below).
 const namesShown = ref(true)
 // Without names a mode is its icon, so one whose icon another mode has too waits behind "More": a row of the same moon
@@ -378,25 +382,47 @@ async function fitModes() {
 }
 async function measureModes(row: HTMLElement, run: number) {
   // Nothing paints between the tries: each await is a microtask.
-  const height = async (n: number) => {
+  const show = async (n: number) => {
     modesShown.value = n
     await nextTick()
-    return row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight
   }
-  const base = await height(1)
+  // The most buttons for which fits() holds, -1 for not even one. All of them first: without "More" they can fit where
+  // one fewer with it does not.
+  const most = async (fits: () => boolean) => {
+    await show(modes.value.length)
+    if (fits()) return modes.value.length
+    let low = 0
+    let high = modes.value.length - 1
+    while (low < high && run === modesRun) {
+      const mid = (low + high + 1) >> 1
+      await show(mid)
+      if (fits()) low = mid
+      else high = mid - 1
+    }
+    return low || -1
+  }
+  split.value = false
+  metaShown.value = true
+  if (!isPhone.value && row.clientWidth > 832) {
+    // One line: the tools, last in the row, still start beside the name.
+    const tools = row.querySelector('.bar-tools')
+    const oneLine = () =>
+      row.scrollWidth <= row.clientWidth && (!tools || tools.getBoundingClientRect().top < brandEl.value!.getBoundingClientRect().bottom)
+    for (const meta of [true, false]) {
+      metaShown.value = meta
+      const n = await most(oneLine)
+      if (run !== modesRun) return
+      if (n >= 0) return void (modesShown.value = n)
+    }
+    metaShown.value = true
+    split.value = true
+  }
+  const height = () => (row.scrollWidth > row.clientWidth ? Infinity : row.offsetHeight)
+  await show(1)
+  const base = height()
   if (run !== modesRun) return
-  const fits = async (n: number) => (await height(n)) <= base
-  let low = 1
-  let high = modes.value.length
-  // All of them first: without "More" they can fit where one fewer with it does not.
-  if (await fits(high)) return
-  high--
-  while (low < high && run === modesRun) {
-    const mid = (low + high + 1) >> 1
-    if (await fits(mid)) low = mid
-    else high = mid - 1
-  }
-  if (run === modesRun) modesShown.value = low
+  const n = await most(() => height() <= base)
+  if (run === modesRun) modesShown.value = n
 }
 
 // How long the stream has run, ticking each second, and the viewers from the last minute's check.
@@ -677,9 +703,10 @@ function onScroll() {
 let barObserver: ResizeObserver | undefined
 let tabsObserver: ResizeObserver | undefined
 let modesObserver: ResizeObserver | undefined
-// Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use.
+// Whatever changes the room beside the buttons: the pill, a light, a connection problem, the name in use, the path and
+// its counts, the profile's name.
 watch(
-  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused],
+  [modes, activeMode, hidden, liveState, () => liveMeta.value.length, obsOut, problems, twitch, obs, unused, () => route.path, pending.counts, () => profiles.active],
   () => void fitModes(),
   { flush: 'post' },
 )
@@ -950,6 +977,17 @@ onBeforeUnmount(() => {
     flex-basis: 100%;
     justify-content: flex-start;
   }
+}
+
+/* A wide bar that cannot be one line (fitModes) does the same. */
+.split > .bar-tools {
+  order: 1;
+}
+
+.split > .bar-status {
+  order: 2;
+  flex-basis: 100%;
+  justify-content: flex-start;
 }
 
 .estop {
