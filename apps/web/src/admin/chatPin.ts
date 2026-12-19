@@ -21,7 +21,7 @@ export function useChatPin() {
     try {
       const overview = twitchOverview.value
       // Signed in without the permission: ask for it and send nothing.
-      if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(SCOPES.chatPin)) await requestScopes([SCOPES.chatPin], router)
+      if (overview?.status.state === 'signed_in' && !overview.scopes?.includes(SCOPES.chatMessages)) await requestScopes([SCOPES.chatMessages], router)
       else await send()
     } catch (e) {
       toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))

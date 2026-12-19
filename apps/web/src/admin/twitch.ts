@@ -2,7 +2,7 @@
 
 /** The scopes (the Host refuses any that are not a feature's). */
 export const SCOPES = {
-  chatPin: 'moderator:manage:chat_messages',
+  chatMessages: 'moderator:manage:chat_messages',
   chatWrite: 'user:write:chat',
   follows: 'user:read:follows',
   raids: 'channel:manage:raids',

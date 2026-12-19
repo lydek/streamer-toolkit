@@ -19,8 +19,8 @@
               <span v-if="failed.has(badge.url)" class="badge">{{ badge.title }}</span>
               <img v-else class="chat-badge-img" data-tauri-drag-region :src="badge.url" :alt="badge.title" :title="badge.title" @error="failed.add(badge.url)" />
             </template>
-            <span v-for="role in line.event.payload.customRoles?.slice(0, 3)" :key="role.id" class="chat-role" data-tauri-drag-region :style="{ borderColor: role.color }">{{ role.name }}</span>
-            <span v-if="(line.event.payload.customRoles?.length ?? 0) > 3" class="chat-role" data-tauri-drag-region>+{{ line.event.payload.customRoles!.length - 3 }}</span>
+            <span v-for="role in line.event.payload.customRoles?.slice(0, ROLES_SHOWN)" :key="role.id" class="chat-role" data-tauri-drag-region :style="{ borderColor: role.color }">{{ role.name }}</span>
+            <span v-if="(line.event.payload.customRoles?.length ?? 0) > ROLES_SHOWN" class="chat-role" data-tauri-drag-region>+{{ line.event.payload.customRoles!.length - ROLES_SHOWN }}</span>
           </template>
           <b :style="line.event.payload.color ? { color: line.event.payload.color } : undefined">{{ line.event.payload.userName }}</b>
           <span v-if="look.show.firstChat && isFirst(line.event)" class="tag">{{ t('overlay.chatWindow.firstChat') }}</span> <span class="text">
@@ -46,7 +46,7 @@ import type { components } from '../../api/schema'
 import { emoteUrl } from '../../emote'
 import { alertTitle } from '../alerts/alerts'
 import { type BadgeTable, badgeReader, badgesOf } from '../chat/badges'
-import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, apply } from '../chat/chat'
+import { type ChatEvent, type ChatState, type Incoming, MAX_MESSAGES, ROLES_SHOWN, apply } from '../chat/chat'
 import { connectOverlaySocket } from '../socket'
 import { formatClock } from '../../format'
 

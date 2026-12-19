@@ -68,6 +68,8 @@ export interface ChatState {
 }
 
 export const MAX_MESSAGES = 50
+/** How many of a sender's custom groups a chat line names; the rest become "+n". */
+export const ROLES_SHOWN = 3
 
 /** Whether a moderator's `chat.removed` takes `m` down: one message, every message of one viewer, or all. */
 export function removes(removal: components['schemas']['ChatRemovedPayload'], m: ChatEvent): boolean {

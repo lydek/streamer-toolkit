@@ -10,8 +10,8 @@
         <span v-if="brokenBadges.has(b.url)" class="badge">{{ b.title }}</span>
         <img v-else class="badge-img" loading="lazy" :src="b.url" :alt="b.title" :title="b.title" @error="brokenBadges = new Set([...brokenBadges, b.url])" />
       </template>
-      <RoleChip v-for="role in p.customRoles?.slice(0, 3)" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
-      <span v-if="p.customRoles && p.customRoles.length > 3" class="more-roles" :title="formatList(p.customRoles.slice(3).map((g) => g.name))"><span aria-hidden="true">+{{ p.customRoles.length - 3 }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - 3 }) }}</span></span>
+      <RoleChip v-for="role in p.customRoles?.slice(0, ROLES_SHOWN)" :key="role.id" class="custom-role" :name="role.name" :color="role.color" />
+      <span v-if="p.customRoles && p.customRoles.length > ROLES_SHOWN" class="more-roles" :title="formatList(p.customRoles.slice(ROLES_SHOWN).map((g) => g.name))"><span aria-hidden="true">+{{ p.customRoles.length - ROLES_SHOWN }}</span><span class="sr-only">{{ t('viewers.moreRoles', { n: p.customRoles.length - ROLES_SHOWN }) }}</span></span>
     </template>
     <span v-if="ownBadge" class="badge">{{ t('chat.broadcaster') }}</span>
     <span class="name" :style="nameColor ? { color: nameColor } : undefined">{{ p.userName }}</span>
@@ -61,6 +61,7 @@ import RoleChip from './RoleChip.vue'
 import ViewerAvatar from './ViewerAvatar.vue'
 import { emoteUrl } from '../emote'
 import { formatList } from '../format'
+import { ROLES_SHOWN } from '../overlay/chat/chat'
 
 const props = defineProps<{ message: LoggedChat; nameColor?: string; broadcasterId?: string; pinnable?: boolean }>()
 const emit = defineEmits<{ pin: [messageId: string] }>()

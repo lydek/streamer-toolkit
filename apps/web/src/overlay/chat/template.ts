@@ -1,6 +1,6 @@
 import { emoteUrl } from '../../emote'
 import { type BadgeTable, badgesOf } from './badges'
-import type { ChatEvent } from './chat'
+import { type ChatEvent, ROLES_SHOWN } from './chat'
 import fallbackHtml from './templates/default/template.html?raw'
 
 /** A parsed user template: the nodes to mount, where messages go, and the markup for one message. */
@@ -155,20 +155,20 @@ function badgeNodes(m: ChatEvent, table: BadgeTable): Node[] {
   })
 }
 
-/** The sender's first three custom groups, then how many more, as in the admin's chat. The group's colour only goes on the border, so any colour stays readable. */
+/** The sender's first few custom groups, then how many more, as in the admin's chat. The group's colour only goes on the border, so any colour stays readable. */
 function roleNodes(m: ChatEvent): Node[] {
   const roles = m.payload.customRoles ?? []
-  const chips = roles.slice(0, 3).map((role) => {
+  const chips = roles.slice(0, ROLES_SHOWN).map((role) => {
     const chip = document.createElement('span')
     chip.className = 'chat-role'
     chip.textContent = role.name
     chip.style.borderColor = role.color
     return chip
   })
-  if (roles.length > 3) {
+  if (roles.length > ROLES_SHOWN) {
     const more = document.createElement('span')
     more.className = 'chat-role'
-    more.textContent = `+${roles.length - 3}`
+    more.textContent = `+${roles.length - ROLES_SHOWN}`
     chips.push(more)
   }
   return chips
