@@ -9,14 +9,14 @@
         <div class="form">
           <div class="card rows">
             <FormRow :label="t('cardStyle.title')" input-id="ce-title" top>
-              <VarInput id="ce-title" v-model="cardContent.title" :chips="FIELDS" hash maxlength="100" />
+              <VarInput id="ce-title" v-model="cardContent.title" :chips="FIELDS" hash :maxlength="limits.checkin.cardTextMax" />
             </FormRow>
             <FormRow :label="t('cardStyle.description')" input-id="ce-sub" top>
-              <VarInput id="ce-sub" v-model="cardContent.sub" :chips="FIELDS" hash maxlength="100" />
+              <VarInput id="ce-sub" v-model="cardContent.sub" :chips="FIELDS" hash :maxlength="limits.checkin.cardTextMax" />
             </FormRow>
             <FormRow :label="t('cardStyle.perRow')" input-id="ce-cols">
               <span class="range">
-                <input id="ce-cols" v-model.number="cardContent.cols" type="range" min="1" max="20" />
+                <input id="ce-cols" v-model.number="cardContent.cols" type="range" min="1" :max="limits.checkin.cardPerRowMax" />
                 <output>{{ cardContent.cols }}</output>
               </span>
             </FormRow>
@@ -48,6 +48,7 @@ import CardPreview from '../../../src/admin/CardPreview.vue'
 import type { Schemas } from '../../../src/admin/api'
 import TemplatePicker from '../templates/TemplatePicker.vue'
 import { infoToast, successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import { cardContent, library, lookOf } from '../template-editor/store'
 import VarInput from '../template-editor/VarInput.vue'
 

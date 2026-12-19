@@ -65,17 +65,17 @@
 
         <FormRow :label="t('cardStyle.perRow')" input-id="cs-per-row">
           <span class="per-row">
-            <input id="cs-per-row" v-model.number="form.per_row" type="range" min="1" max="20" />
+            <input id="cs-per-row" v-model.number="form.per_row" type="range" min="1" :max="limits.checkin.cardPerRowMax" />
             <output for="cs-per-row">{{ form.per_row }}</output>
           </span>
         </FormRow>
 
         <FormRow :label="t('cardStyle.title')" input-id="cs-title">
-          <InputText id="cs-title" v-model="form.title" maxlength="100" aria-describedby="cs-vars" />
+          <InputText id="cs-title" v-model="form.title" :maxlength="limits.checkin.cardTextMax" aria-describedby="cs-vars" />
         </FormRow>
 
         <FormRow :label="t('cardStyle.description')" input-id="cs-description">
-          <InputText id="cs-description" v-model="form.description" maxlength="100" aria-describedby="cs-vars" />
+          <InputText id="cs-description" v-model="form.description" :maxlength="limits.checkin.cardTextMax" aria-describedby="cs-vars" />
           <template #hint><span id="cs-vars">{{ t('cardStyle.variables') }}</span></template>
         </FormRow>
 
@@ -167,6 +167,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast, successToast } from './toasts'
+import limits from '../api/limits.json'
 
 type Style = Schemas['CardStyleBody']
 type Preset = keyof typeof PRESET_COLORS

@@ -137,7 +137,7 @@
           :use-grouping="false"
         />
         <label for="deduct-reason">{{ t('checkin.deduct.reason') }}</label>
-        <InputText id="deduct-reason" v-model="reason" maxlength="100" autocomplete="off" />
+        <InputText id="deduct-reason" v-model="reason" :maxlength="limits.checkin.deductReasonMax" autocomplete="off" />
         <div class="buttons sheet-actions">
           <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy" />
           <Button :label="t('checkin.deduct.cancel')" text @click="deductEl?.close()" />
@@ -180,6 +180,7 @@ import ViewerAvatar from '../../../src/admin/ViewerAvatar.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import { WS_RETRY_MS } from '../../../src/overlay/socket'
+import limits from '../../../src/api/limits.json'
 
 const { t } = useI18n()
 const toast = useToast()

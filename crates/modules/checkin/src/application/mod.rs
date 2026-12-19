@@ -24,7 +24,8 @@ use toolkit_core::{
 
 mod style;
 
-pub(crate) use style::{IMAGE_MAX_BYTES, StyleError};
+pub use style::IMAGE_MAX_BYTES;
+pub(crate) use style::StyleError;
 
 use crate::domain::{
     BusinessDay, CardSlots, CheckIn, Command, Deduction, ImportedViewer, InvalidSettings, RewardId,

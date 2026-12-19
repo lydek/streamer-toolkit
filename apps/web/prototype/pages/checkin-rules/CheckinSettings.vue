@@ -89,6 +89,7 @@ import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
+import limits from '../../../src/api/limits.json'
 
 // Applied at once like the other settings; PUT takes all four values, so saves run one at a time from the last
 // saved settings and two fields committed in a row never undo each other.
@@ -151,7 +152,7 @@ const hour = useDrawerSetting(hourSaved, (v) => put({ reset_hour: v }))
 const slotsSaved = ref('')
 const slots = useDrawerSetting(slotsSaved, (text) => {
   const n = Number(text)
-  return Number.isInteger(n) && n >= 1 && n <= 100
+  return Number.isInteger(n) && n >= 1 && n <= limits.checkin.cardSlotsMax
     ? put({ card_slots: n })
     : Promise.reject(new ApiError('checkin.invalid_settings'))
 })
