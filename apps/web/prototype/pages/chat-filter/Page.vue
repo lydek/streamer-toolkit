@@ -111,8 +111,8 @@
           <tbody>
             <tr v-for="r in rows" :key="r.at + r.viewer">
               <td :data-label="t('chatFilter.time')" class="muted">{{ r.at }}</td>
-              <td :data-label="t('chatFilter.viewer')">{{ r.viewer }}</td>
-              <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span class="clamp">{{ r.message }}</span></td>
+              <td :data-label="t('chatFilter.viewer')" :title="r.viewer">{{ r.viewer }}</td>
+              <td class="msg" :data-label="t('chatFilter.message')" :title="r.message"><span class="clamp" tabindex="0">{{ r.message }}</span></td>
               <td :data-label="t('chatFilter.ruleColumn')">{{ t(`chatFilter.rule.${r.rule}.name`) }}</td>
               <td :data-label="t('chatFilter.actionColumn')">
                 {{ actionText(r) }} <span v-if="r.failed" class="failed">{{ t('chatFilter.failed') }}</span>
@@ -456,7 +456,7 @@ function undo(r: Handled) {
     text-overflow: ellipsis;
   }
 
-  /* The message is what is read here: two lines of it, the rest under the mouse (title). */
+  /* The message is what is read here: two lines of it, the rest under the mouse (title) or by focus (a tab or a tap). */
   .chat-filter .log td.msg {
     width: 100%;
     max-width: 0;
@@ -469,6 +469,10 @@ function undo(r: Handled) {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+
+  .chat-filter .log .clamp:focus {
+    display: block;
   }
 }
 

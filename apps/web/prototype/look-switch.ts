@@ -6,7 +6,7 @@ import './many-switch.css'
 if (window === window.top) {
   startLooks()
   const box = document.createElement('details')
-  box.className = 'proto-nav proto-look'
+  box.className = 'proto-look'
   const summary = document.createElement('summary')
   summary.setAttribute('aria-label', '外觀')
   const panel = document.createElement('div')

@@ -1,6 +1,6 @@
 <template>
   <!-- Ctrl+K: type part of a page's name, Enter opens it (prototype). -->
-  <dialog ref="dlg" class="palette" :aria-label="t('nav.search')" @close="onClose" @click="onBackdrop">
+  <dialog ref="dlg" class="palette" :aria-label="t('nav.search')" closedby="any" @close="onClose">
     <input
       ref="input"
       v-model="query"
@@ -9,7 +9,7 @@
       class="palette-input"
       :placeholder="t('nav.search')"
       :aria-label="t('nav.search')"
-      aria-controls="palette-list"
+      :aria-controls="found.length ? 'palette-list' : undefined"
       aria-autocomplete="list"
       :aria-expanded="true"
       :aria-activedescendant="found.length ? `palette-${active}` : undefined"
@@ -93,10 +93,6 @@ function toggle() {
 }
 function onClose() {
   if (opener instanceof HTMLElement && document.contains(opener)) opener.focus()
-}
-// A click on the backdrop (the dialog element itself) closes.
-function onBackdrop(e: MouseEvent) {
-  if (e.target === dlg.value) dlg.value?.close()
 }
 function open(e: Entry) {
   dlg.value?.close()
