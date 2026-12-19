@@ -47,10 +47,11 @@
       </div>
       <!-- Templates never render in the admin window. What the Host has is the app's own preview: the overlay in a
            sandbox with scripts only (origin `null`), fed by postMessage. The streamer's own templates and the
-           check-in card's exist in the prototype only and draw in TemplateCanvas, sandboxed the same way. Clicks on a
-           preview reach the radio because the iframe ignores the pointer. A new run replays the entrance animation. -->
+           check-in card's exist in the prototype only and draw in TemplateCanvas, sandboxed the same way. Clicking a
+           preview picks it (the iframe ignores the pointer), even with its row on another page. A new run replays the
+           entrance animation. -->
       <div v-if="viewing" class="box">
-        <label class="frame" :class="overlay" :for="`${domId(viewing)}-pick`">
+        <div class="frame" :class="overlay" @click="viewing !== selected && !library.entries[viewing]!.fresh && pick(viewing)">
           <iframe
             v-if="isOverlay(viewing)"
             :key="`${viewing}:${runs[viewing] ?? 0}`"
@@ -64,7 +65,7 @@
             @load="post(start!())"
           ></iframe>
           <TemplateCanvas v-else :key="viewing" :state="look" :title="nameFor(viewing)" :replay="runs[viewing]" />
-        </label>
+        </div>
         <PreviewReplay @click="runs[viewing] = (runs[viewing] ?? 0) + 1" />
       </div>
     </div>
@@ -202,12 +203,14 @@ const matches = computed(() => {
 // Deleting the last row of the last page leaves the page before it.
 const current = computed(() => Math.min(page.value, Math.max(0, Math.ceil(matches.value.length / size.value) - 1)))
 const rows = computed(() => matches.value.slice(current.value * size.value, (current.value + 1) * size.value))
-/** A new template shows at once, wherever it landed in the list. */
-function reveal(key: string) {
+/** A new template shows at once, wherever it landed in the list; resolves once its row is drawn. */
+async function reveal(key: string) {
   query.value = ''
   peek.value = key
   // After the query's watcher has gone back to the first page.
-  void nextTick(() => (page.value = Math.floor(Math.max(0, keys.value.indexOf(key)) / size.value)))
+  await nextTick()
+  page.value = Math.floor(Math.max(0, keys.value.indexOf(key)) / size.value)
+  await nextTick()
 }
 
 let choosing = false
@@ -284,9 +287,8 @@ const edit = (key: string) => void router.push({ path: '/template-editor', query
 async function copy(key: string) {
   const name = copyOf(props.overlay, nameFor(key))
   const made = duplicate(key, name)
-  reveal(made)
   toast.add(successToast(t('tpl.copied', { name })))
-  await nextTick()
+  await reveal(made)
   list.value?.querySelector<HTMLElement>(`[data-edit="${made}"]`)?.focus()
 }
 
@@ -316,7 +318,7 @@ function doImport() {
   importEl.value?.close()
   const made = newKey(props.overlay)
   add(made, { name: importName.value, fresh: true }, keys.value[keys.value.length - 1]!)
-  reveal(made)
+  void reveal(made)
   toast.add(successToast(t('tpl.imported', { name: importName.value })))
 }
 

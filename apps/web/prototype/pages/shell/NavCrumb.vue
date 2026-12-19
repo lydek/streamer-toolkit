@@ -210,6 +210,10 @@ ol > li:last-child {
   gap: 0.125rem;
   min-width: 13rem;
   max-width: calc(100vw - 1rem);
+  /* The bar stays put, so scrolling the page never reaches a menu past the window's bottom: it scrolls itself. */
+  max-height: calc(100dvh - var(--appbar-h, 3.75rem) - 0.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 0.375rem;
   list-style: none;
