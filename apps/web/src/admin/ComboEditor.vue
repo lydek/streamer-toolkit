@@ -7,7 +7,7 @@
         :aria-label="t('sound.label')"
         :placeholder="t('sound.label')"
         autocomplete="off"
-        maxlength="100"
+        :maxlength="limits.names.labelMax"
         autofocus
       />
       <span class="volume">
@@ -37,18 +37,18 @@
           </span>
           <label class="num">
             <span>{{ t('sound.combo.repeat') }}</span>
-            <InputNumber v-model="step.repeat" :min="1" :max="MAX_REPEAT" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.times')}`" />
+            <InputNumber v-model="step.repeat" :min="1" :max="limits.sound.comboRepeatMax" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.times')}`" />
           </label>
           <label class="num">
             <span>{{ t('sound.combo.gap') }}</span>
-            <InputNumber v-model="step.gap_ms" :min="0" :max="MAX_GAP_MS" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.ms')}`" :disabled="step.repeat < 2" />
+            <InputNumber v-model="step.gap_ms" :min="0" :max="limits.sound.comboGapMaxMs" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.ms')}`" :disabled="step.repeat < 2" />
           </label>
         </template>
         <template v-else>
           <span class="kind"><i class="pi pi-clock" aria-hidden="true"></i>{{ t('sound.combo.wait') }}</span>
           <label class="num">
             <span class="sr-only">{{ t('sound.combo.wait') }} {{ i + 1 }}</span>
-            <InputNumber v-model="step.ms" :min="0" :max="MAX_WAIT_MS" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.ms')}`" />
+            <InputNumber v-model="step.ms" :min="0" :max="limits.sound.comboWaitMaxMs" :max-fraction-digits="0" :use-grouping="false" :suffix="` ${t('sound.combo.ms')}`" />
           </label>
         </template>
         <span class="move">
@@ -60,8 +60,8 @@
     </ol>
 
     <div class="add">
-      <Button :label="t('sound.combo.addSound')" icon="pi pi-plus" severity="secondary" :disabled="steps.length >= MAX_STEPS" @click="addSound" />
-      <Button :label="t('sound.combo.addWait')" icon="pi pi-clock" severity="secondary" :disabled="steps.length >= MAX_STEPS" @click="addWait" />
+      <Button :label="t('sound.combo.addSound')" icon="pi pi-plus" severity="secondary" :disabled="steps.length >= limits.sound.comboStepsMax" @click="addSound" />
+      <Button :label="t('sound.combo.addWait')" icon="pi pi-clock" severity="secondary" :disabled="steps.length >= limits.sound.comboStepsMax" @click="addWait" />
     </div>
 
     <p v-if="shown" class="failed" role="alert">{{ shown }}</p>
@@ -89,8 +89,9 @@ import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, api, client } from './api'
-import { type Combo, type Entry, type Step, MAX_GAP_MS, MAX_REPEAT, MAX_STEPS, MAX_WAIT_MS, expand, previewKey, previewTimeline, problem } from './combo'
+import { type Combo, type Entry, type Step, expand, previewKey, previewTimeline, problem } from './combo'
 import { previewUrl, stopPreview, toggleTimelinePreview } from './preview'
+import limits from '../api/limits.json'
 
 // A step with a key of its own, so moving one keeps its fields.
 type Row = Step & { key: number }

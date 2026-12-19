@@ -1,8 +1,8 @@
+import limits from '../api/limits.json'
 import { ApiError, type Schemas, api, client } from './api'
-import { MiB } from './units'
 
-/** The Host's limit (crates/modules/overlays); checked here first so a large file is never sent. */
-export const MEDIA_MAX_BYTES = 50 * MiB
+/** Checked here first so a large file is never sent. */
+export const MEDIA_MAX_BYTES = limits.media.maxBytes
 export const MEDIA_ACCEPT = '.gif,.webm,.mp4,image/gif,video/webm,video/mp4'
 
 /** Uploads `file` as-is; the Host checks its extension and content. */

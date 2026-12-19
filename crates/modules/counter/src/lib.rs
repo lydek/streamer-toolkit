@@ -13,3 +13,7 @@ pub use infrastructure::{
     db::{MIGRATOR, viewer_counters},
     openapi, routes, start,
 };
+
+/// The marathon limits the Host hands the pages (`limits.json`).
+pub const MARATHON_MINUTES_MAX: u32 = domain::marathon::MINUTES_MAX;
+pub const MARATHON_HOURS_MAX: u32 = domain::marathon::HOURS_MAX;

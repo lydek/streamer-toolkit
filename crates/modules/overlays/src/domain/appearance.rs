@@ -44,10 +44,13 @@ impl Default for Appearance {
     }
 }
 
+/// The text size in %, in steps of `TEXT_SIZE_STEP`.
+pub const TEXT_SIZE: std::ops::RangeInclusive<u16> = 50..=200;
+pub const TEXT_SIZE_STEP: u16 = 10;
+
 impl Appearance {
-    /// 50–200 % in steps of 10.
     pub(crate) fn valid(self) -> bool {
-        (50..=200).contains(&self.text_size) && self.text_size.is_multiple_of(10)
+        TEXT_SIZE.contains(&self.text_size) && self.text_size.is_multiple_of(TEXT_SIZE_STEP)
     }
 }
 

@@ -3,6 +3,7 @@
 //! fails on a difference.
 
 use serde_json::{Value, json};
+use toolkit_core::audio::LABEL_MAX;
 use toolkit_core::twitch::{
     MAX_CHAT_MESSAGE_LEN, MAX_COMMAND_NAME_LEN, MAX_LOGIN_LEN, MAX_REWARD_TITLE_LEN,
 };
@@ -102,6 +103,37 @@ pub fn limits() -> Value {
             "charsCountMax": ::chat_filter::CHARS_COUNT.end(),
             "timeoutMaxSeconds": ::chat_filter::TIMEOUT_MAX_SECONDS,
         },
+        "names": { "labelMax": LABEL_MAX },
+        "music": { "maxBytes": ::bgm::MAX_BYTES },
+        "sound": {
+            "maxBytes": ::sound::MAX_BYTES,
+            "comboStepsMax": ::sound::COMBO_STEPS_MAX,
+            "comboPointsMax": ::sound::COMBO_POINTS_MAX,
+            "comboLengthMaxMs": ::sound::COMBO_LENGTH_MAX_MS,
+            "comboUnmeasuredMs": ::sound::COMBO_UNMEASURED_MS,
+            "comboRepeatMax": ::sound::COMBO_REPEAT_MAX,
+            "comboGapMaxMs": ::sound::COMBO_GAP_MAX_MS,
+            "comboWaitMaxMs": ::sound::COMBO_WAIT_MAX_MS,
+        },
+        "media": {
+            "maxBytes": ::overlays::MEDIA_MAX_BYTES,
+            "gifMs": ::overlays::MEDIA_GIF_MS,
+            "durationMaxMs": ::overlays::MEDIA_DURATION_MAX_MS,
+        },
+        "breakCard": {
+            "textMax": ::overlays::BREAK_TEXT_MAX,
+            "minutesMax": ::overlays::BREAK_MINUTES_MAX,
+        },
+        "appearance": {
+            "textSizeMin": ::overlays::TEXT_SIZE.start(),
+            "textSizeMax": ::overlays::TEXT_SIZE.end(),
+            "textSizeStep": ::overlays::TEXT_SIZE_STEP,
+        },
+        "marathon": {
+            "minutesMax": ::counter::MARATHON_MINUTES_MAX,
+            "hoursMax": ::counter::MARATHON_HOURS_MAX,
+        },
+        "alerts": { "seconds": ::alerts::DISPLAY_SECONDS },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,
             "timersMax": ::bot::TIMERS_MAX,

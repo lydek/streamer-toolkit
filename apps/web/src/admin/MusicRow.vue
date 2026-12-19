@@ -15,7 +15,7 @@
         v-model="title.value.value"
         class="title-input"
         autocomplete="off"
-        maxlength="100"
+        :maxlength="limits.names.labelMax"
         :aria-label="t('music.title')"
         @keydown.enter="title.commit()"
         @blur="title.commit()"
@@ -75,6 +75,7 @@ import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
 import { previewUrl, stopPreview, togglePreview } from './preview'
 import { formatLength } from '../clock'
+import limits from '../api/limits.json'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.

@@ -54,7 +54,7 @@
           ref="nameInput"
           v-model="name.value.value"
           autocomplete="off"
-          maxlength="100"
+          :maxlength="limits.names.labelMax"
           @keydown.enter="name.commit()"
           @blur="name.commit()"
         />
@@ -113,6 +113,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { settingQueue, useDrawerSetting } from '../../../src/admin/drawer'
+import limits from '../../../src/api/limits.json'
 
 const props = defineProps<{
   counter: Schemas['CounterBody']

@@ -1,4 +1,5 @@
-// How a sound combo's steps expand into a timeline, and the limits the Host checks (crates/modules/sound).
+// How a sound combo's steps expand into a timeline, and the limits the Host checks.
+import limits from '../api/limits.json'
 import type { components } from '../api/schema'
 import type { TimelinePoint } from '../overlay/sound'
 
@@ -12,14 +13,6 @@ export const isCombo = (s: Entry): s is Combo => s.kind === 'combo'
 /** A sound's name in a list to pick from: a combo is marked, so it is not taken for a file. */
 export const soundLabel = (s: Entry, t: (key: string, values?: Record<string, unknown>) => string) => (isCombo(s) ? t('app.parenthesized', { name: s.label, note: t('sound.combo.tag') }) : s.label)
 
-export const MAX_STEPS = 20
-export const MAX_POINTS = 100
-export const MAX_MS = 60_000
-export const MAX_REPEAT = 20
-export const MAX_GAP_MS = 5000
-export const MAX_WAIT_MS = 10_000
-/** A member whose length has not been measured counts as this long. */
-export const UNMEASURED_MS = 5000
 
 /** Where each sound step starts: the cursor begins at 0, a sound starts there without blocking, a wait moves it on. */
 export function expand(steps: Step[], lengthOf: (id: string) => number | null | undefined) {
@@ -31,7 +24,7 @@ export function expand(steps: Step[], lengthOf: (id: string) => number | null | 
       cursor += s.ms > 0 ? s.ms : 0
       continue
     }
-    const length = lengthOf(s.sound_id) ?? UNMEASURED_MS
+    const length = lengthOf(s.sound_id) ?? limits.sound.comboUnmeasuredMs
     // A number field being retyped is empty (null): it counts as nothing, never moves the cursor back.
     const repeat = s.repeat > 0 ? s.repeat : 0
     const gap = s.gap_ms > 0 ? s.gap_ms : 0
@@ -56,15 +49,15 @@ const within = (n: unknown, min: number, max: number) => typeof n === 'number' &
 
 /** Whether a step's numbers are filled in and in range (an emptied field is `null` while it is retyped). */
 const numbersFit = (s: Step) =>
-  s.type === 'wait' ? within(s.ms, 0, MAX_WAIT_MS) : within(s.repeat, 1, MAX_REPEAT) && within(s.gap_ms, 0, MAX_GAP_MS)
+  s.type === 'wait' ? within(s.ms, 0, limits.sound.comboWaitMaxMs) : within(s.repeat, 1, limits.sound.comboRepeatMax) && within(s.gap_ms, 0, limits.sound.comboGapMaxMs)
 
 /** The first thing wrong with `steps`, as a message key under `sound.combo.error`; undefined when it can be saved. */
 export function problem(steps: Step[], lengthOf: (id: string) => number | null | undefined) {
-  if (steps.length > MAX_STEPS) return 'tooManySteps'
+  if (steps.length > limits.sound.comboStepsMax) return 'tooManySteps'
   if (steps.some((s) => !numbersFit(s))) return 'badNumber'
   if (!steps.some((s) => s.type === 'sound')) return 'noSound'
   const { points, durationMs } = expand(steps, lengthOf)
-  if (points.length > MAX_POINTS) return 'tooManyPoints'
-  if (durationMs > MAX_MS) return 'tooLong'
+  if (points.length > limits.sound.comboPointsMax) return 'tooManyPoints'
+  if (durationMs > limits.sound.comboLengthMaxMs) return 'tooLong'
   return undefined
 }

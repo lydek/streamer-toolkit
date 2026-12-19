@@ -170,7 +170,7 @@ impl AlertsService {
                 };
                 let seconds = match saved.get(*kind) {
                     Some(None) => None,
-                    Some(Some(s)) if domain::SECONDS.contains(s) => Some(*s),
+                    Some(Some(s)) if domain::DISPLAY_SECONDS.contains(s) => Some(*s),
                     _ => Some(default_seconds),
                 };
                 let kept = KindSeconds {
@@ -184,7 +184,8 @@ impl AlertsService {
 
     /// Sets how long alerts of `kind` show: one of the offered seconds, or `None` for as long as the sound.
     pub fn set_seconds(&self, kind: &str, seconds: Option<u8>) -> Result<(), AlertError> {
-        if !domain::KINDS.contains(&kind) || seconds.is_some_and(|s| !domain::SECONDS.contains(&s))
+        if !domain::KINDS.contains(&kind)
+            || seconds.is_some_and(|s| !domain::DISPLAY_SECONDS.contains(&s))
         {
             return Err(AlertError::Invalid);
         }

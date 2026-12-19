@@ -35,9 +35,9 @@
           id="overlay-text-size"
           aria-describedby="overlay-text-size-hint"
           type="range"
-          min="50"
-          max="200"
-          step="10"
+          :min="limits.appearance.textSizeMin"
+          :max="limits.appearance.textSizeMax"
+          :step="limits.appearance.textSizeStep"
           :value="sizeDraft ?? size.value.value"
           :disabled="!appearance"
           @input="sizeDraft = Number(($event.target as HTMLInputElement).value)"
@@ -58,6 +58,7 @@ import { api, client } from './api'
 import { settingQueue, useDrawerSetting } from './drawer'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
+import limits from '../api/limits.json'
 
 type Theme = Appearance['theme']
 const THEMES: Theme[] = ['dark', 'cream', 'contrast']

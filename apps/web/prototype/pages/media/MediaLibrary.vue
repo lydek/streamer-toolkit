@@ -53,9 +53,9 @@
             <td :data-label="t('screenTools.media.length')">
               <span v-if="item.format === 'gif'" class="seconds">
                 <InputNumber
-                  :model-value="(item.duration_ms ?? 5000) / 1000"
+                  :model-value="(item.duration_ms ?? limits.media.gifMs) / 1000"
                   :min="1"
-                  :max="600"
+                  :max="limits.media.durationMaxMs / 1000"
                   :max-fraction-digits="1"
                   :aria-label="t('screenTools.media.seconds', { title: fileName(item.title) })"
                   @update:model-value="(v: number | null) => setSeconds(item, v)"
@@ -117,6 +117,7 @@ import { MEDIA_ACCEPT, importMedia, measureUnmeasured, saveMedia } from '../../.
 import { formatLength } from '../../../src/clock'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { EMPTY } from '../../../src/admin/units'
+import limits from '../../../src/api/limits.json'
 
 /** `usedBy`: the rewards each file is used by, by item ID. */
 defineProps<{ usedBy?: Map<string, string[]> }>()

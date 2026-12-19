@@ -17,6 +17,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
+import limits from '../api/limits.json'
 
 const props = defineProps<{ kind: string; label: string; saved: Schemas['AlertSeconds']; silent: boolean }>()
 const { t } = useI18n()
@@ -29,7 +30,7 @@ const field = useDrawerSetting(ref<number | typeof SOUND>(props.saved.seconds ??
 
 const options = computed(() => [
   { value: SOUND, label: t('alerts.seconds.sound'), disabled: props.silent },
-  ...[3, 5, 6, 9, 12, 15, 20].map((n) => ({ value: n, label: t('alerts.seconds.n', { n }), disabled: false })),
+  ...limits.alerts.seconds.map((n) => ({ value: n, label: t('alerts.seconds.n', { n }), disabled: false })),
 ])
 
 // A muted kind has no sound to last as long as: it goes back to its default.

@@ -11,3 +11,6 @@ pub use infrastructure::{
     http::{RecentAlertBody, routes},
     openapi,
 };
+
+/// The display seconds the Host hands the pages (`limits.json`).
+pub const DISPLAY_SECONDS: [u8; 7] = domain::DISPLAY_SECONDS;

@@ -106,7 +106,7 @@
       <form v-show="addingPlaylist" class="add-panel" @submit.prevent="create">
         <div class="field">
           <label for="new-playlist">{{ t('music.newPlaylist') }}</label>
-          <InputText id="new-playlist" ref="nameInput" v-model="newName" v-filled autocomplete="off" maxlength="100" />
+          <InputText id="new-playlist" ref="nameInput" v-model="newName" v-filled autocomplete="off" :maxlength="limits.names.labelMax" />
         </div>
         <div class="form-actions">
           <Button type="submit" :label="t('music.addPlaylist')" icon="pi pi-plus" :disabled="creating" />
@@ -165,6 +165,7 @@ import ShownList from './ShownList.vue'
 import SceneRules from './SceneRules.vue'
 import { useProfiles } from './profiles'
 import { vFilled } from './validity'
+import limits from '../api/limits.json'
 
 withDefaults(defineProps<{ part?: 'player' | 'playlists' | 'library' }>(), { part: 'player' })
 const { t } = useI18n()

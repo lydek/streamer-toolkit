@@ -1,4 +1,20 @@
 {
+  "alerts": {
+    "seconds": [
+      3,
+      5,
+      6,
+      9,
+      12,
+      15,
+      20
+    ]
+  },
+  "appearance": {
+    "textSizeMax": 200,
+    "textSizeMin": 50,
+    "textSizeStep": 10
+  },
   "avatar": {
     "countMax": 50,
     "damageMax": 100,
@@ -15,6 +31,10 @@
     "returnDaysMax": 365,
     "timerNameMax": 50,
     "timersMax": 20
+  },
+  "breakCard": {
+    "minutesMax": 1440,
+    "textMax": 100
   },
   "chat": {
     "commandNameMax": 25,
@@ -49,10 +69,25 @@
     "secondsMax": 60,
     "secondsMin": 5
   },
+  "marathon": {
+    "hoursMax": 168,
+    "minutesMax": 1440
+  },
+  "media": {
+    "durationMaxMs": 600000,
+    "gifMs": 5000,
+    "maxBytes": 52428800
+  },
   "micAvatar": {
     "afkMinutesMax": 60,
     "imageMaxBytes": 5242880,
     "nameMax": 40
+  },
+  "music": {
+    "maxBytes": 52428800
+  },
+  "names": {
+    "labelMax": 100
   },
   "polls": {
     "choiceMax": 25,
@@ -86,6 +121,16 @@
     "perViewerMax": 20,
     "sungShown": 50,
     "titleMax": 100
+  },
+  "sound": {
+    "comboGapMaxMs": 5000,
+    "comboLengthMaxMs": 60000,
+    "comboPointsMax": 100,
+    "comboRepeatMax": 20,
+    "comboStepsMax": 20,
+    "comboUnmeasuredMs": 5000,
+    "comboWaitMaxMs": 10000,
+    "maxBytes": 10485760
   },
   "streamInfo": {
     "tagMax": 25,

@@ -90,7 +90,7 @@
               <div class="edit-grid">
                 <div class="field">
                   <label :for="`rule-name-${i}`">{{ t('music.rules.name') }}</label>
-                  <InputText :id="`rule-name-${i}`" :ref="nameInputs.keep(i)" v-model="rule.name" autocomplete="off" maxlength="100" @change="save" />
+                  <InputText :id="`rule-name-${i}`" :ref="nameInputs.keep(i)" v-model="rule.name" autocomplete="off" :maxlength="limits.names.labelMax" @change="save" />
                 </div>
                 <div class="field wide">
                   <label :for="`rule-scenes-${i}`">{{ t('music.rules.scenes') }}</label>
@@ -173,6 +173,7 @@ import { revealFocus } from './revealFocus'
 import { useRowRefs } from './rowRefs'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
+import limits from '../api/limits.json'
 
 type Rule = Schemas['SceneRuleBody']
 const props = defineProps<{

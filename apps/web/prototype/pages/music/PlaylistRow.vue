@@ -45,7 +45,7 @@
               ref="nameInput"
               v-model="name.value.value"
               autocomplete="off"
-              maxlength="100"
+              :maxlength="limits.names.labelMax"
               @keydown.enter="name.commit()"
               @blur="name.commit()"
             />
@@ -77,6 +77,7 @@ import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { useDrawerSetting } from '../../../src/admin/drawer'
+import limits from '../../../src/api/limits.json'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.

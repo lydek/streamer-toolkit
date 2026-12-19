@@ -62,7 +62,7 @@
               ref="nameInput"
               v-model="name.value.value"
               autocomplete="off"
-              maxlength="100"
+              :maxlength="limits.names.labelMax"
               @keydown.enter="name.commit()"
               @blur="name.commit()"
             />
@@ -124,6 +124,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, w
 import { useI18n } from 'vue-i18n'
 import { type Schemas, api, client } from './api'
 import { useDrawerSetting } from './drawer'
+import limits from '../api/limits.json'
 
 type Count = Schemas['ViewerCountBody']
 // What follows a request is a prop, not an emit: a search can unmount the row while the request is out, and Vue drops
