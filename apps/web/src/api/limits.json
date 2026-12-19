@@ -29,6 +29,13 @@
     "deductReasonMax": 100,
     "importMaxBytes": 5242880
   },
+  "clips": {
+    "bufferMax": 30,
+    "daysMax": 365,
+    "daysMin": 1,
+    "secondsMax": 60,
+    "secondsMin": 5
+  },
   "micAvatar": {
     "afkMinutesMax": 60,
     "imageMaxBytes": 5242880,
@@ -56,6 +63,16 @@
     "amountMax": 100000,
     "giftMax": 100,
     "nameMax": 25
+  },
+  "songs": {
+    "artistMax": 100,
+    "categoryMax": 30,
+    "daysMax": 365,
+    "importMaxBytes": 5242880,
+    "keyShiftMax": 6,
+    "perViewerMax": 20,
+    "sungShown": 50,
+    "titleMax": 100
   },
   "streamInfo": {
     "tagMax": 25,

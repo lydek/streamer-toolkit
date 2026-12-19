@@ -113,7 +113,7 @@
       <template v-if="categoriesOpen">
       <h2 id="category-title">{{ t('songList.manageCategories') }}</h2>
       <form class="add-category" @submit.prevent="addCategory">
-        <InputText v-model="newCategory" v-filled :maxlength="CATEGORY_MAX" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
+        <InputText v-model="newCategory" v-filled :maxlength="limits.songs.categoryMax" :placeholder="t('songList.newCategory')" :aria-label="t('songList.newCategory')" />
         <Button :label="t('songList.addCategory')" icon="pi pi-plus" type="submit" text />
       </form>
       <ShownList ref="categoryList" :items="categories" :label="t('songList.searchCategories')" :text="(c) => c.name">
@@ -122,7 +122,7 @@
         <li v-for="c in shownCategories" :key="c.id" :data-category="c.id">
           <InputText
             :model-value="c.name"
-            :maxlength="CATEGORY_MAX"
+            :maxlength="limits.songs.categoryMax"
             :aria-label="t('songList.categoryName', { name: c.name })"
             @change="renameCategory(c, ($event.target as HTMLInputElement).value)"
           />
@@ -142,10 +142,10 @@
       <h2 id="song-title">{{ t(editing ? 'songList.editTitle' : 'songList.addTitle') }}</h2>
       <form id="song-form" @submit.prevent="saveSong">
         <FormRow :label="t('songList.title')" input-id="song-name">
-          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="TITLE_MAX" />
+          <InputText id="song-name" v-model="draft.title" v-filled :maxlength="limits.songs.titleMax" />
         </FormRow>
         <FormRow :label="t('songList.artist')" input-id="song-artist">
-          <InputText id="song-artist" v-model="draft.artist" :maxlength="TITLE_MAX" />
+          <InputText id="song-artist" v-model="draft.artist" :maxlength="limits.songs.artistMax" />
         </FormRow>
         <FormRow :label="t('songList.category')" input-id="song-category">
           <Select v-model="draft.category_id" input-id="song-category" :aria-label="t('songList.category')" :options="categoryOptions" option-label="label" option-value="value" append-to="self" :filter="categoryOptions.length > 15" />
@@ -207,16 +207,12 @@ import { sortSongs, type SongSort } from './songSort'
 import { DEFAULT_PAGE_SIZE, type SortColumn } from './tableSort'
 import { vFilled } from './validity'
 import { EMPTY } from './units'
-import { MiB } from './units'
 import { formatList } from '../format'
+import limits from '../api/limits.json'
 
 type Song = Schemas['SongView']
 type Category = Schemas['CategoryView']
 type ImportResult = Schemas['ImportResult']
-// The Host's limits, checked again there.
-const TITLE_MAX = 100
-const CATEGORY_MAX = 30
-const IMPORT_MAX_BYTES = 5 * MiB
 const UNCATEGORISED = ''
 
 const { t } = useI18n()
@@ -508,7 +504,7 @@ async function pick(e: Event) {
   failed.value = ''
   importDialog.value!.open()
   // The Host refuses a larger body before reading it, without an error code.
-  if (file.size > IMPORT_MAX_BYTES) return (failed.value = errorMessage('songs.unreadable_file'))
+  if (file.size > limits.songs.importMaxBytes) return (failed.value = errorMessage('songs.unreadable_file'))
   try {
     preview.value = await send('/api/admin/song-list/import/preview', file)
   } catch (err) {

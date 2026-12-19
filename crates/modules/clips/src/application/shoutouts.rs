@@ -32,9 +32,9 @@ pub const COMMANDS: &[Declared] = &[
 type Answer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Shortest and longest clip length the broadcaster can set, in seconds (Twitch clips are at most 60 s).
-const MAX_SECS: std::ops::RangeInclusive<u32> = 5..=60;
+pub const CLIP_SECONDS: std::ops::RangeInclusive<u32> = 5..=60;
 /// Fewest and most days back a clip may come from.
-const DAYS: std::ops::RangeInclusive<u32> = 1..=365;
+pub const CLIP_DAYS: std::ops::RangeInclusive<u32> = 1..=365;
 
 /// A Twitch channel. `display_name` is third-party text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -343,8 +343,9 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
     pub fn settings(&self) -> (u32, u32) {
         let s = settings::load(&self.data_dir).clips;
         (
-            s.so_max_secs.clamp(*MAX_SECS.start(), *MAX_SECS.end()),
-            s.so_days.clamp(*DAYS.start(), *DAYS.end()),
+            s.so_max_secs
+                .clamp(*CLIP_SECONDS.start(), *CLIP_SECONDS.end()),
+            s.so_days.clamp(*CLIP_DAYS.start(), *CLIP_DAYS.end()),
         )
     }
 
@@ -359,7 +360,7 @@ impl<R: ShoutoutRepository> ShoutoutService<R> {
         days: u32,
         on_raid: bool,
     ) -> Result<(), ShoutoutError> {
-        if !MAX_SECS.contains(&max_secs) || !DAYS.contains(&days) {
+        if !CLIP_SECONDS.contains(&max_secs) || !CLIP_DAYS.contains(&days) {
             return Err(ShoutoutError::InvalidSettings);
         }
         settings::update(&self.data_dir, |s| {

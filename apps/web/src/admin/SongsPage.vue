@@ -32,7 +32,7 @@
                   text
                   severity="secondary"
                   :aria-label="t('songs.keyDown')"
-                  :disabled="savingKey === board.singing.id || board.singing.key_shift <= -KEY_MAX"
+                  :disabled="savingKey === board.singing.id || board.singing.key_shift <= -limits.songs.keyShiftMax"
                   @click="setKey(board.singing, -1)"
                 />
                 <b aria-live="polite">{{ keyText(board.singing.key_shift) }}</b>
@@ -42,7 +42,7 @@
                   text
                   severity="secondary"
                   :aria-label="t('songs.keyUp')"
-                  :disabled="savingKey === board.singing.id || board.singing.key_shift >= KEY_MAX"
+                  :disabled="savingKey === board.singing.id || board.singing.key_shift >= limits.songs.keyShiftMax"
                   @click="setKey(board.singing, 1)"
                 />
               </div>
@@ -135,8 +135,8 @@
                   <span class="score" :class="{ unmatched: !r.song }">{{ r.song ? t('songs.score', { n: r.score }) : t('songs.noMatch') }}</span>
                 </p>
                 <div class="review-edit">
-                  <InputText v-model="edit(r).title" v-filled :maxlength="TITLE_MAX" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
-                  <InputText v-model="edit(r).artist" :maxlength="TITLE_MAX" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
+                  <InputText v-model="edit(r).title" v-filled :maxlength="limits.songs.titleMax" :placeholder="t('songList.title')" :aria-label="t('songList.title')" />
+                  <InputText v-model="edit(r).artist" :maxlength="limits.songs.artistMax" :placeholder="t('songList.artist')" :aria-label="t('songList.artist')" />
                 </div>
                 <div class="review-acts">
                   <Button :label="t('songs.accept')" icon="pi pi-check" :disabled="busy" @click="filled($event) && accept(r)" />
@@ -264,7 +264,7 @@
               </li>
               <li v-if="!matches.length" class="muted">{{ t('songs.noResults') }}</li>
             </ul>
-            <InputText v-model="viewer" :maxlength="VIEWER_MAX" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
+            <InputText v-model="viewer" :maxlength="limits.twitch.loginMax" :placeholder="t('songs.for')" :aria-label="t('songs.for')" />
           </div>
         </section>
         <!-- 練唱台: whether it is connected and how the next songs' accompaniments stand, while it is on. -->
@@ -328,22 +328,16 @@ import { filled, vFilled } from './validity'
 import { formatClock, formatList } from '../format'
 import { EMPTY } from './units'
 import { WS_RETRY_MS } from '../overlay/socket'
+import limits from '../api/limits.json'
 
 type Request = Schemas['RequestView']
 type Review = Schemas['ReviewView']
 type Song = Schemas['SongView']
-// The Host's limits, checked again there.
-const VIEWER_MAX = 25
-const TITLE_MAX = 100
 /** 「先準備接下來 3 首」: the queued requests it looks at, and how many the summary counts. */
 const PREPARE_NEXT = 3
 const SUMMARY_NEXT = 5
-/** The Host's KEY range (`KEY_SHIFT_MAX` in crates/modules/songs), checked again there. */
-const KEY_MAX = 6
 /** 加歌: how many matches show. */
 const MATCHES_SHOWN = 5
-/** The Host's cap on the sung list (`SUNG_SHOWN` in crates/modules/songs): with that many all from today, today's counts are at least these. */
-const SUNG_MAX = 50
 
 const { t } = useI18n()
 const toast = useToast()
@@ -384,7 +378,7 @@ onBeforeUnmount(() => window.clearInterval(minuteTimer))
 const today = computed(() => {
   const day = new Date(now.value).toDateString()
   const sung = board.value.sung.filter((r) => r.finished_at && new Date(r.finished_at).toDateString() === day)
-  const more = board.value.sung.length >= SUNG_MAX && sung.length === board.value.sung.length ? '+' : ''
+  const more = board.value.sung.length >= limits.songs.sungShown && sung.length === board.value.sung.length ? '+' : ''
   return { sung: sung.length + more, byViewers: sung.filter((r) => !r.by_hand).length + more }
 })
 // 隨機冷卻 from the request rules; undefined while unread or when reading failed (the rest of the page goes on).

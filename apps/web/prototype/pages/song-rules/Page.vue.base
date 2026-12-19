@@ -14,7 +14,7 @@
               v-model="form.rules.per_viewer"
               input-id="sr-per-viewer"
               :min="1"
-              :max="20"
+              :max="limits.songs.perViewerMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -30,7 +30,7 @@
               v-model="form.rules.same_song_days"
               input-id="sr-same"
               :min="0"
-              :max="365"
+              :max="limits.songs.daysMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -49,7 +49,7 @@
               </li>
             </ul>
             <form class="add-name" @submit.prevent="block">
-              <InputText id="sr-blocked" v-model="name" v-filled :maxlength="25" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
+              <InputText id="sr-blocked" v-model="name" v-filled :maxlength="limits.twitch.loginMax" :placeholder="t('songRules.blockPlaceholder')" autocomplete="off" />
               <Button :label="t('songRules.block')" icon="pi pi-plus" type="submit" severity="secondary" />
             </form>
           </div>
@@ -96,7 +96,7 @@
               v-model="form.rules.random_days"
               input-id="sr-random"
               :min="0"
-              :max="365"
+              :max="limits.songs.daysMax"
               :max-fraction-digits="0"
               :use-grouping="false"
               :allow-empty="false"
@@ -124,7 +124,7 @@
           <InputText
             :id="`sr-reply-${key}`"
             v-model="form.replies[key]"
-            :maxlength="500"
+            :maxlength="limits.chat.messageMax"
             class="reply"
             autocomplete="off"
             @blur="save"
@@ -157,6 +157,7 @@ import FullPage from './FullPage.vue'
 import ShownList from './ShownList.vue'
 import { errorToast } from './toasts'
 import { vFilled } from './validity'
+import limits from '../api/limits.json'
 
 type Body = Schemas['SongRulesBody']
 type Category = Schemas['CategoryView']
