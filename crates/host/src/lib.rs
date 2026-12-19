@@ -24,6 +24,7 @@ mod home_tiles;
 mod hotkeys;
 mod image_sizes;
 mod leaderboard;
+mod limits;
 mod mic_avatar;
 mod mixer;
 mod modes;
@@ -53,6 +54,7 @@ mod vtuber_plus;
 pub use backup::{BackupError, apply_pending, restore_pending};
 pub use console::DEFAULT_PORT as CONSOLE_DEFAULT_PORT;
 pub use hotkeys::Hotkeys;
+pub use limits::limits;
 pub use openapi::openapi;
 
 pub use alerts::Timing as AlertTiming;

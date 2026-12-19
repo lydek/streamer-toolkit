@@ -125,7 +125,7 @@
               <Checkbox v-model="sends" binary input-id="mode-chat" />
               <label for="mode-chat">{{ t('modes.chat') }}</label>
             </span>
-            <InputText v-model="chat" class="text" maxlength="500" pattern=".*\S.*" :disabled="!sends" :required="sends" :aria-label="t('modes.chatText')" />
+            <InputText v-model="chat" class="text" :maxlength="limits.chat.messageMax" pattern=".*\S.*" :disabled="!sends" :required="sends" :aria-label="t('modes.chatText')" />
           </div>
           <div v-for="[key, module] in PAUSED" :key="key" class="act">
             <label :for="`mode-${key}`">{{ t(`modes.${key}`) }}</label>
@@ -169,6 +169,7 @@ import Tag from 'openvue/tag'
 import { useToast } from 'openvue/usetoast'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import limits from '../api/limits.json'
 import { errorMessage } from '../i18n'
 import { api, ApiError, client, type Schemas } from './api'
 import AppDialog from './AppDialog.vue'

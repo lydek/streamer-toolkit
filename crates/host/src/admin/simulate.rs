@@ -62,8 +62,6 @@ pub(crate) struct SimulatedChat {
     count: Option<u32>,
 }
 
-const SIMULATED_TEXT_MAX: usize = 500;
-
 const BURST_MAX: u32 = 20;
 
 /// The pause between the messages of a burst, so the chat overlay animates each (short in tests).
@@ -116,7 +114,7 @@ pub(super) async fn simulate_chat(
 /// A chat message tagged `source=simulation`, through the same path as Twitch chat; it reaches the chat display only.
 pub(crate) fn send_chat(s: &AdminState, user_name: &str, text: &str) -> Result<(), &'static str> {
     let text = text.trim();
-    if text.is_empty() || text.chars().count() > SIMULATED_TEXT_MAX {
+    if text.is_empty() || text.chars().count() > toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN {
         return Err("simulate.invalid_text");
     }
     let who = viewer(user_name);
@@ -159,11 +157,11 @@ pub(crate) struct SimulatedAlert {
     message: String,
 }
 
-const SIMULATED_NAME_MAX: usize = 25;
+pub(crate) const SIMULATED_NAME_MAX: usize = 25;
 
-const SIMULATED_GIFT_MAX: u32 = 100;
+pub(crate) const SIMULATED_GIFT_MAX: u32 = 100;
 
-const SIMULATED_AMOUNT_MAX: u32 = 100_000;
+pub(crate) const SIMULATED_AMOUNT_MAX: u32 = 100_000;
 
 /// The alerts Twitch would send. A gift also brings one gifted sub per recipient, so the simulator exercises
 /// the same grouping as real gifts.
@@ -173,7 +171,7 @@ fn simulated_alerts(body: SimulatedAlert) -> Result<Vec<Alert>, &'static str> {
         return Err("simulate.invalid_name");
     }
     let message = body.message.trim().to_owned();
-    if message.chars().count() > SIMULATED_TEXT_MAX {
+    if message.chars().count() > toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN {
         return Err("simulate.invalid_text");
     }
     let max = match body.kind {

@@ -27,7 +27,7 @@
       <form @submit.prevent="sendCheckin">
         <p>{{ t('simulate.hint') }}</p>
         <label for="sim-checkin-user">{{ t('simulate.userName') }}</label>
-        <InputText id="sim-checkin-user" v-model="simCheckin.userName" autocomplete="off" maxlength="25" />
+        <InputText id="sim-checkin-user" v-model="simCheckin.userName" autocomplete="off" :maxlength="limits.simulate.nameMax" />
         <label for="sim-checkin-stamps">{{ t('simulate.stamps') }}</label>
         <InputNumber
           v-model="simCheckin.stamps"
@@ -51,6 +51,7 @@ import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
+import limits from '../../../src/api/limits.json'
 import type { Schemas } from '../../../src/admin/api'
 import AppDrawer from '../../../src/admin/AppDrawer.vue'
 import DrawerNotice from '../../../src/admin/DrawerNotice.vue'

@@ -47,6 +47,9 @@ pub const MAX_REWARD_ID_LEN: usize = 64;
 /// The longest Twitch login.
 pub const MAX_LOGIN_LEN: usize = 25;
 
+/// Twitch's limit for one chat message, in characters.
+pub const MAX_CHAT_MESSAGE_LEN: usize = 500;
+
 /// Only Twitch's image CDN is shown on overlays and stored.
 pub fn is_twitch_image(url: &str) -> bool {
     url.len() <= 512
