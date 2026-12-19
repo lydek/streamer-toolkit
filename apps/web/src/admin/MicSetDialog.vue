@@ -14,7 +14,7 @@
       <h2 id="jpset-title">{{ t(editing ? 'avatar.mic.editTitle' : 'avatar.addSet') }}</h2>
       <div class="field">
         <label for="jpset-name">{{ t('avatar.name') }}</label>
-        <InputText id="jpset-name" v-model="name" maxlength="40" />
+        <InputText id="jpset-name" v-model="name" :maxlength="limits.micAvatar.nameMax" />
       </div>
       <div v-for="slot in SLOTS" :key="slot" class="slot" :class="{ over: over === slot }" @dragover="drag($event, slot)" @dragleave="leave" @drop="drop($event, slot)">
         <span class="thumb" :class="{ blank: !img[slot] }" :style="img[slot] && { background: look(img[slot].url) }" :title="t('avatar.mic.drag')" @click.self="pick(slot)">
@@ -65,7 +65,7 @@ import { ApiError, type Schemas, api, client } from './api'
 import AppDialog from './AppDialog.vue'
 import { IMAGE_ACCEPT } from './cardStyle'
 import { errorToast, successToast } from './toasts'
-import { MiB } from './units'
+import limits from '../api/limits.json'
 
 type MicSet = Schemas['MicSet']
 const SLOTS = ['idle', 'talk', 'afk'] as const
@@ -78,8 +78,6 @@ interface Picture {
 }
 
 const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
-/** The Host's limit (crates/host/src/mic_avatar.rs); checked here first so a large file is never sent. */
-const MAX_BYTES = 5 * MiB
 
 const props = defineProps<{
   /** The ID of the set in use. */
@@ -144,7 +142,7 @@ defineExpose({ open })
 // A data: URL, since the page's CSP allows no blob: images.
 function take(picture: File | undefined, slot: Slot) {
   if (!picture) return
-  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > MAX_BYTES ? t('avatar.mic.tooBig') : ''
+  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > limits.micAvatar.imageMaxBytes ? t('avatar.mic.tooBig') : ''
   if (error.value) return
   const reader = new FileReader()
   reader.onload = () => (img.value[slot] = { url: reader.result as string, file: picture })

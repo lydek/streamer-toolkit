@@ -313,7 +313,6 @@ pub(super) async fn list_rewards(State(s): State<Arc<AdminState>>) -> Response {
 
 /// Twitch's limits for custom rewards, checked here so the broadcaster is told before anything is sent.
 pub(crate) const MAX_REWARDS: usize = 50;
-pub(crate) const TITLE_MAX_CHARS: usize = 45;
 pub(crate) const PROMPT_MAX_CHARS: usize = 200;
 const COOLDOWN_MAX_SECONDS: u64 = 604_800;
 /// Twitch takes these as 32-bit integers.
@@ -349,7 +348,7 @@ impl RewardChange {
         let mut m = serde_json::Map::new();
         if let Some(t) = &self.title {
             let t = t.trim();
-            if t.is_empty() || t.chars().count() > TITLE_MAX_CHARS {
+            if t.is_empty() || t.chars().count() > toolkit_core::twitch::MAX_REWARD_TITLE_LEN {
                 return None;
             }
             m.insert("title".into(), t.into());

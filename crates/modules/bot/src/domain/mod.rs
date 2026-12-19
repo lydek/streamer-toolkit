@@ -8,7 +8,9 @@ use std::{
 
 use jiff::{Unit, tz::TimeZone};
 pub(crate) use toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN as MESSAGE_MAX_CHARS;
-use toolkit_core::{template_vars as var, time::Timestamp, twitch::MAX_COMMAND_NAME_LEN, zh_tw::bot as words};
+use toolkit_core::{
+    template_vars as var, time::Timestamp, twitch::MAX_COMMAND_NAME_LEN, zh_tw::bot as words,
+};
 
 /// The longest cooldown a command can have.
 pub(crate) const COOLDOWN_MAX_SECONDS: u32 = 3600;

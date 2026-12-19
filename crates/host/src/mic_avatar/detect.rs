@@ -45,7 +45,7 @@ const RISE_MS: u64 = 2;
 const FALL_MS: u64 = 5;
 /// OBS caps nothing, but a name this long is not a real input.
 const MAX_NAME_LEN: usize = 256;
-const MAX_AFK_MINUTES: u8 = 60;
+pub(crate) const MAX_AFK_MINUTES: u8 = 60;
 
 /// What 跳跳 shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

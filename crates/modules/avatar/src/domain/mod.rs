@@ -7,19 +7,19 @@ use serde::{Deserialize, Serialize};
 use toolkit_core::events::{AlertKind, ChannelPointsRedemption, RedemptionChange};
 use utoipa::ToSchema;
 
-pub(crate) const MAX_NAME: usize = 40;
-const MAX_STEPS: usize = 5;
-const MAX_COUNT: u32 = 50;
-const MAX_SECONDS: u32 = 30;
+pub const MAX_NAME: usize = 40;
+pub const MAX_STEPS: usize = 5;
+pub const MAX_COUNT: u32 = 50;
+pub const MAX_SECONDS: u32 = 30;
 /// Throws per second of a "for N seconds" throw: one command carries the count.
-const MAX_THROWS_PER_SECOND: u32 = 20;
+pub const MAX_THROWS_PER_SECOND: u32 = 20;
 /// Drops or food per second: one command each, at least `BETWEEN_SENDS` apart, so 1 s fits 5.
-const MAX_SENDS_PER_SECOND: u32 = 5;
+pub const MAX_SENDS_PER_SECOND: u32 = 5;
 /// Seconds times per second, over one "for N seconds" step.
-const MAX_TOTAL: u32 = 300;
-const MAX_DAMAGE: i32 = 100;
+pub const MAX_TOTAL: u32 = 300;
+pub const MAX_DAMAGE: i32 = 100;
 /// The highest item number that can be typed in, for items a later VTuber Plus adds.
-const MAX_ITEM: i32 = 99;
+pub const MAX_ITEM: i32 = 99;
 /// Item number for "each one random".
 const RANDOM: i32 = -1;
 /// Built-in items VTuber Plus numbers from 0 (the Steam build of 2026-12-10).
@@ -33,8 +33,6 @@ const EVERY_SECOND: Duration = Duration::from_secs(1);
 const HEAD_PAT_SPEED: u32 = 1;
 /// A Twitch reward ID, in characters.
 const MAX_REWARD_ID: usize = toolkit_core::twitch::MAX_REWARD_ID_LEN;
-/// Twitch's longest reward title, in characters.
-const MAX_REWARD_TITLE: usize = 45;
 /// The 7 events and one reward.
 const MAX_TRIGGERS: usize = 8;
 
@@ -250,7 +248,7 @@ pub(crate) fn valid_triggers(triggers: &[Trigger], steps: &[Step]) -> bool {
             !reward_id.trim().is_empty()
                 && reward_id.chars().count() <= MAX_REWARD_ID
                 && !title.trim().is_empty()
-                && title.chars().count() <= MAX_REWARD_TITLE
+                && title.chars().count() <= toolkit_core::twitch::MAX_REWARD_TITLE_LEN
         }
         _ => true,
     });

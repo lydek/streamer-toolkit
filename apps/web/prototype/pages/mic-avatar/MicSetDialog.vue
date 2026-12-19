@@ -13,7 +13,7 @@
       <h2 id="jpset-title">{{ t(editing ? 'avatar.mic.editTitle' : 'avatar.addSet') }}</h2>
       <div class="field">
         <label for="jpset-name">{{ t('avatar.name') }}</label>
-        <InputText id="jpset-name" v-model="name" maxlength="40" />
+        <InputText id="jpset-name" v-model="name" :maxlength="limits.micAvatar.nameMax" />
       </div>
       <div v-for="slot in SLOTS" :key="slot" class="slot" :class="{ over: over === slot }" @dragover="drag($event, slot)" @dragleave="leave" @drop="drop($event, slot)">
         <span class="thumb" :class="{ blank: !img[slot] }" :style="{ background: img[slot] }" :title="t('avatar.mic.drag')" @click.self="pick(slot)">
@@ -61,10 +61,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppDialog from '../../../src/admin/AppDialog.vue'
 import { successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import { type MicSet, SLOTS, type Slot, active, sets } from './sets'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
-const MAX_BYTES = 5 * 1024 * 1024
 
 const emit = defineEmits<{ removed: [] }>()
 const { t } = useI18n()
@@ -104,7 +104,7 @@ defineExpose({ open })
 // A data: URL, since the page's CSP allows no blob: images.
 function take(picture: File | undefined, slot: Slot) {
   if (!picture) return
-  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > MAX_BYTES ? t('avatar.mic.tooBig') : ''
+  error.value = !TYPES.includes(picture.type) ? t('avatar.mic.badType') : picture.size > limits.micAvatar.imageMaxBytes ? t('avatar.mic.tooBig') : ''
   if (error.value) return
   const reader = new FileReader()
   reader.onload = () => (img.value[slot] = `url(${reader.result as string}) center / contain no-repeat`)

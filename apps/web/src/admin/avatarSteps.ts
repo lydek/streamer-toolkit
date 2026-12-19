@@ -1,4 +1,5 @@
 // VTuber Plus interaction steps: the dialog's form for one step, and the step the Host takes and stores.
+import limits from '../api/limits.json'
 import type { Schemas } from './api'
 
 export type Step = Schemas['AvatarStep']
@@ -24,17 +25,8 @@ export const CAMERAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 export const ACTS: Act[] = ['throw', 'drop', 'food', 'expression', ...ACTIONS, ...TIMED, 'camera', 'fx']
 export const RANDOM = 'random'
 export const CUSTOM = 'custom'
-/** The Host's limits, checked again there. */
-export const MAX_STEPS = 5
-export const NAME_MAX = 40
-export const DAMAGE_MAX = 100
-export const ITEM_MAX = 99
-const COUNT_MAX = 50
-const SECONDS_MAX = 30
 /** The most items per second of a "for N seconds" step: a throw carries its count, a drop or food is sent one by one. */
-const PER_SECOND_MAX: Record<ItemKind, number> = { throw: 20, drop: 5, food: 5 }
-/** Seconds times items per second, over one step. */
-const TOTAL_MAX = 300
+const PER_SECOND_MAX: Record<ItemKind, number> = { throw: limits.avatar.throwsPerSecondMax, drop: limits.avatar.sendsPerSecondMax, food: limits.avatar.sendsPerSecondMax }
 
 /** One step as the dialog edits it. `what` is an item name, `random`, `custom`, a face, a camera or an effect. */
 export interface StepForm {
@@ -64,10 +56,10 @@ export function choices(act: Act): string[] {
 
 /** The most `n` can be: seconds for a timed effect or a "for N seconds" step, otherwise items at once. */
 export const nMax = (f: StepForm) =>
-  isTimed(f.act) ? SECONDS_MAX : f.mode === 'for_seconds' ? Math.min(SECONDS_MAX, Math.floor(TOTAL_MAX / f.perSecond)) : COUNT_MAX
+  isTimed(f.act) ? limits.avatar.secondsMax : f.mode === 'for_seconds' ? Math.min(limits.avatar.secondsMax, Math.floor(limits.avatar.totalMax / f.perSecond)) : limits.avatar.countMax
 
 /** The most `perSecond` can be for an item action, by its kind and the seconds. */
-export const perSecondMax = (f: StepForm) => Math.min(PER_SECOND_MAX[f.act as ItemKind], Math.floor(TOTAL_MAX / f.n))
+export const perSecondMax = (f: StepForm) => Math.min(PER_SECOND_MAX[f.act as ItemKind], Math.floor(limits.avatar.totalMax / f.n))
 
 /** `f` with another action: the first choice, items at once (a timed effect keeps its seconds), `n` in range. */
 export function withAct(f: StepForm, act: Act): StepForm {

@@ -6,7 +6,7 @@
       <form id="vtp-form" class="form-grid" @submit.prevent="submit">
         <div class="field span2">
           <label for="vtp-name">{{ t('avatar.name') }}</label>
-          <InputText id="vtp-name" v-model="name" v-filled :maxlength="NAME_MAX" />
+          <InputText id="vtp-name" v-model="name" v-filled :maxlength="limits.avatar.nameMax" />
         </div>
         <div class="span2">
           <p id="vtp-steps" class="section-label">{{ t('avatar.steps') }}</p>
@@ -39,7 +39,7 @@
               </div>
               <div v-if="isItems(s.form.act) && s.form.what === CUSTOM" class="field">
                 <label :for="`vtp-${s.key}-idx`">{{ t('avatar.field.idx') }}</label>
-                <InputNumber v-model="s.form.idx" v-bind="{ required: true }" :input-id="`vtp-${s.key}-idx`" :min="0" :max="ITEM_MAX" :use-grouping="false" :max-fraction-digits="0" />
+                <InputNumber v-model="s.form.idx" v-bind="{ required: true }" :input-id="`vtp-${s.key}-idx`" :min="0" :max="limits.avatar.itemMax" :use-grouping="false" :max-fraction-digits="0" />
               </div>
               <div v-if="isItems(s.form.act) || isTimed(s.form.act)" class="field amount">
                 <label :for="`vtp-${s.key}-n`">{{ amountLabel(s.form) }}</label>
@@ -67,12 +67,12 @@
               </div>
               <div v-if="isItems(s.form.act)" class="field damage">
                 <label :for="`vtp-${s.key}-damage`">{{ t('avatar.field.damage') }}</label>
-                <InputNumber v-model="s.form.damage" v-bind="{ required: true }" :input-id="`vtp-${s.key}-damage`" :min="-DAMAGE_MAX" :max="DAMAGE_MAX" :use-grouping="false" :max-fraction-digits="0" />
+                <InputNumber v-model="s.form.damage" v-bind="{ required: true }" :input-id="`vtp-${s.key}-damage`" :min="-limits.avatar.damageMax" :max="limits.avatar.damageMax" :use-grouping="false" :max-fraction-digits="0" />
               </div>
               <Button v-if="steps.length > 1" icon="pi pi-times" text class="remove" :aria-label="t('avatar.deleteStep', { n: i + 1 })" @click="removeStep(i)" />
             </div>
           </div>
-          <Button v-if="steps.length < MAX_STEPS" id="vtp-add" :label="t('avatar.addStep')" icon="pi pi-plus" text @click="addStep" />
+          <Button v-if="steps.length < limits.avatar.stepsMax" id="vtp-add" :label="t('avatar.addStep')" icon="pi pi-plus" text @click="addStep" />
         </div>
         <fieldset class="vtp-on span2">
           <legend class="section-label">{{ t('avatar.triggers') }}</legend>
@@ -122,12 +122,8 @@ import {
   ACTS,
   type Act,
   CUSTOM,
-  DAMAGE_MAX,
   EVENTS,
   type Event,
-  ITEM_MAX,
-  MAX_STEPS,
-  NAME_MAX,
   type StepForm,
   blankStep,
   choices,
@@ -143,6 +139,7 @@ import {
 } from './avatarSteps'
 import { infoToast, successToast } from './toasts'
 import { filled, vFilled } from './validity'
+import limits from '../api/limits.json'
 
 type Interaction = Schemas['InteractionBody']
 
