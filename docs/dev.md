@@ -52,7 +52,7 @@
   - `pre-push` 跑和 CI 相同的檢查（哪些步驟會跳過見下；翻譯、script 測試、前端授權、前端建置、API 契約是否最新，這幾步依序跑；之後前端 lint／test、原型 app 的檢查（要先裝好 Playwright 的 Chromium，見「原型 app」）、Rust（`cargo fmt`、兩次 `cargo clippy`、`cargo test`、假服務控制面板（`fakes` 的 `ui` feature）的 clippy 與測試、`cargo deny check`）三條線同時跑，線內依序；不跑 UI E2E）。任一步失敗，那一條線就停下，其他線跑完後整體擋下 push，避免推上去才在 CI 失敗。有裝 `cargo-nextest` 時 `cargo test` 那一步改用它（和 CI 一樣），沒裝就用 `cargo test`。`lefthook.yml` 的 `pre-push` 步驟要和 `.github/workflows/ci.yml` 保持一致，改一邊就要改另一邊。
   - `pre-push` 只跑受這次推送檔案影響的步驟。規則和 CI 相同（見「每次提交前」），但排除清單寫不出例外，所以可能比 CI 多跑，不會少跑：
     - 只改文件（根目錄的 `*.md`、`docs/`）：只檢查翻譯；改到 `docs/decisions.md` 時另跑 script 測試與前端授權檢查（授權允許清單在這份文件裡）。
-    - 只改前端（`apps/web/`）：跳過 `cargo fmt`、兩次 `cargo clippy`、假服務控制面板與 `cargo deny check`，其餘照跑。只改管理 UI（`apps/web/src/admin/`）、介面文字（`apps/web/src/locales/`）或 E2E（`apps/web/e2e/`）時也跳過 `cargo test`；改到前端其他地方時照跑，因為 Host 內嵌 `apps/web/dist`，Rust 測試也會檢查 Overlay 頁面與內建樣板（`apps/web/src/overlay/chat/templates/`、`apps/web/src/overlay/alerts/templates/`）。
+    - 只改前端（`apps/web/`）：跳過 `cargo fmt`、兩次 `cargo clippy`、假服務控制面板與 `cargo deny check`，其餘照跑。只改管理 UI（`apps/web/src/admin/`）、介面文字（`apps/web/src/locales/`，`errors.json` 除外，Host 的測試會讀它確認每個錯誤碼都有文字）或 E2E（`apps/web/e2e/`）時也跳過 `cargo test`；改到前端其他地方時照跑，因為 Host 內嵌 `apps/web/dist`，Rust 測試也會檢查 Overlay 頁面與內建樣板（`apps/web/src/overlay/chat/templates/`、`apps/web/src/overlay/alerts/templates/`）。
     - 只改 Rust（`crates/host/` 以外的 crate、`Cargo.*`、`rust-toolchain.toml`、`deny.toml`）：跳過 script 測試、前端授權與前端 lint、test；前端 build 與 API 契約照跑（Rust 要用 `dist`）。`crates/host/` 和 `apps/desktop/` 照跑這些檢查，因為裡面有前端或 script 測試會讀的檔案。只改 `crates/host/`、`crates/modules/` 或 `crates/arch-tests/` 時跳過假服務控制面板。
     - 只改原型 app（`apps/web/prototype/`）：只跑翻譯和原型 app 的檢查。只改文件、E2E、`crates/{arch-tests,core,fakes,integrations,modules}/`、`Cargo.*`、`rust-toolchain.toml` 或 `deny.toml` 時跳過原型 app 的檢查（`crates/host/` 和 `apps/desktop/` 照跑）。
     - 改到其他任何檔案（`lefthook.yml`、`.github/` 等）：全部照跑。只改 `package.json`、`pnpm-lock.yaml`、`scripts/` 時跳過假服務控制面板。
@@ -69,7 +69,7 @@ CI 分成幾個 job：`changes` 依 PR 改到的檔案決定要跑哪些 job；`
 CI 依改到的檔案跳過的 job（規則和理由在 `scripts/ci-changes.mjs`；其他檔案和認不得的檔案一律全部照跑）：
 - 只改文件：只跑譯文檢查。
 - 只改原型 app（`apps/web/prototype/`）：只跑譯文檢查和 `prototype`。只改 Rust、E2E 或 `docs/decisions.md` 時跳過 `prototype`；Rust 中 `apps/desktop/Cargo.toml`、`apps/desktop/src/data_folder.rs`、`apps/desktop/src/main.rs`、`apps/desktop/tauri.conf.json`、`crates/host/src/lib.rs` 這五個檔案除外，改到它們照跑。
-- 只改管理 UI、介面文字（`apps/web/src/locales/`）或 E2E：跳過 `rust`、`deny` 和 `fakes-ui`。
+- 只改管理 UI、介面文字（`apps/web/src/locales/`，`errors.json` 除外）或 E2E：跳過 `rust`、`deny` 和 `fakes-ui`。
 - 只改 Rust：`web` 只跑譯文檢查。前端或 script 測試會讀的五個 Rust 端檔案例外（`crates/host/src/lib.rs`、`apps/desktop/src/main.rs`、`apps/desktop/src/data_folder.rs`、`apps/desktop/tauri.conf.json`、`apps/desktop/Cargo.toml`）；Rust 改到 API 時，PR 要一起更新 `apps/web/src/api/`，`web` 也會跑。
 - 只改 `apps/`、`scripts/`、`crates/host/`、`crates/modules/`、`crates/arch-tests/` 或前端的設定檔：跳過 `fakes-ui`。
 - 改到 `.github/` 或 `scripts/ci-changes*.mjs`：全部照跑。
