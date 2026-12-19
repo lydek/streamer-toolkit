@@ -4,7 +4,7 @@ pub(crate) mod http;
 
 use utoipa::OpenApi;
 
-pub use http::routes;
+pub use http::{COMMANDS_MAX, RETURN_DAYS, TIMER_NAME_MAX_CHARS, TIMERS_MAX, routes};
 
 #[derive(OpenApi)]
 #[openapi(paths(

@@ -124,7 +124,7 @@ import { SCOPES } from '../../../src/admin/twitch'
 import { formatList } from '../../../src/format'
 
 // A login, plus an optional `@`.
-const CHANNEL_MAX = limits.raids.loginMax + 1
+const CHANNEL_MAX = limits.twitch.loginMax + 1
 
 const { t } = useI18n()
 const router = useRouter()

@@ -55,7 +55,7 @@
                   <InputNumber
                     v-model="g.returning.days"
                     :min="1"
-                    :max="365"
+                    :max="limits.bot.returnDaysMax"
                     :max-fraction-digits="0"
                     :use-grouping="false"
                     :aria-label="t('bot.greetings.returning.after')"
@@ -94,6 +94,7 @@ import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
 import { errorToast } from './toasts'
+import limits from '../api/limits.json'
 
 type Greetings = Schemas['BotGreetings']
 type Row = (typeof GREETINGS)[number]

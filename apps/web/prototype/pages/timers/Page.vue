@@ -9,7 +9,7 @@
           <h3 id="bot-timers" class="tbl-head">{{ t('bot.timers.heading') }}</h3>
         </template>
         <template #action>
-          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= MAX_TIMERS" @click="found?.reveal(), edit()" />
+          <Button :label="t('bot.timers.add')" icon="pi pi-plus" :disabled="timers.length >= limits.bot.timersMax" @click="found?.reveal(), edit()" />
         </template>
         <template #default="{ items }">
         <BulkRows
@@ -90,11 +90,11 @@
         <form id="timer-form" class="form-grid" @submit.prevent="submit">
           <div class="field span2">
             <label for="timer-name">{{ t('bot.timers.name') }}</label>
-            <InputText id="timer-name" v-model="form.name" v-filled :maxlength="NAME_MAX" />
+            <InputText id="timer-name" v-model="form.name" v-filled :maxlength="limits.bot.timerNameMax" />
           </div>
           <div class="field span2">
             <label for="timer-message">{{ t('bot.timers.message') }}</label>
-            <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="MESSAGE_MAX" rows="3" />
+            <Textarea id="timer-message" v-model="form.message" v-filled :maxlength="limits.chat.messageMax" rows="3" />
             <div class="var-row">
               <span>{{ t('bot.vars.insert') }}</span>
               <BotVarBar field="timer-message" :vars="TIMER_VARS" />
@@ -159,13 +159,10 @@ import { revealFocus } from '../../../src/admin/revealFocus'
 import { useSwitchValues } from '../../../src/admin/switchValues'
 import { vFilled } from '../../../src/admin/validity'
 import { EMPTY } from '../../../src/admin/units'
+import limits from '../../../src/api/limits.json'
 
 type Timer = Schemas['BotTimerView']
 type Body = Schemas['BotTimerBody']
-// The Host's limits, checked again there.
-const NAME_MAX = 50
-const MESSAGE_MAX = 500
-const MAX_TIMERS = 20
 // The next times move along while live.
 const REFRESH_MS = 30_000
 // The usual choices; the Host takes any value in its range.

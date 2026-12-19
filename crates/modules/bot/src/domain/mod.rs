@@ -7,13 +7,11 @@ use std::{
 };
 
 use jiff::{Unit, tz::TimeZone};
-use toolkit_core::{template_vars as var, time::Timestamp, zh_tw::bot as words};
+pub(crate) use toolkit_core::twitch::MAX_CHAT_MESSAGE_LEN as MESSAGE_MAX_CHARS;
+use toolkit_core::{template_vars as var, time::Timestamp, twitch::MAX_COMMAND_NAME_LEN, zh_tw::bot as words};
 
 /// The longest cooldown a command can have.
 pub(crate) const COOLDOWN_MAX_SECONDS: u32 = 3600;
-/// Twitch's limit for one chat message.
-pub(crate) const MESSAGE_MAX_CHARS: usize = 500;
-pub(crate) const COMMAND_MAX_CHARS: usize = 25;
 /// At most `RATE_MAX` messages in any `RATE_WINDOW` (Twitch allows the broadcaster more; this is the safe value).
 pub(crate) const RATE_WINDOW: Duration = Duration::from_secs(30);
 pub(crate) const RATE_MAX: usize = 20;
@@ -30,7 +28,7 @@ pub(crate) fn command_name(text: &str) -> Option<String> {
     let word = text.trim();
     let word = word.strip_prefix('!').unwrap_or(word);
     let chars = word.chars().count();
-    let ok = (1..=COMMAND_MAX_CHARS).contains(&chars)
+    let ok = (1..=MAX_COMMAND_NAME_LEN).contains(&chars)
         && !word.chars().any(|c| c.is_whitespace() || c == '!');
     ok.then(|| word.to_owned())
 }

@@ -23,12 +23,12 @@ use crate::{
 };
 use toolkit_core::time;
 
-const COMMANDS_MAX: usize = 100;
-const TIMERS_MAX: usize = 20;
-const TIMER_NAME_MAX_CHARS: usize = 50;
+pub const COMMANDS_MAX: usize = 100;
+pub const TIMERS_MAX: usize = 20;
+pub const TIMER_NAME_MAX_CHARS: usize = 50;
 const EVERY_MINUTES: std::ops::RangeInclusive<u32> = 5..=120;
 const MIN_CHAT_LINES_MAX: u32 = 100;
-const RETURN_DAYS: std::ops::RangeInclusive<u32> = 1..=365;
+pub const RETURN_DAYS: std::ops::RangeInclusive<u32> = 1..=365;
 
 #[derive(Serialize, ToSchema)]
 pub struct ErrorBody {
