@@ -87,15 +87,14 @@ try {
   const unknown = await page.evaluate(() => window.__fake.unknown)
   if (unknown.length) console.log(`unanswered on the home page: ${[...new Set(unknown)].join(', ')}`)
   // The many-items data: every fake grows its lists when the module loads.
-  for (const query of ['?many=300']) {
-    await page.goto('about:blank')
-    await page.goto(`${origin}/admin/${query}`)
-    const shown = await page.waitForSelector('button[data-drawer-tile]', { timeout: 10_000 }).then(
-      () => true,
-      () => false,
-    )
-    if (!shown) errors.push(`the home page with ${query} shows no tile`)
-  }
+  const query = '?many=300'
+  await page.goto('about:blank')
+  await page.goto(`${origin}/admin/${query}`)
+  const shown = await page.waitForSelector('button[data-drawer-tile]', { timeout: 10_000 }).then(
+    () => true,
+    () => false,
+  )
+  if (!shown) errors.push(`the home page with ${query} shows no tile`)
 } finally {
   await browser.close()
   await new Promise((done) => site.httpServer.close(done))

@@ -188,6 +188,7 @@ const setTopHeight = () => {
   if (!el) return
   const root = document.documentElement
   // The path bar (NavCrumb) reaches the page tabs from anywhere, so nothing pins it: the title and the page tabs scroll with the page.
+  // The pinning code below stays as in the app, which still pins, so the copy stays diffable.
   pinned.value = false
   // With page tabs, only they stay pinned: the title above them slides under the app bar (--page-head-h).
   const tabs = el.querySelector<HTMLElement>('.page-tabs')
