@@ -42,13 +42,14 @@ import InputText from 'openvue/inputtext'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TablePager from './TablePager.vue'
+import { PROTO_PAGE_SIZES } from './pageSizes'
 import { holdBar, usePinTop } from './stickyBar'
-import SkipList from '../../../src/admin/SkipList.vue'
+import SkipList, { LONG_LIST } from '../../../src/admin/SkipList.vue'
 
 const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
 const STEP = 50
-const SEARCH_ABOVE = 15
+const SEARCH_ABOVE = LONG_LIST
 // A heading row taller than this (about two lines) does not pin.
 const TALL = 100
 // Twice this is more than the padding a pinned bar adds (1rem in all, 24px at the largest text size).
@@ -80,7 +81,7 @@ const props = defineProps<{
   /** The search text of a box the page draws itself: no box and no "nothing found" line are drawn here. */
   find?: string
 }>()
-const sizes = computed(() => props.sizes ?? [10, 25, 50])
+const sizes = computed(() => props.sizes ?? PROTO_PAGE_SIZES)
 defineSlots<{ head?: () => unknown; action?: () => unknown; default: (props: { items: T[] }) => unknown }>()
 const { t } = useI18n()
 
@@ -89,7 +90,7 @@ const bar = ref<HTMLElement>()
 const pinTop = usePinTop()
 const limit = ref(FIRST)
 const page = ref(0)
-const size = ref(props.sizes?.[0] ?? FIRST)
+const size = ref(sizes.value[0]!)
 function resize(n: number) {
   size.value = n
   page.value = 0

@@ -4,7 +4,6 @@
     "filtersActive": "篩選（使用中）",
     "fulfilled": "已標成完成。",
     "refunded": "已退還 {points} 點。",
-    "retry": "重試",
     "fulfilShort": "完成",
     "refundShort": "退還"
   }

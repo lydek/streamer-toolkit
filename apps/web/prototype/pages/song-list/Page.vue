@@ -211,6 +211,7 @@ import BulkBar from '../../../src/admin/BulkBar.vue'
 import { useRowSelection } from '../../../src/admin/rowSelection'
 import ShownList from '../shell/ShownList.vue'
 import SortTh from '../../../src/admin/SortTh.vue'
+import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
 import TablePager from '../shell/TablePager.vue'
 import ListBar from '../shell/ListBar.vue'
 import { sortSongs, type SongSort } from '../../../src/admin/songSort'
@@ -361,7 +362,7 @@ const visible = computed(() => {
 const DEFAULT_SORT: SongSort = { by: 'title', order: 'asc' }
 const sort = shallowRef(DEFAULT_SORT)
 const page = ref(0)
-const size = ref(10)
+const size = ref(PROTO_PAGE_SIZE)
 const sortColumns = computed((): SortColumn<SongSort['by']>[] => [
   { value: 'title', label: t('songList.title'), first: 'asc' },
   { value: 'artist', label: t('songList.artist'), first: 'asc' },

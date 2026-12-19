@@ -39,7 +39,7 @@
         <InputText id="cf-date" v-model="date" type="date" :max="today" />
       </div>
     </form>
-    <TablePager v-if="page" ref="pagerEl" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
+    <TablePager v-if="page" compact :page="pageIndex" :size="size" :total="page.total" :sort="sort" :columns="sortColumns" @page="turn" @size="resize" @sort="resort" />
     </ListBar>
     <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
@@ -161,7 +161,7 @@ import InputNumber from 'openvue/inputnumber'
 import InputText from 'openvue/inputtext'
 import Menu from 'openvue/menu'
 import { useToast } from 'openvue/usetoast'
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import LoadFailed from '../../../src/admin/LoadFailed.vue'
@@ -172,6 +172,7 @@ import CheckinImport from '../../../src/admin/CheckinImport.vue'
 import { type CheckinSort, DEFAULT_SORT, SORT_COLUMNS, businessDay, changesCheckins, localDate, viewerQuery } from '../../../src/admin/checkins'
 import SortTh from '../../../src/admin/SortTh.vue'
 import SkipList from '../../../src/admin/SkipList.vue'
+import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
 import TablePager from '../shell/TablePager.vue'
 import ListBar from '../shell/ListBar.vue'
 import { sortQuery } from '../../../src/admin/tableSort'
@@ -203,7 +204,7 @@ const today = ref(localDate())
 /** Day the buttons register: today, or a past day to back-fill. */
 const date = ref(today.value)
 const pageIndex = ref(0)
-const size = ref(10)
+const size = ref(PROTO_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`checkin.page.cols.${c.value}`) })))
 const page = shallowRef<Schemas['CheckinViewerPage']>()
@@ -277,17 +278,9 @@ function apply() {
   void load()
 }
 
-const pagerEl = ref<{ $el: HTMLElement }>()
-async function turn(to: number) {
+function turn(to: number) {
   pageIndex.value = to
-  const shown = await load()
-  await nextTick()
-  // The new page starts at its top, unless a newer search took over meanwhile. Only what the pinned bar covers is
-  // scrolled back, so the pager does not move under the pointer.
-  const bar: Element | null | undefined = pagerEl.value?.$el.parentElement
-  if (!shown || !bar?.nextElementSibling) return
-  const covered = bar.getBoundingClientRect().bottom - bar.nextElementSibling.getBoundingClientRect().top
-  if (covered > 0) window.scrollBy(0, -covered)
+  void load()
 }
 
 function resort(to: CheckinSort) {

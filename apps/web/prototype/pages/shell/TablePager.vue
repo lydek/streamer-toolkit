@@ -17,7 +17,7 @@
         text
         :aria-label="t(sort.order === 'asc' ? 'pager.asc' : 'pager.desc')"
         data-sort-order
-        @click="emit('sort', nextSort(sort!, sort!.by, sort!.order))"
+        @click="change('sort', nextSort(sort!, sort!.by, sort!.order))"
       />
     </span>
     <template v-if="paged">
@@ -28,7 +28,7 @@
         option-value="value"
         :aria-label="t('pager.size')"
         data-page-size
-        @update:model-value="(n: number) => emit('size', n)"
+        @update:model-value="(n: number) => change('size', n)"
       />
       <Select
         :model-value="page"
@@ -37,7 +37,7 @@
         option-value="value"
         :aria-label="t('pager.jump')"
         data-page-jump
-        @update:model-value="(n: number) => emit('page', n)"
+        @update:model-value="(n: number) => change('page', n)"
       />
       <Button :label="t('redemption.previous')" icon="pi pi-angle-left" text data-page="-1" :disabled="page <= 0" @click="turn(-1)" />
       <Button :label="t('redemption.next')" icon="pi pi-angle-right" icon-pos="right" text data-page="1" :disabled="page + 1 >= pages" @click="turn(1)" />
@@ -51,7 +51,8 @@ import Select from 'openvue/select'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type SortColumn, type TableSort, nextSort } from '../../../src/admin/tableSort'
-import { holdBar, usePinTop } from './stickyBar'
+import { PROTO_PAGE_SIZES } from './pageSizes'
+import { holdBar, showRowsUnderBar, usePinTop } from './stickyBar'
 
 const props = withDefaults(defineProps<{
   /** 0 for the first page. */
@@ -65,7 +66,7 @@ const props = withDefaults(defineProps<{
   sizes?: number[]
   /** In a list's heading row: one line, the arrows without their words. */
   compact?: boolean
-}>(), { sort: undefined, columns: undefined, sizes: () => [10, 25, 50] })
+}>(), { sort: undefined, columns: undefined, sizes: () => PROTO_PAGE_SIZES })
 const emit = defineEmits<{ page: [number]; size: [number]; sort: [TableSort<C>] }>()
 const { t } = useI18n()
 const root = ref<HTMLElement>()
@@ -83,12 +84,18 @@ const pageOptions = computed(() =>
   Array.from({ length: pages.value }, (_, value) => ({ value, label: t('redemption.page', { page: value + 1, pages: pages.value }) })),
 )
 
+// Whatever changes the rows shown also keeps their first row clear of the pinned bar.
+function change(...args: ['page' | 'size', number] | ['sort', TableSort<C>]) {
+  ;(emit as (...a: unknown[]) => void)(...args)
+  if (root.value) showRowsUnderBar(root.value)
+}
+
 function sortBy(by: C) {
-  emit('sort', { by, order: props.columns!.find((c) => c.value === by)!.first })
+  change('sort', { by, order: props.columns!.find((c) => c.value === by)!.first })
 }
 
 async function turn(by: -1 | 1) {
-  emit('page', props.page + by)
+  change('page', props.page + by)
   await nextTick()
   // The button pressed is disabled at the first or last page: the other one takes the focus.
   const a = document.activeElement as HTMLButtonElement | null
