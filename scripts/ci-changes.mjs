@@ -38,7 +38,11 @@ const ignored = {
   web: (f) => isPrototype(f) || (!WEB_READS_RUST.includes(f) && isRust(f)),
   // Rust reads apps/web only through dist, dist-port, the built-in templates and the api:gen output in src/api; the
   // Host tests check that built pages exist, not what they contain.
-  rust: (f) => isPrototype(f) || /^apps\/web\/(src\/admin|src\/locales|e2e)\//.test(f) || f === 'docs/decisions.md',
+  // The error texts are the exception: a Host test checks every error code the Rust side returns has one.
+  rust: (f) =>
+    isPrototype(f) ||
+    (/^apps\/web\/(src\/admin|src\/locales|e2e)\//.test(f) && !f.startsWith('apps/web/src/locales/zh-TW/errors.json')) ||
+    f === 'docs/decisions.md',
   // fakes builds against core and integrations only (dev-dependencies), and no crate depends on it.
   fakes_ui: (f) =>
     /^(apps|scripts|assets)\//.test(f) ||

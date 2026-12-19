@@ -179,7 +179,8 @@ pre-push:
                     - "*.md"
                     - "docs/**"
                     - "apps/web/src/admin/**"
-                    - "apps/web/src/locales/**"
+                    # Every locale file but errors.json, which a Host test reads; a new locale file runs the tests.
+                    - "apps/web/src/locales/*/{chat,console,home,interact,media,obs,overlay,settings,shell}.json"
                     - "apps/web/e2e/**"
                     - "prototype/**"
                     - "apps/web/prototype/**"
