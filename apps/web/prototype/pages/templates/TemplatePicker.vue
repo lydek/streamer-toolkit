@@ -139,6 +139,7 @@ import type { PreviewBadges } from '../../../src/overlay/chat/badges'
 import type { Incoming } from '../../../src/overlay/chat/chat'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import AppDialog from '../../../src/admin/AppDialog.vue'
+import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
 import TablePager from '../shell/TablePager.vue'
 import { holdBar, usePinTop } from '../shell/stickyBar'
 import PreviewReplay from '../../../src/admin/PreviewReplay.vue'
@@ -186,7 +187,7 @@ const look = computed(() => ({ ...lookOf(viewing.value), sample: SAMPLE[props.ov
 
 // One page of rows, so the list is as tall however many there are. A search box once long.
 const page = ref(0)
-const size = ref(10)
+const size = ref(PROTO_PAGE_SIZE)
 function resize(n: number) {
   size.value = n
   page.value = 0

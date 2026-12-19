@@ -5,11 +5,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { holdBar, usePinTop } from './stickyBar'
 
+// A bar taller than this (about two lines once wrapped) does not pin, as in ShownList; a margin each way keeps one near
+// the limit from pinning and unpinning every frame (pinning pads it).
+const TALL = 100
+const TALL_MARGIN = 20
+
 const root = ref<HTMLElement>()
-const pinned = usePinTop()
+const pinTop = usePinTop()
+const tall = ref(false)
+const pinned = computed(() => pinTop.value && !tall.value)
+const watchHeight =
+  typeof ResizeObserver === 'undefined'
+    ? undefined
+    : new ResizeObserver(() => {
+        const h = root.value?.offsetHeight ?? 0
+        tall.value = tall.value ? h > TALL - TALL_MARGIN : h > TALL + TALL_MARGIN
+      })
+onMounted(() => root.value && watchHeight?.observe(root.value))
+onBeforeUnmount(() => watchHeight?.disconnect())
 holdBar(root, pinned)
 </script>
 

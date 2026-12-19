@@ -5,13 +5,18 @@
   <span v-if="long" :id="endId" ref="end" class="sr-only" tabindex="-1">{{ t('shownList.end') }}</span>
 </template>
 
+<script lang="ts">
+/** Rows past which a list gets the skip link, and the search box of ShownList. */
+export const LONG_LIST = 15
+</script>
+
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-/** How many rows the list draws; past 15 it gets the link. */
+/** How many rows the list draws; past LONG_LIST it gets the link. */
 const props = defineProps<{ rows: number }>()
-const long = computed(() => props.rows > 15)
+const long = computed(() => props.rows > LONG_LIST)
 const { t } = useI18n()
 const endId = useId()
 const end = ref<HTMLElement>()

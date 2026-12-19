@@ -59,10 +59,7 @@
 
     <!-- Always in the DOM, so screen readers announce changes to the count. -->
     <p ref="total" role="status" tabindex="-1" class="sr-only">{{ page ? t('redemption.total', { n: page.total }) : '' }}</p>
-    <p v-if="failed" role="alert" class="load-failed">
-      <span>{{ failed }}</span>
-      <Button :label="t('redemption.retry')" icon="pi pi-refresh" severity="secondary" @click="load" />
-    </p>
+    <LoadFailed v-if="failed" :message="failed" :retryable="!rejected" @retry="load" />
     <p v-else-if="!page">{{ t('app.loading') }}</p>
     <template v-else>
       <RedemptionList
@@ -95,9 +92,11 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { useAppEventsState } from '../../../src/admin/appEvents'
 import FullPage from '../../../src/admin/FullPage.vue'
+import LoadFailed from '../../../src/admin/LoadFailed.vue'
 import { useLiveEvents } from '../../../src/admin/liveState'
 import RedemptionList from '../../../src/admin/RedemptionList.vue'
 import { DEFAULT_SORT, type Filters, type RedemptionSort, type RedemptionStatus, SORT_COLUMNS, STATUSES, changesRecords, noFilters, redemptionQuery } from '../../../src/admin/redemptions'
+import { PROTO_PAGE_SIZE } from '../shell/pageSizes'
 import TablePager from '../shell/TablePager.vue'
 import ListBar from '../shell/ListBar.vue'
 import { sortQuery } from '../../../src/admin/tableSort'
@@ -117,7 +116,7 @@ const form = reactive<Filters>(noFilters())
 /** The filters of the list shown; the form applies on submit. */
 const applied = ref<Filters>(noFilters())
 const pageIndex = ref(0)
-const size = ref(10)
+const size = ref(PROTO_PAGE_SIZE)
 const sort = shallowRef(DEFAULT_SORT)
 const sortColumns = computed(() => SORT_COLUMNS.map((c) => ({ ...c, label: t(`redemption.cols.${c.value}`) })))
 const page = shallowRef<Schemas['RedemptionPage']>()
@@ -204,13 +203,6 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 </script>
 
 <style scoped>
-.load-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .field :deep(.p-inputtext),
 .field :deep(.p-select) {
   min-width: 9rem;

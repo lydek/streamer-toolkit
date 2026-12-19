@@ -33,12 +33,12 @@ import Button from 'openvue/button'
 import InputText from 'openvue/inputtext'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import SkipList from './SkipList.vue'
+import SkipList, { LONG_LIST } from './SkipList.vue'
 
 const FIRST = 10
 // Rows one press adds to a long list: drawing a thousand at once takes seconds.
 const STEP = 50
-const SEARCH_ABOVE = 15
+const SEARCH_ABOVE = LONG_LIST
 
 const props = defineProps<{
   items: readonly T[]
