@@ -3,9 +3,12 @@
 //! fails on a difference.
 
 use serde_json::{Value, json};
-use toolkit_core::twitch::{MAX_CHAT_MESSAGE_LEN, MAX_COMMAND_NAME_LEN, MAX_LOGIN_LEN};
+use toolkit_core::twitch::{
+    MAX_CHAT_MESSAGE_LEN, MAX_COMMAND_NAME_LEN, MAX_LOGIN_LEN, MAX_REWARD_TITLE_LEN,
+};
 
 use crate::admin::{polls, rewards, simulate, stream_info};
+use crate::mic_avatar::{self, detect::MAX_AFK_MINUTES};
 
 /// Grouped by feature, in camelCase like the API.
 pub fn limits() -> Value {
@@ -36,12 +39,28 @@ pub fn limits() -> Value {
         },
         "rewards": {
             "maxRewards": rewards::MAX_REWARDS,
-            "titleMax": rewards::TITLE_MAX_CHARS,
+            "titleMax": MAX_REWARD_TITLE_LEN,
             "promptMax": rewards::PROMPT_MAX_CHARS,
             "countMax": rewards::COUNT_MAX,
         },
         "raids": {
             "excludeDaysMax": ::raids::EXCLUDE_DAYS_MAX,
+        },
+        "avatar": {
+            "nameMax": ::avatar::MAX_NAME,
+            "stepsMax": ::avatar::MAX_STEPS,
+            "countMax": ::avatar::MAX_COUNT,
+            "secondsMax": ::avatar::MAX_SECONDS,
+            "throwsPerSecondMax": ::avatar::MAX_THROWS_PER_SECOND,
+            "sendsPerSecondMax": ::avatar::MAX_SENDS_PER_SECOND,
+            "totalMax": ::avatar::MAX_TOTAL,
+            "damageMax": ::avatar::MAX_DAMAGE,
+            "itemMax": ::avatar::MAX_ITEM,
+        },
+        "micAvatar": {
+            "imageMaxBytes": mic_avatar::MAX_BYTES,
+            "nameMax": mic_avatar::MAX_NAME_CHARS,
+            "afkMinutesMax": MAX_AFK_MINUTES,
         },
         "bot": {
             "commandsMax": ::bot::COMMANDS_MAX,

@@ -1,4 +1,15 @@
 {
+  "avatar": {
+    "countMax": 50,
+    "damageMax": 100,
+    "itemMax": 99,
+    "nameMax": 40,
+    "secondsMax": 30,
+    "sendsPerSecondMax": 5,
+    "stepsMax": 5,
+    "throwsPerSecondMax": 20,
+    "totalMax": 300
+  },
   "bot": {
     "commandsMax": 100,
     "returnDaysMax": 365,
@@ -8,6 +19,11 @@
   "chat": {
     "commandNameMax": 25,
     "messageMax": 500
+  },
+  "micAvatar": {
+    "afkMinutesMax": 60,
+    "imageMaxBytes": 5242880,
+    "nameMax": 40
   },
   "polls": {
     "choiceMax": 25,

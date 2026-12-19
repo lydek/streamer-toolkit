@@ -44,6 +44,9 @@ pub const fn settle_retry_delays(second_ms: u64) -> [Duration; 5] {
 /// The longest channel point reward ID kept (Twitch's are 36-character UUIDs).
 pub const MAX_REWARD_ID_LEN: usize = 64;
 
+/// Twitch's longest channel point reward title, in characters.
+pub const MAX_REWARD_TITLE_LEN: usize = 45;
+
 /// The longest Twitch login.
 pub const MAX_LOGIN_LEN: usize = 25;
 
