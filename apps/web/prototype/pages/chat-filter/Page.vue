@@ -171,6 +171,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import { formatList } from '../../../src/format'
 import { groups } from '../viewers/store'
 import { grow, line, login, person, word } from '../../many'
@@ -180,8 +181,7 @@ type Rule = (typeof RULES)[number]
 const ACTIONS = ['delete', 'timeout', 'ban']
 const UNITS = ['s', 'm', 'h', 'd']
 const SECONDS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400 }
-// Twitch's longest timeout.
-const MAX_TIMEOUT_DAYS = 14
+const MAX_TIMEOUT_DAYS = limits.chatFilter.timeoutMaxSeconds / SECONDS.d!
 
 // The rules, or what was handled: two pages of the 聊天 group (/chat-filter, /chat-filter-log).
 withDefaults(defineProps<{ part?: 'rules' | 'log' }>(), { part: 'rules' })

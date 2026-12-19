@@ -11,6 +11,9 @@ mod domain;
 mod infrastructure;
 
 pub use application::{Ban, BoxFuture, ChatFilter, Moderation, ModerationError};
+pub use domain::{
+    CAPS_COUNT, CHARS_COUNT, EMOTES_COUNT, REPEATS_SECONDS, REPEATS_TIMES, TIMEOUT_MAX_SECONDS,
+};
 pub use infrastructure::db::{ChatFilterRecords, MIGRATOR};
 pub use infrastructure::http::{openapi, routes};
 
