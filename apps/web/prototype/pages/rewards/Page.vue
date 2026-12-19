@@ -8,7 +8,7 @@
         <ShownList ref="found" skip :items="rewards ?? []" head-class="tbl-top" :label="t('shownList.search.rewards')" :text="(r) => r.title">
         <template #head>
           <h3 id="rw-heading" class="tbl-head">{{ t('rewards.heading') }}</h3>
-          <span v-if="full" class="sub">{{ t('rewards.full', { max: MAX_REWARDS }) }}</span>
+          <span v-if="full" class="sub">{{ t('rewards.full', { max: limits.rewards.maxRewards }) }}</span>
         </template>
         <template #action>
           <Button ref="addButton" :label="t('rewards.add')" icon="pi pi-plus" :disabled="!rewards || full" @click="found?.reveal(), edit()" />
@@ -104,6 +104,7 @@ import ShownList from '../../../src/admin/ShownList.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import limits from '../../../src/api/limits.json'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { errorToast } from '../../../src/admin/toasts'
 import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchReady'
@@ -113,8 +114,6 @@ import RewardDrawer from './RewardDrawer.vue'
 import { type Binding, type Catalog, SAMPLES, SAMPLE_COMBOS, useBindings } from './bindings'
 
 type Reward = Schemas['ChannelReward']
-// Twitch's limit of custom rewards per channel.
-const MAX_REWARDS = 50
 
 const { t, n } = useI18n()
 const found = useTemplateRef<{ reveal: (match?: (r: Reward) => boolean) => void }>('found')
@@ -130,7 +129,7 @@ const rules = shallowRef<Schemas['MediaRuleBody'][]>([])
 const interactions = shallowRef<Schemas['InteractionBody'][]>([])
 const counters = shallowRef<Schemas['CounterBody'][]>([])
 
-const full = computed(() => (rewards.value?.length ?? 0) >= MAX_REWARDS)
+const full = computed(() => (rewards.value?.length ?? 0) >= limits.rewards.maxRewards)
 const dialog = ref<InstanceType<typeof RewardDialog>>()
 const drawer = ref<InstanceType<typeof RewardDrawer>>()
 const takeover = ref<InstanceType<typeof TakeoverDialog>>()

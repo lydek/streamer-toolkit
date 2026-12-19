@@ -34,7 +34,7 @@
               v-if="settings"
               v-model="settings.message"
               class="message"
-              :maxlength="MESSAGE_MAX"
+              :maxlength="limits.chat.messageMax"
               :disabled="!canChat || !announce"
               :aria-label="t('raids.message')"
               aria-describedby="raid-message-hint"
@@ -81,7 +81,7 @@
                 v-model="settings.exclude_days"
                 input-id="raid-exclude"
                 :min="0"
-                :max="EXCLUDE_MAX"
+                :max="limits.raids.excludeDaysMax"
                 :max-fraction-digits="0"
                 :use-grouping="false"
                 @blur="saveExclude"
@@ -107,6 +107,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -121,10 +122,8 @@ import { filled, vFilled } from './validity'
 import { SCOPES } from './twitch'
 import { formatList } from '../format'
 
-// The Host's limits, checked again there (a login is up to 25 characters, plus an optional `@`).
-const CHANNEL_MAX = 26
-const MESSAGE_MAX = 500
-const EXCLUDE_MAX = 90
+// A login, plus an optional `@`.
+const CHANNEL_MAX = limits.raids.loginMax + 1
 
 const { t } = useI18n()
 const toast = useToast()

@@ -8,8 +8,8 @@
           <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="wide" :maxlength="TITLE_MAX" :disabled="!loaded" />
-          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ TITLE_MAX }}</span></template>
+          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="wide" :maxlength="limits.streamInfo.titleMax" :disabled="!loaded" />
+          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ limits.streamInfo.titleMax }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.category')" input-id="si-category">
           <AutoComplete
@@ -34,12 +34,12 @@
               aria-describedby="si-tags-hint"
               v-model="newTag"
               :placeholder="t('streamInfo.addTag')"
-              :maxlength="TAG_MAX_CHARS"
-              :disabled="!loaded || tags.length >= TAGS_MAX"
+              :maxlength="limits.streamInfo.tagMax"
+              :disabled="!loaded || tags.length >= limits.streamInfo.tagsMax"
               @keydown.enter.prevent="addTag"
             />
           </div>
-          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: TAGS_MAX }) }}</span></template>
+          <template #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax }) }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select
@@ -75,6 +75,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
+import limits from '../api/limits.json'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import FullPage from './FullPage.vue'
@@ -83,10 +84,6 @@ import { errorToast, successToast } from './toasts'
 import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import { filled, vFilled } from './validity'
 
-// Twitch's limits, checked again by the Host.
-const TITLE_MAX = 140
-const TAGS_MAX = 10
-const TAG_MAX_CHARS = 25
 const LANGUAGES = ['zh', 'en', 'ja', 'ko']
 
 const { t, te } = useI18n()
@@ -128,7 +125,7 @@ const message = (e: unknown) => (e instanceof ApiError ? errorMessage(e.code, e.
 
 function addTag() {
   const tag = newTag.value.trim()
-  if (tag && !tags.value.includes(tag) && tags.value.length < TAGS_MAX) tags.value = [...tags.value, tag]
+  if (tag && !tags.value.includes(tag) && tags.value.length < limits.streamInfo.tagsMax) tags.value = [...tags.value, tag]
   newTag.value = ''
 }
 

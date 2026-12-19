@@ -8,8 +8,8 @@
           <span v-if="synced" class="synced"><span class="dot" aria-hidden="true"></span>{{ t('streamInfo.synced') }}</span>
         </template>
         <FormRow :label="t('streamInfo.title')" input-id="si-title">
-          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="long" :maxlength="TITLE_MAX" :disabled="!loaded" />
-          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ TITLE_MAX }}</span></template>
+          <InputText id="si-title" v-model="title" v-filled aria-describedby="si-title-hint" class="long" :maxlength="limits.streamInfo.titleMax" :disabled="!loaded" />
+          <template #hint><span id="si-title-hint">{{ [...title].length }} / {{ limits.streamInfo.titleMax }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.category')" input-id="si-category">
           <!-- Where the category's box art goes. -->
@@ -36,16 +36,16 @@
             <InputText
               id="si-tags"
               :aria-label="t('streamInfo.addTagLabel')"
-              :aria-describedby="tags.length >= TAGS_MAX ? 'si-tags-hint' : undefined"
+              :aria-describedby="tags.length >= limits.streamInfo.tagsMax ? 'si-tags-hint' : undefined"
               v-model="newTag"
               :placeholder="t('streamInfo.addTag')"
-              :maxlength="TAG_MAX_CHARS"
-              :disabled="!loaded || tags.length >= TAGS_MAX"
+              :maxlength="limits.streamInfo.tagMax"
+              :disabled="!loaded || tags.length >= limits.streamInfo.tagsMax"
               @keydown.enter.prevent="addTag"
             />
           </div>
           <!-- The box greys out at the limit: the hint says why, only then (the placeholder already names the limit). -->
-          <template v-if="tags.length >= TAGS_MAX" #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: TAGS_MAX }) }}</span></template>
+          <template v-if="tags.length >= limits.streamInfo.tagsMax" #hint><span id="si-tags-hint">{{ t('streamInfo.tagsHint', { max: limits.streamInfo.tagsMax }) }}</span></template>
         </FormRow>
         <FormRow :label="t('streamInfo.language')" input-id="si-language">
           <Select
@@ -103,6 +103,7 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
+import limits from '../../../src/api/limits.json'
 import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
@@ -112,10 +113,6 @@ import { useReloadOnTwitchReady } from '../../../src/admin/useReloadOnTwitchRead
 import { filled, vFilled } from '../../../src/admin/validity'
 import { grow, line, name } from '../../many'
 
-// Twitch's limits, checked again by the Host.
-const TITLE_MAX = 140
-const TAGS_MAX = 10
-const TAG_MAX_CHARS = 25
 const LANGUAGES = ['zh', 'en', 'ja', 'ko']
 
 // Per-mode templates have no contract yet: the old prototype's demo rows, memory only.
@@ -169,7 +166,7 @@ function addTag() {
     toast.add(errorToast(t('streamInfo.tagSpace')))
     return false
   }
-  if (tag && !tags.value.includes(tag) && tags.value.length < TAGS_MAX) tags.value = [...tags.value, tag]
+  if (tag && !tags.value.includes(tag) && tags.value.length < limits.streamInfo.tagsMax) tags.value = [...tags.value, tag]
   newTag.value = ''
   return true
 }

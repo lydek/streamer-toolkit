@@ -312,12 +312,12 @@ pub(super) async fn list_rewards(State(s): State<Arc<AdminState>>) -> Response {
 }
 
 /// Twitch's limits for custom rewards, checked here so the broadcaster is told before anything is sent.
-const MAX_REWARDS: usize = 50;
-const TITLE_MAX_CHARS: usize = 45;
-const PROMPT_MAX_CHARS: usize = 200;
+pub(crate) const MAX_REWARDS: usize = 50;
+pub(crate) const TITLE_MAX_CHARS: usize = 45;
+pub(crate) const PROMPT_MAX_CHARS: usize = 200;
 const COOLDOWN_MAX_SECONDS: u64 = 604_800;
 /// Twitch takes these as 32-bit integers.
-const COUNT_MAX: u64 = i32::MAX as u64;
+pub(crate) const COUNT_MAX: u64 = i32::MAX as u64;
 
 /// A reward's settings; fields left out stay as they are (when editing) or take Twitch's defaults (when adding,
 /// which needs `title` and `cost`).
