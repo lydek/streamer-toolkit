@@ -29,6 +29,9 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::admin::{ErrorBody, error};
 
+/// The chat text size in %: 85-130 in steps of 5.
+pub(crate) const TEXT_SIZE: std::ops::RangeInclusive<u16> = 85..=130;
+pub(crate) const TEXT_SIZE_STEP: u16 = 5;
 /// The most viewers one avatar request asks about.
 const AVATARS: usize = 200;
 
@@ -117,7 +120,7 @@ pub(crate) async fn set_chat_display(
     let Ok(Json(display)) = body else {
         return error(StatusCode::BAD_REQUEST, "chat_display.invalid");
     };
-    if !(85..=130).contains(&display.text_size) || display.text_size % 5 != 0 {
+    if !TEXT_SIZE.contains(&display.text_size) || display.text_size % TEXT_SIZE_STEP != 0 {
         return error(StatusCode::BAD_REQUEST, "chat_display.invalid");
     }
     if settings::update(&s.data_dir, |st| st.chat_display = Some(display)).is_err() {

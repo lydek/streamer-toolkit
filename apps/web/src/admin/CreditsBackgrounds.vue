@@ -21,10 +21,8 @@ import { errorMessage } from '../i18n'
 import { ApiError, type Schemas, api, client } from './api'
 import { IMAGE_ACCEPT } from './cardStyle'
 import FilePick from './FilePick.vue'
-import { MiB } from './units'
+import limits from '../api/limits.json'
 
-/** The Host's limit (crates/host/src/credits/backgrounds.rs); checked here first so a large file is never sent. */
-const MAX_BYTES = 10 * MiB
 
 type Background = Schemas['CreditsBackground']
 
@@ -47,7 +45,7 @@ async function add(files: File[]) {
   failed.value = []
   for (const file of files) {
     try {
-      if (file.size > MAX_BYTES) throw new ApiError('credits.image_too_large')
+      if (file.size > limits.credits.backgroundMaxBytes) throw new ApiError('credits.image_too_large')
       const added = await api(
         client.POST('/api/admin/credits/backgrounds', {
           params: { query: { name: file.name } },

@@ -52,7 +52,7 @@
           <h3>{{ t('checkin.deduct.open') }}</h3>
           <div>
             <InputNumber v-model="amount" :min="1" :max="viewer.checkin.available" :use-grouping="false" class="count" :aria-label="t('checkin.deduct.amount')" />
-            <InputText v-model="reason" class="reason" maxlength="100" autocomplete="off" :placeholder="t('checkin.deduct.reason')" :aria-label="t('checkin.deduct.reason')" />
+            <InputText v-model="reason" class="reason" :maxlength="limits.checkin.deductReasonMax" autocomplete="off" :placeholder="t('checkin.deduct.reason')" :aria-label="t('checkin.deduct.reason')" />
             <Button type="submit" :label="t('checkin.deduct.confirm')" :disabled="busy || !viewer.checkin.available || !amount" />
           </div>
         </form>
@@ -88,6 +88,7 @@ import RoleChip from './RoleChip.vue'
 import { TOAST_MS, errorToast, infoToast, successToast } from './toasts'
 import ViewerAvatar from './ViewerAvatar.vue'
 import ViewerHistory from './ViewerHistory.vue'
+import limits from '../api/limits.json'
 
 /** `changed`: something the viewer list shows may differ now; `removed`: the viewer left the list. */
 const emit = defineEmits<{ changed: []; removed: [] }>()

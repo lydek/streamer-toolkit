@@ -61,9 +61,10 @@ import { ApiError, type Schemas, api, client } from './api'
 import FormPanel from './FormPanel.vue'
 import FormRow from './FormRow.vue'
 import { errorToast, successToast } from './toasts'
+import limits from '../api/limits.json'
 
 type Retention = Schemas['RecordRetention']
-const MAX_DAYS = 3650
+const MAX_DAYS = limits.retention.maxDays
 
 const { t } = useI18n()
 const toast = useToast()

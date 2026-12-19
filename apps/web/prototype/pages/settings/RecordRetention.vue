@@ -63,9 +63,10 @@ import FormPanel from '../../../src/admin/FormPanel.vue'
 import FormRow from '../../../src/admin/FormRow.vue'
 import { backupError, saveBackup } from '../../../src/admin/backup'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 
 type Retention = Schemas['RecordRetention']
-const MAX_DAYS = 3650
+const MAX_DAYS = limits.retention.maxDays
 
 const { t, n: num } = useI18n()
 const toast = useToast()

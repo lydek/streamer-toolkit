@@ -36,8 +36,9 @@ const ITEM_EVENT: &str = "chat_window.item";
 const ITEM_VERSION: u32 = 1;
 /// Items kept for snapshots, as many as the chat messages shown with them.
 const ITEMS: usize = 50;
-const OPACITY: std::ops::RangeInclusive<u16> = 0..=100;
-const ZOOM: std::ops::RangeInclusive<u16> = 50..=200;
+pub(crate) const OPACITY: std::ops::RangeInclusive<u16> = 0..=100;
+pub(crate) const ZOOM_STEP: u16 = 10;
+pub(crate) const ZOOM: std::ops::RangeInclusive<u16> = 50..=200;
 
 /// The window's look as the admin UI edits it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -66,7 +67,9 @@ impl ChatWindowLook {
     }
 
     fn valid(self) -> bool {
-        OPACITY.contains(&self.opacity) && ZOOM.contains(&self.zoom) && self.zoom.is_multiple_of(10)
+        OPACITY.contains(&self.opacity)
+            && ZOOM.contains(&self.zoom)
+            && self.zoom.is_multiple_of(ZOOM_STEP)
     }
 }
 

@@ -44,7 +44,7 @@
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
           <label for="gr-name">{{ t('viewers.groups.field') }}</label>
-          <InputText id="gr-name" v-model="name" v-filled maxlength="20" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
+          <InputText id="gr-name" v-model="name" v-filled :maxlength="limits.roles.groupNameMax" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
         </div>
         <div class="field">
           <label for="gr-color">{{ t('viewers.groups.color') }}</label>
@@ -75,6 +75,7 @@ import AppDialog from '../../../src/admin/AppDialog.vue'
 import FullPage from '../../../src/admin/FullPage.vue'
 import { revealFocus } from '../../../src/admin/revealFocus'
 import { errorToast, successToast } from '../../../src/admin/toasts'
+import limits from '../../../src/api/limits.json'
 import { vFilled } from '../../../src/admin/validity'
 import DangerConfirm from '../chat-log/DangerConfirm.vue'
 import RoleChip from '../viewers/RoleChip.vue'

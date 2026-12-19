@@ -15,7 +15,7 @@ use toolkit_core::settings::{self, ChatDock};
 use crate::admin::{ErrorBody, error};
 
 /// CSS pixels the admin UI lets the panel be resized to.
-const WIDTHS: std::ops::RangeInclusive<u16> = 260..=640;
+pub(crate) const WIDTHS: std::ops::RangeInclusive<u16> = 260..=640;
 
 pub(crate) fn routes(data_dir: PathBuf) -> Router {
     Router::new()

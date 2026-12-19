@@ -20,7 +20,7 @@
       <template v-else>
         <div class="head">
           <b>{{ t('dock.rewards.title') }}</b>
-          <InputText v-model="viewer" size="small" maxlength="25" :placeholder="t('dock.rewards.viewerHint')" :aria-label="t('dock.rewards.viewer')" />
+          <InputText v-model="viewer" size="small" :maxlength="limits.twitch.loginMax" :placeholder="t('dock.rewards.viewerHint')" :aria-label="t('dock.rewards.viewer')" />
         </div>
         <ul class="list">
           <li v-for="r in rewards" :key="r.id">
@@ -59,6 +59,7 @@ import { errorMessage } from '../../../src/i18n'
 import { ApiError, type Schemas, api, client } from '../../../src/admin/api'
 import { TOAST_MS, errorToast, infoToast, successToast } from '../../../src/admin/toasts'
 import { simulateCheckin, testSound } from '../../../src/admin/simulate'
+import limits from '../../../src/api/limits.json'
 
 const { t } = useI18n()
 const toast = useToast()

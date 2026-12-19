@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
+import limits from '../api/limits.json'
 import { api, client } from './api'
 
-/** The text size range in percent (the Host checks the same). */
-export const TEXT_SIZE = { min: 90, max: 150, step: 10 } as const
+/** The text size range in percent. */
+export const TEXT_SIZE = limits.textSize
 
 // The saved text size (settings.json); 100 until loaded or when never changed.
 const size = ref(100)

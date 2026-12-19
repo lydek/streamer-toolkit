@@ -47,7 +47,7 @@
         <h2 id="gr-title">{{ t(editing ? 'viewers.groups.editTitle' : 'viewers.groups.add') }}</h2>
         <div class="field">
           <label for="gr-name">{{ t('viewers.groups.field') }}</label>
-          <InputText id="gr-name" v-model="name" maxlength="20" autocomplete="off" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
+          <InputText id="gr-name" v-model="name" :maxlength="limits.roles.groupNameMax" autocomplete="off" :invalid="!!error" @input="error = ''" @keydown.enter="onEnter" />
         </div>
         <div class="field">
           <label for="gr-color">{{ t('viewers.groups.color') }}</label>
@@ -84,6 +84,7 @@ import RoleChip from './RoleChip.vue'
 import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
 import { errorToast, successToast } from './toasts'
+import limits from '../api/limits.json'
 
 type Group = Schemas['ViewerGroup']
 

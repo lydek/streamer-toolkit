@@ -29,6 +29,9 @@ use super::{
 };
 use crate::admin::{ErrorBody, error};
 
+/// The range `set_input_volume` takes, in dB.
+pub(crate) const VOLUME_DB: std::ops::RangeInclusive<f32> = -100.0..=26.0;
+
 /// The remote console's part (docs/design/pairing.md §7): putting a scene on air. The console listener adds its own
 /// checks.
 pub(crate) fn console_routes(link: Arc<ObsLink>) -> Router {
@@ -341,7 +344,7 @@ pub(crate) async fn update_input(
     }
     if body
         .volume_db
-        .is_some_and(|db| !db.is_finite() || !(-100.0..=26.0).contains(&db))
+        .is_some_and(|db| !db.is_finite() || !VOLUME_DB.contains(&db))
     {
         return error(StatusCode::BAD_REQUEST, "obs.invalid_volume");
     }

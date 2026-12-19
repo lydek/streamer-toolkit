@@ -34,15 +34,13 @@ use utoipa::ToSchema;
 
 use crate::{
     admin::{ErrorBody, error},
-    obs::ObsLink,
+    obs::{ObsLink, routes::VOLUME_DB},
 };
 
-const MAX_MODES: usize = 5;
-const NAME_MAX: usize = 20;
-/// A day, the longest the break card counts down.
-const MINUTES: std::ops::RangeInclusive<u32> = 1..=1440;
-/// The range `set_input_volume` takes.
-const VOLUME_DB: std::ops::RangeInclusive<f32> = -100.0..=26.0;
+pub(crate) const MAX_MODES: usize = 5;
+pub(crate) const NAME_MAX: usize = 20;
+/// The break card's countdown, as long as the break card allows.
+const MINUTES: std::ops::RangeInclusive<u32> = 1..=::overlays::BREAK_MINUTES_MAX;
 /// How long an apply waits for OBS to report the scene it switched to.
 const SCENE_WAIT: Duration = Duration::from_secs(2);
 const CHANGED: &str = "modes.changed";

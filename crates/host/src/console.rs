@@ -35,7 +35,10 @@ use crate::admin::{ErrorBody, error};
 use devices::PairError;
 #[cfg(test)]
 pub(crate) use devices::hash as devices_hash;
-pub(crate) use devices::{ConsoleDevicesEvent, Device, Devices, DevicesPayload, PairingCode};
+pub(crate) use devices::{
+    CODE_DIGITS, ConsoleDevicesEvent, DEVICE_NAME_MAX, Device, Devices, DevicesPayload,
+    MAX_DEVICES, PairingCode,
+};
 #[cfg(test)]
 pub(crate) use {reduced as console_reduced, sent as console_event};
 
@@ -82,7 +85,7 @@ pub(crate) enum ConsoleStatus {
 
 /// A port the broadcaster may pick: unprivileged, and never the main listener's.
 pub(crate) fn valid_port(port: u16, main_port: u16) -> bool {
-    port >= 1024 && port != main_port
+    port >= crate::PORT_MIN && port != main_port
 }
 
 struct Running {

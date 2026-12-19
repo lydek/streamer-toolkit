@@ -59,8 +59,12 @@ pub(crate) async fn set_text_size(
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// The admin pages' text size in %: 90-150 in steps of 10.
+pub(crate) const TEXT_SIZE: std::ops::RangeInclusive<u16> = 90..=150;
+pub(crate) const TEXT_SIZE_STEP: u16 = 10;
+
 fn valid(size: u16) -> bool {
-    (90..=150).contains(&size) && size.is_multiple_of(10)
+    TEXT_SIZE.contains(&size) && size.is_multiple_of(TEXT_SIZE_STEP)
 }
 
 #[cfg(test)]

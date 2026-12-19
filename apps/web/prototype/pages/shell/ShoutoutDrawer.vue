@@ -10,7 +10,7 @@
       <form @submit.prevent="send">
         <label for="so-channel">{{ t('appBar.drawer.shoutouts') }}</label>
         <div class="row">
-          <InputText id="so-channel" v-model="channel" :placeholder="t('appBar.drawer.channel')" :aria-label="t('appBar.drawer.channelLabel')" autocomplete="off" maxlength="25" required />
+          <InputText id="so-channel" v-model="channel" :placeholder="t('appBar.drawer.channel')" :aria-label="t('appBar.drawer.channelLabel')" autocomplete="off" :maxlength="limits.twitch.loginMax" required />
           <Button type="submit" :label="t('appBar.drawer.recommend')" :disabled="busy" />
         </div>
       </form>
@@ -29,6 +29,7 @@ import DrawerNotice from '../../../src/admin/DrawerNotice.vue'
 import { useHomeDrawer } from '../../../src/admin/homeDrawer'
 import type { LiveState } from '../../../src/admin/liveState'
 import ObsStatusLink from '../../../src/admin/ObsStatusLink.vue'
+import limits from '../../../src/api/limits.json'
 
 defineProps<{ title: string; live: LiveState }>()
 const emit = defineEmits<{ sent: [] }>()
