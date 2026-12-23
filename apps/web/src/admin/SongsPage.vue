@@ -175,7 +175,7 @@
                 v-for="{ r, i } in numbered(queueRows)"
                 :key="r.id"
                 :data-request="r.id"
-                :class="{ over: over === r.id, next: i === 0 }"
+                :class="{ [`drop-${dropSide}`]: over === r.id, next: i === 0 }"
                 draggable="true"
                 @dragstart="onDragstart($event, r.id)"
                 @dragover="onDragover($event, r.id)"
@@ -361,6 +361,8 @@ const viewer = ref('')
 const busy = ref(false)
 const dragged = ref<string | null>(null)
 const over = ref<string | null>(null)
+// Which side of that row the dragged one would go.
+const dropSide = ref<'before' | 'after'>('before')
 // 待審核 only; back to all once the last review is handled, so the list never looks empty for no reason.
 const reviewsOnly = ref(false)
 watch(
@@ -579,6 +581,8 @@ function onDragstart(e: DragEvent, id: string) {
 function onDragover(e: DragEvent, id: string) {
   if (!dragged.value || dragged.value === id) return
   e.preventDefault()
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  dropSide.value = e.clientY < box.top + box.height / 2 ? 'before' : 'after'
   over.value = id
 }
 
@@ -592,8 +596,11 @@ function onDrop(e: DragEvent, target: string) {
   dragged.value = over.value = null
   if (!from || from === target) return
   e.preventDefault()
-  const ids = board.value.queued.map((r) => r.id).filter((id) => id !== from)
-  ids.splice(ids.indexOf(target), 0, from)
+  const queued = board.value.queued.map((r) => r.id)
+  // Finished or removed from chat or another window while it was dragged.
+  if (!queued.includes(from) || !queued.includes(target)) return
+  const ids = queued.filter((id) => id !== from)
+  ids.splice(ids.indexOf(target) + (dropSide.value === 'after' ? 1 : 0), 0, from)
   reorder(ids)
 }
 
@@ -801,9 +808,12 @@ p {
   box-shadow: inset 3px 0 0 var(--p-green-400);
 }
 
-.timeline li.over {
-  outline: 2px dashed var(--p-primary-color);
-  outline-offset: -2px;
+.timeline li.drop-before {
+  box-shadow: inset 0 2px 0 var(--p-primary-color);
+}
+
+.timeline li.drop-after {
+  box-shadow: inset 0 -2px 0 var(--p-primary-color);
 }
 
 .reviews li {
