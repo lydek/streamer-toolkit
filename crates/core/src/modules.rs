@@ -146,10 +146,13 @@ pub struct Modules {
     changes: tokio::sync::watch::Sender<()>,
 }
 
-fn sorted(set: &HashSet<String>) -> Vec<String> {
-    let mut list: Vec<String> = set.iter().cloned().collect();
-    list.sort();
-    list
+/// Has `id` in the sorted `list`, or not.
+fn put(list: &mut Vec<String>, id: &str, present: bool) {
+    list.retain(|m| m != id);
+    if present {
+        list.push(id.to_owned());
+        list.sort();
+    }
 }
 
 impl Modules {
@@ -222,32 +225,14 @@ impl Modules {
         if !ALL.contains(&id) {
             return Err(ModuleError::Unknown);
         }
-        let mut switches = self.switches.write().unwrap();
-        let mut next_disabled = switches.disabled.clone();
-        let mut next_closed = switches.closed.clone();
-        if disabled {
-            next_disabled.insert(id.to_owned());
-        } else {
-            next_disabled.remove(id);
-        }
-        if closed {
-            next_closed.insert(id.to_owned());
-        } else {
-            next_closed.remove(id);
-        }
-        settings::update(&self.data_dir, |s| {
-            s.disabled_modules = sorted(&next_disabled);
-            s.closed_modules = sorted(&next_closed);
+        // Only this module's entries change in the file: the switches in memory are the defaults after a start that could
+        // not read it.
+        self.apply(|s| {
+            put(&mut s.disabled_modules, id, disabled);
+            put(&mut s.closed_modules, id, closed);
             // Set by hand: no longer the one a profile switch holds paused.
             s.held_closed.retain(|m| m != id);
-        })?;
-        *switches = Switches {
-            disabled: next_disabled,
-            closed: next_closed,
-        };
-        drop(switches);
-        self.changes.send_replace(());
-        Ok(())
+        })
     }
 }
 
@@ -300,5 +285,29 @@ mod tests {
         modules.close(CHECKIN).unwrap();
         modules.set_enabled(CHECKIN, true).unwrap();
         assert!(modules.is_enabled(CHECKIN) && !modules.is_closed(CHECKIN));
+    }
+
+    #[test]
+    fn a_switch_keeps_the_others_in_a_file_mended_after_the_start() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let before = Modules::load(dir.clone());
+        before.set_enabled(SOUND, false).unwrap();
+        before.close(CHECKIN).unwrap();
+        before.set_enabled(STREAM_INFO, true).unwrap();
+        let file = settings::path(&dir);
+        let good = std::fs::read(&file).unwrap();
+
+        std::fs::write(&file, "{").unwrap();
+        let modules = Modules::load(dir.clone());
+        std::fs::write(&file, good).unwrap();
+        modules.set_enabled(CHAT, false).unwrap();
+
+        for m in [&modules, &Modules::load(dir)] {
+            assert!(!m.is_enabled(CHAT));
+            assert!(!m.is_enabled(SOUND) && !m.is_closed(SOUND));
+            assert!(m.is_closed(CHECKIN));
+            assert!(m.is_enabled(STREAM_INFO));
+        }
     }
 }
