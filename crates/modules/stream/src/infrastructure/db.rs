@@ -37,6 +37,7 @@ impl TryFrom<SessionRow> for Session {
             twitch_id: r.twitch_stream_id,
             started_at: parse_time(&r.started_at)?,
             ended_at: r.ended_at.as_deref().map(parse_time).transpose()?,
+            told_ended: None,
         })
     }
 }

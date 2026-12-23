@@ -6,12 +6,20 @@ use toolkit_core::time::{SignedDuration, Timestamp};
 /// Get Streams can still say "not live" this long after a stream started; a check that soon is not an end.
 pub(crate) const START_LAG: SignedDuration = SignedDuration::from_mins(3);
 
+/// A stream still listed this long after Twitch told of an end goes on: `stream.offline` names no stream, so a late one
+/// can be the stream's before.
+const TOLD_LAG: SignedDuration = SignedDuration::from_mins(10);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Session {
     pub(crate) id: String,
     pub(crate) twitch_id: String,
     pub(crate) started_at: Timestamp,
     pub(crate) ended_at: Option<Timestamp>,
+    /// When Twitch last told of the end (`stream.offline`), which can be after a check ended it: a check still listing
+    /// the stream soon after is most likely late.
+    // shortcut: known in this run only; store it if a stream ended just before a restart shows as live again.
+    pub(crate) told_ended: Option<Timestamp>,
 }
 
 impl Session {
@@ -56,9 +64,23 @@ pub(crate) fn step(current: Option<&Session>, change: &StreamChange, now: Timest
             Some(_) => Step::End,
             None => Step::Keep,
         },
-        // A check still listing a stream that already ended (or the live one) changes nothing.
+        // A check still listing the live stream, or one that ended moments ago, changes nothing. One still listed
+        // after that never ended (a wrong empty answer, or the end of the stream before): it is live again.
         StreamChange::Checked(Some(s)) => match current {
-            Some(c) if c.twitch_id == s.id => Step::Keep,
+            Some(c) if c.twitch_id == s.id => {
+                let still_listed = |ended| match c.told_ended {
+                    // The end may have been stored only later.
+                    Some(told) => now - told.max(ended) >= TOLD_LAG,
+                    None => now - ended >= START_LAG,
+                };
+                match c.ended_at {
+                    Some(ended) if still_listed(ended) => Step::Open {
+                        twitch_id: c.twitch_id.clone(),
+                        started_at: c.started_at,
+                    },
+                    _ => Step::Keep,
+                }
+            }
             _ => open(&s.id, &s.started_at),
         },
         StreamChange::Checked(None) => match live {
@@ -84,6 +106,7 @@ mod tests {
             twitch_id: twitch_id.into(),
             started_at: at("2026-11-19T10:00:00Z"),
             ended_at: ended.then(|| at("2026-11-19T12:00:00Z")),
+            told_ended: None,
         }
     }
 
@@ -173,6 +196,64 @@ mod tests {
     }
 
     #[test]
+    fn a_stream_still_listed_well_after_its_end_is_live_again() {
+        let ended = session("1", true);
+        assert_eq!(
+            step(Some(&ended), &checked("1"), at("2026-11-19T12:02:59Z")),
+            Step::Keep
+        );
+        assert_eq!(
+            step(Some(&ended), &checked("1"), at("2026-11-19T12:03:00Z")),
+            Step::Open {
+                twitch_id: "1".into(),
+                started_at: at("2026-11-19T10:00:00Z")
+            }
+        );
+    }
+
+    #[test]
+    fn a_stream_twitch_said_ended_is_live_again_only_when_listed_for_long() {
+        let told = |time| Session {
+            told_ended: Some(at(time)),
+            ..session("1", true)
+        };
+        let ended = told("2026-11-19T12:00:00Z");
+        assert_eq!(
+            step(Some(&ended), &checked("1"), at("2026-11-19T12:09:59Z")),
+            Step::Keep
+        );
+        let again = StreamChange::Online {
+            id: "1".into(),
+            started_at: "2026-11-19T10:00:00Z".into(),
+        };
+        assert!(matches!(
+            step(Some(&ended), &again, at("2026-11-19T12:09:59Z")),
+            Step::Open { .. }
+        ));
+        // The end was the stream's before.
+        assert!(matches!(
+            step(Some(&ended), &checked("1"), at("2026-11-19T12:10:00Z")),
+            Step::Open { .. }
+        ));
+        // A check ended it at 12:00, and Twitch told of the end only later.
+        let late = told("2026-11-19T12:09:59Z");
+        assert_eq!(
+            step(Some(&late), &checked("1"), at("2026-11-19T12:19:58Z")),
+            Step::Keep
+        );
+        assert!(matches!(
+            step(Some(&late), &checked("1"), at("2026-11-19T12:19:59Z")),
+            Step::Open { .. }
+        ));
+        // Twitch told of it at 11:51, but only a check at 12:00 could be stored.
+        let early = told("2026-11-19T11:51:00Z");
+        assert_eq!(
+            step(Some(&early), &checked("1"), at("2026-11-19T12:09:59Z")),
+            Step::Keep
+        );
+    }
+
+    #[test]
     fn a_late_check_for_an_older_stream_changes_nothing() {
         // B started an hour after A; a check that still lists A arrives after B's start.
         let b = Session {
@@ -180,6 +261,7 @@ mod tests {
             twitch_id: "B".into(),
             started_at: at("2026-11-19T11:00:00Z"),
             ended_at: None,
+            told_ended: None,
         };
         assert_eq!(
             step(Some(&b), &checked("A"), at("2026-11-19T11:01:00Z")),
