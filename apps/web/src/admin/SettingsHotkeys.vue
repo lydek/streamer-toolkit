@@ -6,7 +6,7 @@
       <Button ref="addButton" :label="t('hotkeys.add')" icon="pi pi-plus" :disabled="saving" @click="found?.reveal(), add()" />
     </template>
     <FormRow :label="t('hotkeys.global')" label-id="hk-global" end>
-      <ToggleSwitch :model-value="view.enabled" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => save({ enabled: on })" />
+      <ToggleSwitch :model-value="switches.of('all', view.enabled)" :aria-label="t('hotkeys.toggle')" :disabled="saving" :pt="{ input: { 'aria-describedby': 'hk-global-hint' } }" @update:model-value="(on: boolean) => switches.click('all', on, () => save({ enabled: on }))" />
       <template #hint><span id="hk-global-hint">{{ t('hotkeys.globalHint') }}</span></template>
     </FormRow>
     <ShownList skip ref="found" v-slot="{ items }" :items="rows" :label="t('shownList.search.hotkeys')" :text="(row) => row.name">
@@ -61,6 +61,8 @@ import HotkeyDialog from './HotkeyDialog.vue'
 import { ACTION_MODULE, type Hotkey, type HotkeyAction, type Keys, UNLOCK, hotkeyLabel, missingTarget, storedHotkey, unlockKeys, useHotkeyTargets, useHotkeys } from './hotkeys'
 import KeyCombo from './KeyCombo.vue'
 import { errorToast, infoToast, successToast } from './toasts'
+import { keepFocusWhile } from './page'
+import { useSwitchValues } from './switchValues'
 
 const props = defineProps<{ shown: boolean; loadText: string; scenes?: string[] }>()
 
@@ -70,6 +72,8 @@ const toast = useToast()
 const router = useRouter()
 const { modules } = useModules()
 const { view, saving, load, save } = useHotkeys()
+keepFocusWhile(() => saving.value)
+const switches = useSwitchValues()
 const { targets, load: loadTargets } = useHotkeyTargets()
 const dialog = ref<InstanceType<typeof HotkeyDialog>>()
 const addButton = ref<{ $el: HTMLElement }>()

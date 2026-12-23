@@ -108,6 +108,7 @@ import { useReloadOnTwitchReady } from './useReloadOnTwitchReady'
 import RewardDialog from './RewardDialog.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
 import { EMPTY } from './units'
+import { keepFocusWhile } from './page'
 
 type Reward = Schemas['ChannelReward']
 
@@ -116,6 +117,7 @@ const found = useTemplateRef<{ reveal: () => void }>('found')
 const toast = useToast()
 const rewards = shallowRef<Reward[]>()
 const busy = ref<string>()
+keepFocusWhile(() => busy.value)
 // What uses each reward: check-in, 點歌, 隨機點歌, a reward sound, a reward video or GIF.
 const checkinReward = ref<string | null>(null)
 const songRewards = shallowRef<{ reward_id?: string | null; random_reward_id?: string | null }>({})

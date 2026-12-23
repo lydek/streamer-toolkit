@@ -211,6 +211,7 @@ import { revealFocus } from './revealFocus'
 import { useSwitchValues } from './switchValues'
 import { vFilled } from './validity'
 import limits from '../api/limits.json'
+import { keepFocusWhile } from './page'
 
 type Command = Schemas['BotCommandView']
 type Body = Schemas['BotCommandBody']
@@ -229,6 +230,7 @@ const account = computed(() => twitchOverview.value?.bot_account)
 const busy = ref(false)
 // The row whose save is under way: only its switch is greyed, so the other rows are not drawn again.
 const saving = ref('')
+keepFocusWhile(() => saving.value)
 const picked = ref(new Set<string>())
 const pick = (id: string, on: boolean) => void (on ? picked.value.add(id) : picked.value.delete(id))
 const pickAll = (rows: readonly { id: string }[], on: boolean) => rows.forEach((x) => pick(x.id, on))

@@ -144,6 +144,14 @@ describe('FeatureList', () => {
     await wrapper.setProps({ busy: false })
     await nextTick()
     expect(document.activeElement?.id).toBe('module-sound')
+    // Moved on meanwhile: the focus stays where it went.
+    await wrapper.get('#module-sound').trigger('change')
+    await wrapper.setProps({ busy: true })
+    const search = wrapper.get<HTMLInputElement>('input[type="search"]').element
+    search.focus()
+    await wrapper.setProps({ busy: false })
+    await nextTick()
+    expect(document.activeElement).toBe(search)
     wrapper.unmount()
   })
 })
@@ -169,6 +177,16 @@ describe('FeatureList group switches', () => {
     })
   const bulk = (wrapper: ReturnType<typeof mounted>, group: string, which: 'on' | 'off') =>
     wrapper.findAll('button').find((b) => b.attributes('aria-label') === t(`features.bulk.${which}Label`, { group: t(`nav.groups.${group}`) }))
+
+  it('gives the focus back to a switch whose confirmation is cancelled', async () => {
+    const wrapper = mounted(['alerts'])
+    wrapper.get<HTMLInputElement>('#use-twitch').element.focus()
+    await wrapper.get('#use-twitch').trigger('change')
+    ;[...document.querySelectorAll<HTMLButtonElement>('.confirm button')].find((b) => b.textContent?.includes(t('features.cancel')))!.click()
+    await flushPromises()
+    expect(document.activeElement?.id).toBe('use-twitch')
+    wrapper.unmount()
+  })
 
   it('turns a whole group off after one confirmation listing it, and on again', async () => {
     const wrapper = mounted(['alerts', 'checkin', 'redemption'])

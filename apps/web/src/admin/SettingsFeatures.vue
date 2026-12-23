@@ -2,6 +2,7 @@
   <section v-show="shown" aria-labelledby="features">
     <h2 id="features" tabindex="-1">{{ t('settings.features') }}</h2>
     <FeatureList
+      ref="featureList"
       :modules="modules"
       :busy="busy"
       :load-text="loadText"
@@ -17,7 +18,7 @@
       </template>
     </FeatureList>
   </section>
-  <CheckinDisableDialog ref="disableDialog" @choose="disableCheckin" @cancel="pendingBulk = pendingService = undefined" />
+  <CheckinDisableDialog ref="disableDialog" @choose="disableCheckin" @cancel="cancelDisable" />
 </template>
 
 <script setup lang="ts">
@@ -52,6 +53,7 @@ const router = useRouter()
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 
 const disableDialog = ref<InstanceType<typeof CheckinDisableDialog>>()
+const featureList = ref<InstanceType<typeof FeatureList>>()
 const checkinOutbox = ref<InstanceType<typeof CheckinOutbox>>()
 const checkinState = computed(() => props.modules?.find((m) => m.id === 'checkin'))
 // Check-ins turned on elsewhere (a sign-in's grant, scopes.ts useGrant) read the outbox again too.
@@ -72,6 +74,10 @@ const putModule = (id: string, enabled: boolean, close = false) =>
 // Check-ins take redemptions through the outbox, so turning them off asks whether to keep (pause) or skip them.
 const toggleModule = (m: Schemas['ModuleState']) =>
   m.id === 'checkin' && m.enabled ? disableDialog.value?.open() : putModule(m.id, !m.enabled)
+function cancelDisable() {
+  pendingBulk.value = pendingService.value = undefined
+  featureList.value?.cancelled()
+}
 const disableCheckin = (mode: 'pause' | 'close') => {
   const bulk = pendingBulk.value
   const service = pendingService.value

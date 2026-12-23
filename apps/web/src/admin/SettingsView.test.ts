@@ -619,6 +619,7 @@ describe('SettingsView', () => {
       dialog.close() // Esc or Cancel
       await flushPromises()
       expect(client.PUT).not.toHaveBeenCalled()
+      expect(wrapper.get<HTMLInputElement>('#module-checkin').element.checked, 'the switch shows it is still on').toBe(true)
 
       await wrapper.get('#module-checkin').trigger('change')
       expect(wrapper.get('#checkin-close-warning').text()).toBe(i18n.global.t('checkin.disable.closeWarning'))

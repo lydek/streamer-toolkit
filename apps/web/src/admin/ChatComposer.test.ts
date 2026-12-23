@@ -96,3 +96,20 @@ it('shows the send button as text when a page names it', async () => {
   expect(w.get('button').text()).toBe(t('chatLog.send'))
   expect(w.get('button').find('.pi-send').exists()).toBe(false)
 })
+
+it('leaves the box usable while a message is on its way, keeping what is typed meanwhile', async () => {
+  setTwitchOverview(overview('signed_in', ['user:write:chat']) as never)
+  let answer = () => {}
+  post.mockImplementation(() => new Promise((resolve) => (answer = () => resolve(ok({ message_id: 'm1' })))))
+  const { w } = await open()
+  await w.get('input').setValue('first')
+  await w.get('input').trigger('keydown', { key: 'Enter' })
+  // Disabling it would drop the focus.
+  expect(w.get('input').attributes('disabled')).toBeUndefined()
+  await w.get('input').setValue('second')
+  await w.get('input').trigger('keydown', { key: 'Enter' })
+  expect(post).toHaveBeenCalledTimes(1)
+  answer()
+  await flushPromises()
+  expect((w.get('input').element as HTMLInputElement).value).toBe('second')
+})

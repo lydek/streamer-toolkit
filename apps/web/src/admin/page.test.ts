@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
-import { focusReturnTarget, keepFocus, openerSelector, rememberOpener } from './page'
+import { focusReturnTarget, keepFocus, keepFocusWhile, openerSelector, rememberOpener } from './page'
 
 const route = (path: string) => ({ path, matched: [{}] }) as unknown as RouteLocationNormalized
 const home = route('/')
@@ -103,5 +104,74 @@ describe('keepFocus', () => {
     document.getElementById('gone')!.remove()
     await keepFocus(target)
     expect(document.activeElement?.id).toBe('target')
+  })
+})
+
+describe('keepFocusWhile', () => {
+  it('gives a control its focus back once its change is over, unless the focus moved on', async () => {
+    homeDom(true)
+    const busy = ref(false)
+    const scope = effectScope()
+    scope.run(() => keepFocusWhile(() => busy.value))
+    const control = q('[data-drawer-tile="obs"]')
+    const run = async (meanwhile?: HTMLElement) => {
+      control.focus()
+      busy.value = true
+      await nextTick()
+      // jsdom keeps the focus on a disabled control; a browser drops it.
+      control.blur()
+      meanwhile?.focus()
+      busy.value = false
+      await nextTick()
+      await nextTick()
+    }
+
+    await run()
+    expect(document.activeElement).toBe(control)
+    await run(q('[data-drawer-arrange]'))
+    expect(document.activeElement).toBe(q('[data-drawer-arrange]'))
+    scope.stop()
+  })
+
+  it('finds a control drawn anew by its name, where it was', async () => {
+    const row = '<li><input role="switch" aria-label="開場"></li>'
+    document.body.innerHTML = `<input aria-label="開場" id="elsewhere"><section><ul>${row}</ul></section>`
+    const busy = ref(false)
+    const scope = effectScope()
+    scope.run(() => keepFocusWhile(() => busy.value))
+    q('li input').focus()
+    busy.value = true
+    await nextTick()
+    q('section').innerHTML = `<ul>${row}</ul>`
+    busy.value = false
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement).toBe(q('li input'))
+    scope.stop()
+  })
+
+  it('with two changes at once, gives the focus back to the control pressed last', async () => {
+    homeDom(true)
+    const busy = ref(0)
+    const scope = effectScope()
+    scope.run(() => keepFocusWhile(() => busy.value))
+    const press = async (tile: string) => {
+      q(`[data-drawer-tile="${tile}"]`).focus()
+      busy.value++
+      await nextTick()
+      q(`[data-drawer-tile="${tile}"]`).blur()
+    }
+    const end = async () => {
+      busy.value--
+      await nextTick()
+      await nextTick()
+    }
+    await press('obs')
+    await press('chat')
+    await end()
+    expect(document.activeElement).toBe(document.body)
+    await end()
+    expect(document.activeElement).toBe(q('[data-drawer-tile="chat"]'))
+    scope.stop()
   })
 })

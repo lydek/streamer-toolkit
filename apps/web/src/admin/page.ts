@@ -1,4 +1,4 @@
-import { nextTick } from 'vue'
+import { nextTick, watch } from 'vue'
 import type { RouteLocationNormalized } from 'vue-router'
 import { focusTarget } from './drawer'
 
@@ -67,4 +67,35 @@ export async function focusReturnTarget() {
 export async function keepFocus(target: () => HTMLElement | null | undefined) {
   await nextTick()
   if (!document.activeElement || document.activeElement === document.body) target()?.focus()
+}
+
+/**
+ * A control disabled while its change saves drops its focus: it gets it back once `busy` is over, unless the focus
+ * moved on. One drawn anew is found again by its ID or its name, where it was. With several changes at once, `busy` gives a new value for each and the last
+ * control pressed gets it. Call it in `setup`.
+ */
+export function keepFocusWhile(busy: () => unknown) {
+  let held: HTMLElement | null = null
+  // What it is in, nearest first: the part still there says where to look for it.
+  let around: HTMLElement[] = []
+  watch(busy, async (on) => {
+    const focused = document.activeElement
+    // Before the DOM updates: the control still has the focus. An earlier change that ends finds none, and changes nothing.
+    if (focused instanceof HTMLElement && focused !== document.body) {
+      held = focused
+      around = []
+      for (let el = focused.parentElement; el; el = el.parentElement) around.push(el)
+    }
+    if (on) return
+    const control = held
+    held = null
+    if (control) await keepFocus(() => (control.isConnected ? control : again(control, around)))
+  })
+}
+
+/** `control` as it was drawn anew in what is left of `around`. */
+function again(control: HTMLElement, around: HTMLElement[]): HTMLElement | null {
+  const name = control.getAttribute('aria-label')
+  const selector = control.id ? `#${CSS.escape(control.id)}` : name && `[aria-label="${CSS.escape(name)}"]`
+  return selector ? (around.find((el) => el.isConnected)?.querySelector<HTMLElement>(selector) ?? null) : null
 }
