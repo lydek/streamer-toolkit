@@ -4,6 +4,7 @@
 //! device back. A file that cannot be read means no devices (fail closed).
 
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
@@ -82,8 +83,11 @@ struct Inner {
     port: Option<u16>,
     devices: Vec<Stored>,
     pending: Option<Pending>,
-    /// When the last uses were last written.
-    written: Instant,
+    /// When the last uses were last written; `None` before the first time since the start.
+    written: Option<Instant>,
+    /// The devices (IDs) used since the start. The first use of each is written at once: a page that only listens
+    /// makes no further request.
+    used: HashSet<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -161,7 +165,8 @@ impl Devices {
                 port: saved.port,
                 devices: saved.devices,
                 pending: None,
-                written: Instant::now(),
+                written: None,
+                used: HashSet::new(),
             }),
             revoked: watch::Sender::new(0),
         });
@@ -325,7 +330,12 @@ impl Devices {
             .find(|s| same(s.hash.as_bytes(), hash.as_bytes()))?;
         stored.device.last_used_at = time::millis(Timestamp::now());
         let id = stored.device.id.clone();
-        if inner.written.elapsed() >= LAST_USED_WRITE {
+        let first = inner.used.insert(id.clone());
+        if first
+            || inner
+                .written
+                .is_none_or(|at| at.elapsed() >= LAST_USED_WRITE)
+        {
             let _ = self.write(&mut inner);
         }
         Some(id)
@@ -425,7 +435,7 @@ impl Devices {
             std::fs::rename(tmp, &self.path)
         })();
         // Also after a failure, so a broken disk is not tried again on every request.
-        inner.written = Instant::now();
+        inner.written = Some(Instant::now());
         if let Err(e) = &result {
             tracing::warn!(error = %e, "paired console devices not saved");
         }
@@ -530,6 +540,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_first_use_of_each_device_after_a_start_is_saved_at_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let load = || Devices::load(tmp.path(), Arc::new(EventBus::default()));
+        let first = load();
+        let code = first.start_code(|| true).unwrap().code;
+        let (paired, value) = first.pair(&code, "OBS").unwrap();
+        let code = first.start_code(|| true).unwrap().code;
+        let (other, other_value) = first.pair(&code, "手機").unwrap();
+        drop(first);
+        tokio::time::sleep(Duration::from_millis(5)).await;
+        // Pages that connect right after the start and then only listen.
+        let started = load();
+        started.session(&value).unwrap();
+        started.session(&other_value).unwrap();
+        let saved = |id: &str| {
+            let list = load().list();
+            list.into_iter().find(|d| d.id == id).unwrap().last_used_at
+        };
+        assert!(saved(&paired.id) > paired.last_used_at);
+        assert!(saved(&other.id) > other.last_used_at);
+    }
+
+    #[tokio::test]
     async fn a_pairing_that_cannot_be_saved_pairs_nothing_and_is_not_retried_at_once() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().to_path_buf();
@@ -544,7 +577,7 @@ mod tests {
         );
         assert!(devices.list().is_empty());
         assert!(
-            devices.lock().written >= before,
+            devices.lock().written >= Some(before),
             "the failed write counts as the last one"
         );
     }
