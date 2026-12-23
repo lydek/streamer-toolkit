@@ -151,7 +151,7 @@
       </table>
 
       <div v-if="draft.length && unmapped.length" class="tbl-foot">
-        <span class="muted">{{ unmapped.map((scene) => t('music.rules.unmapped', { scene })).join(' · ') }}</span>
+        <span class="muted">{{ t('music.rules.unmappedList', { scenes: unmappedText }) }}</span>
       </div>
     </div>
     </template>
@@ -239,6 +239,12 @@ const sceneOptions = computed(() => {
 const unmapped = computed(() => {
   const mapped = new Set(props.rules.filter((r) => r.enabled && r.playlist).flatMap((r) => r.scenes.map(lower)))
   return props.obsScenes.filter((s) => !mapped.has(lower(s)))
+})
+// The first few by name, the rest as a count, so a long scene list stays one short note.
+const UNMAPPED_SHOWN = 3
+const unmappedText = computed(() => {
+  const names = unmapped.value.slice(0, UNMAPPED_SHOWN).join('、')
+  return unmapped.value.length > UNMAPPED_SHOWN ? t('music.rules.unmappedMore', { scenes: names, n: unmapped.value.length }) : names
 })
 
 /** Saves every rule one at a time so rapid switches never overwrite newer changes. */

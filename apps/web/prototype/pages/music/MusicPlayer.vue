@@ -6,13 +6,13 @@
 
     <div class="player">
       <div class="cover tint-yellow" aria-hidden="true">
-        <i class="pi pi-headphones"></i>
+        <i :class="youtubeOf(track?.id ?? '') ? 'pi pi-youtube' : 'pi pi-headphones'"></i>
       </div>
 
       <div class="pl-main">
         <div class="pl-head">
           <div class="pl-title">
-            <b class="now">{{ !status ? t('app.loading') : status.track && status.onAir ? status.track.title : playerLine(status) }}</b>
+            <b class="now" :title="status?.track && status.onAir ? status.track.title : undefined">{{ !status ? t('app.loading') : status.track && status.onAir ? status.track.title : playerLine(status) }}</b>
             <span v-if="where" class="muted where">{{ where }}</span>
           </div>
           <div class="pl-pick">
@@ -49,13 +49,13 @@
             :max="track?.durationMs ?? 0"
             step="1000"
             :value="seekDraft ?? position"
-            :disabled="!track"
+            :disabled="!track?.durationMs"
             :aria-label="t('music.player.position')"
             :aria-valuetext="timeText"
             @input="seekDraft = Number(($event.target as HTMLInputElement).value)"
             @change="seek"
           />
-          <span class="time">{{ formatLength(track?.durationMs ?? 0) }}</span>
+          <span class="time">{{ total }}</span>
         </div>
       </div>
 
@@ -126,6 +126,8 @@ import { positionMs } from '../../../src/overlay/bgm/player'
 import { type Schemas, api, client } from '../../../src/admin/api'
 import { formatLength } from '../../../src/clock'
 import { playerLine } from '../../../src/admin/music'
+import { EMPTY } from '../../../src/admin/units'
+import { youtubeOf } from './youtube'
 
 const props = defineProps<{
   /** The latest `bgm.player` event; `undefined` until the live connection has it. */
@@ -154,7 +156,9 @@ const ticker = setInterval(() => (now.value = Date.now()), 500)
 onBeforeUnmount(() => clearInterval(ticker))
 const position = computed(() => (props.event ? positionMs(props.event.payload, props.event.occurredAt, now.value) : 0))
 const seekDraft = ref<number>()
-const timeText = computed(() => `${formatLength(seekDraft.value ?? position.value)} / ${formatLength(track.value?.durationMs ?? 0)}`)
+// A live stream, or a video not played yet, has no length.
+const total = computed(() => (track.value && !track.value.durationMs ? EMPTY : formatLength(track.value?.durationMs ?? 0)))
+const timeText = computed(() => `${formatLength(seekDraft.value ?? position.value)} / ${total.value}`)
 
 const volumeDraft = ref<number>()
 // The saved volume has arrived: show it again.
@@ -261,20 +265,25 @@ async function saveOptions(volume: number, shuffle: boolean) {
   gap: 0.5rem 0.75rem;
 }
 
+/* The title grows from a set basis, so where the playlist picker wraps hangs on the width, not on how long the title is;
+   a long title is cut on one line (its full text is in the tooltip). */
 .pl-title {
   display: grid;
-  margin-right: auto;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 
 .now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 1rem;
-  overflow-wrap: anywhere;
 }
 
+/* Never cut short: 「第 2 / 14 首」 would read as another number. */
 .where {
-  font-size: 0.875rem;
   overflow-wrap: anywhere;
+  font-size: 0.875rem;
 }
 
 .pl-pick {

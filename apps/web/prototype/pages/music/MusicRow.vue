@@ -1,7 +1,10 @@
 <template>
   <li class="track sound-card">
     <div class="sound-row">
+      <!-- A YouTube video has no preview: the admin window frames no YouTube player and opens no outside link. -->
+      <span v-if="yt" class="yt-mark" role="img" :aria-label="t('music.youtube.mark')"><i class="pi pi-youtube" aria-hidden="true"></i></span>
       <Button
+        v-else
         :icon="playing ? 'pi pi-stop' : 'pi pi-play'"
         :aria-label="t(playing ? 'music.stop' : 'music.play', { title: title.value.value })"
         :aria-pressed="playing"
@@ -22,6 +25,7 @@
       />
       <span class="length">
         <span v-if="track.missing" class="missing">{{ t('music.missing') }}</span>
+        <span v-else-if="yt?.blocked" class="missing">{{ t('music.youtube.blocked') }}</span>
         <template v-else>{{ track.duration_ms === null ? '' : formatLength(track.duration_ms) }}</template>
       </span>
       <Button
@@ -76,6 +80,7 @@ import { useDrawerSetting } from '../../../src/admin/drawer'
 import { previewUrl, stopPreview, togglePreview } from '../../../src/admin/preview'
 import { formatLength } from '../../../src/clock'
 import limits from '../../../src/api/limits.json'
+import { youtubeOf } from './youtube'
 
 // Callbacks as props, not emits: Vue drops an unmounted component's emits, and a search can take the row away
 // while its save is on the way.
@@ -96,6 +101,8 @@ const title = useDrawerSetting(titleSaved, async (v) => {
   // The page's list (and its search) holds the track's title.
   void props.onChanged()
 })
+
+const yt = computed(() => youtubeOf(props.track.id))
 
 const inPlaylists = computed(() => props.playlists.filter((p) => p.tracks.includes(props.track.id)).map((p) => p.id))
 async function choose(ids: string[]) {
@@ -178,6 +185,16 @@ async function remove() {
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* Where the play button is on an imported file's row, the same size. */
+.yt-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--p-red-400);
+  font-size: 1.125rem;
 }
 
 .missing {
