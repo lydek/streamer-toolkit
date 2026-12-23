@@ -14,6 +14,8 @@
     "newer": "之後又被處理過，不能解除",
     "unblocked": "已解除 {name} 的{action}。",
     "removeItem": "移除 {item}",
+    "remove": "移除",
+    "column": { "terms": "字詞", "urls": "網址" },
     "termHint": "例如 *爆雷*",
     "addTerm": "新增封鎖字詞",
     "badTerm": "請輸入字詞，不能只有 *。",
