@@ -26,3 +26,4 @@ apps/desktop/release/*.txt text eol=crlf
 *.otf binary
 *.woff binary
 *.woff2 binary
+*.xlsx binary

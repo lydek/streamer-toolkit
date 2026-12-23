@@ -308,8 +308,8 @@ pub struct ImportSkipped {
     sheet: Option<String>,
     /// 1-based, as a spreadsheet shows it.
     row: u32,
-    /// `no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs` or
-    /// `too_many_categories`.
+    /// `no_title_column`, `no_title`, `too_long`, `bad_link`, `duplicate_in_file`, `too_many_songs`,
+    /// `too_many_categories`, `category_too_long`, `unreadable_sheet` or `too_many_rows`.
     reason: String,
 }
 

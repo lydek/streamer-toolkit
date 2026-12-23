@@ -10,6 +10,17 @@
   >
     <LoadFailed v-if="loadFailed" :message="loadFailed" @retry="retry" />
 
+    <!-- Song redemptions Twitch refused to refund or complete: only Twitch can settle them now. -->
+    <div v-if="board.unsettled?.length" class="banner warn page unsettled" role="status" data-unsettled>
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      <ul>
+        <li v-for="u in board.unsettled" :key="u.id">
+          {{ t(u.fulfil ? 'songs.notFulfilled' : 'songs.notRefunded', { what: [u.viewer && `@${u.viewer}`, u.asked].filter(Boolean).join(' · ') }) }}
+        </li>
+      </ul>
+      <Button :label="t('songs.unsettledSeen')" size="small" severity="secondary" @click="dismissUnsettled" />
+    </div>
+
     <!-- As the prototype's own layout: the stage, what comes next and what was sung on the left; adding a song and
          練唱台 on the right; one column in a narrow window. -->
     <div class="song-board">
@@ -64,7 +75,7 @@
               class="st-done"
               :label="t('songs.finishNext')"
               icon="pi pi-check"
-              :disabled="!board.singing"
+              :disabled="!board.singing || busy"
               @click="finish"
             />
             <template v-if="board.singing">
@@ -350,7 +361,7 @@ async function copyTitle(title: string) {
     toast.add(errorToast(t('songs.copyFailed')))
   }
 }
-const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
+const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [], unsettled: [] })
 const boardLoaded = ref(false)
 // What each review would queue: the suggested song until the streamer types or picks another.
 const edits = reactive(new Map<string, { title: string; artist: string }>())
@@ -529,10 +540,18 @@ async function run(action: () => Promise<unknown>) {
   await load().catch(() => {})
 }
 
+// Names the song on screen, so a second press or another window cannot finish the next one unsung.
 async function finish() {
-  await run(() => api(client.POST('/api/admin/song-requests/finish')))
+  const { id } = board.value.singing!
+  busy.value = true
+  await run(() => api(client.POST('/api/admin/song-requests/finish', { body: { id } })))
+  busy.value = false
   await loadSongs().catch(() => {})
 }
+
+// Only those on screen: one refused since has not been seen.
+const dismissUnsettled = () =>
+  run(() => api(client.POST('/api/admin/song-requests/unsettled/dismiss', { body: { ids: board.value.unsettled.map((u) => u.id) } })))
 
 async function redraw(id: string) {
   await run(() => api(client.POST('/api/admin/song-requests/{id}/redraw', { params: { path: { id } } })))
@@ -625,6 +644,12 @@ api(client.GET('/api/admin/song-rules'))
 </script>
 
 <style scoped>
+.unsettled ul {
+  flex: 1 1 14rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .song-board {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);

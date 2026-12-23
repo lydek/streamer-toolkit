@@ -95,6 +95,22 @@ fn watch_warnings(
     });
 }
 
+/// Sends the song redemption settlements that waited for a sign-in, whenever Twitch's event connection comes up.
+fn resend_after_sign_in(admin: &Arc<admin::AdminState>, song_requests: &Arc<songs::Requests>) {
+    let mut status = admin.status_changes();
+    let (admin, song_requests) = (admin.clone(), song_requests.clone());
+    tokio::spawn(async move {
+        let mut up = false;
+        while status.changed().await.is_ok() {
+            let now = admin.eventsub_up();
+            if now && !up {
+                song_requests.resume().await;
+            }
+            up = now;
+        }
+    });
+}
+
 /// The broadcaster's Twitch user ID while signed in, for leaving them out of the records.
 type Broadcaster = Arc<dyn Fn() -> Option<String> + Send + Sync>;
 
@@ -161,6 +177,7 @@ pub(crate) fn compose(config: HostConfig) -> Result<Composed, HostError> {
     let obs = start_obs(&config, &shared, &mut routes);
     let services = Services { activity, obs };
     let admin = start_admin(&config, &shared, &features, &services);
+    resend_after_sign_in(&admin, &features.song_requests);
     let hotkeys = start_modes(&config, &shared, &features, &services, &admin, &mut routes);
     wire_status(&config, &shared, &features, &services, &admin, &mut routes);
     module_routes(&config, &shared, &features, &services, &admin, &mut routes);

@@ -106,12 +106,24 @@ pub enum Skip {
     TooManySongs,
     /// A new category past the limit.
     TooManyCategories,
+    /// The category name (or, without a category column, the sheet's) is too long.
+    CategoryTooLong,
+    /// The whole sheet could not be read.
+    UnreadableSheet,
+    /// Rows past the limit of one sheet were not read.
+    TooManyRows,
 }
 
-/// One sheet of an imported file (CSV: one sheet without a name), the header first.
+/// One sheet of an imported file (CSV: one sheet without a name). Rows are placed as the spreadsheet numbers
+/// them, blank ones included; the first that is not blank is the header.
+#[derive(Default)]
 pub struct Sheet {
     pub(crate) name: Option<String>,
     pub(crate) rows: Vec<Vec<String>>,
+    /// Nothing of it could be read.
+    pub(crate) unreadable: bool,
+    /// It has more rows than were read.
+    pub(crate) truncated: bool,
 }
 
 pub struct NewSong {
@@ -187,13 +199,28 @@ pub(crate) fn plan_import(songs: &[Song], categories: &[Category], sheets: &[She
         categories.iter().map(|c| normalize(&c.name)).collect();
     let mut seen = HashSet::new();
     for sheet in sheets {
-        let Some((header, rows)) = sheet.rows.split_first() else {
+        let mut left_out = |row, reason| {
+            plan.skipped.push(SkippedRow {
+                sheet: sheet.name.clone(),
+                row,
+                reason,
+            })
+        };
+        if sheet.unreadable {
+            left_out(1, Skip::UnreadableSheet);
+        }
+        if sheet.truncated {
+            left_out(sheet.rows.len() + 1, Skip::TooManyRows);
+        }
+        let blank = |row: &Vec<String>| row.iter().all(|c| c.trim().is_empty());
+        let Some(at) = sheet.rows.iter().position(|row| !blank(row)) else {
             continue;
         };
+        let (header, rows) = (&sheet.rows[at], &sheet.rows[at + 1..]);
         let Some(cols) = columns(header) else {
             plan.skipped.push(SkippedRow {
                 sheet: sheet.name.clone(),
-                row: 1,
+                row: at + 1,
                 reason: Skip::NoTitleColumn,
             });
             continue;
@@ -204,13 +231,13 @@ pub(crate) fn plan_import(songs: &[Song], categories: &[Category], sheets: &[She
                 .to_owned()
         };
         for (i, row) in rows.iter().enumerate() {
-            if row.iter().all(|c| c.trim().is_empty()) {
+            if blank(row) {
                 continue;
             }
             let skip = |plan: &mut ImportPlan, reason| {
                 plan.skipped.push(SkippedRow {
                     sheet: sheet.name.clone(),
-                    row: i + 2,
+                    row: at + i + 2,
                     reason,
                 })
             };
@@ -226,12 +253,17 @@ pub(crate) fn plan_import(songs: &[Song], categories: &[Category], sheets: &[She
                     continue;
                 }
             };
-            let named = cell(row, cols.category);
-            let category = if cols.category.is_some() {
-                category_name(&named)
+            let named = if cols.category.is_some() {
+                cell(row, cols.category)
             } else {
-                sheet.name.as_deref().and_then(category_name)
+                sheet.name.clone().unwrap_or_default()
             };
+            let category = category_name(&named);
+            // Never imported without it: an uncategorised song is always open to requests.
+            if category.is_none() && !named.trim().is_empty() {
+                skip(&mut plan, Skip::CategoryTooLong);
+                continue;
+            }
             let key = song_key(&title, &artist);
             if !seen.insert(key.clone()) {
                 skip(&mut plan, Skip::DuplicateInFile);
@@ -352,10 +384,12 @@ mod tests {
                     &["lemon", "米津玄師", ""],
                     &["Bad", "", "https://example.com"],
                 ]),
+                ..Sheet::default()
             },
             Sheet {
                 name: Some("說明".into()),
                 rows: rows(&[&["備註"], &["不是歌單"]]),
+                ..Sheet::default()
             },
             Sheet {
                 name: None,
@@ -366,6 +400,7 @@ mod tests {
                     // A category for a song without one.
                     &["小幸運", "田馥甄", "華語", ""],
                 ]),
+                ..Sheet::default()
             },
         ];
         let plan = plan_import(&songs, &categories, &sheets);
@@ -414,6 +449,7 @@ mod tests {
                 // A stored song still gets its new category.
                 &["歌 1", "華語"],
             ]),
+            ..Sheet::default()
         }];
         let plan = plan_import(&songs, &[], &sheets);
         assert_eq!(plan.new_categories, ["華語"]);
@@ -426,5 +462,33 @@ mod tests {
                 .collect::<Vec<_>>(),
             [(2, Skip::TooManySongs)]
         );
+    }
+
+    #[test]
+    fn what_could_not_be_taken_is_told_by_its_spreadsheet_row() {
+        let sheets = vec![
+            Sheet {
+                name: Some("x".repeat(31)),
+                rows: rows(&[&[], &["歌名"], &["歌"]]),
+                truncated: true,
+                ..Sheet::default()
+            },
+            Sheet {
+                name: Some("壞掉".into()),
+                unreadable: true,
+                ..Sheet::default()
+            },
+        ];
+        let plan = plan_import(&[], &[], &sheets);
+        let skipped: Vec<_> = plan.skipped.iter().map(|s| (s.row, s.reason)).collect();
+        assert_eq!(
+            skipped,
+            [
+                (4, Skip::TooManyRows),
+                (3, Skip::CategoryTooLong),
+                (1, Skip::UnreadableSheet)
+            ]
+        );
+        assert!(plan.add.is_empty() && plan.new_categories.is_empty());
     }
 }

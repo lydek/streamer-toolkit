@@ -83,11 +83,11 @@
             option-label="label"
             option-value="value"
             :aria-labelledby="`sr-${key}`"
-            :pt="{ label: { 'aria-describedby': notOurs(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
+            :pt="{ label: { 'aria-describedby': rewardHint(form.rules[key]) ? `sr-${key}-hint` : undefined } }"
             @update:model-value="(v: string) => pickReward(key, v)"
           />
-          <template v-if="notOurs(form.rules[key])" #hint>
-            <span :id="`sr-${key}-hint`">{{ t('songRules.notOurs') }}</span>
+          <template v-if="rewardHint(form.rules[key])" #hint>
+            <span :id="`sr-${key}-hint`">{{ t(rewardHint(form.rules[key])!) }}</span>
           </template>
         </FormRow>
         <FormRow :label="t('songRules.randomCooldown')" input-id="sr-random">
@@ -206,8 +206,12 @@ function rewardOptions(key: (typeof REWARDS)[number]) {
   return options
 }
 
-// Twitch lets only the toolkit's own rewards be refunded.
-const notOurs = (id: string | null | undefined) => rewards.value.some((r) => r.id === id && !r.manageable)
+// Twitch lets only the toolkit's own rewards be refunded, and only while the redemption still waits in its queue.
+function rewardHint(id: string | null | undefined) {
+  const reward = rewards.value.find((r) => r.id === id)
+  if (reward && !reward.manageable) return 'songRules.notOurs'
+  return reward?.skip_queue ? 'songRules.skipsQueue' : undefined
+}
 
 async function load() {
   form.value = await api(client.GET('/api/admin/song-rules'))

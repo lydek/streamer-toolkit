@@ -20,7 +20,7 @@ use tower::ServiceExt;
 use super::{Songs, db, requests::*, start};
 use crate::application::{
     SongInput,
-    requests::{COMMANDS, Hint, Queue, RequestError, Settle, Settled, Shown},
+    requests::{COMMANDS, Hint, Queue, RequestError, Settle, Settled, Shown, WRITE_RETRY_DELAYS},
 };
 
 /// What was sent to Twitch: (redemption ID, reward ID, fulfil).
@@ -98,8 +98,9 @@ async fn fixture() -> Fixture {
     let (count, tries) = tokio::sync::watch::channel(0);
     let gate = Gate::default();
     let settle = gated(sent.clone(), answers.clone(), count, gate.clone());
+    let songs = start(pool.clone());
     let requests = start_requests(
-        pool.clone(),
+        &songs,
         modules.clone(),
         Arc::new(CommandTable::load(dir.clone(), COMMANDS.to_vec())),
         dir.clone(),
@@ -116,7 +117,7 @@ async fn fixture() -> Fixture {
     // One viewer asks for many songs in these tests; the limit has a test of its own.
     toolkit_core::settings::update(&dir, |s| s.songs.rules.per_viewer = 20).unwrap();
     Fixture {
-        songs: start(pool.clone()),
+        songs,
         requests,
         said,
         sent,
@@ -190,6 +191,13 @@ impl Fixture {
         // Long enough for one more to show up if it should not.
         tokio::time::sleep(Duration::from_millis(20)).await;
         self.said.lock().unwrap().clone()
+    }
+
+    /// 唱完了 on the song being sung, if any.
+    async fn finish(&self) -> Result<(), RequestError> {
+        let board = self.requests.board().await.unwrap();
+        let id = board.singing.map(|r| r.id).unwrap_or_default();
+        self.requests.finish(&id).await
     }
 
     async fn board(&self) -> (Option<String>, Vec<String>, Vec<String>) {
@@ -304,10 +312,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
 
     let ids = f.queued_ids().await;
     // No song being sung: 唱完了 has nothing to finish; any queued one may start.
-    assert!(matches!(
-        f.requests.finish().await,
-        Err(RequestError::NotAllowed)
-    ));
+    assert!(matches!(f.finish().await, Err(RequestError::NotAllowed)));
     f.requests.start(&ids[1]).await.unwrap();
     assert!(matches!(
         f.requests.start(&ids[0]).await,
@@ -319,7 +324,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
     );
 
     // 唱完了: B is sung (and its last sung time set), the first queued one starts.
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert_eq!(
         f.board().await,
         (Some("A".into()), vec!["C".into()], vec!["B".into()])
@@ -352,7 +357,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
         f.requests.start(&ids[1]).await,
         Err(RequestError::NotFound)
     ));
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert_eq!(
         f.board().await,
         (None, vec![], vec!["A".into(), "B".into()])
@@ -360,7 +365,7 @@ async fn requests_move_only_as_the_state_table_allows_and_survive_a_restart() {
 
     // A restart reads the same queue.
     let again = start_requests(
-        f.pool.clone(),
+        &start(f.pool.clone()),
         f.modules.clone(),
         Arc::new(CommandTable::load(f.dir.clone(), COMMANDS.to_vec())),
         f.dir.clone(),
@@ -459,29 +464,34 @@ async fn the_page_reads_and_changes_the_queue_through_the_routes() {
     assert_eq!(board["queued"][0]["viewer"], "橘子");
     assert_eq!(board["singing"], serde_json::Value::Null);
     let id = board["queued"][0]["id"].as_str().unwrap().to_owned();
-    for (method, uri, status) in [
+    let finish = serde_json::json!({ "id": id });
+    for (method, uri, body, status) in [
         (
             Method::POST,
             "/api/admin/song-requests/finish".to_owned(),
+            Some(finish.clone()),
             StatusCode::CONFLICT,
         ),
         (
             Method::POST,
             format!("/api/admin/song-requests/{id}/start"),
+            None,
             StatusCode::NO_CONTENT,
         ),
         (
             Method::POST,
             "/api/admin/song-requests/finish".to_owned(),
+            Some(finish.clone()),
             StatusCode::NO_CONTENT,
         ),
         (
             Method::DELETE,
             format!("/api/admin/song-requests/{id}"),
+            None,
             StatusCode::NOT_FOUND,
         ),
     ] {
-        let res = app.clone().oneshot(call(method, &uri, None)).await.unwrap();
+        let res = app.clone().oneshot(call(method, &uri, body)).await.unwrap();
         assert_eq!(res.status(), status, "{uri}");
     }
     let res = app
@@ -777,7 +787,7 @@ async fn the_rules_refuse_requests_from_chat_and_say_why() {
     f.requests.request_by_hand(&a, None).await.unwrap();
     let id = f.queued_ids().await.remove(0);
     f.requests.start(&id).await.unwrap();
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     sqlx::query("UPDATE songs_songs SET last_sung_at = ? WHERE id = ?")
         .bind(db::time(
             toolkit_core::time::Timestamp::now()
@@ -1019,6 +1029,13 @@ impl Fixture {
         sent
     }
 
+    async fn drop_trigger(&self, name: &str) {
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TRIGGER {name}")))
+            .execute(&self.pool)
+            .await
+            .unwrap();
+    }
+
     /// Waits for `expected` calls to Twitch, then gives them sorted (they run side by side).
     async fn sent(&self, expected: usize) -> Vec<(String, String, bool)> {
         for _ in 0..200 {
@@ -1116,7 +1133,7 @@ async fn channel_point_requests_queue_and_are_refunded_on_every_way_out_but_sung
     let ids = f.queued_ids().await;
     f.requests.remove(&ids[1]).await.unwrap();
     f.requests.start(&ids[0]).await.unwrap();
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     let singing = f.requests.board().await.unwrap().singing.unwrap();
     assert_eq!(singing.title, "C");
     f.requests.remove(&singing.id).await.unwrap();
@@ -1261,13 +1278,14 @@ async fn redemptions_settled_elsewhere_let_go_of_their_requests_and_are_never_se
     assert!(f.sent(1).await.is_empty());
     assert_eq!(f.board().await.1, ["B"]);
 
-    // A redemption never seen here, or one sung already, keeps nothing new.
+    // Fulfilled before it was seen here, or sung already: nothing new is kept.
     let ids = f.queued_ids().await;
     f.requests.start(&ids[0]).await.unwrap();
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert_eq!(f.sent(1).await, [settled("r3", true)]);
     f.settle_elsewhere("r3", SONG_REWARD, true, Source::Twitch);
-    f.settle_elsewhere("r9", SONG_REWARD, false, Source::Twitch);
+    f.settle_elsewhere("r8", SONG_REWARD, true, Source::Twitch);
+    f.settle_elsewhere("r9", "other-reward", false, Source::Twitch);
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(f.board().await.2, ["B"]);
     let kept: Vec<String> =
@@ -1276,6 +1294,36 @@ async fn redemptions_settled_elsewhere_let_go_of_their_requests_and_are_never_se
             .await
             .unwrap();
     assert_eq!(kept, ["r1", "r2", "r3"]);
+
+    // Refunded on Twitch before the redemption itself came: its song never queues.
+    f.settle_elsewhere("r10", SONG_REWARD, false, Source::Twitch);
+    until_kept(&f, "r10").await;
+    assert!(f.redeem(fish, "r10", SONG_REWARD, "A", Source::Twitch));
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(f.queued_ids().await.is_empty());
+    assert_eq!(
+        f.sent(1).await,
+        [settled("r3", true)],
+        "nothing to give back"
+    );
+}
+
+/// Waits until the outcome of redemption `id` is stored.
+async fn until_kept(f: &Fixture, id: &str) {
+    for _ in 0..200 {
+        let kept: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM songs_settlements WHERE redemption_id = ?)",
+        )
+        .bind(id)
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+        if kept {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    panic!("{id} not stored");
 }
 
 #[tokio::test]
@@ -1373,7 +1421,7 @@ async fn a_random_request_draws_another_song_in_its_place() {
     // Sung: the original redemption is completed.
     f.requests.remove(&hand.id).await.unwrap();
     f.requests.start(&drawn.id).await.unwrap();
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert!(f.queues.lock().unwrap().len() > changes);
     assert_eq!(f.sent(1).await, [("r1".into(), RANDOM_REWARD.into(), true)]);
 }
@@ -1523,6 +1571,9 @@ async fn a_new_redemption_that_cannot_be_stored_is_refunded_and_a_known_one_neve
     .await
     .unwrap();
     assert!(f.redeem(fish, "r2", SONG_REWARD, "B", Source::Twitch));
+    // Once the write retries give up.
+    let retries = WRITE_RETRY_DELAYS.iter().sum();
+    tokio::time::sleep(retries).await;
     assert_eq!(f.settlement("r2").await, ("done".into(), None));
     assert_eq!(f.sent(1).await, [settled("r2", false)]);
     sqlx::query("DROP TRIGGER no_requests")
@@ -1536,11 +1587,14 @@ async fn a_new_redemption_that_cannot_be_stored_is_refunded_and_a_known_one_neve
         .await
         .unwrap();
     assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    tokio::time::sleep(retries).await;
     assert_eq!(f.sent(2).await.len(), 1);
     sqlx::query("ALTER TABLE songs_reviews_away RENAME TO songs_reviews")
         .execute(&f.pool)
         .await
         .unwrap();
+    // Past the next try, which finds it queued.
+    assert_eq!(f.sent(2).await.len(), 1);
     let kept: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM songs_settlements WHERE redemption_id = 'r1'")
             .fetch_one(&f.pool)
@@ -1585,12 +1639,12 @@ async fn the_overlay_is_told_the_song_being_sung_and_the_next_five_in_order() {
     order.reverse();
     f.requests.reorder(&order).await.unwrap();
     assert_eq!(last().next[0], shown("歌 7", None));
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert_eq!(last().singing, Some(shown("歌 7", None)));
     for id in f.queued_ids().await {
         f.requests.remove(&id).await.unwrap();
     }
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     assert_eq!(last(), Queue::default());
     // Requests from chat and reviews tell it too.
     let before = f.queues.lock().unwrap().len();
@@ -1634,7 +1688,7 @@ async fn chat_naming_a_song_sung_before_hints_when_it_was_sung_once_a_minute() {
     for id in [&lemon, &sunny] {
         f.requests.request_by_hand(id, None).await.unwrap();
         f.requests.start(&f.queued_ids().await[0]).await.unwrap();
-        f.requests.finish().await.unwrap();
+        f.finish().await.unwrap();
     }
     sqlx::query("UPDATE songs_songs SET last_sung_at = ? WHERE id = ?")
         .bind(db::time(
@@ -1765,7 +1819,7 @@ async fn a_request_keeps_its_own_key_while_queued_or_sung_and_a_refusal_changes_
     ));
     assert_eq!(notices(), before, "a refusal tells nobody");
     // Sung, and removed: neither changes any more.
-    f.requests.finish().await.unwrap();
+    f.finish().await.unwrap();
     f.requests.remove(&ids[1]).await.unwrap();
     let before = notices();
     for id in &ids {
@@ -1862,4 +1916,384 @@ async fn the_page_sets_a_requests_key_through_the_route() {
         .unwrap();
     assert_eq!(res.status(), StatusCode::CONFLICT);
     assert_eq!(code(res).await, "songs.request_finished");
+}
+
+#[tokio::test]
+async fn a_second_press_of_finished_leaves_the_song_that_just_started() {
+    let f = fixture().await;
+    for title in ["A", "B"] {
+        let id = f.song(title, "", None).await;
+        f.requests.request_by_hand(&id, None).await.unwrap();
+    }
+    let ids = f.queued_ids().await;
+    f.requests.start(&ids[0]).await.unwrap();
+    f.requests.finish(&ids[0]).await.unwrap();
+    assert!(matches!(
+        f.requests.finish(&ids[0]).await,
+        Err(RequestError::NotAllowed)
+    ));
+    assert_eq!(
+        f.board().await,
+        (Some("B".into()), vec![], vec!["A".into()])
+    );
+}
+
+/// A redemption of the song reward, set to skip the queue: Twitch fulfills it on arrival.
+fn fulfilled(id: &str, input: &str) -> ChannelPointsRedemption {
+    ChannelPointsRedemption {
+        id: id.into(),
+        change: RedemptionChange::Added,
+        user_id: "7".into(),
+        user_login: "fish".into(),
+        user_name: "小魚".into(),
+        reward_id: SONG_REWARD.into(),
+        reward_title: "點歌".into(),
+        reward_cost: 100,
+        user_input: input.into(),
+        status: RedemptionStatus::Fulfilled,
+        redeemed_at: "2026-12-05T10:00:00Z".into(),
+    }
+}
+
+#[tokio::test]
+async fn a_reward_that_skips_the_queue_still_queues_its_song_and_nothing_goes_to_twitch() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    assert!(
+        f.requests
+            .receive_redemption(&fulfilled("r1", "A"), Source::Twitch)
+    );
+    f.replies(1).await;
+    assert_eq!(f.board().await.1, ["A"]);
+    // Delivered again, and one that finds nothing.
+    f.requests
+        .receive_redemption(&fulfilled("r1", "A"), Source::Twitch);
+    f.requests
+        .receive_redemption(&fulfilled("r2", "zzz"), Source::Twitch);
+    f.replies(2).await;
+    let ids = f.queued_ids().await;
+    assert_eq!(ids.len(), 1);
+    f.requests.start(&ids[0]).await.unwrap();
+    f.finish().await.unwrap();
+    assert!(f.sent(0).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_refund_is_sent_even_when_neither_it_nor_the_request_can_be_stored() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    for table in ["songs_requests", "songs_settlements"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER no_{table} BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'full disk'); END"
+        )))
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+    assert!(f.redeem(
+        ("7", "fish", "小魚"),
+        "r1",
+        SONG_REWARD,
+        "A",
+        Source::Twitch
+    ));
+    // Nothing waits for its retries (1.4 seconds in all): the queue takes other changes meanwhile.
+    let other = f.song("B", "", None).await;
+    tokio::time::timeout(
+        Duration::from_secs(1),
+        f.requests.request_by_hand(&other, None),
+    )
+    .await
+    .expect("the queue is not held")
+    .unwrap_err();
+    tokio::time::sleep(WRITE_RETRY_DELAYS.iter().sum()).await;
+    assert_eq!(f.sent(1).await, [settled("r1", false)]);
+
+    // Told again before the refund could be stored: its points are back, so its song never queues.
+    let again = || {
+        let fish = ("7", "fish", "小魚");
+        assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    };
+    f.drop_trigger("no_songs_requests").await;
+    again();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(f.queued_ids().await.is_empty());
+    f.drop_trigger("no_songs_settlements").await;
+    until_kept(&f, "r1").await;
+    again();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(f.queued_ids().await.is_empty());
+    assert_eq!(f.sent(1).await, [settled("r1", false)]);
+}
+
+#[tokio::test]
+async fn a_refund_made_on_twitch_counts_even_while_the_database_cannot_keep_it() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    sqlx::query("CREATE TRIGGER full BEFORE INSERT ON songs_settlements BEGIN SELECT RAISE(ABORT, 'full disk'); END")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    f.settle_elsewhere("r1", SONG_REWARD, false, Source::Twitch);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(f.queued_ids().await.is_empty());
+    f.drop_trigger("full").await;
+    until_kept(&f, "r1").await;
+    assert!(f.sent(0).await.is_empty(), "nothing to give back");
+}
+
+#[tokio::test]
+async fn a_refund_neither_stored_nor_sent_goes_out_after_the_next_sign_in() {
+    let f = fixture().await;
+    f.use_rewards();
+    sqlx::query("CREATE TRIGGER full BEFORE INSERT ON songs_settlements BEGIN SELECT RAISE(ABORT, 'full disk'); END")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Waiting("twitch.sign_in_required".into()));
+    assert!(f.redeem(
+        ("7", "fish", "小魚"),
+        "r1",
+        SONG_REWARD,
+        "zzz",
+        Source::Twitch
+    ));
+    // One write that works keeps the review from taking it in.
+    sqlx::query("CREATE TRIGGER full_reviews BEFORE INSERT ON songs_reviews BEGIN SELECT RAISE(ABORT, 'full disk'); END")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    tokio::time::sleep(WRITE_RETRY_DELAYS.iter().sum()).await;
+    assert_eq!(
+        f.sent(2).await,
+        [settled("r1", false), settled("r1", false)]
+    );
+}
+
+// Its song may be queued by then, so the answer of an earlier round does not count.
+#[tokio::test]
+async fn a_refund_is_not_sent_while_the_database_cannot_tell_whether_the_redemption_is_known() {
+    let f = fixture().await;
+    f.use_rewards();
+    for table in ["songs_reviews", "songs_settlements"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER no_{table} BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'full disk'); END"
+        )))
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Failed("twitch.unavailable".into()));
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "zzz", Source::Twitch));
+    tokio::time::sleep(WRITE_RETRY_DELAYS.iter().sum()).await;
+    assert_eq!(f.sent(1).await, [settled("r1", false)]);
+    let rename = async |from: &str, to: &str| {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE {from} RENAME TO {to}"
+        )))
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    };
+    rename("songs_reviews", "songs_reviews_away").await;
+    // Several more tries.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(f.sent(1).await.len(), 1);
+    rename("songs_reviews_away", "songs_reviews").await;
+    assert_eq!(f.sent(2).await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_refund_twitch_refuses_is_not_sent_again_while_it_cannot_be_stored() {
+    let f = fixture().await;
+    f.use_rewards();
+    for table in ["songs_reviews", "songs_settlements"] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER no_{table} BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT, 'full disk'); END"
+        )))
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    }
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Refused("twitch.not_found".into()));
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "zzz", Source::Twitch));
+    tokio::time::sleep(WRITE_RETRY_DELAYS.iter().sum()).await;
+    assert_eq!(f.sent(1).await, [settled("r1", false)]);
+    // Several more tries of the database, none of Twitch.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(f.sent(1).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_song_paid_with_a_reward_that_skips_the_queue_is_queued_once_the_database_works_again() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    sqlx::query("CREATE TRIGGER full BEFORE INSERT ON songs_requests BEGIN SELECT RAISE(ABORT, 'full disk'); END")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    f.requests
+        .receive_redemption(&fulfilled("r1", "A"), Source::Twitch);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    // Nothing half kept: known only together with its request.
+    let settlements: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM songs_settlements")
+        .fetch_one(&f.pool)
+        .await
+        .unwrap();
+    assert_eq!(settlements, 0);
+    sqlx::query("DROP TRIGGER full")
+        .execute(&f.pool)
+        .await
+        .unwrap();
+    f.replies(1).await;
+    assert_eq!(f.board().await.1, ["A"]);
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+    assert!(f.sent(0).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_settlement_on_its_way_is_not_sent_beside_itself() {
+    let f = fixture().await;
+    f.use_rewards();
+    f.song("A", "", None).await;
+    assert!(f.redeem(
+        ("7", "fish", "小魚"),
+        "r1",
+        SONG_REWARD,
+        "A",
+        Source::Twitch
+    ));
+    f.replies(1).await;
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    *f.gate.lock().unwrap() = Some(gate.clone());
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Waiting("twitch.sign_in_required".into()));
+    let ids = f.queued_ids().await;
+    f.requests.remove(&ids[0]).await.unwrap();
+    assert_eq!(f.sent(1).await.len(), 1);
+    // Signed in while the first try is still out: not a second one beside it, but another once it says no.
+    f.requests.resume().await;
+    f.requests.resume().await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(f.sent(1).await.len(), 1);
+    gate.add_permits(10);
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+    assert_eq!(f.sent(2).await.len(), 2);
+}
+
+#[tokio::test]
+async fn refunds_wait_for_a_sign_in_and_refused_ones_are_listed_until_dealt_with() {
+    let f = fixture().await;
+    f.use_rewards();
+    for title in ["A", "B"] {
+        f.song(title, "", None).await;
+    }
+    let fish = ("7", "fish", "小魚");
+    assert!(f.redeem(fish, "r1", SONG_REWARD, "A", Source::Twitch));
+    assert!(f.redeem(fish, "r2", SONG_REWARD, "B", Source::Twitch));
+    f.replies(2).await;
+    let ids = f.queued_ids().await;
+
+    f.answers
+        .lock()
+        .unwrap()
+        .push_back(Settled::Waiting("twitch.sign_in_required".into()));
+    f.requests.remove(&ids[0]).await.unwrap();
+    assert_eq!(f.sent(1).await.len(), 1);
+    assert!(f.requests.board().await.unwrap().unsettled.is_empty());
+    // Signed in again: what waited goes out.
+    f.requests.resume().await;
+    assert_eq!(
+        f.sent(2).await,
+        [settled("r1", false), settled("r1", false)]
+    );
+    assert_eq!(f.settlement("r1").await, ("done".into(), None));
+
+    let refuse = || {
+        f.answers
+            .lock()
+            .unwrap()
+            .push_back(Settled::Refused("rewards.not_ours".into()))
+    };
+    refuse();
+    f.requests.remove(&ids[1]).await.unwrap();
+    assert_eq!(f.settlement("r2").await.0, "failed");
+    // Told again once refused: the removal itself was told before Twitch answered.
+    let told = f.queues.lock().unwrap().len();
+    refuse();
+    // One that never got into the queue still says who and what.
+    toolkit_core::settings::update(&f.dir, |s| s.songs.rules.blocked = vec!["fish".into()])
+        .unwrap();
+    assert!(f.redeem(fish, "r3", SONG_REWARD, "一首歌", Source::Twitch));
+    assert_eq!(f.settlement("r3").await.0, "failed");
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(f.queues.lock().unwrap().len() > told);
+    let listed: Vec<_> = f
+        .requests
+        .board()
+        .await
+        .unwrap()
+        .unsettled
+        .into_iter()
+        .map(|u| (u.redemption_id, u.fulfil, u.viewer, u.asked))
+        .collect();
+    let one = |id: &str, asked: &str| {
+        (
+            id.to_owned(),
+            false,
+            Some("小魚".to_owned()),
+            Some(asked.to_owned()),
+        )
+    };
+    assert_eq!(listed, [one("r3", "一首歌"), one("r2", "B")]);
+    // Only what the page showed goes.
+    f.requests.dismiss_unsettled(&["r2".into()]).await.unwrap();
+    let left = f.requests.board().await.unwrap().unsettled;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].redemption_id, "r3");
+}
+
+#[tokio::test]
+async fn a_review_accepted_into_a_full_queue_adds_no_song() {
+    let f = fixture().await;
+    f.song("小幸運", "田馥甄", None).await;
+    f.chat("!點歌 沒有這首歌", Source::Twitch);
+    f.replies(1).await;
+    for i in 0..crate::domain::requests::QUEUE_MAX {
+        let id = f.song(&format!("歌 {i}"), "", None).await;
+        f.requests.request_by_hand(&id, None).await.unwrap();
+    }
+    let count = async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM songs_songs")
+            .fetch_one(&f.pool)
+            .await
+            .unwrap()
+    };
+    let before = count().await;
+    let review = f.review_ids().await;
+    assert!(matches!(
+        f.requests.accept_review(&review[0], "沒有這首歌", "").await,
+        Err(RequestError::QueueFull)
+    ));
+    assert_eq!(count().await, before);
 }

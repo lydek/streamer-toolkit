@@ -248,6 +248,9 @@
     "keyUp": "升 KEY",
     "key": "KEY {n}",
     "copy": "複製歌名",
+    "notRefunded": "Twitch 拒絕退點，請到 Twitch 處理：{what}",
+    "notFulfilled": "Twitch 拒絕完成兌換，請到 Twitch 處理：{what}",
+    "unsettledSeen": "知道了",
     "copied": "已複製「{title}」。",
     "copyFailed": "沒辦法複製歌名，請手動選取。",
     "nothingSung": "還沒有唱完的歌。",
@@ -316,11 +319,14 @@
     "skip": {
       "no_title_column": "找不到歌名欄（歌名、title 或 song）",
       "no_title": "沒有歌名",
-      "too_long": "歌名超過 {titleMax} 字、歌手超過 {artistMax} 字或分類超過 {categoryMax} 字",
+      "too_long": "歌名超過 {titleMax} 字或歌手超過 {artistMax} 字",
       "bad_link": "不是 YouTube 影片連結",
       "duplicate_in_file": "檔案裡前面已經有同一首",
       "too_many_songs": "歌單最多 5000 首",
-      "too_many_categories": "分類最多 100 個"
+      "too_many_categories": "分類最多 100 個",
+      "category_too_long": "分類超過 {categoryMax} 字",
+      "unreadable_sheet": "工作表讀不出來",
+      "too_many_rows": "列數超過上限，後面的沒有匯入"
     }
   },
   "singingBooth": {
@@ -373,6 +379,7 @@
     "random_reward_id": "隨機點歌的頻道點數獎勵",
     "noReward": "不使用",
     "notOurs": "在 Twitch 建立的獎勵不會自動退點，請在 Twitch 處理，或先到頻道點數接管",
+    "skipsQueue": "這個獎勵兌換後直接完成，被拒絕的點歌無法退點",
     "fuzzy": "比對打錯字、羅馬拼音、假名",
     "perViewer": "每人同時最多",
     "songs": "首",

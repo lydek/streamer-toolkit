@@ -7,7 +7,7 @@ const modules = [{ id: 'songs', enabled: true, closed: false }]
 test('adding a song by keyboard: type, tab to its + button, press Enter', async ({ page }) => {
   await mockAdmin(page, { modules })
   await page.route('**/api/admin/song-requests', (r) =>
-    r.request().method() === 'POST' ? r.fulfill({ status: 204 }) : r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }),
+    r.request().method() === 'POST' ? r.fulfill({ status: 204 }) : r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }),
   )
   const songs = [{ id: 's9', title: '倒數', artist: '鄧紫棋', category_id: null, youtube_url: null, last_sung_at: null, request_count: 0 }]
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
@@ -34,7 +34,7 @@ test('adding a song by keyboard: type, tab to its + button, press Enter', async 
 test('at 320px and the largest text the add button of a match stays inside its card', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 768 })
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }))
   const songs = [{ id: 's1', title: '如果很多年以後我們在小小便當底下再次遇見', artist: '雨天製作所與深夜合唱團', category_id: null, youtube_url: null, last_sung_at: null, request_count: 0 }]
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs, categories: [] } }))
   await page.goto('/admin/songs')
@@ -48,7 +48,7 @@ test('at 320px and the largest text the add button of a match stays inside its c
 
 test('two columns on a wide window, one from 800px down', async ({ page }) => {
   await mockAdmin(page, { modules })
-  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [] } }))
+  await page.route('**/api/admin/song-requests', (r) => r.fulfill({ json: { singing: null, queued: [], sung: [], reviews: [], unsettled: [] } }))
   await page.route('**/api/admin/song-list', (r) => r.fulfill({ json: { songs: [], categories: [] } }))
   await page.goto('/admin/songs')
   const now = page.getByRole('region', { name: zh.songs.now })

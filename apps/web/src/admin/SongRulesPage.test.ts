@@ -134,6 +134,14 @@ it('shows why the Host refused and reads the saved rules again', async () => {
   expect(get).toHaveBeenCalledWith('/api/admin/song-rules')
 })
 
+it('says a reward that skips the queue cannot refund a rejected request', async () => {
+  rules.reward_id = 'r-own'
+  Object.assign(rewards[0]!, { skip_queue: true })
+  const w = await open()
+  expect(w.get('#sr-reward_id-hint').text()).toBe(t('songRules.skipsQueue'))
+  Object.assign(rewards[0]!, { skip_queue: false })
+})
+
 it('picks the song rewards, leaving out the other one, and says when Twitch will not refund one', async () => {
   const put = vi.spyOn(client, 'PUT').mockImplementation(((_: string, { body }: { body: unknown }) => ok(body)) as never)
   const w = await open()

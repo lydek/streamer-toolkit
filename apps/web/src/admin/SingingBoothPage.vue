@@ -52,7 +52,7 @@ import { WS_RETRY_MS } from '../overlay/socket'
 const { t } = useI18n()
 const toast = useToast()
 const { overview, connected, states, refresh } = useSingingBooth()
-const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [] })
+const board = shallowRef<Schemas['RequestBoard']>({ singing: null, queued: [], sung: [], reviews: [], unsettled: [] })
 const upcoming = computed(() => [...(board.value.singing ? [board.value.singing] : []), ...board.value.queued])
 // The rows drawn may be a part of the queue: each one is numbered by its place in all of it.
 const numbered = (rows: Schemas['RequestView'][]) => rows.map((r) => ({ r, i: upcoming.value.indexOf(r) }))
