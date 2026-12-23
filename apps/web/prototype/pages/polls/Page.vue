@@ -9,7 +9,6 @@
         <section class="tbl-wrap" aria-labelledby="polls-poll">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon tint-blue" aria-hidden="true"><i class="pi pi-chart-bar"></i></span>
               <div>
                 <h3 id="polls-poll" class="tbl-head" tabindex="-1">{{ t('polls.kinds.poll') }}</h3>
                 <span v-if="poll" class="sub" data-poll-state>
@@ -33,7 +32,6 @@
         <section class="tbl-wrap" aria-labelledby="polls-prediction">
           <div class="tbl-top">
             <div class="title">
-              <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-flag"></i></span>
               <div>
                 <h3 id="polls-prediction" class="tbl-head" tabindex="-1">{{ t('polls.kinds.prediction') }}</h3>
                 <span v-if="prediction" class="sub" data-prediction-state>
@@ -539,16 +537,6 @@ const remove = async (i: number) => {
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.badge-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 6px;
-  font-size: 1.125rem;
 }
 
 .live-dot {

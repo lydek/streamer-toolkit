@@ -1,7 +1,6 @@
 <template>
   <section v-show="shown" class="card conn-card" aria-labelledby="twitch">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-twitch"></i></span>
       <div class="card-title">
         <h2 id="twitch" tabindex="-1">Twitch</h2>
         <span v-if="overview" class="sub">
@@ -44,7 +43,6 @@
     aria-labelledby="twitch-perm"
   >
     <div class="card-head">
-      <span class="badge-icon tint-yellow" aria-hidden="true"><i class="pi pi-key"></i></span>
       <div class="card-title">
         <h2 id="twitch-perm">{{ t('settings.permissions.heading') }}</h2>
         <span class="sub">
@@ -74,7 +72,6 @@
 
   <section v-show="shown" class="card conn-card" aria-labelledby="obs">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-desktop"></i></span>
       <div class="card-title">
         <h2 id="obs" tabindex="-1">{{ t('settings.streamingSoftware') }}</h2>
         <span id="obs-status" class="sub">
@@ -128,7 +125,6 @@
   <!-- 練唱台, while it is on: where the 雷虎練唱台 program listens on this machine. -->
   <section v-if="boothOn" v-show="shown" class="card conn-card" aria-labelledby="singing-booth">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-headphones"></i></span>
       <div class="card-title">
         <h2 id="singing-booth" tabindex="-1">{{ t('settings.singingBooth.name') }}</h2>
         <span class="sub">
@@ -153,7 +149,6 @@
   <!-- 虛擬形象, while it is on: where VTuber Plus's WebSocket server listens on this machine. -->
   <section v-if="avatarOn" v-show="shown" class="card conn-card" aria-labelledby="vtuber-plus">
     <div class="card-head">
-      <span class="badge-icon tint-green" aria-hidden="true"><i class="pi pi-box"></i></span>
       <div class="card-title">
         <h2 id="vtuber-plus" tabindex="-1">{{ t('settings.vtuberPlus.name') }}</h2>
         <span class="sub">
@@ -184,9 +179,9 @@
           />
           <Button v-if="canPickFolder" :label="t('settings.vtuberPlus.pick')" severity="secondary" @click="pickFolder" />
         </div>
+        <template #hint><span id="vtuber-plus-folder-hint">{{ t('settings.vtuberPlus.folderHint') }}</span></template>
       </FormRow>
     </div>
-    <p id="vtuber-plus-folder-hint" class="card-body perm-help">{{ t('settings.vtuberPlus.folderHint') }}</p>
   </section>
 
   <DangerConfirm ref="confirm" />
@@ -564,18 +559,9 @@ defineExpose({
 /* Plain paragraphs under a card's rows, as in the single-file prototype's .help. */
 .perm-help {
   margin: 0;
+  color: var(--p-text-muted-color);
+  font-size: 0.8125rem;
   padding-top: 0.75rem;
   padding-bottom: 1.25rem;
-}
-
-/* A phone: the title takes the row and a button that does not fit wraps under it, at the left (the prototype's card head). */
-@media (max-width: 600px) {
-  .card-head .push {
-    margin-left: 0;
-  }
-
-  .card-head .card-title {
-    flex: 1 1 auto;
-  }
 }
 </style>

@@ -25,7 +25,7 @@
                 <Checkbox v-model="withCredits" input-id="raid-credits" binary :disabled="!creditsInObs" />
                 <label for="raid-credits">{{ t('raids.beforeItems.credits') }}</label>
               </span>
-              <span v-if="!creditsInObs" class="muted">{{ t('raids.creditsNotInObs') }}</span>
+              <span v-if="!creditsInObs" class="muted hint">{{ t('raids.creditsNotInObs') }}</span>
               <span class="check">
                 <Checkbox v-model="announce" input-id="raid-announce" binary :disabled="!canChat" />
                 <label for="raid-announce">{{ t('raids.beforeItems.announce') }}</label>
@@ -318,6 +318,10 @@ void loadLive()
 
 .muted {
   color: var(--p-text-muted-color);
+}
+
+.hint {
+  font-size: 0.875rem;
 }
 
 .exclude {

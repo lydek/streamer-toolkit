@@ -342,6 +342,7 @@ function undo(r: Handled) {
 .chat-filter small,
 .note {
   color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 .chat-filter .tbl-wrap {

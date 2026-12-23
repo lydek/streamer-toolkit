@@ -4,7 +4,7 @@
   <section :aria-labelledby="headingId" :class="{ compact }">
     <div class="head">
       <component :is="compact ? 'h3' : 'h2'" :id="headingId">{{ t('alerts.recent.title') }}</component>
-      <span v-if="!compact" class="muted">可以用目前的設定重播；重播不會重新寫入紀錄</span>
+      <span v-if="!compact" class="muted hint">可以用目前的設定重播；重播不會重新寫入紀錄</span>
     </div>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="recent && !recent.length" class="muted">{{ t('alerts.recent.empty') }}</p>
@@ -255,6 +255,10 @@ async function replay(id: string) {
 .muted,
 time {
   color: var(--p-text-muted-color);
+}
+
+.hint {
+  font-size: 0.875rem;
 }
 
 .recent .end {

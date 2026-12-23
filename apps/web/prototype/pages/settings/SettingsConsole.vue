@@ -3,7 +3,6 @@
        console.devices, never by asking again. -->
   <section v-show="shown" class="card conn-card" aria-labelledby="console">
     <div class="card-head">
-      <span class="badge-icon tint-primary" aria-hidden="true"><i class="pi pi-mobile"></i></span>
       <div class="card-title">
         <h2 id="console" tabindex="-1">{{ t('settings.console.title') }}</h2>
         <span v-if="con.view.value" class="sub">
@@ -446,12 +445,8 @@ async function showExpired(e: Event) {
   max-width: 20rem;
 }
 
-/* A phone: a button that does not fit wraps under the title, at the left (the prototype's card head). */
+/* A phone: the port box takes the row. */
 @media (max-width: 600px) {
-  .card-head .push {
-    margin-left: 0;
-  }
-
   .port-input {
     max-width: none;
   }
