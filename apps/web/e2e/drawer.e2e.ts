@@ -60,6 +60,19 @@ test('lays out side by side above 900px and as a modal bottom sheet up to 900px'
   expect([sheet.x, sheet.width, sheet.y + sheet.height]).toEqual([0, SHEET.width, SHEET.height])
 })
 
+test('opening or switching a drawer beside the page leaves the page where it was scrolled', async ({ page }) => {
+  await openHarness(page, SIDE)
+  // A long page under an app bar and a pinned row, as home is: the drawer's top lies in the page's scroll padding.
+  await page.addStyleTag({ content: ':root { --appbar-h: 105px; --page-top-h: 60px } .layout { margin-top: 105px } .layout > main { height: 3000px } .tiles { margin-top: 900px }' })
+  await page.evaluate(() => scrollTo(0, 800))
+  for (const [tile, id] of [['Tile B', '#drawer-b'], ['Tile A', '#drawer-a'], ['Tile A', ''], ['Tile B', '#drawer-b']]) {
+    await page.getByRole('button', { name: tile }).click()
+    if (id) await expect(page.locator(id).getByRole('button', { name: zh.drawer.close })).toBeFocused()
+    else await closed(page)
+    expect(await page.evaluate(() => scrollY)).toBe(800)
+  }
+})
+
 test('✕ and the full-page link sit in the same corners whatever the content height', async ({ page }) => {
   // Offsets from the aside's right edge and from its top (✕) or bottom (link); A scrolls, B is a few lines.
   const corners = async () => {
