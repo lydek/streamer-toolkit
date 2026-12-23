@@ -43,7 +43,11 @@ fn put_client_id(id: &str) -> Request {
 async fn saving_the_same_client_id_keeps_the_sign_in() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().to_path_buf();
-    settings::update(&dir, |s| s.twitch_client_id = "abc".into()).unwrap();
+    settings::update(&dir, |s| {
+        s.twitch_client_id = "abc".into();
+        s.hotkey_paused_rewards = vec!["r1".into()];
+    })
+    .unwrap();
     let secrets = Arc::new(MemSecrets::default());
     *secrets.0.lock().unwrap() = Some(
         r#"{"client_id":"abc","access_token":"a","refresh_token":"r","user_id":"42","login":"streamer","scopes":[]}"#.into(),
@@ -86,7 +90,12 @@ async fn saving_the_same_client_id_keeps_the_sign_in() {
     let res = app.clone().oneshot(put_client_id("xyz")).await.unwrap();
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
     assert!(secrets.0.lock().unwrap().is_none(), "a new ID signs out");
-    assert_eq!(settings::load(&dir).twitch_client_id, "xyz");
+    let saved = settings::load(&dir);
+    assert_eq!(saved.twitch_client_id, "xyz");
+    assert!(
+        saved.hotkey_paused_rewards.is_empty(),
+        "the new app cannot resume rewards of the old one"
+    );
 }
 
 #[tokio::test]
