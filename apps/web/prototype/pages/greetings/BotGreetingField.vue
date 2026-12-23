@@ -49,6 +49,8 @@ const sample = computed(() => ({ template: model.value, viewer: t('bot.try.sampl
 function reset() {
   model.value = props.placeholder
   emit('change')
+  // The pressed button hides itself.
+  document.getElementById(props.id)?.focus()
 }
 
 async function run() {

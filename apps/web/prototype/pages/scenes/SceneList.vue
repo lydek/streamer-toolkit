@@ -75,10 +75,7 @@ watch(
 )
 
 async function choose(scene: string) {
-  if (scene === picked.value) {
-    if (!props.state.studioMode) toast.add(successToast(t('scene.switched', { scene })))
-    return
-  }
+  if (scene === picked.value) return
   busy.value = true
   try {
     await (props.state.studioMode ? previewScene(scene) : switchScene(scene))

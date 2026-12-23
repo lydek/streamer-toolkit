@@ -6,15 +6,15 @@
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-if="pastFailed" role="alert">{{ pastFailed }}</p>
     <section ref="chatEl" class="chatpage">
-      <div class="controls" :class="{ 'tools-open': toolsShown }">
-        <!-- A phone: search, period and filter wait behind this until asked for (or while one of them is in use). -->
+      <div class="controls" :class="{ 'tools-open': toolsOpen }">
+        <!-- A phone: search, period and filter wait behind this until asked for; a dot says one of them is in use. -->
         <Button
           class="tools-toggle"
+          :class="{ 'in-use': toolsInUse }"
           icon="pi pi-search"
           severity="secondary"
-          :aria-label="t('chatLog.searchLabel')"
-          :aria-expanded="toolsShown"
-          :disabled="toolsShown && !toolsOpen"
+          :aria-label="t(toolsInUse ? 'chatLog.searchInUse' : 'chatLog.searchLabel')"
+          :aria-expanded="toolsOpen"
           @click="toolsOpen = !toolsOpen"
         />
         <InputText v-model="query" class="search" type="search" :aria-label="t('chatLog.searchLabel')" :placeholder="t('chatLog.search')" />
@@ -319,7 +319,7 @@ const periodDay = (at: string) =>
   periods.value.filter((p) => dayText(p.firstAt ?? p.from ?? p.to ?? at) === dayText(at)).length > 1 ? dayClock(at) : dayText(at)
 const periodKey = ref(LIVE)
 const toolsOpen = ref(false)
-const toolsShown = computed(() => toolsOpen.value || !!query.value || filter.value !== 'all' || periodKey.value !== LIVE)
+const toolsInUse = computed(() => !!query.value || filter.value !== 'all' || periodKey.value !== LIVE)
 const periodOptions = computed(() => [
   { value: LIVE, label: t('chatLog.live') },
   ...periods.value.map((p) => ({
@@ -528,6 +528,19 @@ watch([linesEl, paintedTheme], () => linesEl.value && (surface.value = backgroun
   .tools-toggle {
     display: inline-flex;
     order: -2;
+  }
+
+  .tools-toggle.in-use::after {
+    content: '';
+    /* OpenVue hides this part of an icon-only button. */
+    visibility: visible;
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--p-primary-color);
   }
 
   /* Small tools, still above the 24px target size. */

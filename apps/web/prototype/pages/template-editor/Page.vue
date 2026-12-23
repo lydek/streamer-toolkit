@@ -72,12 +72,12 @@
           </div>
           <ul v-if="st.layers.length" class="layers" aria-labelledby="tpl-custom">
             <!-- Later in the list is further front, so the list shows them reversed. -->
-            <li v-for="{ l, i } in shownLayers" :key="l.id" class="layer" :class="{ off: !l.visible }">
+            <li v-for="{ l, i } in shownLayers" :key="l.id" :data-layer="l.id" class="layer" :class="{ off: !l.visible }">
               <button type="button" class="pick" :aria-pressed="sameSel(st.sel, { t: 'l', id: l.id })" @click="select(st, { t: 'l', id: l.id })"><i :class="['pi', l.type === 'image' ? 'pi-image' : 'pi-pencil']" aria-hidden="true"></i><span :title="layerName(l)">{{ layerName(l) }}</span></button>
               <button type="button" class="icon" :aria-pressed="l.visible" :aria-label="t('templateEditor.layers.show', { name: layerName(l) })" @click="toggleLayer(l)"><i :class="['pi', l.visible ? 'pi-eye' : 'pi-eye-slash']" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.forward', { name: layerName(l) })" :disabled="i === st.layers.length - 1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.backward', { name: layerName(l) })" :disabled="i === 0" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
-              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.delete', { name: layerName(l) })" @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.forward', { name: layerName(l) })" :disabled="i === st.layers.length - 1" data-move="1" @click="order(i, 1)"><i class="pi pi-arrow-up" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.backward', { name: layerName(l) })" :disabled="i === 0" data-move="-1" @click="order(i, -1)"><i class="pi pi-arrow-down" aria-hidden="true"></i></button>
+              <button type="button" class="icon more" :aria-label="t('templateEditor.layers.delete', { name: layerName(l) })" data-delete @click="deleteLayer(l.id)"><i class="pi pi-trash" aria-hidden="true"></i></button>
             </li>
           </ul>
           <Button v-if="st.layers.length > LAYERS_FIRST" :label="allLayers ? t('shownList.less') : t('shownList.all', { n: st.layers.length })" text size="small" :aria-expanded="allLayers" @click="allLayers = !allLayers" />
@@ -287,14 +287,39 @@ function toggleLayer(l: Layer) {
   l.visible = !l.visible
   change(st.value)
 }
-function order(i: number, by: 1 | -1) {
+// A row's move and delete buttons show only while the row has the focus, so its name takes it first.
+function focusInRow(row: Element | null | undefined, ...buttons: string[]) {
+  row?.querySelector<HTMLElement>('.pick')?.focus()
+  for (const sel of buttons) {
+    const button = row?.querySelector<HTMLButtonElement>(sel)
+    if (button && !button.disabled) return button.focus()
+  }
+}
+// Moving a row, or reaching an end where its button greys, drops the focus: it stays on that row's move buttons.
+async function order(i: number, by: 1 | -1) {
   const list = st.value.layers
+  const id = list[i]!.id
   list.splice(i + by, 0, ...list.splice(i, 1))
   change(st.value)
+  await nextTick()
+  const row = () => side.value?.querySelector(`[data-layer="${id}"]`)
+  // Moved past the layers shown at first: all of them show, so it can be moved on.
+  if (!row()) {
+    allLayers.value = true
+    await nextTick()
+  }
+  focusInRow(row(), `[data-move="${by}"]`, `[data-move="${-by}"]`)
 }
-function deleteLayer(id: string) {
+// The row goes with its button: the focus takes the row now in its place, else the whole-layout row.
+async function deleteLayer(id: string) {
+  const rows = () => [...(side.value?.querySelectorAll('[data-layer]') ?? [])]
+  const at = rows().findIndex((r) => r.getAttribute('data-layer') === id)
   removeLayer(st.value, id)
   toast.add(successToast(t('templateEditor.layers.deleted')))
+  await nextTick()
+  const left = rows()
+  if (left.length) focusInRow(left[Math.min(at, left.length - 1)], '[data-delete]')
+  else side.value?.querySelector<HTMLElement>('.pick')?.focus()
 }
 
 const helpEl = ref<InstanceType<typeof AppDialog>>()

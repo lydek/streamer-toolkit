@@ -2,6 +2,7 @@
   "chatLog": {
     "search": "搜尋訊息或名字…",
     "searchLabel": "搜尋訊息或名字",
+    "searchInUse": "搜尋訊息或名字（使用中）",
     "cost": " {n} 點",
     "event": {
       "resubscribe": "{name} 續訂了 {months} 個月！",
