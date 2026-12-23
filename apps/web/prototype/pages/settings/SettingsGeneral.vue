@@ -70,7 +70,7 @@ const { t } = useI18n()
 const toast = useToast()
 const LANGUAGES = [
   { value: 'zh-TW', label: '繁體中文', later: false },
-  { value: 'en', label: 'English（之後）', later: true },
+  { value: 'en', label: t('settings.languageEnLater'), later: true },
 ]
 const report = (e: unknown) => toast.add(errorToast(e instanceof ApiError ? errorMessage(e.code, e.params) : String(e)))
 

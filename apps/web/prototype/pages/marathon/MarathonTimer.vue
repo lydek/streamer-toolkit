@@ -90,7 +90,7 @@
         <span class="unit-text">{{ t('counter.marathon.minutesUnit') }}</span>
         <Button type="submit" :label="t('counter.marathon.add')" icon="pi pi-plus" severity="secondary" :disabled="!status || !addMinutes" />
       </form>
-      <ObsStatusLink label="馬拉松 Overlay" overlay="/overlay/marathon/" />
+      <ObsStatusLink :label="t('counter.marathon.overlayName')" overlay="/overlay/marathon/" />
     </template>
   </FormPanel>
 </template>
@@ -170,7 +170,7 @@ async function add() {
   try {
     const minutes = addMinutes.value
     await api(client.POST('/api/admin/counters/marathon/add', { body: { minutes } }))
-    toast.add(successToast(`已${minutes > 0 ? '加' : '減'} ${Math.abs(minutes)} 分鐘。`))
+    toast.add(successToast(t(minutes > 0 ? 'counter.marathon.added' : 'counter.marathon.removed', { n: Math.abs(minutes) })))
   } catch (e) {
     emit('error', e)
   }

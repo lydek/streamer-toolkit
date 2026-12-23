@@ -4,7 +4,7 @@
   <section :aria-labelledby="headingId" :class="{ compact }">
     <div class="head">
       <component :is="compact ? 'h3' : 'h2'" :id="headingId">{{ t('alerts.recent.title') }}</component>
-      <span v-if="!compact" class="muted hint">可以用目前的設定重播；重播不會重新寫入紀錄</span>
+      <span v-if="!compact" class="muted hint">{{ t('alerts.recent.replayHint') }}</span>
     </div>
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="recent && !recent.length" class="muted">{{ t('alerts.recent.empty') }}</p>
@@ -112,9 +112,9 @@ useLiveEvents(WS_RETRY_MS, (msg) => {
 
 // The page's rows word three kinds as the old table does; the drawer keeps the overlay's words, as the old drawer.
 function title(p: Schemas['AlertPayload']): string {
-  if (!props.compact && p.kind === 'subscribe') return `${p.userName} 訂閱了`
-  if (!props.compact && p.kind === 'cheer') return `${p.userName} 送出 ${p.bits} 小奇點`
-  if (!props.compact && p.kind === 'raid') return `${p.userName} 揪團 ${p.viewers} 人`
+  if (!props.compact && p.kind === 'subscribe') return t('alerts.recent.row.subscribe', { name: p.userName })
+  if (!props.compact && p.kind === 'cheer') return t('alerts.recent.row.cheer', { name: p.userName, bits: p.bits })
+  if (!props.compact && p.kind === 'raid') return t('alerts.recent.row.raid', { name: p.userName, viewers: p.viewers })
   return alertTitle(p)
 }
 

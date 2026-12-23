@@ -1,6 +1,7 @@
 // 聊天過濾's rules, lists and log, shared by its two pages (/chat-filter, /chat-filter-log) so going from one to the
 // other keeps what was changed. No backend yet, so memory only.
 import { reactive } from 'vue'
+import { i18n } from '../../../src/i18n'
 import { grow, line, login, person, word } from '../../many'
 
 export const RULES = ['terms', 'links', 'repeats', 'emotes', 'caps', 'chars'] as const
@@ -52,7 +53,7 @@ export const lists = reactive([
 ])
 
 // 不受影響的人 beyond the broadcaster and mods, custom roles included, as ticked.
-export const exempt = reactive<Record<string, boolean>>({ VIP: true, 訂閱者: true })
+export const exempt = reactive<Record<string, boolean>>({ VIP: true, [i18n.global.t('chatFilter.subscriber')]: true })
 
 export interface Handled {
   at: string

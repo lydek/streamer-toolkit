@@ -1,0 +1,9 @@
+{
+  "counter": {
+    "marathon": {
+      "overlayName": "馬拉松 Overlay",
+      "added": "已加 {n} 分鐘。",
+      "removed": "已減 {n} 分鐘。"
+    }
+  }
+}

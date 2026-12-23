@@ -340,8 +340,8 @@ const endPrediction = (body: PredictionEnd) =>
     const id = prediction.value!.id
     const winner = body.action === 'resolve' ? prediction.value!.outcomes.find((o) => o.id === body.winning_outcome_id)?.title : undefined
     setContest(await api(client.POST('/api/admin/predictions/{id}/end', { params: { path: { id } }, body })))
-    if (winner) toast.add(successToast(`「${winner}」贏了，點數已發放。`))
-    else if (body.action === 'cancel') toast.add(infoToast('已取消，點數全部退還。'))
+    if (winner) toast.add(successToast(t('polls.won', { name: winner })))
+    else if (body.action === 'cancel') toast.add(infoToast(t('polls.canceledDone')))
     void focusHead('polls-prediction')
   })
 
@@ -361,7 +361,7 @@ const endPoll = () =>
   run(async () => {
     const id = poll.value!.id
     setContest(await api(client.POST('/api/admin/polls/{id}/end', { params: { path: { id } } })))
-    toast.add(infoToast('已提早結束投票。'))
+    toast.add(infoToast(t('polls.endedEarly')))
     void focusHead('polls-poll')
   })
 
@@ -381,7 +381,7 @@ function showSaved(had: number) {
 }
 const save = async () => {
   const had = templates.value!.length
-  await saveTemplates([...templates.value!, draft()], '已存成常用題目。')
+  await saveTemplates([...templates.value!, draft()], t('polls.savedDone'))
   showSaved(had)
 }
 const remove = async (i: number) => {
